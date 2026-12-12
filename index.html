@@ -534,15 +534,32 @@ const INSPS = [
   { id: 'hotblood', fam: 'ember', name: 'Hot Blood', desc: '+8% crit chance and +15% crit damage on every hit.' },
   { id: 'flow', fam: 'tide', name: 'Flow', desc: '+10% multi-hit chance on swings.' },
   { id: 'feet', fam: 'shade', name: 'Light Feet', desc: '10% chance to dodge a hit, 20% against shots.' },
-  { id: 'spark', fam: 'volt', name: 'Spark Plug', desc: 'Every 4th hit adds 8 Volt damage, which shocks.' }
+  { id: 'spark', fam: 'volt', name: 'Spark Plug', desc: 'Every 4th hit adds 8 Volt damage, which shocks.' },
+  { id: 'kindle', fam: 'ember', name: 'Kindler', desc: 'Burning foes take 15% more damage from everything.' },
+  { id: 'tidal', fam: 'tide', name: 'Tidal Pull', desc: 'Multi-hit strikes deal 25% more damage.' },
+  { id: 'veil', fam: 'shade', name: 'Veil Step', desc: 'Hits in the half second after a dash are sure crits.' },
+  { id: 'surge', fam: 'volt', name: 'Surge', desc: 'Shocked foes take 15% more damage from everything.' }
 ];
 const MASTERIES = [
-  { id: 'slayer', name: 'Giant Slayer', desc: '+20% damage to the Keeper.' },
+  { id: 'slayer', name: 'Giant Slayer', desc: '+20% damage to bosses and mini bosses.' },
   { id: 'crusher', name: 'Guard Crusher', desc: '+50% damage to foes with a guard bar or shield.' },
   { id: 'momentum', name: 'Momentum', desc: 'Each kill gives back a dash charge.' },
   { id: 'clean', name: 'Clean Finish', desc: 'Your first hit after a dash counts as a finisher, so finisher powers trigger.' },
   { id: 'boots', name: 'Heavy Boots', desc: 'Stomps count as finishers and give you 2 extra shots.' },
-  { id: 'devotion', name: 'Devotion', desc: '+5% damage for each power you hold from your inspiration\'s family.' }
+  { id: 'devotion', name: 'Devotion', desc: '+5% damage for each power you hold from your inspirations\' families.' },
+  { id: 'iron', name: 'Iron Skin', desc: 'Take 15% less damage from everything.' },
+  { id: 'thirst', name: 'Bloodthirst', desc: 'Heal 2 HP on every kill.' },
+  { id: 'midas', name: 'Golden Touch', desc: '+1 gold for every 2 kills.' },
+  { id: 'twice', name: 'Second Strike', desc: 'Every 5th swing hit strikes a second time.' },
+  { id: 'deadeye', name: 'Deadeye', desc: '+30% damage with every kind of shot.' },
+  { id: 'frenzy', name: 'Frenzy', desc: '+3% damage for each kill in this room, up to +30%.' },
+  { id: 'angel', name: 'Guardian Angel', desc: 'Once per room, a hit that would knock you out leaves you at 1 HP.' },
+  { id: 'quickdraw', name: 'Quick Draw', desc: 'Your dash comes back 30% faster.' },
+  { id: 'arc', name: 'Wide Arc', desc: 'Your sword swings 25% wider and reaches 10% farther.' },
+  { id: 'stout', name: 'Stout', desc: '+40 max HP, and heal 40 HP now.' },
+  { id: 'opener', name: 'Opener', desc: '+50% damage to foes at full HP.' },
+  { id: 'reaper', name: 'Reaper', desc: '+40% damage to foes under 30% HP.' },
+  { id: 'fleet', name: 'Fleet Foot', desc: 'Move 12% faster.' }
 ];
 const BOOSTS = [
   { id: 'heart', name: 'Big Heart', max: 3, cost: 5, lbl: 'Max HP', val: l => '+' + 20 * l, desc: 'Also heals 20 HP now.' },
@@ -2103,7 +2120,7 @@ function sharedPool(e) {
   if (afterDash()) s += V3([0, 30, 45, 60], lv('first')) / 100;
   if (lv('glass')) s += 0.5;
   if (e && e.markT > 0) s += e.markP || 0;
-  if (hasMast('slayer') && e && e.type === 'keeper') s += 0.2;
+  if (hasMast('slayer') && isBossFoe(e)) s += 0.2;
   if (hasMast('crusher') && e && (e.guard > 0 || e.shield)) s += 0.5;
   if (hasMast('devotion')) for (const f of inspFams()) s += 0.05 * famCount(f);
   if (e && e.maxHp) {
@@ -14414,7 +14431,7 @@ const NET = (function () {
   function hideH2() { for (let k = 0; k < MAXG; k++) hideHk(k); }
   /* each friend has their own build; gold is shared.
      Pick numbers come from one host-wide count, so a friend re-added at a new run never gets a number they already answered */
-  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, mast: null, masts: [], syn: {}, slots: 5 }; }
+  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, insps: [], mast: null, masts: [], syn: {}, slots: 5 }; }
   function addGuest(sl) {
     const h = g.p; if (!h || !sl || sl.pl) return;
     const p2 = newPlayer();
@@ -14632,7 +14649,7 @@ const NET = (function () {
   openNextPick = healing(openNextPick);
 
   /* ---------- the friend's own picks and shop (host side) ---------- */
-  const GPK = ['bless', 'level', 'charm', 'mastery', 'prize'];
+  const GPK = ['bless', 'level', 'charm', 'mastery', 'gift', 'prize'];
   function nxOf(pl) { return S.role === 'host' && pl && !pl.dead && pl.nx && g.ps.indexOf(pl) >= 0 ? pl.nx : null; }
   function guestNxs() { return guestPls().filter(q => q.nx); }
   /* run fn as one friend: their build and pick queue, with no screens or sounds on the host */
@@ -14666,7 +14683,8 @@ const NET = (function () {
     capture(p2, () => {
       if (k === 'insp') {
         g.insp = b.id; nx.stock = null;
-      } else if (k === 'mastery') { if (!hasMast(b.id)) g.masts.push(b.id); if (!g.mast) g.mast = b.id; }
+      } else if (k === 'mastery') gainMast(b.id);
+      else if (k === 'gift') { if (b.gk === 'insp') gainInsp(b.id); else gainMast(b.id); }
       else if (k === 'charm') placeCharm(b.id);
       else if (k === 'prize') {
         if (b.id === 'feast') { for (const pl of g.ps) if (!pl.dead) withP(pl, () => _heal(pl.maxHp)); }
@@ -15259,6 +15277,7 @@ const NET = (function () {
     if (kind === 'boost') return hasOwn(BO, id) ? BO[id] : null;
     if (kind === 'insp') return INSPS.find(I => I.id === id) || null;
     if (kind === 'mastery') return MASTERIES.find(M2 => M2.id === id) || null;
+    if (kind === 'gift') { const M3 = MASTERIES.find(M2 => M2.id === id), I3 = INSPS.find(I => I.id === id); return M3 ? Object.assign({}, M3, { gk: 'mastery' }) : I3 ? Object.assign({}, I3, { gk: 'insp' }) : null; }
     if (kind === 'prize') return PRIZES.find(P2 => P2.id === id) || null;
     return null;
   }
@@ -15788,7 +15807,7 @@ const NET = (function () {
     G.root = new THREE.Group(); scene.add(G.root);
     if (g.area && AREAS[g.area] && AREAS[g.area].leave) try { AREAS[g.area].leave(); } catch (e) { /* ignore */ }
     g.area = null;
-    g.p = newPlayer(); g.ps = [g.p]; g.me = g.p; g.ui = null; g.bl = {}; g.charms = new Array(SLOTS).fill(null); g.fams = []; g.insp = null; g.mast = null; g.masts = [];
+    g.p = newPlayer(); g.ps = [g.p]; g.me = g.p; g.ui = null; g.bl = {}; g.charms = new Array(SLOTS).fill(null); g.fams = []; g.insp = null; g.insps = []; g.mast = null; g.masts = [];
     g.mode = 'play'; g.trans = 0; g.doors = [];
     for (const P of POPS) { P.life = 0; P.d.style.display = 'none'; }
     clearSigns();
@@ -18346,6 +18365,10 @@ function openNextPick() {
       const mm = shuffle(MASTERIES.filter(M => !hasMast(M.id))).slice(0, 3);
       if (!mm.length) { g.gold += 8; popMe('+8 gold', 'gold'); sfx('coin'); continue; }
       showPick('mastery', mm); return true;
+    } else if (k === 'gift') {
+      const gg = giftChoices();
+      if (!gg.length) { g.gold += 8; popMe('+8 gold', 'gold'); sfx('coin'); continue; }
+      showPick('gift', gg); return true;
     }
     else if (k === 'gold') { g.gold += 8; popMe('+8 gold', 'gold'); sfx('coin'); }
     else if (k === 'heart') heal(TUNE.doorHp);
@@ -18362,7 +18385,27 @@ const PRIZES = [
 const BOSS_GOLD = 20, BOSS_HEAL = 0.32;
 function bossSpoils() {
   for (const pl of g.ps) if (!pl.dead) withP(pl, () => heal(Math.ceil(pl.maxHp * BOSS_HEAL)));
-  g.queue = ['bless', 'charm', 'level', 'prize'];
+  g.queue = ['bless', 'charm', 'level', 'gift', 'prize'];
+}
+/* after every boss: pick a mastery or one more inspiration. Three cards, at least one of each while any are left */
+function giftChoices() {
+  const ms = shuffle(MASTERIES.filter(M => !hasMast(M.id))).map(M => Object.assign({}, M, { gk: 'mastery' }));
+  const is = shuffle(INSPS.filter(I => !hasInsp(I.id))).map(I => Object.assign({}, I, { gk: 'insp' }));
+  const out = [];
+  if (is.length) out.push(is.shift());
+  if (ms.length) out.push(ms.shift());
+  const rest = shuffle(ms.concat(is));
+  while (out.length < 3 && rest.length) out.push(rest.shift());
+  return shuffle(out);
+}
+function gainMast(id) {
+  if (hasMast(id)) return;
+  g.masts.push(id); if (!g.mast) g.mast = id;
+  if (id === 'stout') { g.p.maxHp += 40; heal(40); }
+}
+function gainInsp(id) {
+  if (hasInsp(id)) return;
+  if (!g.insp) g.insp = id; else { g.insps = g.insps || []; g.insps.push(id); }
 }
 function famTag(f) { return '<span style="color:' + FAM[f].col + '">' + FAM[f].name.toUpperCase() + '</span>'; }
 function mx(v) { return '+' + Math.round((v - 1) * 100) + '%'; }
@@ -18379,7 +18422,8 @@ function cardHTML(b, kind) {
       '<div class="d fam">Your powers come from <b style="color:' + F.col + '">' + F.name + '</b> (' + F.what + ') and one random family. ' + F.status + '</div>';
   }
   if (kind === 'prize') return '<span class="k">BOSS PRIZE</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
-  if (kind === 'mastery') return '<span class="k">MASTERY</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
+  if (kind === 'mastery' || (kind === 'gift' && b.gk === 'mastery')) return '<span class="k">MASTERY</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
+  if (kind === 'gift') return '<span class="k">INSPIRATION &middot; ' + famTag(b.fam) + '</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
   return '<span class="k">' + KLBL[b.k] + ' &middot; ' + RAR[b.r].n.toUpperCase() + '</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
 }
 function cardEl(b, kind) {
@@ -18387,12 +18431,12 @@ function cardEl(b, kind) {
   el.className = 'card' + (kind === 'charm' ? ' k-' + b.k : '');
   const f = b.fam || (b.fams && b.fams[0]);
   if (f && kind !== 'charm' && kind !== 'boost') { el.style.borderColor = FAM[f].col; el.style.background = FAM[f].col + '1a'; }
-  if (kind === 'mastery' || kind === 'boost') el.style.borderColor = '#ffb86b';
+  if (kind === 'mastery' || kind === 'boost' || (kind === 'gift' && b.gk === 'mastery')) { el.style.borderColor = '#ffb86b'; el.style.background = ''; }
   if (kind === 'prize') { el.style.borderColor = '#ffd166'; el.style.background = '#ffd1661a'; }
   el.innerHTML = cardHTML(b, kind);
   return el;
 }
-const PICK_TITLE = { prize: 'Pick a boss prize', bless: 'Pick a power', level: 'Level up a power', charm: 'Pick a free charm', insp: 'Pick your inspiration', mastery: 'Pick a mastery' };
+const PICK_TITLE = { prize: 'Pick a boss prize', bless: 'Pick a power', level: 'Level up a power', charm: 'Pick a free charm', insp: 'Pick your inspiration', mastery: 'Pick a mastery', gift: 'Pick a mastery or inspiration' };
 function showPick(kind, list) {
   g.ui = 'pick'; g.pickKind = kind; g.choices = list;
   releaseInputs();
@@ -18407,6 +18451,7 @@ function showPick(kind, list) {
   const lead = kind === 'charm' ? 'Damage = base damage plus your % bonus. Charms fire left to right. It goes in your first empty slot, and you can reorder charms at the shop. '
     : kind === 'insp' ? 'It lasts the whole run, and your first power pick includes one from its family. '
     : kind === 'mastery' ? 'A mastery lasts the whole run. '
+    : kind === 'gift' ? 'You beat a boss. A mastery or an extra inspiration lasts the whole run, on top of what you have. '
     : kind === 'prize' ? 'You beat the boss. This comes on top of your other rewards. '
     : !fn.length ? 'Powers last the whole run. The families you take powers from become your build. '
     : fn.length === 1 ? 'Powers last the whole run. You have ' + fams + '. A power from another family can unlock duo powers. '
@@ -18430,7 +18475,8 @@ function choose(i) {
   if (k === 'insp') {
     g.insp = b.id; g.stock = null;
     banner(b.name, b.desc, 0, 2.6);
-  } else if (k === 'mastery') { if (!hasMast(b.id)) g.masts.push(b.id); if (!g.mast) g.mast = b.id; banner(b.name, b.desc, 0, 2.6); }
+  } else if (k === 'mastery') { gainMast(b.id); banner(b.name, b.desc, 0, 2.6); }
+  else if (k === 'gift') { if (b.gk === 'insp') gainInsp(b.id); else gainMast(b.id); banner(b.name, b.desc, 0, 2.6); }
   else if (k === 'charm') placeCharm(b.id);
   else if (k === 'prize') {
     if (b.id === 'feast') { for (const pl of g.ps) if (!pl.dead) withP(pl, () => heal(pl.maxHp)); }
@@ -18783,7 +18829,7 @@ function toMenu() {
 }
 function buildText() {
   const pc = n => Math.round(n * 100) + '%', out = [];
-  if (g.insp) out.push('Inspiration: ' + INSPS.find(I => I.id === g.insp).name);
+  { const ii = [g.insp].concat(g.insps || []).filter(Boolean).map(id => (INSPS.find(I => I.id === id) || { name: id }).name); if (ii.length) out.push((ii.length > 1 ? 'Inspirations: ' : 'Inspiration: ') + ii.join(', ')); }
   if (g.fams.length) out.push('Families: ' + g.fams.map(f => FAM[f].name + ' ' + famCount(f)).join(' + '));
   if (g.masts && g.masts.length) out.push((g.masts.length > 1 ? 'Masteries: ' : 'Mastery: ') + g.masts.map(id => (MASTERIES.find(M => M.id === id) || { name: id }).name).join(', '));
   out.push('Swing crit chance ' + pc(critChance('slash', null)));
