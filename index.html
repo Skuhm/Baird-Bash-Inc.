@@ -13546,26 +13546,53 @@ function stepPlayers(dt, c) {
     if (pl.dead) continue;
     const cc = pl === g.me ? c : (pl.ctl || NOCTL);
     withP(pl, () => {
-      if (pl.down) { tickDown(pl, dt); if (pl.wHas) netWalk(pl, 0, 0, false); return; }
-      const x0 = pl.x, z0 = pl.z, top = (!(A && A.player) || !!(A && A.netWalk)) && g.view !== 'side';
+      netPre(pl);
+      if (pl.down) { tickDown(pl, dt); netPost(pl, pl.x, pl.z, dt, true); netEnd(pl); return; }
+      const x0 = pl.x, z0 = pl.z;
       if (A && A.player) A.player(pl, dt, cc);
       else if (g.view === 'side') updateSidePlayer(dt, cc);
       else updatePlayer(dt, cc);
-      if (pl.wHas) netWalk(pl, x0, z0, top);
+      netPost(pl, x0, z0, dt, netLocked(pl, A));
       if (g.props.length && g.view === 'top') { pushOutProps(pl, TUNE.pR); clampPlayer(); }
+      netEnd(pl);
       if (g.view === 'top' && g.scene !== 'hub' && !(A && A.ownShoot) && !pl.down) tickShoot(dt, cc);
     });
     if (pl.ctl) { pl.ctl.atkEdge = false; pl.ctl.dash = false; pl.ctl.shoot = false; pl.ctl.jump = false; pl.ctl.press = null; pl.ctl.swipe = null; }
   }
 }
-/* a friend's phone moves its own hero itself and sends how far it walked; the host applies those steps,
-   then still pushes the hero out of props and walls. The phone's own dash and swing slowdown count as walking,
-   so the host never moves the hero a second time for them. Only a real hit's knockback and special areas stay the host's. */
-function netWalk(pl, x0, z0, top) {
-  const ax = pl.wAccX || 0, az = pl.wAccZ || 0; pl.wAccX = 0; pl.wAccZ = 0;
-  if (!top || pl.down || g.trans > 0 || pl.crStun > 0 || Math.hypot(pl.kvx || 0, pl.kvz || 0) > 3) return;
-  pl.x = x0 + ax; pl.z = z0 + az;
-  clampPlayer();
+/* a friend's phone runs its own hero (walk, dash, swing step, walls, crates) and sends where it is; the host takes that spot as given.
+   The host keeps the hero while it is down, stunned, between rooms, in a side view or in an area with its own movement,
+   and hands it back with a new number (tp) so the phone starts again from the host's spot.
+   Anything else that moves the hero here between steps (a push, a hit's knockback) is sent on for the phone to apply. */
+function netLocked(pl, A) {
+  return !!(pl.down || pl.dead || g.trans > 0 || pl.crStun > 0 || g.view === 'side' || (A && A.player && !A.netWalk));
+}
+function netPre(pl) {
+  if (!pl.gHas || !pl.nHas || !pl.ownNow) return;
+  const ex = pl.x - pl.nX, ez = pl.z - pl.nZ, m = Math.hypot(ex, ez);
+  if (m > 1.5) pl.tp = (pl.tp || 0) + 1;
+  else if (m > 1e-4) { pl.puX = (pl.puX || 0) + ex; pl.puZ = (pl.puZ || 0) + ez; }
+  const kx = (pl.kvx || 0) - (pl.nKx || 0), kz = (pl.kvz || 0) - (pl.nKz || 0);
+  if (Math.hypot(kx, kz) > 0.5) { pl.kiX = (pl.kiX || 0) + kx; pl.kiZ = (pl.kiZ || 0) + kz; }
+}
+function netPost(pl, x0, z0, dt, locked) {
+  if (!pl.gHas) return;
+  if (pl.wasLk && !locked) pl.tp = (pl.tp || 0) + 1;
+  pl.wasLk = locked;
+  const own = !locked && pl.gOwn && pl.gTp === (pl.tp || 0) && performance.now() - pl.gAt < 2000;
+  if (own) {
+    /* the phone's spot, plus any push it has not applied yet */
+    const tx = pl.gX + (pl.puX || 0) - (pl.gPuX || 0), tz = pl.gZ + (pl.puZ || 0) - (pl.gPuZ || 0);
+    const k = Math.hypot(tx - x0, tz - z0) > 3 ? 1 : Math.min(1, dt * 20);
+    pl.x = x0 + (tx - x0) * k; pl.z = z0 + (tz - z0) * k;
+    if (!(pl.swingT > 0)) pl.face = pl.gF;
+    clampPlayer();
+  }
+  pl.ownNow = own;
+}
+function netEnd(pl) {
+  if (!pl.gHas) return;
+  pl.nX = pl.x; pl.nZ = pl.z; pl.nKx = pl.kvx || 0; pl.nKz = pl.kvz || 0; pl.nHas = true;
 }
 function tickDown(pl, dt) { if (pl.iframe > 0) pl.iframe -= dt; }
 function updateAreaScene(dt, c) {
@@ -13898,7 +13925,7 @@ const NET = (function () {
   function resetSent() {
     for (const r of H.recs.values()) { r.made = false; r.ff = false; r.snap = null; r.csnap = null; r.icur = 0; }
     for (const r of H.mrecs.values()) r.sent = false;
-    H.lastSp = '';
+    H.lastSp = ''; H.lastPr = null;
     for (const r of H.grecs.values()) r.sent = false;
     H.mpend.length = 0; H.gpend.length = 0;
     for (const r of H.mrecs.values()) r.pq = false;
@@ -14108,11 +14135,24 @@ const NET = (function () {
       return { v: 1, x: q2(x), y: q2(y), s: g.scene, h: hid };
     }
     const c = { v: 0, w: q2(W), d: q2(D), x: q2(pl.x), y: q2(pl.z), s: g.scene, h: hid, a: g.scene === 'area' && g.area ? g.area : '' };
-    if (me && me.wHas) {
-      c.wx = Math.round((me.wLx - (me.wAccX || 0)) * 100); c.wz = Math.round((me.wLz - (me.wAccZ || 0)) * 100);
-      c.sd = recId(HS[sl.k].shadow); c.ar = recId(HS[sl.k].arc);
+    if (me && me.gHas) {
+      c.tp = me.tp || 0; c.lk = me.wasLk ? 1 : 0;
+      c.pu = [Math.round((me.puX || 0) * 100), Math.round((me.puZ || 0) * 100)];
+      c.ki = [Math.round((me.kiX || 0) * 100), Math.round((me.kiZ || 0) * 100)];
+      let gt = 0; for (let i = 0; i < 3; i++) if (gates[i] && gates[i].open) gt |= 1 << i;
+      c.gt = gt; c.f = Math.round(wrapA(me.face || 0) * 100);
+      c.sd = recId(HS[sl.k].shadow); c.ar = recId(HS[sl.k].arc); c.sw = recId(HS[sl.k].sword);
     }
     return c;
+  }
+  function propList() {
+    const out = [];
+    if (g.view !== 'top') return out;
+    for (const pr of g.props) {
+      if (pr.dead || pr.walk || out.length >= 600) continue;
+      out.push(Math.round(pr.x * 100), Math.round(pr.z * 100), pr.round ? 1 : 0, Math.round((pr.round ? pr.r : pr.w) * 100), pr.round ? 0 : Math.round(pr.d * 100));
+    }
+    return out;
   }
   /* pairs of [thing, its shadow] so a friend's phone keeps each shadow right under its owner */
   function shadowPairs() {
@@ -14156,6 +14196,9 @@ const NET = (function () {
         if (bj !== sl.lastB || ++sl.bAge >= 40) { o.b = b; sl.lastB = bj; sl.bAge = 0; }
         return o;
       });
+      const pr = propList(), prj = pr.join(',');
+      H.prAge = (H.prAge || 0) + 1;
+      if ((prj !== H.lastPr && H.prAge >= 3) || H.prAge >= 60) { msg.pr = pr; H.lastPr = prj; H.prAge = 0; }
       const sp = shadowPairs(), spj = sp.join(',');
       if (spj !== H.lastSp || ++H.spAge >= 30) { msg.sp = sp; H.lastSp = spj; H.spAge = 0; }
       const E = H.ev;
@@ -14181,7 +14224,7 @@ const NET = (function () {
     if (instAny && room > 60) { const i = writeInst(room); if (i) { msg.i = i; room -= i.length + 6; } }
     if (++H.digAge >= 30 && room > 80) { const a = writeDigest(); if (a.length < room - 20) { msg.a = [H.next - 1, a]; H.digAge = 0; } }
     /* hard cap well under the room's 4 KiB: whatever is left out heals through the rolling refresh and the digest */
-    for (const k of ['a', 'e', 'sp', 'i', 'b', 'u', 'h', 'G']) { if (utf8len(JSON.stringify(msg)) <= CAP) break; if (k === 'b' || k === 'u' || k === 'h') stripP(msg, k); else { if (k === 'sp' && msg.sp) H.lastSp = ''; delete msg[k]; } }
+    for (const k of ['a', 'e', 'sp', 'pr', 'i', 'b', 'u', 'h', 'G']) { if (utf8len(JSON.stringify(msg)) <= CAP) break; if (k === 'b' || k === 'u' || k === 'h') stripP(msg, k); else { if (k === 'sp' && msg.sp) H.lastSp = ''; if (k === 'pr' && msg.pr) H.lastPr = null; delete msg[k]; } }
     if (utf8len(JSON.stringify(msg)) <= CAP) emitMsg(msg);
     let more = !!H.objMore || H.rem.length > 0 || H.mpend.length > 0 || H.gpend.length > 0;
     if (!more) for (const r of H.dirty) if (r.mask) { more = true; break; }
@@ -14311,20 +14354,18 @@ const NET = (function () {
     const pe = peerOf(sl); if (!pe) return;
     pollCmds(sl, pe);
     const ci = pe.presence && pe.presence.ci;
-    if (!Array.isArray(ci) || ci.length < 6 || ci.length > 13 || ci === sl.lastCi) return;
+    if (!Array.isArray(ci) || ci.length < 6 || ci.length > 18 || ci === sl.lastCi) return;
     sl.lastCi = ci;
     const mx = num(ci[0], -100, 100) / 100, mz = num(ci[1], -100, 100) / 100, a = int(ci[3], 0, 999), d = int(ci[4], 0, 999), sn = int(ci[5], 0, 999), jn = ci.length > 6 ? int(ci[6], 0, 999) : -1, hb = int(ci[2], 0, 31);
     const ax = ci.length > 8 ? num(ci[7], -100, 100) / 100 : 0, az = ci.length > 8 ? num(ci[8], -100, 100) / 100 : 0;
     const wn = ci.length > 10 ? int(ci[9], 0, 999) : -1, wd = ci.length > 10 ? int(ci[10], 0, 3) : 0;
     const p2 = sl.pl, live = g.mode === 'play' && !g.ui && g.trans <= 0;
-    /* how far the friend's phone says its hero walked (a running total, so a lost update loses nothing) */
-    if (p2 && ci.length >= 13) {
-      const wx = num(ci[11], -1e9, 1e9) / 100, wz = num(ci[12], -1e9, 1e9) / 100;
-      if (p2.wHas) {
-        const dx = wx - p2.wLx, dz = wz - p2.wLz, hubWalk = g.scene === 'hub' && (g.ui === 'shop' || g.ui === 'pick') && g.mode === 'play' && g.trans <= 0;
-        if (Math.hypot(dx, dz) < 8 && (live || hubWalk)) { p2.wAccX = (p2.wAccX || 0) + dx; p2.wAccZ = (p2.wAccZ || 0) + dz; }
-      }
-      p2.wHas = true; p2.wLx = wx; p2.wLz = wz;
+    /* where the friend's phone has its hero, which hand-over number it is on, and how much of the pushes it has applied */
+    if (p2 && ci.length >= 18) {
+      p2.gX = num(ci[11], -1e7, 1e7) / 100; p2.gZ = num(ci[12], -1e7, 1e7) / 100; p2.gF = num(ci[13], -700, 700) / 100;
+      p2.gTp = int(ci[14], 0, 1e9); p2.gOwn = ci[15] === 1;
+      p2.gPuX = num(ci[16], -1e9, 1e9) / 100; p2.gPuZ = num(ci[17], -1e9, 1e9) / 100; p2.gAt = performance.now();
+      if (!p2.gHas) { p2.gHas = true; p2.tp = (p2.tp || 0) + 1; p2.ownNow = false; }
     }
     if (p2 && p2.ctl) {
       const c = p2.ctl; let mag = Math.hypot(mx, mz), x = mx, z = mz;
@@ -14674,7 +14715,7 @@ const NET = (function () {
     if (fr.length && (g.ui === 'shop' || g.ui === 'pick') && g.scene === 'hub' && g.mode === 'play' && g.trans <= 0) {
       for (const pl of g.ps) {
         if (pl === g.p || pl.dead) continue;
-        withP(pl, () => { const x0 = pl.x, z0 = pl.z; if (!pl.down) updatePlayer(dt, pl.ctl || NOCTL); if (pl.wHas) netWalk(pl, x0, z0, !pl.down); });
+        withP(pl, () => { netPre(pl); const x0 = pl.x, z0 = pl.z; if (!pl.down) updatePlayer(dt, pl.ctl || NOCTL); netPost(pl, x0, z0, dt, !!pl.down); netEnd(pl); });
         if (pl.ctl) { pl.ctl.atkEdge = false; pl.ctl.dash = false; pl.ctl.shoot = false; pl.ctl.jump = false; pl.ctl.press = null; pl.ctl.swipe = null; }
       }
     }
@@ -14714,7 +14755,9 @@ const NET = (function () {
     h: null, u: null, uKey: '', c: null, bKey: '', dr: '', ban: -1, banT: 0, camX: 0, camZ: 0, camY: 0, camInit: false, view: 'top',
     ci: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ciAt: 0, atkN: 0, dashN: 0, shootN: 0, jumpN: 0, swN: 0, swD: 0, sy: 0, dynN: 0, made: 0, saveWD: null, tagAt: 0,
     rtt: 150, ptAt: 0, lastPe: -1, slot: -1, pdx: 0, pdz: 0, predId: 0, predAt: 0, spd: TUNE.pSpeed, offR: [],
-    wx: 0, wz: 0, wvx: 0, wvz: 0, dashT: 0, ddx: 0, ddz: 1, dashAt: 0, face: 0, faceOn: false, faceHold: 0, own: false, rHas: false, rx: 0, rz: 0, rwx: 0, rwz: 0,
+    px: 0, pz: 0, pHas: false, tp: -1, kvx: 0, kvz: 0, puX: 0, puZ: 0, kiX: 0, kiZ: 0, pr: null,
+    swT: 0, swDur: 0.2, swDir: 1, combo: 0, comboT: 0, swBuf: false, arcT: 0, arcF: 0, arcDone: true, shootF: 0,
+    wvx: 0, wvz: 0, dashT: 0, ddx: 0, ddz: 1, dashAt: 0, face: 0, faceOn: false, faceHold: 0, own: false, rHas: false, rx: 0, rz: 0, rwx: 0, rwz: 0,
     cq: [], cqn: 0, pickN: -1, pickDone: -1, shopOn: false, shopLeft: false, gs: null, famK: null, bk2: ''
   };
   const T9 = new Float32Array(9), dummy = new THREE.Object3D(), tmpCol = new THREE.Color();
@@ -15202,9 +15245,27 @@ const NET = (function () {
     if (v === 'top') { W = G.c.w; D = G.c.d; }
     g.scene = G.c.s;
     g.netArea = typeof c.a === 'string' && hasOwn(AREAS, c.a) ? c.a : '';
-    if (typeof c.wx === 'number' && typeof c.wz === 'number' && v === 'top') {
-      G.c.wx = num(c.wx, -1e11, 1e11) / 100; G.c.wz = num(c.wz, -1e11, 1e11) / 100; G.c.sd = int(c.sd, 0, 1e8); G.c.ar = int(c.ar, 0, 1e8);
+    if (typeof c.tp === 'number' && v === 'top') {
+      const pu = Array.isArray(c.pu) ? c.pu : [0, 0], ki = Array.isArray(c.ki) ? c.ki : [0, 0];
+      G.c.tp = int(c.tp, 0, 1e9); G.c.lk = c.lk === 1; G.c.gt = int(c.gt, 0, 7); G.c.f = num(c.f, -700, 700) / 100;
+      G.c.puX = num(pu[0], -1e9, 1e9) / 100; G.c.puZ = num(pu[1], -1e9, 1e9) / 100;
+      G.c.kiX = num(ki[0], -1e9, 1e9) / 100; G.c.kiZ = num(ki[1], -1e9, 1e9) / 100;
+      G.c.sd = int(c.sd, 0, 1e8); G.c.ar = int(c.ar, 0, 1e8); G.c.sw = int(c.sw, 0, 1e8);
+      guestNetRecv(G.c);
     }
+  }
+  /* the host hands my hero over (new number: start from the host's spot), holds it (stunned, down: follow the host),
+     or sends a push or a hit's knockback for me to apply */
+  function guestNetRecv(c) {
+    if (c.tp !== G.tp || !G.pHas) {
+      G.tp = c.tp; G.px = c.x; G.pz = c.y; G.pHas = true; G.face = c.f;
+      G.wvx = G.wvz = G.kvx = G.kvz = 0; G.dashT = 0; G.swT = 0; G.swBuf = false; G.arcT = 0;
+      G.puX = c.puX; G.puZ = c.puZ; G.kiX = c.kiX; G.kiZ = c.kiZ;
+      return;
+    }
+    if (c.lk || !G.own) { G.px = c.x; G.pz = c.y; G.face = c.f; G.puX = c.puX; G.puZ = c.puZ; G.kiX = c.kiX; G.kiZ = c.kiZ; return; }
+    G.px += c.puX - G.puX; G.pz += c.puZ - G.puZ; G.puX = c.puX; G.puZ = c.puZ;
+    G.kvx += c.kiX - G.kiX; G.kvz += c.kiZ - G.kiZ; G.kiX = c.kiX; G.kiZ = c.kiZ;
   }
   function onMsg(msg) {
     if (!msg || msg.sameTab || !S.mirror || msg.peer !== S.hostPeer) return;
@@ -15243,12 +15304,20 @@ const NET = (function () {
       if (d.u) applyUi(d.u);
       if (d.e) applyEvents(d.e);
       if (Array.isArray(d.sp) && d.sp.length <= 240) G.sp = d.sp.map(v => int(v, 0, 1e8));
+      if (Array.isArray(d.pr) && d.pr.length <= 600 && d.pr.length % 5 === 0) G.pr = d.pr.map(v => num(v, -1e7, 1e7) / 100);
     } catch (e) { G.errs++; }
     if (G.gaps + G.errs > 25 && now - G.gapT > 8000) { G.gapT = now; G.gaps = 0; G.errs = 0; G.sy++; guestPresence(); }
   }
+  /* what I send each time: the controls, then where my hero is, which way it faces, the hand-over number I'm on,
+     whether this phone runs it, and the pushes it has used */
+  function guestCi(mx, mz, held, ax, az, own) {
+    return [mx, mz, held, G.atkN, G.dashN, G.shootN, G.jumpN, ax, az, G.swN, G.swD,
+      Math.round(G.px * 100), Math.round(G.pz * 100), Math.round(wrapA(G.face || 0) * 100), G.tp < 0 ? 0 : G.tp, own ? 1 : 0,
+      Math.round(G.puX * 100), Math.round(G.puZ * 100)];
+  }
   function sendNeutral() {
     if (!S.rm) return;
-    G.ci = [0, 0, 0, G.atkN, G.dashN, G.shootN, G.jumpN, 0, 0, G.swN, G.swD, Math.round(G.wx * 100), Math.round(G.wz * 100)]; G.ciAt = performance.now();
+    G.ci = guestCi(0, 0, 0, 0, 0, false); G.ciAt = performance.now();
     S.rm.presence({ ci: G.ci }).catch(noop);
   }
   function guestUpdate(dt) {
@@ -15273,53 +15342,103 @@ const NET = (function () {
     const live = !g.ui;
     const mx = live ? Math.round(c.mx * 100) : 0, mz = live ? Math.round(c.mz * 100) : 0;
     const held = live ? (c.atkHeld ? 1 : 0) + (c.shootHeld ? 2 : 0) + (jHeld ? 4 : 0) + (c.touchMv ? 8 : 0) + (c.autoFire ? 16 : 0) : 0;
+    if (G.own && atkH.id !== null && atkH.fired && g.view !== 'side') {
+      if (c.shoot) G.shootF = G.face;
+      if (!(aimS.id !== null && aimS.atk && aimS.on)) { c.aim = true; c.ax = Math.sin(G.shootF); c.az = Math.cos(G.shootF); }
+    }
     const ax = live && c.aim ? Math.round(c.ax * 100) : 0, az = live && c.aim ? Math.round(c.az * 100) : 0;
     guestWalk(dt, c);
-    const ci = G.ci, now = performance.now(), wxi = Math.round(G.wx * 100), wzi = Math.round(G.wz * 100);
+    const ci = G.ci, now = performance.now(), nc = guestCi(mx, mz, held, ax, az, G.own);
     const same = mx === ci[0] && mz === ci[1] && held === ci[2] && G.atkN === ci[3] && G.dashN === ci[4] && G.shootN === ci[5] && G.jumpN === ci[6] &&
-        ax === ci[7] && az === ci[8] && G.swN === ci[9];
-    if (same && wxi === ci[11] && wzi === ci[12]) return;
-    /* a new press goes at once; a walk-only change waits a little, longer on the relay */
+        ax === ci[7] && az === ci[8] && G.swN === ci[9] && nc[14] === ci[14] && nc[15] === ci[15];
+    const moved = nc[11] !== ci[11] || nc[12] !== ci[12] || nc[13] !== ci[13] || nc[16] !== ci[16] || nc[17] !== ci[17];
+    if (same && !moved && now - G.ciAt < 500) return;
+    /* a new press goes at once; a walk-only change waits a little, longer on the relay; a still hero says so twice a second */
     if (now - G.ciAt < (same ? (relayOn() ? 100 : 33) : 33)) return;
-    G.ciAt = now; G.ci = [mx, mz, held, G.atkN, G.dashN, G.shootN, G.jumpN, ax, az, G.swN, G.swD, wxi, wzi];
+    G.ciAt = now; G.ci = nc;
     S.rm.presence({ ci: G.ci }).catch(noop);
   }
   /* my own hero: walk it here at once with the host's own walk and dash rules, and send the running total walked.
      Areas with their own movement (Bullet, Drum, Trap Vault) keep the older lead. */
   function guestOwnOk() {
     const c = G.c, h = G.h;
-    if (!c || c.v !== 'top' || !c.h || !G.objs.has(c.h) || typeof c.wx !== 'number') return false;
+    if (!c || c.v !== 'top' || !c.h || !G.objs.has(c.h) || typeof c.tp !== 'number' || c.lk || !G.pHas || c.tp !== G.tp) return false;
     const A = g.netArea && AREAS[g.netArea];
     if (A && A.player && !A.netWalk) return false;
     return !g.ui && g.mode === 'play' && !!h && !!h.in && !h.dn;
   }
   function guestWalk(dt, c) {
     const own = guestOwnOk();
-    if (own && !G.own) { const me = G.objs.get(G.c.h); G.face = me ? me.o.rotation.y : 0; }
     G.own = own;
-    if (!own) { G.wvx = 0; G.wvz = 0; G.dashT = 0; G.faceOn = false; return; }
+    if (!own) {
+      G.wvx = 0; G.wvz = 0; G.kvx = 0; G.kvz = 0; G.dashT = 0; G.swT = 0; G.swBuf = false; G.arcT = 0; G.faceOn = false;
+      if (G.pHas && G.c && typeof G.c.tp === 'number') { G.px = G.c.x; G.pz = G.c.y; }
+      return;
+    }
     let mx = c.mx || 0, mz = c.mz || 0, mag = Math.hypot(mx, mz);
     if (mag > 1) { mx /= mag; mz /= mag; mag = 1; }
-    const now = performance.now();
+    const now = performance.now(), hub = G.c.s === 'hub';
     if (c.dash && G.dashT <= 0 && G.h && G.h.dc > 0 && now - G.dashAt > G.rtt + 150) {
       if (mag > 0.2) { G.ddx = mx / mag; G.ddz = mz / mag; } else { G.ddx = Math.sin(G.face); G.ddz = Math.cos(G.face); }
       G.face = Math.atan2(G.ddx, G.ddz); G.dashT = TUNE.dashTime; G.dashAt = now;
+      G.swT = 0; G.swBuf = false; G.comboT = 0;
     }
-    if (c.atkEdge) G.faceHold = TUNE.swing[0] + 0.1;
-    if (G.faceHold > 0) G.faceHold -= dt;
-    if (c.atkEdge && G.dashT <= 0 && G.c.s !== 'hub') G.slowT = TUNE.swing[0];   // a swing halves walking, as on the host
-    if (G.slowT > 0) G.slowT -= dt;
+    /* swings, as the host runs them: a short step forward, half-speed walking, a buffered next swing */
+    if (!hub) {
+      if (G.swT > 0) {
+        if (c.atkEdge) G.swBuf = true;
+        G.swT -= dt;
+        if (!G.arcDone && G.swDur - G.swT >= TUNE.hitAt) { G.arcDone = true; G.arcT = 0.13; G.arcF = G.face; }
+        if (G.swT <= 0) { G.swT = 0; G.comboT = TUNE.comboWindow; }
+      } else if (G.comboT > 0) G.comboT -= dt;
+      if (G.swT <= 0 && G.dashT <= 0 && (c.atkEdge || G.swBuf)) {
+        G.combo = G.comboT > 0 && G.combo < 2 ? G.combo + 1 : 0; G.comboT = 0; G.swBuf = false;
+        const q = typeof lv === 'function' ? lv('quick') || 0 : 0;
+        G.swDur = G.swT = TUNE.swing[G.combo] / (1 + 0.15 * q); G.swDir = G.combo === 1 ? -1 : 1; G.arcDone = false;
+        G.kvx += Math.sin(G.face) * 2.2; G.kvz += Math.cos(G.face) * 2.2;
+      }
+    }
+    if (G.arcT > 0) G.arcT -= dt;
     if (G.dashT > 0) {
       G.dashT -= dt; G.wvx = G.ddx * TUNE.dashSpeed; G.wvz = G.ddz * TUNE.dashSpeed;
       if (G.dashT <= 0) { G.wvx *= 0.25; G.wvz *= 0.25; }
     } else {
-      const k = Math.min(1, dt * 16);
-      const sp = TUNE.pSpeed * (G.slowT > 0 ? 0.5 : 1);
+      const k = Math.min(1, dt * 16), sp = TUNE.pSpeed * (G.swT > 0 ? 0.5 : 1);
       G.wvx += (mx * sp - G.wvx) * k; G.wvz += (mz * sp - G.wvz) * k;
-      if (mag > 0.2 && G.faceHold <= 0) G.face = turn(G.face, Math.atan2(mx, mz), 18 * dt);
+      if (mag > 0.2 && G.swT <= 0) G.face = turn(G.face, Math.atan2(mx, mz), 18 * dt);
     }
-    G.wx += G.wvx * dt; G.wz += G.wvz * dt;
-    G.faceOn = G.dashT > 0 || (mag > 0.2 && G.faceHold <= 0);
+    G.px += (G.wvx + G.kvx) * dt; G.pz += (G.wvz + G.kvz) * dt;
+    const kd = Math.exp(-9 * dt); G.kvx *= kd; G.kvz *= kd;
+    guestClamp();
+    if (G.pr && G.pr.length) { guestPushOut(); guestClamp(); }
+    G.faceOn = true;
+  }
+  /* the room's walls and open gates, as the host's clampPlayer */
+  function guestClamp() {
+    const r = TUNE.pR, gt = G.c.gt || 0;
+    G.px = clamp(G.px, -W + r, W - r);
+    if (G.pz > D - r) G.pz = D - r;
+    if (G.pz < -D + r) {
+      let gi = -1;
+      for (let i = 0; i < 3; i++) if (((gt >> i) & 1) && Math.abs(G.px - GATE_X[i]) < GATE_HW) gi = i;
+      if (gi < 0) G.pz = -D + r;
+      else G.px = clamp(G.px, GATE_X[gi] - GATE_HW + r, GATE_X[gi] + GATE_HW - r);
+    }
+    if (G.pz < -D - 1.2) G.pz = -D - 1.2;
+  }
+  /* crates and pillars, as the host's pushOutProps */
+  function guestPushOut() {
+    const L = G.pr, r = TUNE.pR;
+    for (let i = 0; i + 4 < L.length; i += 5) {
+      const x = L[i], z = L[i + 1], dx = G.px - x, dz = G.pz - z;
+      if (L[i + 2] > 0.5) {
+        const d = Math.hypot(dx, dz), m = L[i + 3] + r;
+        if (d < m) { const k = d > 1e-4 ? 1 / d : 0; G.px = x + (k ? dx * k : 1) * m; G.pz = z + (k ? dz * k : 0) * m; }
+      } else {
+        const ox = L[i + 3] + r - Math.abs(dx), oz = L[i + 4] + r - Math.abs(dz);
+        if (ox > 0 && oz > 0) { if (ox < oz) G.px += (dx >= 0 ? 1 : -1) * ox; else G.pz += (dz >= 0 ? 1 : -1) * oz; }
+      }
+    }
   }
   function guestHud() {
     const h = G.h; if (!h) return;
@@ -15386,21 +15505,27 @@ const NET = (function () {
     const me = c && c.v !== 'side' && c.h && g.netArea !== 'drum' ? G.objs.get(c.h) : null;
     if (!me || !me.o || c.h !== G.predId) { G.predId = c && c.h || 0; G.pdx = 0; G.pdz = 0; G.rHas = false; return; }
     const o = me.o, sd = c.sd ? G.objs.get(c.sd) : null;
-    if (G.own && typeof c.wx === 'number') {
-      const r = TUNE.pR;
-      let px = c.x + (G.wx - c.wx), pz = c.y + (G.wz - c.wz);
-      px = clamp(px, -c.w + r, c.w - r); if (pz > c.d - r) pz = c.d - r;
-      if (!G.rHas || Math.hypot(px - G.rx, pz - G.rz) > 2.5) { G.rx = px; G.rz = pz; G.rHas = true; }
-      else {
-        const ex = G.rx + (G.wx - G.rwx), ez = G.rz + (G.wz - G.rwz), k = Math.min(1, dt * 12);
-        G.rx = ex + (px - ex) * k; G.rz = ez + (pz - ez) * k;
+    if (G.own && G.pHas) {
+      /* my own hero is drawn exactly where this phone walked it, with my own swing and arc */
+      const dx = G.px - o.position.x, dz = G.pz - o.position.z;
+      setOff(me, dx, dz, wrapA(G.face - o.rotation.y));
+      if (sd && sd.o) setOff(sd, G.px - sd.o.position.x, G.pz - sd.o.position.z, 0);
+      const sw = c.sw ? G.objs.get(c.sw) : null;
+      if (sw && sw.o) {
+        const k = G.swT > 0 ? 1 - G.swT / G.swDur : 0;
+        const tgt = G.swT > 0 ? G.swDir * (-1.4 + 2.8 * Math.min(1, k * 2.2)) : 0.35 + Math.sin(now / 1000 * 3) * 0.05;
+        setOff(sw, 0, 0, wrapA(tgt - sw.o.rotation.y));
       }
-      G.rwx = G.wx; G.rwz = G.wz;
-      const dx = G.rx - o.position.x, dz = G.rz - o.position.z;
-      setOff(me, dx, dz, G.faceOn ? wrapA(G.face - o.rotation.y) : 0);
-      if (sd) setOff(sd, G.rx - sd.o.position.x, G.rz - sd.o.position.z, 0);
       const ar = c.ar ? G.objs.get(c.ar) : null;
-      if (ar && ar.o && ar.o.visible) setOff(ar, dx, dz, 0);
+      if (ar && ar.o) {
+        if (G.arcT > 0) {
+          setOff(ar, G.px - ar.o.position.x, G.pz - ar.o.position.z, wrapA(G.arcF - Math.PI / 2 - ar.o.rotation.y));
+          ar.o.visible = true;
+          const rc = TUNE.reach * (typeof lv === 'function' ? 1 + 0.25 * (lv('long') || 0) : 1);
+          ar.o.scale.set(rc, 1, rc);
+          if (ar.o.material) { ar.o.material.opacity = (G.arcT / 0.13) * 0.85; if (ar.o.material.color) ar.o.material.color.setHex(0x9ffcff); }
+        } else ar.o.visible = false;
+      }
       G.pdx = 0; G.pdz = 0;
       return;
     }
@@ -15510,6 +15635,7 @@ const NET = (function () {
     G.saveWD = [W, D];
     G.objs.clear(); G.mats.clear(); G.geos.clear(); G.pend.clear(); G.recent.clear(); G.active.length = 0;
     G.offR.length = 0; G.rHas = false; G.own = false; G.dashT = 0; G.slowT = 0; G.sp = null; G.wvx = 0; G.wvz = 0;
+    G.pHas = false; G.tp = -1; G.pr = null; G.swT = 0; G.arcT = 0; G.kvx = 0; G.kvz = 0;
     G.lastN = 0; G.lastF = 0; G.lastAt = 0; G.gaps = 0; G.errs = 0; G.h = null; G.u = null; G.uKey = ''; G.c = null; G.dr = ''; G.ban = -1; G.banT = 0; G.camInit = false; G.view = '';
     G.cq = []; G.pickN = -1; G.pickDone = -1; G.shopOn = false; G.shopLeft = false; G.gs = null; G.famK = null; G.bk2 = '';
     if (S.rm) S.rm.presence({ cq: null }).catch(noop);
@@ -15528,7 +15654,7 @@ const NET = (function () {
     $('hud').classList.remove('hidden');
     releaseInputs();
     Object.keys(hudCache).forEach(k => delete hudCache[k]);
-    G.sy++; G.ci = [0, 0, 0, G.atkN, G.dashN, G.shootN, G.jumpN, 0, 0, G.swN, G.swD, Math.round(G.wx * 100), Math.round(G.wz * 100)];
+    G.sy++; G.ci = guestCi(0, 0, 0, 0, 0, false);
     guestPresence();
     netTag();
   }
