@@ -15581,9 +15581,22 @@ const NET = (function () {
       function linkOpen(c) {
         if (dead) { try { c.close(); } catch (e) { /* ignore */ } return; }
         if (role === 'guest') {
-          if ([...conns.values()].some(o => o !== c && o.open)) { try { c.close(); } catch (e) { /* ignore */ } return; }
-          clearTimeout(retryT); clearTimeout(stuckT);
-          if (pending && pending !== c && !pending.open) { const pc = pending; pending = null; try { pc.close(); } catch (e) { /* ignore */ } }
+          const cur = [...conns.values()].find(o => o !== c && o.open);
+          if (cur) {
+            if (c.relay || !cur.relay) { try { c.close(); } catch (e) { /* ignore */ } return; }
+            /* a direct link opened while the slower relay carries the game: move to the direct one, then drop the relay */
+            clearTimeout(stuckT); if (pending === c) pending = null;
+            conns.set(c.peer, c); if (!remote.has(c.peer)) remote.set(c.peer, {});
+            sendFull(c); firePeers();
+            try { cur.close(); } catch (e) { /* ignore */ }
+            return;
+          }
+          clearTimeout(retryT);
+          /* the relay opening first does not stop a direct try that is still going */
+          if (!c.relay) {
+            clearTimeout(stuckT);
+            if (pending && pending !== c && !pending.open) { const pc = pending; pending = null; try { pc.close(); } catch (e) { /* ignore */ } }
+          }
         } else {
           if (!conns.has(c.peer) && conns.size >= 3) { try { c.close(); } catch (e) { /* ignore */ } return; }
           if (!plinks.has(c.peer)) plinks.set(c.peer, new Set());
@@ -15628,6 +15641,16 @@ const NET = (function () {
         stuckT = setTimeout(() => { if (dead || c.open) return; stuckN++; try { c.close(); } catch (e) { /* ignore */ } retry(); }, 9000);
       }
       function retry() { clearTimeout(retryT); if (!dead && !linked()) retryT = setTimeout(connectHost, 2000); }
+      /* while the game runs on the relay, keep trying the direct link now and then, and switch to it once it opens */
+      let dirAt = 0;
+      function tryDirect() {
+        if (dead || peer.destroyed || peer.disconnected) return;
+        if (pending && !pending.open && performance.now() - dirAt < 10000) return;
+        dirAt = performance.now();
+        const c = peer.connect(hostId, { serialization: 'json', reliable: true }); pending = c; wire(c);
+        clearTimeout(stuckT);
+        stuckT = setTimeout(() => { if (dead || c.open) return; try { c.close(); } catch (e) { /* ignore */ } if (!linked()) retry(); }, 9000);
+      }
 
       /* ---- the backup relay ----
          host listens on every relay server; a guest whose direct link has not opened says hello on each,
@@ -15700,6 +15723,7 @@ const NET = (function () {
           rpub(L.cl, role === 'host' ? RB + '/g/' + key : RB + '/h', role === 'host' ? { k: 'pg' } : { f: peer.id, k: 'pg' });
         });
         if (role === 'guest' && !linked() && t - R.since > 6000) for (const cl of R.cls) rpub(cl, RB + '/h', { f: peer.id, k: 'hi' });
+        if (role === 'guest' && linked() && ![...conns.values()].some(c => c.open && !c.relay) && t - dirAt > 15000) tryDirect();
       }
       const relayT = setInterval(relayTick, 2000);
 
