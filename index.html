@@ -224,6 +224,9 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 .logo .stamp{position:absolute;right:-30px;bottom:-12px;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:900 16px Rubik,system-ui,sans-serif;color:#fff;background:#e8262b;border:3px solid var(--line);-webkit-text-stroke:0;text-shadow:none;box-shadow:3px 3px 0 var(--line);transform:rotate(16deg)}
 @keyframes twob{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(-3deg) scale(1.04)}}
 @media (prefers-reduced-motion:reduce){#title .tbg,.logoWrap .burst,.mascot,.logo{animation:none}}
+/* one button swings and shoots: tap = swing, hold = shoot */
+#bShoot{display:none!important}
+#bAttack::after{content:'HOLD: SHOOT';position:absolute;left:0;right:0;bottom:16%;text-align:center;font-size:8px;letter-spacing:.6px;opacity:.8}
 </style>
 </head>
 <body>
@@ -393,7 +396,7 @@ const TUNE = {
   shotBase: 7, stompBase: 14, sideBase: 12, bounce: 9.5, airDash: 13, diveSpeed: 20, rowGap: 3.4,
   dropDepth: 58, dropStar: 6, crusher: [1.55, 1.75, 1.95], crusherStar: 0.1,
   bossHp: [3600, 4200, 4800], bossGuard: 14, bossFill: 9,
-  stickR: 56, stickDead: 0.12, camShift: 0.12, aimWind: 0.12, aimPx: 14, swipePx: 18, swipeMs: 250
+  stickR: 56, stickDead: 0.12, camShift: 0.12, aimWind: 0.12, aimPx: 14, swipePx: 18, swipeMs: 250, holdShoot: 0.22
 };
 const EN = {
   grub:    { hp: 30, r: 0.42, speed: 1.9, score: 50,  kb: 1, gold: 0 },
@@ -1802,6 +1805,8 @@ const prevIn = { attack: false, dash: false, shoot: false };
 const stick = { active: false, id: null, bx: 0, by: 0, x: 0, y: 0, rx: 0, ry: 0, vx: 0, vy: 0, sw: null };
 /* the SHOOT button doubles as an aim stick (top view): drag off it to aim; a short windup before the first shot gives time to aim */
 const aimS = { id: null, x: 0, y: 0, t: 0, on: false, ax: 0, ay: 0, fired: false, rel: null };
+/* ATTACK held (a finger or a key): past TUNE.holdShoot it shoots where you face; drag off the button to aim */
+const atkH = { id: null, t: 0, fired: false, fa: 0 };
 /* quick swipes on the move stick, queued as one-tile steps (read by The Drum Vaults) */
 const swQ = [];
 /* player options kept on this device */
@@ -2467,6 +2472,22 @@ function readControls(dt) {
     c.shoot = true;
     if (aimS.rel.on) { c.aim = true; c.ax = aimS.rel.ax; c.az = aimS.rel.ay; }
     aimS.rel = null;
+  }
+  /* one button: tap ATTACK to swing; hold it to shoot the way you face (or where you drag off it).
+     Holding no longer repeats swings. The Drum Vaults judge each press on the beat, so there a hold does nothing extra. */
+  const drum = g.scene === 'area' && (g.area || g.netArea) === 'drum';
+  if (atkH.id !== null && !drum && !g.ui) {
+    c.atkHeld = false;
+    if ((performance.now() - atkH.t) / 1000 >= TUNE.holdShoot) {
+      const me = g.me || g.p;
+      if (!atkH.fired) { atkH.fired = true; c.shoot = true; atkH.fa = me ? me.face : 0; }
+      c.shootHeld = true; c.autoFire = false;
+      if (g.view !== 'side') {
+        c.aim = true;
+        if (aimS.id !== null && aimS.atk && aimS.on) { c.ax = aimS.ax; c.az = aimS.ay; }
+        else { c.ax = Math.sin(atkH.fa); c.az = Math.cos(atkH.fa); }
+      }
+    }
   }
   return c;
 }
@@ -4048,7 +4069,7 @@ function bh_gun(p, dt, c) {
     if (!held) B.rel = BH.REL;
     else if (can && g.t - B.dryT > 1.0) {
       B.dryT = g.t; sfx('nope'); pop('EMPTY', p.x, 1.9, p.z, 'hurt');
-      if (!B.dryHint && p === g.me) { B.dryHint = true; hint('Empty! Let go of SHOOT to reload.'); g.ad.hintT = 2.5; }
+      if (!B.dryHint && p === g.me) { B.dryHint = true; hint('Empty! Let go of ATTACK to reload.'); g.ad.hintT = 2.5; }
     }
   } else if (p.ammo < p.ammoMax && !held && g.t - B.lastShot > BH.IDLE) B.rel = BH.REL;
 }
@@ -4923,7 +4944,7 @@ defArea({
       ad.wave = 1;
       /* wave 1 always has a Plinker that flips a table, to show the trick */
       bh_wave(bh_mix(bh_pts(5, 4), ['cover'], ['cover', 'cover', 'grunt', 'burst', 'spread', 'spread'], bh_cap(4)));
-      ad.hints = [['SHOOT fires where the stick points. Hold SHOOT to keep that aim while you dodge.', 6],
+      ad.hints = [['Hold ATTACK to shoot the way you face; drag off it to aim. The aim stays while you dodge.', 6],
         ['DASH rolls: safe while it glows white. DASH + ATTACK together: blank.', 5]];
     } else if (i === 1) {
       ad.batT = 4;
@@ -5066,7 +5087,7 @@ defArea({
     /* HUD: magazine and blanks for the local player (written into the run's own SHOTS line) */
     if (playing && g.me && g.me.bh) {
       const p = g.me, B = p.bh, dry = p.ammo <= 0 && B.rel <= 0;
-      const s = (B.rel > 0 ? 'RELOADING' : dry ? 'EMPTY: LET GO OF SHOOT' : 'SHOTS ' + '▮'.repeat(p.ammo) + '<span class="e">' + '▮'.repeat(Math.max(0, p.ammoMax - p.ammo)) + '</span>') +
+      const s = (B.rel > 0 ? 'RELOADING' : dry ? 'EMPTY: LET GO OF ATTACK' : 'SHOTS ' + '▮'.repeat(p.ammo) + '<span class="e">' + '▮'.repeat(Math.max(0, p.ammoMax - p.ammo)) + '</span>') +
         ' · BLANKS ' + (B.blanks > 0 ? '◆'.repeat(B.blanks) : '<span class="e">◆</span>');
       const el = $('ammo');
       if (el.classList.contains('hidden')) el.classList.remove('hidden');
@@ -7226,6 +7247,7 @@ function bh_nextHint(ad) {
 /* ================= AREA: The Drum Vaults (one step per beat, on a tile grid) =================
    Modelled on how Crypt of the NecroDancer moves and fights (research notes: research/necrodancer-deep2.md).
    - The player stands on a floor tile and takes ONE action per beat: a step (a quick swipe on the left side, or an arrow key), ATTACK, DASH or SHOOT.
+     After acting on a beat, one more action fits on the half beat before the next one (foes still move on whole beats only).
    - Moving into a foe is the attack: if a foe stands in the weapon's reach in the direction pressed, you hit it and stay put.
      The weapon shape comes from the run's first family (Ember broadsword, Tide whip, Volt longsword, Shade rapier, else dagger),
      Long Blade adds a tile of reach. Every hit goes through strike(), so crits, multi-hits, burn and shock all apply.
@@ -7261,6 +7283,7 @@ function dr_hushed(k) { return DRB.hush && k >= 0 && k % 24 >= 16; }
 function dr_setBpm(b) { DRB.next = b; }
 function dr_early() { return Math.min(0.32, 0.5 * DRB.B); }
 function dr_late() { return Math.min(0.15, 0.25 * DRB.B); }
+function dr_half() { return Math.min(0.11, 0.18 * DRB.B); }     // how far off the half beat a press may land
 function dr_tick() {
   let d = g.t - DRB.lastG;
   const wall = performance.now(), wg = DRB.lastW ? (wall - DRB.lastW) / 1000 : 0;
@@ -7345,7 +7368,7 @@ function dr_sound(k, d) {
 /* ----- the groove chain (per player; carries across the area's rooms) ----- */
 function dr_pinit(pl) {
   if (pl.drLastK !== undefined) return;
-  pl.drLastK = -99; pl.drBadK = -99; pl.drCal = 0; pl.drKills = 0; pl.drCombo = 0; pl.drHitK = -99; pl.drArm = true; pl.drHeld = null;
+  pl.drLastK = -99; pl.drHalfK = -99; pl.drBadK = -99; pl.drCal = 0; pl.drKills = 0; pl.drCombo = 0; pl.drHitK = -99; pl.drArm = true; pl.drHeld = null;
   pl.drFace = [0, -1]; pl.drCx = Math.round(pl.x); pl.drCz = Math.round(pl.z); pl.drHop = null; pl.drFxT = -9; pl.drFxOn = true;
   pl.drHp = pl.hp; pl.drPopT = -9;
 }
@@ -7381,6 +7404,12 @@ function dr_judge(pl) {
   const B = DRB.B, bf = dr_bf(), x = bf - pl.drCal / B, early = dr_early(), late = dr_late();
   const kp = Math.floor(x), kn = kp + 1, dp = (x - kp) * B, dn = (kn - x) * B;
   if (dp <= late && dr_rest(kp)) return dr_restHit(kp);
+  /* the half beat: you already acted on beat kp, this press lands near kp + 1/2, and that half beat is unused.
+     Foes still move on whole beats only; a half-beat action never stands in for the next beat. */
+  if (kp >= 0 && kp >= DRB.hold && pl.drLastK >= kp && pl.drHalfK !== kp && Math.abs(dp - B / 2) <= dr_half()) {
+    pl.drHalfK = kp;
+    return { ok: true, k: kp, half: true };
+  }
   let k = null;
   if (dp <= late && kp > pl.drLastK && kp > DRB.last) k = kp;
   else if (dn <= early && kn > pl.drLastK) k = kn;
@@ -7543,6 +7572,18 @@ function dr_targets(pl, d, id) {
     if (out.length && !W0.all) return out.slice(0, 1);
   }
   return out;
+}
+/* ATTACK with nothing to hit or dig in reach, and a foe standing further down that line (before a wall or prop) */
+function dr_lineFoe(pl, d) {
+  if (dr_targets(pl, d, dr_wpn()).length) return false;
+  const t1 = dr_tile(pl, d, 1, 0), pr = dr_propAt(t1[0], t1[1]);
+  if (pr && pr.hp) return false;
+  for (let i = 1; i <= 9; i++) {
+    const t = dr_tile(pl, d, i, 0);
+    if (dr_solid(t[0], t[1])) return false;
+    if (dr_foesAt(t[0], t[1]).some(e => e.spawnT <= 0)) return true;
+  }
+  return false;
 }
 /* stick or keys -> a raw direction (the stick's own position, not the smoothed one, so a flick reads at once) */
 function dr_readDir(pl, c) {
@@ -7752,9 +7793,11 @@ function dr_player(pl, dt, c) {
   let fl = null;
   if (c.swipe) { fl = c.swipe; pl.drArm = false; pl.drHeld = fl; }   // a quick swipe: one tile, at once
   else if (!c.touchMv) fl = dr_flick(pl, mv);                          // keys (and a pad) still flick
-  const act = c.atkEdge ? 'atk' : c.dash ? 'dash' : c.shoot ? 'shoot' : fl ? 'step' : null;
+  let act = c.atkEdge ? 'atk' : c.dash ? 'dash' : c.shoot ? 'shoot' : fl ? 'step' : null;
   if (!act) return;
   const d = fl || dr_card(mv, 0.5) || pl.drFace;
+  /* one button: ATTACK swings at what is in reach (or digs); with nothing there but a foe further down the line, it shoots */
+  if (act === 'atk' && pl.ammo > 0 && pl.shotCd <= 0 && dr_lineFoe(pl, d)) act = 'shoot';
   let plan = null;
   if (act === 'dash') {
     plan = pl.dashCharges > 0 ? dr_dashPlan(pl, d) : null;
@@ -7763,7 +7806,7 @@ function dr_player(pl, dt, c) {
   const j = dr_judge(pl);
   if (j.ignore) return;
   if (j.fail) { dr_break(pl, j.why, true); pl.drBadK = j.k; dr_fx(pl, false); dr_stat('drOff'); return; }
-  if (j.ok) { pl.drLastK = j.k; dr_fx(pl, true); dr_stat('drOn'); }
+  if (j.ok) { if (!j.half) pl.drLastK = j.k; dr_fx(pl, true); dr_stat(j.half ? 'drHalf' : 'drOn'); }
   pl.drFace = d; pl.face = Math.atan2(d[0], d[1]);
   if (act === 'step') dr_step(pl, d);
   else if (act === 'atk') dr_swing(pl, d);
@@ -8538,11 +8581,11 @@ function dr_room0() {
   const W0 = DR_WPN[dr_wpn()];
   g.ad.onBeat = k => {
     if (k === 10) hint('Your ' + W0.name.toLowerCase() + ' ' + W0.tip + '. Brutes drop their armor for 3 beats after a slam.');
-    if (k === 26) hint('DASH next to a foe shoves it 2 tiles; otherwise it leaps 2 tiles. SHOOT fires down your line.');
+    if (k === 26) hint('DASH next to a foe shoves it 2 tiles; otherwise it leaps 2 tiles. ATTACK at a foe out of reach shoots it.');
     if (k === 42) hint('');
     if (k % 8 === 0 && dr_count('dr_tapper') < 2) { const s = dr_spot(4, true); if (s) dr_spawn('dr_tapper', s[0], s[1]); }
   };
-  hint('One tile per beat: swipe (or press an arrow key) as the markers meet. Walk into a foe to hit it.');
+  hint('One tile per beat: swipe (or press an arrow key) as the markers meet. The small ticks are half beats: one extra move fits there. Walk into a foe to hit it.');
 }
 function dr_room1() {
   /* drum-line tappers: 10 in the original room, a few more on bigger budgets (with a little more time) */
@@ -8628,7 +8671,11 @@ function dr_ui() {
   const hud = $('hud'); if (!hud) return null;
   const el = dr_div('position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 140px);width:min(76vw,320px);height:44px;transform:translateX(-50%);pointer-events:none;display:none', hud);
   dr_div('position:absolute;left:0;right:0;top:13px;height:3px;background:#ffffff30;border-radius:2px', el);
-  const mL = [], mR = [];
+  const mL = [], mR = [], hL = [], hR = [];
+  for (let i = 0; i < 4; i++) {
+    hL.push(dr_div('position:absolute;top:10px;width:4px;height:9px;margin-left:-2px;border-radius:2px;background:#ffffffb0', el));
+    hR.push(dr_div('position:absolute;top:10px;width:4px;height:9px;margin-left:-2px;border-radius:2px;background:#ffffffb0', el));
+  }
   for (let i = 0; i < 4; i++) {
     mL.push(dr_div('position:absolute;top:6px;width:7px;height:17px;margin-left:-4px;border-radius:3px;background:#fff;box-sizing:border-box', el));
     mR.push(dr_div('position:absolute;top:6px;width:7px;height:17px;margin-left:-4px;border-radius:3px;background:#fff;box-sizing:border-box', el));
@@ -8637,7 +8684,7 @@ function dr_ui() {
   const num = dr_div('position:absolute;left:50%;top:-2px;width:80px;margin-left:-40px;text-align:center;font:800 19px Rubik,system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #000c', el);
   const lbl = dr_div('position:absolute;left:-30px;right:-30px;top:28px;text-align:center;font:800 11px Rubik,system-ui,sans-serif;letter-spacing:1.2px;color:#fff;text-shadow:0 2px 0 #000c;white-space:nowrap', el);
   const vig = dr_div('position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;box-shadow:inset 0 0 120px 50px #000;opacity:0;transition:opacity .25s;display:none', hud);
-  DRB.ui = { el, mL, mR, c, num, lbl, vig, key: {} };
+  DRB.ui = { el, mL, mR, hL, hR, c, num, lbl, vig, key: {} };
   return DRB.ui;
 }
 function dr_hideUi() { if (DRB.ui) { DRB.ui.el.style.display = 'none'; DRB.ui.vig.style.display = 'none'; } }
@@ -8659,6 +8706,11 @@ function dr_drawUi(bf) {
       if (m.style.background !== bg) m.style.background = bg;
       m.style.border = bd;
     }
+  }
+  for (let i = 0; i < 4; i++) {
+    const hk = kb + i + 0.5, dd = hk - bf, off = dd / 4 * 47;
+    const op = hush || dd <= 0 || kb + i < 0 ? 0 : Math.max(0, 0.7 - dd / 6);
+    for (const [m, s] of [[U.hL[i], -1], [U.hR[i], 1]]) { m.style.left = (50 + s * off).toFixed(2) + '%'; m.style.opacity = op.toFixed(2); }
   }
   const fl = Math.max(0, 1 - ph * 4);
   U.c.style.transform = 'rotate(45deg) scale(' + (1 + 0.32 * fl).toFixed(3) + ')';
@@ -8704,7 +8756,7 @@ defArea({
     for (const pl of g.ps) {
       dr_pinit(pl);
       if (i === 0) { pl.drKills = 0; pl.drCal = 0; }
-      pl.drLastK = -99; pl.drBadK = -99; pl.drArm = false; pl.drHeld = null; pl.drHop = null; pl.drCombo = 0; pl.drHitK = -99; pl.drHp = pl.hp;
+      pl.drLastK = -99; pl.drHalfK = -99; pl.drBadK = -99; pl.drArm = false; pl.drHeld = null; pl.drHop = null; pl.drCombo = 0; pl.drHitK = -99; pl.drHp = pl.hp;
       const s = dr_freeNear(Math.round(pl.x), Math.round(pl.z), pl);
       pl.drCx = pl.x = s[0]; pl.drCz = pl.z = s[1]; pl.drFace = [0, -1]; pl.face = Math.PI;
     }
@@ -8847,10 +8899,11 @@ function platWire() {
   window.addEventListener('blur', () => { PLAT_IN.held = false; PLAT_IN.id = null; PLAT_IN.latch = false; if (PLAT_IN.el) PLAT_IN.el.classList.remove('on'); });
   try { setInterval(platBtnSync, 300); } catch (e) { /* no timers */ }
 }
-/* where the JUMP button goes: left of SHOOT and above DASH, kept clear of ATTACK, DASH and SHOOT */
+/* where the JUMP button goes: the spot the SHOOT button had (SHOOT is now a hold on ATTACK) */
 function platBtnLay() {
   const A = LAY.attack, Dd = LAY.dash, S = LAY.shoot;
   if (!A || !Dd || !S) return null;
+  return { x: Math.round(S.x), y: Math.round(S.y), r: Math.round(S.r) };   // SHOOT is folded into ATTACK, so JUMP takes its spot
   const r = Math.round(Dd.r * 1.08);
   let x = Dd.x - 4, y = S.y + 6;
   const clear = o => { const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy) || 1, need = o.r + r + 12; if (d < need) { x = o.x + dx / d * need; y = o.y + dy / d * need; } };
@@ -10026,7 +10079,7 @@ defArea({
   pal: [0x23314a, 0x283a55, 0x141c2c],
   view: 'side', sideShaft: true, diveDash: true, bumpCap: 2,
   rooms: [
-    { name: 'Root Shaft', sub: 'Fall to the bottom. In the air, ATTACK or SHOOT fires down and slows you. Landing reloads. DASH in the air dives straight down. Stomp soft foes', rule: 'Red foes cannot be stomped. A foe only knocks you up on its first 2 hits. Land a combo of 4 or more kills for a payout.' },
+    { name: 'Root Shaft', sub: 'Fall to the bottom. In the air, ATTACK fires down and slows you. Landing reloads. DASH in the air dives straight down. Stomp soft foes', rule: 'Red foes cannot be stomped. A foe only knocks you up on its first 2 hits. Land a combo of 4 or more kills for a payout.' },
     { name: 'Bone Shaft', sub: 'Red ledges fire if you stand on them. A skull you shoot turns red and chases, so stomp it', rule: 'Red ledges fire after a short fill. Shot skulls turn red and charge.' },
     { name: 'Hollow Shaft', sub: 'No safe ledges. Stomp the floating lamps to bounce and reload. Dark murks cannot be stomped', rule: 'Every ledge is red. Lamps are the only reload. Murks drift on set paths.' }
   ],
@@ -10858,7 +10911,7 @@ defArea({
       const types = swSpend(Math.min(14, roomBudget() + 2), stepFrac() < 0.3 ? 1 : 2, 0), sp = swFormation(types.length, V.open, 5);
       types.forEach((t, k) => swSpawnAt(t, sp[k][0], sp[k][1], 0.8 + k * 0.08));
     }
-    hint(['Hold ATTACK to keep swinging, hold SHOOT to keep firing. Grab the gems.', 'Grab gems. Stay out of the red lanes.',
+    hint(['Tap ATTACK to swing, hold it to keep firing. Grab the gems.', 'Grab gems. Stay out of the red lanes.',
       'Catch the hoarder before it digs in.', 'Keep moving. Watch her red zones.'][i]);
     A.hintT = 5;
   },
@@ -16438,7 +16491,7 @@ function releaseInputs() {
   for (const k in ptr) delete ptr[k];
   press.attack = press.dash = press.shoot = false;
   stick.active = false; stick.id = null; stick.rx = stick.ry = 0; stick.sw = null;
-  aimS.id = null; aimS.on = false; aimS.rel = null; swQ.length = 0;
+  aimS.id = null; aimS.on = false; aimS.rel = null; aimS.atk = false; swQ.length = 0; atkH.id = null; atkH.fired = false;
   tb.attack = false; tb.shoot = false;
   $('stickBase').classList.remove('on'); $('stickKnob').classList.remove('on');
   ['bAttack', 'bDash', 'bShoot'].forEach(id => $(id).classList.remove('on'));
@@ -16465,13 +16518,13 @@ document.addEventListener('keydown', e => {
   if (g.ui === 'shop') { if (c === 'Enter') leaveShop(); return; }
   if (GAMEKEYS.indexOf(c) >= 0) e.preventDefault();
   if (!e.repeat) {
-    if (ATK.indexOf(c) >= 0) press.attack = true;
+    if (ATK.indexOf(c) >= 0) { press.attack = true; if (atkH.id === null) { atkH.id = 'key'; atkH.t = performance.now(); atkH.fired = false; } }
     if (DASH.indexOf(c) >= 0) press.dash = true;
     if (SHOOT.indexOf(c) >= 0) press.shoot = true;
   }
   keys[c] = true;
 });
-document.addEventListener('keyup', e => { keys[e.code] = false; });
+document.addEventListener('keyup', e => { keys[e.code] = false; if (atkH.id === 'key' && !ATK.some(k => keys[k])) atkH.id = null; });
 window.addEventListener('blur', releaseInputs);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 const BTN_ID = { attack: 'bAttack', dash: 'bDash', shoot: 'bShoot' };
@@ -16484,14 +16537,18 @@ document.addEventListener('pointerdown', e => {
   const x = e.clientX, y = e.clientY, id = e.pointerId;
   if (near(LAY.pause, x, y, 1.35)) { e.preventDefault(); pauseGame(); return; }
   let best = null, bd = 1e9;
-  ['attack', 'dash', 'shoot'].forEach(n => {
+  ['attack', 'dash'].forEach(n => {   // SHOOT is folded into ATTACK (hold it)
     const b = LAY[n], d = Math.hypot(x - b.x, y - b.y);
     if (d <= b.r * 1.35 && d < bd) { bd = d; best = n; }
   });
   if (best) {
     e.preventDefault();
     ptr[id] = best;
-    if (best === 'attack') { press.attack = true; tb.attack = true; }
+    if (best === 'attack') {
+      press.attack = true; tb.attack = true;
+      atkH.id = id; atkH.t = performance.now(); atkH.fired = false;
+      if (aimS.id === null && aimWanted()) { aimS.id = id; aimS.x = x; aimS.y = y; aimS.t = performance.now(); aimS.on = false; aimS.fired = true; aimS.atk = true; aimS.ax = aimS.ay = 0; }
+    }
     if (best === 'dash') press.dash = true;
     if (best === 'shoot') {
       tb.shoot = true;
@@ -16553,6 +16610,8 @@ function endPtr(e) {
   const role = ptr[e.pointerId];
   if (!role) return;
   delete ptr[e.pointerId];
+  if (e.pointerId === atkH.id) atkH.id = null;
+  if (role === 'attack' && e.pointerId === aimS.id) { aimS.id = null; aimS.on = false; aimS.atk = false; }
   if (role === 'shoot' && e.pointerId === aimS.id) {
     if (!aimS.fired && e.type === 'pointerup') aimS.rel = { on: aimS.on, ax: aimS.ax, ay: aimS.ay };   // let go during the windup: one shot, now
     aimS.id = null; aimS.on = false;
