@@ -1430,6 +1430,7 @@ function tele(o) {
     t.edge = add(G, dynGeo('edge', 0.08 / Math.max(0.3, t.r)), t.edgeM, t.r, 1, t.r, 0, 0.04, 0);
   }
   t.mesh = G;
+  if (t.hide) G.visible = false;   // traps hit without showing their zone
   g.teles.push(t);
   placeTele(t);
   return t;
@@ -3554,7 +3555,7 @@ function sideMurk(e, dt, spd) {
   else { e.x = clamp(e.hx + Math.cos(e.ph) * 1.1, -SW + e.r, SW - e.r); e.y = e.hy + Math.sin(e.ph) * 1.1; }
   e.dir = Math.cos(e.ph) >= 0 ? 1 : -1;
 }
-/* spike ledges: stand on one and the spikes fire after the red fill */
+/* spike ledges: stand on one and the spikes fire a moment later (no zone shown: it is a trap) */
 function tickSpikes(dt) {
   if (g.ps.length > 1) { for (const q of g.ps) if (!q.dead && !q.down) withP(q, () => tickSpike1(dt)); return; }
   tickSpike1(dt);
@@ -3565,7 +3566,7 @@ function tickSpike1(dt) {
   L.cd -= dt;
   if (L.cd > 0) return;
   const time = 0.9 * TUNE.tele[g.L];
-  tele({ side: true, shape: 'box', x: (L.x0 + L.x1) / 2, y: L.y + 0.55, w: L.x1 - L.x0, h: 1.1, time, dmg: 1, hold: 0.12 });
+  tele({ side: true, hide: true, shape: 'box', x: (L.x0 + L.x1) / 2, y: L.y + 0.55, w: L.x1 - L.x0, h: 1.1, time, dmg: 1, hold: 0.12 });
   L.cd = time + 0.5;
 }
 /* chasers drop in from above if you hang around */
@@ -11889,7 +11890,7 @@ defArea({
    Mechanics copied from Spelunky (see research/spelunky-deep2.md): motion-sensor dart traps that fire once, the tiki stabber,
    the drop crusher and the sliding crush trap, push blocks, falling rocks, the idol boulder, the collapsing idol floor,
    lava, the ghost timer (warning, chaser through walls, splits as it lingers, the skull rule) and Olmec's three phases.
-   Every trap and foe attack shows a red zone that fills before it hits. Prefix: tv_ */
+   Foe attacks show a red zone that fills before they hit; traps do not (their own look and sound are the only warning). Prefix: tv_ */
 const TV_PAL = { col: 0x6b5a44, top: 0xd8c49a, edge: 0x3a2e20, back: 0x1d1711, back2: 0x281f16, ow: 0xcfb68a,
   spike: 0xe8e0d0, spikeBase: 0x7a2a1a, brk: 0x8a7458, brkTop: 0xc0a57a, pool: 0xff7a2a, spikeDmg: 1.6, poolDmg: 1.6, spikeRule: 'fall',
   ladder: 0x8a6438, rung: 0xc89a5a,
@@ -12683,7 +12684,7 @@ function tvTraps(dt) {
       const a = D.dir > 0 ? D.x : D.x - D.n, b = D.dir > 0 ? D.x + D.n : D.x;
       if (tvMovingIn(a, D.cy + 0.05, b, D.cy + 0.95)) {
         D.t = 0.35; sfx('clink');
-        tele({ side: true, shape: 'box', x: (a + b) / 2, y: D.y, w: Math.max(0.5, b - a), h: 0.42, time: 0.35, dmg: 0 });
+        tele({ side: true, hide: true, shape: 'box', x: (a + b) / 2, y: D.y, w: Math.max(0.5, b - a), h: 0.42, time: 0.35, dmg: 0 });
       }
     }
     if (D.t >= 0) {
@@ -12701,7 +12702,7 @@ function tvTraps(dt) {
       const a = S.dir > 0 ? S.x : S.x - 3, b = S.dir > 0 ? S.x + 3 : S.x;
       if (tvAnyIn(a, S.cy + 0.05, b, S.cy + 0.95)) {
         S.st = 'wind';
-        S.tel = tele({ side: true, shape: 'box', x: S.x + S.dir * 1.5, y: S.y, w: 3.0, h: 0.8, time: arm ? 0.4 : 0.5, dmg: 1.4, foes: 30, hold: 0.25, fx: () => sfx('swing') });
+        S.tel = tele({ side: true, hide: true, shape: 'box', x: S.x + S.dir * 1.5, y: S.y, w: 3.0, h: 0.8, time: arm ? 0.4 : 0.5, dmg: 1.4, foes: 30, hold: 0.25, fx: () => sfx('swing') });
       }
     } else if (S.st === 'wind') { if (S.tel.done || S.tel.live) { S.st = 'stab'; S.t = 0.3; } }
     else if (S.st === 'stab') { S.t -= dt; if (S.t <= 0) { S.st = 'cool'; S.t = arm ? 1.0 : 1.5; } }
@@ -12714,7 +12715,7 @@ function tvTraps(dt) {
 }
 function tvRockWarn(K) {
   K.st = 'warn'; K.t = 0;
-  K.tel = tele({ side: true, shape: 'box', x: K.x, y: (K.cy + 0.6 + K.fy) / 2, w: 0.9, h: Math.max(0.3, K.cy + 0.6 - K.fy), time: 0.6, dmg: 1, foes: 30,
+  K.tel = tele({ side: true, hide: true, shape: 'box', x: K.x, y: (K.cy + 0.6 + K.fy) / 2, w: 0.9, h: Math.max(0.3, K.cy + 0.6 - K.fy), time: 0.6, dmg: 1, foes: 30,
     hold: (K.cy - K.fy) / 16 + 0.05, fx: () => sfx('thud') });
 }
 function tvRock(K, dt, lev, arm) {
@@ -12741,7 +12742,7 @@ function tvCrusher(C, dt, lev, arm) {
     if (fy !== C.fy) { C.fy = fy; tvCrushLines(C); }
     if (C.top - C.fy >= 1 && tvAnyIn(C.x0 + 0.05, C.fy, C.x1 - 0.05, C.top)) {
       C.st = 'warn';
-      C.tel = tele({ side: true, shape: 'box', x: (C.x0 + C.x1) / 2, y: (C.top + C.fy) / 2, w: C.x1 - C.x0, h: C.top - C.fy, time: wu(0.6), dmg: 0 });
+      C.tel = tele({ side: true, hide: true, shape: 'box', x: (C.x0 + C.x1) / 2, y: (C.top + C.fy) / 2, w: C.x1 - C.x0, h: C.top - C.fy, time: wu(0.6), dmg: 0 });
     }
   } else if (C.st === 'warn') {
     if (C.tel.done || C.tel.live) { C.st = 'slam'; C.hit.clear(); sfx('boom'); }
@@ -12804,7 +12805,7 @@ function tvSlide(S, dt, lev) {
     S.dx = best[0]; S.dy = best[1]; S.end = n; S.st = 'wind'; S.hit.clear();
     const ex = S.x + S.dx * n, ey = S.y + S.dy * n;
     const ax = Math.min(S.x, ex), bx = Math.max(S.x, ex) + 1, ay = Math.min(S.y, ey), by = Math.max(S.y, ey) + 1;
-    S.tel = tele({ side: true, shape: 'box', x: (ax + bx) / 2, y: (ay + by) / 2, w: bx - ax, h: by - ay, time: wu(0.68), dmg: 0 });
+    S.tel = tele({ side: true, hide: true, shape: 'box', x: (ax + bx) / 2, y: (ay + by) / 2, w: bx - ax, h: by - ay, time: wu(0.68), dmg: 0 });
     sfx('clink');
   } else if (S.st === 'wind') {
     if (S.tel.done || S.tel.live) { S.st = 'slide'; S.done = 0; sfx('boom'); }
@@ -12896,7 +12897,7 @@ function tvBoulderMake(m) {
   const y = m.cy + 1 - 1.62;
   add(mesh, geo.sphere, lam(0x8a7a62), 0.85, 0.85, 0.85, 0, 0, 0);
   add(mesh, geo.box, lam(0x6a5a44), 1.0, 0.14, 1.0, 0, 0.2, 0.5).rotation.z = 0.6;
-  const ring = add(mesh, geo.outline, basic(0xff3b3b, 0.8), 0.92, 1, 0.92, 0, 0, 0.9); ring.rotation.x = Math.PI / 2;
+  const ring = add(mesh, geo.outline, basic(0xff3b3b, 0.8), 0.92, 1, 0.92, 0, 0, 0.9); ring.rotation.x = Math.PI / 2; ring.visible = false;
   mesh.position.set(m.x, y + 0.85, 0.1);
   g.ad.boulder = { x: m.x, y, vx: 0, vy: 0, dir: 1, st: 'sleep', t: 0, m: 1, mesh, ring, b: { x: m.x, y, hw: 0.8, h: 1.6 }, hit: new Set(), rot: 0 };
 }
@@ -12905,8 +12906,8 @@ function tvBoulderWake() {
   const P = nearestP(O.x, O.y);
   O.dir = P.x < O.x ? -1 : 1; O.st = 'rumble'; O.t = 0.9;
   const fy = tvColFloor(lev, O.x - 0.8, O.x + 0.8, Math.floor(O.y), null);
-  tele({ side: true, shape: 'box', x: O.x, y: (O.y + 1.6 + fy) / 2, w: 1.7, h: Math.max(0.5, O.y + 1.6 - fy), time: 0.9, dmg: 0 });
-  tele({ side: true, shape: 'box', x: O.x + O.dir * 5, y: fy + 0.85, w: 10, h: 1.7, time: 1.3, dmg: 0 });
+  tele({ side: true, hide: true, shape: 'box', x: O.x, y: (O.y + 1.6 + fy) / 2, w: 1.7, h: Math.max(0.5, O.y + 1.6 - fy), time: 0.9, dmg: 0 });
+  tele({ side: true, hide: true, shape: 'box', x: O.x + O.dir * 5, y: fy + 0.85, w: 10, h: 1.7, time: 1.3, dmg: 0 });
   banner('RUMBLE', 'The boulder breaks loose. Get out, or get above it', 0, 1.6); sfx('roar'); shake(0.3);
 }
 function tvBoulder(dt) {
@@ -13295,17 +13296,17 @@ defArea({
     const T = g.ad.traps;
     if (T) {
       for (const D of T.darts) {
-        D.line.visible = D.ends.visible = D.armed && D.n > 0;
+        D.line.visible = D.ends.visible = false;
         D.slot.material.color.setHex(D.t >= 0 ? (Math.floor(now * 20) % 2 ? 0xffffff : 0xff3b3b) : D.armed ? 0xff3b3b : 0x5a2018);
       }
       for (const S of T.stabs) {
         let k = 0.05;
         if (S.st === 'stab') k = 1; else if (S.st === 'cool') k = Math.max(0.05, 1 - (1.5 - S.t) * 2.5);
-        S.sp.scale.x = k; S.mark.visible = S.st === 'idle';
+        S.sp.scale.x = k; S.mark.visible = false;
       }
       for (const C of T.crush) {
         C.grp.position.set((C.x0 + C.x1) / 2 + (C.st === 'warn' ? (Math.random() - 0.5) * 0.08 : 0), C.y, -0.2);
-        C.l1.visible = C.l2.visible = C.st === 'idle' && C.t <= 0;
+        C.l1.visible = C.l2.visible = false;
       }
       for (const K of T.rocks) if (K.st === 'warn') K.mesh.position.set(K.x + (Math.random() - 0.5) * 0.1, K.cy + 0.62, 0.1);
       for (const S of T.slides) {
@@ -13673,9 +13674,8 @@ const NET = (function () {
   /* ---------- shared session state ---------- */
   const S = {
     st: 'idle', msg: '', role: null, room: null, rm: null, named: false, code: '', me: null, tok: 0, unsubs: [], since: 0,
-    phase: 'lobby', sentPhase: '', sentGp: undefined, hostPeer: null, gpeer: null, gGoneAt: 0, hostGoneAt: 0, accepted: false, full: false, hostPh: '',
-    p2: null, wantP2: false, hostMax: 0, lastCi: null, atkN: -1, dashN: -1, shootN: -1, jumpN: -1, swN: -1, lastSy: -1, lastNd: '', ndAt: 0, gasp: 0.46, gsd: 18,
-    gcx: 0, gcy: 0, gcam: undefined, gcamAd: null, gView: '', healAll: false, emitDenied: false, mirror: false, sawHost: 0
+    phase: 'lobby', sentPhase: '', sentGp: undefined, hostPeer: null, gs: [null, null, null], hostGoneAt: 0, accepted: false, full: false, hostPh: '',
+    hostMax: 0, healAll: false, emitDenied: false, mirror: false, sawHost: 0
   };
   /* particles and spark lines are local effects: never streamed, replayed as events instead */
   for (const p of PARTS) p.m.userData.nonet = true;
@@ -13825,7 +13825,8 @@ const NET = (function () {
     H.mpend.length = 0; H.gpend.length = 0;
     for (const r of H.mrecs.values()) r.pq = false;
     for (const r of H.grecs.values()) r.pq = false;
-    H.rem.length = 0; H.lastH = H.lastU = H.lastB = ''; H.hAge = H.uAge = H.bAge = 99; H.digAge = 0;
+    H.rem.length = 0; H.digAge = 0;
+    for (const sl of S.gs) if (sl) { sl.lastH = sl.lastU = sl.lastB = ''; sl.hAge = sl.uAge = sl.bAge = 99; }
   }
   function scanScene() {
     H.tick++; H.dirty.length = 0; H.inst.length = 0;
@@ -13987,8 +13988,8 @@ const NET = (function () {
     return eo;
   }
   function boss2() { return typeof boss === 'function' ? boss() : null; }
-  function buildH() {
-    const p = S.p2, me = g.p, vw = p || me;
+  function buildH(sl) {
+    const p = sl && sl.pl && !sl.pl.dead ? sl.pl : null, me = g.p, vw = p || me;
     let gi = { lbl: '', f: 0, boss: false };
     try { gi = goalInfo() || gi; } catch (e) { /* keep defaults */ }
     const b = boss2(); let gf = -1, gph = 0;
@@ -14003,30 +14004,29 @@ const NET = (function () {
       vw: g.view === 'side' ? 1 : 0, am: vw.ammo | 0, ax: vw.ammoMax | 0, rl: reloadP(vw) < 0 ? -1 : Math.floor(reloadP(vw) * 8), al: g.view === 'side' && !vw.grounded ? 1 : 0, dc: vw.dashCharges | 0,
       bf: [g.soak | 0, g.adren | 0, vw.capF >= 1 ? 1 : 0, g.overheal | 0, g.rushT > 0 ? 1 : 0],
       fl: Math.round(clamp(g.flash, 0, 1) * 100), fo: Math.round(clamp(fo, 0, 1) * 100),
-      bn: [H.ban.n, H.ban.t, H.ban.s, H.ban.k, Math.round(Math.max(0, g.bannerT) * 10)], ht: H.hint, pz: g.mode === 'pause' ? 1 : 0,
+      bn: [H.ban.n, H.ban.t, H.ban.s, H.ban.k, Math.round(Math.max(0, g.bannerT) * 10)], ht: H.hint, pz: g.mode === 'pause' ? 1 : 0, np: g.ps.length,
       jp: typeof platActive === 'function' && platActive() ? 1 : 0
     };
   }
-  function buildU() {
+  function buildU(sl) {
     if (g.mode === 'win' || g.mode === 'lose') return { s: 'res', w: g.mode === 'win' ? 1 : 0, pr: g.practice ? 1 : 0, ad: g.areasDone.length, r: [g.level, g.roomsWon, g.roomsLost, Math.floor(g.time), Math.round(g.score), g.kills, g.hitsTaken] };
-    const nx = gnx();
+    const p2 = sl && sl.pl, nx = nxOf(p2);
     if (nx && nx.gpick) return { s: 'gp', n: nx.gpick.n, k: nx.gpick.k, l: nx.gpick.l.map(b => (b && b.id) || '') };
     if (nx && nx.shop && nx.stock) {
-      const p2 = S.p2;
       return { s: 'gs', gd: g.gold, l: nx.stock.slice(0, 8).map(it => [it.t, it.id]), rr: nx.rr, hb: g.healBuys || {}, sm: Math.round((g.shopMul || 1) * 100),
         hp: [Math.max(0, Math.round(p2.hp)), Math.round(p2.maxHp)], hu: g.ps.some(pl => !pl.dead && pl.hp < pl.maxHp) ? 1 : 0, m: nx.msg || '' };
     }
     if (g.ui === 'pick' && g.scene !== 'hub') return { s: 'pick', k: g.pickKind, l: (g.choices || []).slice(0, 4).map(b => (b && b.id) || '') };
     return { s: 'play' };
   }
-  function buildB() {
-    const B = S.p2 && S.p2.B ? S.p2.B : { bl: g.bl, charms: g.charms, fams: g.fams, insp: g.insp, masts: g.masts };
+  function buildB(sl) {
+    const B = sl && sl.pl && sl.pl.B ? sl.pl.B : { bl: g.bl, charms: g.charms, fams: g.fams, insp: g.insp, masts: g.masts };
     return { bl: B.bl, ch: B.charms, f: B.fams, i: B.insp || '', ms: (B.masts || []).join(','), dr: g.scene === 'hub' ? (g.doors || []).map(d => [d.x, d.kind, d.reward || '', d.area || '', d.len || 0]) : [] };
   }
-  function buildC() {
-    const pl = S.p2 || g.p, hid = S.p2 && H2 ? recId(H2.G) : recId(hero.G);
+  function buildC(sl) {
+    const me = sl && sl.pl && HS[sl.k] ? sl.pl : null, pl = me || g.p, hid = me ? recId(HS[sl.k].G) : recId(hero.G);
     if (g.view === 'side') {
-      const x = S.p2 ? S.gcx : camera.position.x, y = S.p2 ? S.gcy : camera.position.y;
+      const x = me ? sl.cx : camera.position.x, y = me ? sl.cy : camera.position.y;
       return { v: 1, x: q2(x), y: q2(y), s: g.scene, h: hid };
     }
     return { v: 0, w: q2(W), d: q2(D), x: q2(pl.x), y: q2(pl.z), s: g.scene, h: hid, a: g.scene === 'area' && g.area ? g.area : '' };
@@ -14042,15 +14042,20 @@ const NET = (function () {
   }
   function buildMsg(first) {
     const msg = { v: V, k: S.code, n: ++H.n, f: H.tick };
-    if (first) { const gp = guestPeer(), pt = gp && gp.presence ? gp.presence.pt : null; if (typeof pt === 'number' && isFinite(pt)) msg.pe = pt; }
     if (first) {
-      msg.c = buildC();
-      const h = buildH(), hj = JSON.stringify(h);
-      if (hj !== H.lastH || ++H.hAge >= 8) { msg.h = h; H.lastH = hj; H.hAge = 0; }
-      const u = buildU(), uj = JSON.stringify(u);
-      if (uj !== H.lastU || ++H.uAge >= 15) { msg.u = u; H.lastU = uj; H.uAge = 0; }
-      const b = buildB(), bj = JSON.stringify(b);
-      if (bj !== H.lastB || ++H.bAge >= 40) { msg.b = b; H.lastB = bj; H.bAge = 0; }
+      /* each friend gets their own camera, HUD, screens and build, in their slot of P */
+      msg.P = S.gs.map(sl => {
+        if (!sl) return 0;
+        const o = { c: buildC(sl) }, gp = peerOf(sl), pt = gp && gp.presence ? gp.presence.pt : null;
+        if (typeof pt === 'number' && isFinite(pt)) o.pe = pt;
+        const h = buildH(sl), hj = JSON.stringify(h);
+        if (hj !== sl.lastH || ++sl.hAge >= 8) { o.h = h; sl.lastH = hj; sl.hAge = 0; }
+        const u = buildU(sl), uj = JSON.stringify(u);
+        if (uj !== sl.lastU || ++sl.uAge >= 15) { o.u = u; sl.lastU = uj; sl.uAge = 0; }
+        const b = buildB(sl), bj = JSON.stringify(b);
+        if (bj !== sl.lastB || ++sl.bAge >= 40) { o.b = b; sl.lastB = bj; sl.bAge = 0; }
+        return o;
+      });
       const E = H.ev;
       if (E.p.length || E.b.length || E.s.length || E.z.length) { msg.e = { p: E.p, b: E.b, s: E.s, z: E.z }; H.ev = { p: [], b: [], s: [], z: [] }; }
     }
@@ -14065,7 +14070,7 @@ const NET = (function () {
     if (G) msg.G = G;
     let room = MAX_BYTES - utf8len(JSON.stringify(msg)) - 40;
     if (room < 200 && msg.e) { delete msg.e; room = MAX_BYTES - utf8len(JSON.stringify(msg)) - 40; }
-    if (room < 200 && msg.h) { delete msg.h; H.lastH = ''; room = MAX_BYTES - utf8len(JSON.stringify(msg)) - 40; }
+    if (room < 200 && stripP(msg, 'h')) room = MAX_BYTES - utf8len(JSON.stringify(msg)) - 40;
     if (H.rem.length && room > 60) { const x = writeRem(Math.min(500, room * 0.25)); if (x) { msg.x = x; room -= x.length + 6; } }
     if (H.mpend.length && room > 60) { const m = writeMats(Math.min(800, room * 0.3)); if (m) { msg.m = m; room -= m.length + 6; } }
     const instAny = H.inst.length > 0;
@@ -14073,18 +14078,28 @@ const NET = (function () {
     if (instAny && room > 60) { const i = writeInst(room); if (i) { msg.i = i; room -= i.length + 6; } }
     if (++H.digAge >= 30 && room > 80) { const a = writeDigest(); if (a.length < room - 20) { msg.a = [H.next - 1, a]; H.digAge = 0; } }
     /* hard cap well under the room's 4 KiB: whatever is left out heals through the rolling refresh and the digest */
-    for (const k of ['a', 'e', 'i', 'b', 'u', 'h', 'G']) { if (utf8len(JSON.stringify(msg)) <= 4000) break; delete msg[k]; }
+    for (const k of ['a', 'e', 'i', 'b', 'u', 'h', 'G']) { if (utf8len(JSON.stringify(msg)) <= 4000) break; if (k === 'b' || k === 'u' || k === 'h') stripP(msg, k); else delete msg[k]; }
     if (utf8len(JSON.stringify(msg)) <= 4000) emitMsg(msg);
     let more = !!H.objMore || H.rem.length > 0 || H.mpend.length > 0 || H.gpend.length > 0;
     if (!more) for (const r of H.dirty) if (r.mask) { more = true; break; }
     H.objMore = false;
     return more;
   }
+  /* leave a per-friend part out of this message; it goes again next time */
+  function stripP(msg, k) {
+    let any = false;
+    if (Array.isArray(msg.P)) msg.P.forEach((o, i) => {
+      if (!o || o[k] === undefined) return;
+      delete o[k]; any = true;
+      const sl = S.gs[i]; if (sl) sl['last' + k.toUpperCase()] = '';
+    });
+    return any;
+  }
   function hostTick() {
-    const ci = guestPeer();
-    if (ci) {
+    for (const sl of S.gs) {
+      const ci = sl && peerOf(sl); if (!ci) continue;
       const pr = ci.presence;
-      if (pr.nd !== S.lastNd || performance.now() - S.ndAt > 1500) { S.lastNd = pr.nd; S.ndAt = performance.now(); serveNeeds(pr.nd); }
+      if (pr.nd !== sl.lastNd || performance.now() - sl.ndAt > 1500) { sl.lastNd = pr.nd; sl.ndAt = performance.now(); serveNeeds(pr.nd); }
     }
     rolling();
     scanScene();
@@ -14092,58 +14107,73 @@ const NET = (function () {
     while (n < 2) { const more = buildMsg(n === 0); n++; if (!more || !emitOk()) break; }
   }
 
-  /* ---------- host gameplay: the second player ---------- */
-  let H2 = null;
-  function buildH2() {
+  /* ---------- host gameplay: up to 3 friends, one slot each ---------- */
+  const MAXG = 3;
+  const GCOL = [{ n: 'orange', shell: 0xffb86b, glow: 0xffb020 }, { n: 'green', shell: 0x8cf27a, glow: 0x38d24f }, { n: 'pink', shell: 0xff9ad6, glow: 0xff4fc8 }];
+  const HS = [null, null, null];
+  function newSlot(k, peer) {
+    return { k, peer, pl: null, want: false, goneAt: 0, lastSy: -1, lastCi: null, atkN: -1, dashN: -1, shootN: -1, jumpN: -1, swN: -1, lastNd: '', ndAt: 0, lastCq: null,
+      asp: 0.46, sd: 18, cx: 0, cy: 0, cam: undefined, camAd: null, view: '', lastH: '', hAge: 99, lastU: '', uAge: 99, lastB: '', bAge: 99 };
+  }
+  const anyGuest = () => S.gs.some(Boolean);
+  const slotOf = pl => S.gs.find(sl => sl && sl.pl === pl) || null;
+  function guestPls() { const out = []; for (const sl of S.gs) if (sl && sl.pl && !sl.pl.dead) out.push(sl.pl); return out; }
+  function buildH2(k) {
+    const C = GCOL[k] || GCOL[0];
     const G2 = hero.G.clone(true), mats = new Map();
     G2.traverse(o => {
       if (!o.isMesh) return;
       let m = mats.get(o.material);
-      if (!m) { m = o.material.clone(); mats.set(o.material, m); if (m.isMeshBasicMaterial && m.color.getHex() === 0x59f0ff) m.color.setHex(0xffb020); }
+      if (!m) { m = o.material.clone(); mats.set(o.material, m); if (m.isMeshBasicMaterial && m.color.getHex() === 0x59f0ff) m.color.setHex(C.glow); }
       o.material = m;
     });
     const bi = hero.G.children.indexOf(hero.body), body = G2.children[bi];
     const sword = body.children[hero.body.children.indexOf(hero.sword)], boots = body.children[hero.body.children.indexOf(hero.boots)];
-    const shell = mats.get(hero.shell) || lam(0xffb86b);
-    shell.color.setHex(0xffb86b); if (shell.emissive) shell.emissive.setHex(0);
+    const shell = mats.get(hero.shell) || lam(C.shell);
+    shell.color.setHex(C.shell); if (shell.emissive) shell.emissive.setHex(0);
     sword.visible = true; body.rotation.set(0, 0, 0); G2.rotation.set(0, 0, 0);
     scene.add(G2);
     const shadow = add(scene, geo.circle, M.shadow, 0.45, 1, 0.45, 0, 0.012, 0);
-    const arc = add(scene, geo.arc, basic(0xffb86b, 0.8, true), 1, 1, 1, 0, 0.35, 0);
+    const arc = add(scene, geo.arc, basic(C.shell, 0.8, true), 1, 1, 1, 0, 0.35, 0);
     arc.visible = false;
     return { G: G2, body, sword, shell, shadow, arc, boots };
   }
-  function hideH2() { if (H2) { H2.G.visible = false; H2.shadow.visible = false; H2.arc.visible = false; } }
+  function hideHk(k) { const V2 = HS[k]; if (V2) { V2.G.visible = false; V2.shadow.visible = false; V2.arc.visible = false; } }
+  function hideH2() { for (let k = 0; k < MAXG; k++) hideHk(k); }
   /* each friend has their own build; gold is shared */
   function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, mast: null, masts: [], syn: {}, slots: 5 }; }
-  function addP2() {
-    const h = g.p; if (!h || S.p2) return;
+  function addGuest(sl) {
+    const h = g.p; if (!h || !sl || sl.pl) return;
     const p2 = newPlayer();
-    if (h.B && g.curB && g.curB !== h.B) bLoad(h.B);
-    h.B = {}; bSave(h.B); g.curB = h.B;
-    p2.B = freshB();
+    if (!h.B) { h.B = {}; bSave(h.B); g.curB = h.B; }
+    p2.B = freshB(); p2.slot = sl.k;
     p2.maxHp = p2.maxHp + 10 * mlv('vigor'); p2.hp = p2.maxHp; p2.dashMax = 1; p2.dashCharges = 1;
     p2.ammoMax = withP(p2, magSize); p2.ammo = p2.ammoMax;
     /* a friend who joins mid-run gets one power per room already won, so they can keep up */
     p2.nx = { gq: ['insp'].concat(new Array(Math.min(8, g.roomsWon || 0)).fill('bless')), gpick: null, gpn: 0, shop: false, left: false, stock: null, rr: 0, healed: false, cqN: -1, msg: '' };
-    { const pe = guestPeer(), cq = pe && pe.presence && pe.presence.cq; if (Array.isArray(cq)) for (const c of cq) if (Array.isArray(c)) p2.nx.cqN = Math.max(p2.nx.cqN, int(c[0], 0, 1e9)); }
-    p2.x = h.x + 0.7; p2.z = h.z; p2.y = h.y; p2.face = h.face; p2.dir = h.dir; p2.net = true;
+    { const pe = peerOf(sl), cq = pe && pe.presence && pe.presence.cq; if (Array.isArray(cq)) for (const c of cq) if (Array.isArray(c)) p2.nx.cqN = Math.max(p2.nx.cqN, int(c[0], 0, 1e9)); }
+    const OFF = [[0.7, 0], [-0.7, 0], [0, 0.7]][sl.k] || [0.7, 0];
+    p2.x = h.x + OFF[0]; p2.z = h.z + OFF[1]; p2.y = h.y; p2.face = h.face; p2.dir = h.dir; p2.net = true;
     p2.ctl = { mx: 0, mz: 0, mag: 0, atkHeld: false, atkEdge: false, dash: false, shoot: false, shootHeld: false, jump: false, jumpHeld: false, press: null, aim: false, ax: 0, az: 0, swipe: null, touchMv: false, autoFire: false };
-    g.ps.push(p2); S.p2 = p2; S.hostMax = h.maxHp; S.wantP2 = false; S.gView = '';
-    if (!H2) H2 = buildH2();
+    g.ps.push(p2); sl.pl = p2; sl.want = false; sl.view = '';
+    if (!HS[sl.k]) HS[sl.k] = buildH2(sl.k);
   }
-  function dropP2() {
-    const p2 = S.p2; S.p2 = null; S.wantP2 = false;
+  function dropGuest(sl) {
+    if (!sl) return;
+    const p2 = sl.pl; sl.pl = null; sl.want = false;
     if (!p2) return;
     p2.dead = true;
     const i = g.ps.indexOf(p2); if (i >= 0) g.ps.splice(i, 1);
-    hideH2();
+    hideHk(sl.k);
     const h = g.p;
-    if (h && h.B) { if (g.curB !== h.B) bLoad(h.B); delete h.B; }
-    g.curB = null;
-    if (S.gWait) { S.gWait = false; _hint(''); }
-    if (h && h.down) { h.down = false; h.hp = Math.max(1, Math.round(h.maxHp * 0.3)); h.iframe = 1.5; }
+    if (!guestPls().length) {
+      if (h && h.B) { if (g.curB !== h.B) bLoad(h.B); delete h.B; }
+      g.curB = null;
+    }
+    if (S.gWait && !guestPls().some(q => q.nx && q.nx.gpick)) { S.gWait = false; _hint(''); }
+    if (h && h.down && !g.ps.some(q => q !== h && !q.dead && !q.down)) { h.down = false; h.hp = Math.max(1, Math.round(h.maxHp * 0.3)); h.iframe = 1.5; }
   }
+  function dropAll() { for (const sl of S.gs) if (sl) dropGuest(sl); }
   function reviveAll() {
     for (const q of g.ps) {
       if (!q.down || q.dead) continue;
@@ -14165,68 +14195,72 @@ const NET = (function () {
     for (const q of g.ps) if (q !== p) { q.down = false; q.dead = true; }
     return false;
   }
-  function guestPeer() {
-    if (!S.rm || !S.gpeer) return null;
+  function peerOf(sl) {
+    if (!S.rm || !sl || !sl.peer) return null;
     const ps = S.rm.peers();
-    for (let i = 0; i < ps.length; i++) if (ps[i].peer === S.gpeer) return ps[i];
+    for (let i = 0; i < ps.length; i++) if (ps[i].peer === sl.peer) return ps[i];
     return null;
   }
   const SWD = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-  function pollInput() {
-    const pe = guestPeer(); if (!pe) return;
-    pollCmds(pe);
+  function pollInputs() { for (const sl of S.gs) if (sl) pollInput(sl); }
+  function pollInput(sl) {
+    const pe = peerOf(sl); if (!pe) return;
+    pollCmds(sl, pe);
     const ci = pe.presence && pe.presence.ci;
-    if (!Array.isArray(ci) || ci.length < 6 || ci.length > 11 || ci === S.lastCi) return;
-    S.lastCi = ci;
+    if (!Array.isArray(ci) || ci.length < 6 || ci.length > 11 || ci === sl.lastCi) return;
+    sl.lastCi = ci;
     const mx = num(ci[0], -100, 100) / 100, mz = num(ci[1], -100, 100) / 100, a = int(ci[3], 0, 999), d = int(ci[4], 0, 999), sn = int(ci[5], 0, 999), jn = ci.length > 6 ? int(ci[6], 0, 999) : -1, hb = int(ci[2], 0, 31);
     const ax = ci.length > 8 ? num(ci[7], -100, 100) / 100 : 0, az = ci.length > 8 ? num(ci[8], -100, 100) / 100 : 0;
     const wn = ci.length > 10 ? int(ci[9], 0, 999) : -1, wd = ci.length > 10 ? int(ci[10], 0, 3) : 0;
-    const p2 = S.p2, live = g.mode === 'play' && !g.ui && g.trans <= 0;
+    const p2 = sl.pl, live = g.mode === 'play' && !g.ui && g.trans <= 0;
     if (p2 && p2.ctl) {
       const c = p2.ctl; let mag = Math.hypot(mx, mz), x = mx, z = mz;
       if (mag > 1) { x /= mag; z /= mag; mag = 1; }
       c.mx = x; c.mz = z; c.mag = mag; c.atkHeld = (hb & 1) === 1; c.shootHeld = (hb & 2) === 2; c.jumpHeld = (hb & 4) === 4;
       c.touchMv = (hb & 8) === 8; c.autoFire = (hb & 16) === 16;
       c.aim = Math.hypot(ax, az) > 0.5; c.ax = c.aim ? ax : 0; c.az = c.aim ? az : 0;
-      if (live && S.swN >= 0 && wn >= 0 && wn !== S.swN) c.swipe = SWD[wd];
-      if (live && S.atkN >= 0 && a !== S.atkN) c.atkEdge = true;
-      if (live && S.dashN >= 0 && d !== S.dashN) c.dash = true;
-      if (live && S.shootN >= 0 && sn !== S.shootN) c.shoot = true;
-      if (live && S.jumpN >= 0 && jn >= 0 && jn !== S.jumpN) c.jump = true;
+      if (live && sl.swN >= 0 && wn >= 0 && wn !== sl.swN) c.swipe = SWD[wd];
+      if (live && sl.atkN >= 0 && a !== sl.atkN) c.atkEdge = true;
+      if (live && sl.dashN >= 0 && d !== sl.dashN) c.dash = true;
+      if (live && sl.shootN >= 0 && sn !== sl.shootN) c.shoot = true;
+      if (live && sl.jumpN >= 0 && jn >= 0 && jn !== sl.jumpN) c.jump = true;
     }
-    S.atkN = a; S.dashN = d; S.shootN = sn; S.jumpN = jn; S.swN = wn;
+    sl.atkN = a; sl.dashN = d; sl.shootN = sn; sl.jumpN = jn; sl.swN = wn;
   }
   /* the guest's side-view camera, computed here with the guest's own screen shape */
   const cv = new THREE.Vector3();
-  function guestSideCam(p2) {
-    if (g.view !== 'side') { S.gView = 'top'; return; }
+  function guestSideCam(sl) {
+    const p2 = sl.pl;
+    if (g.view !== 'side') { sl.view = 'top'; return; }
     const A = g.scene === 'area' ? curArea() : null;
-    if (S.gView !== 'side') { S.gView = 'side'; S.gcy = p2.y - 2; S.gcx = 0; S.gcam = undefined; }
+    if (sl.view !== 'side') { sl.view = 'side'; sl.cy = p2.y - 2; sl.cx = 0; sl.cam = undefined; }
     if (A && A.cam) {
-      if (S.gcamAd !== g.ad) { S.gcamAd = g.ad; S.gcam = undefined; }
+      if (sl.camAd !== g.ad) { sl.camAd = g.ad; sl.cam = undefined; }
       const me = g.me, cm = g.ad.cam, sd = CAM.sd, asp = camera.aspect;
-      g.me = p2; g.ad.cam = S.gcam; CAM.sd = S.gsd; camera.aspect = S.gasp;
-      try { A.cam(cv, 0); S.gcx = cv.x; S.gcy = cv.y; S.gcam = g.ad.cam; }
+      g.me = p2; g.ad.cam = sl.cam; CAM.sd = sl.sd; camera.aspect = sl.asp;
+      try { A.cam(cv, 0); sl.cx = cv.x; sl.cy = cv.y; sl.cam = g.ad.cam; }
       catch (e) { /* keep last */ }
       finally { g.me = me; g.ad.cam = cm; CAM.sd = sd; camera.aspect = asp; }
     } else {
       const look = p2.y - (g.scene === 'boss' ? 2.6 : 2.0);
-      S.gcy += (look - S.gcy) * 0.18; S.gcx = 0;
+      sl.cy += (look - sl.cy) * 0.18; sl.cx = 0;
     }
   }
   function renderOthersImpl(now) {
-    let other = null;
-    if (g.mode !== 'menu' && g.p) for (const pl of g.ps) if (pl !== g.p) { other = pl; break; }
-    if (!other || !H2) { hideH2(); return; }
-    const save = { G: hero.G, body: hero.body, sword: hero.sword, shell: hero.shell, shadow: hero.shadow, arc: hero.arc, boots: hero.boots };
-    Object.assign(hero, H2);
-    try { renderHero(other, now); } finally { Object.assign(hero, save); }
-    H2.shadow.visible = g.view === 'top' && !other.dead;
-    if (other === S.p2) guestSideCam(other);
+    const live = g.mode !== 'menu' && !!g.p;
+    for (let k = 0; k < MAXG; k++) {
+      const sl = S.gs[k], other = live && sl && sl.pl && g.ps.indexOf(sl.pl) >= 0 ? sl.pl : null, V2 = HS[k];
+      if (!other || !V2) { hideHk(k); continue; }
+      const save = { G: hero.G, body: hero.body, sword: hero.sword, shell: hero.shell, shadow: hero.shadow, arc: hero.arc, boots: hero.boots };
+      Object.assign(hero, V2);
+      try { renderHero(other, now); } finally { Object.assign(hero, save); }
+      V2.shadow.visible = g.view === 'top' && !other.dead;
+      guestSideCam(sl);
+    }
   }
 
   /* ---------- wrappers around the core ---------- */
-  const hostLive = () => S.role === 'host' && !!S.gpeer && S.phase === 'play';
+  const hostLive = () => S.role === 'host' && anyGuest() && S.phase === 'play';
   const _withP = withP;
   withP = function (pl, fn) {
     const a0 = g.arc;
@@ -14295,8 +14329,11 @@ const NET = (function () {
   areaRoomEnd = function (won, why) { const r = _areaRoomEnd(won, why); if (g.ps.length > 1) reviveAll(); return r; };
   const _roomEnd = roomEnd;
   roomEnd = function (won, why) { const r = _roomEnd(won, why); if (g.ps.length > 1) reviveAll(); return r; };
-  function preEnter() { if (S.role === 'host' && S.wantP2 && !S.p2 && g.mode !== 'menu' && g.ps.length === 1) addP2(); if (g.ps.length > 1) reviveAll(); }
-  const _enterHub = enterHub; enterHub = function (a) { preEnter(); const nx = gnx(); if (nx) { nx.stock = null; nx.rr = 0; nx.healed = false; nx.shop = false; nx.left = false; } return _enterHub(a); };
+  function preEnter() {
+    if (S.role === 'host' && g.mode !== 'menu') for (const sl of S.gs) if (sl && sl.want && !sl.pl) addGuest(sl);
+    if (g.ps.length > 1) reviveAll();
+  }
+  const _enterHub = enterHub; enterHub = function (a) { preEnter(); for (const q of guestPls()) { const nx = q.nx; if (nx) { nx.stock = null; nx.rr = 0; nx.healed = false; nx.shop = false; nx.left = false; } } return _enterHub(a); };
   const _enterArea = enterArea; enterArea = function (a, b) { preEnter(); return _enterArea(a, b); };
   const _enterRoom = enterRoom; enterRoom = function (a) { preEnter(); return _enterRoom(a); };
   const _enterBoss = enterBoss; enterBoss = function () { preEnter(); return _enterBoss(); };
@@ -14315,20 +14352,21 @@ const NET = (function () {
 
   /* ---------- the friend's own picks and shop (host side) ---------- */
   const GPK = ['bless', 'level', 'charm', 'mastery', 'prize'];
-  function gnx() { return S.role === 'host' && S.p2 && !S.p2.dead && S.p2.nx ? S.p2.nx : null; }
-  /* run fn as the friend: their build and pick queue, with no screens or sounds on the host */
-  function capture(fn) {
-    const p2 = S.p2, nx = p2.nx;
+  function nxOf(pl) { return S.role === 'host' && pl && !pl.dead && pl.nx && g.ps.indexOf(pl) >= 0 ? pl.nx : null; }
+  function guestNxs() { return guestPls().filter(q => q.nx); }
+  /* run fn as one friend: their build and pick queue, with no screens or sounds on the host */
+  function capture(p2, fn) {
+    const nx = p2.nx;
     return withP(p2, () => {
       const hq = g.queue, hui = g.ui, hk = g.pickKind, hc = g.choices, hs = g.stock, hr = g.rerolls, hsel = g.sel, hm = g.shopMsg;
-      g.queue = nx.gq; S.cap = true;
+      g.queue = nx.gq; S.cap = p2;
       try { return fn(nx); }
-      finally { nx.gq = g.queue; g.queue = hq; g.ui = hui; g.pickKind = hk; g.choices = hc; g.stock = hs; g.rerolls = hr; g.sel = hsel; g.shopMsg = hm; S.cap = false; }
+      finally { nx.gq = g.queue; g.queue = hq; g.ui = hui; g.pickKind = hk; g.choices = hc; g.stock = hs; g.rerolls = hr; g.sel = hsel; g.shopMsg = hm; S.cap = null; }
     });
   }
-  function guestNext() {
-    const nx = gnx(); if (!nx || nx.gpick || !nx.gq.length) return;
-    capture(() => {
+  function guestNext(p2) {
+    const nx = nxOf(p2); if (!nx || nx.gpick || !nx.gq.length) return;
+    capture(p2, () => {
       let n = 0;
       while (g.queue.length && !nx.gpick && n++ < 12) {
         const k = g.queue[0];
@@ -14339,12 +14377,12 @@ const NET = (function () {
       }
     });
   }
-  function guestChoose(i, n) {
-    const nx = gnx(), P = nx && nx.gpick;
+  function guestChoose(p2, i, n) {
+    const nx = nxOf(p2), P = nx && nx.gpick;
     if (!P || P.n !== n || !P.l[i]) return;
     const b = P.l[i], k = P.k;
     nx.gpick = null;
-    capture(() => {
+    capture(p2, () => {
       if (k === 'insp') {
         g.insp = b.id; nx.stock = null;
       } else if (k === 'mastery') { if (!hasMast(b.id)) g.masts.push(b.id); if (!g.mast) g.mast = b.id; }
@@ -14356,28 +14394,28 @@ const NET = (function () {
       } else { gainPower(b.id); if (b.id === 'pockets') syncMag(false); }
     });
   }
-  function waitHint() { if (!S.gWait) { S.gWait = true; _hint('Your friend is picking their own power'); } }
+  function waitHint() { if (!S.gWait) { S.gWait = true; _hint(guestPls().length > 1 ? 'Waiting for your friends to pick their own powers' : 'Your friend is picking their own power'); } }
+  const pickPending = () => guestNxs().some(q => q.nx.gpick);
   /* the friend's shop opens when they stand on the shop mat in the hub */
-  function guestShopTick() {
-    const nx = gnx(); if (!nx) return;
-    const p2 = S.p2;
+  function guestShopTick(p2) {
+    const nx = nxOf(p2); if (!nx) return;
     if (g.scene !== 'hub' || g.mode !== 'play' || p2.down) { nx.shop = false; nx.left = false; return; }
     const dm = Math.hypot(p2.x - STALL.x, p2.z - STALL.z);
     if (dm < STALL.r) {
       if (!nx.shop && !nx.left) {
         nx.shop = true; nx.msg = '';
-        capture(() => {
+        capture(p2, () => {
           if (!nx.stock) { g.stock = null; rollStock(); nx.stock = g.stock; nx.rr = 0; }
           if (!nx.healed) { nx.healed = true; if (p2.hp < p2.maxHp) { const was = p2.hp; _heal(Math.round(p2.maxHp * TUNE.shopHeal)); nx.msg = 'healed ' + Math.round(p2.hp - was) + ' HP'; } }
         });
       }
     } else if (dm > STALL.r + 0.25) { nx.shop = false; nx.left = false; }
   }
-  function guestShopCmd(t, a, b) {
-    const nx = gnx(); if (!nx) return;
+  function guestShopCmd(p2, t, a, b) {
+    const nx = nxOf(p2); if (!nx) return;
     if (t === 'x') { nx.shop = false; nx.left = true; return; }
     if (!nx.shop || !nx.stock) return;
-    capture(() => {
+    capture(p2, () => {
       g.ui = 'shop'; g.stock = nx.stock; g.rerolls = nx.rr; g.sel = -1;
       if (t === 'b') { const it = g.stock[a]; if (it && it.id === b) buy(a); }
       else if (t === 's') { if (a >= 0 && a < SLOTS && g.charms[a] && g.charms[a] === b) { g.sel = a; sellSel(); } }
@@ -14389,17 +14427,17 @@ const NET = (function () {
     if (g.ui === 'shop') renderShop();
   }
   /* commands the friend sends: a pick, or a shop action. Each has a number, so none runs twice */
-  function pollCmds(pe) {
-    const nx = gnx(), cq = pe.presence && pe.presence.cq;
-    if (!nx || !Array.isArray(cq) || cq === S.lastCq) return;
-    S.lastCq = cq;
+  function pollCmds(sl, pe) {
+    const p2 = sl.pl, nx = nxOf(p2), cq = pe.presence && pe.presence.cq;
+    if (!nx || !Array.isArray(cq) || cq === sl.lastCq) return;
+    sl.lastCq = cq;
     for (const c of cq.slice(-8)) {
       if (!Array.isArray(c)) continue;
       const n = int(c[0], 0, 1e9); if (n <= nx.cqN) continue;
       nx.cqN = n;
       const t = str(c[1], 2), a = int(c[2], -1, 99), b = typeof c[3] === 'string' ? str(c[3], 32) : int(c[3], -1, 999);
-      if (t === 'p') guestChoose(a, b);
-      else if ('bswrhx'.indexOf(t) >= 0 && t.length === 1) guestShopCmd(t, a, b);
+      if (t === 'p') guestChoose(p2, a, b);
+      else if ('bswrhx'.indexOf(t) >= 0 && t.length === 1) guestShopCmd(p2, t, a, b);
     }
   }
   const _pop = pop;
@@ -14432,13 +14470,13 @@ const NET = (function () {
   hint = function (t) { _hint(t); H.hint = String(t || '').slice(0, 160); };
   const _showPick = showPick;
   showPick = function (kind, list) {
-    if (S.cap) { const nx = S.p2.nx; nx.gpn = (nx.gpn + 1) % 1000; nx.gpick = { n: nx.gpn, k: kind, l: (list || []).slice(0, 4) }; return; }
+    if (S.cap) { const nx = S.cap.nx; nx.gpn = (nx.gpn + 1) % 1000; nx.gpick = { n: nx.gpn, k: kind, l: (list || []).slice(0, 4) }; return; }
     _showPick(kind, list);
-    const nx = gnx();
-    if (nx) {
+    const fr = guestNxs();
+    if (fr.length) {
       if (S.hostOnly > 0) S.hostOnly--;
-      else if (GPK.indexOf(kind) >= 0) nx.gq.push(kind);
-      $('pickHint').textContent += ' Your friend picks their own.';
+      else if (GPK.indexOf(kind) >= 0) for (const q of fr) q.nx.gq.push(kind);
+      $('pickHint').textContent += fr.length > 1 ? ' Your friends pick their own.' : ' Your friend picks their own.';
     }
   };
   /* the host waits at a room's exit until the friend has picked too */
@@ -14446,8 +14484,9 @@ const NET = (function () {
   openNextPick = function () {
     const r = _onpH();
     if (r || S.cap) return r;
-    const nx = gnx();
-    if (nx) { guestNext(); if (nx.gpick) { waitHint(); return true; } }
+    const fr = guestNxs();
+    for (const q of fr) guestNext(q);
+    if (fr.some(q => q.nx.gpick)) { waitHint(); return true; }
     return false;
   };
   const _chooseH = choose;
@@ -14455,7 +14494,7 @@ const NET = (function () {
     if (S.mirror) { guestPick(i); return; }
     const k = g.pickKind, b = g.ui === 'pick' && g.choices ? g.choices[i] : null;
     const r = _chooseH(i);
-    if (b && gnx() && k === 'prize' && b.id === 'extra') S.hostOnly = (S.hostOnly || 0) + 2;
+    if (b && guestNxs().length && k === 'prize' && b.id === 'extra') S.hostOnly = (S.hostOnly || 0) + 2;
     return r;
   };
   const _renderShop = renderShop;
@@ -14508,24 +14547,26 @@ const NET = (function () {
   const _update = update;
   update = function (dt) {
     if (S.mirror) { guestUpdate(dt); return; }
-    if (S.role === 'host' && S.gpeer) pollInput();
-    const nx = gnx();
-    if (nx) {
-      guestNext(); guestShopTick();
-      /* while the friend picks during a fight, the fight waits for them */
-      if (nx.gpick && !g.ui && g.mode === 'play' && g.trans <= 0 && g.enemies.some(e => !e.dead)) { waitHint(); return; }
-      if (S.gWait && !nx.gpick) { S.gWait = false; _hint(H.hint); }
+    if (S.role === 'host' && anyGuest()) pollInputs();
+    const fr = guestNxs();
+    if (fr.length) {
+      for (const q of fr) { guestNext(q); guestShopTick(q); }
+      /* while a friend picks during a fight, the fight waits for them */
+      const pend = pickPending();
+      if (pend && !g.ui && g.mode === 'play' && g.trans <= 0 && g.enemies.some(e => !e.dead)) { waitHint(); return; }
+      if (S.gWait && !pend) { S.gWait = false; _hint(H.hint); }
     }
     _update(dt);
-    /* while the host shops or picks in the hub, the friend can still walk around */
-    if (nx && (g.ui === 'shop' || g.ui === 'pick') && g.scene === 'hub' && g.mode === 'play' && g.trans <= 0) {
+    /* while the host shops or picks in the hub, friends can still walk around */
+    if (fr.length && (g.ui === 'shop' || g.ui === 'pick') && g.scene === 'hub' && g.mode === 'play' && g.trans <= 0) {
       for (const pl of g.ps) {
         if (pl === g.p || pl.dead) continue;
         withP(pl, () => { if (!pl.down) updatePlayer(dt, pl.ctl || NOCTL); });
         if (pl.ctl) { pl.ctl.atkEdge = false; pl.ctl.dash = false; pl.ctl.shoot = false; pl.ctl.jump = false; pl.ctl.press = null; pl.ctl.swipe = null; }
       }
     }
-    if (S.role === 'host' && S.wantP2 && !S.p2 && g.scene === 'hub' && g.mode === 'play' && !g.ui && g.trans <= 0 && g.ps.length === 1) addP2();
+    if (S.role === 'host' && g.scene === 'hub' && g.mode === 'play' && !g.ui && g.trans <= 0)
+      for (const sl of S.gs) if (sl && sl.want && !sl.pl && sl.peer) addGuest(sl);
   };
   const _render = render;
   render = function () {
@@ -14537,7 +14578,7 @@ const NET = (function () {
   const _toMenu = toMenu;
   toMenu = function () {
     if (S.role === 'guest') { leaveRoom(); S.st = 'idle'; }
-    if (S.p2) dropP2();
+    dropAll();
     _toMenu();
     updateCoopBtn();
     if (S.role === 'host') { renderLobby(); showScreen('lobby'); }
@@ -14559,7 +14600,7 @@ const NET = (function () {
     lastN: 0, lastF: 0, lastAt: 0, iv: 66, gaps: 0, gapT: 0, errs: 0, ndStr: '', ndAt: 0, gcAt: 0, msgAt: 0,
     h: null, u: null, uKey: '', c: null, bKey: '', dr: '', ban: -1, banT: 0, camX: 0, camZ: 0, camY: 0, camInit: false, view: 'top',
     ci: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ciAt: 0, atkN: 0, dashN: 0, shootN: 0, jumpN: 0, swN: 0, swD: 0, sy: 0, dynN: 0, made: 0, saveWD: null, tagAt: 0,
-    rtt: 150, ptAt: 0, lastPe: -1, pdx: 0, pdz: 0, pax: 0, paz: 0, predO: null, predId: 0, predAt: 0, spd: TUNE.pSpeed,
+    rtt: 150, ptAt: 0, lastPe: -1, slot: -1, pdx: 0, pdz: 0, pax: 0, paz: 0, predO: null, predId: 0, predAt: 0, spd: TUNE.pSpeed,
     cq: [], cqn: 0, pickN: -1, pickDone: -1, shopOn: false, shopLeft: false, gs: null, famK: null, bk2: ''
   };
   const T9 = new Float32Array(9), dummy = new THREE.Object3D(), tmpCol = new THREE.Color();
@@ -15050,8 +15091,14 @@ const NET = (function () {
   }
   function onMsg(msg) {
     if (!msg || msg.sameTab || !S.mirror || msg.peer !== S.hostPeer) return;
-    const d = msg.data;
+    let d = msg.data;
     if (!d || typeof d !== 'object' || d.v !== V || d.k !== S.code || typeof d.n !== 'number') return;
+    if (Array.isArray(d.P)) {
+      /* our own camera, HUD, screens and build sit in our slot */
+      const o = G.slot >= 0 ? d.P[G.slot] : null;
+      d = Object.assign({}, d); delete d.P;
+      if (o && typeof o === 'object') for (const k of ['c', 'h', 'u', 'b', 'pe']) if (o[k] !== undefined) d[k] = o[k];
+    }
     const now = performance.now();
     G.msgAt = now;
     if (G.lastN && d.n !== G.lastN + 1) { G.gaps++; }
@@ -15550,9 +15597,11 @@ const NET = (function () {
   }
   function hostPresence() {
     if (!S.rm) return;
-    S.sentPhase = S.phase; S.sentGp = S.gpeer;
-    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp: S.gpeer || null } }).catch(noop);
+    const gp = gpList();
+    S.sentPhase = S.phase; S.sentGp = gp.join(',');
+    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp } }).catch(noop);
   }
+  function gpList() { return S.gs.map(sl => sl ? sl.peer : null); }
   function guestPresence() {
     if (!S.rm) return;
     let asp = 0.46, sd = 18;
@@ -15580,7 +15629,7 @@ const NET = (function () {
         : 'This browser cannot play together. Here you can still play solo.';
       renderLobby(); return false;
     }
-    S.code = code; S.role = role; S.gpeer = null; S.hostPeer = null; S.accepted = false; S.full = false; S.hostPh = ''; S.lastSy = -1; S.gGoneAt = 0; S.hostGoneAt = 0; S.emitDenied = false; S.sawHost = 0;
+    S.code = code; S.role = role; S.gs = [null, null, null]; S.hostPeer = null; S.accepted = false; S.full = false; S.hostPh = ''; S.hostGoneAt = 0; S.emitDenied = false; S.sawHost = 0; G.slot = -1;
     let rm = null;
     if (room.p2p) {
       try { rm = await room.join('cc-' + code.toLowerCase(), role); S.named = true; }
@@ -15613,8 +15662,8 @@ const NET = (function () {
       else rm.presence({ cc: null, ci: null, nd: null, cq: null }).catch(noop);
     }
     if (S.mirror) exitMirror('title');
-    if (S.p2) dropP2();
-    S.role = null; S.code = ''; S.gpeer = null; S.hostPeer = null; S.wantP2 = false; S.accepted = false; S.full = false;
+    dropAll();
+    S.role = null; S.code = ''; S.gs = [null, null, null]; S.hostPeer = null; S.accepted = false; S.full = false; G.slot = -1;
     H.ev = { p: [], b: [], s: [], z: [] };
     updateCoopBtn();
   }
@@ -15648,27 +15697,29 @@ const NET = (function () {
     if (S.role === 'host') hostPeers(ps); else if (S.role === 'guest') guestPeers(ps);
   }
   function hostPeers(ps) {
-    let cur = null, cand = null;
+    const seen = new Set(), cands = [];
     for (const p of ps) {
       if (p.sameTab || p.kind !== 'viewer') continue;
       const c = p.presence && p.presence.cc;
       if (!c || typeof c !== 'object' || c.r !== 'g' || c.k !== S.code || c.v !== V) continue;
-      if (p.peer === S.gpeer) cur = p; else if (!cand) cand = p;
+      const sl = S.gs.find(x => x && x.peer === p.peer);
+      if (!sl) { cands.push(p); continue; }
+      seen.add(sl);
+      sl.goneAt = 0;
+      sl.asp = num(c.asp, 0.25, 4) || 0.46; sl.sd = num(c.sd, 5, 80) || 18;
+      const sy = int(c.sy, 0, 1e9);
+      if (sy !== sl.lastSy) { sl.lastSy = sy; resetSent(); }
     }
     const now = performance.now();
-    if (cur) {
-      S.gGoneAt = 0;
-      const c = cur.presence.cc;
-      S.gasp = num(c.asp, 0.25, 4) || 0.46; S.gsd = num(c.sd, 5, 80) || 18;
-      const sy = int(c.sy, 0, 1e9);
-      if (sy !== S.lastSy) { S.lastSy = sy; resetSent(); }
-    } else if (S.gpeer) { if (!S.gGoneAt) S.gGoneAt = now; }
-    if (!S.gpeer && cand) {
-      S.gpeer = cand.peer; S.gGoneAt = 0; S.lastSy = -1; S.lastCi = null; S.atkN = -1; S.dashN = -1; S.shootN = -1; S.jumpN = -1; S.swN = -1; S.lastNd = '';
-      if (g.mode !== 'menu' && g.p) S.wantP2 = true;
-      hostPresence(); renderLobby(); netTag();
-      if (g.mode !== 'menu' && g.p) _pop('Your friend joined', g.p.x, 2, g.view === 'side' ? 0.5 : g.p.z, 'word');
+    for (const sl of S.gs) if (sl && !seen.has(sl) && !sl.goneAt) sl.goneAt = now;
+    let added = 0;
+    for (const p of cands) {
+      const k = S.gs.indexOf(null); if (k < 0) break;
+      const sl = newSlot(k, p.peer); S.gs[k] = sl; added++;
+      if (g.mode !== 'menu' && g.p) sl.want = true;
+      if (g.mode !== 'menu' && g.p) _pop('A friend joined (' + GCOL[k].n + ')', g.p.x, 2, g.view === 'side' ? 0.5 : g.p.z, 'word');
     }
+    if (added) { hostPresence(); renderLobby(); netTag(); }
   }
   function guestPeers(ps) {
     let host = null;
@@ -15682,7 +15733,9 @@ const NET = (function () {
     else {
       const c = host.presence.cc;
       S.hostGoneAt = 0; S.hostPeer = host.peer; S.sawHost = 1;
-      S.accepted = !!S.me && c.gp === S.me; S.full = typeof c.gp === 'string' && c.gp !== S.me; S.hostPh = c.ph === 'play' ? 'play' : 'lobby';
+      const gp = Array.isArray(c.gp) ? c.gp.slice(0, MAXG) : typeof c.gp === 'string' ? [c.gp] : [];
+      G.slot = S.me ? gp.indexOf(S.me) : -1;
+      S.accepted = G.slot >= 0; S.full = !S.accepted && gp.filter(x => typeof x === 'string').length >= MAXG; S.hostPh = c.ph === 'play' ? 'play' : 'lobby';
     }
     if (S.full && !S.mirror) S.st = 'full';
     else if (S.st === 'full' && !S.full) S.st = 'guest';
@@ -15696,12 +15749,14 @@ const NET = (function () {
     const now = performance.now();
     if (S.role === 'host') {
       S.phase = g.mode === 'menu' ? 'lobby' : 'play';
-      if (S.phase !== S.sentPhase || S.gpeer !== S.sentGp) hostPresence();
-      if (S.gGoneAt && now - S.gGoneAt > 8000) {
-        S.gGoneAt = 0; S.gpeer = null; dropP2(); hostPresence(); renderLobby();
-        if (g.mode !== 'menu' && g.p) { _banner('FRIEND LEFT', 'You carry on alone. They can join again with code ' + S.code + '.', 0, 2.6); }
+      if (S.phase !== S.sentPhase || gpList().join(',') !== S.sentGp) hostPresence();
+      for (let k = 0; k < MAXG; k++) {
+        const sl = S.gs[k];
+        if (!sl || !sl.goneAt || now - sl.goneAt <= 8000) continue;
+        dropGuest(sl); S.gs[k] = null; hostPresence(); renderLobby();
+        if (g.mode !== 'menu' && g.p) { _banner('FRIEND LEFT', (anyGuest() ? 'The ' + GCOL[k].n + ' player left.' : 'You carry on alone.') + ' They can join again with code ' + S.code + '.', 0, 2.6); }
       }
-      if (S.phase === 'play' && S.gpeer && now - H.lastTick >= TICK_MS) {
+      if (S.phase === 'play' && anyGuest() && now - H.lastTick >= TICK_MS) {
         H.lastTick = now - Math.min(TICK_MS, now - H.lastTick - TICK_MS);
         hostTick();
       }
@@ -15739,10 +15794,15 @@ const NET = (function () {
     if (!el) { el = document.createElement('div'); el.id = 'netTag'; $('hud').appendChild(el); }
     let t = '';
     if (S.role === 'host' && g.mode !== 'menu') {
-      const p2 = S.p2;
-      t = 'Co-op ' + S.code + ' · ' + (p2 ? 'friend ' + Math.max(0, Math.round(p2.hp)) + '/' + p2.maxHp + ' HP' + (p2.down ? ' (down)' : '') : S.gpeer ? 'friend joins at the next room' : 'waiting for a friend') + (relayOn() ? ' · relay' : '');
+      const fr = [];
+      S.gs.forEach((sl, k) => {
+        if (!sl) return;
+        const q = sl.pl && !sl.pl.dead ? sl.pl : null;
+        fr.push(GCOL[k].n + ' ' + (q ? Math.max(0, Math.round(q.hp)) + '/' + q.maxHp + ' HP' + (q.down ? ' (down)' : '') : 'joins at the next room'));
+      });
+      t = 'Co-op ' + S.code + ' · ' + (fr.length ? fr.join(' · ') : 'waiting for friends') + (relayOn() ? ' · relay' : '');
     } else if (S.mirror && G.h) {
-      t = 'Co-op · you are orange · host ' + G.h.hh + '/' + G.h.hm + ' HP' + (G.h.hd ? ' (down)' : '') + (G.h.in ? (G.h.dn ? ' · you are down until the room ends' : '') : ' · you join at the next room') + (relayOn() ? ' · relay' : '');
+      t = 'Co-op · you are ' + (GCOL[G.slot] || GCOL[0]).n + ' · host ' + G.h.hh + '/' + G.h.hm + ' HP' + (G.h.hd ? ' (down)' : '') + (G.h.in ? (G.h.dn ? ' · you are down until the room ends' : '') : ' · you join at the next room') + (relayOn() ? ' · relay' : '');
     } else if (S.mirror) t = 'Co-op · loading the game…';
     if (S.mirror && performance.now() - G.msgAt > 3000) t = 'Co-op · waiting for your host…';
     if (el.textContent !== t) el.textContent = t;
@@ -15775,11 +15835,11 @@ const NET = (function () {
     if (S.role === 'host') {
       P('Your code');
       box.appendChild(mk('div', 'code', S.code));
-      P('Your friend opens this game on their phone or computer, taps Play together, then Join, and types this code.');
-      const who = mk('p', 'small');
-      who.textContent = 'Players: you (host)' + (S.gpeer ? ' and your friend, connected.' : '. Waiting for your friend…');
+      P('Up to 3 friends open this game on their phone or computer, tap Play together, then Join, and type this code.');
+      const who = mk('p', 'small'), names = S.gs.map((sl, k) => sl ? GCOL[k].n : null).filter(Boolean);
+      who.textContent = (1 + names.length) + ' of ' + (1 + MAXG) + ' players: you (host)' + (names.length ? ', ' + names.join(', ') + '.' : '. Waiting for friends…');
       box.appendChild(who);
-      P('Start when you are ready. Your friend can also join later; they come in at the next room.');
+      P('Start when you are ready. Friends can also join later; they come in at the next room.');
       box.appendChild(mkBtn('Start Level 1 · Easy', '', () => { ensureAudio(); startGame(1); }));
       box.appendChild(mkBtn('Start Level 2 · Normal', 'l2', () => { ensureAudio(); startGame(2); }));
       box.appendChild(mkBtn('Start Level 3 · Hard', 'l3', () => { ensureAudio(); startGame(3); }));
@@ -15789,10 +15849,10 @@ const NET = (function () {
     }
     if (S.role === 'guest') {
       box.appendChild(mk('div', 'code', S.code));
-      if (S.st === 'full') P('That room already has two players. Ask your friend for a fresh code.');
+      if (S.st === 'full') P('That room already has ' + (1 + MAXG) + ' players. Ask your friend for a fresh code.');
       else if (!S.sawHost) P(S.msg || 'Looking for the host…');
       else if (!S.accepted) P('Found the host. Joining…');
-      else P('Joined. Waiting for your host to start a run. You play the orange hero; your host picks powers and shops for both of you.');
+      else P('Joined. Waiting for your host to start a run. You play the ' + (GCOL[G.slot] || GCOL[0]).n + ' hero and pick your own powers and charms. Gold is shared.');
       box.appendChild(mkBtn('Leave room', 'ghost', () => { leaveRoom(); S.st = 'idle'; renderLobby(); }));
       return;
     }
@@ -15808,7 +15868,7 @@ const NET = (function () {
       setTimeout(() => { try { inp.focus(); } catch (e) { /* ignore */ } }, 50);
       return;
     }
-    P('Play a run with a friend on another phone or computer. One of you hosts and gets a short code; the other joins with it. You share powers, charms and gold, and each of you has your own HP.');
+    P('Play a run with up to 3 friends on other phones or computers. One of you hosts and gets a short code; the others join with it. Each of you picks your own powers and charms and has your own HP. Gold is shared.');
     box.appendChild(mkBtn('Host a game', '', () => { startHost(); }));
     box.appendChild(mkBtn('Join with a code', 'l2', () => { S.st = 'join'; S.msg = ''; renderLobby(); }));
   }
@@ -15822,8 +15882,8 @@ const NET = (function () {
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.mirror) sendNeutral(); });
   setInterval(() => { if (S.st === 'connecting' && !$('lobby').classList.contains('hidden')) renderLobby(); }, 4000);
 
-  window.__NET = { S, H, G, hurt: p => hurtPlayer(9999, p.x, p.z, false, p), state: () => ({ role: S.role, st: S.st, code: S.code, gpeer: S.gpeer, mirror: S.mirror, objs: G.objs.size, mats: G.mats.size, geos: G.geos.size, p2: S.p2 ? { x: S.p2.x, z: S.p2.z, y: S.p2.y, hp: S.p2.hp } : null, sent: H.n, recs: H.recs.size }) };
-  return { startRun() { if (S.role !== 'host') return; S.p2 = null; g.curB = null; S.hostOnly = 0; hideH2(); if (S.gpeer) addP2(); }, down, renderOthers: renderOthersImpl,
+  window.__NET = { S, H, G, hurt: p => hurtPlayer(9999, p.x, p.z, false, p), state: () => ({ role: S.role, st: S.st, code: S.code, gp: gpList(), slot: G.slot, mirror: S.mirror, objs: G.objs.size, mats: G.mats.size, geos: G.geos.size, pls: guestPls().map(q => ({ x: q.x, z: q.z, y: q.y, hp: q.hp })), sent: H.n, recs: H.recs.size }) };
+  return { startRun() { if (S.role !== 'host') return; g.curB = null; S.hostOnly = 0; hideH2(); for (const sl of S.gs) if (sl) { sl.pl = null; sl.want = false; addGuest(sl); } }, down, renderOthers: renderOthersImpl,
     guestPlat() { return S.role === 'guest' && S.mirror ? !!(G.h && G.h.jp && !G.h.pz) : undefined; },
     localPos() { return S.mirror ? (G.c ? { x: G.c.x, z: G.c.y } : null) : (g.me || g.p); } };
 })();
