@@ -504,7 +504,7 @@ const CHARMS = [
   { id: 'coal',   name: 'Hot Coal',   ab: 'COAL',  k: 'm', r: 'c', desc: '+10% damage for each burn stack on the foe, up to +50%.', fn: x => { if (!x.burn) return false; x.mult += 0.1 * Math.min(5, x.burn); return true; } },
   { id: 'tally',  name: 'Tally',      ab: 'TALLY', k: 'm', r: 'c', desc: '+5% damage for each hit in your streak, up to +50%. Getting hit resets it.', fn: x => { if (!x.streak) return false; x.mult += 0.05 * Math.min(10, x.streak); return true; } },
   { id: 'stand',  name: 'Last Stand', ab: 'STAND', k: 'm', r: 'c', desc: '+10% damage for every 10% of your HP that is missing.', fn: x => { const n = Math.floor(x.missing * 10 + 1e-6); if (n <= 0) return false; x.mult += 0.1 * n; return true; } },
-  { id: 'crow',   name: 'Crowbar',    ab: 'CROW',  k: 'm', r: 'c', desc: '+60% damage against the Keeper and foes with a guard bar or shield.', fn: x => { if (!x.guarded) return false; x.mult += 0.6; return true; } },
+  { id: 'crow',   name: 'Crowbar',    ab: 'CROW',  k: 'm', r: 'c', desc: '+60% damage against every boss and foes with a guard bar or shield.', fn: x => { if (!x.guarded) return false; x.mult += 0.6; return true; } },
   { id: 'mirror', name: 'Mirror',     ab: 'MIRR',  k: 'm', r: 'c', desc: '+60% damage on multi-hit strikes.', fn: x => { if (!x.multi) return false; x.mult += 0.6; return true; } },
   { id: 'piggy',  name: 'Piggy Bank', ab: 'PIGGY', k: 'g', r: 'c', desc: '+1 gold for every 3 kills. Doesn\'t change damage.', fn: () => false },
   { id: 'sky',    name: 'Skydiver',   ab: 'SKY',   k: 'x', r: 'u', desc: 'Boosts your total damage by 25% while you are in the air or dashing.', fn: x => { if (!x.air) return false; x.mult *= 1.25; return true; } },
@@ -1843,7 +1843,7 @@ function calcHit(src, e, base, o) {
   const x = { src, e, base, pool: 0, mult: 1, crit: false, fin: !!f.fin, trig: [], dmg: 0, multi: src === 'multi',
     air: g.view === 'side' ? !p.grounded : (p.dashT > 0 || g.t - p.lastDash < 0.25), afterDash: afterDash(),
     burn: (e && e.burn) || 0, streak: g.chain, missing: 1 - Math.max(0, p.hp) / p.maxHp,
-    guarded: !!(e && (e.guard > 0 || e.shield || e.type === 'keeper')), clean: g.clean || 0 };
+    guarded: !!(e && (e.guard > 0 || e.shield || e.boss || e.type === 'keeper' || (g.ad && g.ad.boss === e))), clean: g.clean || 0 };
   let pool = sharedPool(e) + (g.metaDmg || 0);
   if (e && (e.type === 'keeper' || e.boss)) pool += g.metaBoss || 0;
   if (f.still) pool += V3([0, 80, 100, 120], lv('still')) / 100;
