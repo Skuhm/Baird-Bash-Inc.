@@ -803,6 +803,7 @@ function musPlay(key) {
 function musicKey() {
   if (!HTML.classList.contains('ingame')) return 'menu';
   const gl = $('goal'), lb = ($('goalLbl') && $('goalLbl').textContent) || '';
+  if (typeof g !== 'undefined' && ((g.scene === 'area' && g.area === 'drum') || g.netArea === 'drum')) return null;   // the Drum Vaults play their own beat
   if (gl && gl.classList.contains('boss')) return 'boss';
   if (/^(CROSSROADS|THE CRAWL · ROOM|BOSS NEXT)/.test(lb)) return 'hub';
   let h = 0; for (const ch of (lb.split(' ')[0] || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -15332,7 +15333,7 @@ const NET = (function () {
   }
   function exitMirror(to) {
     if (!S.mirror) return;
-    S.mirror = false;
+    S.mirror = false; g.netArea = '';
     if (G.root) {
       G.root.traverse(o => { if (o.isInstancedMesh && o.dispose) try { o.dispose(); } catch (e) { /* ignore */ } });
       scene.remove(G.root); G.root = null;
@@ -16504,7 +16505,7 @@ document.addEventListener('pointerdown', e => {
     e.preventDefault();
     ptr[id] = 'stick';
     stick.active = true; stick.id = id; stick.bx = stick.x = x; stick.by = stick.y = y; stick.rx = stick.ry = 0;
-    stick.sw = { x, y, t: performance.now(), lock: null, lockT: 0 };
+    stick.sw = { x, y, t: performance.now(), lock: null, lockT: 0, ret: false };
     $('stickBase').classList.add('on'); $('stickKnob').classList.add('on');
     drawStick();
   }
@@ -16515,17 +16516,19 @@ function aimWanted() {
   const ar = g.area || g.netArea;
   return !(g.scene === 'area' && ar === 'drum');
 }
-/* a quick swipe on the move stick: SWIPE px within SWIPE ms. One swipe is one step: carrying on the same way does not repeat,
-   and a pull-back right after a swipe (the thumb going home) is not read as a step back */
+/* a quick swipe on the move stick: SWIPE px within SWIPE ms. One swipe is one step: dragging on the same way does not repeat.
+   The pull-back right after a swipe (the thumb going home) is not a step back; it re-arms that way, so the same swipe again
+   (right, right, right on the beat) is a fresh step each time */
 function swipeTrack(x, y) {
   const s = stick.sw; if (!s) return;
   const now = performance.now(), dx = x - s.x, dy = y - s.y, d = Math.hypot(dx, dy), el = now - s.t;
-  if (d < TUNE.swipePx) { if (el > TUNE.swipeMs) { s.x = x; s.y = y; s.t = now; s.lock = null; } return; }
+  if (d < TUNE.swipePx) { if (el > TUNE.swipeMs) { s.x = x; s.y = y; s.t = now; s.lock = null; s.ret = false; } return; }
   const c = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
   const same = s.lock && s.lock[0] === c[0] && s.lock[1] === c[1];
-  const back = s.lock && s.lock[0] === -c[0] && s.lock[1] === -c[1] && now - s.lockT < 300;
-  if (el <= TUNE.swipeMs && !same && !back) { if (swQ.length < 2) swQ.push(c); s.lock = c; s.lockT = now; }
-  else if (!same && !back) s.lock = null;
+  const back = s.lock && !s.ret && s.lock[0] === -c[0] && s.lock[1] === -c[1] && now - s.lockT < 400;
+  if (back) s.ret = true;
+  else if (el <= TUNE.swipeMs && (!same || s.ret)) { if (swQ.length < 2) swQ.push(c); s.lock = c; s.lockT = now; s.ret = false; }
+  else if (!same) { s.lock = null; s.ret = false; }
   s.x = x; s.y = y; s.t = now;
 }
 document.addEventListener('pointermove', e => {
