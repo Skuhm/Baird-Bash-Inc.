@@ -164,15 +164,31 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 #signs.tight .sign .tg{display:none}
 #signs.tight .sign b{font-size:12px;letter-spacing:0}
 #signs.tight .sign{font-size:10px;padding:4px 3px 5px}
-/* landscape phone: the charms and readout move up into the top bar, the goal bar sits under it, hints drop low */
+#signs.tiny .sign b{font-size:10.5px}
+#signs.tiny .sign{font-size:9px;padding:3px 2px 4px;border-radius:8px}
+/* landscape phone: the charms and readout move up into the top bar; goal, buffs and hints sit in the empty left column; pop-up text is smaller */
 @media (orientation:landscape) and (max-height:520px){
 #row2{top:calc(env(safe-area-inset-top) + 6px);left:calc(env(safe-area-inset-left) + 190px);right:calc(env(safe-area-inset-right) + 130px);justify-content:center;gap:10px}
 #charms{max-width:none;flex-wrap:nowrap}
 .slot{width:32px;height:32px}
-#goal{top:calc(env(safe-area-inset-top) + 48px);width:min(40vw,340px)}
-#buffs{top:calc(env(safe-area-inset-top) + 86px)}
-#hint{bottom:calc(env(safe-area-inset-bottom) + 60px);left:24%;right:24%;font-size:14px;padding:0}
-#banner{top:16%}
+#goal{left:calc(env(safe-area-inset-left) + 12px);transform:none;top:calc(env(safe-area-inset-top) + 80px);width:min(27vw,230px);text-align:left}
+#goal .lbl{font-size:11px;letter-spacing:.5px}
+#guardbar{margin-left:0}
+#buffs{top:calc(env(safe-area-inset-top) + 118px);right:auto;max-width:27vw}
+#hint{left:calc(env(safe-area-inset-left) + 12px);right:auto;bottom:auto;top:calc(env(safe-area-inset-top) + 150px);width:min(27vw,230px);text-align:left;font-size:13px;padding:0}
+#banner{top:12%;left:24%;right:24%}
+#bk{font-size:13px}
+#bt{font-size:clamp(20px,7.5vh,32px)}
+#bs{font-size:12px;margin-top:4px;padding:0 8px}
+#pops .pop{font-size:12px}
+#pops .pop.crit{font-size:15px}
+#pops .pop.burn{font-size:10px}
+#pops .pop.gold{font-size:11px}
+#pops .pop.word{font-size:13px;letter-spacing:.5px}
+#pops .pop.hurt{font-size:14px}
+#pops .pop.heal{font-size:12px}
+#signs .sign b{font-size:12px}
+#signs .sign{font-size:9.5px}
 }
 </style>
 </head>
@@ -16895,7 +16911,7 @@ function buildSigns() {
     if (d.kind === 'boss') el.innerHTML = '<b>THE KEEPER</b>Guard, then light, then a storm';
     else if (d.kind === 'crawl') { el.style.borderColor = '#ffb84d'; el.innerHTML = '<b style="color:#ffb84d">THE CRAWL</b><span class="tg">Pick doors room by room, then beat the Keeper</span><i>' + (d.len || '3 to 5') + ' rooms + the Keeper</i>'; }
     else if (d.kind === 'area') { const A = AREAS[d.area]; el.style.borderColor = '#' + A.color.toString(16).padStart(6, '0'); el.innerHTML = '<b style="color:#' + A.color.toString(16).padStart(6, '0') + '">' + A.name.toUpperCase() + '</b><span class="tg">' + A.tag + '</span><i>' + (d.len || '3 to 5') + ' rooms + ' + A.boss.name + '</i>'; }
-    else el.innerHTML = '<b>' + KINDS[d.kind].name + '</b>' + KINDS[d.kind].rule + '<i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>';
+    else el.innerHTML = '<b>' + KINDS[d.kind].name + '</b><span class="tg">' + KINDS[d.kind].rule + '</span><i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>';
     box.appendChild(el);
     g.signs.push({ el, x: d.x, y: 0.05, z: -D + 1.25, door: d.kind !== 'boss' });
   }
@@ -17568,9 +17584,10 @@ function render() {
   if (showSigns && g.signs && g.signs.length) {
     const sz = -D + 1.25; project(GATE_X[0], 0.05, sz, scr); const x0 = scr.x; project(GATE_X[1], 0.05, sz, scr);
     const gap = Math.abs(scr.x - x0), two = (g.doors || []).length === 2;
-    signW = Math.round(Math.max(72, Math.min(two ? 150 : 124, (two ? 2 * gap : gap) - 8)));
-    const tight = signW < 112; const box = $('signs');
+    signW = Math.round(Math.max(48, Math.min(two ? 150 : 124, (two ? 2 * gap : gap) - 6)));
+    const tight = signW < 112, tiny = signW < 80; const box = $('signs');
     if (box.classList.contains('tight') !== tight) box.classList.toggle('tight', tight);
+    if (box.classList.contains('tiny') !== tiny) box.classList.toggle('tiny', tiny);
   }
   for (const s of (g.signs || [])) {
     if (!showSigns) { s.el.style.display = 'none'; continue; }
