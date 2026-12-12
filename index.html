@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Charm Crawl</title>
-<meta name="claude:search" content="Charm Crawl is a one-floor roguelite you can play on a phone or with a keyboard. Walk a hub, pick doors to three kinds of rooms (a brawl, a hold-the-light horde, and a falling shaft where you shoot down), pick an inspiration and build powers from two of four families (Ember burn and crits, Tide multi-hit and slow, Shade marks and dashing, Volt shock and chain lightning), score every hit as base damage plus a percent bonus that ordered charms from a shop raise, then beat the Keeper boss whose phases mix all three room rules.">
+<title>Baird Bash Inc.</title>
+<meta name="claude:search" content="Baird Bash Inc. is a roguelite you can play on a phone or with a keyboard, alone or with friends. Walk a hub, pick doors to three kinds of rooms (a brawl, a hold-the-light horde, and a falling shaft where you shoot down), pick an inspiration and build powers from two of four families (Ember burn and crits, Tide multi-hit and slow, Shade marks and dashing, Volt shock and chain lightning), score every hit as base damage plus a percent bonus that ordered charms from a shop raise, then beat the Keeper boss whose phases mix all three room rules.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,500;0,800;0,900;1,800;1,900&display=swap">
 <style>
 :root{--ink:#f4f1ff;--dim:#bdb6da;--accent:#59f0ff;--hot:#ff5a6e;--gold:#ffd166;--chip:#3aa0ff;--mult:#ff4d5e;--times:#b06bff;--panel:rgba(22,18,38,.94)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -190,6 +190,40 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 #signs .sign b{font-size:12px}
 #signs .sign{font-size:9.5px}
 }
+
+/* ===== Baird Bash Inc. look: bold outlines, bright flat colours, hard offset shadows ===== */
+:root{--line:#1a1430;--pop:#ff3d8b;--sun:#ffd21f}
+.screen .panel{border:3px solid var(--line);box-shadow:0 0 0 3px var(--sun),8px 9px 0 3px var(--pop),0 18px 40px #0008}
+h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--line);paint-order:stroke fill;text-shadow:3px 3px 0 var(--pop);transform:rotate(-2deg)}
+.btn{border:3px solid var(--line);box-shadow:0 5px 0 var(--line);font-weight:900;transition:transform .06s,box-shadow .06s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--line)}
+.btn.ghost{border:3px solid var(--line);box-shadow:0 4px 0 var(--line);background:#2d2650;color:#fff}
+.btn.ghost:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+#bk{display:inline-block;background:var(--sun);color:var(--line);border:2px solid var(--line);border-radius:8px;padding:1px 10px;text-shadow:none;transform:rotate(-3deg);box-shadow:3px 3px 0 var(--line)}
+#bt{font-style:italic;font-weight:900;-webkit-text-stroke:2px var(--line);paint-order:stroke fill;text-shadow:4px 4px 0 var(--pop),0 0 22px #0008}
+/* title screen: sliding stripes, dots, a spinning burst and the mascot */
+#title{background:var(--sun);overflow:hidden auto}
+#title .tbg{position:fixed;inset:-100px;background:repeating-linear-gradient(45deg,#ffd21f 0 24px,#ffc21a 24px 48px);animation:tslide 3s linear infinite;pointer-events:none}
+#title .tbg::after{content:'';position:absolute;inset:0;background:radial-gradient(#ff3d8b2e 23%,transparent 26%) 0 0/22px 22px}
+@keyframes tslide{to{transform:translateX(67.88px)}}
+#title .panel{position:relative;z-index:1;background:#fff8e6;color:var(--line);border:4px solid var(--line);box-shadow:9px 10px 0 var(--line);transform:rotate(-1deg)}
+#title .pitch{color:#3a3157;font-weight:500}
+#title .how{background:#ffe9a8;border:3px solid var(--line);color:var(--line)}
+#title .how b{color:#d4136b}
+#title .small,#title #metaLine{color:#4a4170}
+#title .btn.ghost{background:#fff;color:var(--line)}
+.logoWrap{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;margin:2px 0 6px;padding-right:26px}
+.logoWrap .burst{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;background:repeating-conic-gradient(#ffd21f 0 9deg,#ffd21f00 9deg 18deg);-webkit-mask:radial-gradient(circle,#000 25%,#0000 68%);mask:radial-gradient(circle,#000 25%,#0000 68%);opacity:.7;animation:tspin 20s linear infinite;pointer-events:none}
+@keyframes tspin{to{transform:rotate(360deg)}}
+.mascot{position:relative;flex:none;animation:tbob 1s ease-in-out infinite alternate;filter:drop-shadow(3px 3px 0 #1a143055)}
+@keyframes tbob{from{transform:translateY(2px) rotate(-4deg)}to{transform:translateY(-4px) rotate(4deg)}}
+.logo{position:relative;font:italic 900 44px/.88 Rubik,system-ui,sans-serif;letter-spacing:1px;text-align:left;transform:rotate(-5deg);animation:twob 1.6s ease-in-out infinite;text-shadow:none}
+.logo span{display:block;-webkit-text-stroke:3px var(--line);paint-order:stroke fill;text-shadow:4px 4px 0 var(--line)}
+.logo .w1{color:#fff}
+.logo .w2{color:var(--pop);font-size:58px}
+.logo .stamp{position:absolute;right:-30px;bottom:-12px;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:900 16px Rubik,system-ui,sans-serif;color:#fff;background:#e8262b;border:3px solid var(--line);-webkit-text-stroke:0;text-shadow:none;box-shadow:3px 3px 0 var(--line);transform:rotate(16deg)}
+@keyframes twob{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(-3deg) scale(1.04)}}
+@media (prefers-reduced-motion:reduce){#title .tbg,.logoWrap .burst,.mascot,.logo{animation:none}}
 </style>
 </head>
 <body>
@@ -219,8 +253,28 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 </div>
 
 <div id="title" class="screen">
+  <div class="tbg" aria-hidden="true"></div>
   <div class="panel">
-    <div class="logo">CHARM<br><b>CRAWL</b></div>
+    <div class="logoWrap">
+      <div class="burst"></div>
+      <svg class="mascot" viewBox="0 0 100 112" width="84" height="94" aria-hidden="true">
+        <g stroke="#1a1430" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M40 18 L30 5 M60 18 L71 5" fill="none"/>
+          <circle cx="30" cy="5" r="3.5" fill="#ff3d8b"/><circle cx="71" cy="5" r="3.5" fill="#ff3d8b"/>
+          <path d="M31 82 L10 64 M69 82 L90 62" fill="none"/>
+          <circle cx="9" cy="62" r="6" fill="#fff"/><circle cx="91" cy="60" r="6" fill="#fff"/>
+          <path d="M33 74 L29 104 L71 104 L67 74 Z" fill="#ffd21f"/>
+          <path d="M50 76 L44 87 L50 99 L56 87 Z" fill="#ff3d8b"/>
+          <rect x="12" y="18" width="76" height="58" rx="13" fill="#7a4cff"/>
+          <rect x="22" y="26" width="56" height="41" rx="9" fill="#bdf7ff"/>
+          <ellipse cx="40" cy="42" rx="5" ry="7" fill="#1a1430" stroke="none"/>
+          <ellipse cx="60" cy="42" rx="5" ry="7" fill="#1a1430" stroke="none"/>
+          <path d="M34 53 Q50 66 66 53 Z" fill="#fff"/>
+          <circle cx="80" cy="71" r="2.5" fill="#ff3d8b" stroke="none"/>
+        </g>
+      </svg>
+      <div class="logo"><span class="w1">BAIRD</span><span class="w2">BASH</span><span class="stamp">INC.</span></div>
+    </div>
     <p class="pitch">Walk the floor, pick a door, build your hit. Every hit deals base damage plus a % bonus.</p>
     <ul class="how">
       <li><b>Move:</b> drag on the left side, or WASD / arrows.</li>
@@ -235,7 +289,7 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
     <div id="metaLine" class="small"></div>
     <div class="row2b"><button class="btn ghost" id="workBtn">Workshop</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
     <button class="btn ghost" id="coopBtn">Play together</button>
-    <button class="btn ghost" id="soundBtn">Sound: On</button>
+    <div class="row2b"><button class="btn ghost" id="soundBtn">Sound: On</button><button class="btn ghost" id="musicBtn">Music: On</button></div>
   </div>
 </div>
 
@@ -243,7 +297,7 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
   <div class="panel">
     <h2>Paused</h2>
     <div id="pauseBuild" class="small"></div>
-    <button class="btn" id="resumeBtn">Resume</button><button class="btn ghost" id="autoBtn">Auto-fire when moving: Off</button>
+    <button class="btn" id="resumeBtn">Resume</button><button class="btn ghost" id="autoBtn">Auto-fire when moving: Off</button><button class="btn ghost" id="musicBtn2">Music: On</button>
     <button class="btn ghost" id="quitBtn">Quit to menu</button>
   </div>
 </div>
@@ -608,6 +662,153 @@ function sfx(n) {
   S.last[n] = t;
   try { SFX[n](); } catch (e) { /* ignore audio errors */ }
 }
+
+/* ================= MUSIC: short funky loops made from scratch with WebAudio, one per kind of screen =================
+   Each song is lines of 16th-note steps. A token is a note (C2, Bb3, F#4), a chord (Cm7, F7, Bb, A7) or a drum hit
+   (x hit, g soft, o open hat); '.' rests and '-' holds the token before it. Lines loop on their own length. */
+const MUS = { on: true, bus: null, song: null, want: null, step: 0, next: 0, timer: 0, tok: 0 };
+const NOTE_IX = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const noteAcc = s => s === '#' ? 1 : s === 'b' ? -1 : 0;
+function midiOf(t) { const m = /^([A-G])(#|b)?(\d)$/.exec(t); return m ? 12 * (+m[3] + 1) + NOTE_IX[m[1]] + noteAcc(m[2]) : null; }
+const CHQ = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], M7: [0, 4, 7, 11], sus: [0, 5, 7], dim: [0, 3, 6] };
+function chordOf(t) { const m = /^([A-G])(#|b)?(m7|M7|m|7|sus|dim)?$/.exec(t); if (!m) return null; const r = 60 + NOTE_IX[m[1]] + noteAcc(m[2]); return CHQ[m[3] || ''].map(i => r + i); }
+const DRUM_V = { x: 1, g: 0.4, o: 1.5 };
+function musLine(str, fn) {
+  const t = str.trim().split(/\s+/), at = new Array(t.length).fill(null);
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '.' || t[i] === '-') continue;
+    let len = 1; while (t[i + len] === '-') len++;
+    const v = fn(t[i]); if (v != null) at[i] = [v, len];
+  }
+  return { n: t.length, at };
+}
+const SONG_SRC = {
+  /* title screen: office funk in C minor */
+  menu: { bpm: 112, swing: 0.14, lead: 'square',
+    kick: 'x . . x . . x . . . x . . . . .',
+    snare: '. . . . x . . g . . . . x . . g',
+    hat: 'x g x g x g x g x g x g x g o g',
+    bass: 'C2 . C3 . . Bb2 . C2 - . G2 . Bb2 . C3 Eb3  F2 . F3 . . Eb3 . F2 - . C3 . Eb3 . F3 G2',
+    chord: '. . . Cm7 . . . . . . . Cm7 - . . .  . . . F7 . . . . . . . F7 - . F7 .',
+    mel: 'G4 . Bb4 . C5 . . . Bb4 . G4 . F4 . G4 -  . . . . . . . . . . . . . . . .  G4 . Bb4 . C5 . Eb5 . D5 . C5 . Bb4 . C5 -  . . . . . . . . . . . . Eb5 D5 C5 Bb4' },
+  /* the hub and crossroads: laid-back break room in F */
+  hub: { bpm: 96, swing: 0.18, lead: 'triangle',
+    kick: 'x . . . . . . . x . x . . . . .',
+    snare: '. . . . g . . . . . . . g . . .',
+    hat: 'x . x g x . x g x . x g x . x g',
+    bass: 'F2 . . . A2 . . . C3 . . . A2 . . .  Bb1 . . . D2 . . . F2 . . . D2 . . .  G1 . . . Bb1 . . . D2 . . . F2 . . .  C2 . . . E2 . . . G2 . . . Bb2 . A2 .',
+    chord: 'FM7 - - - . . . . . . FM7 - . . . .  Bb - - - . . . . . . Bb - . . . .  Gm7 - - - . . . . . . Gm7 - . . . .  C7 - - - . . . . . . C7 - . . . .',
+    mel: 'A4 . . C5 . . A4 . . . . . . . . .  . . . . . . . . D5 . . C5 . . Bb4 .  A4 . . . G4 . . . F4 . . . . . . .  . . . . . . . . E4 . G4 . Bb4 . . .' },
+  /* rooms: three grooves, picked by the room's name */
+  roomA: { bpm: 136, swing: 0, lead: 'square',
+    kick: 'x . . . x . . . x . . . x . . .',
+    snare: '. . . . x . . . . . . . x . . x',
+    hat: 'g g o g g g o g g g o g g g o g',
+    bass: 'E2 E3 . E2 . E3 E2 . G2 G3 . G2 . G3 A2 B2  C3 C4 . C3 . C4 C3 . D3 D4 . D3 . B2 B2 D3',
+    chord: '. . Em . . . . . . . G . . . . .  . . C . . . . . . . D . . B7 - .',
+    mel: 'E5 . . . D5 . E5 . . . G5 . . . E5 .  D5 . B4 . . . . . . . . . . . . .  E5 . . . D5 . E5 . . . G5 . A5 . B5 .  A5 . G5 . E5 . D5 . E5 - - - . . . .' },
+  roomB: { bpm: 124, swing: 0.1, lead: 'square',
+    kick: 'x . . x . . x . . . x . . x . .',
+    snare: '. . . . x . . g . g . . x . . .',
+    hat: 'x g x g x g x g x g x g x g x o',
+    bass: 'G2 . . G2 . . F2 . G2 . . Bb2 . B2 . D3  C3 . . C3 . . Bb2 . C3 . . E3 . F3 . F#3',
+    chord: '. . . . G7 . . G7 - . . . . . . .  . . . . C7 . . C7 - . . . . . D7 .',
+    mel: '. . . . . . . . D5 . F5 . G5 . . .  F5 . D5 . C5 . D5 - . . . . . . . .  . . . . . . . . D5 . F5 . G5 . Bb5 .  A5 . G5 . F5 . D5 . G5 - - - . . . .' },
+  roomC: { bpm: 144, swing: 0, lead: 'square', leadVol: 0.6,
+    kick: 'x . . . x . . x . . x . x . . .',
+    snare: '. . . . x . . . . . . . x . x .',
+    hat: 'x g x g x g x g x g x g x g x g',
+    bass: 'A2 . A3 . A2 . A3 . F2 . F3 . F2 . F3 .  G2 . G3 . G2 . G3 . E2 . E3 . E2 . G#2 .',
+    chord: 'Am . . . . . . . F . . . . . . .  G . . . . . . . E7 . . . . . . .',
+    mel: 'A4 C5 E5 A5 E5 C5 A4 C5 F4 A4 C5 F5 C5 A4 F4 A4  G4 B4 D5 G5 D5 B4 G4 B4 E4 G#4 B4 E5 B4 G#4 E4 G#4' },
+  /* bosses: driving D minor */
+  boss: { bpm: 152, swing: 0, lead: 'sawtooth', leadVol: 0.7,
+    kick: 'x . . . x . . . x . . . x . x .',
+    snare: '. . . . x . . . . . . . x . . .  . . . . x . . . . . . . x . x x',
+    hat: 'x g o g x g o g x g o g x g o g',
+    bass: 'D2 D2 D3 D2 D2 D3 D2 D3 D2 D2 D3 D2 C3 C2 C3 C2  Bb1 Bb1 Bb2 Bb1 Bb1 Bb2 Bb1 Bb2 A1 A1 A2 A1 A2 C#3 E3 A2',
+    chord: 'Dm - . . . . Dm - . . . . Bb - . .  Bb - . . . . C - . . . . A7 - A7 -',
+    mel: 'D5 . . . F5 . . . A5 . . . G5 . F5 .  E5 . . . . . . . . . . . . . . .  D5 . . . F5 . . . A5 . . . Bb5 . A5 .  G5 . F5 . E5 . C#5 . D5 - - - . . . .' }
+};
+const SONGS = {};
+for (const k in SONG_SRC) {
+  const s = SONG_SRC[k], o = { bpm: s.bpm, swing: s.swing, lead: s.lead, leadVol: s.leadVol || 1 };
+  for (const d of ['kick', 'snare', 'hat']) o[d] = musLine(s[d], t => DRUM_V[t] || null);
+  o.bass = musLine(s.bass, midiOf); o.mel = musLine(s.mel, midiOf); o.chord = musLine(s.chord, chordOf);
+  SONGS[k] = o;
+}
+const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+function mNoise(t, dur, vol, type, freq) {
+  const c = S.ctx, src = c.createBufferSource(), f = c.createBiquadFilter(), gn = c.createGain();
+  src.buffer = S.nbuf; f.type = type; f.frequency.value = freq;
+  gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(gn); gn.connect(MUS.bus); src.start(t, Math.random() * 0.3); src.stop(t + dur + 0.02);
+}
+function mVoice(t, type, f0, dur, vol, cut, f1) {
+  const c = S.ctx, o = c.createOscillator(), fl = c.createBiquadFilter(), gn = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  fl.type = 'lowpass'; fl.frequency.value = cut || 4000;
+  gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(vol, t + 0.006);
+  gn.gain.setValueAtTime(vol, t + dur * 0.55); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(fl); fl.connect(gn); gn.connect(MUS.bus); o.start(t); o.stop(t + dur + 0.03);
+  return { o, fl };
+}
+const MUS_INST = {
+  kick(t, v) { mVoice(t, 'sine', 150, 0.2, 0.6 * v, 2000, 42); mNoise(t, 0.015, 0.08 * v, 'highpass', 3000); },
+  snare(t, v) { mNoise(t, 0.12, 0.26 * v, 'bandpass', 1900); mVoice(t, 'triangle', 200, 0.07, 0.12 * v, 3000, 140); },
+  hat(t, v) { mNoise(t, v > 1.2 ? 0.13 : 0.035, 0.06 * Math.min(v, 1.2), 'highpass', 7600); },
+  /* slap-ish bass: a saw through a filter that snaps shut */
+  bass(t, m, d) {
+    const e = Math.max(0.09, d * 0.92), x = mVoice(t, 'sawtooth', midiHz(m), e, 0.2, 2400);
+    x.fl.Q.value = 7; x.fl.frequency.setValueAtTime(2600, t); x.fl.frequency.exponentialRampToValueAtTime(300, t + 0.1);
+  },
+  /* brassy stab: two slightly detuned squares per note */
+  chord(t, ms, d) {
+    const e = Math.min(0.7, Math.max(0.14, d * 0.85));
+    for (const m of ms) for (const dt of [-5, 5]) { const x = mVoice(t, 'square', midiHz(m), e, 0.022, 2300); x.o.detune.value = dt; }
+  },
+  mel(t, m, d, s) { mVoice(t, s.lead, midiHz(m), Math.max(0.1, d * 0.9), (s.lead === 'triangle' ? 0.09 : 0.045) * s.leadVol, s.lead === 'sawtooth' ? 2600 : 3800); }
+};
+const MUS_PARTS = ['kick', 'snare', 'hat', 'bass', 'chord', 'mel'];
+const MUS_VOL = 0.24;
+function musTick() {
+  if (!S.ctx || !MUS.bus || !MUS.song) return;
+  const c = S.ctx, s = SONGS[MUS.song], spb = 60 / s.bpm / 4;
+  if (MUS.next < c.currentTime - 0.25) MUS.next = c.currentTime + 0.05;
+  while (MUS.next < c.currentTime + 0.16) {
+    const st = MUS.step, t = MUS.next + (st % 2 ? s.swing * spb : 0);
+    for (const k of MUS_PARTS) {
+      const L = s[k], ev = L.n ? L.at[st % L.n] : null;
+      if (ev) try { MUS_INST[k](t, ev[0], ev[1] * spb, s); } catch (e) { /* ignore audio errors */ }
+    }
+    MUS.step++; MUS.next += spb;
+  }
+}
+/* switch to a song with a short fade; null stops the music */
+function musPlay(key) {
+  if (!S.on || !MUS.on) key = null;
+  if (!S.ctx || key === MUS.want) return;
+  MUS.want = key;
+  if (!MUS.bus) { MUS.bus = S.ctx.createGain(); MUS.bus.gain.value = 0; MUS.bus.connect(S.master); }
+  if (!MUS.timer) MUS.timer = setInterval(musTick, 30);
+  const c = S.ctx, gn = MUS.bus.gain, tok = ++MUS.tok, now = c.currentTime;
+  gn.cancelScheduledValues(now); gn.setValueAtTime(gn.value, now); gn.linearRampToValueAtTime(0, now + 0.25);
+  setTimeout(() => {
+    if (tok !== MUS.tok) return;
+    MUS.song = key; MUS.step = 0; MUS.next = c.currentTime + 0.06;
+    if (key) { const n = c.currentTime; gn.cancelScheduledValues(n); gn.setValueAtTime(0, n); gn.linearRampToValueAtTime(MUS_VOL, n + 0.5); }
+  }, 280);
+}
+/* which song fits what's on screen; read from the page so a co-op guest hears the same */
+function musicKey() {
+  if (!HTML.classList.contains('ingame')) return 'menu';
+  const gl = $('goal'), lb = ($('goalLbl') && $('goalLbl').textContent) || '';
+  if (gl && gl.classList.contains('boss')) return 'boss';
+  if (/^(CROSSROADS|THE CRAWL · ROOM|BOSS NEXT)/.test(lb)) return 'hub';
+  let h = 0; for (const ch of (lb.split(' ')[0] || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return ['roomA', 'roomB', 'roomC'][h % 3];
+}
+function musicFrame() { if (S.ctx) musPlay(musicKey()); }
 
 /* ================= THREE SETUP ================= */
 let renderer;
@@ -1602,9 +1803,10 @@ const aimS = { id: null, x: 0, y: 0, t: 0, on: false, ax: 0, ay: 0, fired: false
 /* quick swipes on the move stick, queued as one-tile steps (read by The Drum Vaults) */
 const swQ = [];
 /* player options kept on this device */
-const OPT = { autofire: false };
-try { OPT.autofire = localStorage.getItem('cc_autofire') === '1'; } catch (e) { /* storage blocked */ }
-function saveOpt() { try { localStorage.setItem('cc_autofire', OPT.autofire ? '1' : '0'); } catch (e) { /* storage blocked */ } }
+const OPT = { autofire: false, music: true };
+try { OPT.autofire = localStorage.getItem('cc_autofire') === '1'; OPT.music = localStorage.getItem('bbi_music') !== '0'; } catch (e) { /* storage blocked */ }
+MUS.on = OPT.music;
+function saveOpt() { try { localStorage.setItem('cc_autofire', OPT.autofire ? '1' : '0'); localStorage.setItem('bbi_music', OPT.music ? '1' : '0'); } catch (e) { /* storage blocked */ } }
 const tb = { attack: false, shoot: false };
 const ptr = {};
 const LAY = {};
@@ -16315,10 +16517,16 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
 
 document.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => { ensureAudio(); startGame(+b.dataset.lv); }));
-$('soundBtn').addEventListener('click', () => { S.on = !S.on; $('soundBtn').textContent = 'Sound: ' + (S.on ? 'On' : 'Off'); if (S.on) ensureAudio(); });
+$('soundBtn').addEventListener('click', () => { S.on = !S.on; $('soundBtn').textContent = 'Sound: ' + (S.on ? 'On' : 'Off'); if (S.on) ensureAudio(); musPlay(S.on ? musicKey() : null); });
 $('resumeBtn').addEventListener('click', resumeGame);
 function autoLbl() { $('autoBtn').textContent = 'Auto-fire when moving: ' + (OPT.autofire ? 'On' : 'Off'); }
 $('autoBtn').addEventListener('click', () => { OPT.autofire = !OPT.autofire; saveOpt(); autoLbl(); });
+function musicLbl() { for (const id of ['musicBtn', 'musicBtn2']) $(id).textContent = 'Music: ' + (OPT.music ? 'On' : 'Off'); }
+for (const id of ['musicBtn', 'musicBtn2']) $(id).addEventListener('click', () => { OPT.music = !OPT.music; MUS.on = OPT.music; saveOpt(); musicLbl(); ensureAudio(); musicFrame(); });
+musicLbl();
+/* phones only start sound after a tap, so the first tap or key starts the music too */
+function audioKick() { ensureAudio(); musicFrame(); if (S.ctx && S.ctx.state === 'running') for (const ev of ['pointerup', 'touchend', 'keydown']) document.removeEventListener(ev, audioKick, true); }
+for (const ev of ['pointerup', 'touchend', 'keydown']) document.addEventListener(ev, audioKick, true);
 autoLbl();
 $('quitBtn').addEventListener('click', toMenu);
 $('againBtn').addEventListener('click', () => { ensureAudio(); startGame(g.level); });
@@ -16644,7 +16852,7 @@ function drawAim() {
   aimM.material.opacity = (performance.now() - aimS.t) / 1000 < TUNE.aimWind ? 0.3 : 0.6;
 }
 /* ================= LOOP ================= */
-let last = performance.now(), acc = 0;
+let last = performance.now(), acc = 0, musN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = (now - last) / 1000; last = now;
@@ -16656,6 +16864,7 @@ function frame(now) {
     if (n >= 6) acc = 0;
   } else acc = 0;
   render();
+  if ((++musN & 7) === 0) musicFrame();
 }
 layout();
 resetScene();
