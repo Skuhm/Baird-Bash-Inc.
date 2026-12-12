@@ -15402,6 +15402,8 @@ const NET = (function () {
   }
   function guestRender() {
     const now = performance.now();
+    if (G.lastR) { const d = now - G.lastR; if (d > 0 && d < 500) G.fps = (G.fps || 60) + (1000 / d - (G.fps || 60)) * 0.05; }
+    G.lastR = now;
     /* take off last frame's own-hero offsets before the host's positions are applied */
     for (const r of G.offR) {
       if (r.ox || r.oz) { r.o.position.x -= r.ox; r.o.position.z -= r.oz; }
@@ -15999,7 +16001,8 @@ const NET = (function () {
       });
       t = 'Co-op ' + S.code + ' · ' + (fr.length ? fr.join(' · ') : 'waiting for friends') + (relayOn() ? ' · relay' : '');
     } else if (S.mirror && G.h) {
-      t = 'Co-op · you are ' + (GCOL[G.slot] || GCOL[0]).n + ' · host ' + G.h.hh + '/' + G.h.hm + ' HP' + (G.h.hd ? ' (down)' : '') + (G.h.in ? (G.h.dn ? ' · you are down until the room ends' : '') : ' · you join at the next room') + (relayOn() ? ' · relay' : '');
+      t = 'Co-op · you are ' + (GCOL[G.slot] || GCOL[0]).n + ' · host ' + G.h.hh + '/' + G.h.hm + ' HP' + (G.h.hd ? ' (down)' : '') + (G.h.in ? (G.h.dn ? ' · you are down until the room ends' : '') : ' · you join at the next room') + (relayOn() ? ' · relay' : ' · direct')
+        + ' · ping ' + Math.round(G.rtt) + ' ms · ' + Math.round(G.fps || 0) + ' fps · ' + (G.own ? 'moves on phone' : 'moves on host');
     } else if (S.mirror) t = 'Co-op · loading the game…';
     if (S.mirror && performance.now() - G.msgAt > 3000) t = 'Co-op · waiting for your host…';
     if (el.textContent !== t) el.textContent = t;
