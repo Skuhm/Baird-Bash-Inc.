@@ -6618,6 +6618,7 @@ function bh_nextHint(ad) {
      Every built room is checked (fuses safe from the grass, the goal and the floor reachable from the start);
      a failed check rebuilds the hand-made base with nothing random on top. */
   const HIST = [[], [], []];   // layouts used per design this visit (the last visit's last one is avoided on a first pick)
+  RB_EXTRA.push(HIST);         // part of the saved game: a rewind across a room start must not leave an extra layout in the history (co-op drift)
   let plain = false;           // true while the hand-made base is rebuilt after a failed check: no random parts
   RB_XLETS.push([() => plain, v => { plain = v; }]);
   function pickLayout(d, n) {
