@@ -3405,6 +3405,7 @@ function stomp(e) {
   g.hitstop = Math.max(g.hitstop, 0.05);
   sfx('stomp');
 }
+function safeStomp() { const A = g.scene === 'area' && typeof curArea === 'function' ? curArea() : null; return !!(A && A.safeStomp); }
 function contactAll(e) {
   if (g.ps.length < 2) { sideContact(e); return; }
   for (const q of g.ps) if (!q.dead && !q.down && !e.dead) withP(q, () => sideContact(e));
@@ -3415,14 +3416,22 @@ function sideContact(e) {
   const hx = sideHX(e), cy = sideCY(e), hy = sideHY(e), top = cy + hy;
   if (Math.abs(p.x - e.x) > hx + 0.3) return;
   if (p.y > top + 0.05 || p.y + 1.0 < cy - hy) return;
-  const fromAbove = p.vy <= 0.5 && p.y >= top - 0.55;
+  const safe = safeStomp(), fromAbove = p.vy <= 0.5 && p.y >= (safe ? Math.min(top - 0.9, cy) : top - 0.55);
   if (fromAbove) {
+    if (sideNoStomp(e) && safe) {
+      /* this area: landing on a foe you can't stomp just bounces you, no damage */
+      p.vy = TUNE.bounce * 0.8; p.grounded = false; p.ledge = null; p.y = Math.max(p.y, top + 0.02);
+      p.iframe = Math.max(p.iframe, 0.3);
+      pop('BONK', e.x, top + 0.6, 0.5, 'word'); sfx('stomp');
+      return;
+    }
     if (sideNoStomp(e)) {
       hurtFrom(e, 1, e.x, 0);
       if (bumpLeft(e)) { p.vy = TUNE.bounce * 0.8; p.grounded = false; p.ledge = null; p.y = Math.max(p.y, top + 0.02); }
       return;
     }
     stomp(e);
+    if (safe) p.iframe = Math.max(p.iframe, 0.3);   /* a foe next to the one you stomped can't hit you in the same moment */
     return;
   }
   if (p.dashI > 0) return;
@@ -10077,9 +10086,9 @@ function plStart(i) {
 defArea({
   id: 'plunge', name: 'The Plunge', tag: 'Fall to the bottom, shooting down and stomping', color: 0x59c8ff,
   pal: [0x23314a, 0x283a55, 0x141c2c],
-  view: 'side', sideShaft: true, diveDash: true, bumpCap: 2,
+  view: 'side', sideShaft: true, diveDash: true, bumpCap: 2, safeStomp: true,
   rooms: [
-    { name: 'Root Shaft', sub: 'Fall to the bottom. In the air, ATTACK fires down and slows you. Landing reloads. DASH in the air dives straight down. Stomp soft foes', rule: 'Red foes cannot be stomped. A foe only knocks you up on its first 2 hits. Land a combo of 4 or more kills for a payout.' },
+    { name: 'Root Shaft', sub: 'Fall to the bottom. In the air, ATTACK fires down and slows you. Landing reloads. DASH in the air dives straight down. Stomp soft foes', rule: 'Red foes cannot be stomped, but landing on one only bounces you. A foe only knocks you up on its first 2 hits. Land a combo of 4 or more kills for a payout.' },
     { name: 'Bone Shaft', sub: 'Red ledges fire if you stand on them. A skull you shoot turns red and chases, so stomp it', rule: 'Red ledges fire after a short fill. Shot skulls turn red and charge.' },
     { name: 'Hollow Shaft', sub: 'No safe ledges. Stomp the floating lamps to bounce and reload. Dark murks cannot be stomped', rule: 'Every ledge is red. Lamps are the only reload. Murks drift on set paths.' }
   ],
