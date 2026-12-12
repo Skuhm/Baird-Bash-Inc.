@@ -7327,10 +7327,13 @@ function dr_turns() {
 }
 /* a beat that passed with no action from a player: the turn is lost and the groove breaks (no HP cost) */
 function dr_missCheck(k) {
-  if (k < 0 || k < DRB.hold || g.roomDone || !g.ad || dr_rest(k) || alive() === 0) return;
+  if (g.roomDone || !g.ad || alive() === 0) return;
   for (const pl of liveP()) {
     dr_pinit(pl);
-    if (pl.drLastK >= k || pl.drBadK === k) continue;
+    /* a friend's press for a beat lands here a little later: check their miss a beat or two after, once it would have arrived */
+    const kk = pl.netLag ? k - Math.ceil(pl.netLag / DRB.B + 0.5) : k;
+    if (kk < 0 || kk < DRB.hold || dr_rest(kk)) continue;
+    if (pl.drLastK >= kk || pl.drBadK === kk) continue;
     dr_stat('drMiss');
     dr_break(pl, 'MISSED');
     dr_fx(pl, false);
@@ -7410,7 +7413,9 @@ function dr_credit() {
 function dr_restHit(k) { if (g.ad.guard && !g.ad.guard.dead) g.ad.wake = true; return { fail: true, k, why: 'REST BEAT' }; }
 function dr_judge(pl) {
   if (g.roomDone || !g.ad) return { free: true };
-  const B = DRB.B, bf = dr_bf(), x = bf - pl.drCal / B, early = dr_early(), late = dr_late();
+  /* a friend sees the beat late and their press reaches the host later still: judge it against the beat they saw */
+  const lag = pl.netLag || 0;
+  const B = DRB.B, bf = dr_bf(), x = bf - (pl.drCal + lag) / B, early = dr_early(), late = dr_late();
   const kp = Math.floor(x), kn = kp + 1, dp = (x - kp) * B, dn = (kn - x) * B;
   if (dp <= late && dr_rest(kp)) return dr_restHit(kp);
   /* the half beat: you already acted on beat kp, this press lands near kp + 1/2, and that half beat is unused.
@@ -7420,7 +7425,7 @@ function dr_judge(pl) {
     return { ok: true, k: kp, half: true };
   }
   let k = null;
-  if (dp <= late && kp > pl.drLastK && kp > DRB.last) k = kp;
+  if (dp <= late && kp > pl.drLastK && (kp > DRB.last || lag > 0)) k = kp;
   else if (dn <= early && kn > pl.drLastK) k = kn;
   if (k === null) {
     const kk = dp < dn ? kp : kn;
@@ -7430,7 +7435,7 @@ function dr_judge(pl) {
   }
   if (k < 0 || k < DRB.hold) return { ignore: true };
   if (dr_rest(k)) return dr_restHit(k);
-  pl.drCal = clamp(pl.drCal + 0.08 * ((bf - k) * B - pl.drCal), -0.05, 0.05);
+  pl.drCal = clamp(pl.drCal + 0.08 * ((bf - k) * B - lag - pl.drCal), -0.05, 0.05);
   return { ok: true, k };
 }
 
@@ -14136,7 +14141,7 @@ const NET = (function () {
     }
     const c = { v: 0, w: q2(W), d: q2(D), x: q2(pl.x), y: q2(pl.z), s: g.scene, h: hid, a: g.scene === 'area' && g.area ? g.area : '' };
     if (me && me.gHas) {
-      c.tp = me.tp || 0; c.lk = me.wasLk ? 1 : 0;
+      c.tp = me.tp || 0; c.lk = !me.wasLk ? 0 : (me.down || me.dead || g.trans > 0 || me.crStun > 0) ? 2 : 1;   // 2: held (down, stunned, between rooms), no stick lead
       c.pu = [Math.round((me.puX || 0) * 100), Math.round((me.puZ || 0) * 100)];
       c.ki = [Math.round((me.kiX || 0) * 100), Math.round((me.kiZ || 0) * 100)];
       let gt = 0; for (let i = 0; i < 3; i++) if (gates[i] && gates[i].open) gt |= 1 << i;
@@ -14226,6 +14231,7 @@ const NET = (function () {
     /* hard cap well under the room's 4 KiB: whatever is left out heals through the rolling refresh and the digest */
     for (const k of ['a', 'e', 'sp', 'pr', 'i', 'b', 'u', 'h', 'G']) { if (utf8len(JSON.stringify(msg)) <= CAP) break; if (k === 'b' || k === 'u' || k === 'h') stripP(msg, k); else { if (k === 'sp' && msg.sp) H.lastSp = ''; if (k === 'pr' && msg.pr) H.lastPr = null; delete msg[k]; } }
     if (utf8len(JSON.stringify(msg)) <= CAP) emitMsg(msg);
+    else if (msg.n === H.n) H.n--;   // not sent: give the number back, so the friend never counts a missing update
     let more = !!H.objMore || H.rem.length > 0 || H.mpend.length > 0 || H.gpend.length > 0;
     if (!more) for (const r of H.dirty) if (r.mask) { more = true; break; }
     H.objMore = false;
@@ -14287,7 +14293,8 @@ const NET = (function () {
   }
   function hideHk(k) { const V2 = HS[k]; if (V2) { V2.G.visible = false; V2.shadow.visible = false; V2.arc.visible = false; } }
   function hideH2() { for (let k = 0; k < MAXG; k++) hideHk(k); }
-  /* each friend has their own build; gold is shared */
+  /* each friend has their own build; gold is shared.
+     Pick numbers come from one host-wide count, so a friend re-added at a new run never gets a number they already answered */
   function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, mast: null, masts: [], syn: {}, slots: 5 }; }
   function addGuest(sl) {
     const h = g.p; if (!h || !sl || sl.pl) return;
@@ -14354,7 +14361,7 @@ const NET = (function () {
     const pe = peerOf(sl); if (!pe) return;
     pollCmds(sl, pe);
     const ci = pe.presence && pe.presence.ci;
-    if (!Array.isArray(ci) || ci.length < 6 || ci.length > 18 || ci === sl.lastCi) return;
+    if (!Array.isArray(ci) || ci.length < 6 || ci.length > 19 || ci === sl.lastCi) return;
     sl.lastCi = ci;
     const mx = num(ci[0], -100, 100) / 100, mz = num(ci[1], -100, 100) / 100, a = int(ci[3], 0, 999), d = int(ci[4], 0, 999), sn = int(ci[5], 0, 999), jn = ci.length > 6 ? int(ci[6], 0, 999) : -1, hb = int(ci[2], 0, 31);
     const ax = ci.length > 8 ? num(ci[7], -100, 100) / 100 : 0, az = ci.length > 8 ? num(ci[8], -100, 100) / 100 : 0;
@@ -14367,6 +14374,7 @@ const NET = (function () {
       p2.gPuX = num(ci[16], -1e9, 1e9) / 100; p2.gPuZ = num(ci[17], -1e9, 1e9) / 100; p2.gAt = performance.now();
       if (!p2.gHas) { p2.gHas = true; p2.tp = (p2.tp || 0) + 1; p2.ownNow = false; }
     }
+    if (p2) p2.netLag = ci.length >= 19 ? num(ci[18], 0, 1500) / 1000 : 0;   // the Drum Vaults judge this friend's presses against the beat they saw
     if (p2 && p2.ctl) {
       const c = p2.ctl; let mag = Math.hypot(mx, mz), x = mx, z = mz;
       if (mag > 1) { x /= mag; z /= mag; mag = 1; }
@@ -14624,7 +14632,7 @@ const NET = (function () {
   hint = function (t) { _hint(t); H.hint = String(t || '').slice(0, 160); };
   const _showPick = showPick;
   showPick = function (kind, list) {
-    if (S.cap) { const nx = S.cap.nx; nx.gpn = (nx.gpn + 1) % 1000; nx.gpick = { n: nx.gpn, k: kind, l: (list || []).slice(0, 4) }; return; }
+    if (S.cap) { const nx = S.cap.nx; H.gpn = ((H.gpn || 0) + 1) % 1000; nx.gpn = H.gpn; nx.gpick = { n: nx.gpn, k: kind, l: (list || []).slice(0, 4) }; return; }
     _showPick(kind, list);
     const fr = guestNxs();
     if (fr.length) {
@@ -14755,7 +14763,7 @@ const NET = (function () {
     h: null, u: null, uKey: '', c: null, bKey: '', dr: '', ban: -1, banT: 0, camX: 0, camZ: 0, camY: 0, camInit: false, view: 'top',
     ci: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ciAt: 0, atkN: 0, dashN: 0, shootN: 0, jumpN: 0, swN: 0, swD: 0, sy: 0, dynN: 0, made: 0, saveWD: null, tagAt: 0,
     rtt: 150, ptAt: 0, lastPe: -1, slot: -1, pdx: 0, pdz: 0, predId: 0, predAt: 0, spd: TUNE.pSpeed, offR: [],
-    px: 0, pz: 0, pHas: false, tp: -1, kvx: 0, kvz: 0, puX: 0, puZ: 0, kiX: 0, kiZ: 0, pr: null,
+    px: 0, pz: 0, pHas: false, tp: -1, kvx: 0, kvz: 0, puX: 0, puZ: 0, paX: 0, paZ: 0, kiX: 0, kiZ: 0, pr: null,
     swT: 0, swDur: 0.2, swDir: 1, combo: 0, comboT: 0, swBuf: false, arcT: 0, arcF: 0, arcDone: true, shootF: 0,
     wvx: 0, wvz: 0, dashT: 0, ddx: 0, ddz: 1, dashAt: 0, face: 0, faceOn: false, faceHold: 0, own: false, rHas: false, rx: 0, rz: 0, rwx: 0, rwz: 0,
     cq: [], cqn: 0, pickN: -1, pickDone: -1, shopOn: false, shopLeft: false, gs: null, famK: null, bk2: ''
@@ -14839,10 +14847,12 @@ const NET = (function () {
     if (m & 4) { to[3] = num(v[3], -700, 700) / 100; to[4] = num(v[4], -700, 700) / 100; to[5] = num(v[5], -700, 700) / 100; }
     if (m & 8) { to[6] = num(v[6], -1e6, 1e6) / 1000; to[7] = num(v[7], -1e6, 1e6) / 1000; to[8] = num(v[8], -1e6, 1e6) / 1000; }
     const P = o.position;
-    if (!snap && (m & 2) && Math.hypot(to[0] - P.x, to[1] - P.y, to[2] - P.z) > 3.5) snap = true;
+    /* positions here leave out this phone's own-hero offset, which the next frame takes off and puts back */
+    const ox = r.ox || 0, oz = r.oz || 0, oy = r.oy || 0;
+    if (!snap && (m & 2) && Math.hypot(to[0] - (P.x - ox), to[1] - P.y, to[2] - (P.z - oz)) > 3.5) snap = true;
     if (snap) {
-      P.set(to[0], to[1], to[2]); o.rotation.set(to[3], to[4], to[5]); o.scale.set(to[6], to[7], to[8]);
-      r.ox = 0; r.oz = 0; r.oy = 0; r.act = false; return;
+      P.set(to[0] + ox, to[1], to[2] + oz); o.rotation.set(to[3], to[4] + oy, to[5]); o.scale.set(to[6], to[7], to[8]);
+      r.act = false; return;
     }
     const f = r.from;
     f[0] = P.x - (r.ox || 0); f[1] = P.y; f[2] = P.z - (r.oz || 0); f[3] = o.rotation.x; f[4] = o.rotation.y - (r.oy || 0); f[5] = o.rotation.z; f[6] = o.scale.x; f[7] = o.scale.y; f[8] = o.scale.z;
@@ -15247,7 +15257,7 @@ const NET = (function () {
     g.netArea = typeof c.a === 'string' && hasOwn(AREAS, c.a) ? c.a : '';
     if (typeof c.tp === 'number' && v === 'top') {
       const pu = Array.isArray(c.pu) ? c.pu : [0, 0], ki = Array.isArray(c.ki) ? c.ki : [0, 0];
-      G.c.tp = int(c.tp, 0, 1e9); G.c.lk = c.lk === 1; G.c.gt = int(c.gt, 0, 7); G.c.f = num(c.f, -700, 700) / 100;
+      G.c.tp = int(c.tp, 0, 1e9); G.c.lk = c.lk === 1 || c.lk === 2 ? c.lk : 0; G.c.gt = int(c.gt, 0, 7); G.c.f = num(c.f, -700, 700) / 100;
       G.c.puX = num(pu[0], -1e9, 1e9) / 100; G.c.puZ = num(pu[1], -1e9, 1e9) / 100;
       G.c.kiX = num(ki[0], -1e9, 1e9) / 100; G.c.kiZ = num(ki[1], -1e9, 1e9) / 100;
       G.c.sd = int(c.sd, 0, 1e8); G.c.ar = int(c.ar, 0, 1e8); G.c.sw = int(c.sw, 0, 1e8);
@@ -15260,11 +15270,11 @@ const NET = (function () {
     if (c.tp !== G.tp || !G.pHas) {
       G.tp = c.tp; G.px = c.x; G.pz = c.y; G.pHas = true; G.face = c.f;
       G.wvx = G.wvz = G.kvx = G.kvz = 0; G.dashT = 0; G.swT = 0; G.swBuf = false; G.arcT = 0;
-      G.puX = c.puX; G.puZ = c.puZ; G.kiX = c.kiX; G.kiZ = c.kiZ;
+      G.puX = G.paX = c.puX; G.puZ = G.paZ = c.puZ; G.kiX = c.kiX; G.kiZ = c.kiZ;
       return;
     }
-    if (c.lk || !G.own) { G.px = c.x; G.pz = c.y; G.face = c.f; G.puX = c.puX; G.puZ = c.puZ; G.kiX = c.kiX; G.kiZ = c.kiZ; return; }
-    G.px += c.puX - G.puX; G.pz += c.puZ - G.puZ; G.puX = c.puX; G.puZ = c.puZ;
+    if (c.lk || !G.own) { G.px = c.x; G.pz = c.y; G.face = c.f; G.puX = G.paX = c.puX; G.puZ = G.paZ = c.puZ; G.kiX = c.kiX; G.kiZ = c.kiZ; return; }
+    G.puX = c.puX; G.puZ = c.puZ;   // pushes are eased in over a few frames (guestWalk); paX/paZ is how much of them is in px/pz
     G.kvx += c.kiX - G.kiX; G.kvz += c.kiZ - G.kiZ; G.kiX = c.kiX; G.kiZ = c.kiZ;
   }
   function onMsg(msg) {
@@ -15279,8 +15289,10 @@ const NET = (function () {
     }
     const now = performance.now();
     G.msgAt = now;
-    if (G.lastN && d.n !== G.lastN + 1) { G.gaps++; }
-    G.lastN = d.n;
+    /* a late update (an older number) still carries things to draw, but its camera, hero spot and screens are older than what we have */
+    let late = false;
+    if (typeof d.n === 'number' && G.lastN && d.n <= G.lastN && G.lastN - d.n < 500) late = true;
+    else { if (G.lastN && d.n !== G.lastN + 1) G.gaps++; G.lastN = d.n; }
     if (typeof d.pe === 'number' && d.pe !== G.lastPe) {
       G.lastPe = d.pe; const r = (Math.round(now) % 1000000000) - d.pe;
       if (r > 0 && r < 5000) G.rtt += (r - G.rtt) * 0.3;
@@ -15298,10 +15310,10 @@ const NET = (function () {
       if (d.a) applyDigest(d.a);
     } catch (e) { G.errs++; }
     try {
-      if (d.c) applyCam(d.c);
-      if (d.h) applyH(d.h);
+      if (d.c && !late) applyCam(d.c);
+      if (d.h && !late) applyH(d.h);
       if (d.b) okBuild(d.b);
-      if (d.u) applyUi(d.u);
+      if (d.u && !late) applyUi(d.u);
       if (d.e) applyEvents(d.e);
       if (Array.isArray(d.sp) && d.sp.length <= 240) G.sp = d.sp.map(v => int(v, 0, 1e8));
       if (Array.isArray(d.pr) && d.pr.length <= 600 && d.pr.length % 5 === 0) G.pr = d.pr.map(v => num(v, -1e7, 1e7) / 100);
@@ -15313,7 +15325,8 @@ const NET = (function () {
   function guestCi(mx, mz, held, ax, az, own) {
     return [mx, mz, held, G.atkN, G.dashN, G.shootN, G.jumpN, ax, az, G.swN, G.swD,
       Math.round(G.px * 100), Math.round(G.pz * 100), Math.round(wrapA(G.face || 0) * 100), G.tp < 0 ? 0 : G.tp, own ? 1 : 0,
-      Math.round(G.puX * 100), Math.round(G.puZ * 100)];
+      Math.round((G.paX || 0) * 100), Math.round((G.paZ || 0) * 100),
+      Math.round(clamp((G.rtt || 0) + (G.iv || 66) * 0.7, 0, 1500))];   // how late my presses reach the host after a beat I see
   }
   function sendNeutral() {
     if (!S.rm) return;
@@ -15362,22 +15375,29 @@ const NET = (function () {
      Areas with their own movement (Bullet, Drum, Trap Vault) keep the older lead. */
   function guestOwnOk() {
     const c = G.c, h = G.h;
-    if (!c || c.v !== 'top' || !c.h || !G.objs.has(c.h) || typeof c.tp !== 'number' || c.lk || !G.pHas || c.tp !== G.tp) return false;
+    if (!c || c.v !== 'top' || typeof c.tp !== 'number' || c.lk || !G.pHas || c.tp !== G.tp) return false;
+    /* during a full re-send (after missed updates) the hero can be missing for a moment: keep running it on this phone, don't snap to the host */
+    const now = performance.now();
+    if (c.h && G.objs.has(c.h)) G.heroAt = now;
+    else if (!G.own || now - (G.heroAt || 0) > 1500) return false;
     const A = g.netArea && AREAS[g.netArea];
     if (A && A.player && !A.netWalk) return false;
-    return !g.ui && g.mode === 'play' && !!h && !!h.in && !h.dn;
+    /* a menu (shop, pick, pause) keeps the hero on the phone, standing still, so it never snaps back to the host's older spot */
+    return (g.mode === 'play' || g.mode === 'pause') && !!h && !!h.in && !h.dn;
   }
   function guestWalk(dt, c) {
     const own = guestOwnOk();
     G.own = own;
     if (!own) {
       G.wvx = 0; G.wvz = 0; G.kvx = 0; G.kvz = 0; G.dashT = 0; G.swT = 0; G.swBuf = false; G.arcT = 0; G.faceOn = false;
-      if (G.pHas && G.c && typeof G.c.tp === 'number') { G.px = G.c.x; G.pz = G.c.y; }
+      if (G.pHas && G.c && typeof G.c.tp === 'number') { G.px = G.c.x; G.pz = G.c.y; G.paX = G.puX; G.paZ = G.puZ; }
       return;
     }
-    let mx = c.mx || 0, mz = c.mz || 0, mag = Math.hypot(mx, mz);
+    const idle = !!g.ui || g.mode !== 'play';
+    let mx = idle ? 0 : c.mx || 0, mz = idle ? 0 : c.mz || 0, mag = Math.hypot(mx, mz);
     if (mag > 1) { mx /= mag; mz /= mag; mag = 1; }
     const now = performance.now(), hub = G.c.s === 'hub';
+    if (idle) c = { mx: 0, mz: 0, dash: false, atkEdge: false };
     if (c.dash && G.dashT <= 0 && G.h && G.h.dc > 0 && now - G.dashAt > G.rtt + 150) {
       if (mag > 0.2) { G.ddx = mx / mag; G.ddz = mz / mag; } else { G.ddx = Math.sin(G.face); G.ddz = Math.cos(G.face); }
       G.face = Math.atan2(G.ddx, G.ddz); G.dashT = TUNE.dashTime; G.dashAt = now;
@@ -15408,6 +15428,8 @@ const NET = (function () {
       if (mag > 0.2 && G.swT <= 0) G.face = turn(G.face, Math.atan2(mx, mz), 18 * dt);
     }
     G.px += (G.wvx + G.kvx) * dt; G.pz += (G.wvz + G.kvz) * dt;
+    { const ex = (G.puX || 0) - (G.paX || 0), ez = (G.puZ || 0) - (G.paZ || 0);
+      if (ex || ez) { const k = Math.hypot(ex, ez) < 0.02 ? 1 : Math.min(1, dt * 14); G.px += ex * k; G.pz += ez * k; G.paX = (G.paX || 0) + ex * k; G.paZ = (G.paZ || 0) + ez * k; } }
     const kd = Math.exp(-9 * dt); G.kvx *= kd; G.kvz *= kd;
     guestClamp();
     if (G.pr && G.pr.length) { guestPushOut(); guestClamp(); }
@@ -15530,12 +15552,13 @@ const NET = (function () {
       return;
     }
     G.rHas = false;
+    if (c.lk === 2) { G.pdx = 0; G.pdz = 0; setOff(me, 0, 0, 0); if (sd) setOff(sd, 0, 0, 0); return; }   // held by the host: draw it where the host has it
     const h = G.h, live = !g.ui && g.mode === 'play' && !!h && !!h.in && !h.dn;
     const mx = live ? G.ci[0] / 100 : 0, mz = live ? G.ci[1] / 100 : 0;
     const lat = clamp((G.rtt + G.iv) / 1000, 0.05, 0.8);
     G.spd = TUNE.pSpeed * (G.ci[2] & 1 ? 0.75 : 1);   // the host's walk speed; swings slow it
     G.pdx += mx * G.spd * dt; G.pdz += mz * G.spd * dt;
-    const kd = Math.exp(-dt / lat); G.pdx *= kd; G.pdz *= kd;
+    const kd = Math.exp(-dt / (mx || mz ? lat : lat * 0.45)); G.pdx *= kd; G.pdz *= kd;   // stick let go: the host catches up within one trip, so the lead fades that fast
     const cap = G.spd * lat * 1.3, m = Math.hypot(G.pdx, G.pdz);
     if (m > cap) { G.pdx *= cap / m; G.pdz *= cap / m; }
     const ex = (typeof c.w === 'number' ? c.w : W) - 0.4, ez = (typeof c.d === 'number' ? c.d : D) - 0.4;
@@ -15584,8 +15607,8 @@ const NET = (function () {
       camera.position.set(tgt.x, tgt.y, CAM.sd);
       camera.lookAt(tgt);
     } else if (c) {
-      const me = c.h ? G.objs.get(c.h) : null;
-      const px = me ? me.o.position.x : c.x, pz = me ? me.o.position.z : c.y;
+      const me = c.h ? G.objs.get(c.h) : null, mine = G.own && G.pHas;
+      const px = mine ? G.px : me && me.o ? me.o.position.x : c.x, pz = mine ? G.pz : me && me.o ? me.o.position.z : c.y;
       const ex = Math.max(0, W - HUB_W), ez = Math.max(0, D - HUB_D);
       const wx = clamp(px, -ex, ex) + px * 0.05, wz = clamp(pz, -ez, ez) + pz * 0.1 + CAM.shift;
       if (!G.camInit) { G.camX = wx; G.camZ = wz; G.camInit = true; }
@@ -15882,13 +15905,15 @@ const NET = (function () {
           }
         });
       }
-      /* every 2 s: keep relay links alive, drop silent ones, and a waiting guest says hello */
+      /* every 2 s: keep relay links alive (and resend presence), drop silent ones, and a waiting guest says hello */
       function relayTick() {
         if (dead || !R.on) return;
         const t = now();
         R.links.forEach((L, key) => {
           if (t - L.last > (L.cl.connected ? 15000 : 30000)) { L.open = false; L.why = L.cl.connected ? 'relay quiet' : 'relay server lost'; R.links.delete(key); linkClose(L); return; }
-          rpub(L.cl, role === 'host' ? RB + '/g/' + key : RB + '/h', role === 'host' ? { k: 'pg' } : { f: peer.id, k: 'pg' });
+          /* the keep-alive carries our whole presence, so a lost change (who is in, the controls) heals within 2 s */
+          if (L.open && conns.get(key) === L) sendFull(L);
+          else rpub(L.cl, role === 'host' ? RB + '/g/' + key : RB + '/h', role === 'host' ? { k: 'pg' } : { f: peer.id, k: 'pg' });
         });
         if (role === 'guest' && !linked() && t - R.since > 6000) for (const cl of R.cls) rpub(cl, RB + '/h', { f: peer.id, k: 'hi' });
         if (role === 'guest' && linked() && ![...conns.values()].some(c => c.open && !c.relay) && t - dirAt > 15000) tryDirect();
