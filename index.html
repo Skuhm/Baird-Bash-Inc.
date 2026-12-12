@@ -6424,16 +6424,25 @@ function bh_nextHint(ad) {
     e.crCrack = 3; e.crCrackCd = 7; e.crOil = 0;
     pop('ARMOUR CRACKED', e.x, 2.8, e.z, 'ember'); burst(e.x, 1.2, e.z, 20, 0xff8a2a, 6, 0.14); sfx('brk'); shake(0.25);
   }
+  /* three phases (Dec 12): steam coat and charges join at 66%; at 33% it runs hot (faster coats, wider slams, five oil streams) */
+  function smelterPhase(e, n) {
+    e.phase = n;
+    for (const t of g.teles) if (t.owner === e) cancelTele(t);
+    e.atk = null; e.st = 'coat'; e.t = 1.2;
+    e.nextCoat = n === 2 ? 'steam' : 'oil'; e.coatI = n === 2 ? 2 : 0;
+    banner('SMELTER · PHASE ' + n, n === 2 ? 'Steam coat: it charges now. Lure it into pits and cover.' : 'It runs hot: faster coats, wider slams, more oil', 0, 2);
+    sfx('roar'); shake(0.4); burst(e.x, 1.2, e.z, 24, 0xff8a2a, 6, 0.16);
+  }
   function bossSlam(e) {
     e.st = 'wind'; e.t = 9;
-    e.atk = tele({ shape: 'circle', x: e.x, z: e.z, r: 2.2, time: wu(0.9), dmg: 1, owner: e, fx: t => {
+    e.atk = tele({ shape: 'circle', x: e.x, z: e.z, r: (e.phase || 1) >= 3 ? 2.8 : 2.2, time: wu(0.9), dmg: 1, owner: e, fx: t => {
       shake(0.3); sfx('stomp'); burst(e.x, 0.3, e.z, 14, 0x8a7a68, 5, 0.12); hitFoes(t, e, foeHp(30));
     } });
   }
   function bossSpray(e) {
     const p = nearestP(e.x, e.z), base = Math.atan2(p.x - e.x, p.z - e.z), x0 = e.x, z0 = e.z;
     e.st = 'owind'; e.t = 0.85; e.sprays = (e.sprays || 0) + 1; e.crOil = Math.max(e.crOil || 0, 6);
-    [-0.6, 0, 0.6].forEach(da => {
+    ((e.phase || 1) >= 3 ? [-1.0, -0.5, 0, 0.5, 1.0] : [-0.6, 0, 0.6]).forEach(da => {
       const f = base + da;
       tele({ shape: 'rect', x: x0, z: z0, face: f, len: 11, w: 1.0, time: 0.7, dmg: 0, color: 0xb07cff, fx: () => {
         for (let s = 0.6; s <= 11; s += 0.5) setOil(at(x0 + Math.sin(f) * s, z0 + Math.cos(f) * s));
@@ -6498,7 +6507,7 @@ function bh_nextHint(ad) {
     if (e.t <= 0 || Math.abs(e.x) > W - e.r - 0.05 || Math.abs(e.z) > D - e.r - 0.05) { e.st = 'rest'; e.t = 0.8; shake(0.3); sfx('thud'); }
   }
   function startCoat(e) {
-    e.coat = e.nextCoat; e.crPT = rnd(10, 12); e.st = 'walk'; e.sprays = 0; e.floods = 0; e.charges = 0; e.ladles = 0;
+    e.coat = e.nextCoat; e.crPT = (e.phase || 1) >= 3 ? rnd(7, 8.5) : rnd(10, 12); e.st = 'walk'; e.sprays = 0; e.floods = 0; e.charges = 0; e.ladles = 0;
     pop(COAT[e.coat].name, e.x, 3.0, e.z, 'word');
     if (e.coat === 'oil') bossSpray(e);
     else if (e.coat === 'flood') bossFlood(e);
@@ -6510,8 +6519,10 @@ function bh_nextHint(ad) {
     if (e.crStunCd > 0) e.crStunCd -= dt;
     if (e.crCrackCd > 0) e.crCrackCd -= dt;
     if (e.crOil > 0 && (e.crBurn > 0 || e.burn > 0) && !(e.crCrackCd > 0)) crackArmour(e);
+    const ph = e.hp < e.maxHp * 0.33 ? 3 : e.hp < e.maxHp * 0.66 ? 2 : 1;
+    if (ph > (e.phase || 1) && e.st !== 'stun' && e.st !== 'charge') { smelterPhase(e, ph); return; }
     const p = nearestP(e.x, e.z), d = Math.hypot(p.x - e.x, p.z - e.z);
-    const late = e.hp < e.maxHp * 0.5;
+    const late = e.hp < e.maxHp * 0.5, hot = (e.phase || 1) >= 3;
     switch (e.st) {
       case 'stun': e.t -= dt; if (e.t <= 0) { e.st = 'walk'; e.crAct = 0.8; } return;
       case 'coat': e.t -= dt; if (e.t <= 0) startCoat(e); return;
@@ -6524,21 +6535,21 @@ function bh_nextHint(ad) {
       case 'rest': e.t -= dt; if (e.t <= 0) { e.st = 'walk'; e.crAct = 0.9; } return;
     }
     /* walk */
-    if (d > 1.6) stepToward(e, p.x, p.z, FOE.cr_smelter.speed * eSpd() * (late ? 1.2 : 1), dt, 3);
+    if (d > 1.6) stepToward(e, p.x, p.z, FOE.cr_smelter.speed * eSpd() * (hot ? 1.3 : late ? 1.2 : 1), dt, 3);
     e.crPT -= dt;
     if (e.crPT <= 0) {
-      const order = e.hp < e.maxHp * 0.6 ? ['oil', 'flood', 'steam'] : ['oil', 'flood'];
+      const order = (e.phase || 1) >= 2 ? ['oil', 'flood', 'steam'] : ['oil', 'flood'];
       e.coatI++; e.nextCoat = order[e.coatI % order.length]; e.st = 'coat'; e.t = 0.8;
       return;
     }
-    e.crAct -= dt;
+    e.crAct -= dt * (hot ? 1.4 : 1);
     if (e.crAct > 0) return;
     if (d < 2.4) bossSlam(e);
     else if (e.coat === 'oil' && e.sprays < 2) bossSpray(e);
     else if ((e.coat === 'oil' || e.coat === 'steam') && e.ladles < 2) bossLadle(e);
     else if (e.coat === 'flood' && e.floods < 2) bossFlood(e);
     else if (e.coat === 'steam' && e.charges < 2) bossVent(e);
-    else if (e.hp < e.maxHp * 0.75 && d > 3 && (e.charges || 0) < 3) { e.charges = (e.charges || 0) + 1; bossChargeWind(e); }
+    else if ((e.phase || 1) >= 2 && d > 3 && (e.charges || 0) < (hot ? 4 : 3)) { e.charges = (e.charges || 0) + 1; bossChargeWind(e); }
     else if (d < 3.4) bossSlam(e);
     else if (late && (e.ladles || 0) < 4) bossLadle(e);
     else e.crAct = 0.5;
@@ -7407,7 +7418,7 @@ function bh_nextHint(ad) {
       if (r === 1) return { lbl: 'TRAP 6! · ' + Math.min(R2_N, ad.trap || 0) + '/' + R2_N + ' · ' + timeLbl(R2_T), f: 1 - g.roomT / R2_T, boss: false };
       if (r === 2) return { lbl: 'BREAK OUT! · ' + (ad.exitOpen ? 'GO!' : 'WALL ' + Math.max(0, ad.exitWall ? ad.exitWall.data.blasts : 3) + ' BLASTS') + ' · ' + timeLbl(R3_T), f: 1 - g.roomT / R3_T, boss: false };
       const b = ad.boss;
-      return { lbl: 'THE SMELTER' + (b && b.coat ? ' · ' + COAT[b.coat].name : ''), f: b ? Math.max(0, b.hp / b.maxHp) : 1, boss: true };
+      return { lbl: 'THE SMELTER · PHASE ' + (b && b.phase ? b.phase : 1) + (b && b.coat ? ' · ' + COAT[b.coat].name : ''), f: b ? Math.max(0, b.hp / b.maxHp) : 1, boss: true };
     },
     roomEnd() {
       for (const pl of g.ps) { pl.crBurn = 0; pl.crStun = 0; }
@@ -10760,14 +10771,27 @@ function swFlee(e) {
   }
   return best;
 }
+/* three phases (Dec 12): at 66% she charges twice, at 33% her charge drops spores and the brood brings drifters */
+function swMotherPhase(e, n) {
+  e.phase = n;
+  for (const t of g.teles) if (t.owner === e) cancelTele(t);
+  e.atk = null; e.chain = false; e.st = 'wind'; e.t = 1.2;
+  banner('BROODMOTHER · PHASE ' + n, n === 2 ? 'She charges twice and drops more spores' : 'Spores trail her charge and the brood comes faster', 0, 2);
+  sfx('roar'); shake(0.4); burst(e.x, 1.2, e.z, 24, 0xb39bff, 6, 0.16);
+  const p = nearestP(e.x, e.z); if (p) swRing(p);
+}
+function swMotherCharge(e, p, wt) {
+  e.aim = Math.atan2(p.x - e.x, p.z - e.z); e.face = e.aim; e.st = 'cwind';
+  e.atk = tele({ shape: 'rect', x: e.x, z: e.z, face: e.aim, len: 7.5, w: 2.2, time: wu(wt), dmg: 1, owner: e, hold: 0.3 });
+}
 function swMotherAct(e, p) {
+  const ph = e.phase || 1;
   const k = pickOne(['charge', 'spores', 'lanes', 'brood'].filter(o => o !== e.last));
   e.last = k;
   if (k === 'charge') {
-    e.aim = Math.atan2(p.x - e.x, p.z - e.z); e.face = e.aim; e.st = 'cwind';
-    e.atk = tele({ shape: 'rect', x: e.x, z: e.z, face: e.aim, len: 7.5, w: 2.2, time: wu(0.95), dmg: 1, owner: e, hold: 0.3 });
+    e.chain = false; swMotherCharge(e, p, 0.95);
   } else if (k === 'spores') {
-    for (let j = 0; j < 5; j++) {
+    for (let j = 0, n = ph === 1 ? 5 : ph === 2 ? 7 : 8; j < n; j++) {
       const x = clamp(p.x + (j ? rnd(-3, 3) : 0), -W + 0.8, W - 0.8), z = clamp(p.z + (j ? rnd(-3, 3) : 0), -D + 0.8, D - 0.8);
       tele({ shape: 'circle', x, z, r: 1.15, time: wu(1.0) + j * 0.12, dmg: 1, owner: e, fx: t => burst(t.x, 0.3, t.z, 10, 0xb39bff, 4, 0.12) });
     }
@@ -10780,6 +10804,7 @@ function swMotherAct(e, p) {
       const a = j / 5 * Math.PI * 2;
       swSpawnAt('mite', clamp(e.x + Math.sin(a) * 1.9, -W + 0.5, W - 0.5), clamp(e.z + Math.cos(a) * 1.9, -D + 0.5, D - 0.5), 0.6);
     }
+    if (ph >= 3) for (let j = 0; j < 2; j++) { const a = (j + 0.5) * Math.PI; swSpawnAt('drifter', clamp(e.x + Math.sin(a) * 2.4, -W + 0.5, W - 0.5), clamp(e.z + Math.cos(a) * 2.4, -D + 0.5, D - 0.5), 0.6); }
     e.st = 'wind'; e.t = 0.6;
   }
 }
@@ -10828,15 +10853,15 @@ defFoe('sw_mother', { hp: 700, r: 1.1, speed: 2.6, score: 2500, gold: 0, kb: 0, 
     const rage = e.life > 60;
     if (rage && !e.rage) { e.rage = true; pop('ENRAGED', e.x, 3.2, e.z, 'word'); sfx('roar'); }
     if (e.st !== 'dash') swTouch(e, swTouchN.mother);
+    const ph = e.hp < e.maxHp * 0.33 ? 3 : e.hp < e.maxHp * 0.66 ? 2 : 1;
+    if (ph > (e.phase || 1) && e.st !== 'dash') { swMotherPhase(e, ph); return; }
     if (e.st === 'idle') {
       stepToward(e, p.x, p.z, 2.6 * eSpd() * (rage ? 1.4 : 1), dt, 4);
       e.cd -= dt;
-      if (!e.ring1 && e.hp < e.maxHp * 0.5) { e.ring1 = true; swRing(p); e.st = 'wind'; e.t = 1.0; }
-      else if (!e.ring2 && e.hp < e.maxHp * 0.2) { e.ring2 = true; swRing(p); e.st = 'wind'; e.t = 1.0; }
-      else if (e.cd <= 0) swMotherAct(e, p);
+      if (e.cd <= 0) swMotherAct(e, p);
     } else if (e.st === 'wind' || e.st === 'rest') {
       e.t -= dt; e.face = turn(e.face, Math.atan2(p.x - e.x, p.z - e.z), 4 * dt);
-      if (e.t <= 0) { e.st = 'idle'; e.cd = rage ? 2.4 : rnd(3.6, 5); }
+      if (e.t <= 0) { e.st = 'idle'; const ph2 = e.phase || 1; e.cd = rage ? 2.4 : ph2 === 1 ? rnd(3.6, 5) : ph2 === 2 ? rnd(3, 4.2) : rnd(2.4, 3.4); }
     } else if (e.st === 'cwind') {
       e.face = e.aim;
       if (!e.atk || e.atk.live || e.atk.done) { e.st = 'dash'; e.t = 0.3; sfx('dash'); }
@@ -10844,7 +10869,15 @@ defFoe('sw_mother', { hp: 700, r: 1.1, speed: 2.6, score: 2500, gold: 0, kb: 0, 
       const v = 7.5 / 0.3;
       e.x = clamp(e.x + Math.sin(e.aim) * v * dt, -W + e.r, W - e.r); e.z = clamp(e.z + Math.cos(e.aim) * v * dt, -D + e.r, D - e.r);
       e.t -= dt;
-      if (e.t <= 0) { e.st = 'rest'; e.t = 0.6; shake(0.25); burst(e.x, 0.3, e.z, 12, 0xd9c7a0, 5, 0.14); sfx('thud'); }
+      if (e.t <= 0) {
+        shake(0.25); burst(e.x, 0.3, e.z, 12, 0xd9c7a0, 5, 0.14); sfx('thud');
+        if ((e.phase || 1) >= 3) for (let j = 1; j <= 3; j++) {   // spores drop along the path she just ran
+          const x = clamp(e.x - Math.sin(e.aim) * j * 2.2, -W + 0.8, W - 0.8), z = clamp(e.z - Math.cos(e.aim) * j * 2.2, -D + 0.8, D - 0.8);
+          tele({ shape: 'circle', x, z, r: 1.1, time: wu(0.8) + j * 0.1, dmg: 1, owner: e, fx: t => burst(t.x, 0.3, t.z, 10, 0xb39bff, 4, 0.12) });
+        }
+        if ((e.phase || 1) >= 2 && !e.chain) { e.chain = true; swMotherCharge(e, p, 0.6); }
+        else { e.chain = false; e.st = 'rest'; e.t = 0.6; }
+      }
     } else e.st = 'idle';
   }, render: swFoeRender });
 
@@ -11170,7 +11203,7 @@ defArea({
       return { lbl: 'HUNT · ESCAPES IN ' + swClock(SWX.hunt - h.life) + lvT, f: clamp(1 - h.hp / h.maxHp, 0, 1), boss: false };
     }
     const b = A.boss;
-    return { lbl: 'THE BROODMOTHER' + (b && b.rage ? ' · ENRAGED' : ''), f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true };
+    return { lbl: 'THE BROODMOTHER · PHASE ' + (b && b.phase ? b.phase : 1) + (b && b.rage ? ' · ENRAGED' : ''), f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true };
   },
   /* the room is over: gems left on the floor are banked, and every level not yet picked joins this room's reward picks
      (areaRoomEnd has just set g.queue), so no level-up is lost, won or failed */
@@ -11942,8 +11975,9 @@ function trBossUpdate(dt) {
     for (const t of ad.beams) if (!t.done) cancelTele(t);
     ad.beams = []; ad.bst = 'off'; ad.bT = 2.2; ad.aT = 1.4; ad.q = [];
     shake(0.3); sfx('roar');
-    if (ad.n === 2) trHint('Link broken! Two left: their bursts leave a gap that turns.', 3.5);
-    else trHint('Last warden: it moves fast and marks you twice.', 3.5);
+    /* three phases (Dec 12): each warden down starts the next one */
+    if (ad.n === 2) banner('LINKED THREE · PHASE 2', 'Link broken! Two left: their bursts leave a gap that turns.', 0, 2);
+    else if (ad.n === 1) banner('LINKED THREE · PHASE 3', 'Last warden: it moves fast and marks you twice.', 0, 2);
   }
   if (g.roomT > TR_BOSS_CAP) { areaRoomEnd(false, 'TIME UP'); return; }
   if (ws.some(e => e.spawnT > 0)) return;
@@ -12107,7 +12141,7 @@ defArea({
     }
     let hp = 0, n = 0;
     for (const e of g.enemies) if (e.type === 'tr_warden' && !e.dead) { hp += Math.max(0, e.hp); n++; }
-    return { lbl: 'THE LINKED THREE · ' + n + ' LEFT', f: ad.hpMax ? clamp(hp / ad.hpMax, 0, 1) : 0, boss: true };
+    return { lbl: 'THE LINKED THREE · PHASE ' + Math.max(1, Math.min(3, 4 - n)) + ' · ' + n + ' LEFT', f: ad.hpMax ? clamp(hp / ad.hpMax, 0, 1) : 0, boss: true };
   },
   roomEnd(won) {
     const i = g.areaRoom;
