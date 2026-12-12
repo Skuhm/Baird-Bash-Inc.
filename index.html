@@ -1225,7 +1225,7 @@ function zapLine(x1, y1, z1, x2, y2, z2) {
   const a = L.l.geometry.attributes.position.array;
   for (let i = 0; i < 5; i++) {
     const t = i / 4, j = i === 0 || i === 4 ? 0 : 0.25;
-    a[i * 3] = x1 + (x2 - x1) * t + rnd(-j, j); a[i * 3 + 1] = y1 + (y2 - y1) * t + rnd(-j, j); a[i * 3 + 2] = z1 + (z2 - z1) * t + rnd(-j, j);
+    a[i * 3] = x1 + (x2 - x1) * t + vrnd(-j, j); a[i * 3 + 1] = y1 + (y2 - y1) * t + vrnd(-j, j); a[i * 3 + 2] = z1 + (z2 - z1) * t + vrnd(-j, j);
   }
   L.l.geometry.attributes.position.needsUpdate = true;
   L.l.visible = true; L.life = 0.14;
@@ -1265,6 +1265,8 @@ function pop(text, x, y, z, cls) {
 /* ================= CORE FRAMEWORK: geometry registry, arena, props, telegraphs, players, areas ================= */
 
 /* ----- geometry registry (lets two-player mode rebuild any mesh on the partner's screen) ----- */
+/* rollback: area state kept in a closure registers here so a save can reach it (objects, and plain variables as get and set) */
+const RB_EXTRA = [], RB_XLETS = [];
 const GEO_REG = {};
 function regGeo(key, gm) { gm.userData = gm.userData || {}; gm.userData.gk = key; GEO_REG[key] = gm; return gm; }
 Object.keys(geo).forEach(k => regGeo(k, geo[k]));
@@ -5236,6 +5238,7 @@ function bh_nextHint(ad) {
     dmg: {}, stats: { roomKills: 0, pitKills: 0, shoveKills: 0, rolled: 0, barrels: 0, jets: 0, pours: 0, sparks: 0, crumbles: 0 }
   };
   for (let i = 0; i < CAP; i++) { const s = Math.sin(i * 12.9898) * 43758.5453; CR.hash[i] = s - Math.floor(s); }
+  RB_EXTRA.push(CR);
   function on() { return CR.on && g.scene === 'area' && g.area === ID; }
   function gi(ix, iz) { return (ix < -CR.NX || ix > CR.NX || iz < -CR.NZ || iz > CR.NZ) ? -1 : (ix + CR.NX) + (iz + CR.NZ) * CR.GX; }
   function at(x, z) { return gi(Math.round(x), Math.round(z)); }
@@ -5999,7 +6002,7 @@ function bh_nextHint(ad) {
     if (R.k < 0) {
       R.t -= dt * rate;
       if (R.t < 1.2 && !R.warned) {
-        R.warned = true; R.start = (R() * R.path.length) | 0;
+        R.warned = true; R.start = (rngNext(RW) * R.path.length) | 0;   /* the rail is called R here, so the shared roll is spelled out */
         const j = railTile(R, 0);
         R.warnRing = tele({ shape: 'circle', x: tx(j), z: tz(j), r: 0.7, time: 1.2, dmg: 0, color: 0xffe14d });
         pop('SPARK', tx(j), 1.6, tz(j), 'volt');
@@ -6525,6 +6528,7 @@ function bh_nextHint(ad) {
      a failed check rebuilds the hand-made base with nothing random on top. */
   const HIST = [[], [], []];   // layouts used per design this visit (the last visit's last one is avoided on a first pick)
   let plain = false;           // true while the hand-made base is rebuilt after a failed check: no random parts
+  RB_XLETS.push([() => plain, v => { plain = v; }]);
   function pickLayout(d, n) {
     const h = HIST[d], last = h[h.length - 1];
     if (!g.rvar) h.length = 0;
@@ -7341,7 +7345,7 @@ function dr_turnReady(k, bf) {
   if (k < 0 || k < DRB.hold || g.roomDone || !g.ad || dr_rest(k)) return true;
   const ps = liveP(); if (!ps.length) return true;
   let all = true, cal = 0;
-  for (const p of ps) { dr_pinit(p); if (p.drLastK < k) all = false; cal = Math.max(cal, p.drCal); }
+  for (const p of ps) { dr_pinit(p); if (p.drLastK < k) all = false; cal = Math.max(cal, p.drCal + (p.rbLag || 0)); }
   return all || (bf - k) * DRB.B >= dr_late() + cal;
 }
 function dr_turns() {
@@ -7445,7 +7449,7 @@ function dr_restHit(k) { if (g.ad.guard && !g.ad.guard.dead) g.ad.wake = true; r
 function dr_judge(pl) {
   if (g.roomDone || !g.ad) return { free: true };
   /* a friend sees the beat late and their press reaches the host later still: judge it against the beat they saw */
-  const lag = pl.netLag || 0;
+  const lag = (pl.netLag || 0) + (pl.rbLag || 0);
   const B = DRB.B, bf = dr_bf(), x = bf - (pl.drCal + lag) / B, early = dr_early(), late = dr_late();
   const kp = Math.floor(x), kn = kp + 1, dp = (x - kp) * B, dn = (kn - x) * B;
   if (dp <= late && dr_rest(kp)) return dr_restHit(kp);
@@ -8729,7 +8733,7 @@ function dr_ui() {
   const num = dr_div('position:absolute;left:50%;top:-2px;width:80px;margin-left:-40px;text-align:center;font:800 19px Rubik,system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #000c', el);
   const lbl = dr_div('position:absolute;left:-30px;right:-30px;top:28px;text-align:center;font:800 11px Rubik,system-ui,sans-serif;letter-spacing:1.2px;color:#fff;text-shadow:0 2px 0 #000c;white-space:nowrap', el);
   const vig = dr_div('position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;box-shadow:inset 0 0 120px 50px #000;opacity:0;transition:opacity .25s;display:none', hud);
-  DRB.ui = { el, mL, mR, hL, hR, c, num, lbl, vig, key: {} };
+  DRB.ui = { el, mL, mR, hL, hR, c, num, lbl, vig, key: {}, __rbView: true };   /* looks only: rollback never saves or compares it */
   return DRB.ui;
 }
 function dr_hideUi() { if (DRB.ui) { DRB.ui.el.style.display = 'none'; DRB.ui.vig.style.display = 'none'; } }
@@ -16320,7 +16324,7 @@ const NET = (function () {
      ===================================================================================== */
   const TWT = 'cc.tw';
   const TW = {
-    want: !/[?&]net=1/.test(location.search),
+    want: /[?&]net=2/.test(location.search),
     g: false, slot: -1, me: 1, drive: 0, applying: 0, ep: 0, edepth: 0, redepth: 0, lastEn: null,
     sess: [0, 0, 0], speer: [null, null, null], gin: [0, 0, 0], gbuf: [new Map(), new Map(), new Map()], gack: [0, 0, 0], out: [[], [], []], oseq: [0, 0, 0],
     reSeq: [0, 0, 0], gb: [0, 0, 0], gAt: [0, 0, 0], gpt: [0, 0, 0], gst: [null, null, null], frot: 0, hn: 0, waiting: false, waitAt: 0, hint0: '', lastTick: 0,
@@ -17140,6 +17144,1067 @@ const NET = (function () {
     if (el.textContent !== t) el.textContent = t;
   };
   window.__TW = TW;
+  /* ================= ROLLBACK: every phone runs the whole game from everyone's button presses =================
+     No phone is in charge. Each phone sends only its presses, numbered by game step. Every phone runs every hero.
+     A press that arrives late rewinds the game to that step and plays it forward again. */
+
+  /* ---------- save and load the whole game state ----------
+     A save lists every object the game state can reach (g, the random number streams, the area's own state)
+     with a shallow copy of each. Loading writes each copy back into the same object, so anything that holds an
+     object (a closure, a door, a foe list) still holds the right one. Meshes, materials, page elements and sounds
+     are not state; the scene's layout (which meshes hang where, and where they sit) is saved beside it. */
+  const hasO = Object.prototype.hasOwnProperty;
+  /* the rollback engine's own state (the engine itself is further down) */
+  const RBT = 'cc.rb', RB_DELAY = 3, RB_K = 4, RB_MAXP = 40, RB_WIN = 90;
+  const RB_WANT = !/[?&]net=[12]/.test(location.search);
+  const RB_NEUTRAL = 507375;   // stick and aim centred, nothing pressed
+  const RS = { hashEvery: 120, dbg: 0, dumps: new Map(), on: false, sim: false, re: false, base: null, gs: [null, null, null], sid: 0, me: 0, n: 1, pk: [-1], slotIdx: [-1, -1, -1], pls: [], lp: null,
+    simV: { p: null, ui: null, camY: 0 }, lcamY: 0, ups: {}, st: null, f: 0, known: [], inp: [], used: [], dropF: [], snaps: new Map(), loadF: -1, rbTo: Infinity,
+    acc: 0, lastT: 0, endF: -1, fin: false, finAt: 0, paused: false, cq: [], dropQ: [], myH: new Map(), finH: new Map(), remH: new Map(), badH: new Set(),
+    skew: [], skewE: 0, speed: 1, ackFrom: [], acked: [], lagSince: [], byeFrom: [], uiKey: '', hide: null, cc: null, msgAt: 0, sentAt: 0, emits: [], urgent: false,
+    desync: 0, leadShell: null, stall: 0, stallAt: 0, tagAt: 0, beginAt: 0, hostRb: false, credited: false, sv: null, rolls: 0, reFrames: 0 };
+  /* state that lives outside g: the vault's seen list, the co-op slots the run uses, the hub's doors */
+  RB_EXTRA.push(TV_SEEN, RS.gs, gates);
+  RB_XLETS.push([() => TRS.curse, v => { TRS.curse = v; }], [() => TRS.ord, v => { TRS.ord = v; }], [() => TRS.pactLast, v => { TRS.pactLast = v; }],
+    [() => TRS.hintT, v => { TRS.hintT = v; }], [() => S.hostOnly, v => { S.hostOnly = v; }], [() => S.gWait, v => { S.gWait = v; }],
+    [() => H.gpn, v => { H.gpn = v; }], [() => H.hint, v => { H.hint = v; }]);
+  /* keys of g that belong to this phone's view, never to the shared game: who "me" is, the camera, the shop tab and selection */
+  const RB_LK = new Set(['me', 'camX', 'camZ', 'camInit', 'shopTab', 'sel', 'cam']);
+  function rbView(o) {
+    return !!(o.isObject3D || o.isMaterial || o.isBufferGeometry || o.isTexture || o.isBufferAttribute ||
+      (typeof o.nodeType === 'number' && typeof o.nodeName === 'string') ||
+      (typeof AudioNode !== 'undefined' && o instanceof AudioNode) || (typeof AudioBuffer !== 'undefined' && o instanceof AudioBuffer) ||
+      (typeof AudioContext !== 'undefined' && o instanceof AudioContext) || (typeof Promise !== 'undefined' && o instanceof Promise) ||
+      o instanceof WeakMap || o instanceof WeakSet || o === window || o === RVS || o.__rbView === true);
+  }
+  /* plain `let` variables that are game state (each as get and set) */
+  const RB_LETS = [
+    [() => envN, v => { envN = v; }], [() => hurtSrc, v => { hurtSrc = v; }], [() => SLOTS, v => { SLOTS = v; }],
+    [() => W, v => { W = v; }], [() => D, v => { D = v; }], [() => swS, v => { swS = v; }]
+  ].concat(RB_XLETS);
+  /* objects outside g that hold game state */
+  function rbRoots() { const r = [g, RW, RP, DRB, DRG, bh_deck, PLAT]; if (RB.pi) r.push(PLAT_IN); return r.concat(RB_EXTRA); }
+  /* scene nodes that are only looks and never game state: sparks, zap lines, number pops, the aim line */
+  let RB_SKIPN = null;
+  function rbAim() { try { return aimM; } catch (e) { return null; } }
+  function rbSkipNodes() {
+    const am = rbAim();
+    if (RB_SKIPN && (!am || RB_SKIPN.has(am))) return RB_SKIPN;
+    RB_SKIPN = new Set();
+    for (const p of PARTS) RB_SKIPN.add(p.m);
+    for (const l of LINES) RB_SKIPN.add(l.l);
+    if (am) RB_SKIPN.add(am);
+    const sh = V2 => { if (V2) { RB_SKIPN.add(V2.G); RB_SKIPN.add(V2.shadow); RB_SKIPN.add(V2.arc); } };
+    for (let k = 0; k < MAXG; k++) sh(HS[k]);
+    sh(RS.leadShell);
+    return RB_SKIPN;
+  }
+  function rbSave() {
+    const objs = [], vals = [], seen = new Map(), st = [];
+    const push = o => { if (seen.has(o) || rbView(o)) return; seen.set(o, objs.length); objs.push(o); vals.push(null); st.push(o); };
+    for (const r of rbRoots()) if (r && typeof r === 'object') push(r);
+    const lv = RB_LETS.map(L => L[0]());
+    for (const v of lv) if (v !== null && typeof v === 'object') push(v);
+    while (st.length) {
+      const o = st.pop(); let c;
+      if (Array.isArray(o)) {
+        c = o.slice();
+        for (let i = 0; i < c.length; i++) { const v = c[i]; if (v !== null && typeof v === 'object') push(v); }
+      } else if (o instanceof Map) {
+        c = Array.from(o);
+        for (const kv of c) { if (kv[0] !== null && typeof kv[0] === 'object') push(kv[0]); if (kv[1] !== null && typeof kv[1] === 'object') push(kv[1]); }
+      } else if (o instanceof Set) {
+        c = Array.from(o);
+        for (const v of c) if (v !== null && typeof v === 'object') push(v);
+      } else if (ArrayBuffer.isView(o)) c = o.slice();
+      else {
+        c = {}; const isG = o === g;
+        for (const k in o) { if (!hasO.call(o, k) || (isG && RB_LK.has(k))) continue; const v = o[k]; c[k] = v; if (v !== null && typeof v === 'object') push(v); }
+      }
+      vals[seen.get(o)] = c;
+    }
+    /* the scene: who hangs under whom, where each sits, and what shows */
+    const nodes = [], kids = [], tf = [];
+    const SK = rbSkipNodes();
+    const walk = n => {
+      nodes.push(n); const kk = n.children.filter(ch => !SK.has(ch)); kids.push(kk.length ? kk : null);
+      tf.push(n.position.x, n.position.y, n.position.z, n.rotation.x, n.rotation.y, n.rotation.z, n.scale.x, n.scale.y, n.scale.z, n.visible ? 1 : 0);
+      for (const ch of n.children) if (!SK.has(ch)) walk(ch);
+    };
+    walk(scene);
+    return { objs, vals, lv, nodes, kids, tf: Float64Array.from(tf) };
+  }
+  function rbLoad(s) {
+    const { objs, vals } = s;
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i], c = vals[i];
+      if (Array.isArray(o)) { o.length = c.length; for (let j = 0; j < c.length; j++) o[j] = c[j]; }
+      else if (o instanceof Map) { o.clear(); for (const kv of c) o.set(kv[0], kv[1]); }
+      else if (o instanceof Set) { o.clear(); for (const v of c) o.add(v); }
+      else if (ArrayBuffer.isView(o)) o.set(c);
+      else {
+        const isG = o === g;
+        for (const k in o) if (hasO.call(o, k) && !hasO.call(c, k) && !(isG && RB_LK.has(k))) delete o[k];
+        for (const k in c) o[k] = c[k];
+      }
+    }
+    RB_LETS.forEach((L, i) => L[1](s.lv[i]));
+    /* scene: drop what was hung up since the save, hang back what was taken down, put each node back */
+    const SK = rbSkipNodes(), now = [];
+    const walk = n => { now.push(n); for (const ch of n.children) if (!SK.has(ch)) walk(ch); };
+    walk(scene);
+    const keep = new Set(s.nodes);
+    for (let i = 0; i < s.nodes.length; i++) {
+      const n = s.nodes[i], k = s.kids[i], t = s.tf, b = i * 10;
+      const sk = [];
+      for (const ch of n.children) if (SK.has(ch)) sk.push(ch);
+      n.children.length = 0;
+      const ch0 = n.children, seen = new Set();
+      if (k) for (let j = 0; j < k.length; j++) { const c = k[j]; if (seen.has(c)) continue; seen.add(c); ch0.push(c); c.parent = n; }
+      for (let j = 0; j < sk.length; j++) { const c = sk[j]; if (seen.has(c)) { RB.dupSk = (RB.dupSk || 0) + 1; continue; } seen.add(c); ch0.push(c); c.parent = n; }
+      n.position.set(t[b], t[b + 1], t[b + 2]); n.rotation.set(t[b + 3], t[b + 4], t[b + 5]); n.scale.set(t[b + 6], t[b + 7], t[b + 8]); n.visible = t[b + 9] === 1;
+    }
+    for (const n of now) if (!keep.has(n) && n.parent && keep.has(n.parent) && n.parent.children.indexOf(n) < 0) n.parent = null;
+  }
+
+  /* ---------- a fingerprint of the game, to catch two phones drifting apart ----------
+     Keys are sorted so two phones that built the same object in a different order still agree.
+     Looks that differ by phone on purpose (shakes, flashes, the swing arc, who "me" is) are left out. */
+  const RB_HSKIP = new Set(['me', 'shake', 'flash', 'arc', 'bannerT', 'bannerText', 'hintT', 'signs', 'onMat', 'sel', 'shopMsg', 'readT',
+    'rbLag', 'cam', 'lastW', 'drFxT', 'drFxOn', 'flashOn', 'hudStr', 'nHas', 'gHas', 'ctl', 'curB', 'last', 'best', 'camX', 'camZ', 'camInit', 'shopTab', 'netLag', 'hbWasRed', 'stpSpiky', 'openK', 'fx', 'dirty', 'drHop', 'redWas', 'html', 'globs', 'border', 'ping']);
+  /* a list that holds only meshes (or nothing) is drawing, which each phone builds when it draws */
+  function rbLooks(v, d) {
+    if (rbView(v)) return true;
+    if (d > 2) return false;
+    if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) { const x = v[i]; if (x === null || typeof x !== 'object' || !rbLooks(x, d + 1)) return false; } return true; }
+    if (Object.getPrototypeOf(v) !== Object.prototype) return false;
+    let n = 0;
+    for (const k in v) { const x = v[k]; if (x === null || x === undefined || typeof x === 'function') continue; if (typeof x !== 'object' || !rbLooks(x, d + 1)) return false; n++; }
+    return n > 0;
+  }
+  function rbLooksArr(v) { return (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype) && rbLooks(v, 0); }
+  function rbHash(deep) {
+    let h = 2166136261 >>> 0;
+    const mix = n => { h = Math.imul(h ^ n, 16777619) >>> 0; };
+    const mixS = s => { for (let i = 0; i < s.length; i++) mix(s.charCodeAt(i)); mix(0xff); };
+    const f64 = new Float64Array(1), u32 = new Uint32Array(f64.buffer);
+    const mixN = v => { f64[0] = v; mix(u32[0]); mix(u32[1]); };
+    const seen = new Map(), st = [];
+    const val = v => {
+      if (v === null || v === undefined) { mix(v === null ? 1 : 2); return; }
+      const t = typeof v;
+      if (t === 'number') { mix(3); mixN(v); return; }
+      if (t === 'string') { mix(4); mixS(v); return; }
+      if (t === 'boolean') { mix(v ? 5 : 6); return; }
+      if (t === 'function') { mix(7); return; }
+      if (t === 'object') {
+        if (rbView(v)) { mix(8); return; }
+        let id = seen.get(v);
+        if (id === undefined) { id = seen.size; seen.set(v, id); st.push(v); mix(9); }
+        else mix(10);
+        mix(id); return;
+      }
+      mix(11);
+    };
+    val(g); val(RW); val(RP); val(DRB); val(swS); val(PLAT); for (const x of RB_EXTRA) if (x !== gates) val(x);
+    for (let i = 0; i < st.length; i++) {
+      const o = st[i];
+      if (Array.isArray(o) || ArrayBuffer.isView(o)) { mix(o.length); for (let j = 0; j < o.length; j++) val(o[j]); }
+      else if (o instanceof Map || o instanceof Set) { const a = Array.from(o); mix(a.length); for (const x of a) if (Array.isArray(x)) { val(x[0]); val(x[1]); } else val(x); }
+      else {
+        const ks = Object.keys(o).sort();
+        for (const k of ks) { if (RB_HSKIP.has(k) || k.charCodeAt(0) === 95) continue; const v = o[k]; if (v === null || v === undefined || typeof v === 'function' || (typeof v === 'object' && (rbView(v) || rbLooksArr(v)))) continue; mixS(k); val(v); }
+      }
+      if (!deep && i > 60000) break;
+    }
+    return h >>> 0;
+  }
+  /* the same walk, but as readable lines, to find where two phones differ (tests only) */
+  function rbDump(maxN) {
+    const out = [], seen = new Map(), q = [[g, 'g']];
+    const lim = maxN || 200000;
+    while (q.length && out.length < lim) {
+      const [o, path] = q.shift();
+      if (seen.has(o)) continue; seen.set(o, path);
+      const ks = Array.isArray(o) ? o.map((_, i) => i) : (o instanceof Map || o instanceof Set) ? [] : Object.keys(o).sort();
+      for (const k of ks) {
+        if (RB_HSKIP.has(k) || (typeof k === 'string' && k.charCodeAt(0) === 95)) continue;
+        const v = o[k], p = path + '.' + k;
+        if (v === null || v === undefined || typeof v !== 'object') { if (typeof v !== 'function') out.push(p + '=' + (typeof v === 'number' ? v.toPrecision(15) : String(v))); }
+        else if (rbView(v)) out.push(p + '=<view>');
+        else if (seen.has(v)) out.push(p + '=@' + seen.get(v));
+        else q.push([v, p]);
+      }
+    }
+    return out;
+  }
+
+  function rbDumpAll(raw) {
+    const out = [], seen = new Map(), q = [];
+    const roots = [[g, 'g'], [RW, 'RW'], [RP, 'RP'], [DRB, 'DRB'], [swS, 'swS'], [PLAT, 'PLAT']];
+    RB_EXTRA.forEach((x, i) => { if (x !== gates) roots.push([x, 'X' + i]); });
+    for (const r of roots) q.push(r);
+    while (q.length) {
+      const [o, path] = q.shift();
+      if (o === null || typeof o !== 'object') { out.push(path + '=' + String(o)); continue; }
+      if (seen.has(o)) continue; seen.set(o, path);
+      if (o instanceof Map || o instanceof Set) { let i = 0; for (const x of o) { if (Array.isArray(x)) { out.push(path + '{' + i + '}k=' + String(x[0])); q.push([x[1], path + '{' + i + '}']); } else q.push([x, path + '{' + i + '}']); i++; } out.push(path + '.size=' + o.size); continue; }
+      const ks = Array.isArray(o) || ArrayBuffer.isView(o) ? Array.from({ length: o.length }, (_, i) => i) : Object.keys(o).sort();
+      if (Array.isArray(o)) out.push(path + '.length=' + o.length);
+      for (const k of ks) {
+        if (!raw && typeof k === 'string' && (RB_HSKIP.has(k) || k.charCodeAt(0) === 95)) continue;
+        const v = o[k], p = path + '.' + k;
+        if (typeof v === 'function' || v === null || v === undefined || (!raw && typeof v === 'object' && rbLooksArr(v))) continue;
+        if (typeof v !== 'object') out.push(p + '=' + (typeof v === 'number' ? v.toPrecision(17) : String(v)));
+        else if (rbView(v)) continue;
+        else if (seen.has(v)) out.push(p + '=@' + seen.get(v));
+        else q.push([v, p]);
+      }
+    }
+    return out;
+  }
+  const RB = { save: rbSave, load: rbLoad, hash: rbHash, dump: rbDump, dumpAll: rbDumpAll };
+  window.__RB = RB;
+
+  /* ================= the rollback engine =================
+     Each phone samples its own presses into a number per game step and sends them out. The step a press is used on
+     is RB_DELAY steps after the step it was pressed on, so a fast link never needs to guess. A press that is not here
+     yet is guessed (same stick and buttons as the last known step, with no taps). When the real press arrives and it
+     differs from the guess, the game loads the last save at or before that step and plays forward again.
+     The host phone passes everyone's presses on (phones only link to the host) and decides when a friend has left;
+     it decides nothing about the game itself. */
+  const RB_EDGE = ((1 << 21) | (1 << 22) | (1 << 24) | (1 << 27) | (7 << 29)) >>> 0;
+  const RB_SWD = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const rbClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const q15 = v => rbClamp(Math.round((+v || 0) * 15) + 15, 0, 30);
+  const dq = (v, s) => ((v >>> s) & 31) - 15;
+  function rbEnc(c) {
+    let v = q15(c.mx) | (q15(c.mz) << 5);
+    const aim = !!c.aim;
+    v |= (aim ? q15(c.ax) : 15) << 10; v |= (aim ? q15(c.az) : 15) << 15;
+    if (c.atkHeld) v |= 1 << 20; if (c.atkEdge) v |= 1 << 21; if (c.dash) v |= 1 << 22; if (c.shootHeld) v |= 1 << 23;
+    if (c.shoot) v |= 1 << 24; if (c.touchMv) v |= 1 << 25; if (aim) v |= 1 << 26; if (c.jump) v |= 1 << 27; if (c.jumpHeld) v |= 1 << 28;
+    const s = c.swipe;
+    if (s) { const k = s[0] > 0 ? 0 : s[1] > 0 ? 1 : s[0] < 0 ? 2 : 3; v |= (k + 1) << 29; }
+    return v >>> 0;
+  }
+  function rbDec(v) {
+    v = v >>> 0;
+    let mx = dq(v, 0) / 15, mz = dq(v, 5) / 15, h = Math.hypot(mx, mz);
+    if (h > 1) { mx /= h; mz /= h; h = 1; }
+    const aim = (v & (1 << 26)) !== 0;
+    let ax = 0, az = 0;
+    if (aim) { ax = dq(v, 10) / 15; az = dq(v, 15) / 15; const a = Math.hypot(ax, az); if (a > 1e-6) { ax /= a; az /= a; } }
+    const sk = v >>> 29;
+    return { mx, mz, mag: h, atkHeld: (v & (1 << 20)) !== 0, atkEdge: (v & (1 << 21)) !== 0, dash: (v & (1 << 22)) !== 0,
+      shootHeld: (v & (1 << 23)) !== 0, shoot: (v & (1 << 24)) !== 0, touchMv: (v & (1 << 25)) !== 0, aim, ax, az,
+      jump: (v & (1 << 27)) !== 0, jumpHeld: (v & (1 << 28)) !== 0, swipe: sk >= 1 && sk <= 4 ? RB_SWD[sk - 1].slice() : null, press: null, autoFire: false };
+  }
+  /* a step's record: the press number, or { v, c } when it also carries commands (a pick, a shop action, a friend leaving) */
+  const rbV0 = r => (typeof r === 'number' ? r : r.v) >>> 0;
+  function rbSanC(c) {
+    if (!Array.isArray(c) || c.length < 3) return null;
+    const t = str(c[0], 1); if (!t || 'qkbswrhx'.indexOf(t) < 0) return null;
+    return [t, int(c[1], -1, 999), typeof c[2] === 'string' ? str(c[2], 40) : int(c[2], -1, 1e6)];
+  }
+  function rbSanR(r) {
+    if (typeof r === 'number') return isFinite(r) ? r >>> 0 : RB_NEUTRAL;
+    if (r && typeof r === 'object' && !Array.isArray(r)) {
+      const v = typeof r.v === 'number' && isFinite(r.v) ? r.v >>> 0 : RB_NEUTRAL, c = [];
+      if (Array.isArray(r.c)) for (const x of r.c.slice(0, 4)) { const s = rbSanC(x); if (s) c.push(s); }
+      return c.length ? { v, c } : v;
+    }
+    return RB_NEUTRAL;
+  }
+  const rbEqR = (a, b) => (typeof a === 'number' || typeof b === 'number') ? a === b : JSON.stringify(a) === JSON.stringify(b);
+  const rbGuess = p => (RS.lastV[p] & ~RB_EDGE) >>> 0;
+  function rbRec(p, fr) {
+    if (fr >= RS.dropF[p]) return RB_NEUTRAL;
+    const r = RS.inp[p].get(fr);
+    return r !== undefined ? r : rbGuess(p);
+  }
+  function rbConf() { let c = Infinity; for (let p = 0; p < RS.n; p++) if (RS.known[p] < RS.dropF[p]) c = Math.min(c, RS.known[p]); return c === Infinity ? RS.f : c; }
+  const rbLive = q => q > 0 && q < RS.n && RS.dropF[q] === Infinity && RS.dropQ.indexOf(q) < 0;
+  function rbLiveSlots() { const out = []; S.gs.forEach((sl, k) => { if (sl && sl.peer && !sl.goneAt) out.push(k); }); return out; }
+  const rbV = () => RS.on && !RS.sim;
+
+  /* ---------- the game is shared; a few things stay this phone's own (who you are, your screen, your camera) ---------- */
+  function rbRoomKey() { return g.scene + '|' + g.area + '|' + g.areaRoom + '|' + g.step + '|' + g.roomsWon + '|' + g.roomsLost + '|' + g.view; }
+  function rbLocalUi() {
+    if (RS.me === 0) return RS.simV.ui;
+    const lp = RS.lp; if (!lp || lp.dead || g.ps.indexOf(lp) < 0 || !lp.nx) return null;
+    const nx = lp.nx;
+    return nx.gpick ? 'pick' : (nx.shop && !nx.left ? 'shop' : null);
+  }
+  function rbEnter() {
+    RS.lcamY = g.camY; RS.lsel = g.sel; RS.ltab = g.shopTab; RS.camKey = rbRoomKey();
+    const v = RS.simV;
+    g.p = v.p; g.ui = v.ui; g.camY = v.camY; g.me = RS.pls[0] || v.p;
+    RS.sv = [S.role, S.mirror, S.gs, S.phase, META.ups, S.cap];
+    S.role = 'host'; S.mirror = false; S.gs = RS.gs; S.phase = 'rb'; META.ups = RS.ups; S.cap = null;
+    RS.sim = true;
+  }
+  function rbExit() {
+    RS.simV = { p: g.p, ui: g.ui, camY: g.camY };
+    const sv = RS.sv; S.role = sv[0]; S.mirror = sv[1]; S.gs = sv[2]; S.phase = sv[3]; META.ups = sv[4]; S.cap = sv[5];
+    RS.sim = false;
+    g.me = RS.lp || g.p;
+    g.ui = rbLocalUi();
+    g.camY = RS.camKey === rbRoomKey() ? RS.lcamY : RS.simV.camY;
+    g.sel = RS.lsel; g.shopTab = RS.ltab;
+  }
+
+  /* ---------- this phone's presses, one record per game step ---------- */
+  function rbSample() {
+    const me = RS.me;
+    const c = _rbRC(STEP);
+    const bot = !!(input && input.jump);
+    c.jumpHeld = !!(keys.KeyI || keys.KeyV || PLAT_IN.held || bot || c.jumpHeld);
+    c.jump = !!(PLAT_IN.latch || (bot && !PLAT_IN.prevBot) || c.jump);
+    PLAT_IN.latch = false; PLAT_IN.prevBot = bot;
+    if (g.scene === 'area' && g.area === 'drum' && RS.lp) { const d = _rbDRD(RS.lp, c); c.mx = d[0]; c.mz = d[1]; }
+    const lp = RS.lp;
+    const neutral = RS.paused || g.mode !== 'play' || RS.fin || !!rbLocalUi() || !lp || lp.dead || RS.selfDropped || RS.dropF[me] < Infinity;
+    const v = neutral ? RB_NEUTRAL : rbEnc(c);
+    const cmds = RS.qcmd.splice(0);
+    if (cmds.length < 4) for (const x of RS.cq.splice(0, 4 - cmds.length)) cmds.push(x);
+    const r = rbSanR(cmds.length ? { v, c: cmds } : v);
+    if (cmds.length || (v & RB_EDGE)) RS.urgent = true;
+    const fr = RS.known[me]++;
+    RS.inp[me].set(fr, r); RS.lastV[me] = rbV0(r);
+  }
+  /* the host lets a friend go: their presses up to now are fixed (as guessed), and from the next step on they press nothing */
+  function rbHostDrops() {
+    for (const p of RS.dropQ.splice(0)) {
+      if (p <= 0 || p >= RS.n || RS.dropF[p] < Infinity) continue;
+      const F = RS.known[0], pv = rbGuess(p), m = RS.inp[p];
+      for (let fr = RS.known[p]; fr < F; fr++) m.set(fr, pv);
+      if (RS.known[p] < F) RS.known[p] = F;
+      RS.dropF[p] = F;
+      RS.qcmd.push(['q', RS.pk[p], -1]);
+    }
+  }
+  function rbPut(p, fr, r) {
+    if (p === RS.me || p < 0 || p >= RS.n || fr !== RS.known[p]) return false;
+    RS.inp[p].set(fr, r); RS.known[p]++; RS.lastV[p] = rbV0(r);
+    if (fr < RS.f && fr < RS.dropF[p]) { const u = RS.used[p].get(fr); if (u === undefined || !rbEqR(u, r)) RS.rbTo = Math.min(RS.rbTo, fr); }
+    if (p === 0 && typeof r === 'object') for (const c of r.c) {
+      if (c[0] !== 'q') continue;
+      const x = RS.slotIdx[c[1]];
+      if (!(x > 0)) continue;
+      if (fr < RS.dropF[x]) { RS.dropF[x] = fr; if (fr < RS.f) RS.rbTo = Math.min(RS.rbTo, fr); }
+      if (x === RS.me) RS.selfDropped = true;
+    }
+    return true;
+  }
+
+  /* ---------- one game step, the same on every phone ---------- */
+  function rbCmd(p, c) {
+    const t = c[0], a = c[1], b = c[2];
+    if (p === 0) {
+      if (t === 'q') {
+        const sl = RS.gs[a]; if (!sl) return;
+        dropGuest(sl); RS.gs[a] = null;
+        _banner('FRIEND LEFT', RS.gs.some(Boolean) ? 'The ' + GCOL[a].n + ' player left.' : 'You carry on alone.', 0, 2.6);
+        return;
+      }
+      if (t === 'k') { if (g.ui === 'pick' && (g.pickSer | 0) === b && g.choices && g.choices[a]) choose(a); return; }
+      if (g.ui !== 'shop') return;
+      if (t === 'b') { const it = g.stock && g.stock[a]; if (it && it.id === b) buy(a); }
+      else if (t === 's') { if (a >= 0 && a < SLOTS && g.charms[a] && g.charms[a] === b) { const s0 = g.sel; g.sel = a; sellSel(); g.sel = s0; } }
+      else if (t === 'w') { if (typeof b === 'number' && a !== b && a >= 0 && b >= 0 && a < SLOTS && b < SLOTS && g.charms[a]) { const x = g.charms[a]; g.charms[a] = g.charms[b]; g.charms[b] = x; } }
+      else if (t === 'r') reroll();
+      else if (t === 'h') buyHeal(a);
+      else if (t === 'x') leaveShop();
+      return;
+    }
+    const pl = RS.pls[p];
+    if (!pl || pl.dead || g.ps.indexOf(pl) < 0) return;
+    if (t === 'k') guestChoose(pl, a, b);
+    else if ('bswrhx'.indexOf(t) >= 0) guestShopCmd(pl, t, a, b);
+  }
+  function rbSim(fr) {
+    if (fr % RB_K === 0 && fr !== RS.loadF && fr >= Math.floor(RS.c0 / RB_K) * RB_K) RS.snaps.set(fr, rbSave());
+    if (fr % RS.hashEvery === 0) { RS.myH.set(fr, rbHash(false)); if (RS.dbg && fr <= RS.dbg) RS.dumps.set(fr, rbDumpAll()); }
+    const recs = [];
+    for (let p = 0; p < RS.n; p++) { const r = rbRec(p, fr); RS.used[p].set(fr, r); recs.push(r); }
+    for (let p = 0; p < RS.n; p++) { const r = recs[p]; if (typeof r === 'object') for (const c of r.c) rbCmd(p, c); }
+    RS.cc = rbDec(rbV0(recs[0]));
+    for (let p = 1; p < RS.n; p++) { const pl = RS.pls[p]; if (pl && !pl.dead) pl.ctl = rbDec(rbV0(recs[p])); }
+    for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
+    DRB.lastW = 0;
+    if (g.mode === 'play') {
+      _rbUpd(STEP);
+      if (g.view === 'side' && g.mode === 'play' && g.p) { const look = g.p.y - (g.scene === 'boss' ? 2.6 : 2.0); g.camY += (look - g.camY) * 0.18; }
+    }
+    if (g.curB) bSave(g.curB);
+    if (g.mode !== 'play' && RS.endF < 0) RS.endF = fr;
+  }
+  function rbRollback() {
+    let s = Math.floor(RS.rbTo / RB_K) * RB_K;
+    while (s >= 0 && !RS.snaps.has(s)) s -= RB_K;
+    RS.rbTo = Infinity;
+    if (s < 0) { RS.err = 'no save to go back to'; RS.desync++; return; }
+    rbLoad(RS.snaps.get(s));
+    RS.loadF = s;
+    if (RS.endF >= s) RS.endF = -1;
+    RS.re = true; RS.rolls++;
+    const f = RS.f;
+    try { for (let fr = s; fr < f; fr++) { rbSim(fr); RS.reFrames++; } }
+    finally { RS.re = false; RS.loadF = -1; }
+  }
+
+  /* ---------- each screen frame: sample presses, go back if a late press changed the past, play the new steps ---------- */
+  function rbFrame(now) {
+    let dt = RS.lastT ? (now - RS.lastT) / 1000 : 0; RS.lastT = now;
+    if (!(dt > 0)) dt = 0; if (dt > 0.25) dt = 0.25;
+    rbWatch(now);
+    if (!RS.on) return;
+    if (RS.me === 0 && RS.dropQ.length) rbHostDrops();
+    if (!RS.fin) RS.acc += dt * RS.speed;
+    let n = Math.floor(RS.acc / STEP);
+    const maxS = RS.speed > 1.3 ? 20 : 8;
+    if (n > maxS) n = maxS;
+    const room = RB_MAXP - (RS.f - rbConf());
+    if (n > room) n = Math.max(0, room);
+    if (RS.fin) n = 0;
+    if (room <= 0 && !RS.fin) { if (!RS.stallAt) RS.stallAt = now; } else RS.stallAt = 0;
+    RS.acc -= n * STEP; if (RS.acc < 0) RS.acc = 0; if (RS.acc > 4 * STEP) RS.acc = 4 * STEP;
+    for (let i = 0; i < n; i++) rbSample();
+    if (RS.rbTo >= RS.f) RS.rbTo = Infinity;
+    if (n > 0 || RS.rbTo < RS.f) {
+      rbEnter();
+      try {
+        RS.c0 = rbConf();
+        if (RS.rbTo < RS.f) rbRollback();
+        for (let i = 0; i < n; i++) { rbSim(RS.f); RS.f++; }
+      } catch (e) { RS.err = String((e && e.stack) || e).slice(0, 500); try { console.error(e); } catch (e2) { /* ignore */ } }
+      finally { rbExit(); }
+    }
+    rbAfter(now);
+  }
+  function rbBad(fr) { if (!RS.badH.has(fr)) { RS.badH.add(fr); RS.desync++; } }
+  function rbRemH(fr, h) {
+    if (RS.finH.has(fr)) { if (RS.finH.get(fr) !== h) rbBad(fr); return; }
+    let a = RS.remH.get(fr); if (!a) { a = []; RS.remH.set(fr, a); }
+    if (a.length < 4) a.push(h);
+  }
+  function rbAfter(now) {
+    const conf = rbConf();
+    if (RS.rbTo === Infinity) for (const [fr, h] of RS.myH) {
+      if (fr > conf || fr >= RS.f) continue;
+      RS.myH.delete(fr);
+      if (RS.finH.has(fr)) continue;
+      RS.finH.set(fr, h);
+      const a = RS.remH.get(fr); if (a) { for (const x of a) if (x !== h) rbBad(fr); RS.remH.delete(fr); }
+    }
+    if (now - RS.pruneAt > 500) {
+      RS.pruneAt = now;
+      for (let p = 0; p < RS.n; p++) {
+        let lo = Math.min(conf, RS.known[p]);
+        if (RS.me === 0) { for (let q = 1; q < RS.n; q++) if (q !== p && rbLive(q)) lo = Math.min(lo, RS.ackFrom[q][p]); }
+        else if (p === RS.me) lo = Math.min(lo, RS.ackFrom[0][p]);
+        lo -= 60;
+        for (const fr of RS.inp[p].keys()) if (fr < lo) RS.inp[p].delete(fr);
+        for (const fr of RS.used[p].keys()) if (fr < conf - 10) RS.used[p].delete(fr);
+      }
+      const sk = Math.floor(Math.min(conf, RS.f) / RB_K) * RB_K;
+      for (const fr of RS.snaps.keys()) if (fr < sk) RS.snaps.delete(fr);
+      for (const fr of RS.finH.keys()) if (fr < conf - 1200) RS.finH.delete(fr);
+      for (const fr of RS.remH.keys()) if (fr < conf - 1200) RS.remH.delete(fr);
+    }
+    /* keep the phones' step counts together: a phone that is ahead runs a little slower until the others catch up */
+    let sk = 0;
+    if (RS.me === 0) { let m = -Infinity; for (let q = 1; q < RS.n; q++) if (rbLive(q) && RS.advE[q] !== null) m = Math.max(m, (RS.advE[q] - RS.tadv[q]) / 2); if (m > -Infinity) sk = m; }
+    else if (RS.advE[0] !== null) sk = (RS.advE[0] - RS.tadv[0]) / 2;
+    RS.skewE = sk;
+    RS.speed = Math.abs(sk) < 0.75 ? 1 : rbClamp(1 - sk * 0.04, 0.75, 2);
+    if (!RS.fin && RS.endF >= 0 && conf > RS.endF && RS.f > RS.endF) rbFinish();
+    if (RS.on && RS.selfDropped && !RS.fin) { rbHalt(false); rbToLobby('Your link was too slow, so the run went on without you. You join at the next run.'); return; }
+    if (!RS.on) return;
+    rbSend(now, false);
+    rbUi(now);
+    if (now - RS.tagAt > 250) { RS.tagAt = now; try { netTag(); } catch (e) { /* ignore */ } }
+  }
+
+  /* ---------- sending and receiving presses ---------- */
+  function rbRLE(p, from, to) {
+    const out = [p, from], m = RS.inp[p];
+    let last = null, cnt = 0;
+    for (let fr = from; fr < to; fr++) {
+      const r = m.get(fr); if (r === undefined) break;
+      if (typeof r === 'number') { if (r === last) { cnt++; continue; } if (last !== null) out.push(last, cnt); last = r; cnt = 1; continue; }
+      if (last !== null) { out.push(last, cnt); last = null; cnt = 0; }
+      out.push(r, 1);
+    }
+    if (last !== null) out.push(last, cnt);
+    return out;
+  }
+  function rbSend(now, force, extra) {
+    if (!S.rm || !RS.sid) return;
+    const relay = relayOn();
+    if (!force) {
+      if (now - RS.sentAt < (RS.urgent ? 16 : relay ? 100 : 33)) return;
+      while (RS.emits.length && now - RS.emits[0] > 1000) RS.emits.shift();
+      if (RS.emits.length >= (relay ? 11 : 40)) return;
+    }
+    const me = RS.me, host = me === 0, n = RS.n;
+    const build = span => {
+      const I = [];
+      if (host) {
+        for (let p = 0; p < n; p++) {
+          let from = Infinity;
+          for (let q = 1; q < n; q++) if (q !== p && rbLive(q)) from = Math.min(from, RS.ackFrom[q][p]);
+          if (from === Infinity || from >= RS.known[p]) continue;
+          I.push(rbRLE(p, from, Math.min(RS.known[p], from + span)));
+        }
+      } else {
+        const from = RS.ackFrom[0][me];
+        if (from < RS.known[me]) I.push(rbRLE(me, from, Math.min(RS.known[me], from + span)));
+      }
+      const d = { v: V, k: S.code, rb: 2, sid: RS.sid, fr: me, f: RS.f, A: RS.known.slice(), I,
+        ad: host ? RS.advE.map(x => Math.round((x || 0) * 10) / 10) : Math.round((RS.advE[0] || 0) * 10) / 10,
+        H: Array.from(RS.finH).slice(-3) };
+      if (host && RS.st && RS.acked.some((a, q) => q > 0 && !a && rbLive(q))) d.st = RS.st;
+      if (extra) Object.assign(d, extra);
+      return d;
+    };
+    let d = build(relay ? 60 : 90);
+    if (relay) { let js = JSON.stringify(d), sp = 30; while (js.length > 3000 && sp >= 4) { d = build(sp); js = JSON.stringify(d); sp >>= 1; } }
+    RS.sentAt = now; RS.emits.push(now); RS.urgent = false;
+    RS.sendLog.push([now, RS.known[me]]); while (RS.sendLog.length > 1 && now - RS.sendLog[0][0] > 4000) RS.sendLog.shift();
+    try { const pr = S.rm.emit(RBT, d); if (pr && pr.catch) pr.catch(noop); } catch (e) { /* the next send tries again */ }
+  }
+  function rbRtt(q, now, a) {
+    const L = RS.sendLog;
+    for (let i = 0; i < L.length; i++) if (L[i][1] >= a) { const s = now - L[i][0]; RS.rtt[q] = RS.rtt[q] ? RS.rtt[q] * 0.8 + s * 0.2 : s; return; }
+  }
+  function rbIn(q, d, now) {
+    RS.lastMsg[q] = now; RS.acked[q] = true;
+    const me = RS.me, host = me === 0;
+    if (Array.isArray(d.A)) {
+      if (host) {
+        for (let p = 0; p < RS.n; p++) { const a = Math.min(int(d.A[p], 0, 1e9), RS.known[p]); if (a > RS.ackFrom[q][p]) { RS.ackFrom[q][p] = a; if (p === 0) rbRtt(q, now, a); } }
+      } else {
+        const a = Math.min(int(d.A[me], 0, 1e9), RS.known[me]); if (a > RS.ackFrom[0][me]) { RS.ackFrom[0][me] = a; rbRtt(0, now, a); }
+      }
+    }
+    if (Array.isArray(d.I)) for (const run of d.I.slice(0, 8)) {
+      if (!Array.isArray(run) || run.length < 4) continue;
+      const p = int(run[0], -1, 9);
+      if (p < 0 || p >= RS.n || p === me || (host && p !== q)) continue;
+      let fr = int(run[1], 0, 1e9);
+      runs: for (let i = 2; i + 1 < run.length; i += 2) {
+        const r = rbSanR(run[i]); let c = int(run[i + 1], 1, 600);
+        if (typeof r !== 'number') c = 1;
+        for (let j = 0; j < c; j++, fr++) {
+          if (fr < RS.known[p]) continue;
+          if (fr > RS.known[p]) break runs;
+          rbPut(p, fr, r);
+        }
+      }
+    }
+    const e = RS.f - int(d.f, 0, 1e9);
+    RS.advE[q] = RS.advE[q] === null ? e : RS.advE[q] * 0.85 + e * 0.15;
+    RS.tadv[q] = host ? num(d.ad, -1e5, 1e5) : (Array.isArray(d.ad) ? num(d.ad[me], -1e5, 1e5) : 0);
+    if (Array.isArray(d.H)) for (const x of d.H.slice(0, 4)) if (Array.isArray(x)) rbRemH(int(x[0], 0, 1e9), int(x[1], 0, 4294967295));
+  }
+  function rbSanSt(s) {
+    if (!s || typeof s !== 'object') return null;
+    const sid = int(s.sid, 1, 4e9), seed = int(s.seed, 0, 4294967295), lv = int(s.lv, 1, 3);
+    let pr = null;
+    if (s.pr && typeof s.pr === 'object') pr = { area: str(s.pr.area, 20), room: int(s.pr.room, 0, 9) };
+    const ups = {};
+    if (s.ups && typeof s.ups === 'object') for (const id in WK) if (hasO.call(s.ups, id)) ups[id] = int(s.ups[id], 0, WK[id].max);
+    if (!Array.isArray(s.sl) || s.sl.length < 1 || s.sl.length > MAXG) return null;
+    const sl = [];
+    for (const x of s.sl) { const k = int(x, -1, MAXG - 1); if (k < 0 || sl.indexOf(k) >= 0) return null; sl.push(k); }
+    return { sid, seed, lv, pr, ups, sl };
+  }
+  function rbOnMsg(msg) {
+    try {
+      if (!msg || msg.sameTab) return;
+      const d = msg.data;
+      if (!d || typeof d !== 'object' || d.v !== V || d.k !== S.code || d.rb !== 2) return;
+      const now = performance.now(), sid = int(d.sid, 0, 4e9);
+      if (S.role === 'guest') {
+        if (msg.peer !== S.hostPeer || d.fr !== 0) return;
+        RS.hostAt = now;
+        if (d.bye) { if (RS.on && sid === RS.sid) rbHostBye(); return; }
+        if (d.st && sid !== RS.doneSid && !(RS.on && sid === RS.sid)) {
+          const st = rbSanSt(d.st);
+          if (st && st.sid === sid && st.sl.indexOf(G.slot) >= 0) rbBegin(st);
+        }
+        if (RS.on && sid === RS.sid) rbIn(0, d, now);
+      } else if (S.role === 'host') {
+        if (!RS.on || sid !== RS.sid) return;
+        const q = RS.peerOf.indexOf(msg.peer);
+        if (q <= 0 || d.fr !== q || RS.dropF[q] < Infinity) return;
+        if (d.bye) { RS.byeFrom[q] = true; return; }
+        rbIn(q, d, now);
+      }
+    } catch (e) { RS.err = 'msg: ' + String((e && e.stack) || e).slice(0, 400); }
+  }
+  /* who has gone: the host drops a friend whose phone stopped answering; a friend leaves when the host stops answering */
+  function rbWatch(now) {
+    if (!RS.on || RS.fin) return;
+    if (RS.me === 0) {
+      for (let q = 1; q < RS.n; q++) {
+        if (!rbLive(q)) continue;
+        const sl = S.gs[RS.pk[q]];
+        const gone = !sl || sl.peer !== RS.peerOf[q] || (sl.goneAt && now - sl.goneAt > 5000) || RS.byeFrom[q] ||
+          (!RS.acked[q] && now - RS.beginAt > 6000) || (RS.acked[q] && now - RS.lastMsg[q] > 8000);
+        if (gone) RS.dropQ.push(q);
+      }
+    } else if (now - Math.max(RS.hostAt, RS.beginAt) > 10000) {
+      rbCredit(); rbHalt(false); try { _toMenu(); } catch (e) { /* ignore */ } hostLeft();
+    }
+  }
+
+  /* ---------- starting, ending and leaving a run ---------- */
+  function rbHostBegin(lv, pr) {
+    const sl = rbLiveSlots();
+    const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: pr || null, ups: Object.assign({}, META.ups), sl };
+    const peers = sl.map(k => S.gs[k].peer);
+    rbBegin(st);
+    if (!RS.on) return;
+    RS.st = st; RS.peerOf = [null].concat(peers);
+    rbSend(performance.now(), true);
+  }
+  function rbHideShells() {
+    hideH2();
+    const L = RS.leadShell; if (L) { L.G.visible = false; L.shadow.visible = false; L.arc.visible = false; }
+  }
+  function rbBegin(st) {
+    if (RS.on) rbHalt(false);
+    const host = S.role === 'host';
+    const pk = [-1].concat(st.sl);
+    const me = host ? 0 : pk.indexOf(G.slot);
+    if (!host && me <= 0) return;
+    RS.n = pk.length; RS.pk = pk; RS.slotIdx = [-1, -1, -1]; st.sl.forEach((k, i) => { RS.slotIdx[k] = i + 1; });
+    RS.me = me; RS.sid = st.sid; RS.st = host ? st : null;
+    /* looks: your own hero keeps the main model; the others get their own copies */
+    twRecolorOwn(false);
+    if (!host && !RS.leadShell) RS.leadShell = twBuildShell();
+    for (const k of st.sl) if (!HS[k]) HS[k] = buildH2(k);
+    rbHideShells();
+    if (!host) { TW.slot = G.slot; twRecolorOwn(true); }
+    RB_SKIPN = null;
+    try { _rbSS(null); } catch (e) { /* ignore */ }
+    HTML.classList.add('ingame'); $('hud').classList.remove('hidden');
+    try { _rbRI(); Object.keys(hudCache).forEach(k => delete hudCache[k]); } catch (e) { /* ignore */ }
+    rbButtons(me > 0);
+    RS.ups = Object.assign({}, st.ups);
+    RS.simV = { p: g.p, ui: g.ui, camY: g.camY };
+    RS.pls = []; RS.lp = null;
+    rbEnter();
+    try {
+      rbLoad(RS.base || rbSave());
+      for (let k = 0; k < RS.gs.length; k++) RS.gs[k] = null;
+      for (const k of st.sl) RS.gs[k] = newSlot(k, null);
+      RW.s = st.seed >>> 0; RP.s = hash2(st.seed, 1) >>> 0;
+      newRun(st.lv, st.pr ? { area: st.pr.area, room: st.pr.room } : undefined);
+      RS.pls = [g.p].concat(st.sl.map(k => RS.gs[k] && RS.gs[k].pl));
+      RS.lp = RS.pls[me] || null;
+      for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
+      if (g.curB) bSave(g.curB);
+    } finally { rbExit(); }
+    g.camY = RS.simV.camY;
+    const N = RS.n, now = performance.now();
+    RS.f = 0; RS.known = new Array(N).fill(RB_DELAY); RS.inp = []; RS.used = [];
+    for (let p = 0; p < N; p++) { const m = new Map(); for (let fr = 0; fr < RB_DELAY; fr++) m.set(fr, RB_NEUTRAL); RS.inp.push(m); RS.used.push(new Map()); }
+    RS.dropF = new Array(N).fill(Infinity); RS.lastV = new Array(N).fill(RB_NEUTRAL);
+    RS.ackFrom = []; for (let q = 0; q < N; q++) RS.ackFrom.push(new Array(N).fill(RB_DELAY));
+    RS.acked = new Array(N).fill(false); RS.acked[me] = true; RS.lastMsg = new Array(N).fill(0);
+    RS.advE = new Array(N).fill(null); RS.tadv = new Array(N).fill(0); RS.byeFrom = new Array(N).fill(false); RS.rtt = new Array(N).fill(0);
+    RS.snaps = new Map(); RS.loadF = -1; RS.rbTo = Infinity; RS.acc = 0; RS.lastT = now; RS.endF = -1; RS.fin = false; RS.finAt = 0; RS.paused = false;
+    RS.cq = []; RS.qcmd = []; RS.dropQ = []; RS.myH = new Map(); RS.finH = new Map(); RS.remH = new Map(); RS.badH = new Set();
+    RS.desync = 0; RS.speed = 1; RS.skewE = 0; RS.uiKey = ''; RS.hide = null; RS.urgent = true; RS.stallAt = 0; RS.beginAt = now; RS.hostAt = now;
+    RS.credited = false; RS.selfDropped = false; RS.rolls = 0; RS.reFrames = 0; RS.err = ''; RS.sendLog = []; RS.emits = []; RS.sentAt = 0;
+    RS.pruneAt = now; RS.tagAt = 0; RS.lobbyMsg = ''; RS.c0 = 0;
+    RS.view = !host; RS.on = true;
+  }
+  function rbButtons(guest) {
+    const a = $('againBtn'), m = $('menuBtn');
+    if (a) a.style.display = guest ? 'none' : '';
+    if (m) m.textContent = guest ? 'Lobby' : (RS.menuTxt || m.textContent);
+  }
+  function rbHalt(bye) {
+    if (!RS.on) return;
+    if (bye) { try { rbSend(performance.now(), true, { bye: 1 }); } catch (e) { /* ignore */ } }
+    RS.on = false; RS.doneSid = RS.sid;
+    twRecolorOwn(false); rbHideShells();
+    g.me = g.p;
+    RS.inp = []; RS.used = []; RS.snaps = new Map(); RS.myH = new Map(); RS.remH = new Map(); RS.cq = []; RS.qcmd = []; RS.dropQ = [];
+    RS.paused = false; RS.cc = null;
+    rbButtons(false);
+  }
+  function rbCredit() {
+    if (RS.credited) return; RS.credited = true;
+    const n = g.runShards || 0;
+    if (n > 0) { META.shards += n; META.total += n; try { saveMeta(); } catch (e) { /* ignore */ } }
+  }
+  function rbStop() { if (!RS.on) return; if (!RS.fin) rbCredit(); rbHalt(true); }
+  function rbFinish() {
+    RS.fin = true; RS.finAt = performance.now();
+    const win = g.mode === 'win';
+    rbCredit();
+    const lp = RS.lp || g.p;
+    withP(lp, () => {
+      HTML.classList.remove('ingame'); _rbRI();
+      const mm = Math.floor(g.time / 60), ss = Math.floor(g.time % 60);
+      $('rTitle').textContent = win ? (g.practice ? 'Practice done!' : g.areasDone.length ? 'You cleared the run!' : 'You beat the Keeper!') : 'Knocked out';
+      if (typeof metaRunEnd === 'function') metaRunEnd(win);
+      const lines = [
+        'Level <b>' + g.level + '</b> &middot; rooms won <b>' + g.roomsWon + '</b>, lost <b>' + g.roomsLost + '</b>',
+        'Time <b>' + mm + ':' + String(ss).padStart(2, '0') + '</b> &middot; Score <b>' + Math.round(g.score) + '</b>',
+        'Best hit <b>' + (g.best ? fmt(g.best.base) + ' ' + mx(g.best.mult) + ' = ' + fmt(g.best.dmg) : '-') + '</b>',
+        'Kills <b>' + g.kills + '</b> &middot; Hits taken <b>' + g.hitsTaken + '</b>'
+      ];
+      if (g.bossStarted) lines.push('Boss fight <b>' + Math.round(g.bossTime) + 's</b>');
+      $('rLines').innerHTML = lines.join('<br>') + '<div class="small">' + buildText() + '</div>';
+      _rbSS('result'); _rbSfx(win ? 'win' : 'lose');
+    });
+    rbButtons(RS.me > 0);
+  }
+  function rbToLobby(msg) {
+    try { _toMenu(); } catch (e) { /* ignore */ }
+    S.st = 'guest'; RS.lobbyMsg = msg || '';
+    rbButtons(false);
+    try { renderLobby(); } catch (e) { /* ignore */ }
+    _rbSS('lobby');
+  }
+  function rbHostBye() {
+    if (!RS.fin) rbCredit();
+    if (RS.fin) { rbHalt(false); return; }
+    rbHalt(false); rbToLobby('Your host ended the run.');
+  }
+
+  /* ---------- this phone's screens: picks and the shop come from the shared game, for your own hero ---------- */
+  function rbShopKey() {
+    const lp = RS.lp; if (!lp) return '';
+    if (RS.me === 0) return JSON.stringify([g.gold, (g.stock || []).map(it => it && it.id), g.charms, lp.hp | 0, lp.maxHp, g.shopMsg, g.rerolls, g.healBuys, g.sel, g.shopTab, SLOTS]);
+    const nx = lp.nx || {}, B = lp.B || {};
+    return JSON.stringify([g.gold, (nx.stock || []).map(it => it && it.id), B.charms, lp.hp | 0, lp.maxHp, nx.msg, nx.rr, g.healBuys, g.sel, g.shopTab, B.slots]);
+  }
+  function rbPickExtra() {
+    const fr = guestNxs();
+    if (fr.length) $('pickHint').textContent += fr.length > 1 ? ' Your friends pick their own.' : ' Your friend picks their own.';
+    try {
+      if (g.scene === 'area' && g.area === 'swarm' && swS && swS.lvlOpen) {
+        const k = g.pickKind, f = swFuse(), h = $('pickHint');
+        $('pickTitle').textContent = 'Level ' + swS.lvlOpen + '! ' + (k === 'level' ? 'Level up a power' : 'Pick a power');
+        h.textContent = 'Gems level you up. ' + h.textContent + (f ? ' A chest will fuse ' + f.top.name + ' into ' + f.d.name + '.' : '');
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function rbUi(now) {
+    if (RS.paused || RS.fin) return;
+    const ui = g.ui, lp = RS.lp, leader = RS.me === 0;
+    let key = '';
+    if (ui === 'pick') key = leader ? 'P0:' + (g.pickSer | 0) : 'PG:' + (lp && lp.nx && lp.nx.gpick ? lp.nx.gpick.n : -1);
+    else if (ui === 'shop') key = 'S:' + rbShopKey();
+    const H2 = RS.hide;
+    if (H2) {
+      if (now - H2.at < 1500 && (key === H2.key || (key[0] === 'S' && H2.key[0] === 'S'))) return;
+      RS.hide = null;
+    }
+    if (key === RS.uiKey) return;
+    const was = RS.uiKey; RS.uiKey = key;
+    if (!key) { _rbSS(null); return; }
+    if (ui === 'pick') {
+      if (leader) { _showPick(g.pickKind, g.choices); rbPickExtra(); }
+      else {
+        const P = lp.nx.gpick;
+        withP(lp, () => {
+          const u = g.ui, k = g.pickKind, c = g.choices;
+          try { _showPick(P.k, P.l); $('pickHint').textContent += ' This pick is just for you.'; }
+          finally { g.ui = u; g.pickKind = k; g.choices = c; }
+        });
+      }
+      return;
+    }
+    if (was[0] !== 'S') _rbRI();
+    if (leader) _renderShop();
+    else {
+      const nx = lp.nx;
+      withP(lp, () => {
+        const u = g.ui, s = g.stock, r = g.rerolls, m = g.shopMsg;
+        g.ui = 'shop'; g.stock = nx.stock; g.rerolls = nx.rr; g.shopMsg = nx.msg;
+        try { _renderShop(); } finally { g.ui = u; g.stock = s; g.rerolls = r; g.shopMsg = m; }
+      });
+    }
+    _rbSS('shop');
+  }
+  /* the other heroes on this phone */
+  function rbRenderOthers(now) {
+    const used = new Set();
+    for (let i = 0; i < RS.n; i++) {
+      if (i === RS.me) continue;
+      const pl = RS.pls[i], V2 = i === 0 ? RS.leadShell : HS[RS.pk[i]];
+      if (!V2 || !pl || g.mode === 'menu' || g.ps.indexOf(pl) < 0) continue;
+      used.add(V2);
+      const sv = [hero.G, hero.body, hero.sword, hero.shell, hero.shadow, hero.arc, hero.boots];
+      hero.G = V2.G; hero.body = V2.body; hero.sword = V2.sword; hero.shell = V2.shell; hero.shadow = V2.shadow; hero.arc = V2.arc; hero.boots = V2.boots;
+      try { renderHero(pl, now); }
+      finally { [hero.G, hero.body, hero.sword, hero.shell, hero.shadow, hero.arc, hero.boots] = sv; }
+      V2.shadow.visible = g.view === 'top' && !pl.dead;
+    }
+    const hideV = V2 => { if (V2 && !used.has(V2)) { V2.G.visible = false; V2.shadow.visible = false; V2.arc.visible = false; } };
+    for (let k = 0; k < MAXG; k++) hideV(HS[k]);
+    hideV(RS.leadShell);
+  }
+
+  /* ---------- hooks: while the shared game steps, it reads the step's presses instead of this phone's buttons ---------- */
+  const _rbRC = readControls, _rbPJ = platJumpCtl, _rbDRD = dr_readDir, _rbUpd = update, _rbRender = render, _rbSP = showPick, _rbER = endRun,
+    _rbGS = gainShards, _rbPG = pauseGame, _rbRG = resumeGame, _rbCh = choose, _rbBuy = buy, _rbSell = sellSel, _rbTap = tapSlot, _rbRer = reroll,
+    _rbHeal = buyHeal, _rbLeave = leaveShop, _rbTab = shopTab, _rbSG = startGame, _rbSPr = startPractice, _rbTM2 = toMenu, _rbSS = showScreen,
+    _rbRS = renderShop, _rbRI = releaseInputs, _rbSfx = sfx, _rbPop = pop, _rbBurst = burst, _rbZap = zapLine, _rbUP = updateParts, _rbUL = updateLines;
+  RS.menuTxt = ($('menuBtn') || {}).textContent || 'Menu';
+  readControls = function (dt) { if (RS.sim) return RS.cc || rbDec(RB_NEUTRAL); return _rbRC.apply(this, arguments); };
+  platJumpCtl = function (pl, c) { if (RS.sim) return c.jumpHeld === undefined ? null : { edge: !!c.jump, held: !!c.jumpHeld }; return _rbPJ.apply(this, arguments); };
+  dr_readDir = function (pl, c) { if (RS.sim) return [c.mx || 0, c.mz || 0]; return _rbDRD.apply(this, arguments); };
+  showPick = function (kind, list) {
+    if (RS.sim && !S.cap) {
+      g.ui = 'pick'; g.pickKind = kind; g.choices = list; g.pickSer = ((g.pickSer | 0) + 1) % 1000000;
+      const fr = guestNxs();
+      if (fr.length) { if (S.hostOnly > 0) S.hostOnly--; else if (GPK.indexOf(kind) >= 0) for (const q of fr) q.nx.gq.push(kind); }
+      return;
+    }
+    return _rbSP.apply(this, arguments);
+  };
+  endRun = function (win) {
+    if (RS.sim) { g.mode = win ? 'win' : 'lose'; if (win && g.p) g.score += g.p.hp * 12; return; }
+    return _rbER.apply(this, arguments);
+  };
+  gainShards = function (n) {
+    if (RS.sim) {
+      if (!n) return;
+      g.runShards = (g.runShards || 0) + n;
+      const p = g.p; if (p) pop('+' + n + ' shards', p.x, (g.view === 'side' ? p.y : 0) + 2.1, g.view === 'side' ? 0.5 : p.z, 'gold');
+      return;
+    }
+    return _rbGS.apply(this, arguments);
+  };
+  showScreen = function () { if (RS.sim) return; return _rbSS.apply(this, arguments); };
+  releaseInputs = function () { if (RS.sim) return; return _rbRI.apply(this, arguments); };
+  renderShop = function () { if (RS.sim) return; if (RS.on) { RS.uiKey = '#'; return; } return _rbRS.apply(this, arguments); };
+  /* playing the past again makes no sounds, sparks or number pops: they already showed the first time */
+  sfx = function () { if (RS.re) return; return _rbSfx.apply(this, arguments); };
+  pop = function () { if (RS.re) return; return _rbPop.apply(this, arguments); };
+  burst = function () { if (RS.re) return; return _rbBurst.apply(this, arguments); };
+  zapLine = function () { if (RS.re) return; return _rbZap.apply(this, arguments); };
+  updateParts = function () { if (RS.re) return; return _rbUP.apply(this, arguments); };
+  updateLines = function () { if (RS.re) return; return _rbUL.apply(this, arguments); };
+  update = function () { if (RS.on && !RS.sim) return; return _rbUpd.apply(this, arguments); };
+  render = function () {
+    if (RS.on) {
+      const now = performance.now();
+      if (RS.lastT) { const ft = now - RS.lastT; RS.fps = RS.fps ? RS.fps * 0.95 + (ft > 0 ? 1000 / ft : 60) * 0.05 : 60; }
+      rbFrame(now);
+      const ms = performance.now() - now; RS.costMax = Math.max(RS.costMax || 0, ms); RS.costSum = (RS.costSum || 0) + ms; RS.costN = (RS.costN || 0) + 1;
+      if (!RS.on) return _rbRender.apply(this, arguments);
+      const t = this, a = arguments;
+      return withP(RS.lp || g.p, () => _rbRender.apply(t, a));
+    }
+    if (!RS.base && g.mode === 'menu') { try { RS.base = rbSave(); } catch (e) { /* the run starts from where the game is */ } }
+    return _rbRender.apply(this, arguments);
+  };
+
+  /* ---------- this phone's buttons: picks and the shop become commands that ride along with the presses ---------- */
+  function rbCmdQ(c) { RS.cq.push(c); RS.urgent = true; }
+  choose = function (i) {
+    if (!rbV()) return _rbCh.apply(this, arguments);
+    if (RS.fin || RS.paused) return;
+    if (RS.me === 0) {
+      if (RS.simV.ui !== 'pick' || !g.choices || !g.choices[i]) return;
+      rbCmdQ(['k', i, g.pickSer | 0]);
+    } else {
+      const P = RS.lp && RS.lp.nx && RS.lp.nx.gpick; if (!P || !P.l[i]) return;
+      rbCmdQ(['k', i, P.n]); _rbSfx('pick');
+    }
+    RS.hide = { key: RS.uiKey, at: performance.now() }; _rbSS(null);
+  };
+  function rbShopOn() { return rbV() && g.ui === 'shop' && !RS.paused && !RS.fin && RS.lp; }
+  buy = function (i) {
+    if (!rbV()) return _rbBuy.apply(this, arguments);
+    if (!rbShopOn()) return false;
+    const lp = RS.lp, stock = RS.me === 0 ? g.stock : (lp.nx && lp.nx.stock);
+    const it = stock && stock[i]; if (!it) return false;
+    const cost = withP(lp, () => itemCost(it));
+    if (g.gold < cost) { _rbSfx('nope'); return false; }
+    rbCmdQ(['b', i, it.id]); if (RS.me > 0) _rbSfx('buy');
+    return true;
+  };
+  sellSel = function () {
+    if (!rbV()) return _rbSell.apply(this, arguments);
+    if (!rbShopOn() || g.sel < 0) return;
+    const lp = RS.lp, ch = RS.me === 0 ? g.charms : (lp.B && lp.B.charms);
+    const id = ch && ch[g.sel]; if (!id) return;
+    rbCmdQ(['s', g.sel, id]); g.sel = -1; RS.uiKey = '#';
+    if (RS.me > 0) _rbSfx('coin');
+  };
+  tapSlot = function (i) {
+    if (!rbV()) return _rbTap.apply(this, arguments);
+    if (!rbShopOn()) return;
+    const lp = RS.lp, ch = RS.me === 0 ? g.charms : (lp.B && lp.B.charms);
+    const slots = RS.me === 0 ? SLOTS : ((lp.B && lp.B.slots) || SLOTS);
+    if (!ch || i < 0 || i >= slots) return;
+    const s = g.sel;
+    if (s < 0) { if (ch[i]) g.sel = i; }
+    else if (s === i) g.sel = -1;
+    else { rbCmdQ(['w', s, i]); g.sel = -1; _rbSfx('pick'); }
+    RS.uiKey = '#';
+  };
+  reroll = function () {
+    if (!rbV()) return _rbRer.apply(this, arguments);
+    if (!rbShopOn()) return;
+    const rr = RS.me === 0 ? g.rerolls : ((RS.lp.nx && RS.lp.nx.rr) || 0);
+    if (g.gold < TUNE.rerollBase + rr) { _rbSfx('nope'); return; }
+    rbCmdQ(['r', -1, -1]); if (RS.me > 0) _rbSfx('buy');
+  };
+  buyHeal = function (j) {
+    if (!rbV()) return _rbHeal.apply(this, arguments);
+    const h = HEALS[j]; if (!rbShopOn() || !h) return false;
+    if (g.gold < healCost(h)) { _rbSfx('nope'); return false; }
+    rbCmdQ(['h', j, -1]); if (RS.me > 0) _rbSfx('buy');
+    return true;
+  };
+  leaveShop = function () {
+    if (!rbV()) return _rbLeave.apply(this, arguments);
+    if (g.ui !== 'shop') return;
+    rbCmdQ(['x', -1, -1]);
+    RS.hide = { key: RS.uiKey, at: performance.now() }; _rbSS(null);
+  };
+  shopTab = function (t) {
+    if (!rbV()) return _rbTab.apply(this, arguments);
+    if (g.ui !== 'shop') return;
+    g.shopTab = t; g.sel = -1; _rbSfx('pick'); RS.uiKey = '#';
+  };
+  /* pausing stops only your own presses; the run goes on for the others */
+  pauseGame = function () {
+    if (!rbV()) return _rbPG.apply(this, arguments);
+    if (RS.fin) return;
+    if (RS.paused) { if (!document.hidden) resumeGame(); return; }
+    RS.paused = true; _rbRI();
+    try { $('pauseBuild').textContent = withP(RS.lp || g.p, buildText); } catch (e) { /* ignore */ }
+    _rbSS('pause');
+  };
+  resumeGame = function () {
+    if (!rbV()) return _rbRG.apply(this, arguments);
+    if (!RS.paused) return;
+    RS.paused = false; RS.uiKey = '#'; _rbSS(null);
+    try { last = performance.now(); } catch (e) { /* ignore */ }
+  };
+  startGame = function (level) {
+    if (RB_WANT && S.role === 'host' && S.rm && rbLiveSlots().length) {
+      if (RS.on) { if (!RS.fin) rbCredit(); rbHalt(false); }
+      rbHostBegin(level || 1, null); return;
+    }
+    if (RS.on) rbStop();
+    return _rbSG.apply(this, arguments);
+  };
+  startPractice = function (area, room) {
+    if (RB_WANT && S.role === 'host' && S.rm && rbLiveSlots().length) {
+      if (RS.on) { if (!RS.fin) rbCredit(); rbHalt(false); }
+      rbHostBegin(1, { area: String(area), room: room | 0 }); return;
+    }
+    if (RS.on) rbStop();
+    return _rbSPr.apply(this, arguments);
+  };
+  toMenu = function () {
+    if (RS.on) { if (RS.fin) rbHalt(true); else rbStop(); }
+    if (S.role === 'guest' && S.rm && RS.hostRb && RS.view) { RS.view = false; rbToLobby(''); return; }
+    RS.view = false;
+    return _rbTM2.apply(this, arguments);
+  };
+
+  /* ---------- the co-op room: presence says this host runs rollback; friends never get the old mirror ---------- */
+  const _rbROI = renderOthersImpl, _rbTag = netTag, _rbLob = renderLobby, _rbOR = openRoom, _rbGP = guestPeers, _rbHP = hostPeers,
+    _rbSF = sessionFrame, _rbLR = leaveRoom, _rbEM = enterMirror;
+  renderOthersImpl = function (now) { if (RS.on) return rbRenderOthers(now); return _rbROI.apply(this, arguments); };
+  openRoom = async function () {
+    const r = await _rbOR.apply(this, arguments);
+    if (r && S.rm) S.unsubs.push(S.rm.on(RBT, rbOnMsg, onRoomErr));
+    return r;
+  };
+  hostPresence = function () {
+    if (!S.rm) return;
+    const gp = gpList();
+    S.sentPhase = S.phase; S.sentGp = gp.join(',');
+    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp, tw: TW.want ? 1 : 0, rb: RB_WANT ? 1 : 0 } }).catch(noop);
+  };
+  guestPeers = function (ps) {
+    try {
+      for (const p of ps) {
+        if (p.sameTab || p.kind !== 'viewer') continue;
+        const c = p.presence && p.presence.cc;
+        if (c && typeof c === 'object' && c.r === 'h' && c.k === S.code && c.v === V) { RS.hostRb = c.rb === 1; break; }
+      }
+    } catch (e) { /* ignore */ }
+    return _rbGP.apply(this, arguments);
+  };
+  hostPeers = function () {
+    const r = _rbHP.apply(this, arguments);
+    if (RB_WANT) for (const sl of S.gs) if (sl) sl.want = false;
+    return r;
+  };
+  enterMirror = function () { if (RS.hostRb || RS.on) return; return _rbEM.apply(this, arguments); };
+  sessionFrame = function () {
+    if (S.role === 'host' && RB_WANT) H.lastTick = Infinity;
+    if (RS.on && S.role === 'host') {
+      const now = performance.now();
+      for (let k = 0; k < S.gs.length; k++) {
+        const sl = S.gs[k];
+        if (sl && sl.goneAt && now - sl.goneAt > 8000) { S.gs[k] = null; hostPresence(); try { renderLobby(); } catch (e) { /* ignore */ } }
+      }
+    }
+    return _rbSF.apply(this, arguments);
+  };
+  leaveRoom = function () {
+    if (RS.on) { rbStop(); try { _toMenu(); } catch (e) { /* ignore */ } }
+    RS.view = false; RS.hostRb = false;
+    return _rbLR.apply(this, arguments);
+  };
+  netTag = function () {
+    if (!RS.on) {
+      const r = _rbTag.apply(this, arguments);
+      if (RB_WANT && S.role === 'host') { const el = $('netTag'); if (el && el.textContent.indexOf('next room') >= 0) el.textContent = el.textContent.replace(/joins at the next room/g, 'joins at the next run'); }
+      return r;
+    }
+    let el = $('netTag');
+    if (!el) { el = document.createElement('div'); el.id = 'netTag'; $('hud').appendChild(el); }
+    const nm = i => { const s = i === 0 ? 'host' : (GCOL[RS.pk[i]] || GCOL[0]).n; return s.charAt(0).toUpperCase() + s.slice(1); };
+    const parts = ['Co-op ' + (S.code || ''), 'you are ' + (RS.me === 0 ? 'host' : (GCOL[RS.pk[RS.me]] || GCOL[0]).n)];
+    for (let i = 0; i < RS.n; i++) {
+      if (i === RS.me) continue;
+      const pl = RS.pls[i], gone = !pl || pl.dead || g.ps.indexOf(pl) < 0 || RS.dropF[i] < Infinity;
+      parts.push(nm(i) + ' ' + (gone ? 'left' : Math.max(0, Math.round(pl.hp)) + '/' + pl.maxHp + ' HP' + (pl.down ? ' (down)' : '')));
+    }
+    if (RS.lp && RS.lp.down) parts.push('you are down until the room ends');
+    let rt = 0; if (RS.me === 0) { for (let q = 1; q < RS.n; q++) if (rbLive(q)) rt = Math.max(rt, RS.rtt[q] || 0); } else rt = RS.rtt[0] || 0;
+    parts.push('ping ' + Math.round(rt) + ' ms', relayOn() ? 'relay' : 'direct', Math.round(RS.fps || 0) + ' fps');
+    let t = parts.join(' · ');
+    if (RS.desync) t += ' · out of sync';
+    if (RS.err) t += ' · error';
+    if (RS.stallAt && performance.now() - RS.stallAt > 300) t += ' · waiting for a friend…';
+    if (el.textContent !== t) el.textContent = t;
+  };
+  renderLobby = function () {
+    const r = _rbLob.apply(this, arguments);
+    try {
+      const box = $('lobbyBody'); if (!box) return r;
+      for (const p of box.querySelectorAll('p')) {
+        const t = p.textContent;
+        if (RB_WANT && S.role === 'host' && t.indexOf('Start when you are ready.') === 0) p.textContent = 'Start when you are ready. Friends who join during a run come in at the next run.';
+        else if (S.role === 'guest' && RS.hostRb && S.hostPh === 'play' && !RS.on && t.indexOf('Joined.') === 0) p.textContent = 'Your host is in a run. You join at the next run.';
+      }
+      if (RS.lobbyMsg && S.role === 'guest') box.insertBefore(mk('p', 'small', RS.lobbyMsg), box.firstChild);
+    } catch (e) { /* ignore */ }
+    return r;
+  };
+  RS.T = { render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots };   /* tests only */
+  window.__RS = RS;
   return { startRun() { if (S.role !== 'host') { if (!TW.g) g.rsOn = false; return; } g.curB = null; S.hostOnly = 0; hideH2(); if (twH()) { twStartRun(); return; } g.rsOn = false; for (const sl of S.gs) if (sl) { sl.pl = null; sl.want = false; addGuest(sl); } }, down(p) { if (TW.g || twH()) return twDown(p); return down(p); }, renderOthers(now) { if (TW.g || twH()) return twRenderOthers(now); return renderOthersImpl(now); },
     guestPlat() { return S.role === 'guest' && S.mirror ? !!(G.h && G.h.jp && !G.h.pz) : undefined; },
     localPos() { return S.mirror ? (G.c ? { x: G.c.x, z: G.c.y } : null) : (g.me || g.p); } };
