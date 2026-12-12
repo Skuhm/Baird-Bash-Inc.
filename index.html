@@ -1057,6 +1057,16 @@ const hero = (function () {
   arc.visible = false;
   return { G, body, sword, shell, shadow, arc, boots };
 })();
+/* aim reticle: a ring where the shots will go plus a dotted line from the hero (drawing only, left out of saved game state) */
+const aimM = (function () {
+  const G = new THREE.Group(), mat = basic(0xffe66d, 0.85, true);
+  const ring = add(G, geo.outline, mat, 0.55, 1, 0.55, 0, 0, 0);
+  const dot = add(G, geo.circle, mat, 0.12, 1, 0.12, 0, 0, 0);
+  const dots = [];
+  for (let i = 0; i < 6; i++) dots.push(add(G, geo.circle, mat, 0.09, 1, 0.09, 0, 0, 0));
+  G.visible = false; G.renderOrder = 5; scene.add(G);
+  return { G, ring, dot, dots };
+})();
 
 /* ----- enemy builders ----- */
 function grubLike(c1, c2) {
@@ -1877,6 +1887,8 @@ const stick = { active: false, id: null, bx: 0, by: 0, x: 0, y: 0, rx: 0, ry: 0,
 const aimS = { id: null, x: 0, y: 0, t: 0, on: false, ax: 0, ay: 0, fired: false, rel: null };
 /* ATTACK held (a finger or a key): past TUNE.holdShoot it shoots where you face; drag off the button to aim */
 const atkH = { id: null, t: 0, fired: false, fa: 0 };
+/* where this phone's own hero is aiming while ATTACK is held in the top view (drawing only, never part of the game) */
+const AIMV = { on: false, ax: 0, az: 1 };
 /* quick swipes on the move stick, queued as one-tile steps (read by The Drum Vaults) */
 const swQ = [];
 /* player options kept on this device */
@@ -2589,6 +2601,16 @@ function readControls(dt) {
         if (aimS.id !== null && aimS.atk && aimS.on) { c.ax = aimS.ax; c.az = aimS.ay; }
         else { c.ax = Math.sin(atkH.fa); c.az = Math.cos(atkH.fa); }
       }
+    }
+  }
+  /* the reticle: shown while ATTACK is held (or dragged off) in the top view, pointing where the shots will go */
+  AIMV.on = false;
+  if (g.view !== 'side' && !drum && !g.ui) {
+    const held = atkH.id !== null && (performance.now() - atkH.t) / 1000 >= 0.1;
+    if (c.aim && (c.ax || c.az)) { AIMV.on = true; AIMV.ax = c.ax; AIMV.az = c.az; }
+    else if (held || (aimS.id !== null && aimS.on)) {
+      const me = g.me || g.p, a = aimS.id !== null && aimS.on ? Math.atan2(aimS.ax, aimS.ay) : atkH.fired ? atkH.fa : (me ? me.face : 0);
+      AIMV.on = true; AIMV.ax = Math.sin(a); AIMV.az = Math.cos(a);
     }
   }
   return c;
@@ -17301,7 +17323,7 @@ const NET = (function () {
   function rbRoots() { const r = [g, RW, RP, DRB, DRG, bh_deck, PLAT]; if (RB.pi) r.push(PLAT_IN); return r.concat(RB_EXTRA); }
   /* scene nodes that are only looks and never game state: sparks, zap lines, number pops, the aim line */
   let RB_SKIPN = null;
-  function rbAim() { try { return aimM; } catch (e) { return null; } }
+  function rbAim() { try { return aimM && aimM.G ? aimM.G : aimM; } catch (e) { return null; } }
   function rbSkipNodes() {
     const am = rbAim();
     if (RB_SKIPN && (!am || RB_SKIPN.has(am))) return RB_SKIPN;
@@ -19418,18 +19440,18 @@ function render() {
   renderer.render(scene, camera);
 }
 
-/* the aim stick's line: a thin ray from your hero the way you aim, while you drag off SHOOT */
-let aimM = null;
+/* aim reticle: while ATTACK is held (or dragged off) in the top view, a ring shows where your shots go, with dots back to your hero */
 function drawAim() {
-  const on = aimS.id !== null && aimS.on && g.mode === 'play' && !g.ui && g.view === 'top';
+  const on = AIMV.on && g.mode === 'play' && !g.ui && g.view === 'top';
   const P = on ? (NET.localPos ? NET.localPos() : g.me) : null;
-  if (!on || !P) { if (aimM) aimM.visible = false; return; }
-  if (!aimM) aimM = add(scene, geo.plane, basic(0xffffff, 0.5, true), 0.07, 1, 2.6, 0, 0.06, 0);
-  if (aimM.parent !== scene) scene.add(aimM);
-  const a = Math.atan2(aimS.ax, aimS.ay);
-  aimM.visible = true; aimM.rotation.y = a;
-  aimM.position.set(P.x + Math.sin(a) * 1.75, 0.06, P.z + Math.cos(a) * 1.75);
-  aimM.material.opacity = (performance.now() - aimS.t) / 1000 < TUNE.aimWind ? 0.3 : 0.6;
+  aimM.G.visible = !!(on && P);
+  if (!aimM.G.visible) return;
+  const L = Math.hypot(AIMV.ax, AIMV.az) || 1, ux = AIMV.ax / L, uz = AIMV.az / L;
+  const R = Math.min(5.5, TUNE.boltSpeed * TUNE.boltLife * 0.6), y = 0.06, now = performance.now() / 1000;
+  const px = P.x + ux * R, pz = P.z + uz * R;
+  aimM.ring.position.set(px, y, pz); aimM.dot.position.set(px, y, pz);
+  const sc = 0.55 + Math.sin(now * 8) * 0.05; aimM.ring.scale.set(sc, 1, sc);
+  aimM.dots.forEach((d, i) => { const f = (i + 1) / (aimM.dots.length + 1) * (R - 0.6); d.position.set(P.x + ux * f, y, P.z + uz * f); });
 }
 /* ================= LOOP ================= */
 let last = performance.now(), acc = 0, musN = 0;
