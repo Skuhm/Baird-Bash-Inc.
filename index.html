@@ -15268,7 +15268,8 @@ const NET = (function () {
     }
     return { v: 0, w: q2(W), d: q2(D), x: q2(pl.x), y: q2(pl.z), s: g.scene, h: hid, a: g.scene === 'area' && g.area ? g.area : '' };
   }
-  function emitOk() { const now = performance.now(); while (H.emits.length && now - H.emits[0] > 1000) H.emits.shift(); return H.emits.length < 24; }
+  function emitOk() { const now = performance.now(); while (H.emits.length && now - H.emits[0] > 1000) H.emits.shift(); return H.emits.length < (relayOn() ? 15 : 24); }
+  function relayOn() { try { return !!(S.rm && S.rm.info && S.rm.info().relay); } catch (e) { return false; } }
   function emitMsg(msg) {
     if (!S.rm) return;
     H.emits.push(performance.now());
@@ -16261,26 +16262,42 @@ const NET = (function () {
      Uses PeerJS (free broker 0.peerjs.com, Google STUN, PeerJS TURN). The host's peer id comes from the code. */
   function canP2P() { return typeof RTCPeerConnection !== 'undefined' && typeof window !== 'undefined'; }
   function canNet() { return hasRuntime() || canP2P(); }
-  let pjLoad = null;
+  let pjLoad = null, mqLoad = null;
+  function loadScript(srcs, ready) {
+    return srcs.reduce((pr, src) => pr.then(ok => ok || new Promise(res => {
+      const s = document.createElement('script'); s.src = src; s.async = true;
+      s.onload = () => res(ready()); s.onerror = () => res(false);
+      document.head.appendChild(s);
+    })), Promise.resolve(false));
+  }
   function loadPeerJS() {
     if (typeof Peer === 'function') return Promise.resolve(true);
     if (pjLoad) return pjLoad;
-    const srcs = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'];
-    pjLoad = srcs.reduce((pr, src) => pr.then(ok => ok || new Promise(res => {
-      const s = document.createElement('script'); s.src = src; s.async = true;
-      s.onload = () => res(typeof Peer === 'function'); s.onerror = () => res(false);
-      document.head.appendChild(s);
-    })), Promise.resolve(false)).then(ok => { if (!ok) pjLoad = null; return ok; });
+    pjLoad = loadScript(['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'],
+      () => typeof Peer === 'function').then(ok => { if (!ok) pjLoad = null; return ok; });
     return pjLoad;
   }
+  /* the backup relay: free public message servers, used when two devices cannot link straight to each other */
+  const hasMqtt = () => typeof mqtt === 'object' && mqtt !== null && typeof mqtt.connect === 'function';
+  function loadMqtt() {
+    if (hasMqtt()) return Promise.resolve(true);
+    if (mqLoad) return mqLoad;
+    mqLoad = loadScript(['https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js', 'https://unpkg.com/mqtt@5.17.0/dist/mqtt.min.js'], hasMqtt)
+      .then(ok => { if (!ok) mqLoad = null; return ok; });
+    return mqLoad;
+  }
+  const RELAYS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'];
+  const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }];
   function p2pJoin(name, role) {
     return new Promise((resolve, reject) => {
       const hostId = 'charmcrawl-v1-' + name;
-      const pres = {}, conns = new Map(), remote = new Map(), peersCbs = [], errCbs = [], topics = {};
-      let dead = false, opened = false, retryT = null, stuckT = null, unavN = 0, stuckN = 0;
-      const peer = role === 'host' ? new Peer(hostId, { debug: 0 }) : new Peer({ debug: 0 });
+      const pres = {}, conns = new Map(), remote = new Map(), peersCbs = [], errCbs = [], topics = {}, plinks = new Map();
+      let dead = false, opened = false, retryT = null, stuckT = null, unavN = 0, stuckN = 0, pending = null;
+      const peer = role === 'host' ? new Peer(hostId, { debug: 0, config: { iceServers: ICE } }) : new Peer({ debug: 0, config: { iceServers: ICE } });
       const openT = setTimeout(() => { if (!opened) { stopAll(); try { peer.destroy(); } catch (e) { /* ignore */ } reject({ code: 'timeout' }); } }, 20000);
       const merge = (cur, d) => { for (const k of Object.keys(d)) { if (d[k] === null || d[k] === undefined) delete cur[k]; else cur[k] = d[k]; } return cur; };
+      const linked = () => [...conns.values()].some(c => c.open);
       function list() {
         const ps = [{ peer: peer.id, sameTab: true, kind: 'viewer', presence: pres }];
         remote.forEach((pr, id) => ps.push({ peer: id, sameTab: false, kind: 'viewer', presence: pr }));
@@ -16288,46 +16305,164 @@ const NET = (function () {
       }
       function firePeers() { const ch = { peers: list() }; for (const cb of peersCbs.slice()) try { cb(ch); } catch (e) { /* ignore */ } }
       function sendAll(m) { conns.forEach(c => { if (c.open) try { c.send(m); } catch (e) { /* ignore */ } }); }
+      /* a link is a direct one or a relay one; both go through these three.
+         The guest keeps one link and closes any extra. The host may briefly hold two for the same friend
+         and uses whichever one that friend is sending on. */
+      function linkOpen(c) {
+        if (dead) { try { c.close(); } catch (e) { /* ignore */ } return; }
+        if (role === 'guest') {
+          if ([...conns.values()].some(o => o !== c && o.open)) { try { c.close(); } catch (e) { /* ignore */ } return; }
+          clearTimeout(retryT); clearTimeout(stuckT);
+          if (pending && pending !== c && !pending.open) { const pc = pending; pending = null; try { pc.close(); } catch (e) { /* ignore */ } }
+        } else {
+          if (!conns.has(c.peer) && conns.size >= 3) { try { c.close(); } catch (e) { /* ignore */ } return; }
+          if (!plinks.has(c.peer)) plinks.set(c.peer, new Set());
+          plinks.get(c.peer).add(c);
+        }
+        conns.set(c.peer, c); if (!remote.has(c.peer)) remote.set(c.peer, {});
+        try { c.send({ t: 'p', full: 1, d: pres }); } catch (e) { /* ignore */ }
+        firePeers();
+      }
+      function linkData(c, m) {
+        if (!m || typeof m !== 'object') return;
+        if (role === 'host') { const set = plinks.get(c.peer); if (!set || !set.has(c)) return; if (conns.get(c.peer) !== c) conns.set(c.peer, c); }
+        else if (conns.get(c.peer) !== c) return;
+        if (m.t === 'p' && m.d && typeof m.d === 'object') { remote.set(c.peer, merge(m.full ? {} : (remote.get(c.peer) || {}), m.d)); firePeers(); }
+        else if (m.t === 'e' && typeof m.k === 'string' && topics[m.k]) { for (const cb of topics[m.k].slice()) try { cb({ peer: c.peer, sameTab: false, data: m.d }); } catch (e) { /* ignore */ } }
+      }
+      function linkClose(c) {
+        if (role === 'host') {
+          const set = plinks.get(c.peer);
+          if (set) set.delete(c);
+          if (conns.get(c.peer) !== c) return;
+          const other = set && [...set].find(o => o.open);
+          if (other) { conns.set(c.peer, other); return; }
+          plinks.delete(c.peer); conns.delete(c.peer); remote.delete(c.peer); firePeers();
+          return;
+        }
+        if (conns.get(c.peer) === c) { conns.delete(c.peer); remote.delete(c.peer); firePeers(); }
+        if (!dead && !linked()) retry();
+      }
       function wire(c) {
-        c.on('open', () => {
-          if (dead) { try { c.close(); } catch (e) { /* ignore */ } return; }
-          if (role === 'host' && conns.size >= 3) { try { c.close(); } catch (e) { /* ignore */ } return; }
-          conns.set(c.peer, c); if (!remote.has(c.peer)) remote.set(c.peer, {});
-          try { c.send({ t: 'p', full: 1, d: pres }); } catch (e) { /* ignore */ }
-          firePeers();
-        });
-        c.on('data', m => {
-          if (!m || typeof m !== 'object' || !conns.has(c.peer)) return;
-          if (m.t === 'p' && m.d && typeof m.d === 'object') { remote.set(c.peer, merge(m.full ? {} : (remote.get(c.peer) || {}), m.d)); firePeers(); }
-          else if (m.t === 'e' && typeof m.k === 'string' && topics[m.k]) { for (const cb of topics[m.k].slice()) try { cb({ peer: c.peer, sameTab: false, data: m.d }); } catch (e) { /* ignore */ } }
-        });
-        c.on('close', () => { const had = conns.delete(c.peer); remote.delete(c.peer); if (had) firePeers(); if (role === 'guest' && !dead) retry(); });
+        c.on('open', () => linkOpen(c));
+        c.on('data', m => linkData(c, m));
+        c.on('close', () => linkClose(c));
         c.on('error', () => { /* close follows */ });
       }
-      /* a link that has not opened after 9 s is stuck (a network blocking direct links): drop it and try again */
+      /* a direct link that has not opened after 9 s is stuck: drop it and try again (the relay starts too) */
       function connectHost() {
-        if (dead || peer.destroyed || peer.disconnected) { retry(); return; }
-        if ([...conns.values()].some(c => c.open)) return;
-        const c = peer.connect(hostId, { serialization: 'json', reliable: true }); wire(c);
+        if (dead || linked()) return;
+        if (peer.destroyed || peer.disconnected) { retry(); return; }
+        const c = peer.connect(hostId, { serialization: 'json', reliable: true }); pending = c; wire(c);
         clearTimeout(stuckT);
         stuckT = setTimeout(() => { if (dead || c.open) return; stuckN++; try { c.close(); } catch (e) { /* ignore */ } retry(); }, 9000);
       }
-      function retry() { clearTimeout(retryT); if (!dead) retryT = setTimeout(connectHost, 2000); }
+      function retry() { clearTimeout(retryT); if (!dead && !linked()) retryT = setTimeout(connectHost, 2000); }
+
+      /* ---- the backup relay ----
+         host listens on every relay server; a guest whose direct link has not opened says hello on each,
+         and the host answers on the first one that reached it. Game data then goes through that server. */
+      const RB = 'charmcrawl/v1/' + name, R = { cls: [], links: new Map(), on: false, since: 0 };
+      const now = () => performance.now();
+      function rpub(cl, topic, o) { try { if (cl.connected) cl.publish(topic, JSON.stringify(o), { qos: 0 }); } catch (e) { /* ignore */ } }
+      function relayLink(cl, key, out, from) {
+        const L = {
+          peer: key, open: true, relay: true, cl, last: now(),
+          send(m) { if (this.open) rpub(cl, out, from ? { f: from, k: 'm', m } : { k: 'm', m }); },
+          close() { if (!this.open) return; this.open = false; rpub(cl, out, from ? { f: from, k: 'bye' } : { k: 'bye' }); R.links.delete(key); linkClose(this); }
+        };
+        return L;
+      }
+      function relayMsg(cl, topic, raw) {
+        if (dead) return;
+        let o; try { o = JSON.parse(String(raw)); } catch (e) { return; }
+        if (!o || typeof o !== 'object' || typeof o.k !== 'string') return;
+        if (role === 'host') {
+          const f = typeof o.f === 'string' && /^[\w-]{1,64}$/.test(o.f) ? o.f : '';
+          if (!f) return;
+          let L = R.links.get(f);
+          if (o.k === 'hi') {
+            if (L && L.cl !== cl) return;
+            if (!L) { if (!conns.has(f) && conns.size >= 3) return; L = relayLink(cl, f, RB + '/g/' + f, ''); R.links.set(f, L); rpub(cl, RB + '/g/' + f, { k: 'hi' }); linkOpen(L); }
+            else rpub(cl, RB + '/g/' + f, { k: 'hi' });
+            L.last = now(); return;
+          }
+          if (!L || L.cl !== cl) return;
+          L.last = now();
+          if (o.k === 'm') linkData(L, o.m);
+          else if (o.k === 'bye') { L.open = false; R.links.delete(f); linkClose(L); }
+        } else {
+          let L = R.links.get(hostId);
+          if (o.k === 'hi') {
+            if (L) return;
+            if (linked()) { rpub(cl, RB + '/h', { f: peer.id, k: 'bye' }); return; }
+            L = relayLink(cl, hostId, RB + '/h', peer.id); R.links.set(hostId, L); linkOpen(L); return;
+          }
+          if (!L || L.cl !== cl) return;
+          L.last = now();
+          if (o.k === 'm') linkData(L, o.m);
+          else if (o.k === 'bye') { L.open = false; R.links.delete(hostId); linkClose(L); }
+        }
+      }
+      function relayStart() {
+        if (R.on || dead || !peer.id) return;
+        R.on = true; R.since = now();
+        loadMqtt().then(ok => {
+          if (!ok || dead) return;
+          const sub = role === 'host' ? RB + '/h' : RB + '/g/' + peer.id;
+          for (const url of RELAYS) {
+            let cl;
+            try { cl = mqtt.connect(url, { clientId: 'cc_' + Math.random().toString(36).slice(2, 12), clean: true, keepalive: 20, connectTimeout: 8000, reconnectPeriod: 4000, queueQoSZero: false, protocolVersion: 4 }); }
+            catch (e) { continue; }
+            cl.on('connect', () => { try { cl.subscribe(sub, { qos: 0 }); } catch (e) { /* ignore */ } });
+            cl.on('message', (t, raw) => relayMsg(cl, t, raw));
+            cl.on('error', () => { /* it retries by itself */ });
+            R.cls.push(cl);
+          }
+        });
+      }
+      /* every 2 s: keep relay links alive, drop silent ones, and a waiting guest says hello */
+      function relayTick() {
+        if (dead || !R.on) return;
+        const t = now();
+        R.links.forEach((L, key) => {
+          if (t - L.last > 10000) { L.open = false; R.links.delete(key); linkClose(L); return; }
+          rpub(L.cl, role === 'host' ? RB + '/g/' + key : RB + '/h', role === 'host' ? { k: 'pg' } : { f: peer.id, k: 'pg' });
+        });
+        if (role === 'guest' && !linked() && t - R.since > 6000) for (const cl of R.cls) rpub(cl, RB + '/h', { f: peer.id, k: 'hi' });
+      }
+      const relayT = setInterval(relayTick, 2000);
+
       /* phones drop the link server when the page sleeps or you switch apps: rejoin it, so the code stays findable */
       function keepAlive() { if (!dead && opened && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (e) { /* ignore */ } }
       const aliveT = setInterval(keepAlive, 4000);
       const onVis = () => { if (!document.hidden) keepAlive(); };
       document.addEventListener('visibilitychange', onVis);
-      function stopAll() { dead = true; clearTimeout(retryT); clearTimeout(stuckT); clearInterval(aliveT); document.removeEventListener('visibilitychange', onVis); }
+      function stopAll() {
+        dead = true; clearTimeout(retryT); clearTimeout(stuckT); clearInterval(aliveT); clearInterval(relayT);
+        document.removeEventListener('visibilitychange', onVis);
+        for (const cl of R.cls) try { cl.end(true); } catch (e) { /* ignore */ }
+        R.cls.length = 0;
+      }
       const api = {
         presence(d) { if (d && typeof d === 'object') { merge(pres, d); sendAll({ t: 'p', d }); firePeers(); } return Promise.resolve(); },
         onPeers(cb, err) { peersCbs.push(cb); if (err) errCbs.push(err); setTimeout(firePeers, 0); return () => { const i = peersCbs.indexOf(cb); if (i >= 0) peersCbs.splice(i, 1); const j = errCbs.indexOf(err); if (j >= 0) errCbs.splice(j, 1); }; },
         on(k, cb, err) { (topics[k] = topics[k] || []).push(cb); if (err) errCbs.push(err); return () => { const a = topics[k] || [], i = a.indexOf(cb); if (i >= 0) a.splice(i, 1); }; },
         emit(k, d) { sendAll({ t: 'e', k, d }); return Promise.resolve(); },
-        info() { return { unav: unavN, stuck: stuckN, broker: opened && !peer.disconnected && !peer.destroyed }; },
-        leave() { stopAll(); conns.forEach(c => { try { c.close(); } catch (e) { /* ignore */ } }); conns.clear(); remote.clear(); try { peer.destroy(); } catch (e) { /* ignore */ } return Promise.resolve(); }
+        info() { return { unav: unavN, stuck: stuckN, broker: opened && !peer.disconnected && !peer.destroyed, relay: [...conns.values()].some(c => c.open && c.relay), trying: R.on && R.cls.some(cl => cl.connected) }; },
+        leave() {
+          conns.forEach(c => { try { c.close(); } catch (e) { /* ignore */ } });
+          stopAll(); conns.clear(); remote.clear(); R.links.clear(); plinks.clear();
+          try { peer.destroy(); } catch (e) { /* ignore */ }
+          return Promise.resolve();
+        }
       };
-      peer.on('open', () => { opened = true; clearTimeout(openT); if (role === 'guest') connectHost(); resolve(api); });
+      peer.on('open', () => {
+        opened = true; clearTimeout(openT);
+        relayStart();
+        if (role === 'guest') connectHost();
+        resolve(api);
+      });
       peer.on('connection', c => { if (role !== 'host' || dead) { try { c.close(); } catch (e) { /* ignore */ } return; } wire(c); });
       peer.on('disconnected', () => { setTimeout(keepAlive, 500); });
       peer.on('error', e => {
@@ -16515,7 +16650,8 @@ const NET = (function () {
         const inf = S.rm && S.rm.info ? S.rm.info() : null;
         let m = 'No host with code ' + S.code + ' yet. Check the code; your friend must keep the game open.';
         if (inf && !inf.broker) m = 'Lost the link server. Reconnecting...';
-        else if (inf && inf.stuck > 0) m = 'Found code ' + S.code + ' but cannot link up. A network may block direct links: try both on the same wifi, or one of you on cell data.';
+        else if (inf && inf.stuck >= 3) m = 'Found code ' + S.code + ' but cannot link up, even through the backup relay. Try again, or put one device on cell data.';
+        else if (inf && inf.stuck > 0) m = 'Found code ' + S.code + '. The direct link is blocked, so trying the backup relay...';
         else if (inf && inf.unav > 0) m = 'No game with code ' + S.code + ' on this link. Your friend must host on this same web address and keep the game open.';
         if (m !== S.msg) { S.msg = m; renderLobby(); }
       }
@@ -16538,9 +16674,9 @@ const NET = (function () {
     let t = '';
     if (S.role === 'host' && g.mode !== 'menu') {
       const p2 = S.p2;
-      t = 'Co-op ' + S.code + ' · ' + (p2 ? 'friend ' + Math.max(0, Math.round(p2.hp)) + '/' + p2.maxHp + ' HP' + (p2.down ? ' (down)' : '') : S.gpeer ? 'friend joins at the next room' : 'waiting for a friend');
+      t = 'Co-op ' + S.code + ' · ' + (p2 ? 'friend ' + Math.max(0, Math.round(p2.hp)) + '/' + p2.maxHp + ' HP' + (p2.down ? ' (down)' : '') : S.gpeer ? 'friend joins at the next room' : 'waiting for a friend') + (relayOn() ? ' · relay' : '');
     } else if (S.mirror && G.h) {
-      t = 'Co-op · you are orange · host ' + G.h.hh + '/' + G.h.hm + ' HP' + (G.h.hd ? ' (down)' : '') + (G.h.in ? (G.h.dn ? ' · you are down until the room ends' : '') : ' · you join at the next room');
+      t = 'Co-op · you are orange · host ' + G.h.hh + '/' + G.h.hm + ' HP' + (G.h.hd ? ' (down)' : '') + (G.h.in ? (G.h.dn ? ' · you are down until the room ends' : '') : ' · you join at the next room') + (relayOn() ? ' · relay' : '');
     } else if (S.mirror) t = 'Co-op · loading the game…';
     if (S.mirror && performance.now() - G.msgAt > 3000) t = 'Co-op · waiting for your host…';
     if (el.textContent !== t) el.textContent = t;
