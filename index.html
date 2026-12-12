@@ -15279,6 +15279,7 @@ const NET = (function () {
   }
   function buildMsg(first) {
     const msg = { v: V, k: S.code, n: ++H.n, f: H.tick };
+    if (first) { const gp = guestPeer(), pt = gp && gp.presence ? gp.presence.pt : null; if (typeof pt === 'number' && isFinite(pt)) msg.pe = pt; }
     if (first) {
       msg.c = buildC();
       const h = buildH(), hj = JSON.stringify(h);
@@ -15586,7 +15587,8 @@ const NET = (function () {
     objs: new Map(), mats: new Map(), geos: new Map(), root: null, active: [], pend: new Map(), recent: new Map(), hidden: [],
     lastN: 0, lastF: 0, lastAt: 0, iv: 66, gaps: 0, gapT: 0, errs: 0, ndStr: '', ndAt: 0, gcAt: 0, msgAt: 0,
     h: null, u: null, uKey: '', c: null, bKey: '', dr: '', ban: -1, banT: 0, camX: 0, camZ: 0, camY: 0, camInit: false, view: 'top',
-    ci: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ciAt: 0, atkN: 0, dashN: 0, shootN: 0, jumpN: 0, swN: 0, swD: 0, sy: 0, dynN: 0, made: 0, saveWD: null, tagAt: 0
+    ci: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ciAt: 0, atkN: 0, dashN: 0, shootN: 0, jumpN: 0, swN: 0, swD: 0, sy: 0, dynN: 0, made: 0, saveWD: null, tagAt: 0,
+    rtt: 150, ptAt: 0, lastPe: -1, pdx: 0, pdz: 0, pax: 0, paz: 0, predO: null, predId: 0, predAt: 0, spd: TUNE.pSpeed
   };
   const T9 = new Float32Array(9), dummy = new THREE.Object3D(), tmpCol = new THREE.Color();
   let PH_MAT = null;
@@ -16026,6 +16028,10 @@ const NET = (function () {
     G.msgAt = now;
     if (G.lastN && d.n !== G.lastN + 1) { G.gaps++; }
     G.lastN = d.n;
+    if (typeof d.pe === 'number' && d.pe !== G.lastPe) {
+      G.lastPe = d.pe; const r = (Math.round(now) % 1000000000) - d.pe;
+      if (r > 0 && r < 5000) G.rtt += (r - G.rtt) * 0.3;
+    }
     if (typeof d.f === 'number' && d.f !== G.lastF) {
       if (G.lastAt && d.f === G.lastF + 1) G.iv += (Math.min(160, Math.max(40, now - G.lastAt)) - G.iv) * 0.2;
       G.lastF = d.f; G.lastAt = now;
@@ -16059,6 +16065,7 @@ const NET = (function () {
     updateParts(dt); updateLines(dt);
     const c = readControls(dt);
     if (!S.rm) return;
+    { const t = performance.now(); if (t - G.ptAt > 1000) { G.ptAt = t; S.rm.presence({ pt: Math.round(t) % 1000000000 }).catch(noop); } }
     if (c.atkEdge) G.atkN = (G.atkN + 1) % 1000;
     if (c.dash) G.dashN = (G.dashN + 1) % 1000;
     if (c.shoot) G.shootN = (G.shootN + 1) % 1000;
@@ -16130,8 +16137,31 @@ const NET = (function () {
     $('flash').style.opacity = (h.fl * 0.9).toFixed(2);
     $('fade').style.opacity = h.fo.toFixed(2);
   }
+  /* the phone moves its own hero right away. The lead grows with the stick and fades over the round-trip time,
+     so it equals how far the host's copy is behind; when the stick stops, the host's copy catches up and the lead fades. */
+  function guestPredict(c, now) {
+    const dt = G.predAt ? Math.min(0.1, Math.max(0, (now - G.predAt) / 1000)) : 0; G.predAt = now;
+    const me = c && c.v !== 'side' && c.h && g.netArea !== 'drum' ? G.objs.get(c.h) : null;
+    if (!me || !me.o || c.h !== G.predId) { G.predId = c && c.h || 0; G.pdx = 0; G.pdz = 0; return; }
+    const o = me.o;
+    const h = G.h, live = !g.ui && g.mode === 'play' && !!h && !!h.in && !h.dn;
+    const mx = live ? G.ci[0] / 100 : 0, mz = live ? G.ci[1] / 100 : 0, mag = Math.hypot(mx, mz);
+    const lat = clamp((G.rtt + G.iv) / 1000, 0.05, 0.8);
+    G.spd = TUNE.pSpeed * (G.ci[2] & 1 ? 0.75 : 1);   // the host's walk speed; swings slow it
+    G.pdx += mx * G.spd * dt; G.pdz += mz * G.spd * dt;
+    const kd = Math.exp(-dt / lat); G.pdx *= kd; G.pdz *= kd;
+    const cap = G.spd * lat * 1.3, m = Math.hypot(G.pdx, G.pdz);
+    if (m > cap) { G.pdx *= cap / m; G.pdz *= cap / m; }
+    const ex = (typeof c.w === 'number' ? c.w : W) - 0.4, ez = (typeof c.d === 'number' ? c.d : D) - 0.4;
+    const nx = clamp(o.position.x + G.pdx, -ex, ex), nz = clamp(o.position.z + G.pdz, -ez, ez);
+    G.pax = nx - o.position.x; G.paz = nz - o.position.z;
+    o.position.x = nx; o.position.z = nz; G.predO = o;
+  }
   function guestRender() {
     const now = performance.now();
+    /* take off last frame's lead before the host's positions are applied */
+    if (G.predO && (G.pax || G.paz)) { G.predO.position.x -= G.pax; G.predO.position.z -= G.paz; }
+    G.pax = 0; G.paz = 0; G.predO = null;
     const A = G.active; let w = 0;
     for (let i = 0; i < A.length; i++) {
       const r = A[i];
@@ -16144,6 +16174,7 @@ const NET = (function () {
     }
     A.length = w;
     const c = G.c;
+    guestPredict(c, now);
     if (c && c.v === 'side') {
       if (!G.camInit) { G.camX = c.x; G.camY = c.y; G.camInit = true; }
       G.camX += (c.x - G.camX) * 0.35; G.camY += (c.y - G.camY) * 0.35;
