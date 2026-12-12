@@ -336,7 +336,7 @@ const TUNE = {
   holdTime: 40, holdFill: 17, holdMove: 7, holdR: 1.45,
   sW: 3.2, grav: 26, maxFall: 11, airSpeed: 5.2, shotRate: 0.12, shotSpeed: 20, recoil: 1.6, ammo: 8,
   boltBase: 6, boltRate: 0.2, boltSpeed: 17, boltLife: 0.62, boltRegen: 0.75, reloadT: 1.5, reloadIdle: 1.0, shove: 14, shoveHit: 9,
-  shotBase: 7, stompBase: 14, sideBase: 12, bounce: 9.5, airDash: 13, rowGap: 3.4,
+  shotBase: 7, stompBase: 14, sideBase: 12, bounce: 9.5, airDash: 13, diveSpeed: 20, rowGap: 3.4,
   dropDepth: 58, dropStar: 6, crusher: [1.55, 1.75, 1.95], crusherStar: 0.1,
   bossHp: [3600, 4200, 4800], bossGuard: 14, bossFill: 9,
   stickR: 56, stickDead: 0.12, camShift: 0.12, aimWind: 0.12, aimPx: 14, swipePx: 18, swipeMs: 250
@@ -2109,6 +2109,13 @@ function lastBreath(dmg) {
   return dmg;
 }
 function gotHit() { g.hitsTaken++; g.roomHits++; g.chain = 0; g.clean = 0; g.adren = 0; }
+/* who is hurting you right now (a foe), so areas with bumpCap can stop throwing you up after a foe's first hits */
+let hurtSrc = null;
+function hurtFrom(src, n, sx, sz, shot, pl) { const o = hurtSrc; hurtSrc = src || null; try { return hurtPlayer(n, sx, sz, shot, pl); } finally { hurtSrc = o; } }
+function bumpCap() { const A = g.scene === 'area' && typeof curArea === 'function' ? curArea() : null; return A && A.bumpCap ? A.bumpCap : 0; }
+function bumpKey() { return '_bump' + Math.max(0, g.ps.indexOf(g.p)); }
+/* true while this foe may still throw the current player up */
+function bumpLeft(src) { const cap = bumpCap(); return !cap || !src || (src[bumpKey()] || 0) <= cap; }
 function hurtPlayer(n, sx, sz, shot, pl) {
   if (!pl && g.ps.length > 1) pl = nearestP(sx, sz);
   if (pl && pl !== g.p) return withP(pl, () => hurtPlayer(n, sx, sz, shot));
@@ -2124,7 +2131,9 @@ function hurtPlayer(n, sx, sz, shot, pl) {
   p.hp -= dmg; p.iframe = TUNE.hitIframes; gotHit();
   pop('-' + dmg, p.x, (g.view === 'side' ? p.y : 0) + 1.6, g.view === 'side' ? 0.5 : p.z, 'hurt');
   if (g.view === 'side') {
-    const dx = p.x - sx; p.kvx += (dx >= 0 ? 1 : -1) * 6; p.vy = Math.max(p.vy, 5); p.grounded = false; p.ledge = null;
+    const dx = p.x - sx; p.kvx += (dx >= 0 ? 1 : -1) * 6; p.grounded = false; p.ledge = null;
+    if (hurtSrc && bumpCap()) { const k = bumpKey(); hurtSrc[k] = (hurtSrc[k] || 0) + 1; }
+    if (bumpLeft(hurtSrc)) p.vy = Math.max(p.vy, 5);
     burst(p.x, p.y + 0.5, 0.3, 10, 0xff5a6e, 4, 0.12);
   } else {
     const dx = p.x - sx, dz = p.z - sz, d = Math.hypot(dx, dz) || 1;
@@ -2992,7 +3001,7 @@ function makeChute(y) {
 }
 function sideStart() {
   const p = g.p;
-  p.x = 0; p.y = 1.5; p.vx = p.vy = p.kvx = 0; p.dir = 1; p.grounded = false; p.ledge = null; p.dropT = 0; p.dashT = 0; p.swingT = 0; p.hitDone = true;
+  p.x = 0; p.y = 1.5; p.vx = p.vy = p.kvx = 0; p.dir = 1; p.grounded = false; p.ledge = null; p.dropT = 0; p.dashT = 0; p.dive = false; p.swingT = 0; p.hitDone = true;
   syncMag(true); p.shotCd = 0;
   g.crushV = TUNE.crusher[g.L] * (1 + TUNE.crusherStar * g.stars);
   g.crushY = p.y + 6.5; g.camY = p.y - 2; g.combo = 0;
@@ -3061,6 +3070,8 @@ function updateSidePlayer(dt, c) {
     if (p.dashCharges > 0 && p.dashT <= 0) {
       p.dashCharges--; if (p.dashCd <= 0) p.dashCd = TUNE.dashCd;
       p.dashDx = mx ? (mx > 0 ? 1 : -1) : p.dir; p.dir = p.dashDx;
+      const DA = g.scene === 'area' && typeof curArea === 'function' ? curArea() : null;
+      p.dive = !!(DA && DA.diveDash && !p.grounded);
       p.dashT = TUNE.dashTime; p.dashI = TUNE.dashIframes; p.lastDash = g.t; p.swingT = 0; p.hitDone = true; p.dashId = (p.dashId || 0) + 1; p.cleanReady = true;
       burst(p.x, p.y + 0.5, 0.3, 5, 0x9ffcff, 2, 0.1);
       sfx('dash');
@@ -3068,7 +3079,8 @@ function updateSidePlayer(dt, c) {
   }
   if (p.dashT > 0) {
     p.dashT -= dt;
-    p.vx = p.dashDx * TUNE.airDash; p.vy = Math.max(0, p.vy * 0.5);
+    if (p.dive) { p.vx = mx * TUNE.airSpeed; p.vy = -TUNE.diveSpeed; }
+    else { p.vx = p.dashDx * TUNE.airDash; p.vy = Math.max(0, p.vy * 0.5); }
     if (lv('trail') || lv('step')) for (const e of g.enemies) {
       if (e.dead || e.fDash === p.dashId) continue;
       const cy = sideCY(e);
@@ -3078,7 +3090,7 @@ function updateSidePlayer(dt, c) {
         if (lv('trail')) { famHit(e, 'ember', V3([0, 4, 6, 8], lv('trail'))); burst(e.x, cy, 0.3, 5, 0xff8a2a, 3, 0.1); }
       }
     }
-    if (p.dashT <= 0) { p.vx *= 0.3; dashEnd(); }
+    if (p.dashT <= 0) { if (!p.dive) p.vx *= 0.3; p.dive = false; dashEnd(); }
   } else {
     const k = Math.min(1, dt * (p.grounded ? 18 : 10));
     p.vx += (mx * TUNE.airSpeed * (p.swingT > 0 && p.grounded ? 0.4 : 1) - p.vx) * k;
@@ -3182,15 +3194,15 @@ function sideContact(e) {
   const fromAbove = p.vy <= 0.5 && p.y >= top - 0.55;
   if (fromAbove) {
     if (sideNoStomp(e)) {
-      hurtPlayer(1, e.x, 0);
-      p.vy = TUNE.bounce * 0.8; p.grounded = false; p.ledge = null; p.y = Math.max(p.y, top + 0.02);
+      hurtFrom(e, 1, e.x, 0);
+      if (bumpLeft(e)) { p.vy = TUNE.bounce * 0.8; p.grounded = false; p.ledge = null; p.y = Math.max(p.y, top + 0.02); }
       return;
     }
     stomp(e);
     return;
   }
   if (p.dashI > 0) return;
-  hurtPlayer(e.type === 'keeper' && g.L === 2 ? 2 : 1, e.x, 0);
+  hurtFrom(e, e.type === 'keeper' && g.L === 2 ? 2 : 1, e.x, 0);
 }
 
 /* ----- side enemies, the keeper's fall, shots, orbs, crusher ----- */
@@ -3400,7 +3412,7 @@ function updateKeeperSide(e, dt) {
           const a = base + (i - (n - 1) / 2) * 0.28, sp = 5.2 * eSpd();
           const m = add(scene, geo.sphere, M.orbB, 0.22, 0.22, 0.22, ox, oy, 0.3);
           add(m, geo.sphere, M.orbGlow, 1.7, 1.7, 1.7, 0, 0, 0);
-          g.orbs.push({ x: ox, y: oy, vx: Math.sin(a) * sp, vy: Math.cos(a) * sp, r: 0.22, life: 3.2, mesh: m, dead: false });
+          g.orbs.push({ x: ox, y: oy, vx: Math.sin(a) * sp, vy: Math.cos(a) * sp, r: 0.22, life: 3.2, mesh: m, dead: false, src: e });
         }
         sfx('spit');
         if (!e.again) { e.again = true; e.st = 'owind'; e.t = e.tt = wu(0.45); }
@@ -3460,7 +3472,7 @@ function updateSideWorld(dt) {
     if (o.dead) continue;
     o.x += o.vx * dt; o.y += o.vy * dt; o.life -= dt;
     if (o.life <= 0 || Math.abs(o.x) > SW) { o.dead = true; continue; }
-    for (const q of g.ps) if (!q.dead && !q.down && Math.hypot(o.x - q.x, o.y - (q.y + 0.5)) < o.r + 0.32 && hurtPlayer(1, o.x, 0, true, q)) { o.dead = true; break; }
+    for (const q of g.ps) if (!q.dead && !q.down && Math.hypot(o.x - q.x, o.y - (q.y + 0.5)) < o.r + 0.32 && hurtFrom(o.src, 1, o.x, 0, true, q)) { o.dead = true; break; }
   }
   for (const f of g.fx) { f.life -= dt; if (f.life <= 0) f.dead = true; }
   ['shots', 'orbs', 'fx'].forEach(k => {
@@ -9722,7 +9734,7 @@ function plFan(e) {
     const a = base + (i - (n - 1) / 2) * 0.32, sp = 4.6 * eSpd();
     const m = add(scene, geo.sphere, M.orbB, 0.26, 0.26, 0.26, ox, oy, 0.3);
     add(m, geo.sphere, M.orbGlow, 1.7, 1.7, 1.7, 0, 0, 0);
-    g.orbs.push({ x: ox, y: oy, vx: Math.sin(a) * sp, vy: Math.cos(a) * sp, r: 0.26, life: 3.4, mesh: m, dead: false });
+    g.orbs.push({ x: ox, y: oy, vx: Math.sin(a) * sp, vy: Math.cos(a) * sp, r: 0.26, life: 3.4, mesh: m, dead: false, src: e });
   }
   sfx('spit');
 }
@@ -9808,9 +9820,9 @@ function plStart(i) {
 defArea({
   id: 'plunge', name: 'The Plunge', tag: 'Fall to the bottom, shooting down and stomping', color: 0x59c8ff,
   pal: [0x23314a, 0x283a55, 0x141c2c],
-  view: 'side', sideShaft: true,
+  view: 'side', sideShaft: true, diveDash: true, bumpCap: 2,
   rooms: [
-    { name: 'Root Shaft', sub: 'Fall to the bottom. In the air, ATTACK or SHOOT fires down and slows you. Landing reloads. Stomp soft foes', rule: 'Red foes cannot be stomped. Land a combo of 4 or more kills for a payout.' },
+    { name: 'Root Shaft', sub: 'Fall to the bottom. In the air, ATTACK or SHOOT fires down and slows you. Landing reloads. DASH in the air dives straight down. Stomp soft foes', rule: 'Red foes cannot be stomped. A foe only knocks you up on its first 2 hits. Land a combo of 4 or more kills for a payout.' },
     { name: 'Bone Shaft', sub: 'Red ledges fire if you stand on them. A skull you shoot turns red and chases, so stomp it', rule: 'Red ledges fire after a short fill. Shot skulls turn red and charge.' },
     { name: 'Hollow Shaft', sub: 'No safe ledges. Stomp the floating lamps to bounce and reload. Dark murks cannot be stomped', rule: 'Every ledge is red. Lamps are the only reload. Murks drift on set paths.' }
   ],
