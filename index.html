@@ -1973,7 +1973,7 @@ function newRun(level, practice) {
   g.insp = null; g.insps = []; g.fams = []; g.mast = null; g.masts = []; g.soak = 0; g.soakT = 0; g.adren = 0; g.overheal = 0; g.lastBreath = -99;
   g.clean = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.sparkN = 0; g.piggyN = 0; g.goldLog = []; g.rushT = 0;
   g.countT = 0; g.shopHealed = false; g.extraShots = 0;
-  g.twist = null; g.eliteDone = false; g.areaStep = 0; g.areaLen = 3; g.areaPlan = [0, 1, 2]; g.rvar = 0; g.crawlLen = 4;
+  g.twist = null; g.eliteDone = false; g.areaStep = 0; g.areaLen = 3; g.areaPlan = [0, 1, 2]; g.rvar = 0; g.crawlLen = 4; g.mini = false; g.miniDone = false;
   applyMeta();
   syncMag(true);
   if (typeof netStartRun === 'function') netStartRun();
@@ -1981,7 +1981,7 @@ function newRun(level, practice) {
   if (practice) {
     starterBuild();
     if (AREAS[practice.area]) { g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.areaStep = practice.room; enterArea(practice.area, practice.room); }
-    else { const k = ['brawl', 'hold', 'storm', 'boss'][practice.room]; if (k === 'boss') enterBoss(); else enterRoom({ kind: k, reward: null }); }
+    else { const k = ['brawl', 'hold', 'storm', 'boss', 'mini'][practice.room]; if (k === 'boss') enterBoss(); else enterRoom({ kind: k, reward: null }); }
     return;
   }
   g.stage = 'cross';
@@ -2012,28 +2012,57 @@ function makeDoors() {
   if (g.step >= 2 && g.step % 2 === 0 && g.masts.length < MASTERIES.length) rw[Math.floor(R() * 3)] = 'mastery';
   return kinds.map((k, i) => ({ x: GATE_X[i], kind: k, reward: rw[i] }));
 }
+/* the Crawl's mini boss: the door half way through the rooms leads to it (one door, its own room; it doesn't use up a room) */
+function crawlMiniDue() { return g.stage !== 'cross' && !g.miniDone && !g.practice && g.step < g.crawlLen && g.step === Math.ceil(g.crawlLen / 2); }
+const CRAWL_MINI = {
+  name: 'The Bruiser', sub: 'A huge charger with a slam. Dodge the rush and the red circles, then punish it.',
+  spawn() {
+    const e = spawnEnemy('charger', 0, -2.6, 1.0);
+    e.hp = e.maxHp = TUNE.bossHp[g.L] * 0.4 * (g.practice ? 1 : runHpMul());
+    miniMark(e, 1.75);
+    return e;
+  },
+  add() { const s = [[-W + 1.2, -D + 1.6], [W - 1.2, -D + 1.6]][Math.floor(R() * 2)]; spawnEnemy(R() < 0.5 ? 'grub' : 'spitter', s[0], s[1], 0.8); }
+};
+function enterCrawlMini() {
+  clearWorld();
+  g.scene = 'room'; g.kind = 'brawl'; g.mini = true; g.miniDone = true; g.reward = 'gift'; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
+  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0; sfx('beat');
+  g.ad = {}; g.twist = null; g.eliteDone = false; g.waves = []; g.waveIdx = 0; g.waveT = 99;
+  hubG.visible = false; clearSigns();
+  gates.forEach((G, i) => setGate(i, false));
+  g.stars = 4;
+  setView('top'); arena(ROOM_W, ROOM_D); setPalette('brawl'); placeTopAll();
+  coverLayout(4);
+  CRAWL_MINI.spawn();
+  banner('MINI BOSS · ' + CRAWL_MINI.name.toUpperCase(), CRAWL_MINI.sub, 4, 3);
+  hint('');
+  sfx('roar');
+}
 function enterHub(first) {
   clearWorld();
-  g.scene = 'hub'; g.kind = null; g.roomDone = false; g.exitOpen = false;
+  g.scene = 'hub'; g.kind = null; g.roomDone = false; g.exitOpen = false; g.mini = false;
   setView('top'); if (Math.abs(W - HUB_W) > 1e-3 || Math.abs(D - HUB_D) > 1e-3) buildFloor(HUB_W, HUB_D);
   setPalette('hub'); hubG.visible = true;
   placeTopAll();
-  g.doors = g.stage === 'cross' ? crossDoors() : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
+  g.doors = g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
   gates.forEach((G, i) => setGate(i, false));
-  g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); setGate(i, true, d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' ? 0xffd166 : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
+  g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); setGate(i, true, d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
   restock();
   g.onMat = false; g.shopHealed = false;
   buildSigns();
   if (g.stage === 'cross' && !g.areasDone.length) banner('FIRST AREA', (g.doors.length > 1 ? 'Pick where this run starts.' : 'Your run starts here.') + ' Shop on the right.', 0, 3.2);
   else if (g.stage === 'cross') banner('CROSSROADS', 'Pick your next area. ' + g.areasDone.length + ' of ' + runLen() + ' done. Shop on the right.', 0, 3);
+  else if (crawlMiniDue()) banner('MINI BOSS', CRAWL_MINI.name + ' blocks the way. Shop first, then take the red door.', g.stars, 2.8);
   else if (first) banner('THE CRAWL', g.crawlLen + ' rooms, then the Keeper. Pick a door; each shows its rule and reward. Shop on the right.', 0, 3.2);
   else if (g.step < g.crawlLen) banner('ROOM ' + (g.step + 1) + ' OF ' + g.crawlLen, 'Pick your next door. Spend gold at the stall.', g.stars, 2.4);
   else banner('THE KEEPER WAITS', 'Gear up at the stall, then take the gold door.', g.stars, 2.8);
   hint('');
 }
 function enterRoom(door) {
+  if (door.kind === 'mini') { enterCrawlMini(); return; }
   clearWorld();
-  const kind = door.kind;
+  const kind = door.kind; g.mini = false;
   g.scene = 'room'; g.kind = kind; g.reward = door.reward; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
   g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0; sfx('beat');
   hubG.visible = false; clearSigns();
@@ -2050,7 +2079,7 @@ function enterRoom(door) {
 }
 function enterBoss() {
   clearWorld();
-  g.scene = 'boss'; g.kind = 'brawl'; g.roomT = 0; g.roomDone = false; g.exitOpen = false; g.twist = null;
+  g.scene = 'boss'; g.kind = 'brawl'; g.roomT = 0; g.roomDone = false; g.exitOpen = false; g.twist = null; g.mini = false;
   g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
@@ -2091,10 +2120,11 @@ function roomEnd(won, why) {
   clearList(g.bullets); clearList(g.hazards); clearList(g.rings); clearList(g.orbs);
   if (won) {
     g.roomsWon++; g.stars = Math.min(3, g.stars + 1);
-    const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = 3 + interest + (g.twist === 'rich' ? 3 : 0) + cloverGold(); g.gold += bonus;
+    const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = (g.mini ? Math.round(BOSS_GOLD / 2) : 3) + interest + (g.twist === 'rich' ? 3 : 0) + cloverGold(); g.gold += bonus;
     if (g.roomHits === 0) g.clean++;
-    g.score += 500 + Math.max(0, Math.round(600 - 12 * g.roomT));
-    banner('ROOM CLEAR', '+' + (bonus - interest) + ' gold' + (interest ? ', +' + interest + ' interest' : '') + '. Pick a power-up.', g.stars, 1.8);
+    g.score += (g.mini ? 1200 : 500) + Math.max(0, Math.round(600 - 12 * g.roomT));
+    if (g.mini) { gainShards(4); banner(CRAWL_MINI.name.toUpperCase() + ' DOWN', '+' + bonus + ' gold, +4 shards. A power-up and a mastery or inspiration.', g.stars, 2.2); }
+    else banner('ROOM CLEAR', '+' + (bonus - interest) + ' gold' + (interest ? ', +' + interest + ' interest' : '') + '. Pick a power-up.', g.stars, 1.8);
     sfx('clear');
     g.queue = ['bless'];
     if (g.reward) g.queue.push(g.reward);
@@ -3407,7 +3437,7 @@ function genRows() {
   while (g.rowY > g.camY - 16) { const y = g.rowY; rowSeeded(y, () => makeRow(y)); g.rowY -= gap; }
   for (const L of g.ledges) if (!L.dead && L.y > g.camY + 14) { L.dead = true; rm(L.mesh); }
   g.ledges = g.ledges.filter(L => !L.dead);
-  for (const e of g.enemies) if (!e.dead && e.type !== 'keeper' && e.y > g.camY + 14) kill(e, 'silent');
+  for (const e of g.enemies) if (!e.dead && e.type !== 'keeper' && !e.mini && e.y > g.camY + 14) kill(e, 'silent');
 }
 function setupBossDrop() {
   const old = boss();
@@ -3586,6 +3616,7 @@ function sideContact(e) {
       /* this area: landing on a foe you can't stomp just bounces you, no damage */
       p.vy = TUNE.bounce * 0.8; p.grounded = false; p.ledge = null; p.y = Math.max(p.y, top + 0.02);
       p.iframe = Math.max(p.iframe, 0.3);
+      if (e.mini && p.ammo < p.ammoMax) p.ammo = p.ammoMax;   /* a mini that can't be stomped gives your shots back, so it can always be shot */
       pop('BONK', e.x, top + 0.6, 0.5, 'word'); sfx('stomp');
       return;
     }
@@ -3710,6 +3741,17 @@ function sideCinder(e, dt, spd) {
   e.bob += dt * 3;
   const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
   if (!e.awake && d < 8) { e.awake = true; e.ang = Math.atan2(-dy, -dx); e.aT = 0; }
+  if (e.mini) {
+    /* the mini wisp leads your fall: it weaves side to side a few steps below you, so your shots can always reach it */
+    e.awake = true; e.aT += dt;
+    const gx = clamp(tx + Math.sin(e.aT * 0.9) * 2.2, -SW + e.r, SW - e.r), gy = p.y - 3.0 + Math.sin(e.aT * 1.7) * 0.7;
+    e.vx += ((gx - e.x) * 2.2 - e.vx) * Math.min(1, dt * 4); e.vy += ((gy - e.y) * 3 - e.vy) * Math.min(1, dt * 4);
+    e.x = clamp(e.x + e.vx * dt, -SW + e.r, SW - e.r); e.y += e.vy * dt;
+    const fx = tx - e.x, fy = ty - e.y, fd = Math.hypot(fx, fy); if (fd > 7) { e.x += fx * (1 - 7 / fd); e.y += fy * (1 - 7 / fd); }
+    const kx = e.x - p.x, ky = e.y - (p.y + 0.5), kd = Math.hypot(kx, ky) || 1, keep = e.r + 1.2;
+    if (kd < keep && !(ky < 0 && Math.abs(kx) < e.r && p.vy < 0)) { e.x = clamp(p.x + kx / kd * keep, -SW + e.r, SW - e.r); e.y = p.y + 0.5 + ky / kd * keep; }   // it backs off rather than ramming you; landing on it from above still bounces
+    return;
+  }
   if (e.awake) {
     e.aT += dt; e.ang += dt * 1.9 * e.dir;
     const R = 1.3 + 1.0 * Math.cos(e.aT * 1.1);
@@ -5102,6 +5144,8 @@ defArea({
     { name: 'Overload Core', sub: 'Shoot the core while its shell is open and firing. Closed, it bounces shots off.', rule: 'Overload the core' },
     { name: 'Last Breath Hall', sub: 'Every foe bursts into a ring of shots when it falls. Beat them all in 45s.', rule: 'Beat them all' }
   ],
+  mini: { name: 'The Fan Captain', sub: 'A giant spreader. Roll through its fans; its gunners keep coming.',
+    add() { bh_spawn(rr() < 0.5 ? 'bh_grunt' : 'bh_bat', { minP: 4.5 }).bhAdd = true; } },
   boss: { name: 'The Volley Warden', sub: 'Three phases of patterns. Leave the landing mark, block the sweep with cover.' },
   enter(i) {
     const ad = g.ad;
@@ -5130,6 +5174,10 @@ defArea({
       /* always one Wheel (its death ring is the biggest), the rest bought */
       bh_wave(bh_mix(bh_pts(9, 8), ['ringer'], ['cover', 'grunt', 'burst', 'spread', 'two', 'spread', 'sniper', 'bat', 'ringer'], bh_cap(5)));
       ad.hints = [['Step away from a falling foe: its red ring bursts into shots.', 5]];
+    } else if (g.mini) {
+      ad.limit = MINI_LIM;
+      ad.boss = miniMark(bh_spawn('bh_spread', { at: [0, -4.2], delay: 1.0, hp: foeHp(320) }), 1.8);
+      ad.hints = [['Its fans fire wide: roll through them, safe while you glow white.', 5]];
     } else {
       ad.boss = bh_spawn('bh_warden', { at: [0, -4.2], delay: 1.0, hp: foeHp(700) });
       ad.hints = [['Blanks left carry over. DASH + ATTACK together clears every shot.', 5]];
@@ -5283,7 +5331,7 @@ defArea({
     for (const k of ['eb', 'pb']) { for (const o of (g.ad[k] || [])) rm(o.mesh); g.ad[k] = []; }
     g.ad.em = [];
     for (const p of g.ps) if (p.bh && p.bh.slide) { p.bh.slide.walk = false; p.bh.slide = null; }
-    if (won && g.areaRoom === 3 && g.roomHits === 0) {
+    if (won && g.areaRoom === 3 && !g.mini && g.roomHits === 0) {
       /* a clean fight against the warden grows max HP */
       for (const p of g.ps) if (!p.dead) { p.maxHp += 10; p.hp += 10; pop('FLAWLESS +10 MAX HP', p.x, 2.2, p.z, 'heal'); }
       sfx('heal');
@@ -7100,6 +7148,12 @@ function bh_nextHint(ad) {
     g.ad.rail = rail(ring.map(([x, z]) => gi(x, z)), 7, 5, 26);
     g.ad.regrow = true; g.ad.esc = 90; g.ad.addT = 8;
     if (rr() < 0.5) mirrorRoom();   // the boss spawns on the middle line, after the mirror
+    if (g.mini) {
+      const m = miniMark(spawnFoe('cr_ram', 0, -3.5, { delay: 1.0, hp: foeHp(360) }), 1.8);
+      g.ad.boss = m;
+      hint('Its charge stops dead at pits and cover. Shove its helpers into fire and pits.');
+      return;
+    }
     const e = spawnFoe('cr_smelter', 0, -3.5, { delay: 1.0, hp: foeHp(800) });
     e.boss = true;
     g.ad.boss = e;
@@ -7369,6 +7423,7 @@ function bh_nextHint(ad) {
       { name: 'Sluice Pits', sub: 'TRAP 6! Kill 6 foes with the room: pits, live water, fire, bumps, their own strikes.', rule: 'TRAP 6!' },
       { name: 'Powder Store', sub: 'BREAK OUT! The wall takes 3 blasts. Roll barrels into it.', rule: 'BREAK OUT!' }
     ],
+    mini: { name: 'The Ram Foreman', sub: 'A giant ram. Its charge stops dead at pits and cover; its crew keeps coming.' },
     boss: { name: 'The Smelter', sub: 'Make it leak oil, then burn it. Wet it, then shock it. Lure its charge into pits and cover.', size: [6.5, 7.5] },
     enter(i) {
       CR.on = true;
@@ -8849,6 +8904,14 @@ function dr_room3() {
   dr_opt(P, 0.75, [dr_q('crate', -6, -6), dr_q('crate', 6, -6), dr_q('crate', -6, 6), dr_q('crate', 6, 6)]);
   P.push(dr_q('barrel', rpick([0, -3, 3]), -7));
   dr_props(P);
+  if (g.mini) {
+    const m = dr_spawn('dr_brute', 0, -3, { hp: foeHp(280), delay: 0.3 });
+    m.shield = true; m.heavy = true; miniMark(m, 1.4);
+    g.ad.warden = m;
+    sfx('roar');
+    hint('Armored except for 3 beats after its slam. Hit it then.');
+    return;
+  }
   const e = dr_spawn('dr_warden', 0, -3, { hp: foeHp(600), delay: 0.3 });
   e.boss = true; e.big = true; e.heavy = true; e.phase = 1; e.drFront = true; e.shield = true; e.face = 0; e.bk = 0; e.bar = 0; e.call = 0; e.lockFace = true;
   g.ad.warden = e;
@@ -8935,6 +8998,8 @@ defArea({
     { name: 'The Rest Beat', sub: 'Every 8th beat is silent: do nothing on it. Break the drum lines.', rule: 'Break the drum lines', size: [6, 10] },
     { name: 'The Hush', sub: 'The music drops out. Keep stepping on the beat.', rule: 'Survive or clear', size: [7, 9] }
   ],
+  mini: { name: 'The Bass Brute', sub: 'A giant brute on the beat. Armored except right after its slam; its band keeps coming.', noSlam: true,
+    add() { dr_put(rr() < 0.5 ? 'dr_tapper' : 'dr_stepper', 4, 0.7); } },
   boss: { name: 'The Drum Warden', sub: 'Hit it from the side or back. When it calls, hit it fast.', size: [7, 8.5] },
   enter(i) {
     const bump = Math.min(12, 4 * Math.max(0, (g.areaN || 0) - 1));
@@ -8968,7 +9033,7 @@ defArea({
       if (g.roomT > DR_LIM[2] || (ad.wave >= 3 && alive() === 0)) areaRoomEnd(true);
     } else {
       if (ad.warden && ad.warden.dead) areaRoomEnd(true);
-      else if (g.roomT > DR_LIM[3]) areaRoomEnd(false, 'TIME UP');
+      else if (g.roomT > (g.mini ? MINI_LIM : DR_LIM[3])) areaRoomEnd(false, 'TIME UP');
     }
   },
   player(pl, dt, c) { dr_player(pl, dt, c); },
@@ -10253,11 +10318,17 @@ function plMawAi(e, dt) {
   }
 }
 function plStart(i) {
-  shaftG.visible = true; crusher.visible = i === 3;
+  shaftG.visible = true; crusher.visible = i === 3 && !g.mini;
   g.biome = i < 3 ? i : 0;
   buildShaft(i === 3);
   g.ad.i = i;
-  if (i === 3) {
+  if (i === 3 && g.mini) {
+    const e = spawnSide('cinder', 0, g.p.y - 4.5, null);
+    e.hp = e.maxHp = foeHp(300); e.noShove = true;
+    miniMark(e, 1.7);
+    g.ad.boss = e;
+    sfx('roar');
+  } else if (i === 3) {
     const e = spawnSide('pl_maw', 0, g.p.y - 7.5, null);
     e.hp = e.maxHp = foeHp(360);
     e.boss = true; e.heavy = true; e.noStomp = true; e.noShove = true;
@@ -10277,12 +10348,14 @@ defArea({
     { name: 'Bone Shaft', sub: 'Red ledges fire if you stand on them. A skull you shoot turns red and chases, so stomp it', rule: 'Red ledges fire after a short fill. Shot skulls turn red and charge.' },
     { name: 'Hollow Shaft', sub: 'No safe ledges. Stomp the floating lamps to bounce and reload. Dark murks cannot be stomped', rule: 'Every ledge is red. Lamps are the only reload. Murks drift on set paths.' }
   ],
+  mini: { name: 'The Ember Wisp', sub: 'A giant wisp that falls just below you. It cannot be stomped: shoot it. Stomp the lamps it calls to reload.',
+    add() { const s = rr() < 0.5 ? -1 : 1; spawnSide('floater', s * rnd(1, SW - 1), g.p.y - 6, null); } },
   boss: { name: 'Deep Maw', sub: 'Shoot its eye while it is open. The ceiling closes in. When it sinks, dive after it' },
   enter(i) { plStart(i); },
   idle(dt) { tickLamps(); updateSideWorld(dt); },
   update(dt) {
     if (g.ad.i === 3) {
-      updateCrusher(dt);
+      if (!g.mini) updateCrusher(dt);
       const b = g.ad.boss;
       if (b && b.dead) { areaRoomEnd(true); return; }
     } else {
@@ -11106,6 +11179,8 @@ defArea({
     { name: 'The Hoarder', sub: 'Kill the hoarder before it burrows away. Its chest levels up your powers.', rule: 'Catch the hoarder' }
   ],
   boss: { name: 'The Broodmother', sub: 'She calls lanes, spores and a thorn ring. Bring her down.', size: [7, 9] },
+  mini: { name: 'The Thornback', sub: 'A giant brute. Dodge its red circles; its swarm keeps coming.',
+    add() { const s = swSpot(4.5); swSpawnAt(rr() < 0.5 ? 'mite' : 'crawler', s[0], s[1], 0.8); } },
   enter(i) {
     swState(i);
     const A = g.ad, V = swRoll(i);
@@ -11117,7 +11192,12 @@ defArea({
     SW_LAYS[V.lay](i);
     swDecor(i === 3 ? 10 : 16);
     for (let k = 0; k < (i === 3 ? 1 : 2); k++) { const s = swSpot(3.5); swLantern(s[0], s[1]); }
-    if (i === 3) {
+    if (i === 3 && g.mini) {
+      const e = miniMark(swSpawnAt('brute', 0, -D + 2.6, 1.0, foeHp(320)), 1.8);
+      e.swSwarm = false; A.boss = e;
+      for (let k = 0; k < 3; k++) { const s = swSpot(5); swSpawnAt('mite', s[0], s[1], 1.0 + k * 0.1); }
+      sfx('roar');
+    } else if (i === 3) {
       const e = swSpawnAt('mother', 0, -D + 2.6, 1.0, foeHp(700));
       e.boss = true; e.cd = 3; A.boss = e;
       for (let k = 0; k < 4; k++) { const s = swSpot(5); swSpawnAt('mite', s[0], s[1], 1.0 + k * 0.1); }
@@ -11929,6 +12009,16 @@ function trBossEnter() {
   ad.hpMax = trWardens().reduce((s, e) => s + e.maxHp, 0);
   trHint("Break a warden's yellow armor to stun it and cut its beams.", 6);
 }
+/* the mini boss: one giant armored brute (the shared mini code adds its slam, help and enrage) */
+function trMiniEnter() {
+  const ad = g.ad; ad.q = [];
+  const e = trSpawn('tr_brute', 0, -2.8, { delay: 1.0, hp: foeHp(300) });
+  e.elite = true; e.armored = true; e.guard = e.guardMax = 10 + g.L;
+  miniMark(e, 1.7); e.boss = false;
+  trBars(e, 3.1);
+  ad.boss = e;
+  trHint('Break its yellow armor to stun it, then hit hard.', 6);
+}
 function trWardens() { return g.enemies.filter(e => !e.dead && e.type === 'tr_warden'); }
 /* a ring of straight strikes out of a warden; gapN spokes are left out, starting at spoke gapAt */
 function trBurst(e, n, gapN, gapAt, off) {
@@ -12051,6 +12141,8 @@ defArea({
     { name: 'Spotless Trial', sub: 'Take no hits and the prize doubles. Every attack is marked first.', rule: 'No hits: double prize', size: [6.5, 9] },
     { name: 'Pact Altar', sub: 'Take a pact: a cost now, a stronger prize after the fight. Or walk on by.', rule: 'Pay a cost, win more', size: [6.5, 9] }
   ],
+  mini: { name: 'The Bulwark', sub: 'A giant armored brute. Break its armor to stun it; its squad keeps coming.',
+    add() { const s = trSpot(3.6); trSpawn(rr() < 0.5 ? 'tr_lancer' : 'tr_shade', s[0], s[1], { delay: 0.9 }); } },
   boss: { name: 'The Linked Three', sub: 'Three armored wardens joined by beams. Break armor to cut their links.', size: [7, 9.5] },
   enter(i) {
     TRS.bars.length = 0; trClearTags(); TRS.hintT = 0;
@@ -12061,6 +12153,7 @@ defArea({
     if (i === 0) trTroveEnter(L);
     else if (i === 1) trTrialEnter(L);
     else if (i === 2) trPactEnter(L);
+    else if (g.mini) trMiniEnter();
     else trBossEnter();
     trSyncHp();
   },
@@ -12072,7 +12165,7 @@ defArea({
     if (i === 0) trTroveUpdate(dt);
     else if (i === 1) trTrialUpdate(dt);
     else if (i === 2) trPactUpdate(dt);
-    else trBossUpdate(dt);
+    else if (!g.mini) trBossUpdate(dt);
   },
   netWalk: true,   // plain walking, so a friend's phone may walk its own hero
   player(pl, dt, c) {
@@ -13495,6 +13588,8 @@ defArea({
     { name: 'Slide Gallery', sub: 'Slide blocks rush at you along their lines. The floor sinks once the relic moves', rule: 'Push blocks into dart lines. A slide block crushes you against the next wall.' },
     { name: 'Skull Shaft', sub: 'Lifting the relic wakes the wraith at once. Every trap re-arms', rule: 'Darts reload, rocks hang again and the spears stab faster.' }
   ],
+  mini: { name: 'The Vault Brute', sub: 'A giant brute that cannot be stomped. Dodge its rush; the vault keeps sending help.',
+    add() { const S = g.ad.mbSpots; if (!S) return; const p = nearestP(S[0][0], S[0][1]), k = Math.abs(p.x - S[0][0]) > Math.abs(p.x - S[1][0]) ? 0 : 1; tvFoe(rr() < 0.5 ? 'tv_snake' : 'tv_bat', S[k][0], S[k][1], { delay: 0.7 }); } },
   boss: { name: 'Slab Warden', sub: 'Stand on its floor so it rises over you, dodge the pound, then hit it. Low enough, it smashes down a floor' },
   enter(i) {
     /* rooms 0-2 come from the generator; the boss well is symmetric, so it only flips sides at random */
@@ -13518,7 +13613,12 @@ defArea({
       tvGhostInit(i);
     }
     if (i < 3) tvFoesSpawn(lev, gen);
-    if (i === 3) {
+    if (i === 3 && g.mini) {
+      const W = lev.marks.W[0], P = lev.marks.P[0];
+      const b = tvFoe('tv_brute', W.x, W.y, { hp: foeHp(300), delay: 0.6 });
+      b.noStomp = true; miniMark(b, 1.6); b.bw *= 1.6; b.bh *= 1.6;
+      g.ad.boss = b; g.ad.aims = [b]; g.ad.mbSpots = [[P.x, P.y], [W.x, W.y]];
+    } else if (i === 3) {
       const W = lev.marks.W[0];
       const hp0 = foeHp(520), buf = hp0 * 2;
       const b = tvFoe('tv_slab', W.x, W.y, { hp: hp0 + buf, delay: 0.6 });
@@ -13532,6 +13632,7 @@ defArea({
     hint(i === 0 ? jw + ' jumps on the ground (hold for height) and dashes in the air. Up and down climb ladders. You catch ledges by jumping at them.'
       : i === 1 ? 'Walk into a push block to slide it. Slide blocks wait, then rush along the red lane.'
       : i === 2 ? 'The moment you lift the relic, the wraith comes. Darts and rocks re-arm.'
+      : g.mini ? 'It cannot be stomped. Dodge its rush and the red circles, then hit it.'
       : 'Stand on its floor to lure the pound. A floor only breaks once its HP is low enough.');
   },
   update(dt) {
@@ -13628,7 +13729,7 @@ function placeTopAll(x, z) {
 }
 /* co-op: the run facts every phone needs to build the same room (not anyone's own build, gold or screens) */
 const FLOW = ['level', 'L', 'step', 'stars', 'stage', 'area', 'areaRoom', 'areaN', 'areasDone', 'practice', 'crawlLen', 'areaStep', 'areaLen', 'areaPlan',
-  'rvar', 'twist', 'eliteDone', 'roomsWon', 'roomsLost', 'biome', 'afterBoss', 'doors', 'reward', 'kind', 'scene', 'shaftBoss'];
+  'rvar', 'twist', 'eliteDone', 'roomsWon', 'roomsLost', 'biome', 'afterBoss', 'doors', 'reward', 'kind', 'scene', 'shaftBoss', 'mini', 'miniDone'];
 function flowSnap() { const o = {}; for (const k of FLOW) { const v = g[k]; o[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; } return o; }
 function flowLoad(o) { if (!o) return; for (const k of FLOW) if (k in o) g[k] = o[k] && typeof o[k] === 'object' ? JSON.parse(JSON.stringify(o[k])) : o[k]; }
 /* co-op: start a room build from a seed. The old area closes first, so its clean-up never eats the new room's numbers */
@@ -13638,9 +13739,52 @@ function seedEnter(fn, args, seed) {
   if (fn !== 'enterArea') g.ad = {};
   g.rsOn = true; g.rs = seed >>> 0; g.rf = 0; g.eidS = -1; g.eidK = 0; reseed(g.rs);
 }
-function areaShards(won) { return won ? (g.areaRoom === 3 ? 6 : 2) : 0; }
+function areaShards(won) { return won ? (g.areaRoom === 3 ? (g.mini ? 4 : 6) : 2) : 0; }
+/* ----- mini bosses: one per zone, half way through its rooms (plan value 4). The room uses the boss arena;
+   the zone spawns its mini (A.mini.spawn) in place of its boss, and miniTick below adds the shared slam, help and enrage ----- */
+const MINI_LIM = 150;
+function miniMark(e, msc) {
+  e.mini = true; e.heavy = true; e.msc = msc || 1.6; e.r *= e.msc; e.boss = false;
+  if (e.hb) e.hb.scale.set(e.r, 1, e.r);
+  if (e.shadow) e.shadow.scale.set(e.r * 1.15, 1, e.r * 1.15);
+  g.ad.mb = e;
+  return e;
+}
+function miniName() { const A = curArea(); return g.scene === 'area' ? (A && A.mini ? A.mini.name : 'Mini boss') : CRAWL_MINI.name; }
+function miniTick(dt) {
+  const e = g.ad.mb; if (!e || g.roomDone) return;
+  if (e.dead) { burst(e.x, 1, g.view === 'side' ? 0.4 : e.z, 30, 0xffd166, 7, 0.18); shake(0.5); if (g.scene === 'area') areaRoomEnd(true); else roomEnd(true); return; }
+  const M = g.scene === 'area' ? curArea().mini : CRAWL_MINI, f = e.hp / Math.max(1, e.maxHp);
+  if (!g.ad.mbRage && f <= 0.5) {
+    g.ad.mbRage = true;
+    banner(M.name.toUpperCase() + ' · ENRAGED', 'More help, faster slams.', 4, 1.6); sfx('roar'); shake(0.35);
+  }
+  if (g.ad.mbAdd === undefined) { g.ad.mbAdd = 5; g.ad.mbSlam = 3.5; }
+  if (e.spawnT > 0 || e.st === 'stun') return;
+  if (M.add) g.ad.mbAdd -= dt;
+  if (M.add && g.ad.mbAdd <= 0) {
+    g.ad.mbAdd = g.ad.mbRage ? 6 : 9;
+    if (alive() < 5) M.add(e);
+  }
+  if (!M.noSlam) g.ad.mbSlam -= dt;
+  if (!M.noSlam && g.ad.mbSlam <= 0) {
+    g.ad.mbSlam = g.ad.mbRage ? 4.5 : 6.5;
+    const p = nearestP(e.x, g.view === 'side' ? e.y : e.z);
+    if (p && !p.dead) {
+      if (g.view === 'side') tele({ side: true, shape: 'circle', x: p.x, y: p.y + 0.6, r: 1.3, time: wu(1.0), dmg: 1, owner: e, fx: () => { shake(0.25); sfx('boom'); } });
+      else tele({ shape: 'circle', x: p.x, z: p.z, r: 1.4, time: wu(1.0), dmg: 1, owner: e, fx: t => { shake(0.25); sfx('boom'); burst(t.x, 0.3, t.z, 10, 0xffd166, 4, 0.12); } });
+    }
+  }
+  if (g.roomT >= MINI_LIM) { if (g.scene === 'area') areaRoomEnd(false, 'TIME UP'); else roomEnd(false, 'TIME UP'); }
+}
+function miniGoal() {
+  const e = g.ad && g.ad.mb, t = Math.max(0, Math.ceil(MINI_LIM - g.roomT));
+  return { lbl: 'MINI BOSS · ' + miniName().toUpperCase() + (g.ad && g.ad.mbRage ? ' · ENRAGED' : '') + ' · ' + t + 's', f: e ? Math.max(0, e.hp / Math.max(1, e.maxHp)) : 0, boss: true };
+}
 function enterArea(id, i) {
   const A = AREAS[id];
+  const mini = i === 4; if (mini) i = 3;
+  g.mini = mini;
   if (g.area && g.area !== id && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
   clearWorld(); clearSigns();
   g.area = id; g.areaRoom = i;
@@ -13649,7 +13793,7 @@ function enterArea(id, i) {
   g.areaGoal = null; g.ad = {};
   hubG.visible = false;
   gates.forEach((G, k) => setGate(k, false));
-  const R = i < 3 ? A.rooms[i] : A.boss;
+  const R = mini ? A.mini : i < 3 ? A.rooms[i] : A.boss;
   if (A.view === 'side') {
     setView('side'); shaftG.visible = false; crusher.visible = false;
   } else {
@@ -13660,9 +13804,9 @@ function enterArea(id, i) {
   }
   const plan = g.areaPlan || [0, 1, 2], step = g.areaStep || 0;
   g.rvar = i < 3 ? plan.slice(0, step).filter(d => d === i).length : 0;
-  g.stars = i < 3 ? 1 + Math.round(2 * stepFrac()) : 5;
+  g.stars = i < 3 ? 1 + Math.round(2 * stepFrac()) : mini ? 4 : 5;
   rollTwist(i < 3 ? step : 0, A.view === 'side');
-  banner((i < 3 ? 'ROOM ' + (step + 1) + ' OF ' + plan.length + ' · ' : '') + R.name.toUpperCase() + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), twistLine() + (R.sub || ''), 0, 3);
+  banner((i < 3 || (mini && !g.practice) ? 'ROOM ' + (step + 1) + ' OF ' + plan.length + ' · ' : '') + (mini ? 'MINI BOSS · ' : '') + R.name.toUpperCase() + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), twistLine() + (R.sub || ''), 0, 3);
   hint('');
   sfx('beat');
   syncMag(true);
@@ -13670,16 +13814,24 @@ function enterArea(id, i) {
 }
 function areaRoomEnd(won, why) {
   if (g.roomDone) return;
-  const A = curArea(), bossRoom = g.areaRoom === 3;
+  const A = curArea(), mini = !!g.mini, bossRoom = g.areaRoom === 3 && !mini;
   g.roomDone = true; g.roomWon = won;
   for (const e of g.enemies) if (!e.dead) kill(e, 'silent');
   clearList(g.bullets); clearList(g.hazards); clearList(g.rings); clearList(g.orbs); clearTeles();
   const sh = areaShards(won); if (sh) gainShards(sh);
   if (won) {
     g.roomsWon++;
-    const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = (bossRoom ? BOSS_GOLD : 3) + interest + (g.twist === 'rich' ? 3 : 0) + cloverGold(); g.gold += bonus;
+    const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = (bossRoom ? BOSS_GOLD : mini ? Math.round(BOSS_GOLD / 2) : 3) + interest + (g.twist === 'rich' ? 3 : 0) + cloverGold(); g.gold += bonus;
     if (g.roomHits === 0) g.clean++;
-    g.score += (bossRoom ? 2000 : 600) + Math.max(0, Math.round(600 - 10 * g.roomT));
+    g.score += (bossRoom ? 2000 : mini ? 1200 : 600) + Math.max(0, Math.round(600 - 10 * g.roomT));
+    if (mini) {
+      banner(A.mini.name.toUpperCase() + ' DOWN', '+' + bonus + ' gold' + (sh ? ', +' + sh + ' shards' : '') + '. A power-up and a mastery or inspiration.', g.stars, 2.2);
+      sfx('boom');
+      g.queue = ['bless', 'gift'];
+      g.outT = 1.2;
+      if (A.roomEnd) A.roomEnd(won);
+      return;
+    }
     banner(bossRoom ? A.boss.name.toUpperCase() + ' DOWN' : 'ROOM CLEAR', '+' + bonus + ' gold' + (bossRoom ? ', +' + Math.round(BOSS_HEAL * 100) + '% HP' : '') + (sh ? ', +' + sh + ' shards' : '') + (bossRoom ? '. Three upgrades and a prize.' : '. Pick a power-up.'), 0, 2);
     sfx(bossRoom ? 'boom' : 'clear');
     g.queue = ['bless'];
@@ -13699,7 +13851,9 @@ function areaRoomEnd(won, why) {
 function areaNext() {
   g.exitOpen = true;
   const A = curArea();
-  if (g.areaRoom < 3) {
+  if (g.mini && g.practice) { g.mini = false; if (A && A.leave) A.leave(); startTrans(() => endRun(true)); return; }
+  if (g.areaRoom < 3 || g.mini) {
+    g.mini = false;
     const plan = g.areaPlan || [0, 1, 2], s = (g.areaStep || 0) + 1;
     startTrans(() => { g.areaStep = s; enterArea(g.area, s < plan.length ? plan[s] : 3); });
     return;
@@ -13740,11 +13894,13 @@ function areaPlan(n) {
   }
   return n === 4 ? [0, 1, 0, 2] : [0, 1, 0, 1, 2];
 }
+/* the mini boss room goes half way through the plan, e.g. [0, 1, 2] -> [0, 1, 4, 2] */
+function withMini(plan) { const k = Math.ceil(plan.length / 2), out = plan.slice(); out.splice(k, 0, 4); return out; }
 function startArea(id, n) {
-  g.areaN = g.areasDone.length; g.areaPlan = areaPlan(n || rollLen()); g.areaLen = g.areaPlan.length; g.areaStep = 0;
+  g.areaN = g.areasDone.length; g.areaPlan = withMini(areaPlan(n || rollLen())); g.areaLen = g.areaPlan.length; g.areaStep = 0;
   enterArea(id, g.areaPlan[0]);
 }
-function startCrawl(n) { g.stage = 'floor'; g.step = 0; g.stars = 0; g.area = null; g.crawlLen = n || rollLen(); enterHub(true); }
+function startCrawl(n) { g.stage = 'floor'; g.step = 0; g.stars = 0; g.area = null; g.crawlLen = n || rollLen(); g.miniDone = false; g.mini = false; enterHub(true); }
 function crawlDone() {
   g.areasDone.push(CRAWL);
   if (g.areasDone.length >= runLen()) startTrans(() => { g.score += 3000; endRun(true); });
@@ -13843,6 +13999,7 @@ function updateAreaScene(dt, c) {
   }
   g.roomT += dt;
   if (!g.roomDone) A.update(dt);
+  if (g.mini && !g.roomDone) miniTick(dt);
   stepPlayers(dt, c);
   if (!A.sideShaft) updateEnemies(dt);
   if (g.view === 'top') { updateWorld(dt); updateProps(dt); updateCoins(dt); }
@@ -15341,6 +15498,7 @@ const NET = (function () {
       if (x === null) continue;
       const len = d[4] >= 3 && d[4] <= 5 ? Math.floor(d[4]) : 0;
       if (kind === 'boss') doors.push({ x, kind });
+      else if (kind === 'mini') doors.push({ x, kind, reward: 'gift' });
       else if (kind === 'crawl') doors.push({ x, kind, len });
       else if (kind === 'area' && hasOwn(AREAS, d[3])) doors.push({ x, kind, area: d[3], len });
       else if (hasOwn(KINDS, kind) && hasOwn(REWARDS, d[2])) doors.push({ x, kind, reward: d[2] });
@@ -18781,6 +18939,7 @@ function buildSigns() {
     const el = document.createElement('div');
     el.className = 'sign ' + d.kind;
     if (d.kind === 'boss') el.innerHTML = '<b>THE KEEPER</b>Guard, then light, then a storm';
+    else if (d.kind === 'mini') { el.style.borderColor = '#ff6b6b'; el.innerHTML = '<b style="color:#ff6b6b">MINI BOSS</b><span class="tg">' + CRAWL_MINI.name + ': beat it to go on</span><i class="r-charm">+ mastery or inspiration</i>'; }
     else if (d.kind === 'crawl') { el.style.borderColor = '#ffb84d'; el.innerHTML = '<b style="color:#ffb84d">THE CRAWL</b><span class="tg">Pick doors room by room, then beat the Keeper</span><i>' + (d.len || '3 to 5') + ' rooms + the Keeper</i>'; }
     else if (d.kind === 'area') { const A = AREAS[d.area]; el.style.borderColor = '#' + A.color.toString(16).padStart(6, '0'); el.innerHTML = '<b style="color:#' + A.color.toString(16).padStart(6, '0') + '">' + A.name.toUpperCase() + '</b><span class="tg">' + A.tag + '</span><i>' + (d.len || '3 to 5') + ' rooms + ' + A.boss.name + '</i>'; }
     else el.innerHTML = '<b>' + KINDS[d.kind].name + '</b><span class="tg">' + KINDS[d.kind].rule + '</span><i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>';
@@ -18858,7 +19017,8 @@ function update(dt) {
   else {
     stepPlayers(dt, c);
     if (g.scene === 'room' && !g.roomDone) {
-      if (g.kind === 'brawl') { g.waveT -= dt; updateBrawl(); }
+      if (g.mini) miniTick(dt);
+      else if (g.kind === 'brawl') { g.waveT -= dt; updateBrawl(); }
       else if (g.kind === 'hold') updateHoldRoom(dt);
       else if (g.kind === 'storm') { g.waveT -= dt; updateBrawl(); updateStorm(dt); }
     }
@@ -18871,7 +19031,7 @@ function update(dt) {
     if (g.outT > 0) g.outT -= dt;
     else if (!openNextPick()) openExit();
   }
-  if (g.scene === 'room' && g.exitOpen && g.view === 'top' && p.z < -D - 0.6) startTrans(() => { g.step++; enterHub(false); });
+  if (g.scene === 'room' && g.exitOpen && g.view === 'top' && p.z < -D - 0.6) startTrans(() => { if (!g.mini) g.step++; enterHub(false); });
 }
 
 /* ================= UI ================= */
@@ -18887,6 +19047,7 @@ const hudCache = {};
 function setHud(id, key, fn) { if (hudCache[id] !== key) { hudCache[id] = key; fn($(id)); } }
 function goalInfo() {
   const b = boss();
+  if (g.mini && (g.scene === 'area' || g.scene === 'room')) return miniGoal();
   if (g.scene === 'area') { const A = curArea(); const gi = A && A.goal ? A.goal() : null; return gi || { lbl: A ? A.name.toUpperCase() : '', f: 0, boss: g.areaRoom === 3 }; }
   if (g.scene === 'hub' && g.stage === 'cross') return { lbl: 'CROSSROADS · ' + g.areasDone.length + ' OF ' + runLen() + ' AREAS', f: g.areasDone.length / runLen(), boss: false };
   if (g.scene === 'hub') return { lbl: g.step < g.crawlLen ? 'THE CRAWL · ROOM ' + (g.step + 1) + ' OF ' + g.crawlLen : 'BOSS NEXT', f: g.step / g.crawlLen, boss: false };
@@ -19190,8 +19351,8 @@ $('leaveBtn').addEventListener('click', leaveShop);
 $('diceBtn').addEventListener('click', () => diceTap());
 function buildPractice() {
   const box = $('practiceList'); box.innerHTML = '';
-  const rows = [{ id: 'crawl', name: 'The Crawl', tag: 'Brawl, Hold, Storm and the Keeper', color: 0xb06bff, labels: ['Brawl', 'Hold', 'Storm', 'Keeper'] }]
-    .concat(AREA_LIST.map(id => { const A = AREAS[id]; return { id, name: A.name, tag: A.tag, color: A.color, labels: A.rooms.map((R, k) => R.name || 'Room ' + (k + 1)).concat([(A.boss && A.boss.name) || 'Boss']) }; }));
+  const rows = [{ id: 'crawl', name: 'The Crawl', tag: 'Brawl, Hold, Storm and the Keeper', color: 0xb06bff, labels: ['Brawl', 'Hold', 'Storm', 'Keeper', 'Mini: ' + CRAWL_MINI.name] }]
+    .concat(AREA_LIST.map(id => { const A = AREAS[id]; return { id, name: A.name, tag: A.tag, color: A.color, labels: A.rooms.map((R, k) => R.name || 'Room ' + (k + 1)).concat([(A.boss && A.boss.name) || 'Boss']).concat(A.mini ? ['Mini: ' + A.mini.name] : []) }; }));
   for (const r of rows) {
     const d = document.createElement('div'); d.className = 'prow';
     const hex = '#' + r.color.toString(16).padStart(6, '0');
@@ -19327,7 +19488,13 @@ function renderHero(p, now) {
     }
   } else hero.arc.visible = false;
 }
-function renderEnemy(e, now) { renderEnemyBase(e, now); const F = FOE[e.type]; if (F && F.render && !F.customDraw) F.render(e, now); }
+/* e.msc: a size multiplier (mini bosses). The scale it added last frame comes off first, so it works whether or not a look resets its own scale */
+function renderEnemy(e, now) {
+  const m = e.mesh;
+  if (m && m.userData.mscK) { m.scale.multiplyScalar(1 / m.userData.mscK); m.userData.mscK = 0; }
+  renderEnemyBase(e, now); const F = FOE[e.type]; if (F && F.render && !F.customDraw) F.render(e, now);
+  if (m && e.msc && !e.dead) { m.scale.multiplyScalar(e.msc); m.userData.mscK = e.msc; }
+}
 function renderEnemyBase(e, now) {
   const m = e.mesh; if (!m) return;
   const side = e.side;
