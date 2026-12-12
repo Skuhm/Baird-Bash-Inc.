@@ -549,7 +549,13 @@ const BOOSTS = [
   { id: 'medic', name: 'Field Medic', max: 2, cost: 5, lbl: 'Health drop chance', val: l => (4 + 4 * l) + '%', desc: 'Chance that a beaten foe drops a heart worth 10 HP.' },
   { id: 'long', name: 'Long Blade', max: 1, cost: 5, lbl: 'Sword reach', val: l => '+' + 25 * l + '%', desc: 'Your sword hits from farther away.' },
   { id: 'quick', name: 'Quick Hands', max: 2, cost: 5, lbl: 'Attack speed', val: l => '+' + 15 * l + '%', desc: 'You swing and shoot faster.' },
-  { id: 'pockets', name: 'Bigger Magazine', max: 3, cost: 4, lbl: 'Magazine', val: l => (8 + 4 * l) + ' shots', desc: 'One magazine for every shot you fire: falling, bolts and platform shots.' }
+  { id: 'pockets', name: 'Bigger Magazine', max: 3, cost: 4, lbl: 'Magazine', val: l => (8 + 4 * l) + ' shots', desc: 'One magazine for every shot you fire: falling, bolts and platform shots.' },
+  { id: 'armor', name: 'Plating', max: 3, cost: 6, lbl: 'Damage taken', val: l => '-' + 6 * l + '%', desc: 'Every hit you take hurts less.' },
+  { id: 'swift', name: 'Swift Boots', max: 2, cost: 5, lbl: 'Move speed', val: l => '+' + 8 * l + '%', desc: 'You run faster in every area.' },
+  { id: 'leech', name: 'Leech', max: 2, cost: 6, lbl: 'Heal per kill', val: l => l + ' HP', desc: 'Every foe you beat heals you a little.' },
+  { id: 'magnet', name: 'Coin Magnet', max: 2, cost: 4, lbl: 'Gold from foes', val: l => '+' + 50 * l + '%', desc: 'Foes drop more gold (rounded down, at least +1 at level 2).' },
+  { id: 'recover', name: 'Quick Recovery', max: 2, cost: 5, lbl: 'Dash cooldown', val: l => '-' + 15 * l + '%', desc: 'Your dash comes back faster.' },
+  { id: 'keen', name: 'Keen Edge', max: 3, cost: 6, lbl: 'Crit chance', val: l => '+' + 5 * l + '%', desc: 'Every hit is more likely to crit.' }
 ];
 const BO = {}; BOOSTS.forEach(b => { BO[b.id] = b; });
 
@@ -568,7 +574,17 @@ const CHARMS = [
   { id: 'eye',    name: 'Lucky Eye',  ab: 'EYE',   k: 'x', r: 'u', desc: 'Boosts your total damage by 50% on crits.', fn: x => { if (!x.crit) return false; x.mult *= 1.5; return true; } },
   { id: 'after',  name: 'Afterimage', ab: 'AFTER', k: 'x', r: 'u', desc: 'Boosts your total damage by 50% for 1s after you dash.', fn: x => { if (!x.afterDash) return false; x.mult *= 1.5; return true; } },
   { id: 'prism',  name: 'Prism',      ab: 'PRISM', k: 'x', r: 'r', desc: 'Boosts your total damage by 25% on every hit.', fn: x => { x.mult *= 1.25; return true; } },
-  { id: 'hour',   name: 'Hourglass',  ab: 'HOUR',  k: 'x', r: 'r', desc: 'Boosts your total damage by 10% for each room in a row you clear without getting hit. Getting hit resets it.', fn: x => { if (!x.clean) return false; x.mult *= 1 + 0.1 * x.clean; return true; } }
+  { id: 'hour',   name: 'Hourglass',  ab: 'HOUR',  k: 'x', r: 'r', desc: 'Boosts your total damage by 10% for each room in a row you clear without getting hit. Getting hit resets it.', fn: x => { if (!x.clean) return false; x.mult *= 1 + 0.1 * x.clean; return true; } },
+  { id: 'bully',  name: 'Bully',      ab: 'BULLY', k: 'm', r: 'c', desc: '+35% damage against foes under half HP.', fn: x => { if (!x.low) return false; x.mult += 0.35; return true; } },
+  { id: 'fresh',  name: 'Fresh Cut',  ab: 'FRESH', k: 'm', r: 'c', desc: '+45% damage against foes at full HP.', fn: x => { if (!x.full) return false; x.mult += 0.45; return true; } },
+  { id: 'thrift', name: 'Thrift',     ab: 'THRFT', k: 'm', r: 'c', desc: '+1% damage for every 2 gold you carry, up to +40%.', fn: x => { const n = Math.min(40, Math.floor((x.goldN || 0) / 2)); if (n <= 0) return false; x.mult += n / 100; return true; } },
+  { id: 'slip',   name: 'Slipstream', ab: 'SLIP',  k: 'm', r: 'c', desc: '+40% damage for 1s after you dash.', fn: x => { if (!x.afterDash) return false; x.mult += 0.4; return true; } },
+  { id: 'brawn',  name: 'Brawn',      ab: 'BRAWN', k: 'm', r: 'u', desc: '+15% damage, plus 10% for each empty charm slot.', fn: x => { x.mult += 0.15 + 0.1 * (x.empty || 0); return true; } },
+  { id: 'giant',  name: 'Giant Killer', ab: 'GIANT', k: 'x', r: 'u', desc: 'Boosts your total damage by 30% against bosses and mini bosses.', fn: x => { if (!x.boss) return false; x.mult *= 1.3; return true; } },
+  { id: 'blaze',  name: 'Blaze Heart', ab: 'BLAZE', k: 'x', r: 'u', desc: 'Boosts your total damage by 30% against burning foes.', fn: x => { if (!x.burn) return false; x.mult *= 1.3; return true; } },
+  { id: 'hunt',   name: 'Hunter\'s Mark', ab: 'HUNT', k: 'x', r: 'u', desc: 'Boosts your total damage by 35% against marked foes.', fn: x => { if (!x.marked) return false; x.mult *= 1.35; return true; } },
+  { id: 'clover', name: 'Clover',     ab: 'CLOVR', k: 'g', r: 'u', desc: '+3 gold for every room you clear. Doesn\'t change damage.', fn: () => false },
+  { id: 'apex',   name: 'Apex',       ab: 'APEX',  k: 'x', r: 'r', desc: 'Boosts your total damage by 40% while you are at full HP.', fn: x => { if (!x.fullHp) return false; x.mult *= 1.4; return true; } }
 ];
 CHARMS.forEach(c => { c.cost = RAR[c.r].cost; });
 const CH = {}; CHARMS.forEach(c => { CH[c.id] = c; });
@@ -1873,6 +1889,18 @@ function freeSlot() { for (let i = 0; i < SLOTS; i++) if (!g.charms[i]) return i
 /* charm slots have no cap: a new slot opens whenever every slot is filled */
 function placeCharm(id) { const s = freeSlot(); if (s >= SLOTS) SLOTS = s + 1; g.charms[s] = id; return s; }
 function hasMast(id) { return !!(g.masts && g.masts.indexOf(id) >= 0); }
+/* you can hold more than one inspiration: the first from the run's start, more from boss gifts */
+function hasInsp(id) { return g.insp === id || !!(g.insps && g.insps.indexOf(id) >= 0); }
+function inspFams() { const o = []; for (const id of [g.insp].concat(g.insps || [])) { const I = id && INSPS.find(Q => Q.id === id); if (I && o.indexOf(I.fam) < 0) o.push(I.fam); } return o; }
+function isBossFoe(e) { return !!(e && (e.boss || e.mini || e.type === 'keeper' || (g.ad && g.ad.boss === e))); }
+function takeMul2() { return Math.max(0.3, 1 - 0.06 * lv('armor')) * (hasMast('iron') ? 0.85 : 1); }
+function speedMul() { return (1 + 0.08 * lv('swift')) * (hasMast('fleet') ? 1.12 : 1); }
+function dashCdMul() { return Math.max(0.3, 1 - 0.15 * lv('recover')) * (hasMast('quickdraw') ? 0.7 : 1); }
+function reachMul() { return (1 + 0.25 * lv('long')) * (hasMast('arc') ? 1.1 : 1); }
+function arcH() { return TUNE.arcHalf * (hasMast('arc') ? 1.25 : 1); }
+/* Clover: +3 gold per copy, counted across every hero's charms (gold is shared) */
+function cloverGold() { let n = 0; for (const pl of g.ps || []) n += pl === g.p || !pl.B ? hasCharm('clover') : ((pl.B.charms || []).filter(c => c === 'clover').length); return 3 * n; }
+function emptySlots() { let n = 0; for (let i = 0; i < SLOTS; i++) if (!g.charms[i]) n++; return n; }
 
 function newPlayer() {
   const L = g.L;
@@ -1892,7 +1920,7 @@ function newRun(level, practice) {
   g.score = 0; g.time = 0; g.kills = 0; g.hitsTaken = 0; g.best = null; g.roomsWon = 0; g.roomsLost = 0; g.bossTime = 0; g.bossStarted = false;
   g.hitstop = 0; g.shake = 0; g.flash = 0; g.deadT = 0; g.winT = 0; g.trans = 0; g.ui = null; g.queue = [];
   g.chain = 0; g.combo = 0; g.last = null;
-  g.insp = null; g.fams = []; g.mast = null; g.masts = []; g.soak = 0; g.soakT = 0; g.adren = 0; g.overheal = 0; g.lastBreath = -99;
+  g.insp = null; g.insps = []; g.fams = []; g.mast = null; g.masts = []; g.soak = 0; g.soakT = 0; g.adren = 0; g.overheal = 0; g.lastBreath = -99;
   g.clean = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.sparkN = 0; g.piggyN = 0; g.goldLog = []; g.rushT = 0;
   g.countT = 0; g.shopHealed = false; g.extraShots = 0;
   g.twist = null; g.eliteDone = false; g.areaStep = 0; g.areaLen = 3; g.areaPlan = [0, 1, 2]; g.rvar = 0; g.crawlLen = 4;
@@ -1957,7 +1985,7 @@ function enterRoom(door) {
   clearWorld();
   const kind = door.kind;
   g.scene = 'room'; g.kind = kind; g.reward = door.reward; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
-  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; sfx('beat');
+  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0; sfx('beat');
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
   rollTwist(g.practice ? 0 : g.step, false);
@@ -1972,7 +2000,7 @@ function enterRoom(door) {
 function enterBoss() {
   clearWorld();
   g.scene = 'boss'; g.kind = 'brawl'; g.roomT = 0; g.roomDone = false; g.exitOpen = false; g.twist = null;
-  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 0;
+  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
   setView('top'); arena(ROOM_W, ROOM_D); setPalette('boss'); placeTopAll();
@@ -2012,7 +2040,7 @@ function roomEnd(won, why) {
   clearList(g.bullets); clearList(g.hazards); clearList(g.rings); clearList(g.orbs);
   if (won) {
     g.roomsWon++; g.stars = Math.min(3, g.stars + 1);
-    const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = 3 + interest + (g.twist === 'rich' ? 3 : 0); g.gold += bonus;
+    const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = 3 + interest + (g.twist === 'rich' ? 3 : 0) + cloverGold(); g.gold += bonus;
     if (g.roomHits === 0) g.clean++;
     g.score += 500 + Math.max(0, Math.round(600 - 12 * g.roomT));
     banner('ROOM CLEAR', '+' + (bonus - interest) + ' gold' + (interest ? ', +' + interest + ' interest' : '') + '. Pick a power-up.', g.stars, 1.8);
@@ -2047,18 +2075,18 @@ function popAt(e) { return g.view === 'side' ? [e.x, sideCY(e) + sideHY(e) * 0.6
 function afterDash() { return g.t - g.p.lastDash <= 1; }
 function swingSrc(src) { return src === 'slash' || src === 'side' || src === 'multi'; }
 function critChance(src, e) {
-  let c = TUNE.baseCrit;
-  if (g.insp === 'hotblood') c += 0.08;
+  let c = TUNE.baseCrit + 0.05 * lv('keen');
+  if (hasInsp('hotblood')) c += 0.08;
   if (swingSrc(src)) c += V3([0, 20, 35, 50], lv('hot')) / 100;
   if (e && e.burn > 0) c += V3([0, 15, 30, 45], lv('kindling')) / 100;
   c += g.roomCharges * V3([0, 5, 10, 15], lv('deep')) / 100;
   if (lv('overheat')) c += Math.min(0.3, 0.03 * g.voltHits);
   return c;
 }
-function critBonus() { return 1 + V3([0, 60, 120, 180], lv('searing')) / 100 + (g.insp === 'hotblood' ? 0.15 : 0); }
+function critBonus() { return 1 + V3([0, 60, 120, 180], lv('searing')) / 100 + (hasInsp('hotblood') ? 0.15 : 0); }
 function multiChance(e) {
   let c = (g.soak || 0) * V3([0, 8, 10, 12], lv('riptide')) / 100;
-  if (g.insp === 'flow') c += 0.1;
+  if (hasInsp('flow')) c += 0.1;
   if (lv('dance')) { c += 0.03 * (g.adren || 0); if (e && e.markT > 0) c += 0.15; }
   return Math.min(TUNE.multiCap, c);
 }
@@ -2077,7 +2105,14 @@ function sharedPool(e) {
   if (e && e.markT > 0) s += e.markP || 0;
   if (hasMast('slayer') && e && e.type === 'keeper') s += 0.2;
   if (hasMast('crusher') && e && (e.guard > 0 || e.shield)) s += 0.5;
-  if (hasMast('devotion') && inspFam()) s += 0.05 * famCount(inspFam());
+  if (hasMast('devotion')) for (const f of inspFams()) s += 0.05 * famCount(f);
+  if (e && e.maxHp) {
+    if (hasMast('opener') && e.hp >= e.maxHp - 0.01) s += 0.5;
+    if (hasMast('reaper') && e.hp < e.maxHp * 0.3) s += 0.4;
+  }
+  if (hasMast('frenzy')) s += Math.min(0.3, 0.03 * (g.frzN || 0));
+  if (hasInsp('kindle') && e && e.burn > 0) s += 0.15;
+  if (hasInsp('surge') && e && e.shockT > 0) s += 0.15;
   return s;
 }
 function calcHit(src, e, base, o) {
@@ -2085,13 +2120,18 @@ function calcHit(src, e, base, o) {
   const x = { src, e, base, pool: 0, mult: 1, crit: false, fin: !!f.fin, trig: [], dmg: 0, multi: src === 'multi',
     air: g.view === 'side' ? !p.grounded : (p.dashT > 0 || g.t - p.lastDash < 0.25), afterDash: afterDash(),
     burn: (e && e.burn) || 0, streak: g.chain, missing: 1 - Math.max(0, p.hp) / p.maxHp,
-    guarded: !!(e && (e.guard > 0 || e.shield || e.boss || e.type === 'keeper' || (g.ad && g.ad.boss === e))), clean: g.clean || 0 };
+    guarded: !!(e && (e.guard > 0 || e.shield || e.boss || e.type === 'keeper' || (g.ad && g.ad.boss === e))), clean: g.clean || 0,
+    full: !!(e && e.maxHp && e.hp >= e.maxHp - 0.01), low: !!(e && e.maxHp && e.hp < e.maxHp * 0.5), boss: isBossFoe(e), marked: !!(e && e.markT > 0),
+    goldN: g.gold || 0, empty: emptySlots(), fullHp: p.hp >= p.maxHp };
   let pool = sharedPool(e) + (g.metaDmg || 0);
   if (e && (e.type === 'keeper' || e.boss)) pool += g.metaBoss || 0;
   if (f.still) pool += V3([0, 80, 100, 120], lv('still')) / 100;
   if (f.cap) pool += 1;
   if (src === 'shot' && g.rushT > 0) pool += 0.5;
+  if (src === 'shot' && hasMast('deadeye')) pool += 0.3;
+  if (src === 'multi' && hasInsp('tidal')) pool += 0.25;
   let sure = false;
+  if (hasInsp('veil') && g.t - p.lastDash <= 0.5) sure = true;
   if (lv('backstab') && e && (src === 'stomp' || (g.view === 'top' && behind(e)))) sure = true;
   if (lv('exec') && x.fin && e && e.markT > 0) sure = true;
   if (sure || PR() < critChance(src, e)) { x.crit = true; pool += critBonus(); }
@@ -2102,7 +2142,8 @@ function calcHit(src, e, base, o) {
 }
 /* charm row preview: what the charms do to a x1 hit when every condition is met */
 function charmPreview(list) {
-  const x = { mult: 1, crit: true, air: true, afterDash: true, burn: 5, streak: 10, missing: 0.5, guarded: true, multi: true, clean: Math.max(1, g.clean || 0) };
+  const x = { mult: 1, crit: true, air: true, afterDash: true, burn: 5, streak: 10, missing: 0.5, guarded: true, multi: true, clean: Math.max(1, g.clean || 0),
+    full: true, low: true, boss: true, marked: true, goldN: Math.max(20, g.gold || 0), empty: 0, fullHp: true };
   for (const id of list) if (id) CH[id].fn(x);
   return x.mult;
 }
@@ -2135,6 +2176,7 @@ function strike(e, src, base, kx, kz, stagger, o) {
   } else {
     if (swingSrc(src)) {
       { const mc = multiChance(e); let n = Math.floor(mc) + (PR() < mc % 1 ? 1 : 0); n = Math.min(n, 12); for (let k = 0; k < n; k++) g.echoes.push({ e, t: 0.11 + 0.07 * k, base, by: g.p }); }
+      if (hasMast('twice')) { g.twN = (g.twN || 0) + 1; if (g.twN >= 5) { g.twN = 0; g.echoes.push({ e, t: 0.09, base, by: g.p }); } }
       if (lv('splash')) famHit(e, 'tide', V3([0, 4, 6, 8], lv('splash')));
       if (lv('wire') && PR() < V3([0, 0.3, 0.45, 0.6], lv('wire'))) famHit(e, 'volt', V3([0, 6, 8, 10], lv('wire')));
     }
@@ -2147,7 +2189,7 @@ function strike(e, src, base, kx, kz, stagger, o) {
     if (src === 'shot' && lv('static')) famHit(e, 'volt', V3([0, 2, 4, 6], lv('static')));
     if (src === 'stomp' && lv('tstomp')) volley(e, 'volt', V3([0, 10, 15, 20], lv('tstomp')), 2.6, 0xffe14d);
     if (cap) { pop('DISCHARGE', P[0], P[1] + 0.5, P[2], 'volt'); arc(e, x.dmg * 0.5, 1, true); }
-    if (g.insp === 'spark') { g.sparkN = (g.sparkN || 0) + 1; if (g.sparkN >= 4) { g.sparkN = 0; famHit(e, 'volt', 8); } }
+    if (hasInsp('spark')) { g.sparkN = (g.sparkN || 0) + 1; if (g.sparkN >= 4) { g.sparkN = 0; famHit(e, 'volt', 8); } }
     if (lv('sstep') && x.afterDash) famHit(e, 'volt', Math.max(2, e.maxHp * 0.01), { raw: true });
   }
   if (lv('snuff') && !e.dead && e.type !== 'keeper' && e.hp < e.maxHp * 0.15) { pop('SNUFFED', P[0], P[1] + 0.4, P[2], 'ember'); kill(e, false); }
@@ -2328,6 +2370,10 @@ function kill(e, quiet) {
   if (g.twist === 'rich') gold *= 2;
   if (g.twist === 'volatile' && !g.roomDone && !e.side && g.view === 'top' && typeof tele === 'function') tele({ shape: 'circle', x: ex, z: ez, r: 1.1, time: 0.75, dmg: 1, foes: 20 });
   if (hasCharm('piggy')) { g.piggyN++; if (g.piggyN >= 3) { g.piggyN = 0; gold += hasCharm('piggy'); } }
+  if (lv('magnet')) gold = Math.round(gold * (1 + 0.5 * lv('magnet')));
+  if (hasMast('midas')) { g.midasN = (g.midasN || 0) + 1; if (g.midasN >= 2) { g.midasN = 0; gold++; } }
+  g.frzN = (g.frzN || 0) + 1;
+  { const hk = (hasMast('thirst') ? 2 : 0) + lv('leech'); if (hk && g.p && !g.p.dead && !g.p.down && g.p.hp < g.p.maxHp) g.p.hp = Math.min(g.p.maxHp, g.p.hp + hk); }
   g.gold += gold;
   if (gold) { pop('+' + gold + 'g', ex, ey + 0.9, ez, 'gold'); sfx('coin'); if (g.view === 'side') rushGold(gold); }
   sfx('kill');
@@ -2364,12 +2410,13 @@ function hurtPlayer(n, sx, sz, shot, pl) {
   const p = g.p;
   if (p.down) return false;
   if (p.dead || p.iframe > 0 || p.dashI > 0 || g.winT > 0 || g.trans > 0) return false;
-  if (g.insp === 'feet' && PR() < (shot ? 0.2 : 0.1)) {
+  if (hasInsp('feet') && PR() < (shot ? 0.2 : 0.1)) {
     p.iframe = 0.4; pop('DODGE', p.x, (g.view === 'side' ? p.y : 0) + 1.7, g.view === 'side' ? 0.5 : p.z, 'shade'); sfx('dash');
     return false;
   }
   const A = g.scene === 'area' && typeof curArea === 'function' ? curArea() : null, take = A && A.takeMul ? A.takeMul : 1;
-  const dmg = lastBreath(Math.max(1, Math.round(n * take * TUNE.hitHp * (lv('glass') ? 1.25 : 1) * rnd(0.85, 1.15))));
+  let dmg = lastBreath(Math.max(1, Math.round(n * take * takeMul2() * TUNE.hitHp * (lv('glass') ? 1.25 : 1) * rnd(0.85, 1.15))));
+  if (hasMast('angel') && p.hp - dmg <= 0 && p.angelK !== (g.roomN | 0)) { p.angelK = g.roomN | 0; dmg = Math.max(0, p.hp - 1); pop('GUARDIAN ANGEL', p.x, (g.view === 'side' ? p.y : 0) + 2.1, g.view === 'side' ? 0.5 : p.z, 'heal'); }
   p.hp -= dmg; p.iframe = TUNE.hitIframes; gotHit();
   pop('-' + dmg, p.x, (g.view === 'side' ? p.y : 0) + 1.6, g.view === 'side' ? 0.5 : p.z, 'hurt');
   if (g.view === 'side') {
@@ -2546,7 +2593,7 @@ function tickDash(dt) {
   p.dashMax = lv('dodge') ? 2 : 1;
   if (p.dashCharges < p.dashMax) {
     p.dashCd -= dt;
-    if (p.dashCd <= 0) { p.dashCharges++; p.dashCd = p.dashCharges < p.dashMax ? TUNE.dashCd : 0; }
+    if (p.dashCd <= 0) { p.dashCharges++; p.dashCd = p.dashCharges < p.dashMax ? TUNE.dashCd * dashCdMul() : 0; }
   }
 }
 function updatePlayer(dt, c) {
@@ -2554,7 +2601,7 @@ function updatePlayer(dt, c) {
   tickDash(dt);
   if (c.dash) {
     if (p.dashCharges > 0 && p.dashT <= 0) {
-      p.dashCharges--; if (p.dashCd <= 0) p.dashCd = TUNE.dashCd;
+      p.dashCharges--; if (p.dashCd <= 0) p.dashCd = TUNE.dashCd * dashCdMul();
       if (c.mag > 0.2) { p.dashDx = c.mx / c.mag; p.dashDz = c.mz / c.mag; } else { p.dashDx = Math.sin(p.face); p.dashDz = Math.cos(p.face); }
       p.face = Math.atan2(p.dashDx, p.dashDz);
       p.dashT = TUNE.dashTime; p.dashI = TUNE.dashIframes; p.swingT = 0; p.hitDone = true; p.comboT = 0; p.buffer = false; p.flameT = 0; p.lastDash = g.t;
@@ -2577,7 +2624,7 @@ function updatePlayer(dt, c) {
     }
     if (p.dashT <= 0) { p.vx *= 0.25; p.vz *= 0.25; dashEnd(); }
   } else {
-    const sp = TUNE.pSpeed * (p.swingT > 0 ? 0.5 : 1), k = Math.min(1, dt * 16);
+    const sp = TUNE.pSpeed * speedMul() * (p.swingT > 0 ? 0.5 : 1), k = Math.min(1, dt * 16);
     p.vx += (c.mx * sp - p.vx) * k; p.vz += (c.mz * sp - p.vz) * k;
     if (c.mag > 0.2 && p.swingT <= 0) p.face = turn(p.face, Math.atan2(c.mx, c.mz), 18 * dt);
   }
@@ -2617,14 +2664,14 @@ function autoAim(c) {
 }
 function swingHit() {
   const p = g.p, c = p.combo;
-  const reach = TUNE.reach * (1 + 0.25 * lv('long'));
+  const reach = TUNE.reach * reachMul();
   const still = takeStill();
   let hits = 0;
   for (const e of g.enemies) {
     if (e.dead || e.spawnT > 0) continue;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 0.001;
     if (d - e.r > reach) continue;
-    if (Math.abs(angDiff(Math.atan2(dx, dz), p.face)) > TUNE.arcHalf && d > e.r + 0.5) continue;
+    if (Math.abs(angDiff(Math.atan2(dx, dz), p.face)) > arcH() && d > e.r + 0.5) continue;
     if (strike(e, 'slash', TUNE.base[c], dx / d * TUNE.kb[c], dz / d * TUNE.kb[c], c === 2 ? 0.55 : 0.22, { fin: c === 2, still })) {
       hits++; magHit(p);
       burst(e.x, 0.6, e.z, 5, 0xffffff, 4, 0.12);
@@ -2633,7 +2680,7 @@ function swingHit() {
   for (const b of g.bullets) {
     if (b.dead) continue;
     const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
-    if (d < reach + 0.35 && (d < 0.8 || Math.abs(angDiff(Math.atan2(dx, dz), p.face)) <= TUNE.arcHalf + 0.3)) {
+    if (d < reach + 0.35 && (d < 0.8 || Math.abs(angDiff(Math.atan2(dx, dz), p.face)) <= arcH() + 0.3)) {
       b.dead = true; burst(b.x, 0.5, b.z, 6, 0xff9ff3, 3, 0.1); hits += 0.5;
     }
   }
@@ -2642,7 +2689,7 @@ function swingHit() {
     const rr = pr.round ? pr.r : Math.max(pr.w, pr.d);
     const dx = pr.x - p.x, dz = pr.z - p.z, d = Math.hypot(dx, dz) || 0.001;
     if (d - rr > reach) continue;
-    if (Math.abs(angDiff(Math.atan2(dx, dz), p.face)) > TUNE.arcHalf && d > rr + 0.5) continue;
+    if (Math.abs(angDiff(Math.atan2(dx, dz), p.face)) > arcH() && d > rr + 0.5) continue;
     hitProp(pr, TUNE.base[c] * 2); hits += 0.3;
   }
   g.arc = { t: 0.13, reach, face: p.face, big: c === 2 };
@@ -3337,7 +3384,7 @@ function updateSidePlayer(dt, c) {
   const down = c.mz > 0.55;
   if (c.dash) {
     if (p.dashCharges > 0 && p.dashT <= 0) {
-      p.dashCharges--; if (p.dashCd <= 0) p.dashCd = TUNE.dashCd;
+      p.dashCharges--; if (p.dashCd <= 0) p.dashCd = TUNE.dashCd * dashCdMul();
       p.dashDx = mx ? (mx > 0 ? 1 : -1) : p.dir; p.dir = p.dashDx;
       const DA = g.scene === 'area' && typeof curArea === 'function' ? curArea() : null;
       p.dive = !!(DA && DA.diveDash && !p.grounded);
@@ -3362,7 +3409,7 @@ function updateSidePlayer(dt, c) {
     if (p.dashT <= 0) { if (!p.dive) p.vx *= 0.3; p.dive = false; dashEnd(); }
   } else {
     const k = Math.min(1, dt * (p.grounded ? 18 : 10));
-    p.vx += (mx * TUNE.airSpeed * (p.swingT > 0 && p.grounded ? 0.4 : 1) - p.vx) * k;
+    p.vx += (mx * TUNE.airSpeed * speedMul() * (p.swingT > 0 && p.grounded ? 0.4 : 1) - p.vx) * k;
     if (!p.grounded) p.vy = Math.max(-TUNE.maxFall, p.vy - TUNE.grav * dt);
   }
   if (p.grounded && down && p.ledge && !p.ledge.floor && !p.ledge.solid) { p.dropT = 0.28; p.grounded = false; p.ledge = null; p.vy = -2; }
@@ -3420,7 +3467,7 @@ function plainShot(e) {
   return true;
 }
 function sideSlash() {
-  const p = g.p, reach = 1.35 * (1 + 0.25 * lv('long')), py = p.y + 0.5;
+  const p = g.p, reach = 1.35 * reachMul(), py = p.y + 0.5;
   const still = takeStill();
   let hits = 0;
   for (const e of g.enemies) {
@@ -3914,7 +3961,7 @@ function bh_pshot(p, a, fin, still) {
   const s = fin ? 0.16 : 0.11, x = p.x + Math.sin(a) * 0.45, z = p.z + Math.cos(a) * 0.45;
   const m = add(areaGroup(), geo.sphere, BH_M.shot, s, s, s, x, 0.55, z);
   add(m, geo.sphere, BH_M.shotG, 2, 2, 2, 0, 0, 0);
-  const range = BH.RANGE * (1 + 0.25 * lv('long'));
+  const range = BH.RANGE * reachMul();
   L.push({ x, z, vx: Math.sin(a) * BH.SP, vz: Math.cos(a) * BH.SP, life: range / BH.SP, pl: p, dmg: fin ? BH.FIN : BH.DMG, fin, still, mesh: m, dead: false });
 }
 function bh_updPB(dt) {
@@ -4207,17 +4254,17 @@ function bh_swing(p) {
   if (C && !C.dead && !(C.frozen > 0)) C.stag = 0;
   if (shut) {
     C.spawnT = 0;
-    const reach = TUNE.reach * (1 + 0.25 * lv('long')), d = Math.hypot(C.x - p.x, C.z - p.z);
-    if (d - C.r <= reach && Math.abs(angDiff(Math.atan2(C.x - p.x, C.z - p.z), p.face)) <= TUNE.arcHalf + 0.3) {
+    const reach = TUNE.reach * reachMul(), d = Math.hypot(C.x - p.x, C.z - p.z);
+    if (d - C.r <= reach && Math.abs(angDiff(Math.atan2(C.x - p.x, C.z - p.z), p.face)) <= arcH() + 0.3) {
       C.ping = 0.12; burst(C.x, 0.9, C.z, 6, 0xdfe6ff, 3.5, 0.08); sfx('clink');
       if (g.t - (g.ad.pingPop || -9) > 0.8) { g.ad.pingPop = g.t; pop('ARMOR', C.x, 2.3, C.z, ''); }
     }
   }
-  const reach = TUNE.reach * (1 + 0.25 * lv('long'));
+  const reach = TUNE.reach * reachMul();
   for (const b of (g.ad.eb || [])) {
     if (b.dead) continue;
     const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
-    if (d < reach + 0.35 && (d < 0.8 || Math.abs(angDiff(Math.atan2(dx, dz), p.face)) <= TUNE.arcHalf + 0.3)) bh_killB(b, false);
+    if (d < reach + 0.35 && (d < 0.8 || Math.abs(angDiff(Math.atan2(dx, dz), p.face)) <= arcH() + 0.3)) bh_killB(b, false);
   }
 }
 function bh_player(p, dt, c) {
@@ -4245,7 +4292,7 @@ function bh_player(p, dt, c) {
   }
   if (p.dashT > 0) bh_rollStep(p, dt);
   else {
-    const sp = TUNE.pSpeed * (p.swingT > 0 ? 0.5 : (c.shootHeld || B.shootT > 0 ? 0.88 : 1)), k = Math.min(1, dt * 16);
+    const sp = TUNE.pSpeed * speedMul() * (p.swingT > 0 ? 0.5 : (c.shootHeld || B.shootT > 0 ? 0.88 : 1)), k = Math.min(1, dt * 16);
     p.vx += (c.mx * sp - p.vx) * k; p.vz += (c.mz * sp - p.vz) * k;
     if (p.swingT <= 0) {
       if (B.aim !== null) p.face = B.aim;
@@ -5861,12 +5908,12 @@ function bh_nextHint(ad) {
 
   /* ----- the player: sword hits props, dash rolls barrels, pits and cracked floor ----- */
   function swingProps(pl) {
-    const reach = TUNE.reach * (1 + 0.25 * lv('long'));
+    const reach = TUNE.reach * reachMul();
     for (const pr of g.props.slice()) {
       if (pr.dead || !pr.data || !pr.data.cr) continue;
       const dx = pr.x - pl.x, dz = pr.z - pl.z, edge = propDist(pr, pl.x, pl.z);
       if (edge > reach) continue;
-      if (Math.abs(angDiff(Math.atan2(dx, dz), pl.face)) > TUNE.arcHalf + 0.3 && edge > 0.45) continue;
+      if (Math.abs(angDiff(Math.atan2(dx, dz), pl.face)) > arcH() + 0.3 && edge > 0.45) continue;
       const k = pr.data.cr;
       if (k === 'barrel' || k === 'oilbarrel') {
         if (pr.data.armed) continue;
@@ -7809,7 +7856,7 @@ function dr_shove(pl, e, d) {
   return moved;
 }
 function dr_dash(pl, d, plan) {
-  pl.dashCharges--; if (pl.dashCd <= 0) pl.dashCd = TUNE.dashCd;
+  pl.dashCharges--; if (pl.dashCd <= 0) pl.dashCd = TUNE.dashCd * dashCdMul();
   pl.dashI = Math.max(pl.dashI, DRB.B * 0.85); pl.dashT = 0.14; pl.lastDash = g.t; pl.dashId++; pl.cleanReady = true;
   pl.dashDx = d[0]; pl.dashDz = d[1];
   const path = [[pl.drCx, pl.drCz]];
@@ -9330,7 +9377,7 @@ function platPlayer(pl, dt, c, o) {
         dashEnd();
       }
     } else {
-      const sp = PLAT.run * (o.speed || 1) * (pl.swingT > 0 && pl.grounded ? 0.5 : 1);
+      const sp = PLAT.run * speedMul() * (o.speed || 1) * (pl.swingT > 0 && pl.grounded ? 0.5 : 1);
       if (k.forceT <= 0) {
         const tg = clamp(mx * 1.3, -1, 1) * sp;
         const over = Math.abs(pl.vx) > sp && tg !== 0 && Math.sign(tg) === Math.sign(pl.vx);
@@ -9622,7 +9669,7 @@ function platRespawn(pl) {
 
 /* ----- the side-view sword: hits foes in front through strike(), knocks shots away; each foe hit speeds up the reload ----- */
 function platSlash(pl, big) {
-  const reach = 1.45 * (1 + 0.25 * lv('long')) * (big ? 1.15 : 1), py = pl.y + 0.5, still = takeStill();
+  const reach = 1.45 * reachMul() * (big ? 1.15 : 1), py = pl.y + 0.5, still = takeStill();
   let hits = 0;
   for (const e of g.enemies) {
     if (e.dead || e.spawnT > 0) continue;
@@ -11876,10 +11923,10 @@ function trBossAfter() {
 
 /* ----- the player: the usual sword, plus swings that break crates and strike the chest, and the bleed cost ----- */
 function trArcHits(p, x, z, rr) {
-  const reach = TUNE.reach * (1 + 0.25 * lv('long'));
+  const reach = TUNE.reach * reachMul();
   const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 0.001;
   if (d - rr > reach) return false;
-  return Math.abs(angDiff(Math.atan2(dx, dz), p.face)) <= TUNE.arcHalf || d < rr + 0.5;
+  return Math.abs(angDiff(Math.atan2(dx, dz), p.face)) <= arcH() || d < rr + 0.5;
 }
 function trSwingHit(p) {
   const ad = g.ad;
@@ -13458,7 +13505,7 @@ defArea({
 /* ================= AREAS: flow between rooms, the crossroads, practice ================= */
 const ROOM_W = 6, ROOM_D = 8.5;
 /* co-op: each player can carry their own build (pl.B). While one player's code runs, their build sits in the usual globals */
-const BKEYS = ['bl', 'charms', 'fams', 'insp', 'mast', 'masts', 'syn'];
+const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn'];
 function bSave(B) { for (const k of BKEYS) B[k] = g[k]; B.slots = SLOTS; }
 function bLoad(B) { for (const k of BKEYS) g[k] = B[k]; SLOTS = B.slots; g.curB = B; }
 function withP(pl, fn) {
@@ -13489,7 +13536,7 @@ function enterArea(id, i) {
   clearWorld(); clearSigns();
   g.area = id; g.areaRoom = i;
   g.scene = 'area'; g.kind = 'area'; g.reward = null; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
-  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.meter = 0;
+  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.meter = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
   g.areaGoal = null; g.ad = {};
   hubG.visible = false;
   gates.forEach((G, k) => setGate(k, false));
@@ -13521,7 +13568,7 @@ function areaRoomEnd(won, why) {
   const sh = areaShards(won); if (sh) gainShards(sh);
   if (won) {
     g.roomsWon++;
-    const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = (bossRoom ? BOSS_GOLD : 3) + interest + (g.twist === 'rich' ? 3 : 0); g.gold += bonus;
+    const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = (bossRoom ? BOSS_GOLD : 3) + interest + (g.twist === 'rich' ? 3 : 0) + cloverGold(); g.gold += bonus;
     if (g.roomHits === 0) g.clean++;
     g.score += (bossRoom ? 2000 : 600) + Math.max(0, Math.round(600 - 10 * g.roomT));
     banner(bossRoom ? A.boss.name.toUpperCase() + ' DOWN' : 'ROOM CLEAR', '+' + bonus + ' gold' + (bossRoom ? ', +' + Math.round(BOSS_HEAL * 100) + '% HP' : '') + (sh ? ', +' + sh + ' shards' : '') + (bossRoom ? '. Three upgrades and a prize.' : '. Pick a power-up.'), 0, 2);
@@ -18417,7 +18464,7 @@ function rollStock() {
   const st = charmChoices(3, g.charms).map(c => ({ t: 'charm', id: c.id }));
   const pw = powerChoices(false).filter(P => !P.duo)[0];
   if (pw) st.push({ t: 'power', id: pw.id });
-  shuffle(BOOSTS.slice()).slice(0, 2).forEach(b => st.push({ t: 'boost', id: b.id }));
+  shuffle(BOOSTS.filter(b => lv(b.id) < b.max)).slice(0, 2).forEach(b => st.push({ t: 'boost', id: b.id }));
   g.stock = st;
 }
 function itemCost(it) { const c = it.t === 'heal' ? it.cost : it.t === 'charm' ? CH[it.id].cost : it.t === 'power' ? TUNE.shopPower : BO[it.id].cost; return Math.max(1, Math.round(c * (g.shopMul || 1))); }
