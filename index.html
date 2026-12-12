@@ -13555,8 +13555,21 @@ function crossDoors() {
 }
 /* rooms before the boss: 3 to 5, rolled when the crossroads doors are made */
 function rollLen() { return 3 + Math.floor(R() * 3); }
-/* which room designs a visit uses, in order: design 0 first, design 2 last, extras are 1s and 2s */
-function areaPlan(n) { const extra = []; for (let k = 3; k < n; k++) extra.push(R() < 0.5 ? 1 : 2); return [0].concat([1].concat(extra).sort(), [2]); }
+/* which room designs a visit uses, in order: design 0 first, design 2 last, every design at least once,
+   and never the same design twice in a row (repeats come back later as a new layout) */
+function areaPlan(n) {
+  n = Math.max(3, n | 0);
+  if (n === 3) return [0, 1, 2];
+  for (let t = 0; t < 40; t++) {
+    const mid = [1]; for (let k = 3; k < n; k++) mid.push(Math.floor(R() * 3));
+    shuffle(mid);
+    const plan = [0].concat(mid, [2]);
+    let ok = plan.indexOf(1) > 0;
+    for (let k = 1; k < plan.length && ok; k++) if (plan[k] === plan[k - 1]) ok = false;
+    if (ok) return plan;
+  }
+  return n === 4 ? [0, 1, 0, 2] : [0, 1, 0, 1, 2];
+}
 function startArea(id, n) {
   g.areaN = g.areasDone.length; g.areaPlan = areaPlan(n || rollLen()); g.areaLen = g.areaPlan.length; g.areaStep = 0;
   enterArea(id, g.areaPlan[0]);
