@@ -15268,7 +15268,7 @@ const NET = (function () {
     }
     return { v: 0, w: q2(W), d: q2(D), x: q2(pl.x), y: q2(pl.z), s: g.scene, h: hid, a: g.scene === 'area' && g.area ? g.area : '' };
   }
-  function emitOk() { const now = performance.now(); while (H.emits.length && now - H.emits[0] > 1000) H.emits.shift(); return H.emits.length < (relayOn() ? 15 : 24); }
+  function emitOk() { const now = performance.now(); while (H.emits.length && now - H.emits[0] > 1000) H.emits.shift(); return H.emits.length < (relayOn() ? 10 : 24); }
   function relayOn() { try { return !!(S.rm && S.rm.info && S.rm.info().relay); } catch (e) { return false; } }
   function emitMsg(msg) {
     if (!S.rm) return;
@@ -16293,7 +16293,7 @@ const NET = (function () {
     return new Promise((resolve, reject) => {
       const hostId = 'charmcrawl-v1-' + name;
       const pres = {}, conns = new Map(), remote = new Map(), peersCbs = [], errCbs = [], topics = {}, plinks = new Map();
-      let dead = false, opened = false, retryT = null, stuckT = null, unavN = 0, stuckN = 0, pending = null;
+      let dead = false, opened = false, retryT = null, stuckT = null, unavN = 0, stuckN = 0, pending = null, lastWhy = '';
       const peer = role === 'host' ? new Peer(hostId, { debug: 0, config: { iceServers: ICE } }) : new Peer({ debug: 0, config: { iceServers: ICE } });
       const openT = setTimeout(() => { if (!opened) { stopAll(); try { peer.destroy(); } catch (e) { /* ignore */ } reject({ code: 'timeout' }); } }, 20000);
       const merge = (cur, d) => { for (const k of Object.keys(d)) { if (d[k] === null || d[k] === undefined) delete cur[k]; else cur[k] = d[k]; } return cur; };
@@ -16304,6 +16304,7 @@ const NET = (function () {
         return ps;
       }
       function firePeers() { const ch = { peers: list() }; for (const cb of peersCbs.slice()) try { cb(ch); } catch (e) { /* ignore */ } }
+      function sendFull(c) { try { c.send({ t: 'p', full: 1, d: pres }); } catch (e) { /* ignore */ } }
       function sendAll(m) { conns.forEach(c => { if (c.open) try { c.send(m); } catch (e) { /* ignore */ } }); }
       /* a link is a direct one or a relay one; both go through these three.
          The guest keeps one link and closes any extra. The host may briefly hold two for the same friend
@@ -16320,12 +16321,12 @@ const NET = (function () {
           plinks.get(c.peer).add(c);
         }
         conns.set(c.peer, c); if (!remote.has(c.peer)) remote.set(c.peer, {});
-        try { c.send({ t: 'p', full: 1, d: pres }); } catch (e) { /* ignore */ }
+        sendFull(c);
         firePeers();
       }
       function linkData(c, m) {
         if (!m || typeof m !== 'object') return;
-        if (role === 'host') { const set = plinks.get(c.peer); if (!set || !set.has(c)) return; if (conns.get(c.peer) !== c) conns.set(c.peer, c); }
+        if (role === 'host') { const set = plinks.get(c.peer); if (!set || !set.has(c)) return; if (conns.get(c.peer) !== c) { conns.set(c.peer, c); sendFull(c); } }
         else if (conns.get(c.peer) !== c) return;
         if (m.t === 'p' && m.d && typeof m.d === 'object') { remote.set(c.peer, merge(m.full ? {} : (remote.get(c.peer) || {}), m.d)); firePeers(); }
         else if (m.t === 'e' && typeof m.k === 'string' && topics[m.k]) { for (const cb of topics[m.k].slice()) try { cb({ peer: c.peer, sameTab: false, data: m.d }); } catch (e) { /* ignore */ } }
@@ -16336,11 +16337,11 @@ const NET = (function () {
           if (set) set.delete(c);
           if (conns.get(c.peer) !== c) return;
           const other = set && [...set].find(o => o.open);
-          if (other) { conns.set(c.peer, other); return; }
+          if (other) { conns.set(c.peer, other); sendFull(other); return; }
           plinks.delete(c.peer); conns.delete(c.peer); remote.delete(c.peer); firePeers();
           return;
         }
-        if (conns.get(c.peer) === c) { conns.delete(c.peer); remote.delete(c.peer); firePeers(); }
+        if (conns.get(c.peer) === c) { lastWhy = c.why || (c.relay ? 'relay closed' : 'direct closed'); conns.delete(c.peer); remote.delete(c.peer); firePeers(); }
         if (!dead && !linked()) retry();
       }
       function wire(c) {
@@ -16384,13 +16385,13 @@ const NET = (function () {
           if (o.k === 'hi') {
             if (L && L.cl !== cl) return;
             if (!L) { if (!conns.has(f) && conns.size >= 3) return; L = relayLink(cl, f, RB + '/g/' + f, ''); R.links.set(f, L); rpub(cl, RB + '/g/' + f, { k: 'hi' }); linkOpen(L); }
-            else rpub(cl, RB + '/g/' + f, { k: 'hi' });
+            else { rpub(cl, RB + '/g/' + f, { k: 'hi' }); sendFull(L); }
             L.last = now(); return;
           }
           if (!L || L.cl !== cl) return;
           L.last = now();
           if (o.k === 'm') linkData(L, o.m);
-          else if (o.k === 'bye') { L.open = false; R.links.delete(f); linkClose(L); }
+          else if (o.k === 'bye') { L.open = false; L.why = 'relay bye'; R.links.delete(f); linkClose(L); }
         } else {
           let L = R.links.get(hostId);
           if (o.k === 'hi') {
@@ -16401,7 +16402,7 @@ const NET = (function () {
           if (!L || L.cl !== cl) return;
           L.last = now();
           if (o.k === 'm') linkData(L, o.m);
-          else if (o.k === 'bye') { L.open = false; R.links.delete(hostId); linkClose(L); }
+          else if (o.k === 'bye') { L.open = false; L.why = 'relay bye'; R.links.delete(hostId); linkClose(L); }
         }
       }
       function relayStart() {
@@ -16426,7 +16427,7 @@ const NET = (function () {
         if (dead || !R.on) return;
         const t = now();
         R.links.forEach((L, key) => {
-          if (t - L.last > 10000) { L.open = false; R.links.delete(key); linkClose(L); return; }
+          if (t - L.last > (L.cl.connected ? 15000 : 30000)) { L.open = false; L.why = L.cl.connected ? 'relay quiet' : 'relay server lost'; R.links.delete(key); linkClose(L); return; }
           rpub(L.cl, role === 'host' ? RB + '/g/' + key : RB + '/h', role === 'host' ? { k: 'pg' } : { f: peer.id, k: 'pg' });
         });
         if (role === 'guest' && !linked() && t - R.since > 6000) for (const cl of R.cls) rpub(cl, RB + '/h', { f: peer.id, k: 'hi' });
@@ -16449,7 +16450,7 @@ const NET = (function () {
         onPeers(cb, err) { peersCbs.push(cb); if (err) errCbs.push(err); setTimeout(firePeers, 0); return () => { const i = peersCbs.indexOf(cb); if (i >= 0) peersCbs.splice(i, 1); const j = errCbs.indexOf(err); if (j >= 0) errCbs.splice(j, 1); }; },
         on(k, cb, err) { (topics[k] = topics[k] || []).push(cb); if (err) errCbs.push(err); return () => { const a = topics[k] || [], i = a.indexOf(cb); if (i >= 0) a.splice(i, 1); }; },
         emit(k, d) { sendAll({ t: 'e', k, d }); return Promise.resolve(); },
-        info() { return { unav: unavN, stuck: stuckN, broker: opened && !peer.disconnected && !peer.destroyed, relay: [...conns.values()].some(c => c.open && c.relay), trying: R.on && R.cls.some(cl => cl.connected) }; },
+        info() { return { unav: unavN, stuck: stuckN, broker: opened && !peer.disconnected && !peer.destroyed, relay: [...conns.values()].some(c => c.open && c.relay), why: lastWhy, trying: R.on && R.cls.some(cl => cl.connected) }; },
         leave() {
           conns.forEach(c => { try { c.close(); } catch (e) { /* ignore */ } });
           stopAll(); conns.clear(); remote.clear(); R.links.clear(); plinks.clear();
@@ -16644,7 +16645,7 @@ const NET = (function () {
       if (now - G.tagAt > 250) { G.tagAt = now; netTag(); }
     } else if (S.role === 'guest') {
       if (S.mirror) guestHousekeeping(now);
-      const hostGone = (S.hostGoneAt && now - S.hostGoneAt > 6000) || (S.mirror && now - G.msgAt > 30000);
+      const hostGone = (S.hostGoneAt && now - S.hostGoneAt > (S.rm && S.rm.info ? 15000 : 6000)) || (S.mirror && now - G.msgAt > 30000);
       if (hostGone) hostLeft();
       else if (!S.sawHost && S.st === 'guest' && now - S.since > 9000) {
         const inf = S.rm && S.rm.info ? S.rm.info() : null;
@@ -16658,9 +16659,11 @@ const NET = (function () {
     }
   }
   function hostLeft() {
+    let why = '';
+    try { const inf = S.rm && S.rm.info ? S.rm.info() : null; if (inf) why = ' (' + (inf.why || (S.mirror ? 'no updates' : 'host missing')) + ')'; } catch (e) { /* ignore */ }
     leaveRoom();
     S.st = 'idle';
-    note('The host left, so the co-op game ended.');
+    note('The host left, so the co-op game ended.' + why);
     showScreen('title');
   }
   function note(t) {
