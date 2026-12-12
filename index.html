@@ -13729,6 +13729,8 @@ const NET = (function () {
   for (let i = 0; i < 64; i++) ALI[AL.charCodeAt(i)] = i;
   let eo = '';
   function eU(v) { v = v > 0 ? Math.floor(v) : 0; while (v >= 32) { eo += AL[32 + v % 32]; v = Math.floor(v / 32); } eo += AL[v]; }
+  /* heights near the floor go in thousandths so flat layers (tiles, shadows) keep their order; higher up, centimetres */
+  function yQ(y) { return y < 0.5 && y > -0.5 ? Math.round(y * 1000) : Math.round(y * 100) * 10; }
   function eS(v) { v = Math.round(v); if (!(v === v)) v = 0; eU(v < 0 ? -2 * v - 1 : 2 * v); }
   const BAD = new Error('bad stream');
   let ds = '', dp = 0;
@@ -13789,7 +13791,7 @@ const NET = (function () {
     const vis = o.visible;
     if (!vis && !(r.made && (r.svis || r.ff))) { touch(o); return; }
     const q = r.q, P = o.position, R = o.rotation, Sc = o.scale;
-    q[0] = Math.round(P.x * 100); q[1] = Math.round(P.y * 100); q[2] = Math.round(P.z * 100);
+    q[0] = Math.round(P.x * 100); q[1] = yQ(P.y); q[2] = Math.round(P.z * 100);
     q[3] = Math.round(wrapA(R.x) * 100); q[4] = Math.round(wrapA(R.y) * 100); q[5] = Math.round(wrapA(R.z) * 100);
     q[6] = Math.round(Sc.x * 1000); q[7] = Math.round(Sc.y * 1000); q[8] = Math.round(Sc.z * 1000);
     r.vis = vis; r.pid = pid; r.ro = o.renderOrder | 0;
@@ -13896,6 +13898,7 @@ const NET = (function () {
   function resetSent() {
     for (const r of H.recs.values()) { r.made = false; r.ff = false; r.snap = null; r.csnap = null; r.icur = 0; }
     for (const r of H.mrecs.values()) r.sent = false;
+    H.lastSp = '';
     for (const r of H.grecs.values()) r.sent = false;
     H.mpend.length = 0; H.gpend.length = 0;
     for (const r of H.mrecs.values()) r.pq = false;
@@ -14035,7 +14038,7 @@ const NET = (function () {
         if (sx !== s0 || sy !== s1 || sz !== s2) mk |= 4;
         if (col !== pc) mk |= 8;
         eU(i + 1); eU(mk);
-        eS(tv.x * 100); eS(tv.y * 100); eS(tv.z * 100);
+        eS(tv.x * 100); eS(yQ(tv.y)); eS(tv.z * 100);
         if (mk & 2) { eS(rx); eS(ry); eS(rz); }
         if (mk & 4) { eS(sx); eS(sy); eS(sz); }
         if (mk & 8) eU(col);
@@ -14111,6 +14114,19 @@ const NET = (function () {
     }
     return c;
   }
+  /* pairs of [thing, its shadow] so a friend's phone keeps each shadow right under its owner */
+  function shadowPairs() {
+    const out = [];
+    if (g.view !== 'top') return out;
+    const add2 = (o, sd) => {
+      if (!o || !sd || Math.abs(o.position.x - sd.position.x) > 0.05 || Math.abs(o.position.z - sd.position.z) > 0.05) return;   // only where the shadow really sits under it
+      const a = recId(o), b = recId(sd); if (a && b && out.length < 240) out.push(a, b);
+    };
+    if (hero && hero.G) add2(hero.G, hero.shadow);
+    for (let k = 0; k < MAXG; k++) if (HS[k]) add2(HS[k].G, HS[k].shadow);
+    for (const e of g.enemies || []) if (e && !e.dead && e.mesh && e.shadow) add2(e.mesh, e.shadow);
+    return out;
+  }
   function emitOk() { const now = performance.now(); while (H.emits.length && now - H.emits[0] > 1000) H.emits.shift(); return H.emits.length < (relayOn() ? 10 : 60); }
   /* a direct link (same wifi) carries much more per update than the relay, so every moving thing fits in each update */
   function msgBudget() { return relayOn() ? MAX_BYTES : 11000; }
@@ -14140,6 +14156,8 @@ const NET = (function () {
         if (bj !== sl.lastB || ++sl.bAge >= 40) { o.b = b; sl.lastB = bj; sl.bAge = 0; }
         return o;
       });
+      const sp = shadowPairs(), spj = sp.join(',');
+      if (spj !== H.lastSp || ++H.spAge >= 30) { msg.sp = sp; H.lastSp = spj; H.spAge = 0; }
       const E = H.ev;
       if (E.p.length || E.b.length || E.s.length || E.z.length) { msg.e = { p: E.p, b: E.b, s: E.s, z: E.z }; H.ev = { p: [], b: [], s: [], z: [] }; }
     }
@@ -14163,7 +14181,7 @@ const NET = (function () {
     if (instAny && room > 60) { const i = writeInst(room); if (i) { msg.i = i; room -= i.length + 6; } }
     if (++H.digAge >= 30 && room > 80) { const a = writeDigest(); if (a.length < room - 20) { msg.a = [H.next - 1, a]; H.digAge = 0; } }
     /* hard cap well under the room's 4 KiB: whatever is left out heals through the rolling refresh and the digest */
-    for (const k of ['a', 'e', 'i', 'b', 'u', 'h', 'G']) { if (utf8len(JSON.stringify(msg)) <= CAP) break; if (k === 'b' || k === 'u' || k === 'h') stripP(msg, k); else delete msg[k]; }
+    for (const k of ['a', 'e', 'sp', 'i', 'b', 'u', 'h', 'G']) { if (utf8len(JSON.stringify(msg)) <= CAP) break; if (k === 'b' || k === 'u' || k === 'h') stripP(msg, k); else { if (k === 'sp' && msg.sp) H.lastSp = ''; delete msg[k]; } }
     if (utf8len(JSON.stringify(msg)) <= CAP) emitMsg(msg);
     let more = !!H.objMore || H.rem.length > 0 || H.mpend.length > 0 || H.gpend.length > 0;
     if (!more) for (const r of H.dirty) if (r.mask) { more = true; break; }
@@ -14774,7 +14792,7 @@ const NET = (function () {
   }
   function applyTf(r, v, m, snap, now) {
     const o = r.o, to = r.to;
-    if (m & 2) { to[0] = num(v[0], -1e5, 1e5) / 100; to[1] = num(v[1], -1e5, 1e5) / 100; to[2] = num(v[2], -1e5, 1e5) / 100; }
+    if (m & 2) { to[0] = num(v[0], -1e5, 1e5) / 100; to[1] = num(v[1], -1e8, 1e8) / 1000; to[2] = num(v[2], -1e5, 1e5) / 100; }
     if (m & 4) { to[3] = num(v[3], -700, 700) / 100; to[4] = num(v[4], -700, 700) / 100; to[5] = num(v[5], -700, 700) / 100; }
     if (m & 8) { to[6] = num(v[6], -1e6, 1e6) / 1000; to[7] = num(v[7], -1e6, 1e6) / 1000; to[8] = num(v[8], -1e6, 1e6) / 1000; }
     const P = o.position;
@@ -14970,7 +14988,7 @@ const NET = (function () {
         if (mk & 4) { s0 = dS(); s1 = dS(); s2 = dS(); }
         if (mk & 8) pc = dU();
         if (!im || i >= r.cap) continue;
-        dummy.position.set(num(px, -1e5, 1e5) / 100, num(py, -1e5, 1e5) / 100, num(pz, -1e5, 1e5) / 100);
+        dummy.position.set(num(px, -1e5, 1e5) / 100, num(py, -1e8, 1e8) / 1000, num(pz, -1e5, 1e5) / 100);
         dummy.rotation.set(num(rx, -700, 700) / 100, num(ry, -700, 700) / 100, num(rz, -700, 700) / 100);
         dummy.scale.set(num(s0, -1e6, 1e6) / 1000, num(s1, -1e6, 1e6) / 1000, num(s2, -1e6, 1e6) / 1000);
         dummy.updateMatrix();
@@ -15224,6 +15242,7 @@ const NET = (function () {
       if (d.b) okBuild(d.b);
       if (d.u) applyUi(d.u);
       if (d.e) applyEvents(d.e);
+      if (Array.isArray(d.sp) && d.sp.length <= 240) G.sp = d.sp.map(v => int(v, 0, 1e8));
     } catch (e) { G.errs++; }
     if (G.gaps + G.errs > 25 && now - G.gapT > 8000) { G.gapT = now; G.gaps = 0; G.errs = 0; G.sy++; guestPresence(); }
   }
@@ -15400,6 +15419,14 @@ const NET = (function () {
     setOff(me, dx, dz, 0);
     if (sd) setOff(sd, dx, dz, 0);
   }
+  function followShadows() {
+    const L = G.sp; if (!L || !L.length || G.view !== 'top') return;
+    for (let i = 0; i + 1 < L.length; i += 2) {
+      const a = G.objs.get(L[i]), b = G.objs.get(L[i + 1]);
+      if (!a || !b || !a.o || !b.o) continue;
+      b.o.position.x = a.o.position.x; b.o.position.z = a.o.position.z;
+    }
+  }
   function guestRender() {
     const now = performance.now();
     if (G.lastR) { const d = now - G.lastR; if (d > 0 && d < 500) G.fps = (G.fps || 60) + (1000 / d - (G.fps || 60)) * 0.05; }
@@ -15424,6 +15451,7 @@ const NET = (function () {
     A.length = w;
     const c = G.c;
     guestPredict(c, now);
+    followShadows();
     if (c && c.v === 'side') {
       if (!G.camInit) { G.camX = c.x; G.camY = c.y; G.camInit = true; }
       G.camX += (c.x - G.camX) * 0.35; G.camY += (c.y - G.camY) * 0.35;
@@ -15481,7 +15509,7 @@ const NET = (function () {
     S.mirror = true;
     G.saveWD = [W, D];
     G.objs.clear(); G.mats.clear(); G.geos.clear(); G.pend.clear(); G.recent.clear(); G.active.length = 0;
-    G.offR.length = 0; G.rHas = false; G.own = false; G.dashT = 0; G.slowT = 0; G.wvx = 0; G.wvz = 0;
+    G.offR.length = 0; G.rHas = false; G.own = false; G.dashT = 0; G.slowT = 0; G.sp = null; G.wvx = 0; G.wvz = 0;
     G.lastN = 0; G.lastF = 0; G.lastAt = 0; G.gaps = 0; G.errs = 0; G.h = null; G.u = null; G.uKey = ''; G.c = null; G.dr = ''; G.ban = -1; G.banT = 0; G.camInit = false; G.view = '';
     G.cq = []; G.pickN = -1; G.pickDone = -1; G.shopOn = false; G.shopLeft = false; G.gs = null; G.famK = null; G.bk2 = '';
     if (S.rm) S.rm.presence({ cq: null }).catch(noop);
