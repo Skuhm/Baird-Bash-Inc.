@@ -225,7 +225,7 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
     <ul class="how">
       <li><b>Move:</b> drag on the left side, or WASD / arrows.</li>
       <li><b>Attack:</b> ATTACK, or J / Space. In The Plunge, in the air, it shoots down.</li>
-      <li><b>Shoot:</b> SHOOT, or L / C. Fires the way you move, or the way you face. Shots come back over time, and each sword hit gives one back.</li>
+      <li><b>Shoot:</b> SHOOT, or L / C. Fires the way you move, or the way you face. When the magazine runs dry, or you stop shooting for 1 second, it reloads all at once in 1.5 seconds. Each sword hit does 20% of the reload.</li>
       <li><b>Dash:</b> DASH, or K / Shift. You can't be hit mid-dash.</li>
       <li><b>Rooms:</b> Brawl (clear waves), Hold (stand in the light), Drop (fall and shoot). Then the Keeper.</li>
     </ul>
@@ -335,7 +335,7 @@ const TUNE = {
   clearTime: 45, waveGap: [7, 6.5, 6], crowdCap: [4, 5, 5],
   holdTime: 40, holdFill: 17, holdMove: 7, holdR: 1.45,
   sW: 3.2, grav: 26, maxFall: 11, airSpeed: 5.2, shotRate: 0.12, shotSpeed: 20, recoil: 1.6, ammo: 8,
-  boltBase: 6, boltRate: 0.2, boltSpeed: 17, boltLife: 0.62, boltRegen: 0.75, shove: 14, shoveHit: 9,
+  boltBase: 6, boltRate: 0.2, boltSpeed: 17, boltLife: 0.62, boltRegen: 0.75, reloadT: 1.5, reloadIdle: 1.0, shove: 14, shoveHit: 9,
   shotBase: 7, stompBase: 14, sideBase: 12, bounce: 9.5, airDash: 13, rowGap: 3.4,
   dropDepth: 58, dropStar: 6, crusher: [1.55, 1.75, 1.95], crusherStar: 0.1,
   bossHp: [3600, 4200, 4800], bossGuard: 14, bossFill: 9,
@@ -1357,10 +1357,7 @@ function updateCoins(dt) {
 function tickShoot(dt, c) {
   const p = g.p;
   if (p.shotCd > 0) p.shotCd -= dt;
-  if (p.ammo < p.ammoMax) {
-    p.ammoRg = (p.ammoRg || 0) + dt;
-    if (p.ammoRg >= TUNE.boltRegen && g.t - (p.lastBolt || -9) > 0.45) { p.ammoRg = 0; p.ammo++; }
-  } else p.ammoRg = 0;
+  magTick(p, dt);
   if (!(c.shoot || c.shootHeld) || p.shotCd > 0 || p.dashT > 0) return;
   if (p.ammo <= 0) { if (c.shoot) sfx('nope'); return; }
   const a = c.aim ? Math.atan2(c.ax, c.az) : c.mag > 0.2 ? Math.atan2(c.mx, c.mz) : p.face;
@@ -1460,11 +1457,26 @@ function tickFoe(e, DT) {
 }
 /* foe HP scaled by level and how deep into the run you are */
 /* one magazine for every way you shoot (falls, bolts, platform shots). Bigger Magazine and combo payouts grow it */
+/* the magazine reloads all at once, never shot by shot: once it runs dry, or after 1s without shooting, a 1.5s reload fills every shot back.
+   Each sword hit does 20% of the reload. Firing a shot starts the reload over. */
+function reloadP(pl) {
+  if (!pl || pl.ammo >= pl.ammoMax) return -1;
+  return pl.ammo <= 0 || g.t - (pl.lastBolt || -9) >= TUNE.reloadIdle ? clamp((pl.ammoRg || 0) / TUNE.reloadT, 0, 1) : -1;
+}
+function magTick(pl, dt) {
+  if (pl.ammo >= pl.ammoMax) { pl.ammoRg = 0; return; }
+  if (reloadP(pl) >= 0) pl.ammoRg = (pl.ammoRg || 0) + dt;
+  if ((pl.ammoRg || 0) >= TUNE.reloadT) { pl.ammoRg = 0; pl.ammo = pl.ammoMax; if (pl === g.me) sfx('clink'); }
+}
+function magHit(pl) {
+  if (pl && pl.ammo < pl.ammoMax) pl.ammoRg = (pl.ammoRg || 0) + TUNE.reloadT * 0.2;
+  if (pl && pl.bh && pl.bh.rel > 0) pl.bh.rel = Math.max(0.01, pl.bh.rel - 0.2);
+}
 function magSize() { return TUNE.ammo + 4 * lv('pockets') + (g.extraShots || 0); }
 function syncMag(fill) {
-  const n = magSize();
   for (const pl of (g.ps && g.ps.length ? g.ps : [g.p])) {
     if (!pl) continue;
+    const n = withP(pl, magSize);
     const grow = Math.max(0, n - (pl.ammoMax || 0));
     pl.ammoMax = n; pl.ammo = fill ? n : Math.max(0, Math.min(n, (pl.ammo || 0) + grow));
   }
@@ -1823,7 +1835,7 @@ function sharedPool(e) {
   if (e && e.markT > 0) s += e.markP || 0;
   if (hasMast('slayer') && e && e.type === 'keeper') s += 0.2;
   if (hasMast('crusher') && e && (e.guard > 0 || e.shield)) s += 0.5;
-  if (hasMast('devotion') && g.fams.length) s += 0.05 * famCount(g.fams[0]);
+  if (hasMast('devotion') && inspFam()) s += 0.05 * famCount(inspFam());
   return s;
 }
 function calcHit(src, e, base, o) {
@@ -1880,7 +1892,7 @@ function strike(e, src, base, kx, kz, stagger, o) {
     if (lv('downpour')) famHit(e, 'tide', V3([0, 6, 9, 12], lv('downpour')));
   } else {
     if (swingSrc(src)) {
-      { const mc = multiChance(e); let n = Math.floor(mc) + (Math.random() < mc % 1 ? 1 : 0); n = Math.min(n, 12); for (let k = 0; k < n; k++) g.echoes.push({ e, t: 0.11 + 0.07 * k, base }); }
+      { const mc = multiChance(e); let n = Math.floor(mc) + (Math.random() < mc % 1 ? 1 : 0); n = Math.min(n, 12); for (let k = 0; k < n; k++) g.echoes.push({ e, t: 0.11 + 0.07 * k, base, by: g.p }); }
       if (lv('splash')) famHit(e, 'tide', V3([0, 4, 6, 8], lv('splash')));
       if (lv('wire') && Math.random() < V3([0, 0.3, 0.45, 0.6], lv('wire'))) famHit(e, 'volt', V3([0, 6, 8, 10], lv('wire')));
     }
@@ -1986,7 +1998,7 @@ function updateEchoes(dt) {
   for (const k of g.echoes) {
     k.t -= dt;
     if (k.t > 0) { keep.push(k); continue; }
-    if (!k.e.dead) { strike(k.e, 'multi', k.base, 0, 0, 0); const P = popAt(k.e); burst(P[0], g.view === 'side' ? P[1] - 0.3 : 0.7, g.view === 'side' ? 0.3 : P[2], 3, 0xc8f4ff, 2, 0.08); }
+    if (!k.e.dead) { withP(k.by && !k.by.dead ? k.by : g.p, () => strike(k.e, 'multi', k.base, 0, 0, 0)); const P = popAt(k.e); burst(P[0], g.view === 'side' ? P[1] - 0.3 : 0.7, g.view === 'side' ? 0.3 : P[2], 3, 0xc8f4ff, 2, 0.08); }
   }
   g.echoes = keep;
 }
@@ -2348,7 +2360,7 @@ function swingHit() {
     if (d - e.r > reach) continue;
     if (Math.abs(angDiff(Math.atan2(dx, dz), p.face)) > TUNE.arcHalf && d > e.r + 0.5) continue;
     if (strike(e, 'slash', TUNE.base[c], dx / d * TUNE.kb[c], dz / d * TUNE.kb[c], c === 2 ? 0.55 : 0.22, { fin: c === 2, still })) {
-      hits++; if (p.ammo < p.ammoMax) p.ammo++;
+      hits++; magHit(p);
       burst(e.x, 0.6, e.z, 5, 0xffffff, 4, 0.12);
     }
   }
@@ -3480,1476 +3492,6 @@ function updateSide(dt, c) {
   genRows();
   if (!g.shaftBoss && g.bottomY) g.meter = clamp(-g.p.y / -g.bottomY, 0, 1);
 }
-/* ================= AREA: Blast Maze (a pillar grid; the bombs belong to the room and you set them off with sword, SHOOT and dash) ================= */
-/* Mechanics follow the classic grid-bomb games (research: bomberman.md, bomberman-deep2.md): + shaped blasts that stop at blocks, bombs are
-   walls, chains, the door under a block that opens once every foe is down, punch / kick / pump, living bombs, the closing squeeze.
-   ATTACK stays the sword. A sword hit punches a bomb 3 tiles; a crit or the third swing kicks it all the way; a bomb that can't move is pumped
-   (+1 range) and multi-hits pump it again. SHOOT sets a bomb off from range. A dash kicks a bomb, or shoves a foe down its lane.
-   Every blast you cause hits foes through strike(), so crit, multi-hit, finisher powers, burn and shock all count. Names and look are our own. */
-const BM_FUSE = 2.2, BM_FUSE_EMBER = 1.4, BM_FLAME = 0.5, BM_LINK = 0.1, BM_WIN = 0.45, BM_SPD = 4.0, BM_DASH = 11, BM_KICK = 9, BM_SHOVE = 12;
-const BM_PUNCH = 3, BM_RMAX = 5, BM_BLAST = 30, BM_BONK = 8, BM_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const BM_COL = { pillar: 0x6c6480, pillarTop: 0x8d86a3, block: 0x3f8f86, blockTop: 0x6fd0be, hard: 0x4a4060, hardTop: 0x6d6188,
-  zoneP: 0xffb030, zoneE: 0xff3b3b, zoneK: 0xffd166 };
-const BM_M = { flame: basic(0xffb347, 0.8, true), core: basic(0xfff2c0, 0.9, true), ember: basic(0xff5a1f, 0.45, true),
-  lane: basic(0xffffff, 0.22), laneFar: basic(0xffffff, 0.09) };
-
-/* ----- the grid (g.ad holds it; wiped every room) ----- */
-function bm_key(x, z) { return x + ',' + z; }
-function bm_ix(x, z) { const A = g.ad; return (x + A.nx) + (z + A.nz) * A.cw; }
-function bm_in(x, z) { const A = g.ad; return !!A.cell && x >= -A.nx && x <= A.nx && z >= -A.nz && z <= A.nz; }
-function bm_cell(x, z) { return bm_in(x, z) ? g.ad.cell[bm_ix(x, z)] : 1; }      // 0 open, 1 pillar/edge, 2 block, 3 pressure block
-function bm_isPillarSpot(x, z) { const A = g.ad; return ((x + A.nx) & 1) === 1 && ((z + A.nz) & 1) === 1; }
-function bm_bombAt(x, z, not) { const L = g.ad.bombs; if (!L) return null; for (const b of L) if (!b.dead && b !== not && b.x === x && b.z === z) return b; return null; }
-/* can `who` (a player, or null for foes) stand in tile x, z? ghosts pass blocks */
-function bm_free(x, z, who, ghost) {
-  const c = bm_cell(x, z);
-  if (c === 1 || c === 3 || (c === 2 && !ghost)) return false;
-  const b = bm_bombAt(x, z);
-  return !b || !!(who && b.pass.has(who));
-}
-function bm_init() {
-  const A = g.ad;
-  A.nx = Math.round(W - 0.5); A.nz = Math.round(D - 0.5); A.cw = 2 * A.nx + 1;
-  A.cell = new Uint8Array(A.cw * (2 * A.nz + 1));
-  A.props = []; A.hide = []; A.bombs = []; A.flames = []; A.embers = []; A.pend = []; A.foes = []; A.kegHomes = [];
-  A.evN = 0; A.door = null; A.press = null; A.kills = 0; A.G = areaGroup(); A.lanes = [];
-  A.n = { punch: 0, kick: 0, pump: 0, shot: 0, shove: 0, bonk: 0, blastHits: 0, blastCrits: 0 };
-}
-function bm_addBlock(x, z) {
-  const A = g.ad, i = bm_ix(x, z);
-  A.cell[i] = 2;
-  /* soft blocks break only to blasts (huge hp so sword and bolts just chip them) */
-  const pr = addProp('crate', x, z, { w: 0.47, d: 0.47, h: 0.72, hp: 1e6, walk: true, col: BM_COL.block, top: BM_COL.blockTop, onBreak: () => bm_blockGone(x, z) });
-  const fr = pr.mesh.children[pr.mesh.children.length - 1]; if (fr) fr.scale.set(0.99, 1, 0.99);
-  A.props[i] = pr;
-  return pr;
-}
-function bm_blockGone(x, z) {
-  const A = g.ad; if (!A.cell) return;
-  const i = bm_ix(x, z);
-  if (A.cell[i] === 2) A.cell[i] = 0;
-  A.props[i] = null;
-  const h = A.hide[i];
-  if (h) { A.hide[i] = null; bm_reveal(x, z, h); }
-}
-function bm_breakBlock(x, z) {
-  const A = g.ad, i = bm_ix(x, z);
-  if (A.cell[i] !== 2) return;
-  const pr = A.props[i];
-  if (pr && !pr.dead) breakProp(pr); else bm_blockGone(x, z);
-}
-/* ----- layout plans (room generator): A.cell is filled as a plan first (0 open, 1 pillar, 2 block, 3 hard wall), checked, then built ----- */
-function bm_grid() { const A = g.ad; for (let z = -A.nz; z <= A.nz; z++) for (let x = -A.nx; x <= A.nx; x++) if (bm_isPillarSpot(x, z)) A.cell[bm_ix(x, z)] = 1; }
-function bm_put(x, z, v, res) { const A = g.ad; if (!bm_in(x, z) || A.cell[bm_ix(x, z)] !== 0 || res.has(bm_key(x, z))) return; A.cell[bm_ix(x, z)] = v; }
-/* blocks on open tiles not in `res`, at `dens` (a number, or a function of x, z); ok() limits where */
-function bm_scatter(dens, res, ok) {
-  const A = g.ad;
-  for (let z = -A.nz; z <= A.nz; z++) for (let x = -A.nx; x <= A.nx; x++) {
-    const i = bm_ix(x, z);
-    if (A.cell[i] !== 0 || res.has(bm_key(x, z)) || (ok && !ok(x, z))) continue;
-    if (rr() < (typeof dens === 'function' ? dens(x, z) : dens)) A.cell[i] = 2;
-  }
-}
-/* left/right mirror (Spelunky): the right half copies the left half's blocks (the pillar grid is symmetric) */
-function bm_mirror(res) {
-  const A = g.ad;
-  for (let z = -A.nz; z <= A.nz; z++) for (let x = 1; x <= A.nx; x++) {
-    const i = bm_ix(x, z);
-    if (A.cell[i] === 1 || A.cell[i] === 3 || res.has(bm_key(x, z))) continue;
-    A.cell[i] = A.cell[bm_ix(-x, z)] === 2 ? 2 : 0;
-  }
-}
-/* obstacle chunks (Spelunky): a small block pattern round a pillar, each tile rolled on its own (80%), flipped up/down at random */
-const BM_CHUNKS = [
-  [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]],   // ring
-  [[0, -1], [-1, 0], [1, 0], [0, 1]],                                       // plus
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]],                                     // corners
-  [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0]]                             // cup
-];
-function bm_chunks(n, res, ok) {
-  const A = g.ad, pil = [];
-  for (let z = -A.nz; z <= A.nz; z++) for (let x = -A.nx; x <= A.nx; x++) if (bm_isPillarSpot(x, z) && (!ok || ok(x, z))) pil.push([x, z]);
-  for (const p of rshuffle(pil).slice(0, n)) {
-    const c = rpick(BM_CHUNKS), fz = rr() < 0.5 ? -1 : 1;
-    for (const o of c) if (rr() < 0.8) bm_put(p[0] + o[0], p[1] + o[1] * fz, 2, res);
-  }
-}
-function bm_startTiles() { return g.ps.map(p => [Math.round(p.x), Math.round(p.z)]); }
-/* flood fill from `starts` over tiles that pass(x, z); returns a seen flag per tile */
-function bm_flood(starts, pass) {
-  const A = g.ad, seen = new Uint8Array(A.cell.length), q = [];
-  for (const s of starts) if (bm_in(s[0], s[1]) && pass(s[0], s[1]) && !seen[bm_ix(s[0], s[1])]) { seen[bm_ix(s[0], s[1])] = 1; q.push(s); }
-  for (let h = 0; h < q.length; h++) {
-    const x = q[h][0], z = q[h][1];
-    for (const d of BM_DIRS) {
-      const nx = x + d[0], nz = z + d[1];
-      if (!bm_in(nx, nz) || seen[bm_ix(nx, nz)] || !pass(nx, nz)) continue;
-      seen[bm_ix(nx, nz)] = 1; q.push([nx, nz]);
-    }
-  }
-  return seen;
-}
-/* every tile that is not a pillar or hard wall can be reached from the start (blocks count, blasts clear them).
-   `inner`: also inside the middle that is left once the falling blocks fill the outer two rings (Hold Out) */
-function bm_linked(inner) {
-  const A = g.ad, soft = (x, z) => { const c = bm_cell(x, z); return c === 0 || c === 2; };
-  const full = bm_flood(bm_startTiles(), soft);
-  for (let z = -A.nz; z <= A.nz; z++) for (let x = -A.nx; x <= A.nx; x++) if (soft(x, z) && !full[bm_ix(x, z)]) return false;
-  if (!inner) return true;
-  const inn = (x, z) => soft(x, z) && Math.abs(x) <= A.nx - 2 && Math.abs(z) <= A.nz - 2;
-  let s = null;
-  for (let z = 2 - A.nz; z <= A.nz - 2 && !s; z++) for (let x = 2 - A.nx; x <= A.nx - 2; x++) if (inn(x, z)) { s = [x, z]; break; }
-  if (!s) return false;
-  const seen = bm_flood([s], inn);
-  for (let z = 2 - A.nz; z <= A.nz - 2; z++) for (let x = 2 - A.nx; x <= A.nx - 2; x++) if (inn(x, z) && !seen[bm_ix(x, z)]) return false;
-  return true;
-}
-/* hard wall links (the same permanent wall the falling blocks leave): each fills the gap between two pillars so a wall runs 3 tiles.
-   One only stays if bm_linked() still holds, so no pocket is ever sealed off. */
-function bm_links(n, res, ok, mirror, inner) {
-  const A = g.ad, cand = [];
-  for (let z = 1 - A.nz; z < A.nz; z++) for (let x = 1 - A.nx; x < A.nx; x++) {
-    const ox = ((x + A.nx) & 1) === 1, oz = ((z + A.nz) & 1) === 1;
-    if (ox === oz || (mirror && x > 0) || A.cell[bm_ix(x, z)] !== 0 || res.has(bm_key(x, z)) || (ok && !ok(x, z))) continue;
-    cand.push([x, z]);
-  }
-  let put = 0;
-  for (const t of rshuffle(cand)) {
-    if (put >= n) break;
-    const set = mirror && t[0] !== 0 ? [t, [-t[0], t[1]]] : [t];
-    if (set.some(s => A.cell[bm_ix(s[0], s[1])] !== 0 || res.has(bm_key(s[0], s[1])))) continue;
-    set.forEach(s => { A.cell[bm_ix(s[0], s[1])] = 3; });
-    if (bm_linked(inner)) put++; else set.forEach(s => { A.cell[bm_ix(s[0], s[1])] = 0; });
-  }
-  return put;
-}
-/* the solution path (Spelunky): the cheapest route from the start over open tiles (free) and blocks (cost 1), never through `solid`
-   tiles; clears the blocks on the route to the nearest tile that passes goal(x, z). False if no tile does. */
-function bm_carve(goal, solid) {
-  const A = g.ad, N = A.cell.length, cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N);
-  const pass = i => (A.cell[i] === 0 || A.cell[i] === 2) && !(solid && solid.has(i));
-  for (const s of bm_startTiles()) if (bm_in(s[0], s[1]) && pass(bm_ix(s[0], s[1]))) cost[bm_ix(s[0], s[1])] = 0;
-  for (;;) {
-    let u = -1, best = Infinity;
-    for (let i = 0; i < N; i++) if (!done[i] && cost[i] < best) { best = cost[i]; u = i; }
-    if (u < 0) return false;
-    done[u] = 1;
-    const x = u % A.cw - A.nx, z = Math.floor(u / A.cw) - A.nz;
-    if (goal(x, z)) { for (let i = u; i >= 0; i = prev[i]) if (A.cell[i] === 2) A.cell[i] = 0; return true; }
-    for (const d of BM_DIRS) {
-      const nx = x + d[0], nz = z + d[1];
-      if (!bm_in(nx, nz)) continue;
-      const v = bm_ix(nx, nz);
-      if (done[v] || !pass(v)) continue;
-      const c = best + (A.cell[v] === 2 ? 1 : 0) + 0.001;   // the tiny step cost keeps routes short
-      if (c < cost[v]) { cost[v] = c; prev[v] = u; }
-    }
-  }
-}
-/* kegs are the only way to blast: make sure `need` of them can be swung at from the start without blasting first */
-function bm_reachKegs(kegs, need) {
-  const kegI = new Set(kegs.map(k => bm_ix(k[0], k[1])));
-  const side = k => BM_DIRS.map(d => [k[0] + d[0], k[1] + d[1]]).filter(n => bm_in(n[0], n[1]));
-  need = Math.min(need, kegs.length);
-  for (let t = 0; t < 5; t++) {
-    const R = bm_flood(bm_startTiles(), (x, z) => bm_cell(x, z) === 0 && !kegI.has(bm_ix(x, z)));
-    const cut = kegs.filter(k => !side(k).some(n => R[bm_ix(n[0], n[1])]));
-    if (kegs.length - cut.length >= need) return;
-    const goal = new Set();
-    cut.forEach(k => side(k).forEach(n => goal.add(bm_ix(n[0], n[1]))));
-    if (!bm_carve((x, z) => goal.has(bm_ix(x, z)), kegI)) return;
-  }
-}
-/* turn the plan into props: pillars, soft blocks, hard walls. Returns the soft blocks. */
-function bm_build() {
-  const A = g.ad, blocks = [];
-  for (let z = -A.nz; z <= A.nz; z++) for (let x = -A.nx; x <= A.nx; x++) {
-    const c = A.cell[bm_ix(x, z)];
-    if (c === 1) addProp('pillar', x, z, { w: 0.5, d: 0.5, h: 0.75, col: BM_COL.pillar, top: BM_COL.pillarTop });
-    else if (c === 2) { bm_addBlock(x, z); blocks.push([x, z]); }
-    else if (c === 3) addProp('wall', x, z, { w: 0.5, d: 0.5, h: 0.95, col: BM_COL.hard, top: BM_COL.hardTop });
-  }
-  return blocks;
-}
-/* the start tiles and everything two steps from them stay clear */
-function bm_safeSet() {
-  const S = new Set(), q = [];
-  for (const p of g.ps) q.push([Math.round(p.x), Math.round(p.z), 0]);
-  while (q.length) {
-    const [x, z, d] = q.shift(), k = bm_key(x, z);
-    if (S.has(k)) continue;
-    S.add(k);
-    if (d >= 2) continue;
-    for (const dd of BM_DIRS) { const nx = x + dd[0], nz = z + dd[1]; if (bm_in(nx, nz) && !bm_isPillarSpot(nx, nz)) q.push([nx, nz, d + 1]); }
-  }
-  return S;
-}
-/* soft blocks hide gold, hearts and spare kegs (rewards feed the run, so no area-only panels) */
-function bm_hideItems(blocks, chance) {
-  const A = g.ad;
-  for (const b of blocks) {
-    const i = bm_ix(b[0], b[1]);
-    if (A.hide[i]) continue;
-    if (Math.random() < chance) { const r = Math.random(); A.hide[i] = r < 0.55 ? 'gold' : r < 0.9 ? 'keg' : 'heart'; }
-  }
-}
-function bm_spot(minD, ok) {
-  const A = g.ad; let best = null, bd = -1;
-  for (let k = 0; k < 90; k++) {
-    const x = Math.floor(rnd(-A.nx, A.nx + 1)), z = Math.floor(rnd(-A.nz, A.nz + 1));
-    if (bm_cell(x, z) !== 0 || bm_bombAt(x, z) || (ok && !ok(x, z))) continue;
-    let d = 99;
-    for (const p of liveP()) d = Math.min(d, Math.abs(p.x - x) + Math.abs(p.z - z));
-    for (const e of g.enemies) if (!e.dead) d = Math.min(d, (Math.abs(e.x - x) + Math.abs(e.z - z)) * 2);
-    if (d >= minD) return [x, z];
-    if (d > bd) { bd = d; best = [x, z]; }
-  }
-  return best || [0, -A.nz];
-}
-/* open tiles for kegs: away from the start, spread out, preferably next to a block */
-function bm_kegSpots(n, minStart, ok) {
-  const A = g.ad, cand = [], out = [];
-  for (let z = -A.nz; z <= A.nz; z++) for (let x = -A.nx; x <= A.nx; x++) {
-    if (bm_cell(x, z) !== 0 || bm_bombAt(x, z) || bm_occupant(x, z)) continue;
-    let d = 99; for (const p of g.ps) d = Math.min(d, Math.abs(p.x - x) + Math.abs(p.z - z));
-    if (d < minStart || (ok && !ok(x, z))) continue;
-    cand.push([x, z]);
-  }
-  shuffle(cand);
-  for (const t of cand) { if (out.length >= n) break; if (out.some(o => Math.abs(o[0] - t[0]) + Math.abs(o[1] - t[1]) < 3)) continue; out.push(t); }
-  return out;
-}
-function bm_nextToBlock(x, z) { return BM_DIRS.some(d => bm_cell(x + d[0], z + d[1]) === 2); }
-function bm_ring(hx, hz) {
-  const L = [];
-  for (let x = -hx; x < hx; x++) L.push([x, -hz]);
-  for (let z = -hz; z < hz; z++) L.push([hx, z]);
-  for (let x = hx; x > -hx; x--) L.push([x, hz]);
-  for (let z = hz; z > -hz; z--) L.push([-hx, z]);
-  return L;
-}
-/* the same loop for any rectangle (corners on odd lanes, so it never crosses a pillar) */
-function bm_rect(x0, z0, x1, z1) {
-  const L = [];
-  for (let x = x0; x < x1; x++) L.push([x, z0]);
-  for (let z = z0; z < z1; z++) L.push([x1, z]);
-  for (let x = x1; x > x0; x--) L.push([x, z1]);
-  for (let z = z1; z > z0; z--) L.push([x0, z]);
-  return L;
-}
-/* clockwise on screen from the bottom-left corner (screen up is -z) */
-function bm_spiral(hx, hz) {
-  const L = [];
-  for (let z = hz; z > -hz; z--) L.push([-hx, z]);
-  for (let x = -hx; x < hx; x++) L.push([x, -hz]);
-  for (let z = -hz; z < hz; z++) L.push([hx, z]);
-  for (let x = hx; x > -hx; x--) L.push([x, hz]);
-  return L;
-}
-
-/* ----- things under the blocks ----- */
-function bm_reveal(x, z, kind) {
-  const A = g.ad;
-  if (kind === 'heart') { dropHeart(x, z); return; }
-  if (kind === 'gold') { dropGold(x, z, 2); burst(x, 0.5, z, 8, 0xffe066, 3, 0.1); return; }
-  if (kind === 'keg') { if (!bm_bombAt(x, z)) { const b = bm_addBomb(x, z, null, 2, 'keg'); b.safe = BM_FLAME + 0.1; pop('KEG', x, 1.3, z, ''); } return; }
-  if (kind === 'door') {
-    const G = new THREE.Group(); G.position.set(x, 0, z); A.G.add(G);
-    const padM = basic(0xff5a5a, 0.45, true), glowM = basic(0xff5a5a, 0.45, true);
-    add(G, geo.plane, padM, 0.9, 1, 0.9, 0, 0.03, 0);
-    const post = lam(0xd9c27a);
-    add(G, geo.box, post, 0.12, 1.1, 0.12, -0.36, 0.55, 0); add(G, geo.box, post, 0.12, 1.1, 0.12, 0.36, 0.55, 0);
-    add(G, geo.box, post, 0.86, 0.14, 0.16, 0, 1.12, 0);
-    const glow = add(G, geo.box, glowM, 0.6, 0.95, 0.04, 0, 0.5, 0);
-    A.door = { x, z, mesh: G, glow, padM, glowM, safe: 0.6, cd: 0, lastEv: null, open: false };
-    pop('DOOR!', x, 1.8, z, 'word'); sfx('door'); burst(x, 0.6, z, 16, 0x9ffcff, 4, 0.12);
-  }
-}
-/* bombing the found door wakes fast chasers (they can't be hurt for 2s) and so locks it again */
-function bm_punish(x, z, n) {
-  const A = g.ad;
-  let k = A.foes.filter(e => !e.dead && e.type === 'bm_dart').length;
-  for (let j = 0; j < n && k < 4; j++, k++) { const e = bm_spawn('bm_dart', x, z, { delay: 0.3 }); e.bmInv = 2; }
-  pop('YOU WOKE THEM', x, 2.0, z, 'word'); sfx('roar');
-}
-
-/* ----- bombs: room kegs (dormant until lit), enemy bombs, curled living bombs ----- */
-function bm_ev(owner, hitP) { return { id: ++g.ad.evN, owner: owner || null, hitP: hitP || new Set(), hitE: new Set(), kills: 0 }; }
-function bm_isP(o) { return !!o && g.ps.indexOf(o) >= 0; }
-function bm_tw(o) {
-  if (!bm_isP(o)) return {};
-  return { ember: famCount('ember') > 0, volt: famCount('volt') > 0, tide: famCount('tide') > 0, shade: famCount('shade') > 0 };
-}
-function bm_fuseFor() { return famCount('ember') > 0 ? BM_FUSE_EMBER : BM_FUSE; }
-function bm_addBomb(x, z, owner, range, kind, fuse) {
-  const A = g.ad;
-  const b = { x, z, px: x, pz: z, fuse: fuse || Infinity, fuse0: fuse || BM_FUSE, range, owner: owner || null, kind, pass: new Set(), ev: null, slide: null,
-    dead: false, te: Infinity, zone: [], zm: [], home: null, foe: null, safe: 0, zc: -1 };
-  for (const p of g.ps) if (!p.dead && Math.abs(p.x - x) < 0.5 + TUNE.pR && Math.abs(p.z - z) < 0.5 + TUNE.pR) b.pass.add(p);
-  const G = new THREE.Group(); G.position.set(x, 0, z); A.G.add(G);
-  if (kind === 'keg') {
-    add(G, geo.cyl, lam(0xb5562e), 0.32, 0.62, 0.32, 0, 0.31, 0);
-    add(G, geo.cyl, lam(0x3a2a20), 0.34, 0.07, 0.34, 0, 0.18, 0); add(G, geo.cyl, lam(0x3a2a20), 0.34, 0.07, 0.34, 0, 0.46, 0);
-    add(G, geo.cyl, lam(0xffd166), 0.12, 0.05, 0.12, 0, 0.64, 0);
-    b.spark = add(G, geo.sphere, basic(0xffd166), 0.08, 0.08, 0.08, 0, 0.74, 0);
-  } else if (kind === 'live') {
-    add(G, geo.sphere, lam(0xff8a3d), 0.34, 0.3, 0.34, 0, 0.32, 0);
-    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; add(G, geo.cone, lam(0x3a2a20), 0.07, 0.18, 0.07, Math.sin(a) * 0.3, 0.32, Math.cos(a) * 0.3).rotation.set(Math.cos(a) * 1.4, 0, -Math.sin(a) * 1.4); }
-    add(G, geo.sphere, M.white, 0.07, 0.08, 0.04, -0.1, 0.42, 0.3); add(G, geo.sphere, M.white, 0.07, 0.08, 0.04, 0.1, 0.42, 0.3);
-    b.spark = add(G, geo.sphere, basic(0xff5040), 0.08, 0.08, 0.08, 0, 0.7, 0);
-  } else {
-    add(G, geo.sphere, lam(0x4a1616), 0.31, 0.31, 0.31, 0, 0.33, 0);
-    add(G, geo.cyl, lam(0x8a8fa8), 0.09, 0.12, 0.09, 0, 0.66, 0);
-    b.spark = add(G, geo.sphere, basic(0xff5040), 0.07, 0.07, 0.07, 0, 0.76, 0);
-  }
-  b.mesh = G;
-  b.ringM = basic(BM_COL.zoneK, 0.85); b.fillM = basic(BM_COL.zoneK, 0.45); b.zmat = basic(BM_COL.zoneK, 0.15);
-  b.ring = add(A.G, geo.outline, b.ringM, 0.45, 1, 0.45, x, 0.06, z);
-  b.fill = add(A.G, geo.circle, b.fillM, 0.01, 1, 0.01, x, 0.055, z);
-  A.bombs.push(b);
-  return b;
-}
-function bm_addKeg(x, z, home) { const b = bm_addBomb(x, z, null, 2, 'keg'); b.home = home; return b; }
-function bm_killBomb(b) {
-  b.dead = true;
-  rm(b.mesh); rm(b.ring); rm(b.fill);
-  for (const m of b.zm) rm(m);
-  b.zm.length = 0;
-}
-function bm_light(b, fuse) { if (b.fuse === Infinity) { b.fuse = b.fuse0 = fuse; sfx('clink'); } }
-function bm_zoneCol(b) { return bm_isP(b.owner) ? BM_COL.zoneP : b.fuse === Infinity ? BM_COL.zoneK : BM_COL.zoneE; }
-/* the tiles a blast from (x, z) would fill right now: stops at pillars, at the first block (which breaks) and at the next bomb */
-function bm_zoneAt(x, z, range, self) {
-  const out = [[x, z]];
-  for (const d of BM_DIRS) {
-    for (let k = 1; k <= range; k++) {
-      const tx = x + d[0] * k, tz = z + d[1] * k, c = bm_cell(tx, tz);
-      if (c === 1 || c === 3) break;
-      out.push([tx, tz]);
-      if (c === 2 || bm_bombAt(tx, tz, self)) break;
-    }
-  }
-  return out;
-}
-function bm_explode(b) {
-  if (b.dead) return;
-  const A = g.ad;
-  if (b.slide) { b.x = Math.round(b.px); b.z = Math.round(b.pz); b.slide = null; }
-  const ev = b.ev || bm_ev(b.owner);
-  bm_killBomb(b);
-  if (b.home) b.home.t = 6;
-  if (b.foe && !b.foe.dead) {
-    /* a curled living bomb: if you made it yours it takes its own blast; if not, it shrugs it off and walks on */
-    const e = b.foe;
-    if (!bm_isP(ev.owner)) e.bmInv = BM_FLAME + 0.05;
-    bm_uncurl(e, b.x, b.z);
-  }
-  const tw = bm_tw(ev.owner);
-  bm_blast(b.x, b.z, b.range, ev, tw, false);
-  if (tw.volt) for (const o of A.bombs) {
-    if (o.dead || Math.max(Math.abs(o.x - b.x), Math.abs(o.z - b.z)) > 2) continue;
-    if (!o.ev) o.ev = ev;
-    if (o.fuse > 0.02) { o.fuse = 0.02; zapLine(b.x, 0.5, b.z, o.px, 0.5, o.pz); sfx('zap'); }
-  }
-  if (tw.tide) A.pend.push({ x: b.x, z: b.z, range: Math.max(1, b.range - 1), t: 0.4, ev: bm_ev(ev.owner, ev.hitP), tw });
-  sfx('boom'); shake(b.range >= 4 ? 0.3 : 0.22);
-  burst(b.x, 0.5, b.z, 16, bm_isP(ev.owner) ? 0xffb030 : 0xff5040, 6, 0.15);
-}
-function bm_blast(x, z, range, ev, tw, slow) {
-  const A = g.ad, tiles = bm_zoneAt(x, z, range, null);
-  for (const t of tiles) {
-    const tx = t[0], tz = t[1], center = tx === x && tz === z;
-    const m = add(A.G, geo.box, center ? BM_M.core : BM_M.flame, 0.92, center ? 0.5 : 0.3, 0.92, tx, center ? 0.25 : 0.15, tz);
-    A.flames.push({ x: tx, z: tz, sx: x, sz: z, t: BM_FLAME, ev, mesh: m, seen: new Set(), slow, ember: !!tw.ember, dead: false });
-    const o = bm_bombAt(tx, tz);
-    if (o && !(o.safe > 0)) { if (!o.ev) o.ev = ev; o.fuse = Math.min(o.fuse, BM_LINK); }
-    if (bm_cell(tx, tz) === 2) bm_breakBlock(tx, tz);
-  }
-}
-/* a swing, a dash or a shoved foe moves a bomb: `max` tiles, then it stops (punch 3, kick until it hits something) */
-function bm_kick(b, dx, dz, pl, max) {
-  b.slide = { dx, dz, sp: BM_KICK * (bm_tw(pl).shade ? 1.5 : 1), by: pl, n: 0, max };
-  b.pass.clear();
-  sfx('thud'); burst(b.px, 0.3, b.pz, 6, 0xffffff, 3, 0.08);
-}
-function bm_pump(b, n, multi) {
-  const was = b.range;
-  b.range = Math.min(BM_RMAX, b.range + n);
-  g.ad.n.pump++;
-  if (b.range > was) pop((multi ? 'MULTI ' : '') + '+' + (b.range - was) + ' RANGE', b.px, 1.5 + (multi ? 0.35 : 0), b.pz, multi ? 'multi' : 'gold');
-  else pop('MAX RANGE', b.px, 1.5, b.pz, '');
-  burst(b.px, 0.5, b.pz, 8, 0xffd166, 3, 0.1);
-}
-/* the sword (mode punch/kick) or a dash (mode dash) hits a bomb from the side opposite (dx, dz). The hitter owns it now. */
-function bm_hitBomb(b, dx, dz, pl, mode, word) {
-  if (b.dead) return;
-  b.owner = pl;
-  bm_light(b, bm_fuseFor());
-  if (b.slide) { b.x = Math.round(b.px); b.z = Math.round(b.pz); b.px = b.x; b.pz = b.z; b.slide = null; }
-  const nx = b.x + dx, nz = b.z + dz, who = bm_occupant(nx, nz, b.foe);
-  if (who && who.area) { bm_bonk(b, who, pl); return; }
-  if (bm_cell(nx, nz) === 0 && !bm_bombAt(nx, nz, b) && !who) {
-    bm_kick(b, dx, dz, pl, mode === 'punch' ? BM_PUNCH : 99);
-    g.ad.n[mode === 'punch' ? 'punch' : 'kick']++;
-    if (word) pop(word, b.px, 1.3, b.pz, mode === 'punch' ? '' : 'crit');
-  } else if (mode !== 'dash') bm_pump(b, 1, false);
-}
-/* a sliding bomb runs into a foe: one hit (it counts like a blast in the classic) and a short stun; the bomb stops there and goes off fast */
-function bm_bonk(b, e, by) {
-  if (e.dead) return;
-  b.fuse = Math.min(b.fuse, 0.3);
-  g.ad.n.bonk++;
-  if (e.boss && bm_front(e, b.px, b.pz)) { pop('CLANG', e.x, 1.9, e.z, 'word'); sfx('clink'); return; }
-  const sh = e.shield; e.shield = false;
-  if (bm_isP(by)) withP(by, () => strike(e, 'slash', BM_BONK, 0, 0, 0.8));
-  else damageEnemy(e, BM_BONK, 0, 0, 0.8, null);
-  e.shield = sh;
-  if (!e.dead && bm_tw(by).shade) { e.markT = 3; e.markP = 0.25; e.bmMark = 3; pop('MARKED', e.x, 2.1, e.z, 'shade'); }
-  pop('BONK', e.x, 1.8, e.z, 'word'); sfx('thud'); shake(0.12);
-}
-/* SHOOT: a bolt that hits a bomb sets it off (the shooter owns the blast) */
-function bm_shootBomb(b, pl) {
-  if (b.dead) return;
-  if (!bm_isP(pl)) pl = g.ps[0];
-  if (!b.ev) { b.owner = pl; b.ev = bm_ev(pl); }
-  if (b.fuse === Infinity) b.fuse0 = BM_LINK;
-  b.fuse = Math.min(b.fuse, BM_LINK);
-  g.ad.n.shot++;
-  burst(b.px, 0.5, b.pz, 8, 0xffe08a, 4, 0.1);
-}
-function bm_occupant(x, z, not) {
-  for (const p of g.ps) if (!p.dead && Math.abs(p.x - x) < 0.8 && Math.abs(p.z - z) < 0.8) return p;
-  for (const e of g.enemies) if (e !== not && !e.dead && e.spawnT <= 0 && Math.abs(e.x - x) < 0.5 + e.r * 0.6 && Math.abs(e.z - z) < 0.5 + e.r * 0.6) return e;
-  return null;
-}
-function bm_slide(b, dt) {
-  const s = b.slide, step = s.sp * dt;
-  const rel = (b.px - b.x) * s.dx + (b.pz - b.z) * s.dz, nx = b.x + s.dx, nz = b.z + s.dz;
-  let who = null;
-  const open = s.n < s.max && bm_cell(nx, nz) === 0 && !bm_bombAt(nx, nz, b) && !(who = bm_occupant(nx, nz, b.foe));
-  if (!open && rel + step >= 0) {
-    b.px = b.x; b.pz = b.z; b.slide = null;
-    if (who && who.area && s.n < s.max) bm_bonk(b, who, s.by);
-    return;
-  }
-  b.px += s.dx * step; b.pz += s.dz * step;
-  const ox = b.x, oz = b.z;
-  b.x = Math.round(b.px); b.z = Math.round(b.pz);
-  if (b.x !== ox || b.z !== oz) s.n++;
-}
-function bm_inTile(o, x, z, r) { return Math.abs(o.x - x) < 0.5 + r * 0.5 && Math.abs(o.z - z) < 0.5 + r * 0.5; }
-/* a player in a flame: your own fire is the same fire (20% max HP), once per blast chain, and once a room it leaves you at 1 HP */
-function bm_burnP(p, f) {
-  const ev = f.ev;
-  if (p.dead || p.down || ev.hitP.has(p) || p.iframe > 0 || p.dashI > 0) return;
-  ev.hitP.add(p);
-  if (bm_isP(ev.owner) || !ev.owner) {
-    const dmg = Math.round(p.maxHp * 0.2 * 1.15);
-    if (p.hp - dmg <= 0 && !p.bmSaved) {
-      p.bmSaved = true; p.hp = 1; p.iframe = 1.2;
-      withP(p, () => gotHit());
-      pop('CLOSE CALL', p.x, 1.9, p.z, 'word'); burst(p.x, 0.7, p.z, 24, 0xffffff, 6, 0.15);
-      shake(0.4); g.flash = 0.4; sfx('brk');
-      return;
-    }
-    hurtPlayer(0.2 * p.maxHp / TUNE.hitHp, f.sx, f.sz, false, p);
-  } else hurtPlayer(0.22 * p.maxHp / TUNE.hitHp, f.sx, f.sz, false, p);
-}
-/* a foe in a flame: your blasts go through strike() as sword finishers, so crits, multi-hits and finisher powers apply */
-function bm_burnE(e, f) {
-  if (e.dead || e.spawnT > 0 || e.bmInv > 0 || f.seen.has(e)) return;
-  f.seen.add(e);
-  const ev = f.ev;
-  if (ev.hitE.has(e)) return;
-  const F = FOE[e.type];
-  if (F && F.blast && F.blast(e, f) === false) return;
-  ev.hitE.add(e);
-  const o = ev.owner, base = e.bmBase || BM_BLAST, stg = F && F.bmStag !== undefined ? F.bmStag : 0.5, sh = e.shield;
-  e.shield = false;
-  if (bm_isP(o)) {
-    const ok = withP(o, () => strike(e, 'slash', base, 0, 0, stg, { fin: true }));
-    if (ok) { g.ad.n.blastHits++; if (g.last && g.last.crit) g.ad.n.blastCrits++; }
-  } else { damageEnemy(e, base, 0, 0, stg, null); if (!e.dead) pop(fmt(base), e.x, 1.3, e.z, ''); }
-  e.shield = sh;
-  if (f.slow && !e.dead) { e.slow = Math.max(e.slow || 0, 0.5); e.slowT = 2; }
-  if (e.dead) {
-    ev.kills++;
-    g.score += Math.min(10000, 100 * Math.pow(2, ev.kills - 1));
-    if (ev.kills >= 2) pop('CHAIN x' + ev.kills, e.x, 2.1, e.z, 'word');
-  }
-}
-function bm_clearBombs() {
-  const A = g.ad; if (!A.cell) return;
-  for (const b of A.bombs) if (!b.dead) bm_killBomb(b);
-  for (const f of A.flames) rm(f.mesh);
-  for (const m of A.embers) rm(m.mesh);
-  A.bombs = []; A.flames = []; A.embers = []; A.pend = []; A.press = null;
-}
-
-/* ----- one step of the bomb world ----- */
-function bm_tick(dt) {
-  const A = g.ad;
-  for (const e of g.enemies) if (e.bmInv > 0) e.bmInv -= dt;
-  for (const b of A.bombs) {
-    if (b.dead) continue;
-    for (const p of b.pass) if (p.dead || Math.abs(p.x - b.px) >= 0.5 + TUNE.pR - 0.02 || Math.abs(p.z - b.pz) >= 0.5 + TUNE.pR - 0.02) b.pass.delete(p);
-    if (b.safe > 0) b.safe -= dt;
-    if (b.slide) bm_slide(b, dt);
-    if (b.fuse !== Infinity) b.fuse -= dt;
-    if (b.foe) { if (b.foe.dead) b.foe = null; else { b.foe.x = b.px; b.foe.z = b.pz; } }
-  }
-  /* your dash's fire trail lights a bomb it touches, fast (Ember lights fuses) */
-  if (g.fires && g.fires.length) for (const fi of g.fires) for (const b of A.bombs) {
-    if (b.dead || b.fuse <= 0.6 || Math.abs(fi.x - b.px) > 0.75 || Math.abs(fi.z - b.pz) > 0.75) continue;
-    if (!bm_isP(b.owner)) b.owner = nearestP(b.px, b.pz);
-    if (b.fuse === Infinity) b.fuse0 = 0.6;
-    b.fuse = 0.6;
-  }
-  for (const b of A.bombs.slice()) if (!b.dead && b.fuse <= 0) bm_explode(b);
-  for (const q of A.pend) { q.t -= dt; if (q.t <= 0) { q.done = true; bm_blast(q.x, q.z, q.range, q.ev, q.tw, true); } }
-  if (A.pend.length) A.pend = A.pend.filter(q => !q.done);
-  for (const f of A.flames) {
-    f.t -= dt;
-    if (f.t <= 0) {
-      f.dead = true; rm(f.mesh);
-      if (f.ember && bm_cell(f.x, f.z) === 0) A.embers.push({ x: f.x, z: f.z, t: 1.2, tick: 0, ev: f.ev, mesh: add(A.G, geo.plane, BM_M.ember, 0.9, 1, 0.9, f.x, 0.045, f.z) });
-      continue;
-    }
-    for (const p of g.ps) if (bm_inTile(p, f.x, f.z, TUNE.pR)) bm_burnP(p, f);
-    for (const e of g.enemies) if (!e.dead && bm_inTile(e, f.x, f.z, e.r)) bm_burnE(e, f);
-    const o = bm_bombAt(f.x, f.z);
-    if (o && !(o.safe > 0)) { if (!o.ev) o.ev = f.ev; o.fuse = Math.min(o.fuse, BM_LINK); }
-    const Dr = A.door;
-    if (Dr && Dr.safe <= 0 && Dr.cd <= 0 && Dr.lastEv !== f.ev && Dr.x === f.x && Dr.z === f.z) { Dr.lastEv = f.ev; Dr.cd = 1.5; bm_punish(Dr.x, Dr.z, 2); }
-  }
-  if (A.flames.some(f => f.dead)) A.flames = A.flames.filter(f => !f.dead);
-  for (const m of A.embers) {
-    m.t -= dt; m.tick -= dt;
-    if (m.t <= 0) { m.dead = true; rm(m.mesh); continue; }
-    const o = bm_bombAt(m.x, m.z);
-    if (o) { if (!o.ev) o.ev = m.ev; o.fuse = Math.min(o.fuse, BM_LINK); }
-    if (m.tick <= 0) {
-      m.tick = 0.3;
-      for (const e of g.enemies) if (!e.dead && e.spawnT <= 0 && bm_inTile(e, m.x, m.z, e.r) && bm_isP(m.ev.owner) && !(e.boss && e.st === 'spin')) withP(m.ev.owner, () => famHit(e, 'ember', 3));
-    }
-  }
-  if (A.embers.some(m => m.dead)) A.embers = A.embers.filter(m => !m.dead);
-  if (A.door) { A.door.safe -= dt; A.door.cd -= dt; }
-  for (const h of A.kegHomes) {
-    if (h.t <= 0) continue;
-    h.t -= dt;
-    if (h.t <= 0) { if (bm_cell(h.x, h.z) === 0 && !bm_bombAt(h.x, h.z) && !bm_occupant(h.x, h.z)) bm_addKeg(h.x, h.z, h); else h.t = 0.5; }
-  }
-  A.bombs = A.bombs.filter(b => !b.dead);
-  /* what each bomb's blast covers now, and when it will really go off (a bomb inside another's blast goes off 0.1s after it) */
-  for (const b of A.bombs) { b.zone = bm_zoneAt(b.x, b.z, b.range, b); b.te = b.fuse; }
-  for (let it = 0; it < 8; it++) {
-    let ch = false;
-    for (const a of A.bombs) {
-      if (a.te === Infinity) continue;
-      const volt = bm_tw(a.owner).volt;
-      for (const o of A.bombs) {
-        if (o === a) continue;
-        let link = Infinity;
-        if (a.zone.some(t => t[0] === o.x && t[1] === o.z)) link = a.te + BM_LINK;
-        if (volt && Math.max(Math.abs(o.x - a.x), Math.abs(o.z - a.z)) <= 2) link = Math.min(link, a.te);
-        if (link < o.te - 1e-4) { o.te = link; ch = true; }
-      }
-    }
-    if (!ch) break;
-  }
-  /* a marked foe sets off any of your bombs whose blast it walks into */
-  for (const e of g.enemies) {
-    if (e.dead || !(e.bmMark > 0)) continue;
-    e.bmMark -= dt;
-    const ex = Math.round(e.x), ez = Math.round(e.z);
-    for (const b of A.bombs) if (bm_isP(b.owner) && b.fuse > BM_LINK && b.fuse !== Infinity && b.zone.some(t => t[0] === ex && t[1] === ez)) b.fuse = BM_LINK;
-  }
-}
-
-/* ----- SHOVE on the grid: a dashed-into foe slides down its lane until it hits something ----- */
-function bm_shoveStart(e, dx, dz) {
-  const by = e.shoveBy && !e.shoveBy.dead ? e.shoveBy : g.p;
-  e.kvx = e.kvz = 0; e.shoveT = 0; e.shoveBy = null;          // the core's free push is replaced by a lane slide
-  const ax = Math.abs(dx) >= Math.abs(dz), sx = ax ? Math.sign(dx) : 0, sz = ax ? 0 : Math.sign(dz);
-  if (!sx && !sz) return;
-  if (ax) e.z = Math.round(e.z); else e.x = Math.round(e.x);
-  e.bmSh = { dx: sx, dz: sz, by, max: e.boss ? 2 : 6, n: 0 };
-  g.ad.n.shove++;
-}
-function bm_tickShoves(dt) {
-  const A = g.ad;
-  for (const e of g.enemies) {
-    const s = e.bmSh;
-    if (!s) continue;
-    if (e.dead) { e.bmSh = null; continue; }
-    if (!e.boss) e.stag = Math.max(e.stag, 0.12);
-    const step = BM_SHOVE * dt, cx = Math.round(e.x), cz = Math.round(e.z);
-    const rel = (e.x - cx) * s.dx + (e.z - cz) * s.dz, nx = cx + s.dx, nz = cz + s.dz;
-    let hit = null, what = null;
-    const c = bm_cell(nx, nz);
-    if (c !== 0) what = 'wall';
-    else if ((hit = bm_bombAt(nx, nz))) what = 'bomb';
-    else {
-      for (const o of g.enemies) if (o !== e && !o.dead && o.spawnT <= 0 && Math.abs(o.x - nx) < 0.6 && Math.abs(o.z - nz) < 0.6) { hit = o; what = 'foe'; break; }
-      if (!what) for (const p of liveP()) if (Math.abs(p.x - nx) < 0.6 && Math.abs(p.z - nz) < 0.6) { what = 'stop'; break; }
-    }
-    if ((what || s.n >= s.max) && rel + step >= 0) {
-      e.x = cx; e.z = cz; e.tx = cx; e.tz = cz; e.mdx = e.mdz = 0; e.bmSh = null;
-      if (what && what !== 'stop') {
-        withP(s.by, () => {
-          strike(e, 'shove', TUNE.shoveHit, 0, 0, 0.4);
-          if (what === 'foe') strike(hit, 'shove', TUNE.shoveHit, 0, 0, 0.4);
-        });
-        if (what === 'bomb') { if (!hit.ev) { hit.owner = s.by; hit.ev = bm_ev(s.by); } hit.fuse = Math.min(hit.fuse, BM_LINK); pop('INTO THE BOMB', cx, 2.0, cz, 'word'); }
-        shake(0.18); burst(cx + s.dx * 0.5, 0.5, cz + s.dz * 0.5, 10, 0xd9c7a0, 4, 0.12); sfx('thud');
-      }
-      continue;
-    }
-    e.x += s.dx * step; e.z += s.dz * step;
-    if (Math.round(e.x) !== cx || Math.round(e.z) !== cz) s.n++;
-  }
-}
-
-/* ----- the falling blocks that squeeze the board (shadow 0.6s first; the shadow is the hit zone) ----- */
-function bm_pressStart(rings, every) {
-  const A = g.ad, list = [];
-  for (let k = 0; k < rings; k++) bm_spiral(A.nx - k, A.nz - k).forEach(t => list.push(t));
-  A.press = { list, i: 0, t: 0, every };
-}
-function bm_pressTick(dt) {
-  const P = g.ad.press;
-  if (!P || P.i >= P.list.length) return;
-  P.t -= dt;
-  while (P.t <= 0 && P.i < P.list.length) {
-    const t = P.list[P.i++], x = t[0], z = t[1], c = bm_cell(x, z);
-    if (c === 1 || c === 3) continue;
-    P.t += P.every;
-    tele({ shape: 'rect', x, z: z - 0.5, face: 0, len: 1, w: 1, time: 0.6, dmg: 0, fx: te => bm_land(x, z, te) });
-  }
-}
-function bm_bump(o, x, z, who) {
-  const A = g.ad;
-  let best = null, bd = 1e9;
-  for (let r = 1; r <= 3 && !best; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
-    if (Math.abs(dx) + Math.abs(dz) !== r) continue;
-    const tx = x + dx, tz = z + dz;
-    if (bm_cell(tx, tz) !== 0 || !bm_free(tx, tz, who)) continue;
-    const s = Math.abs(tx) / A.nx + Math.abs(tz) / A.nz;
-    if (s < bd) { bd = s; best = [tx, tz]; }
-  }
-  if (!best) return;
-  o.x = best[0]; o.z = best[1];
-  if (o.tx !== undefined) { o.tx = best[0]; o.tz = best[1]; }
-}
-function bm_land(x, z, t) {
-  const A = g.ad; if (!A.cell || g.roomDone) return;
-  const i = bm_ix(x, z);
-  if (A.cell[i] === 2 && A.props[i]) { const pr = A.props[i]; pr.dead = true; rm(pr.mesh); A.props[i] = null; A.hide[i] = null; }
-  A.cell[i] = 3;
-  addProp('wall', x, z, { w: 0.5, d: 0.5, h: 0.95, col: BM_COL.hard, top: BM_COL.hardTop });
-  const b = bm_bombAt(x, z); if (b) { if (b.foe && !b.foe.dead) kill(b.foe, false); bm_killBomb(b); }
-  for (const h of A.kegHomes) if (h.x === x && h.z === z) h.t = 1e9;
-  for (const e of g.enemies) {
-    if (e.dead || Math.abs(e.x - x) >= 0.6 || Math.abs(e.z - z) >= 0.6) continue;
-    if (e.boss) { bm_bump(e, x, z, null); e.bmSh = null; if (e.st === 'charge' || e.st === 'wind') { if (e.atk) cancelTele(e.atk); e.st = 'roll'; } }
-    else { pop('CRUSHED', e.x, 1.6, e.z, 'word'); kill(e, false); }
-  }
-  for (const p of g.ps) {
-    if (p.dead || !inTele(t, p.x, p.z, TUNE.pR * 0.7)) continue;
-    if (!p.down) hurtPlayer(0.35 * p.maxHp / TUNE.hitHp, x, z, false, p);
-    bm_bump(p, x, z, p);
-  }
-  shake(0.12); sfx('stomp'); burst(x, 0.4, z, 8, 0xb0a0c0, 4, 0.12);
-}
-
-/* ----- grid movement: 4-way, snapped to lanes, with corner assist and a turn buffer ----- */
-function bm_tryMove(o, dx, dz, step, who, ghost) {
-  const ax = dx !== 0, dir = ax ? dx : dz;
-  let a = ax ? o.x : o.z, b = ax ? o.z : o.x;
-  const ca = Math.round(a), cb = Math.round(b), off = b - cb;
-  const F = (ia, ib) => (ax ? bm_free(ia, ib, who, ghost) : bm_free(ib, ia, who, ghost));
-  if (Math.abs(off) > BM_WIN || !F(ca, cb)) return false;
-  const ahead = F(ca + dir, cb), rel = (a - ca) * dir;
-  if (!ahead && rel >= -1e-4) {
-    if (rel > 0) { a = ca; if (ax) o.x = a; else o.z = a; }
-    return false;
-  }
-  let s = step, moved = false;
-  if (Math.abs(off) > 1e-4) { const m = Math.min(Math.abs(off), s); b -= Math.sign(off) * m; s -= m; moved = true; }
-  if (s > 0) {
-    let na = a + dir * s;
-    if (!ahead && (na - ca) * dir > 0) na = ca;
-    if (na !== a) moved = true;
-    a = na;
-  }
-  if (ax) { o.x = a; o.z = b; } else { o.z = a; o.x = b; }
-  return moved;
-}
-function bm_unstick(o, r, who) {
-  const cx = Math.round(o.x), cz = Math.round(o.z);
-  if (!bm_free(cx, cz, who)) {
-    let best = null, bd = 9;
-    for (const d of BM_DIRS) { const x = cx + d[0], z = cz + d[1]; if (!bm_free(x, z, who)) continue; const dd = Math.hypot(x - o.x, z - o.z); if (dd < bd) { bd = dd; best = [x, z]; } }
-    if (best) { o.x = best[0]; o.z = best[1]; }
-    return;
-  }
-  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-    if (!dx && !dz) continue;
-    const x = cx + dx, z = cz + dz;
-    if (bm_free(x, z, who)) continue;
-    const px = o.x - x, pz = o.z - z, ox = 0.5 + r - Math.abs(px), oz = 0.5 + r - Math.abs(pz);
-    if (ox > 0 && oz > 0) { if (ox < oz) o.x += (px >= 0 ? 1 : -1) * ox; else o.z += (pz >= 0 ? 1 : -1) * oz; }
-  }
-}
-function bm_card(a) { const sx = Math.sin(a), sz = Math.cos(a); return Math.abs(sx) >= Math.abs(sz) ? [sx >= 0 ? 1 : -1, 0] : [0, sz >= 0 ? 1 : -1]; }
-function bm_reach() { return TUNE.reach * (1 + 0.25 * lv('long')); }
-/* the nearest bomb in the player's lane, ahead in direction d, within reach */
-function bm_laneBomb(pl, d, reach) {
-  let best = null, bd = 1e9;
-  for (const b of g.ad.bombs) {
-    if (b.dead) continue;
-    const rx = b.px - pl.x, rz = b.pz - pl.z, along = rx * d[0] + rz * d[1], side = Math.abs(rx * d[1] - rz * d[0]);
-    if (along <= 0.2 || along > reach || side > 0.55) continue;
-    if (along < bd) { bd = along; best = b; }
-  }
-  return best;
-}
-/* after the core's auto-aim: if a bomb sits in your lane the way you push (or face) and no foe is closer, swing at the bomb */
-function bm_aimSwing(pl, c, f0) {
-  const d = c.mag > 0.2 ? bm_card(Math.atan2(c.mx, c.mz)) : bm_card(f0), b = bm_laneBomb(pl, d, bm_reach() + 0.1);
-  if (!b) return;
-  const along = (b.px - pl.x) * d[0] + (b.pz - pl.z) * d[1], ba = Math.atan2(d[0], d[1]);
-  for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0 || e.st === 'curl') continue;
-    const dx = e.x - pl.x, dz = e.z - pl.z;
-    if (Math.hypot(dx, dz) - e.r < along - 0.25 && Math.abs(angDiff(Math.atan2(dx, dz), pl.face)) < 0.4 && Math.abs(angDiff(pl.face, ba)) > 0.3) return;
-  }
-  pl.face = ba;
-}
-/* the swing lands: the bomb in your lane gets punched (3 tiles) or, on a crit or the third swing, kicked all the way; multi-hits pump it */
-function bm_swingBomb(pl) {
-  const A = g.ad; if (!A.cell) return;
-  const reach = bm_reach(), d = bm_card(pl.face);
-  const R = A.boss;
-  if (R && !R.dead && R.shield && R.spawnT <= 0) {
-    const dx = R.x - pl.x, dz = R.z - pl.z, dd = Math.hypot(dx, dz) || 0.001;
-    if (dd - R.r <= reach && (Math.abs(angDiff(Math.atan2(dx, dz), pl.face)) <= TUNE.arcHalf || dd < R.r + 0.5)) { pop('CLANG', R.x, 2.0, R.z, 'word'); sfx('clink'); burst(R.x + Math.sin(R.face) * 0.5, 0.6, R.z + Math.cos(R.face) * 0.5, 8, 0xcfd6e6, 4, 0.1); }
-  }
-  const b = bm_laneBomb(pl, d, reach + 0.1);
-  if (!b) return;
-  const fin = pl.combo === 2, crit = Math.random() < critChance('slash', null);
-  bm_hitBomb(b, d[0], d[1], pl, fin || crit ? 'kick' : 'punch', crit ? 'CRIT KICK!' : fin ? 'FINISHER KICK!' : 'PUNCH');
-  if (crit) sfx('crit');
-  const mc = multiChance(null), n = Math.min(3, Math.floor(mc) + (Math.random() < mc % 1 ? 1 : 0));
-  if (n > 0 && !b.dead) bm_pump(b, n, true);
-  if (pl.ammo < pl.ammoMax) pl.ammo++;
-  g.hitstop = Math.max(g.hitstop, TUNE.hitStop * (fin ? 1.6 : 1));
-  sfx('hit');
-}
-/* the player step: grid movement; ATTACK is the usual sword combo; DASH darts 2 tiles along the lane, kicks a bomb, shoves a foe */
-function bm_player(pl, dt, c) {
-  const A = g.ad;
-  if (!A.cell) { updatePlayer(dt, c); return; }
-  tickDash(dt);
-  pl.kvx = pl.kvz = 0;
-  if (c.dash) {
-    if (pl.dashCharges > 0 && pl.dashT <= 0) {
-      let d;
-      if (c.mag > 0.2) d = bm_card(Math.atan2(c.mx, c.mz));
-      else d = bm_card(pl.face);
-      pl.dashCharges--; if (pl.dashCd <= 0) pl.dashCd = TUNE.dashCd;
-      pl.dashT = TUNE.dashTime; pl.dashI = TUNE.dashIframes; pl.lastDash = g.t; pl.dashId++; pl.cleanReady = true; pl.flameT = 0;
-      pl.swingT = 0; pl.hitDone = true; pl.comboT = 0; pl.buffer = false;
-      pl.bmDx = d[0]; pl.bmDz = d[1]; pl.face = Math.atan2(d[0], d[1]);
-      burst(pl.x, 0.2, pl.z, 5, 0x9ffcff, 2, 0.1); sfx('dash');
-    } else sfx('nope');
-  }
-  if (pl.dashT > 0) {
-    pl.dashT -= dt;
-    const dx = pl.bmDx, dz = pl.bmDz, b = bm_bombAt(Math.round(pl.x) + dx, Math.round(pl.z) + dz);
-    if (b && !b.pass.has(pl) && !b.slide && (b.px - pl.x) * dx + (b.pz - pl.z) * dz < 1.15) { bm_hitBomb(b, dx, dz, pl, 'dash', 'KICK!'); pl.dashT = 0; }
-    else bm_tryMove(pl, dx, dz, BM_DASH * dt, pl);
-    pl.vx = dx * BM_DASH; pl.vz = dz * BM_DASH;
-    if (lv('trail')) { pl.flameT -= dt; if (pl.flameT <= 0) { pl.flameT = 0.03; addFire(pl.x, pl.z); } }
-    for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0 || e.shoveId === pl.dashId || e.noShove) continue;
-      if (Math.hypot(e.x - pl.x, e.z - pl.z) < e.r + TUNE.pR + 0.2) { e.shoveId = pl.dashId; shoveFoe(e, dx, dz, TUNE.shove); }
-    }
-    if (lv('step')) for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0 || e.stepId === pl.dashId) continue;
-      if (Math.hypot(e.x - pl.x, e.z - pl.z) < e.r + TUNE.pR + 0.35) { e.stepId = pl.dashId; addStatus(e, 'shade'); burst(e.x, 0.8, e.z, 6, 0xc39bff, 3, 0.1); }
-    }
-    if (pl.dashT <= 0) { pl.vx *= 0.25; pl.vz *= 0.25; dashEnd(); }
-  } else if (c.mag > 0.2) {
-    const sp = BM_SPD * (pl.swingT > 0 ? 0.6 : 1), ax = Math.abs(c.mx), az = Math.abs(c.mz);
-    let axis = pl.bmAxis || (ax >= az ? 'x' : 'z');
-    if (axis === 'x' && az > ax * 1.3) axis = 'z'; else if (axis === 'z' && ax > az * 1.3) axis = 'x';
-    pl.bmAxis = axis;
-    const pdx = axis === 'x' ? Math.sign(c.mx) : 0, pdz = axis === 'z' ? Math.sign(c.mz) : 0;
-    const sdx = axis === 'z' && ax > 0.35 * c.mag ? Math.sign(c.mx) : 0, sdz = axis === 'x' && az > 0.35 * c.mag ? Math.sign(c.mz) : 0;
-    const step = sp * dt;
-    let mdx = 0, mdz = 0;
-    if (bm_tryMove(pl, pdx, pdz, step, pl)) { mdx = pdx; mdz = pdz; pl.bmBuf = 0.4; }
-    else if ((sdx || sdz) && bm_tryMove(pl, sdx, sdz, step, pl)) { mdx = sdx; mdz = sdz; }
-    else if (pl.bmBuf > 0 && (pl.bmDx || pl.bmDz) && pl.bmDx * pdx + pl.bmDz * pdz === 0 && bm_tryMove(pl, pl.bmDx, pl.bmDz, step, pl)) { mdx = pl.bmDx; mdz = pl.bmDz; pl.bmBuf -= dt; }
-    const turnTo = mdx || mdz ? Math.atan2(mdx, mdz) : Math.atan2(pdx, pdz);
-    if (pl.swingT <= 0) pl.face = turn(pl.face, turnTo, 18 * dt);
-    if (mdx || mdz) { pl.bmDx = mdx; pl.bmDz = mdz; pl.vx = mdx * sp; pl.vz = mdz * sp; } else pl.vx = pl.vz = 0;
-  } else { pl.bmAxis = null; pl.vx = pl.vz = 0; }
-  /* the sword: the same combo, crits and powers as everywhere else */
-  if (pl.swingT > 0) {
-    pl.swingT -= dt;
-    if (!pl.hitDone && pl.swingDur - pl.swingT >= TUNE.hitAt) { pl.hitDone = true; swingHit(); bm_swingBomb(pl); }
-    if (c.atkEdge) pl.buffer = true;
-    if (pl.swingT <= 0) { pl.swingT = 0; pl.comboT = TUNE.comboWindow; }
-  } else if (pl.comboT > 0) pl.comboT -= dt;
-  if (pl.swingT <= 0 && pl.dashT <= 0 && (c.atkEdge || c.atkHeld || pl.buffer)) { const f0 = pl.face; startSwing(c); bm_aimSwing(pl, c, f0); }
-  pl.kvx = pl.kvz = 0;
-  bm_unstick(pl, TUNE.pR, pl);
-  clampPlayer();
-}
-
-/* ----- foes: they walk tile to tile; each has one rule for picking its next turn ----- */
-function bm_spawn(type, x, z, o) {
-  o = o || {};
-  const e = spawnFoe(type, x, z, { delay: o.delay, hp: o.hp });
-  const F = FOE[type];
-  e.tx = x; e.tz = z; e.mdx = 0; e.mdz = 0; e.turnT = 0; e.tMin = F.tMin || 2; e.tMax = F.tMax || 4;
-  if (F.touch) e.hbRed = true;
-  g.ad.foes.push(e);
-  return e;
-}
-function bm_opts(x, z, ghost) { const out = []; for (const d of BM_DIRS) if (bm_free(x + d[0], z + d[1], null, ghost)) out.push(d); return out; }
-function bm_isRev(d, e) { return (e.mdx || e.mdz) && d[0] === -e.mdx && d[1] === -e.mdz; }
-function bm_walk(e, sp, dt, pick, ghost) {
-  /* thrown off its path (a shove, a push): pick up from the nearest tile */
-  if (e.tx === undefined || Math.abs(e.x - e.tx) + Math.abs(e.z - e.tz) > 1.05) { e.tx = Math.round(e.x); e.tz = Math.round(e.z); e.mdx = 0; e.mdz = 0; }
-  if (!bm_free(e.tx, e.tz, null, ghost)) {
-    const cx = Math.round(e.x), cz = Math.round(e.z);
-    let best = null, bd = 9;
-    for (const t of [[cx, cz], [cx + 1, cz], [cx - 1, cz], [cx, cz + 1], [cx, cz - 1]]) {
-      if (!bm_free(t[0], t[1], null, ghost)) continue;
-      const d = Math.hypot(t[0] - e.x, t[1] - e.z); if (d < bd) { bd = d; best = t; }
-    }
-    if (!best) return;
-    e.mdx = -e.mdx; e.mdz = -e.mdz; e.tx = best[0]; e.tz = best[1]; e.turnT = 0;
-  }
-  let step = sp * dt;
-  for (let k = 0; k < 3 && step > 1e-6; k++) {
-    const dx = e.tx - e.x, dz = e.tz - e.z, d = Math.hypot(dx, dz);
-    if (d > step) { e.x += dx / d * step; e.z += dz / d * step; break; }
-    e.x = e.tx; e.z = e.tz; step -= d;
-    const nd = pick(e);
-    if (!nd) { e.mdx = e.mdz = 0; break; }
-    e.mdx = nd[0]; e.mdz = nd[1]; e.tx += nd[0]; e.tz += nd[1];
-  }
-  if (e.mdx || e.mdz) e.face = turn(e.face, Math.atan2(e.mdx, e.mdz), 14 * dt);
-}
-/* wander: ignores you, keeps going, turns every few seconds */
-function bm_pickWander(e, ghost) {
-  const opts = bm_opts(e.tx, e.tz, ghost);
-  if (!opts.length) return null;
-  const cur = opts.find(d => d[0] === e.mdx && d[1] === e.mdz);
-  if (cur && e.turnT > 0) return cur;
-  e.turnT = rnd(e.tMin, e.tMax);
-  const fwd = opts.filter(d => !bm_isRev(d, e));
-  return pickOne(fwd.length ? fwd : opts);
-}
-/* chase: when its turn timer runs out it turns toward you, on one axis only ('x', 'z') or on both */
-function bm_pickChase(e, axis, ghost) {
-  const opts = bm_opts(e.tx, e.tz, ghost);
-  if (!opts.length) return null;
-  const cur = opts.find(d => d[0] === e.mdx && d[1] === e.mdz);
-  if (cur && e.turnT > 0) return cur;
-  e.turnT = rnd(e.tMin, e.tMax);
-  const p = nearestP(e.x, e.z), dx = Math.round(p.x) - e.tx, dz = Math.round(p.z) - e.tz, want = [];
-  if (axis !== 'z' && dx) want.push([Math.sign(dx), 0]);
-  if (axis !== 'x' && dz) want.push([0, Math.sign(dz)]);
-  if (axis === 'both' && Math.abs(dz) > Math.abs(dx)) want.reverse();
-  for (const w of want) { const d = opts.find(o => o[0] === w[0] && o[1] === w[1]); if (d) return d; }
-  if (cur) return cur;
-  const fwd = opts.filter(d => !bm_isRev(d, e));
-  return pickOne(fwd.length ? fwd : opts);
-}
-/* march: follow a loop of tiles; a bomb in the way turns it round */
-function bm_pickLoop(e) {
-  const L = e.loop, n = L.length;
-  const at = L.findIndex(t => t[0] === e.tx && t[1] === e.tz);
-  if (at < 0) return bm_pickWander(e);
-  e.li = at;
-  for (let k = 0; k < 2; k++) {
-    const j = (e.li + e.ld + n) % n, t = L[j];
-    if (bm_free(t[0], t[1], null)) { e.li = j; return [t[0] - e.tx, t[1] - e.tz]; }
-    e.ld = -e.ld;
-  }
-  return null;
-}
-/* touching a red-ringed foe hurts (15% of max HP) */
-function bm_touch(e, n) {
-  eachP(p => { if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + TUNE.pR * 0.8) hurtPlayer((n || 0.15) * p.maxHp / TUNE.hitHp, e.x, e.z, false, p); });
-}
-function bm_blink(e, now) { if (e.mesh) e.mesh.visible = !(e.bmInv > 0 && Math.floor(now * 14) % 2 === 0); }
-
-defFoe('bm_drift', { hp: 22, r: 0.34, speed: 1.5, score: 100, gold: 1, kb: 0, touch: true, tMin: 2, tMax: 4,
-  build: () => foeLook(0xc9a0ff, { sx: 0.34, sy: 0.3 }),
-  ai(e, dt) { e.turnT -= dt; bm_walk(e, FOE.bm_drift.speed * eSpd(), dt, x => bm_pickWander(x)); bm_touch(e); }
-});
-defFoe('bm_dart', { hp: 18, r: 0.3, speed: 3.1, score: 800, gold: 0, kb: 0, touch: true, tMin: 0.5, tMax: 2,
-  build: () => foeLook(0xff6a4d, { sx: 0.3, sy: 0.28, spikes: 0xffd0c0 }),
-  ai(e, dt) { e.turnT -= dt; bm_walk(e, FOE.bm_dart.speed * eSpd(), dt, x => bm_pickChase(x, 'both')); bm_touch(e); },
-  render(e, now) { bm_blink(e, now); }
-});
-/* walks through blocks; a blast on the block it is inside still gets it */
-defFoe('bm_ghost', { hp: 40, r: 0.34, speed: 2.2, score: 2000, gold: 1, kb: 0, touch: true, tMin: 0.3, tMax: 0.7,
-  build: () => { const v = foeLook(0x9ad8ff, { sx: 0.36, sy: 0.36, hat: 0xdff6ff }); v.mats[0].transparent = true; v.mats[0].opacity = 0.7; return v; },
-  ai(e, dt) { e.turnT -= dt; bm_walk(e, FOE.bm_ghost.speed * eSpd(), dt, x => bm_pickChase(x, 'both', true), true); bm_touch(e); },
-  render(e, now) { if (e.mesh) e.mesh.position.y = 0.15 + Math.sin(now * 3 + e.bob) * 0.08; }
-});
-/* straight-line patroller on a loop; walks in long lines, so one blast down the lane takes several */
-defFoe('bm_marcher', { hp: 30, r: 0.3, speed: 2.0, score: 100, gold: 0, kb: 0, touch: true,
-  build: () => foeLook(0x7ed957, { sx: 0.28, sy: 0.26, box: true }),
-  ai(e, dt) { e.turnT -= dt; bm_walk(e, FOE.bm_marcher.speed * eSpd(), dt, bm_pickLoop); bm_touch(e); }
-});
-/* the two half-hunters: one lines up with you across the board, one up and down it */
-defFoe('bm_hunth', { hp: 30, r: 0.34, speed: 2.3, score: 400, gold: 1, kb: 0, touch: true, tMin: 0.8, tMax: 3.2,
-  build: () => foeLook(0xffc94d, { sx: 0.34, sy: 0.3, horns: 0x6a4a20 }),
-  ai(e, dt) { e.turnT -= dt; bm_walk(e, FOE.bm_hunth.speed * eSpd(), dt, x => bm_pickChase(x, 'x')); bm_touch(e); }
-});
-defFoe('bm_huntv', { hp: 30, r: 0.34, speed: 2.3, score: 400, gold: 1, kb: 0, touch: true, tMin: 0.8, tMax: 3.2,
-  build: () => foeLook(0x4dd0ff, { sx: 0.34, sy: 0.3, hat: 0x205a70 }),
-  ai(e, dt) { e.turnT -= dt; bm_walk(e, FOE.bm_huntv.speed * eSpd(), dt, x => bm_pickChase(x, 'z')); bm_touch(e); }
-});
-/* the living bomb: walks, then stops and curls into a bomb (its red blast zone fills), blasts, and walks on.
-   Curled, it IS a bomb: a sword hit sends it and makes the blast yours, a bolt sets it off as yours. Killed walking, it leaves a keg. */
-function bm_curl(e) {
-  e.st = 'curl'; e.noBolt = true; e.noShove = true; e.hbRed = false;
-  e.x = e.tx; e.z = e.tz; e.mdx = e.mdz = 0;
-  const b = bm_addBomb(e.tx, e.tz, null, 2, 'live', wu(1.8));
-  b.foe = e; e.bomb = b;
-  pop('CURLS UP', e.x, 1.7, e.z, '');
-}
-function bm_uncurl(e, x, z) {
-  e.st = 'walk'; e.noBolt = false; e.noShove = false; e.hbRed = true; e.bomb = null;
-  e.x = x; e.z = z; e.tx = x; e.tz = z; e.mdx = e.mdz = 0; e.curlT = rnd(4.5, 6.5);
-}
-defFoe('bm_fuse', { hp: 24, r: 0.32, speed: 1.9, score: 300, gold: 1, kb: 0, touch: true, tMin: 1.5, tMax: 3,
-  build: () => foeLook(0xff8a3d, { sx: 0.32, sy: 0.3, spikes: 0x3a2a20 }),
-  ai(e, dt) {
-    if (e.st === 'curl') return;
-    e.turnT -= dt;
-    if (e.curlT === undefined) e.curlT = rnd(2.5, 4.5);
-    e.curlT -= dt;
-    bm_walk(e, FOE.bm_fuse.speed * eSpd(), dt, x => {
-      if (x.curlT <= 0 && !bm_bombAt(x.tx, x.tz) && bm_cell(x.tx, x.tz) === 0) { bm_curl(x); return null; }
-      return bm_pickChase(x, 'both');
-    });
-    if (e.st !== 'curl') bm_touch(e);
-  },
-  render(e, now) { if (e.mesh) e.mesh.visible = e.st !== 'curl' && !(e.bmInv > 0 && Math.floor(now * 14) % 2 === 0); }
-});
-
-/* ----- the mini-boss: an armoured roller. Its front shell stops sword, bolts and blasts; hit its sides or back, or hit it while stunned or dizzy ----- */
-function bm_rollerLook() {
-  const G = new THREE.Group(), body = lam(0x5b6170), rim = lam(0xb08a3a), shell = lam(0x9aa3b8);
-  const drum = new THREE.Group(); drum.position.y = 0.44; G.add(drum);
-  add(drum, geo.cyl, body, 0.42, 0.82, 0.42, 0, 0, 0).rotation.z = Math.PI / 2;
-  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; add(drum, geo.box, rim, 0.86, 0.1, 0.1, 0, Math.sin(a) * 0.41, Math.cos(a) * 0.41); }
-  add(G, geo.box, shell, 1.0, 0.8, 0.14, 0, 0.46, 0.5);
-  add(G, geo.box, rim, 1.04, 0.1, 0.16, 0, 0.86, 0.5);
-  add(G, geo.sphere, M.white, 0.1, 0.12, 0.05, -0.2, 0.62, 0.58); add(G, geo.sphere, M.white, 0.1, 0.12, 0.05, 0.2, 0.62, 0.58);
-  add(G, geo.sphere, M.black, 0.05, 0.07, 0.03, -0.2, 0.62, 0.62); add(G, geo.sphere, M.black, 0.05, 0.07, 0.03, 0.2, 0.62, 0.62);
-  const stars = new THREE.Group(); stars.position.y = 1.15; G.add(stars);
-  for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3; add(stars, geo.sphere, M.yellow, 0.08, 0.08, 0.08, Math.cos(a) * 0.35, 0, Math.sin(a) * 0.35); }
-  stars.visible = false;
-  return { g: G, mats: [body, shell, rim], drum, stars };
-}
-function bm_open(e) { return e.st === 'stun' || e.st === 'dizzy' || e.st === 'swind'; }
-/* does something at (x, z) meet the roller's front shell? (while it spins the shell is all round) */
-function bm_front(e, x, z) {
-  if (e.st === 'spin') return true;
-  if (bm_open(e)) return false;
-  const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz);
-  return d >= 0.3 && (dx * Math.sin(e.face) + dz * Math.cos(e.face)) / d > 0.5;
-}
-/* each frame: is its shell facing the nearest player? (damage from the front drops to 10% through the core's shield rule) */
-function bm_rollerTick(e) {
-  if (!e || e.dead) return;
-  e.stag = 0;
-  e.noShove = !bm_open(e);
-  if (e.st === 'spin') { e.shield = true; return; }
-  if (bm_open(e)) { e.shield = false; return; }
-  const p = nearestP(e.x, e.z), dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1;
-  e.shield = (dx * Math.sin(e.face) + dz * Math.cos(e.face)) / d > 0.5;
-}
-function bm_laneClear(x0, z0, dx, dz, x1, z1) {
-  for (let k = 1; k < 40; k++) { const x = x0 + dx * k, z = z0 + dz * k; if (x === x1 && z === z1) return true; if (!bm_free(x, z, null)) return false; }
-  return false;
-}
-function bm_rollCharge(e, dx, dz) {
-  let k = 0;
-  while (k < 30 && bm_free(e.tx + dx * (k + 1), e.tz + dz * (k + 1), null)) k++;
-  if (k < 1) return false;
-  e.hitWall = !bm_bombAt(e.tx + dx * (k + 1), e.tz + dz * (k + 1));
-  e.cx = e.tx + dx * k; e.cz = e.tz + dz * k; e.mdx = dx; e.mdz = dz; e.face = Math.atan2(dx, dz);
-  e.st = 'wind'; e.acts++; e.since = 0; e.lane = k;
-  e.atk = tele({ shape: 'rect', x: e.tx, z: e.tz, face: e.face, len: k + 0.5, w: 0.9, time: wu(0.7), dmg: 1.2, owner: e, hold: 3 });
-  return true;
-}
-function bm_rollSpin(e) {
-  e.st = 'swind'; e.acts++; e.since = 0;
-  e.atk = tele({ shape: 'circle', x: e.tx, z: e.tz, r: 1.6, time: wu(0.8), dmg: 1, owner: e, hold: 1.2 });
-}
-function bm_rollPick(e) {
-  const A = g.ad, p = nearestP(e.x, e.z), px = Math.round(p.x), pz = Math.round(p.z);
-  if (e.cool <= 0) {
-    const near = Math.abs(px - e.tx) + Math.abs(pz - e.tz);
-    if (e.acts % 3 === 2 && (near <= 3 || e.since > 3)) { bm_rollSpin(e); return null; }
-    if (e.acts % 3 !== 2) for (const q of liveP()) {
-      const qx = Math.round(q.x), qz = Math.round(q.z);
-      let dx = 0, dz = 0;
-      if (qx === e.tx && qz !== e.tz) dz = Math.sign(qz - e.tz); else if (qz === e.tz && qx !== e.tx) dx = Math.sign(qx - e.tx); else continue;
-      if (bm_laneClear(e.tx, e.tz, dx, dz, qx, qz) && bm_rollCharge(e, dx, dz)) return null;
-    }
-    if (e.since > 6) { bm_rollSpin(e); return null; }
-  }
-  const opts = bm_opts(e.tx, e.tz);
-  if (!opts.length) return null;
-  const dx = px - e.tx, dz = pz - e.tz, ax = Math.abs(dx), az = Math.abs(dz), want = [];
-  if (ax && (ax <= az || !az)) want.push([Math.sign(dx), 0]);
-  if (az) want.push([0, Math.sign(dz)]);
-  if (ax && !(ax <= az || !az)) want.push([Math.sign(dx), 0]);
-  if (Math.random() < 0.25) want.reverse();
-  let nd = null;
-  for (const w of want) { const d = opts.find(o => o[0] === w[0] && o[1] === w[1] && !bm_isRev(o, e)); if (d) { nd = d; break; } }
-  if (!nd) { const fwd = opts.filter(d => !bm_isRev(d, e)); nd = pickOne(fwd.length ? fwd : opts); }
-  /* second half: it lays its own bombs behind it as it rolls (they hurt it too; punch them back and they are yours) */
-  if (e.ph2) {
-    e.dropN = (e.dropN || 0) + 1;
-    if (e.dropN >= 3 && A.bombs.filter(b => !b.dead && b.owner === e).length < 3 && !bm_bombAt(e.tx, e.tz)) { e.dropN = 0; bm_addBomb(e.tx, e.tz, e, 2, 'e', BM_FUSE); }
-  }
-  return nd;
-}
-defFoe('bm_roller', { hp: 280, r: 0.44, speed: 2.4, score: 1500, gold: 0, kb: 0, touch: true, bmStag: 0,
-  build: bm_rollerLook,
-  /* a blast from in front of it (or any blast while it spins) clangs off */
-  blast(e, f) {
-    if (e.st === 'spin') { if (!f.clang) { f.clang = 1; pop('CLANG', e.x, 1.9, e.z, 'word'); sfx('clink'); } return false; }
-    if (bm_front(e, f.sx, f.sz)) {
-      if (!f.clang) { f.clang = 1; pop('BLOCKED', e.x, 1.9, e.z, 'word'); sfx('clink'); burst(e.x + Math.sin(e.face) * 0.5, 0.6, e.z + Math.cos(e.face) * 0.5, 8, 0xcfd6e6, 4, 0.1); }
-      return false;
-    }
-  },
-  ai(e, dt) {
-    if (e.bmSh) return;
-    if (e.cool > 0) e.cool -= dt;
-    e.since = (e.since || 0) + dt;
-    if (e.st !== 'stun' && e.st !== 'dizzy') bm_touch(e, 0.15);
-    if (!e.ph2 && e.hp <= e.maxHp * 0.5) { e.ph2 = true; pop('IT LAYS BOMBS NOW', e.x, 2.2, e.z, 'word'); sfx('roar'); }
-    if (!e.ph3 && e.hp <= e.maxHp * 0.2) { e.ph3 = true; bm_pressStart(1, 0.3); banner('THE WALLS CLOSE IN', 'Blocks fall where the red shadows are', 0, 2); sfx('roar'); }
-    if (e.st === 'idle') { e.st = 'roll'; e.acts = 0; e.cool = 1; }
-    if (e.st === 'roll') bm_walk(e, FOE.bm_roller.speed * eSpd(), dt, bm_rollPick);
-    else if (e.st === 'wind') {
-      if (!e.atk || e.atk.done) { e.st = 'roll'; e.atk = null; return; }
-      let k = 0;
-      while (k < e.lane && bm_free(e.tx + e.mdx * (k + 1), e.tz + e.mdz * (k + 1), null)) k++;
-      if (k < e.lane) {
-        /* you put a bomb in its lane: the charge gets shorter (or off), and the drawn lane with it */
-        const left = e.atk.t; cancelTele(e.atk);
-        if (k < 1) { e.st = 'roll'; e.atk = null; e.mdx = -e.mdx; e.mdz = -e.mdz; e.face = Math.atan2(e.mdx, e.mdz); e.cool = 0.5; return; }
-        e.lane = k; e.cx = e.tx + e.mdx * k; e.cz = e.tz + e.mdz * k; e.hitWall = false;
-        e.atk = tele({ shape: 'rect', x: e.tx, z: e.tz, face: e.face, len: k + 0.5, w: 0.9, time: Math.max(0.15, left), dmg: 1.2, owner: e, hold: 3 });
-      }
-      if (e.atk.live) e.st = 'charge';
-    } else if (e.st === 'charge') {
-      const sp = 11 * dt, cx = Math.round(e.x), cz = Math.round(e.z);
-      /* it rolls into you: the lane zone does the hit, then it backs off a tile */
-      for (const p of liveP()) {
-        const ax = (p.x - e.x) * e.mdx + (p.z - e.z) * e.mdz, sd = Math.abs((p.x - e.x) * e.mdz - (p.z - e.z) * e.mdx);
-        if (p.dashT > 0 || ax <= 0 || ax > e.r + TUNE.pR + 0.1 || sd > e.r + TUNE.pR) continue;
-        if (e.atk) { cancelTele(e.atk); e.atk = null; }
-        const bx = cx - e.mdx, bz = cz - e.mdz;
-        e.mdx = -e.mdx; e.mdz = -e.mdz; e.face = Math.atan2(e.mdx, e.mdz);
-        if (bm_free(bx, bz, null)) { e.tx = bx; e.tz = bz; } else { e.tx = cx; e.tz = cz; }
-        e.st = 'roll'; e.cool = 0.8;
-        return;
-      }
-      if (bm_bombAt(cx + e.mdx, cz + e.mdz) && (e.x - cx) * e.mdx + (e.z - cz) * e.mdz >= -0.05) { e.cx = cx; e.cz = cz; e.hitWall = false; }
-      const dx = e.cx - e.x, dz = e.cz - e.z, d = Math.hypot(dx, dz);
-      if (d <= sp) {
-        e.x = e.cx; e.z = e.cz; e.tx = e.cx; e.tz = e.cz;
-        if (e.atk) { cancelTele(e.atk); e.atk = null; }
-        if (e.hitWall) { e.st = 'stun'; e.t = 1.5; shake(0.3); sfx('thud'); burst(e.x + e.mdx * 0.5, 0.4, e.z + e.mdz * 0.5, 12, 0xd9c7a0, 4, 0.12); pop('STUNNED', e.x, 1.9, e.z, 'word'); }
-        else { e.st = 'roll'; e.mdx = -e.mdx; e.mdz = -e.mdz; e.face = Math.atan2(e.mdx, e.mdz); pop('TURNED BY A BOMB', e.x, 1.9, e.z, ''); }
-        e.cool = 0.8;
-      } else { e.x += dx / d * sp; e.z += dz / d * sp; }
-    } else if (e.st === 'stun' || e.st === 'dizzy') {
-      e.t -= dt;
-      if (e.t <= 0) { e.st = 'roll'; e.cool = 0.6; }
-    } else if (e.st === 'swind') {
-      if (!e.atk || e.atk.done) { e.st = 'roll'; e.atk = null; }
-      else if (e.atk.live) { e.st = 'spin'; e.t = 1.2; sfx('swing'); }
-    } else if (e.st === 'spin') {
-      e.t -= dt;
-      /* the spin sets off every bomb next to it */
-      for (const b of g.ad.bombs) if (!b.dead && Math.abs(b.x - e.tx) <= 1 && Math.abs(b.z - e.tz) <= 1 && b.fuse > 0.05) { if (!b.ev) b.ev = bm_ev(b.owner); b.fuse = 0.05; }
-      if (e.t <= 0) { e.st = 'dizzy'; e.t = 2.5; e.atk = null; e.cool = 0; pop('DIZZY', e.x, 1.9, e.z, 'word'); }
-    }
-  },
-  render(e, now) {
-    const v = e.vis;
-    if (e.st === 'spin') e.mesh.rotation.y = now * 22;
-    else if (e.st === 'dizzy') e.mesh.rotation.y = e.face + Math.sin(now * 9) * 0.35;
-    const mv = (e.st === 'roll' || e.st === 'charge') ? 1 : 0;
-    e.rollA = (e.rollA || 0) + mv * (e.st === 'charge' ? 0.5 : 0.12);
-    v.drum.rotation.x = e.rollA;
-    v.stars.visible = e.st === 'dizzy' || e.st === 'stun';
-    v.stars.rotation.y = now * 5;
-    e.mesh.scale.setScalar(1.1);
-  }
-});
-
-/* ----- room helpers ----- */
-function bm_twistHint() {
-  const t = [];
-  if (famCount('ember')) t.push('Ember: kegs you light burn faster, blast tiles keep burning');
-  if (famCount('volt')) t.push('Volt: your blasts arc to bombs 2 tiles away');
-  if (famCount('tide')) t.push('Tide: your bombs blast twice, the second slows');
-  if (famCount('shade')) t.push('Shade: your kicks fly faster and mark what they hit');
-  return t.join(' · ');
-}
-function bm_march(loop, at, ld, delay) {
-  const e = bm_spawn('bm_marcher', at[0], at[1], { delay: delay === undefined ? 0.6 : delay });
-  e.loop = loop; e.li = loop.findIndex(q => q[0] === at[0] && q[1] === at[1]); e.ld = ld || (Math.random() < 0.5 ? 1 : -1);
-  g.ad.spawned++;
-  return e;
-}
-/* a line of marchers walking one behind the other */
-function bm_conga(loop, n) {
-  const L = loop.length;
-  for (let tries = 0; tries < 24; tries++) {
-    const i0 = Math.floor(Math.random() * L), ld = Math.random() < 0.5 ? 1 : -1, tiles = [];
-    for (let k = 0; k < n; k++) tiles.push(loop[((i0 - k * ld) % L + L) % L]);
-    if (!tiles.every(t => bm_free(t[0], t[1], null) && !bm_occupant(t[0], t[1]) && liveP().every(p => Math.abs(p.x - t[0]) + Math.abs(p.z - t[1]) >= 4))) continue;
-    tiles.forEach((t, k) => bm_march(loop, t, ld, 0.6 + k * 0.1));
-    return true;
-  }
-  return false;
-}
-function bm_kegHomes(list) { for (const t of list) { const h = { x: t[0], z: t[1], t: 0 }; g.ad.kegHomes.push(h); bm_addKeg(t[0], t[1], h); } }
-
-/* ----- room generator (Isaac pools + Spelunky random parts): each design draws a layout from its pool, then rolls random parts on top ----- */
-/* layouts used this visit, per design: a repeat (g.rvar > 0) draws one it hasn't had yet */
-const BM_SEEN = {};
-function bm_pickLayout(design, names) {
-  if (!g.rvar || !BM_SEEN[design]) BM_SEEN[design] = [];
-  const seen = BM_SEEN[design];
-  let pool = names.filter(n => seen.indexOf(n) < 0);
-  if (!pool.length) pool = names.filter(n => n !== seen[seen.length - 1]);
-  const n = rpick(pool.length ? pool : names);
-  seen.push(n);
-  return n;
-}
-/* spend danger points on foes the area has: tier 1 cheap, 2 mid, 3 heavy; later rooms (stepFrac) roll the bigger tiers more. caps limit a type. */
-function bm_mix(pts, tiers, maxN, caps) {
-  const f = stepFrac(), out = [], cnt = {};
-  const pool = t => (tiers[t] || []).filter(k => !caps || caps[k] === undefined || (cnt[k] || 0) < caps[k]);
-  while (pts > 0 && out.length < maxN) {
-    const r = rr(), t0 = r < 0.08 + 0.22 * f ? 3 : r < 0.45 + 0.2 * f ? 2 : 1;
-    /* the rolled tier, else the next one down, else up, if it is affordable and not capped out */
-    const t = [t0, t0 - 1, t0 - 2, t0 + 1, t0 + 2].find(k => k >= 1 && k <= 3 && k <= pts && pool(k).length);
-    if (!t) break;
-    const k = rpick(pool(t));
-    out.push(k); cnt[k] = (cnt[k] || 0) + 1; pts -= t;
-  }
-  return out;
-}
-/* Design 0 · Find the Door: five layouts. Kegs are checked to be reachable; the door still goes under a far block. */
-function bm_room0(res) {
-  const A = g.ad, lay = bm_pickLayout(0, ['scatter', 'mirror', 'vault', 'chunks', 'walls']);
-  let vault = null;
-  if (lay === 'mirror') { bm_scatter(0.36, res, x => x <= 0); bm_mirror(res); }
-  else if (lay === 'vault') {
-    /* a packed vault (top, or a top-left / top-right wing) round a sparse start; the door hides in the vault */
-    const side = rpick(['top', 'left', 'right']);
-    vault = side === 'top' ? (x, z) => z <= -2 : side === 'left' ? (x, z) => x <= -1 && z <= 1 : (x, z) => x >= 1 && z <= 1;
-    bm_scatter((x, z) => vault(x, z) ? 0.62 : 0.2, res);
-  } else if (lay === 'chunks') { bm_chunks(rri(6, 9), res, (x, z) => z <= A.nz - 3); bm_scatter(0.14, res); }
-  else if (lay === 'walls') { bm_links(rri(5, 8), res, null, rr() < 0.5, false); bm_scatter(0.3, res); }
-  else bm_scatter(0.36, res);                                         // the hand-made base
-  const kegs = bm_kegSpots(7, 3, bm_nextToBlock);
-  if (kegs.length < 5) for (const t of bm_kegSpots(12, 3)) {
-    if (kegs.length >= 5) break;
-    if (kegs.every(k => Math.abs(k[0] - t[0]) + Math.abs(k[1] - t[1]) >= 3)) kegs.push(t);
-  }
-  bm_reachKegs(kegs, 2);
-  return { kegs, vault };
-}
-/* Design 1 · Chain It: four loop layouts (grid is 11 x 15, x -5..5, z -7..7; lanes on odd x and odd z, so loops sit on odd lines).
-   Each gives the loops, the keg homes (lined up with a loop lane) and lanes kept clear. */
-function bm_loops1(name) {
-  const A = g.ad, outer = bm_ring(A.nx, A.nz), all = [];
-  for (let x = -A.nx; x <= A.nx; x++) all.push(x);
-  const grid = (xs, zs) => { const o = []; zs.forEach(z => xs.forEach(x => o.push([x, z]))); return o; };
-  if (A.nx !== 5 || A.nz !== 7) name = 'rings';
-  if (name === 'twins') return { loops: [outer, bm_rect(-3, -3, -1, 3), bm_rect(1, -3, 3, 3)], kegs: grid([-3, -1, 1, 3], [5, -5]), open: grid(all, [5, -5]).concat(grid([-1, 1], [6, -6])) };
-  if (name === 'stack') return { loops: [outer, bm_rect(-3, -5, 3, -1), bm_rect(-3, 1, 3, 5)],
-    kegs: [[-3, 0], [3, 0], [-1, 0], [1, 0], [-3, 6], [3, 6], [-3, -6], [3, -6]], open: [] };
-  if (name === 'nested') return { loops: [outer, bm_rect(-3, -5, 3, 5), bm_rect(-1, -1, 1, 1)],
-    kegs: [[-3, 6], [3, 6], [-1, -6], [1, -6], [-1, -3], [1, -3], [-1, 3], [1, 3]], open: grid([-1, 1], [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]) };
-  /* the hand-made base: an outer and an inner ring, kegs on the rows between them */
-  return { loops: [outer, bm_ring(A.nx - 2, A.nz - 4)], kegs: grid([-3, -1, 1, 3], [A.nz - 2, 2 - A.nz]),
-    open: grid(all, [A.nz - 2, 2 - A.nz]).concat(grid([-1, 1], [A.nz - 1, 1 - A.nz])) };   // + a way in to the two middle kegs
-}
-function bm_room1(res) {
-  const L = bm_loops1(bm_pickLayout(1, ['rings', 'twins', 'stack', 'nested']));
-  L.loops.forEach(lp => lp.forEach(t => res.add(bm_key(t[0], t[1]))));
-  L.open.concat(L.kegs).forEach(t => res.add(bm_key(t[0], t[1])));
-  bm_scatter(0.16 + 0.08 * rr(), res);
-  /* every loop (and so every keg beside it) can be walked to from the start without blasting */
-  const kegI = new Set(L.kegs.map(k => bm_ix(k[0], k[1])));
-  for (const lp of L.loops) { const S = new Set(lp.map(t => bm_ix(t[0], t[1]))); bm_carve((x, z) => S.has(bm_ix(x, z)), kegI); }
-  return L;
-}
-/* Design 2 · Hold Out: five layouts. An open way into the middle (what the falling blocks leave) is carved from the start. */
-function bm_room2(res) {
-  const A = g.ad, lay = bm_pickLayout(2, ['scatter', 'mirror', 'pillbox', 'chunks', 'rim']);
-  const mid = (x, z) => Math.abs(x) <= A.nx - 2 && Math.abs(z) <= A.nz - 2;
-  if (lay === 'mirror') { bm_scatter(0.25, res, x => x <= 0); bm_mirror(res); }
-  else if (lay === 'pillbox') { bm_links(rri(4, 6), res, mid, true, true); bm_scatter(0.18, res); }   // hard cover in the middle
-  else if (lay === 'chunks') { bm_chunks(rri(4, 6), res, mid); bm_scatter(0.1, res); }
-  else if (lay === 'rim') bm_scatter((x, z) => mid(x, z) ? 0.12 : 0.55, res);                         // packed edge the squeeze crushes
-  else bm_scatter(0.25, res);                                                                         // the hand-made base
-  const kegs = bm_kegSpots(rr() < 0.4 ? 4 : 3, 4);
-  bm_carve(mid, new Set(kegs.map(k => bm_ix(k[0], k[1]))));
-  bm_reachKegs(kegs, 1);
-  return kegs;
-}
-/* the mini-boss room: the same fight; only the scatter may be mirrored and the keg homes come from one of three even sets */
-function bm_room3(res) {
-  const A = g.ad, bz = 2 - A.nz;
-  const kegs = rpick([[[-3, -2], [3, -2], [-3, 3], [3, 3]], [[-1, -2], [1, -2], [-3, 4], [3, 4]], [[-5, 0], [5, 0], [-1, 2], [1, 2]]]);
-  [[0, bz], [-1, bz], [1, bz]].concat(kegs).forEach(t => res.add(bm_key(t[0], t[1])));   // the roller's start and the kegs stay clear
-  if (rr() < 0.5) { bm_scatter(0.1, res, x => x <= 0); bm_mirror(res); } else bm_scatter(0.1, res);
-  return kegs;
-}
-
-defArea({
-  id: 'blast', name: 'Blast Maze', tag: 'Sword, shoot and shove bombs on a grid', color: 0xffa23a,
-  pal: [0x3b3552, 0x342f49, 0x8a6a4a],
-  size: [5.5, 7.5],
-  rooms: [
-    { name: 'Find the Door', sub: 'The way out is under a block, and it opens once every foe is down. Blasts break blocks: hit a keg with your sword to send it, shoot it to set it off.', rule: 'Find the door, beat them all' },
-    { name: 'Chain It', sub: 'Marchers walk the loops in lines. Send kegs into the lines and chain them. Beat 10.', rule: 'Beat 10' },
-    { name: 'Hold Out', sub: 'Survive 30s. Orange foes curl into bombs: hit one to make it yours. From 8s, blocks fall round the edge.', rule: 'Survive 30s' }
-  ],
-  boss: { name: 'Iron Roller', sub: 'Its front shell stops your sword, shots and blasts. Hit its sides or back, or hit it while it is stunned or dizzy.' },
-  enter(i) {
-    const A = g.ad;
-    bm_init();
-    const two = g.ps.length > 1;
-    g.ps.forEach((p, k) => {
-      p.bmSaved = false;
-      p.x = two ? (k ? 1 : -1) : 0; p.z = A.nz; p.vx = p.vz = 0; p.face = Math.PI; p.bmDx = 0; p.bmDz = -1; p.bmAxis = null; p.bmBuf = 0;
-    });
-    /* the room generator: plan the grid (pillars, then the design's layout), check it, then build the props */
-    const res = bm_safeSet();
-    bm_grid();
-    const plan = i === 0 ? bm_room0(res) : i === 1 ? bm_room1(res) : i === 2 ? bm_room2(res) : bm_room3(res);
-    const blocks = bm_build(), f = stepFrac();
-    if (i === 0) {
-      const far0 = blocks.filter(b => b[1] < 0 && Math.abs(b[0]) + Math.abs(b[1] - A.nz) >= 8);
-      let far = plan.vault ? far0.filter(b => plan.vault(b[0], b[1])) : far0;
-      if (!far.length) far = far0.length ? far0 : blocks;
-      if (far.length) { const d = rpick(far); A.hide[bm_ix(d[0], d[1])] = 'door'; }
-      else bm_reveal(0, -A.nz, 'door');
-      bm_hideItems(blocks, 0.18);
-      bm_kegHomes(plan.kegs);
-      /* foe mix from the room's danger points (+2 keeps the first area at the old 2 drifters + 2 hunters) */
-      const pts = roomBudget() + 2;
-      bm_mix(pts, { 1: ['bm_drift'], 2: ['bm_hunth', 'bm_huntv'], 3: pts >= 8 ? ['bm_ghost'] : [] }, 6, { bm_drift: 3, bm_ghost: 1 })
-        .forEach((t, k) => { const s = bm_spot(7); bm_spawn(t, s[0], s[1], { delay: 0.7 + k * 0.15 }); });
-    } else if (i === 1) {
-      bm_hideItems(blocks, 0.15);
-      bm_kegHomes(plan.kegs);
-      A.need = 10; A.spawned = 0; A.spawnT = 3; A.loops = plan.loops;
-      /* marchers are the goal (1 point each, +4 so the first area keeps about 10); later rooms may trade 2 points for a hunter escort */
-      let pts = roomBudget() + 4;
-      const esc = [];
-      for (let k = 0; k < (f >= 0.5 ? 2 : 1); k++) if (pts - 2 >= 7 && rr() < 0.25 + 0.35 * f) { esc.push(rpick(['bm_hunth', 'bm_huntv'])); pts -= 2; }
-      /* split the marchers into lines of 2 to 4, one per loop first, then anywhere (the outer ring takes any that don't fit) */
-      let left = Math.max(7, Math.min(12, pts)), j = 0;
-      const order = rshuffle(plan.loops);
-      while (left > 0) {
-        let m = Math.min(left, rri(2, 4));
-        if (left - m === 1) m = m < 4 ? m + 1 : m - 1;
-        if (!bm_conga(order[j++ % order.length], m)) bm_conga(plan.loops[0], m);
-        left -= m;
-      }
-      esc.forEach((t, k) => { const s = bm_spot(7); bm_spawn(t, s[0], s[1], { delay: 0.9 + k * 0.2 }); });
-    } else if (i === 2) {
-      bm_hideItems(blocks, 0.15);
-      bm_kegHomes(plan);
-      /* the two curling foes stay (the room's rule names them); the rest of the points buy a random mix (+2 keeps the old 5 foes) */
-      const pts = roomBudget() + 2;
-      rshuffle(['bm_fuse', 'bm_fuse'].concat(bm_mix(pts - 4, { 1: ['bm_drift'], 2: ['bm_hunth', 'bm_huntv', 'bm_fuse'], 3: f >= 0.5 ? ['bm_ghost'] : [] }, 5, { bm_drift: 2, bm_fuse: 1, bm_ghost: 1 })))
-        .forEach((t, k) => { const s = bm_spot(7); bm_spawn(t, s[0], s[1], { delay: 0.7 + k * 0.12 }); });
-      A.huntT = 5; A.huntK = 0;
-    } else {
-      bm_hideItems(blocks, 0.3);
-      bm_kegHomes(plan.filter(t => bm_cell(t[0], t[1]) === 0));
-      const e = bm_spawn('bm_roller', 0, 2 - A.nz, { hp: foeHp(280), delay: 0.9 });
-      e.boss = true; e.acts = 0; e.cool = 1.2; e.since = 0; e.face = 0; e.bmBase = 40; e.hbRed = true;
-      A.boss = e;
-    }
-    const tw = bm_twistHint();
-    hint(i === 0 ? 'Sword a keg: a hit sends it 3 tiles, a crit or 3rd hit kicks it all the way, a blocked keg grows. SHOOT one to blow it. DASH into a foe to shove it.' + (tw ? ' ' + tw : '')
-      : i === 3 ? 'Kick its own bombs back at it from behind. A dash shoves it while it is dizzy.' + (tw ? ' ' + tw : '') : tw);
-    A.hintT = 8;
-  },
-  player(pl, dt, c) { bm_player(pl, dt, c); },
-  onShove(e, dx, dz) { if (g.ad && g.ad.cell) bm_shoveStart(e, dx, dz); },
-  boltHit(bo) {
-    const A = g.ad;
-    if (!A || !A.cell) return false;
-    if (!bo.bmSeen) {
-      /* bolts fired close to a lane line up with it */
-      bo.bmSeen = true;
-      const sp = Math.hypot(bo.vx, bo.vz) || 1, a = Math.atan2(bo.vx, bo.vz), cd = Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
-      if (Math.abs(angDiff(a, cd)) < 0.5) {
-        const sx = Math.round(Math.sin(cd)), sz = Math.round(Math.cos(cd)), o = bo.owner;
-        bo.vx = sx * sp; bo.vz = sz * sp; if (bo.mesh) bo.mesh.rotation.y = cd;
-        if (o) { if (sx) { const lz = Math.round(o.z); if (Math.abs(o.z - lz) < 0.3) bo.z = lz; } else { const lx = Math.round(o.x); if (Math.abs(o.x - lx) < 0.3) bo.x = lx; } }
-      }
-    }
-    for (const b of A.bombs) if (!b.dead && Math.abs(b.px - bo.x) < 0.36 && Math.abs(b.pz - bo.z) < 0.36) { bm_shootBomb(b, bo.owner); return true; }
-    const R = A.boss;
-    if (R && !R.dead && R.spawnT <= 0 && Math.hypot(R.x - bo.x, R.z - bo.z) < R.r + 0.16) {
-      const sp = Math.hypot(bo.vx, bo.vz) || 1, into = -(bo.vx * Math.sin(R.face) + bo.vz * Math.cos(R.face)) / sp;
-      if (R.st === 'spin' || (!bm_open(R) && into > 0.5)) { pop('CLANG', R.x, 2.0, R.z, 'word'); sfx('clink'); burst(bo.x, 0.7, bo.z, 5, 0xcfd6e6, 3, 0.08); return true; }
-    }
-    return false;
-  },
-  update(dt) {
-    const A = g.ad, i = g.areaRoom;
-    if (!A.cell) return;
-    if (A.hintT > 0) { A.hintT -= dt; if (A.hintT <= 0) hint(''); }
-    if (A.boss) bm_rollerTick(A.boss);
-    bm_tick(dt);
-    bm_tickShoves(dt);
-    if (A.press) bm_pressTick(dt);
-    for (const e of A.foes) if (e.dead && !e.bmCounted) {
-      e.bmCounted = true; A.kills++;
-      /* a living bomb beaten while walking leaves its powder behind as a keg */
-      if (e.type === 'bm_fuse' && !e.bomb && !g.roomDone) { const x = Math.round(e.x), z = Math.round(e.z); if (bm_cell(x, z) === 0 && !bm_bombAt(x, z)) { const b = bm_addBomb(x, z, null, 2, 'keg'); b.safe = BM_FLAME + 0.1; } }
-    }
-    const left = A.foes.filter(e => !e.dead).length;
-    if (i === 0) {
-      if (A.door) {
-        const open = left === 0;
-        if (open !== A.door.open) {
-          A.door.open = open;
-          const col = open ? 0x9ffcff : 0xff5a5a; A.door.padM.color.setHex(col); A.door.glowM.color.setHex(col);
-          if (open) { pop('DOOR OPEN', A.door.x, 1.8, A.door.z, 'word'); sfx('door'); burst(A.door.x, 0.6, A.door.z, 16, 0x9ffcff, 4, 0.12); }
-        }
-        if (open) for (const p of liveP()) if (Math.abs(p.x - A.door.x) < 0.42 && Math.abs(p.z - A.door.z) < 0.42) { areaRoomEnd(true); return; }
-      }
-      if (!A.hunted && g.roomT >= 35) {
-        A.hunted = true;
-        [[-A.nx, -A.nz], [A.nx, -A.nz]].forEach(t => bm_spawn('bm_ghost', t[0], t[1], { delay: 0.8 }));
-        banner('TOO SLOW', 'Hunters that walk through blocks are coming', 0, 2); sfx('roar');
-      }
-      if (g.roomT >= 80) areaRoomEnd(false, 'TIME UP');
-    } else if (i === 1) {
-      if (A.kills >= A.need) { areaRoomEnd(true); return; }
-      if (g.roomT >= 30) { areaRoomEnd(false, 'TIME UP'); return; }
-      A.spawnT -= dt;
-      if (A.spawnT <= 0) {
-        A.spawnT = 3;
-        if (left < 10 && A.spawned < 24 && !bm_conga(rpick(A.loops), 2)) bm_conga(A.loops[0], 1);
-      }
-    } else if (i === 2) {
-      if (!A.press && g.roomT >= 8) { bm_pressStart(2, 0.28); banner('HERE THEY COME', 'Blocks fall where the red shadows are', 0, 1.6); }
-      A.huntT -= dt;
-      if (A.huntT <= 0) {
-        A.huntT = 5;
-        if (left < 4) {
-          const s = bm_spot(6, (x, z) => Math.abs(x) <= A.nx - 2 && Math.abs(z) <= A.nz - 2);
-          bm_spawn(A.huntK++ % 2 ? 'bm_fuse' : (Math.random() < 0.5 ? 'bm_hunth' : 'bm_huntv'), s[0], s[1]);
-        }
-      }
-      if (g.roomT >= 30) areaRoomEnd(true);
-    } else {
-      if (A.boss && A.boss.dead) { areaRoomEnd(true); return; }
-      if (g.roomT >= 150) areaRoomEnd(false, 'TIME UP');
-    }
-  },
-  after() { const A = g.ad; if (A && A.boss && !A.boss.dead) A.boss.stag = 0; },
-  roomEnd() { bm_clearBombs(); hint(''); },
-  leave() { hint(''); },
-  render(now) {
-    const A = g.ad;
-    if (!A.cell) return;
-    for (const b of A.bombs) {
-      if (b.dead) continue;
-      const lit = b.te !== Infinity, k = lit ? clamp(1 - b.te / Math.max(0.05, b.fuse0), 0, 1) : 0, last = lit && b.te < 0.5;
-      const zc = bm_zoneCol(b);
-      if (zc !== b.zc) { b.zc = zc; b.ringM.color.setHex(zc); b.fillM.color.setHex(zc); b.zmat.color.setHex(zc); }
-      b.mesh.position.set(b.px, 0, b.pz);
-      const s = (lit ? 1 + Math.sin(now * (6 + 22 * k)) * (0.04 + 0.06 * k) : 1) * (1 + 0.05 * (b.range - 2));
-      b.mesh.scale.set(s, s, s);
-      if (b.spark) b.spark.visible = b.fuse !== Infinity && Math.floor(now * 20) % 2 === 0;
-      b.ring.visible = true; b.fill.visible = lit;
-      b.ring.position.set(b.px, 0.06, b.pz); b.fill.position.set(b.px, 0.055, b.pz);
-      const fs = Math.max(0.01, 0.45 * k); b.fill.scale.set(fs, 1, fs);
-      b.ringM.opacity = last ? (Math.floor(now * 18) % 2 ? 1 : 0.3) : lit ? 0.85 : 0.35;
-      const need = b.zone.length;
-      while (b.zm.length < need) b.zm.push(add(A.G, geo.plane, b.zmat, 0.94, 1, 0.94, 0, 0.04, 0));
-      for (let j = 0; j < b.zm.length; j++) {
-        const m = b.zm[j];
-        if (j < need) { m.visible = true; m.position.set(b.zone[j][0], 0.04, b.zone[j][1]); } else m.visible = false;
-      }
-      b.zmat.opacity = !lit ? 0.06 : last ? (Math.floor(now * 18) % 2 ? 0.62 : 0.32) : 0.12 + 0.3 * k;
-    }
-    for (const f of A.flames) { const s = 0.85 + Math.random() * 0.2; f.mesh.scale.x = f.mesh.scale.z = 0.92 * s; }
-    BM_M.flame.opacity = 0.7 + Math.random() * 0.2;
-    for (const m of A.embers) m.mesh.material.opacity = 0.25 + 0.2 * Math.min(1, m.t);
-    if (A.door) A.door.glowM.opacity = 0.35 + Math.sin(now * 5) * 0.15;
-    /* where a swing would send the bomb in front of you: bright = a normal hit, faint = a crit or third-hit kick */
-    const me = g.me || g.p;
-    let n = 0;
-    if (me && !me.dead && !g.roomDone) {
-      const d = bm_card(me.face), b = bm_laneBomb(me, d, bm_reach() + 0.1);
-      if (b) {
-        let x = b.x, z = b.z;
-        for (let k = 1; k <= 14; k++) {
-          x += d[0]; z += d[1];
-          if (bm_cell(x, z) !== 0 || bm_bombAt(x, z, b)) break;
-          if (n >= A.lanes.length) A.lanes.push(add(A.G, geo.plane, BM_M.lane, 0.5, 1, 0.5, 0, 0.07, 0));
-          const m = A.lanes[n++];
-          m.visible = true; m.position.set(x, 0.07, z); m.material = k <= BM_PUNCH ? BM_M.lane : BM_M.laneFar;
-        }
-      }
-    }
-    for (let j = n; j < A.lanes.length; j++) A.lanes[j].visible = false;
-  },
-  goal() {
-    const A = g.ad, i = g.areaRoom;
-    const T = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-    if (!A || !A.cell) return { lbl: 'BLAST MAZE', f: 0, boss: i === 3 };
-    const left = A.foes.filter(e => !e.dead).length;
-    if (i === 0) {
-      if (A.door && A.door.open) return { lbl: 'DOOR OPEN · STEP IN', f: 1, boss: false };
-      if (A.door) return { lbl: 'DOOR FOUND · BEAT ' + left + ' MORE', f: 0.8, boss: false };
-      if (g.roomT < 35) return { lbl: 'FIND THE DOOR · ' + left + ' FOES · ' + T(35 - g.roomT), f: 1 - g.roomT / 35, boss: false };
-      return { lbl: 'FIND THE DOOR · HUNTERS LOOSE', f: 0, boss: false };
-    }
-    if (i === 1) return { lbl: 'CHAIN IT · ' + Math.min(A.kills, A.need) + '/' + A.need + ' · ' + T(30 - g.roomT), f: Math.min(1, A.kills / A.need), boss: false };
-    if (i === 2) return { lbl: 'HOLD OUT · ' + T(30 - g.roomT), f: Math.min(1, g.roomT / 30), boss: false };
-    const b = A.boss;
-    return { lbl: 'IRON ROLLER' + (b && bm_open(b) ? ' · OPEN!' : ''), f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true };
-  }
-});
 /* ================= AREA: Barrage Hall (dodge-roll bullet patterns; flip tables into cover) ================= */
 /* Mechanics follow the research files (enter-the-gungeon.md, enter-the-gungeon-deep2.md): a committed dodge roll
    (a hop that is safe for its first 60%, then a vulnerable tail), readable bullet patterns fired as visible orbs,
@@ -5365,7 +3907,7 @@ function bh_blank(p) {
   shake(0.35); sfx('boom'); sfx('zap');
   burst(p.x, 0.8, p.z, 24, 0xffffff, 7, 0.14);
 }
-/* the sword swing: the run's own swingHit (build, combo, ammo back on hits); the closed core shrugs it off;
+/* the sword swing: the run's own swingHit (build, combo, hits speed up the reload); the closed core shrugs it off;
    the blade also cuts this area's shots out of the air, as it does everywhere else in the run */
 function bh_swing(p) {
   const C = g.ad.core, shut = C && !C.dead && !C.open;
@@ -8841,7 +7383,7 @@ function dr_hit(pl, e, base, fin, still, src) {
   let ok = false;
   try { ok = strike(e, src || 'slash', base, 0, 0, 0, { fin, still }); } finally { g.metaDmg = m0; }
   if (!ok) return false;
-  if (!src && pl.ammo < pl.ammoMax) pl.ammo++;
+  if (!src) magHit(pl);
   burst(e.x, 0.6, e.z, 5, 0xffffff, 4, 0.12);
   if (e.shield && !e.dead) dr_armorHit(e, pl);
   if (e.dead && lvl >= 2) dropGold(e.x, e.z, lvl - 1);
@@ -8971,7 +7513,7 @@ function dr_dash(pl, d, plan) {
   dashEnd();
   burst(pl.x, 0.2, pl.z, 6, 0x9ffcff, 2, 0.1); sfx('dash');
 }
-/* SHOOT: one bolt straight down the pressed line, spending ammo (sword hits refill it, as everywhere) */
+/* SHOOT: one bolt straight down the pressed line, spending ammo (the magazine reloads all at once; sword hits speed it up, as everywhere) */
 function dr_shoot(pl, d) {
   const a = Math.atan2(d[0], d[1]);
   pl.face = a; pl.ammo--; pl.ammoRg = 0; pl.lastBolt = g.t; pl.shotCd = 0.1;
@@ -8986,10 +7528,7 @@ function dr_player(pl, dt, c) {
   if (pl.dashT > 0) pl.dashT = Math.max(0, pl.dashT - dt);
   if (pl.swingT > 0) pl.swingT = Math.max(0, pl.swingT - dt);
   if (pl.shotCd > 0) pl.shotCd -= dt;
-  if (pl.ammo < pl.ammoMax) {
-    pl.ammoRg = (pl.ammoRg || 0) + dt;
-    if (pl.ammoRg >= TUNE.boltRegen && g.t - (pl.lastBolt || -9) > 0.45) { pl.ammoRg = 0; pl.ammo++; }
-  } else pl.ammoRg = 0;
+  magTick(pl, dt);
   pl.vx = pl.vz = pl.kvx = pl.kvz = 0; pl.x = pl.drCx; pl.z = pl.drCz;
   if (!g.roomDone && DRB.live && pl.hp < pl.drHp - 0.5) dr_break(pl, 'GROOVE LOST');
   pl.drHp = pl.hp;
@@ -10751,7 +9290,7 @@ function platRespawn(pl) {
   sfx('zap');
 }
 
-/* ----- the side-view sword: hits foes in front through strike(), knocks shots away; each foe hit gives a shot back ----- */
+/* ----- the side-view sword: hits foes in front through strike(), knocks shots away; each foe hit speeds up the reload ----- */
 function platSlash(pl, big) {
   const reach = 1.45 * (1 + 0.25 * lv('long')) * (big ? 1.15 : 1), py = pl.y + 0.5, still = takeStill();
   let hits = 0;
@@ -10763,7 +9302,7 @@ function platSlash(pl, big) {
     if (strike(e, 'side', big ? TUNE.base[2] : TUNE.sideBase, 0, 0, 0, { fin: big, still })) {
       hits++; burst(e.x, ey, 0.3, 5, 0xffffff, 4, 0.12);
       if (!e.heavy) e.kx = pl.dir * (big ? 7 : 4);
-      if (pl.ammo < pl.ammoMax) pl.ammo++;
+      magHit(pl);
     }
   }
   for (const s of g.ad.shots || []) {
@@ -10776,15 +9315,12 @@ function platSlash(pl, big) {
   if (hits > 0) { g.hitstop = Math.max(g.hitstop, TUNE.hitStop * (big ? 1.6 : 1)); sfx('hit'); if (big) shake(0.15); }
 }
 
-/* ----- SHOOT in side view: the run-wide gun (same ammo, regen and damage as top view) ----- */
+/* ----- SHOOT in side view: the run-wide gun (same magazine, full reload and damage as top view) ----- */
 function platAmmo(pl, dt) {
   if (!pl.ammoMax) pl.ammoMax = TUNE.ammo;
   if (pl.ammo === undefined || pl.ammo === null) pl.ammo = pl.ammoMax;
   if (pl.shotCd > 0) pl.shotCd -= dt;
-  if (pl.ammo < pl.ammoMax) {
-    pl.ammoRg = (pl.ammoRg || 0) + dt;
-    if (pl.ammoRg >= TUNE.boltRegen && g.t - (pl.lastBolt || -9) > 0.45) { pl.ammoRg = 0; pl.ammo++; }
-  } else pl.ammoRg = 0;
+  magTick(pl, dt);
 }
 function platShoot(pl, c, k) {
   if (!(c.shoot || c.shootHeld) || pl.shotCd > 0 || pl.dashT > 0 || k.resetT > 0) return;
@@ -11360,15 +9896,13 @@ function swHeal(pl, n) {
 function swMe() { return g.me && !g.me.dead ? g.me : g.ps[0]; }
 
 /* ----- the Duo fusion (the reference's evolution): a power at Lv 3 + a power from your other family + a chest = your Duo ----- */
-function swDuo() {
-  if (!g.fams || g.fams.length < 2) return null;
-  return DUOS.find(d => d.fams.indexOf(g.fams[0]) >= 0 && d.fams.indexOf(g.fams[1]) >= 0) || null;
-}
 function swFuse() {
-  const d = swDuo();
-  if (!d || lv(d.id) || !canTake(d)) return null;
-  const top = POWERS.find(P => d.fams.indexOf(P.fam) >= 0 && P.max >= 3 && lv(P.id) >= 3);
-  return top ? { d, top } : null;
+  for (const d of DUOS) {
+    if (lv(d.id) || !canTake(d)) continue;
+    const top = POWERS.find(P => d.fams.indexOf(P.fam) >= 0 && P.max >= 3 && lv(P.id) >= 3);
+    if (top) return { d, top };
+  }
+  return null;
 }
 function swFuseTell() {
   const f = swFuse(); if (!f || swS.told.fuse) return;
@@ -14592,7 +13126,16 @@ defArea({
 
 /* ================= AREAS: flow between rooms, the crossroads, practice ================= */
 const ROOM_W = 6, ROOM_D = 8.5;
-function withP(pl, fn) { const was = g.p; g.p = pl; try { return fn(); } finally { g.p = was; } }
+/* co-op: each player can carry their own build (pl.B). While one player's code runs, their build sits in the usual globals */
+const BKEYS = ['bl', 'charms', 'fams', 'insp', 'mast', 'masts', 'syn'];
+function bSave(B) { for (const k of BKEYS) B[k] = g[k]; B.slots = SLOTS; }
+function bLoad(B) { for (const k of BKEYS) g[k] = B[k]; SLOTS = B.slots; g.curB = B; }
+function withP(pl, fn) {
+  const was = g.p; g.p = pl;
+  const B = pl && pl.B, cur = g.curB, sw = !!(B && cur && B !== cur);
+  if (sw) { bSave(cur); bLoad(B); }
+  try { return fn(); } finally { g.p = was; if (sw) { bSave(B); bLoad(cur); } }
+}
 function placeTopAll(x, z) {
   g.ps.forEach((pl, i) => withP(pl, () => { placeTop(); if (x !== undefined) { pl.x = x + (g.ps.length > 1 ? (i ? 0.7 : -0.7) : 0); pl.z = z; } else if (g.ps.length > 1) pl.x = i ? 0.7 : -0.7; }));
 }
@@ -14703,8 +13246,7 @@ function areaDoorColor(id) { return AREAS[id] ? AREAS[id].color : 0xffffff; }
 /* practice: jump straight into any room of any area with a starter build */
 function starterBuild() {
   const I = pickOne(INSPS);
-  const others = Object.keys(FAM).filter(f => f !== I.fam);
-  g.insp = I.id; g.fams = [I.fam, pickOne(others)];
+  g.insp = I.id; g.fams = [];
   for (let k = 0; k < 3; k++) { const ch = powerChoices(false).filter(P => !P.duo); if (ch.length) gainPower(ch[0].id); }
   g.gold = 30;
   const c = charmChoices(2, []); c.forEach((ch, i) => { g.charms[i] = ch.id; });
@@ -15244,7 +13786,7 @@ const NET = (function () {
       hh: Math.max(0, Math.round(me.hp)), hm: me.maxHp, hd: me.down ? 1 : 0,
       gd: g.gold, sc: Math.round(g.score), st: g.stars,
       gl: String(gi.lbl || '').slice(0, 80), gf: Math.round(clamp(gi.f || 0, 0, 1) * 1000), gb: gi.boss ? 1 : 0, gu: gf < 0 ? -1 : Math.round(clamp(gf, 0, 1) * 1000), gp: gph,
-      vw: g.view === 'side' ? 1 : 0, am: vw.ammo | 0, ax: vw.ammoMax | 0, al: g.view === 'side' && !vw.grounded ? 1 : 0, dc: vw.dashCharges | 0,
+      vw: g.view === 'side' ? 1 : 0, am: vw.ammo | 0, ax: vw.ammoMax | 0, rl: reloadP(vw) < 0 ? -1 : Math.floor(reloadP(vw) * 8), al: g.view === 'side' && !vw.grounded ? 1 : 0, dc: vw.dashCharges | 0,
       bf: [g.soak | 0, g.adren | 0, vw.capF >= 1 ? 1 : 0, g.overheal | 0, g.rushT > 0 ? 1 : 0],
       fl: Math.round(clamp(g.flash, 0, 1) * 100), fo: Math.round(clamp(fo, 0, 1) * 100),
       bn: [H.ban.n, H.ban.t, H.ban.s, H.ban.k, Math.round(Math.max(0, g.bannerT) * 10)], ht: H.hint, pz: g.mode === 'pause' ? 1 : 0,
@@ -15253,12 +13795,19 @@ const NET = (function () {
   }
   function buildU() {
     if (g.mode === 'win' || g.mode === 'lose') return { s: 'res', w: g.mode === 'win' ? 1 : 0, pr: g.practice ? 1 : 0, ad: g.areasDone.length, r: [g.level, g.roomsWon, g.roomsLost, Math.floor(g.time), Math.round(g.score), g.kills, g.hitsTaken] };
-    if (g.ui === 'pick') return { s: 'pick', k: g.pickKind, l: (g.choices || []).slice(0, 4).map(b => (b && b.id) || '') };
-    if (g.ui === 'shop') return { s: 'shop', gd: g.gold, l: (g.stock || []).slice(0, 8).map(it => [it.t, it.id]) };
+    const nx = gnx();
+    if (nx && nx.gpick) return { s: 'gp', n: nx.gpick.n, k: nx.gpick.k, l: nx.gpick.l.map(b => (b && b.id) || '') };
+    if (nx && nx.shop && nx.stock) {
+      const p2 = S.p2;
+      return { s: 'gs', gd: g.gold, l: nx.stock.slice(0, 8).map(it => [it.t, it.id]), rr: nx.rr, hb: g.healBuys || {}, sm: Math.round((g.shopMul || 1) * 100),
+        hp: [Math.max(0, Math.round(p2.hp)), Math.round(p2.maxHp)], hu: g.ps.some(pl => !pl.dead && pl.hp < pl.maxHp) ? 1 : 0, m: nx.msg || '' };
+    }
+    if (g.ui === 'pick' && g.scene !== 'hub') return { s: 'pick', k: g.pickKind, l: (g.choices || []).slice(0, 4).map(b => (b && b.id) || '') };
     return { s: 'play' };
   }
   function buildB() {
-    return { bl: g.bl, ch: g.charms, f: g.fams, i: g.insp || '', ms: (g.masts || []).join(','), dr: g.scene === 'hub' ? (g.doors || []).map(d => [d.x, d.kind, d.reward || '', d.area || '', d.len || 0]) : [] };
+    const B = S.p2 && S.p2.B ? S.p2.B : { bl: g.bl, charms: g.charms, fams: g.fams, insp: g.insp, masts: g.masts };
+    return { bl: B.bl, ch: B.charms, f: B.fams, i: B.insp || '', ms: (B.masts || []).join(','), dr: g.scene === 'hub' ? (g.doors || []).map(d => [d.x, d.kind, d.reward || '', d.area || '', d.len || 0]) : [] };
   }
   function buildC() {
     const pl = S.p2 || g.p, hid = S.p2 && H2 ? recId(H2.G) : recId(hero.G);
@@ -15351,10 +13900,19 @@ const NET = (function () {
     return { G: G2, body, sword, shell, shadow, arc, boots };
   }
   function hideH2() { if (H2) { H2.G.visible = false; H2.shadow.visible = false; H2.arc.visible = false; } }
+  /* each friend has their own build; gold is shared */
+  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, mast: null, masts: [], syn: {}, slots: 5 }; }
   function addP2() {
     const h = g.p; if (!h || S.p2) return;
     const p2 = newPlayer();
-    p2.maxHp = h.maxHp; p2.hp = h.maxHp; p2.dashMax = h.dashMax; p2.dashCharges = h.dashMax; p2.ammoMax = h.ammoMax; p2.ammo = h.ammoMax;
+    if (h.B && g.curB && g.curB !== h.B) bLoad(h.B);
+    h.B = {}; bSave(h.B); g.curB = h.B;
+    p2.B = freshB();
+    p2.maxHp = p2.maxHp + 10 * mlv('vigor'); p2.hp = p2.maxHp; p2.dashMax = 1; p2.dashCharges = 1;
+    p2.ammoMax = withP(p2, magSize); p2.ammo = p2.ammoMax;
+    /* a friend who joins mid-run gets one power per room already won, so they can keep up */
+    p2.nx = { gq: ['insp'].concat(new Array(Math.min(8, g.roomsWon || 0)).fill('bless')), gpick: null, gpn: 0, shop: false, left: false, stock: null, rr: 0, healed: false, cqN: -1, msg: '' };
+    { const pe = guestPeer(), cq = pe && pe.presence && pe.presence.cq; if (Array.isArray(cq)) for (const c of cq) if (Array.isArray(c)) p2.nx.cqN = Math.max(p2.nx.cqN, int(c[0], 0, 1e9)); }
     p2.x = h.x + 0.7; p2.z = h.z; p2.y = h.y; p2.face = h.face; p2.dir = h.dir; p2.net = true;
     p2.ctl = { mx: 0, mz: 0, mag: 0, atkHeld: false, atkEdge: false, dash: false, shoot: false, shootHeld: false, jump: false, jumpHeld: false, press: null, aim: false, ax: 0, az: 0, swipe: null, touchMv: false, autoFire: false };
     g.ps.push(p2); S.p2 = p2; S.hostMax = h.maxHp; S.wantP2 = false; S.gView = '';
@@ -15367,6 +13925,9 @@ const NET = (function () {
     const i = g.ps.indexOf(p2); if (i >= 0) g.ps.splice(i, 1);
     hideH2();
     const h = g.p;
+    if (h && h.B) { if (g.curB !== h.B) bLoad(h.B); delete h.B; }
+    g.curB = null;
+    if (S.gWait) { S.gWait = false; _hint(''); }
     if (h && h.down) { h.down = false; h.hp = Math.max(1, Math.round(h.maxHp * 0.3)); h.iframe = 1.5; }
   }
   function reviveAll() {
@@ -15399,6 +13960,7 @@ const NET = (function () {
   const SWD = [[1, 0], [0, 1], [-1, 0], [0, -1]];
   function pollInput() {
     const pe = guestPeer(); if (!pe) return;
+    pollCmds(pe);
     const ci = pe.presence && pe.presence.ci;
     if (!Array.isArray(ci) || ci.length < 6 || ci.length > 11 || ci === S.lastCi) return;
     S.lastCi = ci;
@@ -15456,6 +14018,28 @@ const NET = (function () {
     const a0 = g.arc;
     try { return _withP(pl, fn); } finally { if (g.arc && g.arc !== a0 && !g.arc.owner) g.arc.owner = pl; }
   };
+  /* with own builds: burns and shocks tick with the build of whoever put them on, and a friend's charge power fills too */
+  const _addStatus = addStatus;
+  addStatus = function (e, fam) { if (g.ps.length > 1 && e) e.stBy = g.p; return _addStatus(e, fam); };
+  const _updateStatus = updateStatus;
+  updateStatus = function (e, dt) {
+    const by = e && e.stBy;
+    if (by && by !== g.p && by.B && !by.dead && g.ps.indexOf(by) >= 0) return withP(by, () => _updateStatus(e, dt));
+    return _updateStatus(e, dt);
+  };
+  const _tickBuffs = tickBuffs;
+  tickBuffs = function (dt) {
+    _tickBuffs(dt);
+    for (const q of g.ps) {
+      if (q === g.p || !q.B || q.dead || q.down) continue;
+      withP(q, () => {
+        if (lv('cap') && g.scene !== 'hub' && q.capF < 1) {
+          q.capF = Math.min(1, q.capF + dt / V3([0, 5, 4, 3], lv('cap')));
+          if (q.capF >= 1) { pop('CHARGED', q.x, (g.view === 'side' ? q.y : 0) + 2.0, g.view === 'side' ? 0.5 : q.z, 'volt'); sfx('zap'); }
+        }
+      });
+    }
+  };
   const _renderHero = renderHero;
   renderHero = function (p, now) {
     const a = g.arc, hide = !!(a && a.owner && a.owner !== p);
@@ -15490,7 +14074,7 @@ const NET = (function () {
     const h = g.p;
     for (const q of g.ps) if (q !== h) {
       q.x = h.x + 0.6; q.y = h.y; q.vx = q.vy = q.kvx = 0; q.dir = 1; q.grounded = false; q.ledge = null; q.dropT = 0; q.dashT = 0; q.swingT = 0; q.hitDone = true;
-      q.ammoMax = h.ammoMax; q.ammo = h.ammoMax; q.shotCd = 0;
+      q.ammoMax = withP(q, magSize); q.ammo = q.ammoMax; q.shotCd = 0;
     }
   };
   const _areaRoomEnd = areaRoomEnd;
@@ -15498,7 +14082,7 @@ const NET = (function () {
   const _roomEnd = roomEnd;
   roomEnd = function (won, why) { const r = _roomEnd(won, why); if (g.ps.length > 1) reviveAll(); return r; };
   function preEnter() { if (S.role === 'host' && S.wantP2 && !S.p2 && g.mode !== 'menu' && g.ps.length === 1) addP2(); if (g.ps.length > 1) reviveAll(); }
-  const _enterHub = enterHub; enterHub = function (a) { preEnter(); return _enterHub(a); };
+  const _enterHub = enterHub; enterHub = function (a) { preEnter(); const nx = gnx(); if (nx) { nx.stock = null; nx.rr = 0; nx.healed = false; nx.shop = false; nx.left = false; } return _enterHub(a); };
   const _enterArea = enterArea; enterArea = function (a, b) { preEnter(); return _enterArea(a, b); };
   const _enterRoom = enterRoom; enterRoom = function (a) { preEnter(); return _enterRoom(a); };
   const _enterBoss = enterBoss; enterBoss = function () { preEnter(); return _enterBoss(); };
@@ -15512,7 +14096,98 @@ const NET = (function () {
     return r;
   };
   function healing(f) { return function () { const was = S.healAll; S.healAll = true; try { return f.apply(this, arguments); } finally { S.healAll = was; } }; }
-  openShop = healing(openShop); openNextPick = healing(openNextPick); choose = healing(choose);
+  const rawONP = openNextPick;
+  openNextPick = healing(openNextPick);
+
+  /* ---------- the friend's own picks and shop (host side) ---------- */
+  const GPK = ['bless', 'level', 'charm', 'mastery', 'prize'];
+  function gnx() { return S.role === 'host' && S.p2 && !S.p2.dead && S.p2.nx ? S.p2.nx : null; }
+  /* run fn as the friend: their build and pick queue, with no screens or sounds on the host */
+  function capture(fn) {
+    const p2 = S.p2, nx = p2.nx;
+    return withP(p2, () => {
+      const hq = g.queue, hui = g.ui, hk = g.pickKind, hc = g.choices, hs = g.stock, hr = g.rerolls, hsel = g.sel, hm = g.shopMsg;
+      g.queue = nx.gq; S.cap = true;
+      try { return fn(nx); }
+      finally { nx.gq = g.queue; g.queue = hq; g.ui = hui; g.pickKind = hk; g.choices = hc; g.stock = hs; g.rerolls = hr; g.sel = hsel; g.shopMsg = hm; S.cap = false; }
+    });
+  }
+  function guestNext() {
+    const nx = gnx(); if (!nx || nx.gpick || !nx.gq.length) return;
+    capture(() => {
+      let n = 0;
+      while (g.queue.length && !nx.gpick && n++ < 12) {
+        const k = g.queue[0];
+        if (k === 'insp') { g.queue.shift(); showPick('insp', shuffle(INSPS.slice()).slice(0, 3)); }
+        else if (k === 'prize') { g.queue.shift(); showPick('prize', PRIZES.slice()); }
+        else if (GPK.indexOf(k) < 0) g.queue.shift();
+        else if (!rawONP()) break;
+      }
+    });
+  }
+  function guestChoose(i, n) {
+    const nx = gnx(), P = nx && nx.gpick;
+    if (!P || P.n !== n || !P.l[i]) return;
+    const b = P.l[i], k = P.k;
+    nx.gpick = null;
+    capture(() => {
+      if (k === 'insp') {
+        g.insp = b.id; nx.stock = null;
+      } else if (k === 'mastery') { if (!hasMast(b.id)) g.masts.push(b.id); if (!g.mast) g.mast = b.id; }
+      else if (k === 'charm') placeCharm(b.id);
+      else if (k === 'prize') {
+        if (b.id === 'feast') { for (const pl of g.ps) if (!pl.dead) withP(pl, () => _heal(pl.maxHp)); }
+        else if (b.id === 'hoard') { g.gold += 30; popMe('+30 gold', 'gold'); }
+        else g.queue.unshift('bless', 'bless');
+      } else { gainPower(b.id); if (b.id === 'pockets') syncMag(false); }
+    });
+  }
+  function waitHint() { if (!S.gWait) { S.gWait = true; _hint('Your friend is picking their own power'); } }
+  /* the friend's shop opens when they stand on the shop mat in the hub */
+  function guestShopTick() {
+    const nx = gnx(); if (!nx) return;
+    const p2 = S.p2;
+    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down) { nx.shop = false; nx.left = false; return; }
+    const dm = Math.hypot(p2.x - STALL.x, p2.z - STALL.z);
+    if (dm < STALL.r) {
+      if (!nx.shop && !nx.left) {
+        nx.shop = true; nx.msg = '';
+        capture(() => {
+          if (!nx.stock) { g.stock = null; rollStock(); nx.stock = g.stock; nx.rr = 0; }
+          if (!nx.healed) { nx.healed = true; if (p2.hp < p2.maxHp) { const was = p2.hp; _heal(Math.round(p2.maxHp * TUNE.shopHeal)); nx.msg = 'healed ' + Math.round(p2.hp - was) + ' HP'; } }
+        });
+      }
+    } else if (dm > STALL.r + 0.25) { nx.shop = false; nx.left = false; }
+  }
+  function guestShopCmd(t, a, b) {
+    const nx = gnx(); if (!nx) return;
+    if (t === 'x') { nx.shop = false; nx.left = true; return; }
+    if (!nx.shop || !nx.stock) return;
+    capture(() => {
+      g.ui = 'shop'; g.stock = nx.stock; g.rerolls = nx.rr; g.sel = -1;
+      if (t === 'b') { const it = g.stock[a]; if (it && it.id === b) buy(a); }
+      else if (t === 's') { if (a >= 0 && a < SLOTS && g.charms[a] && g.charms[a] === b) { g.sel = a; sellSel(); } }
+      else if (t === 'w') { if (typeof b === 'number' && a !== b && a >= 0 && b >= 0 && a < SLOTS && b < SLOTS && g.charms[a]) { const x = g.charms[a]; g.charms[a] = g.charms[b]; g.charms[b] = x; } }
+      else if (t === 'r') reroll();
+      else if (t === 'h') buyHeal(a);
+      nx.stock = g.stock; nx.rr = g.rerolls; nx.msg = '';
+    });
+    if (g.ui === 'shop') renderShop();
+  }
+  /* commands the friend sends: a pick, or a shop action. Each has a number, so none runs twice */
+  function pollCmds(pe) {
+    const nx = gnx(), cq = pe.presence && pe.presence.cq;
+    if (!nx || !Array.isArray(cq) || cq === S.lastCq) return;
+    S.lastCq = cq;
+    for (const c of cq.slice(-8)) {
+      if (!Array.isArray(c)) continue;
+      const n = int(c[0], 0, 1e9); if (n <= nx.cqN) continue;
+      nx.cqN = n;
+      const t = str(c[1], 2), a = int(c[2], -1, 99), b = typeof c[3] === 'string' ? str(c[3], 32) : int(c[3], -1, 999);
+      if (t === 'p') guestChoose(a, b);
+      else if ('bswrhx'.indexOf(t) >= 0 && t.length === 1) guestShopCmd(t, a, b);
+    }
+  }
   const _pop = pop;
   pop = function (text, x, y, z, cls) {
     _pop(text, x, y, z, cls);
@@ -15530,6 +14205,7 @@ const NET = (function () {
   };
   const _sfx = sfx;
   sfx = function (n) {
+    if (S.cap) return;
     _sfx(n);
     if (hostLive() && H.ev.s.length < 8 && H.ev.s.indexOf(n) < 0 && typeof n === 'string') H.ev.s.push(n);
   };
@@ -15542,17 +14218,98 @@ const NET = (function () {
   hint = function (t) { _hint(t); H.hint = String(t || '').slice(0, 160); };
   const _showPick = showPick;
   showPick = function (kind, list) {
+    if (S.cap) { const nx = S.p2.nx; nx.gpn = (nx.gpn + 1) % 1000; nx.gpick = { n: nx.gpn, k: kind, l: (list || []).slice(0, 4) }; return; }
     _showPick(kind, list);
-    if (S.role === 'host' && S.p2) $('pickHint').textContent += ' You pick for both of you.';
+    const nx = gnx();
+    if (nx) {
+      if (S.hostOnly > 0) S.hostOnly--;
+      else if (GPK.indexOf(kind) >= 0) nx.gq.push(kind);
+      $('pickHint').textContent += ' Your friend picks their own.';
+    }
+  };
+  /* the host waits at a room's exit until the friend has picked too */
+  const _onpH = openNextPick;
+  openNextPick = function () {
+    const r = _onpH();
+    if (r || S.cap) return r;
+    const nx = gnx();
+    if (nx) { guestNext(); if (nx.gpick) { waitHint(); return true; } }
+    return false;
+  };
+  const _chooseH = choose;
+  choose = function (i) {
+    if (S.mirror) { guestPick(i); return; }
+    const k = g.pickKind, b = g.ui === 'pick' && g.choices ? g.choices[i] : null;
+    const r = _chooseH(i);
+    if (b && gnx() && k === 'prize' && b.id === 'extra') S.hostOnly = (S.hostOnly || 0) + 2;
+    return r;
+  };
+  const _renderShop = renderShop;
+  renderShop = function () {
+    if (S.cap) return;
+    if (S.mirror) {
+      const u = G.gs; if (!u || g.ui !== 'shop') return;
+      const sp = g.p, sps = g.ps, me = { hp: u.hp0, maxHp: u.hp1, dead: false };
+      g.p = me; g.ps = [me, { hp: u.hu ? 0 : 1, maxHp: 1, dead: false }];
+      try { _renderShop(); } finally { g.p = sp; g.ps = sps; }
+      return;
+    }
+    _renderShop();
+  };
+  /* on the friend's screen, shop buttons send a command to the host */
+  const _buy = buy, _sellSel = sellSel, _reroll = reroll, _buyHeal = buyHeal, _tapSlot = tapSlot, _leaveShop = leaveShop;
+  buy = function (i) {
+    if (!S.mirror) return _buy(i);
+    if (g.ui !== 'shop' || !G.shopOn) return false;
+    const it = g.stock && g.stock[i]; if (!it) return false;
+    if (g.gold < itemCost(it)) { sfx('nope'); return false; }
+    guestCmd('b', i, it.id); sfx('buy'); return true;
+  };
+  sellSel = function () {
+    if (!S.mirror) return _sellSel();
+    if (g.ui !== 'shop' || !G.shopOn || g.sel < 0 || !g.charms[g.sel]) return;
+    guestCmd('s', g.sel, g.charms[g.sel]); g.charms[g.sel] = null; g.sel = -1; sfx('coin'); renderShop();
+  };
+  reroll = function () {
+    if (!S.mirror) return _reroll();
+    if (g.ui !== 'shop' || !G.shopOn || g.gold < TUNE.rerollBase + g.rerolls) { sfx('nope'); return; }
+    guestCmd('r'); sfx('buy');
+  };
+  buyHeal = function (j) {
+    if (!S.mirror) return _buyHeal(j);
+    const h = HEALS[j]; if (g.ui !== 'shop' || !G.shopOn || !h) return false;
+    if (g.gold < healCost(h)) { sfx('nope'); return false; }
+    guestCmd('h', j); sfx('buy'); return true;
+  };
+  tapSlot = function (i) {
+    if (!S.mirror) return _tapSlot(i);
+    const s0 = g.sel; _tapSlot(i);
+    if (s0 >= 0 && s0 !== i && g.sel === -1) guestCmd('w', s0, i);
+  };
+  leaveShop = function () {
+    if (!S.mirror) return _leaveShop();
+    if (g.ui !== 'shop') return;
+    g.ui = null; G.shopOn = false; G.shopLeft = true; guestCmd('x'); showScreen(null);
   };
   const _update = update;
   update = function (dt) {
     if (S.mirror) { guestUpdate(dt); return; }
     if (S.role === 'host' && S.gpeer) pollInput();
+    const nx = gnx();
+    if (nx) {
+      guestNext(); guestShopTick();
+      /* while the friend picks during a fight, the fight waits for them */
+      if (nx.gpick && !g.ui && g.mode === 'play' && g.trans <= 0 && g.enemies.some(e => !e.dead)) { waitHint(); return; }
+      if (S.gWait && !nx.gpick) { S.gWait = false; _hint(H.hint); }
+    }
     _update(dt);
-    if (S.role === 'host' && S.p2) {
-      const h = g.p, p2 = S.p2;
-      if (h && h.maxHp !== S.hostMax) { const d = h.maxHp - S.hostMax; S.hostMax = h.maxHp; p2.maxHp = Math.max(1, p2.maxHp + d); if (d > 0) p2.hp += d; p2.hp = Math.min(p2.hp, p2.maxHp); }
+    /* while the host shops or picks in the hub, the friend can still walk around */
+    if (nx && (g.ui === 'shop' || g.ui === 'pick') && g.scene === 'hub' && g.mode === 'play' && g.trans <= 0) {
+      for (const pl of g.ps) {
+        if (pl === g.p || pl.dead) continue;
+        withP(pl, () => { if (!pl.down) updatePlayer(dt, pl.ctl || NOCTL); });
+        if (pl.ctl) { pl.ctl.atkEdge = false; pl.ctl.dash = false; pl.ctl.shoot = false; pl.ctl.jump = false; pl.ctl.press = null; pl.ctl.swipe = null; }
+      }
     }
     if (S.role === 'host' && S.wantP2 && !S.p2 && g.scene === 'hub' && g.mode === 'play' && !g.ui && g.trans <= 0 && g.ps.length === 1) addP2();
   };
@@ -15588,7 +14345,8 @@ const NET = (function () {
     lastN: 0, lastF: 0, lastAt: 0, iv: 66, gaps: 0, gapT: 0, errs: 0, ndStr: '', ndAt: 0, gcAt: 0, msgAt: 0,
     h: null, u: null, uKey: '', c: null, bKey: '', dr: '', ban: -1, banT: 0, camX: 0, camZ: 0, camY: 0, camInit: false, view: 'top',
     ci: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ciAt: 0, atkN: 0, dashN: 0, shootN: 0, jumpN: 0, swN: 0, swD: 0, sy: 0, dynN: 0, made: 0, saveWD: null, tagAt: 0,
-    rtt: 150, ptAt: 0, lastPe: -1, pdx: 0, pdz: 0, pax: 0, paz: 0, predO: null, predId: 0, predAt: 0, spd: TUNE.pSpeed
+    rtt: 150, ptAt: 0, lastPe: -1, pdx: 0, pdz: 0, pax: 0, paz: 0, predO: null, predId: 0, predAt: 0, spd: TUNE.pSpeed,
+    cq: [], cqn: 0, pickN: -1, pickDone: -1, shopOn: false, shopLeft: false, gs: null, famK: null, bk2: ''
   };
   const T9 = new Float32Array(9), dummy = new THREE.Object3D(), tmpCol = new THREE.Color();
   let PH_MAT = null;
@@ -15914,7 +14672,7 @@ const NET = (function () {
     if (b.bl && typeof b.bl === 'object') { let n = 0; for (const k in b.bl) { if (++n > 80) break; if (hasOwn(PW, k) || hasOwn(BO, k)) bl[k] = int(b.bl[k], 0, 999); } }
     g.bl = bl;
     if (Array.isArray(b.ch)) { SLOTS = Math.max(5, Math.min(64, b.ch.length)); g.charms.length = 0; for (let i = 0; i < SLOTS; i++) g.charms[i] = hasOwn(CH, b.ch[i]) ? b.ch[i] : null; }
-    g.fams = Array.isArray(b.f) ? b.f.slice(0, 3).filter(f => hasOwn(FAM, f)) : [];
+    g.fams = Array.isArray(b.f) ? b.f.slice(0, 4).filter(f => hasOwn(FAM, f)) : [];
     g.insp = INSPS.some(I => I.id === b.i) ? b.i : null;
     g.masts = String(b.ms || '').split(',').filter(id => MASTERIES.some(M2 => M2.id === id)).slice(0, 30); g.mast = g.masts[0] || null;
     const dr = Array.isArray(b.dr) ? b.dr.slice(0, 3) : [], doors = [];
@@ -15930,6 +14688,29 @@ const NET = (function () {
     }
     const key = JSON.stringify(doors);
     if (key !== G.dr) { G.dr = key; g.doors = doors; if (doors.length) buildSigns(); else clearSigns(); }
+    const fk = g.fams.join('+');
+    if (G.famK !== null && fk !== G.famK && g.fams.length > (G.famK ? G.famK.split('+').length : 0)) {
+      const f = g.fams[g.fams.length - 1], o = g.fams.slice(0, -1).map(x => FAM[x].name);
+      $('bt').textContent = 'New family: ' + FAM[f].name;
+      $('bs').textContent = o.length ? 'Duo powers with ' + o.join(' or ') + ' can show up now' : 'Take a power from another family and duo powers can show up';
+      $('bk').textContent = ''; $('banner').classList.add('show'); G.banT = 2.6;
+    }
+    G.famK = fk;
+    const bk = JSON.stringify([g.bl, g.charms]);
+    if (bk !== G.bk2) { G.bk2 = bk; if (g.ui === 'shop' && G.shopOn) renderShop(); }
+  }
+  /* the friend's own picks and shop actions go to the host as numbered commands */
+  function guestCmd(t, a, b) {
+    if (!S.rm) return;
+    G.cqn++;
+    const c = [G.cqn, t]; if (a !== undefined) c.push(a); if (b !== undefined) c.push(b);
+    G.cq.push(c); if (G.cq.length > 8) G.cq.shift();
+    S.rm.presence({ cq: G.cq.slice() }).catch(noop);
+  }
+  function guestPick(i) {
+    if (g.ui !== 'pick' || G.pickN < 0 || !g.choices || !g.choices[i]) return;
+    guestCmd('p', i, G.pickN); G.pickDone = G.pickN; G.pickN = -1;
+    g.ui = null; g.choices = []; showScreen(null); sfx('pick');
   }
   function lookCard(kind, id) {
     if (kind === 'bless' || kind === 'level' || kind === 'power') return hasOwn(PW, id) ? PW[id] : null;
@@ -15937,6 +14718,7 @@ const NET = (function () {
     if (kind === 'boost') return hasOwn(BO, id) ? BO[id] : null;
     if (kind === 'insp') return INSPS.find(I => I.id === id) || null;
     if (kind === 'mastery') return MASTERIES.find(M2 => M2.id === id) || null;
+    if (kind === 'prize') return PRIZES.find(P2 => P2.id === id) || null;
     return null;
   }
   function roCard(b, kind, note) {
@@ -15952,6 +14734,38 @@ const NET = (function () {
     if (key === G.uKey) return;
     G.uKey = key;
     if (g.mode === 'pause') return;
+    if (u.s !== 'gs') { G.shopLeft = false; if (G.shopOn) { G.shopOn = false; if (g.ui === 'shop') { g.ui = null; showScreen(null); } } }
+    if (u.s !== 'gp' && G.pickN >= 0) { G.pickN = -1; if (g.ui === 'pick') { g.ui = null; showScreen(null); } }
+    if (u.s === 'gp') {
+      const n = int(u.n, 0, 999);
+      if (n === G.pickDone) return;
+      const kind = str(u.k, 12), list = (Array.isArray(u.l) ? u.l.slice(0, 4) : []).map(id => lookCard(kind, id)).filter(Boolean);
+      if (!list.length) return;
+      G.pickN = n;
+      _showPick(kind, list);
+      $('pickHint').textContent += ' This pick is just for you.';
+      HTML.classList.add('ingame');
+      return;
+    }
+    if (u.s === 'gs') {
+      if (G.shopLeft) return;
+      const L = Array.isArray(u.l) ? u.l.slice(0, 8) : [], stock = [];
+      for (const it of L) {
+        if (!Array.isArray(it)) continue;
+        const t = it[0], id = it[1];
+        if ((t === 'charm' && hasOwn(CH, id)) || (t === 'power' && hasOwn(PW, id)) || (t === 'boost' && hasOwn(BO, id))) stock.push({ t, id });
+      }
+      g.stock = stock; g.gold = int(u.gd, 0, 1e7); g.rerolls = int(u.rr, 0, 999); g.shopMul = int(u.sm, 10, 500) / 100;
+      const hb = {}; if (u.hb && typeof u.hb === 'object') for (const h of HEALS) hb[h.id] = int(u.hb[h.id], 0, 99);
+      g.healBuys = hb;
+      const hp = Array.isArray(u.hp) ? u.hp : [];
+      G.gs = { hp0: int(hp[0], 0, 9999), hp1: Math.max(1, int(hp[1], 1, 9999)), hu: u.hu === 1 };
+      g.shopMsg = str(u.m, 40);
+      if (g.ui !== 'shop') { g.ui = 'shop'; g.sel = -1; G.shopOn = true; releaseInputs(); showScreen('shop'); sfx('door'); }
+      renderShop();
+      HTML.classList.add('ingame');
+      return;
+    }
     if (u.s === 'pick' || u.s === 'shop') {
       g.ui = 'npick';
       const box = $('cards'); box.textContent = '';
@@ -15960,7 +14774,7 @@ const NET = (function () {
         const kind = str(u.k, 12);
         for (const id of L) { const b = lookCard(kind, id); if (b) box.appendChild(roCard(b, kind)); }
         $('pickTitle').textContent = 'Your host is picking';
-        $('pickHint').textContent = 'You share one build, so your host picks for both of you.';
+        $('pickHint').textContent = 'The game waits while your host picks their own power.';
       } else {
         for (const it of L) {
           if (!Array.isArray(it)) continue;
@@ -16127,9 +14941,10 @@ const NET = (function () {
     setHud('goal', h.gb, el => { el.classList.toggle('boss', h.gb); });
     setHud('guardbar', h.gu < 0 ? 'off' : 'on' + h.gp, el => { el.classList.toggle('hidden', h.gu < 0); $('guardfill').style.background = h.gp === 2 ? '#a0ffcf' : '#cfe3ff'; });
     setHud('guardfill', h.gu, el => { el.style.width = Math.max(0, h.gu / 10) + '%'; });
-    if (h.vw) setHud('ammo', h.am + '/' + h.ax, el => {
-      el.textContent = 'SHOTS ' + '▮'.repeat(h.am);
-      const s = document.createElement('span'); s.className = 'e'; s.textContent = '▮'.repeat(Math.max(0, h.ax - h.am)); el.appendChild(s);
+    const rl = typeof h.rl === 'number' && h.rl >= 0 ? Math.min(8, h.rl | 0) : -1;
+    if (h.vw) setHud('ammo', rl >= 0 ? 'r' + rl : h.am + '/' + h.ax, el => {
+      el.textContent = rl >= 0 ? 'RELOADING ' + '▮'.repeat(rl) : 'SHOTS ' + '▮'.repeat(h.am);
+      const s = document.createElement('span'); s.className = 'e'; s.textContent = '▮'.repeat(rl >= 0 ? 8 - rl : Math.max(0, h.ax - h.am)); el.appendChild(s);
     });
     const lbl = h.al ? 'SHOOT' : 'ATTACK';
     setHud('atkLbl', lbl, el => { el.textContent = lbl; });
@@ -16233,6 +15048,8 @@ const NET = (function () {
     G.saveWD = [W, D];
     G.objs.clear(); G.mats.clear(); G.geos.clear(); G.pend.clear(); G.recent.clear(); G.active.length = 0;
     G.lastN = 0; G.lastF = 0; G.lastAt = 0; G.gaps = 0; G.errs = 0; G.h = null; G.u = null; G.uKey = ''; G.c = null; G.dr = ''; G.ban = -1; G.banT = 0; G.camInit = false; G.view = '';
+    G.cq = []; G.pickN = -1; G.pickDone = -1; G.shopOn = false; G.shopLeft = false; G.gs = null; G.famK = null; G.bk2 = '';
+    if (S.rm) S.rm.presence({ cq: null }).catch(noop);
     G.msgAt = performance.now();
     G.hidden = [];
     for (const o of scene.children) { if (o.isLight || o.userData.nonet) continue; G.hidden.push([o, o.visible]); o.visible = false; }
@@ -16579,7 +15396,7 @@ const NET = (function () {
     const rm = S.rm; S.rm = null;
     if (rm) {
       if (S.named && rm.leave) rm.leave().catch(noop);
-      else rm.presence({ cc: null, ci: null, nd: null }).catch(noop);
+      else rm.presence({ cc: null, ci: null, nd: null, cq: null }).catch(noop);
     }
     if (S.mirror) exitMirror('title');
     if (S.p2) dropP2();
@@ -16792,7 +15609,7 @@ const NET = (function () {
   setInterval(() => { if (S.st === 'connecting' && !$('lobby').classList.contains('hidden')) renderLobby(); }, 4000);
 
   window.__NET = { S, H, G, hurt: p => hurtPlayer(9999, p.x, p.z, false, p), state: () => ({ role: S.role, st: S.st, code: S.code, gpeer: S.gpeer, mirror: S.mirror, objs: G.objs.size, mats: G.mats.size, geos: G.geos.size, p2: S.p2 ? { x: S.p2.x, z: S.p2.z, y: S.p2.y, hp: S.p2.hp } : null, sent: H.n, recs: H.recs.size }) };
-  return { startRun() { if (S.role !== 'host') return; S.p2 = null; hideH2(); if (S.gpeer) addP2(); }, down, renderOthers: renderOthersImpl,
+  return { startRun() { if (S.role !== 'host') return; S.p2 = null; g.curB = null; S.hostOnly = 0; hideH2(); if (S.gpeer) addP2(); }, down, renderOthers: renderOthersImpl,
     guestPlat() { return S.role === 'guest' && S.mirror ? !!(G.h && G.h.jp && !G.h.pz) : undefined; },
     localPos() { return S.mirror ? (G.c ? { x: G.c.x, z: G.c.y } : null) : (g.me || g.p); } };
 })();
@@ -16801,21 +15618,39 @@ const NET = (function () {
 function hasAny(ids) { return ids.some(id => lv(id) > 0); }
 function canTake(P) {
   if (P.duo) return !lv(P.id) && P.fams.every(f => famCount(f) > 0);
-  if (g.fams.indexOf(P.fam) < 0) return false;
   if (P.req && !hasAny(P.req)) return false;
   if (P.not && lv(P.not)) return false;
   return true;
 }
-/* three cards: one from each of your families, then any other; a ready duo can show up */
+/* three cards from any family. No families are set at the start: the ones you take powers from become your build.
+   Families you already hold come up more often (one extra chance per power held), at most 2 cards from one family.
+   Your very first pick has one card from your inspiration's family. A duo can show up once you hold both of its families. */
+function inspFam() { const I = g.insp && INSPS.find(Q => Q.id === g.insp); return I ? I.fam : null; }
 function powerChoices(onlyLevel) {
   let pool = POWERS.concat(DUOS).filter(canTake).filter(P => P.duo || P.max > 1 || !lv(P.id));
   if (onlyLevel) pool = pool.filter(P => lv(P.id) > 0);
   pool = shuffle(pool);
-  const out = [], duo = pool.find(P => P.duo);
-  if (duo && Math.random() < 0.5) out.push(duo);
-  for (const f of g.fams) { const P = pool.find(Q => Q.fam === f && out.indexOf(Q) < 0); if (P && out.length < 3) out.push(P); }
-  for (const P of pool) { if (out.length >= 3) break; if (out.indexOf(P) < 0) out.push(P); }
+  const out = [], duo = pool.find(P => P.duo), n = {};
+  const take = P => { out.push(P); if (P.fam) n[P.fam] = (n[P.fam] || 0) + 1; };
+  if (duo && Math.random() < 0.5) take(duo);
+  const f0 = !g.fams.length ? inspFam() : null;
+  if (f0) { const P = pool.find(Q => Q.fam === f0); if (P) take(P); }
+  while (out.length < 3) {
+    const left = Object.keys(FAM).filter(f => (n[f] || 0) < 2 && pool.some(Q => Q.fam === f && out.indexOf(Q) < 0));
+    if (!left.length) break;
+    const w = f => 1 + famCount(f);
+    let r = Math.random() * left.reduce((s, f) => s + w(f), 0), pick = left[left.length - 1];
+    for (const f of left) { r -= w(f); if (r < 0) { pick = f; break; } }
+    take(pool.find(Q => Q.fam === pick && out.indexOf(Q) < 0));
+  }
+  for (const P of pool) { if (out.length >= 3) break; if (out.indexOf(P) < 0) take(P); }
   return out;
+}
+/* a banner when you first take a power from a family */
+function famBanner(f) {
+  const o = g.fams.filter(x => x !== f).map(x => FAM[x].name);
+  banner('New family: ' + FAM[f].name, o.length ? 'Duo powers with ' + (o.length > 1 ? o.slice(0, -1).join(', ') + ' or ' + o[o.length - 1] : o[0]) + ' can show up now'
+    : 'Take a power from another family and duo powers can show up', 0, 2.6);
 }
 function rollRar() { let r = Math.random() * 100; for (const k of ['c', 'u', 'r']) { r -= RAR[k].w; if (r < 0) return k; } return 'c'; }
 function charmChoices(n, avoid) {
@@ -16900,18 +15735,21 @@ function showPick(kind, list) {
     box.appendChild(el);
   });
   $('pickTitle').textContent = PICK_TITLE[kind] || 'Pick one';
-  const fams = g.fams.map(f => FAM[f].name).join(' and ');
+  const fn = g.fams.map(f => FAM[f].name), fams = fn.length > 1 ? fn.slice(0, -1).join(', ') + ' and ' + fn[fn.length - 1] : fn[0];
   const lead = kind === 'charm' ? 'Damage = base damage plus your % bonus. Charms fire left to right. It goes in your first empty slot, and you can reorder charms at the shop. '
-    : kind === 'insp' ? 'This sets your first power family for the run, and it lasts the whole run. '
+    : kind === 'insp' ? 'It lasts the whole run, and your first power pick includes one from its family. '
     : kind === 'mastery' ? 'A mastery lasts the whole run. '
     : kind === 'prize' ? 'You beat the boss. This comes on top of your other rewards. '
-    : 'Powers last the whole run. Yours come from ' + fams + '. ';
+    : !fn.length ? 'Powers last the whole run. The families you take powers from become your build. '
+    : fn.length === 1 ? 'Powers last the whole run. You have ' + fams + '. A power from another family can unlock duo powers. '
+    : 'Powers last the whole run. You have ' + fams + ', so duo powers between them can show up. ';
   $('pickHint').textContent = lead + (HTML.classList.contains('touch') ? 'Tap a card.' : 'Click a card, or press 1, 2 or 3.');
   showScreen('pick');
 }
 function gainPower(id) {
-  const p = g.p;
+  const p = g.p, P = PW[id];
   g.bl[id] = lv(id) + 1;
+  if (P && P.fam && g.fams.indexOf(P.fam) < 0) g.fams.push(P.fam);
   if (id === 'dodge') { p.dashMax = 1 + lv('dodge'); p.dashCharges = p.dashMax; }
   if (id === 'heart') { p.maxHp += 20; heal(20); }
 }
@@ -16922,10 +15760,8 @@ function choose(i) {
   showScreen(null);
   sfx('pick');
   if (k === 'insp') {
-    const others = Object.keys(FAM).filter(f => f !== b.fam);
-    g.insp = b.id; g.fams = [b.fam, others[Math.floor(Math.random() * others.length)]];
-    g.stock = null;
-    banner(FAM[g.fams[0]].name + ' + ' + FAM[g.fams[1]].name, 'Your powers this run come from these two families', 0, 2.8);
+    g.insp = b.id; g.stock = null;
+    banner(b.name, b.desc, 0, 2.6);
   } else if (k === 'mastery') { if (!hasMast(b.id)) g.masts.push(b.id); if (!g.mast) g.mast = b.id; banner(b.name, b.desc, 0, 2.6); }
   else if (k === 'charm') placeCharm(b.id);
   else if (k === 'prize') {
@@ -16933,7 +15769,7 @@ function choose(i) {
     else if (b.id === 'hoard') { g.gold += 30; popMe('+30 gold', 'gold'); sfx('coin'); }
     else g.queue.unshift('bless', 'bless');
   }
-  else gainPower(b.id);
+  else { const nf = g.fams.length; gainPower(b.id); if (g.fams.length > nf) famBanner(g.fams[g.fams.length - 1]); }
 }
 
 /* ================= SHOP ================= */
@@ -17052,9 +15888,11 @@ function buy(i) {
   const cost = itemCost(it);
   if (g.gold < cost) { sfx('nope'); return false; }
   g.gold -= cost;
+  const nf = g.fams.length;
   if (it.t === 'charm') placeCharm(it.id);
   else gainPower(it.id);
   if (it.id === 'pockets') syncMag(false);
+  if (g.fams.length > nf && g.p === g.me) famBanner(g.fams[g.fams.length - 1]);
   g.stock.splice(i, 1);
   sfx('buy'); renderShop();
   return true;
@@ -17242,7 +16080,9 @@ function updateHud() {
   else if (b && !b.dead && b.phase === 2) gf = b.shield ? g.meter : 0;
   setHud('guardbar', gf < 0 ? 'off' : 'on' + b.phase, el => { el.classList.toggle('hidden', gf < 0); $('guardfill').style.background = b && b.phase === 2 ? '#a0ffcf' : '#cfe3ff'; });
   setHud('guardfill', Math.round(gf * 100), el => { el.style.width = Math.max(0, gf * 100) + '%'; });
-  setHud('ammo', p.ammo + '/' + p.ammoMax, el => { el.innerHTML = 'SHOTS ' + '▮'.repeat(p.ammo) + '<span class="e">' + '▮'.repeat(Math.max(0, p.ammoMax - p.ammo)) + '</span>'; });
+  const rl = reloadP(p), rn = Math.floor(Math.max(0, rl) * 8);
+  setHud('ammo', rl >= 0 ? 'r' + rn : p.ammo + '/' + p.ammoMax, el => { el.innerHTML = rl >= 0 ? 'RELOADING ' + '▮'.repeat(rn) + '<span class="e">' + '▮'.repeat(8 - rn) + '</span>'
+    : 'SHOTS ' + '▮'.repeat(p.ammo) + '<span class="e">' + '▮'.repeat(Math.max(0, p.ammoMax - p.ammo)) + '</span>'; });
   const lbl = g.view === 'side' && !p.grounded ? 'SHOOT' : 'ATTACK';
   setHud('atkLbl', lbl, el => { el.textContent = lbl; });
   setHud('bDash', p.dashCharges + ':' + (p.dashT > 0), el => { el.classList.toggle('off', p.dashCharges <= 0); });
@@ -17275,7 +16115,7 @@ function toMenu() {
 function buildText() {
   const pc = n => Math.round(n * 100) + '%', out = [];
   if (g.insp) out.push('Inspiration: ' + INSPS.find(I => I.id === g.insp).name);
-  if (g.fams.length) out.push('Families: ' + g.fams.map(f => FAM[f].name).join(' + '));
+  if (g.fams.length) out.push('Families: ' + g.fams.map(f => FAM[f].name + ' ' + famCount(f)).join(' + '));
   if (g.masts && g.masts.length) out.push((g.masts.length > 1 ? 'Masteries: ' : 'Mastery: ') + g.masts.map(id => (MASTERIES.find(M => M.id === id) || { name: id }).name).join(', '));
   out.push('Swing crit chance ' + pc(critChance('slash', null)));
   out.push('Crit damage +' + pc(critBonus()));
