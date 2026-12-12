@@ -379,7 +379,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 
 /* ================= TUNING ================= */
 const TUNE = {
-  W: 4.5, D: 6.5, areasPerRun: 0,   /* 0 = a run goes through every zone */
+  W: 4.5, D: 6.5, areasPerRun: 0, runHpEnd: 12, runDmg: 0.5, runBudget: 11,   /* 0 = a run goes through every zone */
   maxHp: [100, 90, 80], hitHp: 18, failHp: 20, pickupHp: 10, doorHp: 30, shopHeal: 0.15, shopPower: 7, rerollBase: 3, priceMul: 5, heartChance: 0.04, startGold: 4,
   pR: 0.38, pSpeed: 5.4,
   swing: [0.2, 0.2, 0.3], hitAt: 0.05, comboWindow: 0.34,
@@ -1773,8 +1773,25 @@ function rowSeeded(y, fn) {
 function rri(a, b) { return a + Math.floor(rr() * (b - a + 1)); }
 function rpick(a) { return a[Math.floor(rr() * a.length)]; }
 function rshuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-function stepFrac() { return g.areaRoom === 3 ? 1 : Math.min(1, (g.areaStep || 0) / Math.max(1, (g.areaLen || 3) - 1)); }
-function roomBudget() { return Math.round(4 + 4 * stepFrac() + 2 * (g.areaN || 0) + g.L); }
+/* how far along this one visit the room is: 0 the first room, 1 the boss */
+function visitFrac() { return g.areaRoom === 3 ? 1 : Math.min(1, (g.areaStep || 0) / Math.max(1, (g.areaLen || 3) - 1)); }
+/* how far into the whole run this room is: 0 the first room of the run, 1 the last zone's boss. A new zone starts where the
+   last one ended, so the danger climbs all run long and never resets. Practice keeps the one-visit climb. */
+function runProg() {
+  if (g.practice) return visitFrac();
+  const N = Math.max(1, typeof runLen === 'function' ? runLen() : 8);
+  let k, local;
+  if (g.area) { k = g.areaN || 0; local = g.areaRoom === 3 ? 1 : (g.areaStep || 0) / Math.max(1, g.areaLen || 3); }
+  else { k = g.areasDone ? g.areasDone.length : 0; local = g.scene === 'boss' ? 1 : (g.step || 0) / Math.max(1, g.crawlLen || 3); }
+  return clamp((k + local) / N, 0, 1);
+}
+/* the danger dial every room reads (foe mix, layouts, stars): the run's progress */
+function stepFrac() { return runProg(); }
+/* foe health: x1 at the start of the run, x TUNE.runHpEnd at the last boss, growing the same share every zone */
+function runHpMul() { return g.practice ? 1 + 0.24 * visitFrac() : Math.pow(TUNE.runHpEnd, runProg()); }
+/* foe damage: x1 at the start, x(1 + TUNE.runDmg) at the last boss */
+function runDmgMul() { return g.practice ? 1 : 1 + TUNE.runDmg * runProg(); }
+function roomBudget() { return Math.round(4 + (g.practice ? 4 : TUNE.runBudget) * stepFrac() + g.L); }
 /* twists: a random rule on some rooms (never the first room or a boss) */
 const TWISTS = {
   elite: { name: 'ELITE', sub: 'One foe is big and tough. It drops triple gold.' },
@@ -1801,7 +1818,7 @@ function twistFoe(e) {
     if (e.r) e.r *= 1.15;
   }
 }
-function foeHp(base) { return base * TUNE.enemyHp[g.L] * (1 + 0.35 * (g.areaN || 0) + 0.24 * stepFrac() + (g.areaRoom === 3 ? 0.12 : 0)); }
+function foeHp(base) { return base * TUNE.enemyHp[g.L] * runHpMul() * (g.areaRoom === 3 ? 1.12 : 1); }
 /* spawn an area enemy. Register its look first with defFoe. Returns the enemy object (add your own fields). */
 const FOE = {};
 function defFoe(type, d) { FOE[type] = d; EN[type] = { hp: d.hp, r: d.r, speed: d.speed || 1.5, score: d.score || 60, kb: d.kb === undefined ? 1 : d.kb, gold: d.gold === undefined ? 1 : d.gold, stomp: d.stomp }; BUILD[type] = d.build; }
@@ -2021,6 +2038,7 @@ function enterRoom(door) {
   g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0; sfx('beat');
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
+  if (!g.practice) g.stars = Math.min(3, Math.round(3 * runProg()));
   rollTwist(g.practice ? 0 : g.step, false);
   banner(PROMPT[kind] + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), twistLine() + KINDS[kind].sub, g.stars + 1, 3);
   hint('');
@@ -2448,7 +2466,7 @@ function hurtPlayer(n, sx, sz, shot, pl) {
     return false;
   }
   const A = g.scene === 'area' && typeof curArea === 'function' ? curArea() : null, take = A && A.takeMul ? A.takeMul : 1;
-  let dmg = lastBreath(Math.max(1, Math.round(n * take * takeMul2() * TUNE.hitHp * (lv('glass') ? 1.25 : 1) * rnd(0.85, 1.15))));
+  let dmg = lastBreath(Math.max(1, Math.round(n * take * takeMul2() * runDmgMul() * TUNE.hitHp * (lv('glass') ? 1.25 : 1) * rnd(0.85, 1.15))));
   if (hasMast('angel') && p.hp - dmg <= 0 && p.angelK !== (g.roomN | 0)) { p.angelK = g.roomN | 0; dmg = Math.max(0, p.hp - 1); pop('GUARDIAN ANGEL', p.x, (g.view === 'side' ? p.y : 0) + 2.1, g.view === 'side' ? 0.5 : p.z, 'heal'); }
   p.hp -= dmg; p.iframe = TUNE.hitIframes; gotHit();
   pop('-' + dmg, p.x, (g.view === 'side' ? p.y : 0) + 1.6, g.view === 'side' ? 0.5 : p.z, 'hurt');
@@ -2515,7 +2533,7 @@ function spawnEnemy(type, x, z, delay) {
     spawnT: delay === undefined ? 0.7 : delay, face: Math.atan2(nearestP(x, z).x - x, nearestP(x, z).z - z), id: newEid(), dead: false,
     rushHit: false, strafe: R() < 0.5 ? 1 : -1, strafeT: rnd(1.2, 2.4), aim: 0, life: 0, bob: R() * 6,
     burn: 0, burnT: 0, burnTick: 0, guard: 0, guardMax: 0, broken: 0, shield: false, side: false };
-  e.hp = type === 'keeper' ? TUNE.bossHp[L] : d.hp * TUNE.enemyHp[L] * (1 + TUNE.starHp * g.stars);
+  e.hp = (type === 'keeper' ? TUNE.bossHp[L] : d.hp * TUNE.enemyHp[L] * (g.practice ? 1 + TUNE.starHp * g.stars : 1)) * (g.practice ? 1 : runHpMul());
   e.maxHp = e.hp;
   twistFoe(e);
   if (d.guard) { e.guard = e.guardMax = d.guard + g.L; }
@@ -3251,7 +3269,7 @@ function spawnSide(type, x, y, ledge) {
   const e = { type, x, y, z: 0, vx: 0, vy: 0, kvx: 0, kvz: 0, r: d.r, st: 'walk', t: 0, tt: 1, cd: rnd(0.5, 1.2), stag: 0, flash: 0, spawnT: 0,
     id: newEid(), dead: false, dir: R() < 0.5 ? 1 : -1, ledge: ledge || null, bob: R() * 6, face: 0,
     burn: 0, burnT: 0, burnTick: 0, guard: 0, guardMax: 0, broken: 0, shield: false, side: true, fDash: -1 };
-  e.hp = type === 'keeper' ? TUNE.bossHp[g.L] : d.hp * TUNE.enemyHp[g.L] * (1 + TUNE.starHp * g.stars);
+  e.hp = (type === 'keeper' ? TUNE.bossHp[g.L] : d.hp * TUNE.enemyHp[g.L] * (g.practice ? 1 + TUNE.starHp * g.stars : 1)) * (g.practice ? 1 : runHpMul());
   e.maxHp = e.hp;
   const v = BUILD[type]();
   e.mesh = v.g; e.vis = v; scene.add(e.mesh);
@@ -13662,7 +13680,7 @@ function areaNext() {
 /* The Crawl (floor rooms and the Keeper) is one more area in the pool; a run starts in a random one */
 const CRAWL = 'crawl';
 function runPool() { return [CRAWL].concat(AREA_LIST); }
-/* how many zones a run takes: every zone, one by one (runLen() above 0 caps it, for tests) */
+/* how many zones a run takes: every zone, one by one (TUNE.areasPerRun above 0 caps it, for tests) */
 function runLen() { const n = runPool().length; return TUNE.areasPerRun > 0 ? Math.min(TUNE.areasPerRun, n) : n; }
 function crossDoors() {
   const left = shuffle(runPool().filter(id => g.areasDone.indexOf(id) < 0));
