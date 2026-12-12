@@ -394,7 +394,7 @@ const TUNE = {
   holdTime: 40, holdFill: 17, holdMove: 7, holdR: 1.45,
   sW: 3.2, grav: 26, maxFall: 11, airSpeed: 5.2, shotRate: 0.12, shotSpeed: 20, recoil: 1.6, ammo: 8,
   boltBase: 6, boltRate: 0.2, boltSpeed: 17, boltLife: 0.62, boltRegen: 0.75, reloadT: 1.5, reloadIdle: 1.0, shove: 14, shoveHit: 9,
-  shotBase: 7, stompBase: 14, sideBase: 12, bounce: 9.5, airDash: 13, diveSpeed: 20, rowGap: 3.4,
+  shotBase: 7, stompBase: 14, sideBase: 12, bounce: 9.5, jumpV: 11.6, airDash: 13, diveSpeed: 20, rowGap: 3.4,
   dropDepth: 58, dropStar: 6, crusher: [1.55, 1.75, 1.95], crusherStar: 0.1,
   bossHp: [3600, 4200, 4800], bossGuard: 14, bossFill: 9,
   stickR: 56, stickDead: 0.12, camShift: 0.12, aimWind: 0.12, aimPx: 14, swipePx: 18, swipeMs: 250, holdShoot: 0.22
@@ -1870,6 +1870,8 @@ const keys = {};
 const press = { attack: false, dash: false, shoot: false };
 const input = { moveX: 0, moveY: 0, attack: false, dash: false };
 const prevIn = { attack: false, dash: false, shoot: false };
+/* areas where the DASH button jumps on the ground and dashes in the air (The Plunge, Trap Vault) */
+function oneBtnJump() { const A = g && g.scene === 'area' && typeof curArea === 'function' ? curArea() : null; return !!(A && (A.diveDash || A.jumpDash)); }
 const stick = { active: false, id: null, bx: 0, by: 0, x: 0, y: 0, rx: 0, ry: 0, vx: 0, vy: 0, sw: null };
 /* the SHOOT button doubles as an aim stick (top view): drag off it to aim; a short windup before the first shot gives time to aim */
 const aimS = { id: null, x: 0, y: 0, t: 0, on: false, ax: 0, ay: 0, fired: false, rel: null };
@@ -1882,7 +1884,7 @@ const OPT = { autofire: false, music: true };
 try { OPT.music = localStorage.getItem('bbi_music') !== '0'; } catch (e) { /* storage blocked */ }
 MUS.on = OPT.music;
 function saveOpt() { try { localStorage.setItem('cc_autofire', OPT.autofire ? '1' : '0'); localStorage.setItem('bbi_music', OPT.music ? '1' : '0'); } catch (e) { /* storage blocked */ } }
-const tb = { attack: false, shoot: false };
+const tb = { attack: false, shoot: false, dash: false };
 const ptr = {};
 const LAY = {};
 
@@ -1926,7 +1928,7 @@ function newPlayer() {
   return { x: 0, z: D - 1.3, y: 0, vx: 0, vz: 0, vy: 0, kvx: 0, kvz: 0, face: Math.PI, dir: 1, hp: TUNE.maxHp[L], maxHp: TUNE.maxHp[L],
     iframe: 0, dashT: 0, dashI: 0, dashCd: 0, dashCharges: 1, dashMax: 1, dashDx: 0, dashDz: 1, flameT: 0, lastDash: -9,
     swingT: 0, swingDur: 0.2, hitDone: true, combo: 2, comboT: 0, buffer: false, swingDir: 1, dead: false, capF: 0, cleanReady: false, lastAtk: -9, dashId: 0,
-    grounded: false, ledge: null, dropT: 0, ammo: TUNE.ammo, ammoMax: TUNE.ammo, shotCd: 0, dice: TUNE.startDice | 0 };
+    grounded: false, ledge: null, dropT: 0, dropL: null, downPrev: false, ammo: TUNE.ammo, ammoMax: TUNE.ammo, shotCd: 0, dice: TUNE.startDice | 0 };
 }
 function newRun(level, practice) {
   if (g.area && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
@@ -2552,6 +2554,8 @@ function readControls(dt) {
     shootHeld: !!(keys.KeyL || keys.KeyC || input.shoot || tb.shoot),
     shoot: press.shoot || (!!input.shoot && !prevIn.shoot)
   };
+  /* where one button jumps and dashes (Trap Vault), holding DASH is holding the jump (hold for height) */
+  if (oneBtnJump()) c.jumpHeld = !!(tb.dash || keys.KeyK || keys.KeyX || keys.ShiftLeft || keys.ShiftRight || input.dash);
   prevIn.attack = !!input.attack; prevIn.dash = !!input.dash; prevIn.shoot = !!input.shoot;
   press.attack = press.dash = press.shoot = false;
   c.touchMv = !!stick.active;
@@ -3336,7 +3340,7 @@ function makeChute(y) {
 }
 function sideStart() {
   const p = g.p;
-  p.x = 0; p.y = 1.5; p.vx = p.vy = p.kvx = 0; p.dir = 1; p.grounded = false; p.ledge = null; p.dropT = 0; p.dashT = 0; p.dive = false; p.swingT = 0; p.hitDone = true;
+  p.x = 0; p.y = 1.5; p.vx = p.vy = p.kvx = 0; p.dir = 1; p.grounded = false; p.ledge = null; p.dropT = 0; p.dropL = null; p.downPrev = false; p.dashT = 0; p.dive = false; p.swingT = 0; p.hitDone = true;
   syncMag(true); p.shotCd = 0;
   g.crushV = TUNE.crusher[g.L] * (1 + TUNE.crusherStar * g.stars);
   g.crushY = p.y + 6.5; g.camY = p.y - 2; g.combo = 0;
@@ -3380,7 +3384,7 @@ function setupBossDrop() {
 /* ----- side player ----- */
 function land(L) {
   const p = g.p;
-  p.y = L.y; p.vy = 0; p.grounded = true; p.ledge = L; p.dropT = 0;
+  p.y = L.y; p.vy = 0; p.grounded = true; p.ledge = L; p.dropT = 0; p.dropL = null;
   if (p.ammo < p.ammoMax) { p.ammo = p.ammoMax; sfx('land'); }
   if (g.combo >= 4) {
     const got = ['+3 gold'];
@@ -3401,7 +3405,13 @@ function updateSidePlayer(dt, c) {
   const mx = Math.abs(c.mx) > 0.2 ? c.mx : 0;
   if (mx && p.dashT <= 0 && p.swingT <= 0) p.dir = mx > 0 ? 1 : -1;
   const down = c.mz > 0.55;
-  if (c.dash) {
+  const DA0 = g.scene === 'area' && typeof curArea === 'function' ? curArea() : null;
+  /* The Plunge: one button. On the ground DASH jumps (no charge used); in the air it dives */
+  if (c.dash && DA0 && DA0.diveDash && p.grounded && p.dashT <= 0) {
+    p.grounded = false; p.ledge = null; p.vy = TUNE.jumpV; p.dropT = 0; p.dropL = null;
+    burst(p.x, p.y + 0.05, 0.3, 4, 0xdfe6ff, 2, 0.07);
+    sfx('dash');
+  } else if (c.dash) {
     if (p.dashCharges > 0 && p.dashT <= 0) {
       p.dashCharges--; if (p.dashCd <= 0) p.dashCd = TUNE.dashCd * dashCdMul();
       p.dashDx = mx ? (mx > 0 ? 1 : -1) : p.dir; p.dir = p.dashDx;
@@ -3431,7 +3441,9 @@ function updateSidePlayer(dt, c) {
     p.vx += (mx * TUNE.airSpeed * speedMul() * (p.swingT > 0 && p.grounded ? 0.4 : 1) - p.vx) * k;
     if (!p.grounded) p.vy = Math.max(-TUNE.maxFall, p.vy - TUNE.grav * dt);
   }
-  if (p.grounded && down && p.ledge && !p.ledge.floor && !p.ledge.solid) { p.dropT = 0.28; p.grounded = false; p.ledge = null; p.vy = -2; }
+  /* drop through only on a fresh push down: a stick still held down from a dive or a fall keeps you on the ledge you land on */
+  const downNew = down && !p.downPrev; p.downPrev = down;
+  if (p.grounded && downNew && p.ledge && !p.ledge.floor && !p.ledge.solid) { p.dropT = 0.28; p.dropL = p.ledge; p.grounded = false; p.ledge = null; p.vy = -2; }
   if (p.dropT > 0) p.dropT -= dt;
   const oy = p.y;
   p.x += (p.vx + p.kvx) * dt; p.kvx *= Math.exp(-8 * dt);
@@ -3445,7 +3457,8 @@ function updateSidePlayer(dt, c) {
   if (!p.grounded) {
     p.y += p.vy * dt;
     if (p.vy <= 0) for (const L of g.ledges) {
-      if (L.dead || (p.dropT > 0 && !L.floor && !L.solid)) continue;
+      /* dropping through skips only the ledge you dropped from, so a dive or a fall lands on the next one */
+      if (L.dead || (p.dropT > 0 && !L.floor && !L.solid && (!p.dropL || L === p.dropL))) continue;
       if (oy >= L.y - 0.001 && p.y <= L.y && p.x >= L.x0 - 0.12 && p.x <= L.x1 + 0.12) { land(L); break; }
     }
   }
@@ -3833,7 +3846,7 @@ function updateCrusher(dt) {
   g.crushY -= g.crushV * (g.shaftBoss ? 0.85 : 1) * dt;
   if (g.crushY > p.y + 6.5) g.crushY = p.y + 6.5;
   if (g.crushY < p.y + 1.05) {
-    if (g.shaftBoss) { loseHeart(); g.crushY = p.y + 5; p.dropT = 0.3; p.grounded = false; p.ledge = null; p.vy = -6; shake(0.5); sfx('thud'); }
+    if (g.shaftBoss) { loseHeart(); g.crushY = p.y + 5; p.dropT = 0.3; p.dropL = null; p.grounded = false; p.ledge = null; p.vy = -6; shake(0.5); sfx('thud'); }
     else if (g.scene === 'area') areaRoomEnd(false, 'CRUSHED'); else roomEnd(false, 'CRUSHED');
   }
 }
@@ -9048,7 +9061,7 @@ function platBtnEl() {
 }
 /* show the button only while a side-view kit level is being played; place it from the current layout */
 function platBtnSync() {
-  const on = platActive();
+  const on = platActive() && !oneBtnJump();   // one-button areas jump with DASH, so no JUMP button
   const el = on ? platBtnEl() : PLAT_IN.el;
   if (!el) return;
   if (!on) {
@@ -9350,15 +9363,17 @@ function platPlayer(pl, dt, c, o) {
   }
   const mx = Math.abs(c.mx) > 0.2 ? c.mx : 0, mz = c.mz || 0;
   const J = platJumpCtl(pl, c) || platFlick(k, c, dt);
-  if (J.edge) k.bufT = PLAT.buffer;
+  /* one-button areas (Trap Vault): DASH on the ground, a ladder or a ledge is a jump; in the air it dashes */
+  const dashJump = !!(c.dash && oneBtnJump() && (pl.grounded || (k.coyT > 0 && pl.dashT <= 0) || k.climb || k.hang));
+  if (J.edge || dashJump) k.bufT = PLAT.buffer;
   const hold = J.held;
   k.jumpHeld = hold;
   if (mx && pl.dashT <= 0 && pl.swingT <= 0 && k.forceT <= 0 && !k.hang && !k.climb) pl.dir = mx > 0 ? 1 : -1;
   /* dash: a press during the cooldown or the last dash is kept for a moment */
-  if (c.dash) k.dbuf = 0.12;
+  if (c.dash && !dashJump) k.dbuf = 0.12;
   if (k.dbuf > 0) {
     if (pl.dashCharges > 0 && k.cd <= 0 && pl.dashT <= 0 && !o.noDash) { k.dbuf = 0; if (k.hang) pl.dir = -k.hang; platLetGo(k); platDash(pl, c, k); }
-    else if (pl.dashCharges <= 0 && c.dash) { k.dbuf = 0; sfx('nope'); }
+    else if (pl.dashCharges <= 0 && c.dash && !dashJump) { k.dbuf = 0; sfx('nope'); }
   }
   /* grab a ladder: up while in front of one, or down while standing on its top */
   if (!k.climb && pl.dashT <= 0 && k.climbCd <= 0 && (mz < PLAT.upGrab || (mz > PLAT.downDrop && pl.grounded))) {
@@ -10206,7 +10221,7 @@ defArea({
   pal: [0x23314a, 0x283a55, 0x141c2c],
   view: 'side', sideShaft: true, diveDash: true, bumpCap: 2, safeStomp: true,
   rooms: [
-    { name: 'Root Shaft', sub: 'Fall to the bottom. In the air, ATTACK fires down and slows you. Landing reloads. DASH in the air dives straight down. Stomp soft foes', rule: 'Red foes cannot be stomped, but landing on one only bounces you. A foe only knocks you up on its first 2 hits. Land a combo of 4 or more kills for a payout.' },
+    { name: 'Root Shaft', sub: 'Fall to the bottom. In the air, ATTACK fires down and slows you. Landing reloads. DASH jumps on a ledge and dives straight down in the air. Stomp soft foes', rule: 'Red foes cannot be stomped, but landing on one only bounces you. A foe only knocks you up on its first 2 hits. Land a combo of 4 or more kills for a payout.' },
     { name: 'Bone Shaft', sub: 'Red ledges fire if you stand on them. A skull you shoot turns red and chases, so stomp it', rule: 'Red ledges fire after a short fill. Shot skulls turn red and charge.' },
     { name: 'Hollow Shaft', sub: 'No safe ledges. Stomp the floating lamps to bounce and reload. Dark murks cannot be stomped', rule: 'Every ledge is red. Lamps are the only reload. Murks drift on set paths.' }
   ],
@@ -13394,12 +13409,12 @@ function tvDoorMesh(m) {
   add(G, geo.box, wood, 0.08, 1.4, 0.06, m.x - 0.4, m.y + 0.7, -0.7);
   g.ad.doorGlow = add(G, geo.box, basic(0x7dffb0, 0.0, true), 1.0, 1.5, 0.4, m.x, m.y + 0.75, -0.3);
 }
-function tvJumpWord() { return HTML.classList.contains('touch') ? 'the JUMP button' : 'I or V'; }
+function tvJumpWord() { return HTML.classList.contains('touch') ? 'DASH' : 'K or Shift'; }
 
 defArea({
   id: 'vault', name: 'Trap Vault', tag: 'Grab the relic and get out past traps that set each other off', color: 0xd8b04a,
   pal: [0x4a3c2c, 0x54442f, 0x2a2118],
-  view: 'side',
+  view: 'side', jumpDash: true,
   rooms: [
     { name: 'Dart Hall', sub: 'Take the relic back to the door. Darts fire at anything that moves in their line', rule: 'Darts fire once at whatever moves in front of them. Lifting the relic wakes the boulder.' },
     { name: 'Slide Gallery', sub: 'Slide blocks rush at you along their lines. The floor sinks once the relic moves', rule: 'Push blocks into dart lines. A slide block crushes you against the next wall.' },
@@ -13439,7 +13454,7 @@ defArea({
       g.ad.boss = b; g.ad.aims = [b];
     }
     const jw = tvJumpWord();
-    hint(i === 0 ? 'Jump with ' + jw + ' (hold for height). Up and down climb ladders. You catch ledges by jumping at them.'
+    hint(i === 0 ? jw + ' jumps on the ground (hold for height) and dashes in the air. Up and down climb ladders. You catch ledges by jumping at them.'
       : i === 1 ? 'Walk into a push block to slide it. Slide blocks wait, then rush along the red lane.'
       : i === 2 ? 'The moment you lift the relic, the wraith comes. Darts and rocks re-arm.'
       : 'Stand on its floor to lure the pound. A floor only breaks once its HP is low enough.');
@@ -18936,7 +18951,7 @@ function releaseInputs() {
   press.attack = press.dash = press.shoot = false;
   stick.active = false; stick.id = null; stick.rx = stick.ry = 0; stick.sw = null;
   aimS.id = null; aimS.on = false; aimS.rel = null; aimS.atk = false; swQ.length = 0; atkH.id = null; atkH.fired = false;
-  tb.attack = false; tb.shoot = false;
+  tb.attack = false; tb.shoot = false; tb.dash = false;
   $('stickBase').classList.remove('on'); $('stickKnob').classList.remove('on');
   ['bAttack', 'bDash', 'bShoot'].forEach(id => $(id).classList.remove('on'));
 }
@@ -18993,7 +19008,7 @@ document.addEventListener('pointerdown', e => {
       atkH.id = id; atkH.t = performance.now(); atkH.fired = false;
       if (aimS.id === null && aimWanted()) { aimS.id = id; aimS.x = x; aimS.y = y; aimS.t = performance.now(); aimS.on = false; aimS.fired = true; aimS.atk = true; aimS.ax = aimS.ay = 0; }
     }
-    if (best === 'dash') press.dash = true;
+    if (best === 'dash') { press.dash = true; tb.dash = true; }
     if (best === 'shoot') {
       tb.shoot = true;
       if (aimS.id === null && aimWanted()) { aimS.id = id; aimS.x = x; aimS.y = y; aimS.t = performance.now(); aimS.on = false; aimS.fired = false; aimS.ax = aimS.ay = 0; }
@@ -19064,7 +19079,7 @@ function endPtr(e) {
     stick.active = false; stick.id = null; stick.rx = stick.ry = 0; stick.sw = null;
     $('stickBase').classList.remove('on'); $('stickKnob').classList.remove('on');
   } else {
-    if (role === 'attack' || role === 'shoot') { let still = false; for (const k in ptr) if (ptr[k] === role) still = true; tb[role] = still; }
+    if (role === 'attack' || role === 'shoot' || role === 'dash') { let still = false; for (const k in ptr) if (ptr[k] === role) still = true; tb[role] = still; }
     $(BTN_ID[role]).classList.remove('on');
   }
 }
