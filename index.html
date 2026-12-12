@@ -16261,9 +16261,9 @@ const NET = (function () {
     return new Promise((resolve, reject) => {
       const hostId = 'charmcrawl-v1-' + name;
       const pres = {}, conns = new Map(), remote = new Map(), peersCbs = [], errCbs = [], topics = {};
-      let dead = false, opened = false, retryT = null;
+      let dead = false, opened = false, retryT = null, stuckT = null, unavN = 0, stuckN = 0;
       const peer = role === 'host' ? new Peer(hostId, { debug: 0 }) : new Peer({ debug: 0 });
-      const openT = setTimeout(() => { if (!opened) { dead = true; try { peer.destroy(); } catch (e) { /* ignore */ } reject({ code: 'timeout' }); } }, 20000);
+      const openT = setTimeout(() => { if (!opened) { stopAll(); try { peer.destroy(); } catch (e) { /* ignore */ } reject({ code: 'timeout' }); } }, 20000);
       const merge = (cur, d) => { for (const k of Object.keys(d)) { if (d[k] === null || d[k] === undefined) delete cur[k]; else cur[k] = d[k]; } return cur; };
       function list() {
         const ps = [{ peer: peer.id, sameTab: true, kind: 'viewer', presence: pres }];
@@ -16288,22 +16288,36 @@ const NET = (function () {
         c.on('close', () => { const had = conns.delete(c.peer); remote.delete(c.peer); if (had) firePeers(); if (role === 'guest' && !dead) retry(); });
         c.on('error', () => { /* close follows */ });
       }
-      function connectHost() { if (dead || peer.destroyed) return; if ([...conns.values()].some(c => c.open)) return; wire(peer.connect(hostId, { serialization: 'json', reliable: true })); }
+      /* a link that has not opened after 9 s is stuck (a network blocking direct links): drop it and try again */
+      function connectHost() {
+        if (dead || peer.destroyed || peer.disconnected) { retry(); return; }
+        if ([...conns.values()].some(c => c.open)) return;
+        const c = peer.connect(hostId, { serialization: 'json', reliable: true }); wire(c);
+        clearTimeout(stuckT);
+        stuckT = setTimeout(() => { if (dead || c.open) return; stuckN++; try { c.close(); } catch (e) { /* ignore */ } retry(); }, 9000);
+      }
       function retry() { clearTimeout(retryT); if (!dead) retryT = setTimeout(connectHost, 2000); }
+      /* phones drop the link server when the page sleeps or you switch apps: rejoin it, so the code stays findable */
+      function keepAlive() { if (!dead && opened && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (e) { /* ignore */ } }
+      const aliveT = setInterval(keepAlive, 4000);
+      const onVis = () => { if (!document.hidden) keepAlive(); };
+      document.addEventListener('visibilitychange', onVis);
+      function stopAll() { dead = true; clearTimeout(retryT); clearTimeout(stuckT); clearInterval(aliveT); document.removeEventListener('visibilitychange', onVis); }
       const api = {
         presence(d) { if (d && typeof d === 'object') { merge(pres, d); sendAll({ t: 'p', d }); firePeers(); } return Promise.resolve(); },
         onPeers(cb, err) { peersCbs.push(cb); if (err) errCbs.push(err); setTimeout(firePeers, 0); return () => { const i = peersCbs.indexOf(cb); if (i >= 0) peersCbs.splice(i, 1); const j = errCbs.indexOf(err); if (j >= 0) errCbs.splice(j, 1); }; },
         on(k, cb, err) { (topics[k] = topics[k] || []).push(cb); if (err) errCbs.push(err); return () => { const a = topics[k] || [], i = a.indexOf(cb); if (i >= 0) a.splice(i, 1); }; },
         emit(k, d) { sendAll({ t: 'e', k, d }); return Promise.resolve(); },
-        leave() { dead = true; clearTimeout(retryT); conns.forEach(c => { try { c.close(); } catch (e) { /* ignore */ } }); conns.clear(); remote.clear(); try { peer.destroy(); } catch (e) { /* ignore */ } return Promise.resolve(); }
+        info() { return { unav: unavN, stuck: stuckN, broker: opened && !peer.disconnected && !peer.destroyed }; },
+        leave() { stopAll(); conns.forEach(c => { try { c.close(); } catch (e) { /* ignore */ } }); conns.clear(); remote.clear(); try { peer.destroy(); } catch (e) { /* ignore */ } return Promise.resolve(); }
       };
       peer.on('open', () => { opened = true; clearTimeout(openT); if (role === 'guest') connectHost(); resolve(api); });
       peer.on('connection', c => { if (role !== 'host' || dead) { try { c.close(); } catch (e) { /* ignore */ } return; } wire(c); });
-      peer.on('disconnected', () => { if (!dead && !peer.destroyed) try { peer.reconnect(); } catch (e) { /* ignore */ } });
+      peer.on('disconnected', () => { setTimeout(keepAlive, 500); });
       peer.on('error', e => {
         const t = e && e.type;
-        if (t === 'peer-unavailable') { if (role === 'guest') retry(); return; }
-        if (!opened) { dead = true; clearTimeout(openT); try { peer.destroy(); } catch (x) { /* ignore */ } reject({ code: t || 'error' }); return; }
+        if (t === 'peer-unavailable') { if (role === 'guest') { unavN++; stuckN = 0; clearTimeout(stuckT); retry(); } return; }
+        if (!opened) { stopAll(); clearTimeout(openT); try { peer.destroy(); } catch (x) { /* ignore */ } reject({ code: t || 'error' }); return; }
         if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') return;   // the broker dropped; live links keep working
       });
     });
@@ -16481,7 +16495,14 @@ const NET = (function () {
       if (S.mirror) guestHousekeeping(now);
       const hostGone = (S.hostGoneAt && now - S.hostGoneAt > 6000) || (S.mirror && now - G.msgAt > 30000);
       if (hostGone) hostLeft();
-      else if (!S.sawHost && S.st === 'guest' && now - S.since > 9000 && !S.msg) { S.msg = 'No host with code ' + S.code + ' yet. Check the code; your friend must keep the game open.'; renderLobby(); }
+      else if (!S.sawHost && S.st === 'guest' && now - S.since > 9000) {
+        const inf = S.rm && S.rm.info ? S.rm.info() : null;
+        let m = 'No host with code ' + S.code + ' yet. Check the code; your friend must keep the game open.';
+        if (inf && !inf.broker) m = 'Lost the link server. Reconnecting...';
+        else if (inf && inf.stuck > 0) m = 'Found code ' + S.code + ' but cannot link up. A network may block direct links: try both on the same wifi, or one of you on cell data.';
+        else if (inf && inf.unav > 0) m = 'No game with code ' + S.code + ' on this link. Your friend must host on this same web address and keep the game open.';
+        if (m !== S.msg) { S.msg = m; renderLobby(); }
+      }
     }
   }
   function hostLeft() {
