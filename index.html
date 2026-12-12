@@ -651,7 +651,7 @@ function ensureAudio() {
       for (let i = 0; i < n; i++) d[i] = VR() * 2 - 1;
       S.nbuf = b;
     }
-    if (S.ctx.state === 'suspended') S.ctx.resume();
+    if (S.ctx.state !== 'running' && S.ctx.state !== 'closed') S.ctx.resume();
   } catch (e) { S.ctx = null; }
 }
 function tone(f, dur, type, vol, slide, delay) {
@@ -823,8 +823,8 @@ const MUS_VOL = 0.24;
 function musTick() {
   if (!S.ctx || !MUS.bus || !MUS.song) return;
   const c = S.ctx, s = SONGS[MUS.song], spb = 60 / s.bpm / 4;
-  if (MUS.next < c.currentTime - 0.25) MUS.next = c.currentTime + 0.05;
-  while (MUS.next < c.currentTime + 0.16) {
+  if (MUS.next < c.currentTime) { const k = Math.ceil((c.currentTime - MUS.next) / spb); MUS.step += k; MUS.next += k * spb; }
+  while (MUS.next < c.currentTime + 0.45) {
     const st = MUS.step, t = MUS.next + (st % 2 ? s.swing * spb : 0);
     for (const k of MUS_PARTS) {
       const L = s[k], ev = L.n ? L.at[st % L.n] : null;
@@ -838,14 +838,17 @@ function musPlay(key) {
   if (!S.on || !MUS.on) key = null;
   if (!S.ctx || key === MUS.want) return;
   MUS.want = key;
-  if (!MUS.bus) { MUS.bus = S.ctx.createGain(); MUS.bus.gain.value = 0; MUS.bus.connect(S.master); }
   if (!MUS.timer) MUS.timer = setInterval(musTick, 30);
-  const c = S.ctx, gn = MUS.bus.gain, tok = ++MUS.tok, now = c.currentTime;
-  gn.cancelScheduledValues(now); gn.setValueAtTime(gn.value, now); gn.linearRampToValueAtTime(0, now + 0.25);
+  const c = S.ctx, tok = ++MUS.tok, now = c.currentTime, old = MUS.bus;
+  if (old) {
+    const gn = old.gain; gn.cancelScheduledValues(now); gn.setValueAtTime(gn.value, now); gn.linearRampToValueAtTime(0, now + 0.25);
+    setTimeout(() => { try { old.disconnect(); } catch (e) { /* gone */ } }, 1000);
+  }
+  MUS.bus = null; MUS.song = null;
   setTimeout(() => {
-    if (tok !== MUS.tok) return;
-    MUS.song = key; MUS.step = 0; MUS.next = c.currentTime + 0.06;
-    if (key) { const n = c.currentTime; gn.cancelScheduledValues(n); gn.setValueAtTime(0, n); gn.linearRampToValueAtTime(MUS_VOL, n + 0.5); }
+    if (tok !== MUS.tok || !key) return;
+    const bus = c.createGain(), n = c.currentTime; bus.gain.setValueAtTime(0, n); bus.gain.linearRampToValueAtTime(MUS_VOL, n + 0.5); bus.connect(S.master);
+    MUS.bus = bus; MUS.song = key; MUS.step = 0; MUS.next = n + 0.06;
   }, 280);
 }
 /* which song fits what's on screen; read from the page so a co-op guest hears the same */
@@ -854,8 +857,11 @@ function musicKey() {
   const gl = $('goal'), lb = ($('goalLbl') && $('goalLbl').textContent) || '';
   if (typeof g !== 'undefined' && ((g.scene === 'area' && g.area === 'drum') || g.netArea === 'drum')) return null;   // the Drum Vaults play their own beat
   if (gl && gl.classList.contains('boss')) return 'boss';
-  if (/^(CROSSROADS|THE CRAWL · ROOM|BOSS NEXT)/.test(lb)) return 'hub';
-  let h = 0; for (const ch of (lb.split(' ')[0] || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const G = typeof g !== 'undefined' ? g : null;
+  if ((G && G.scene === 'hub') || /^(CROSSROADS|THE CRAWL · ROOM|BOSS NEXT)/.test(lb)) return 'hub';
+  /* one song per room, picked from the zone and room (every phone runs the same game, so co-op hears the same) */
+  const key = G && G.scene === 'area' && G.area ? G.area + ':' + G.areaRoom + ':' + (G.rvar | 0) : G && G.scene === 'room' ? 'room:' + G.kind + ':' + (G.step | 0) : (lb.split(' ')[0] || '');
+  let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return ['roomA', 'roomB', 'roomC'][h % 3];
 }
 function musicFrame() { if (S.ctx) musPlay(musicKey()); }
@@ -1057,15 +1063,17 @@ const hero = (function () {
   arc.visible = false;
   return { G, body, sword, shell, shadow, arc, boots };
 })();
-/* aim reticle: a ring where the shots will go plus a dotted line from the hero (drawing only, left out of saved game state) */
+/* aim reticle: a thin line from the hero (the Barrage Hall sight line, shorter) and a red crosshair at its end
+   (drawing only, left out of saved game state) */
 const aimM = (function () {
-  const G = new THREE.Group(), mat = basic(0xffe66d, 0.85, true);
-  const ring = add(G, geo.outline, mat, 0.55, 1, 0.55, 0, 0, 0);
-  const dot = add(G, geo.circle, mat, 0.12, 1, 0.12, 0, 0, 0);
-  const dots = [];
-  for (let i = 0; i < 6; i++) dots.push(add(G, geo.circle, mat, 0.09, 1, 0.09, 0, 0, 0));
+  const G = new THREE.Group(), lineM = basic(0xffe08a, 0.6, true), redM = basic(0xff3b3b, 0.95);
+  const line = add(G, geo.plane, lineM, 0.06, 1, 1, 0, 0, 0);
+  const cross = new THREE.Group(); G.add(cross);
+  const ring = add(cross, geo.outline, redM, 0.3, 1, 0.3, 0, 0, 0);
+  const ticks = [[0, 0.32, 0.05, 0.2], [0, -0.32, 0.05, 0.2], [0.32, 0, 0.2, 0.05], [-0.32, 0, 0.2, 0.05]]
+    .map(t => add(cross, geo.plane, redM, t[2], 1, t[3], t[0], 0, t[1]));
   G.visible = false; G.renderOrder = 5; scene.add(G);
-  return { G, ring, dot, dots };
+  return { G, line, cross, ring, ticks, lineM };
 })();
 
 /* ----- enemy builders ----- */
@@ -19598,8 +19606,9 @@ function musicLbl() { for (const id of ['musicBtn', 'musicBtn2']) $(id).textCont
 for (const id of ['musicBtn', 'musicBtn2']) $(id).addEventListener('click', () => { OPT.music = !OPT.music; MUS.on = OPT.music; saveOpt(); musicLbl(); ensureAudio(); musicFrame(); });
 musicLbl();
 /* phones only start sound after a tap, so the first tap or key starts the music too */
-function audioKick() { ensureAudio(); musicFrame(); if (S.ctx && S.ctx.state === 'running') for (const ev of ['pointerup', 'touchend', 'keydown']) document.removeEventListener(ev, audioKick, true); }
-for (const ev of ['pointerup', 'touchend', 'keydown']) document.addEventListener(ev, audioKick, true);
+function audioKick() { if (S.ctx && S.ctx.state === 'running') return; ensureAudio(); musicFrame(); }
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) document.addEventListener(ev, audioKick, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.ctx && S.ctx.state !== 'running') { try { S.ctx.resume(); } catch (e) { /* needs a tap */ } } });
 $('quitBtn').addEventListener('click', toMenu);
 $('againBtn').addEventListener('click', () => { ensureAudio(); startGame(g.level); });
 $('menuBtn').addEventListener('click', toMenu);
@@ -19925,11 +19934,9 @@ function drawAim() {
   aimM.G.visible = !!(on && P);
   if (!aimM.G.visible) return;
   const L = Math.hypot(AIMV.ax, AIMV.az) || 1, ux = AIMV.ax / L, uz = AIMV.az / L;
-  const R = Math.min(5.5, TUNE.boltSpeed * TUNE.boltLife * 0.6), y = 0.06, now = performance.now() / 1000;
-  const px = P.x + ux * R, pz = P.z + uz * R;
-  aimM.ring.position.set(px, y, pz); aimM.dot.position.set(px, y, pz);
-  const sc = 0.55 + Math.sin(now * 8) * 0.05; aimM.ring.scale.set(sc, 1, sc);
-  aimM.dots.forEach((d, i) => { const f = (i + 1) / (aimM.dots.length + 1) * (R - 0.6); d.position.set(P.x + ux * f, y, P.z + uz * f); });
+  const L0 = 0.55, len = 1.6, R = L0 + len + 0.35, y = 0.07, a = Math.atan2(ux, uz);
+  aimM.line.position.set(P.x + ux * (L0 + len / 2), y, P.z + uz * (L0 + len / 2)); aimM.line.rotation.y = a; aimM.line.scale.z = len;
+  aimM.cross.position.set(P.x + ux * R, y, P.z + uz * R);
 }
 /* ================= LOOP ================= */
 let last = performance.now(), acc = 0, musN = 0;
