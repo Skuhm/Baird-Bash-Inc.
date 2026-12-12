@@ -380,7 +380,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 /* ================= TUNING ================= */
 const TUNE = {
   W: 4.5, D: 6.5, areasPerRun: 4,
-  maxHp: [100, 90, 80], hitHp: 18, failHp: 20, pickupHp: 10, doorHp: 30, shopHeal: 0.15, shopPower: 7, rerollBase: 3, heartChance: 0.04, startGold: 4,
+  maxHp: [100, 90, 80], hitHp: 18, failHp: 20, pickupHp: 10, doorHp: 30, shopHeal: 0.15, shopPower: 7, rerollBase: 3, priceMul: 5, heartChance: 0.04, startGold: 4,
   pR: 0.38, pSpeed: 5.4,
   swing: [0.2, 0.2, 0.3], hitAt: 0.05, comboWindow: 0.34,
   reach: 1.5, arcHalf: 1.2, base: [10, 10, 16], kb: [5, 5, 11],
@@ -14832,7 +14832,7 @@ const NET = (function () {
   };
   reroll = function () {
     if (!S.mirror) return _reroll();
-    if (g.ui !== 'shop' || !G.shopOn || g.gold < TUNE.rerollBase + g.rerolls) { sfx('nope'); return; }
+    if (g.ui !== 'shop' || !G.shopOn || g.gold < rerollCost()) { sfx('nope'); return; }
     guestCmd('r'); sfx('buy');
   };
   buyHeal = function (j) {
@@ -15323,7 +15323,7 @@ const NET = (function () {
         const t = it[0], id = it[1];
         if ((t === 'charm' && hasOwn(CH, id)) || (t === 'power' && hasOwn(PW, id)) || (t === 'boost' && hasOwn(BO, id))) stock.push({ t, id });
       }
-      g.stock = stock; g.gold = int(u.gd, 0, 1e7); g.rerolls = int(u.rr, 0, 999); g.shopMul = int(u.sm, 10, 500) / 100;
+      g.stock = stock; g.gold = int(u.gd, 0, 1e7); g.rerolls = int(u.rr, 0, 999); g.shopMul = int(u.sm, 10, 1000) / 100;
       const hb = {}; if (u.hb && typeof u.hb === 'object') for (const h of HEALS) hb[h.id] = int(u.hb[h.id], 0, 99);
       g.healBuys = hb;
       const hp = Array.isArray(u.hp) ? u.hp : [];
@@ -18173,7 +18173,7 @@ const NET = (function () {
     if (!rbV()) return _rbRer.apply(this, arguments);
     if (!rbShopOn()) return;
     const rr = RS.me === 0 ? g.rerolls : ((RS.lp.nx && RS.lp.nx.rr) || 0);
-    if (g.gold < TUNE.rerollBase + rr) { _rbSfx('nope'); return; }
+    if (g.gold < rerollCost(rr)) { _rbSfx('nope'); return; }
     rbCmdQ(['r', -1, -1]); if (RS.me > 0) _rbSfx('buy');
   };
   buyHeal = function (j) {
@@ -18545,7 +18545,10 @@ const HEALS = [
   { id: 'root', name: 'Heart Root', desc: '+15 max HP for this run, and heal 15 HP.', cost: 20, up: 15 },
   { id: 'die', name: 'Lucky Die', desc: 'Reroll the cards of one pick you get after a room or a boss. Each die costs more than the last.', cost: 7, die: true }
 ];
-function healCost(h) { return Math.max(1, Math.round(h.cost * (1 + 0.5 * ((g.healBuys && g.healBuys[h.id]) || 0)) * (g.shopMul || 1))); }
+/* every shop price is TUNE.priceMul (x5) times its base, then the Haggle discount */
+function priceMul() { return TUNE.priceMul * (g.shopMul || 1); }
+function rerollCost(rr) { return Math.max(1, Math.round((TUNE.rerollBase + ((rr === undefined ? g.rerolls : rr) | 0)) * priceMul())); }
+function healCost(h) { return Math.max(1, Math.round(h.cost * (1 + 0.5 * ((g.healBuys && g.healBuys[h.id]) || 0)) * priceMul())); }
 function buyHeal(j) {
   if (g.ui !== 'shop') return false;
   const h = HEALS[j]; if (!h) return false;
@@ -18565,7 +18568,7 @@ function rollStock() {
   shuffle(BOOSTS.filter(b => lv(b.id) < b.max)).slice(0, 2).forEach(b => st.push({ t: 'boost', id: b.id }));
   g.stock = st;
 }
-function itemCost(it) { const c = it.t === 'heal' ? it.cost : it.t === 'charm' ? CH[it.id].cost : it.t === 'power' ? TUNE.shopPower : BO[it.id].cost; return Math.max(1, Math.round(c * (g.shopMul || 1))); }
+function itemCost(it) { const c = it.t === 'heal' ? it.cost : it.t === 'charm' ? CH[it.id].cost : it.t === 'power' ? TUNE.shopPower : BO[it.id].cost; return Math.max(1, Math.round(c * priceMul())); }
 function openShop() {
   g.ui = 'shop'; g.sel = -1;
   releaseInputs();
@@ -18581,7 +18584,7 @@ function openShop() {
   sfx('door');
 }
 function leaveShop() { if (g.ui !== 'shop') return; g.ui = null; g.onMat = true; showScreen(null); }
-function sellValue(id) { return Math.max(1, Math.floor(CH[id].cost / 2)); }
+function sellValue(id) { return Math.max(1, Math.floor(CH[id].cost * priceMul() / 2)); }
 function renderShop() {
   const tab = g.shopTab || 'up', p = g.p;
   $('shopGold').textContent = g.gold + ' gold · ' + Math.max(0, p.hp) + '/' + p.maxHp + ' HP' + (g.shopMsg ? ' · ' + g.shopMsg : '');
@@ -18604,7 +18607,7 @@ function renderShop() {
     : 'Damage = base damage plus your % bonus. Charms fire left to right: + damage % charms add to the bonus, and total boost % charms grow everything before them, so put those last. When every charm triggers, yours give <b>' + mx(best) + '</b> damage. Tap a charm, then another slot, to swap.';
   $('sellBtn').disabled = !s;
   $('sellBtn').textContent = s ? 'Sell (+' + sellValue(s) + ')' : 'Sell';
-  const rc = TUNE.rerollBase + g.rerolls;
+  const rc = rerollCost();
   $('rerollBtn').textContent = 'Reroll (' + rc + ')'; $('rerollBtn').disabled = g.gold < rc;
   const fs = $('forSale'); fs.innerHTML = '';
   const full = false;
@@ -18671,7 +18674,7 @@ function sellSel() {
   sfx('coin'); renderShop();
 }
 function reroll() {
-  const rc = TUNE.rerollBase + g.rerolls;
+  const rc = rerollCost();
   if (g.ui !== 'shop' || g.gold < rc) { sfx('nope'); return; }
   g.gold -= rc; g.rerolls++; rollStock();
   sfx('buy'); renderShop();
