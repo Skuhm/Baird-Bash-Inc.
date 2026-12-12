@@ -16450,6 +16450,7 @@ const NET = (function () {
         onPeers(cb, err) { peersCbs.push(cb); if (err) errCbs.push(err); setTimeout(firePeers, 0); return () => { const i = peersCbs.indexOf(cb); if (i >= 0) peersCbs.splice(i, 1); const j = errCbs.indexOf(err); if (j >= 0) errCbs.splice(j, 1); }; },
         on(k, cb, err) { (topics[k] = topics[k] || []).push(cb); if (err) errCbs.push(err); return () => { const a = topics[k] || [], i = a.indexOf(cb); if (i >= 0) a.splice(i, 1); }; },
         emit(k, d) { sendAll({ t: 'e', k, d }); return Promise.resolve(); },
+        peers() { return list(); },
         info() { return { unav: unavN, stuck: stuckN, broker: opened && !peer.disconnected && !peer.destroyed, relay: [...conns.values()].some(c => c.open && c.relay), why: lastWhy, trying: R.on && R.cls.some(cl => cl.connected) }; },
         leave() {
           conns.forEach(c => { try { c.close(); } catch (e) { /* ignore */ } });
