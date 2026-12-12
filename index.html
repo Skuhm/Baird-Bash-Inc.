@@ -580,10 +580,21 @@ const GATE_X = [-3, 0, 3], GATE_HW = 0.75;
 
 /* ================= HELPERS ================= */
 const $ = id => document.getElementById(id);
-const rnd = (a, b) => a + Math.random() * (b - a);
+/* random numbers come from three streams. R: the world (rooms, foes, hazards); in co-op every phone seeds it the same,
+   so rooms and foes come out the same everywhere. PR: your own rolls (crits, picks, drops). VR: looks only (sparks, shake, sound) */
+function mkRng() { return { s: (Math.random() * 4294967296) >>> 0 }; }
+function rngNext(o) { o.s = (o.s + 0x6D2B79F5) >>> 0; let t = o.s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+const RW = mkRng(), RP = mkRng(), RVS = mkRng();
+function R() { return rngNext(RW); }
+function PR() { return rngNext(RP); }
+function VR() { return rngNext(RVS); }
+function reseed(s) { RW.s = s >>> 0; }
+function hash2(a, b) { let h = Math.imul((a ^ 0x9e3779b9) >>> 0, 0x85ebca6b) ^ (b >>> 0); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; }
+const rnd = (a, b) => a + R() * (b - a);
+const vrnd = (a, b) => a + VR() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const pickOne = a => a[Math.floor(Math.random() * a.length)];
-function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+const pickOne = a => a[Math.floor(R() * a.length)];
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
 function turn(a, b, max) { const d = angDiff(b, a); return a + clamp(d, -max, max); }
 function fmt(n) { return n >= 100 ? String(Math.round(n)) : String(Math.round(n * 10) / 10); }
@@ -602,7 +613,7 @@ function ensureAudio() {
       S.ctx = new AC();
       S.master = S.ctx.createGain(); S.master.gain.value = 0.55; S.master.connect(S.ctx.destination);
       const n = S.ctx.sampleRate * 0.5, b = S.ctx.createBuffer(1, n, S.ctx.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      for (let i = 0; i < n; i++) d[i] = VR() * 2 - 1;
       S.nbuf = b;
     }
     if (S.ctx.state === 'suspended') S.ctx.resume();
@@ -745,7 +756,7 @@ function mNoise(t, dur, vol, type, freq) {
   const c = S.ctx, src = c.createBufferSource(), f = c.createBiquadFilter(), gn = c.createGain();
   src.buffer = S.nbuf; f.type = type; f.frequency.value = freq;
   gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f); f.connect(gn); gn.connect(MUS.bus); src.start(t, Math.random() * 0.3); src.stop(t + dur + 0.02);
+  src.connect(f); f.connect(gn); gn.connect(MUS.bus); src.start(t, VR() * 0.3); src.stop(t + dur + 0.02);
 }
 function mVoice(t, type, f0, dur, vol, cut, f1) {
   const c = S.ctx, o = c.createOscillator(), fl = c.createBiquadFilter(), gn = c.createGain();
@@ -1182,10 +1193,10 @@ let partI = 0;
 function burst(x, y, z, n, color, spd, size) {
   for (let i = 0; i < n; i++) {
     const p = PARTS[partI]; partI = (partI + 1) % PARTS.length;
-    const a = Math.random() * Math.PI * 2, s = spd * rnd(0.4, 1);
+    const a = VR() * Math.PI * 2, s = spd * vrnd(0.4, 1);
     p.m.material = pmat(color); p.m.position.set(x, y, z); p.m.visible = true;
-    p.vx = Math.cos(a) * s; p.vz = Math.sin(a) * s; p.vy = rnd(1, 4) + spd * 0.3;
-    p.life = p.max = rnd(0.25, 0.55); p.s = size || 0.12;
+    p.vx = Math.cos(a) * s; p.vz = Math.sin(a) * s; p.vy = vrnd(1, 4) + spd * 0.3;
+    p.life = p.max = vrnd(0.25, 0.55); p.s = size || 0.12;
   }
 }
 function updateParts(dt) {
@@ -1248,7 +1259,7 @@ let popI = 0;
 function pop(text, x, y, z, cls) {
   const P = POPS[popI]; popI = (popI + 1) % POPS.length;
   P.d.textContent = text; P.d.className = 'pop' + (cls ? ' ' + cls : ''); P.d.style.display = 'block';
-  P.x = x + rnd(-0.2, 0.2); P.y = y; P.z = z; P.life = P.max = cls === 'word' ? 1.1 : 0.75;
+  P.x = x + vrnd(-0.2, 0.2); P.y = y; P.z = z; P.life = P.max = cls === 'word' ? 1.1 : 0.75;
 }
 
 /* ================= CORE FRAMEWORK: geometry registry, arena, props, telegraphs, players, areas ================= */
@@ -1360,7 +1371,7 @@ function breakProp(pr) {
   burst(pr.x, 0.5, pr.z, 14, PROP_KIND[pr.kind] ? PROP_KIND[pr.kind].top : 0xc58d55, 5, 0.14);
   sfx('brk');
   if (pr.onBreak) pr.onBreak(pr);
-  else if (Math.random() < 0.25) { if (Math.random() < 0.5) dropHeart(pr.x, pr.z); else dropGold(pr.x, pr.z, 1); }
+  else if (PR() < 0.25) { if (PR() < 0.5) dropHeart(pr.x, pr.z); else dropGold(pr.x, pr.z, 1); }
 }
 function updateProps(dt) {
   for (const pr of g.props) {
@@ -1380,10 +1391,10 @@ function coverLayout(n, opts) {
     spots.push([x, z]);
   }
   spots.forEach((s, i) => {
-    const r = Math.random();
+    const r = R();
     if (r < (opts.solid === undefined ? 0.4 : opts.solid)) {
-      if (Math.random() < 0.5) addProp('pillar', s[0], s[1], { r: rnd(0.4, 0.6) });
-      else addProp('wall', s[0], s[1], Math.random() < 0.5 ? { w: rnd(0.9, 1.4), d: 0.28 } : { w: 0.28, d: rnd(0.9, 1.4) });
+      if (R() < 0.5) addProp('pillar', s[0], s[1], { r: rnd(0.4, 0.6) });
+      else addProp('wall', s[0], s[1], R() < 0.5 ? { w: rnd(0.9, 1.4), d: 0.28 } : { w: 0.28, d: rnd(0.9, 1.4) });
     } else addProp('crate', s[0], s[1], { w: 0.42, d: 0.42 });
   });
 }
@@ -1491,7 +1502,7 @@ function teleStrike(t) {
     if (inTele(t, e.x, ez, e.r * 0.8)) {
       t.hitIds.add(e);
       const dx = e.x - t.x, dz = ez - (t.side ? t.y : t.z), d = Math.hypot(dx, dz) || 1;
-      damageEnemy(e, t.foes, dx / d * 8, t.side ? 0 : dz / d * 8, 0.4, null);
+      eDmg(e, t.foes, dx / d * 8, t.side ? 0 : dz / d * 8, 0.4, null);
       if (!e.dead) pop(fmt(t.foes), e.x, 1.6, e.z, 'word');
     }
   }
@@ -1529,6 +1540,8 @@ function players() { return g.ps; }
 function eachP(fn) { for (const p of g.ps) if (!p.dead && !p.down) fn(p); }
 function liveP() { return g.ps.filter(p => !p.dead && !p.down); }
 /* nearest standing player to a point (top view uses x, z; side view uses x, y) */
+/* in co-op the host's hero sets the pace (who the Plunge boss keeps up with); alone it is you */
+function leadP() { if (g.ps && g.ps.length > 1) for (const q of g.ps) if (q.nid === 1 && !q.dead) return q; return g.p; }
 function nearestP(x, z) {
   let best = null, bd = 1e9;
   for (const p of g.ps) {
@@ -1691,7 +1704,25 @@ function syncMag(fill) {
    g.areaStep = room number in this visit (0 based), g.areaLen = rooms before the boss (3 to 5),
    g.areaRoom = which design (0, 1, 2, or 3 = boss), g.rvar = how many times this design already came up this visit.
    rr() random 0..1, rri(a, b) whole number a..b, rpick(list), rshuffle(list), roomBudget() danger points for this room. */
-function rr() { return Math.random(); }
+function rr() { return R(); }
+/* co-op: damage from the room or a foe's own attack (not a player's) is counted on every phone and never sent as a hit */
+let envN = 0;
+function eDmg(e, d, kx, kz, st, x) { envN++; try { return damageEnemy(e, d, kx, kz, st, x); } finally { envN--; } }
+function eKill(e, q) { envN++; try { return kill(e, q); } finally { envN--; } }
+/* foe ids. In co-op they come from the frame they spawned in, so the same foe has the same id on every phone */
+function newEid() {
+  if (!g.rsOn) return ++g.eid;
+  if (g.eidRow) return g.eidRow + (++g.eidRK);
+  if (g.eidS !== g.rs) { g.eidS = g.rs; g.eidK = 0; }
+  return ((g.rs >>> 16) & 0x7ff) * 65536 + (++g.eidK);
+}
+/* a row made on the fly (the endless boss drop) is seeded by its depth, so every phone makes the same row whenever it gets there */
+function rowSeeded(y, fn) {
+  if (!g.rsOn) return fn();
+  const was = RW.s, k = Math.round(-y * 10);
+  reseed(hash2(g.rs, 0x50000 + k)); g.eidRow = (1 << 28) + k * 256; g.eidRK = 0;
+  try { return fn(); } finally { RW.s = was; g.eidRow = 0; }
+}
 function rri(a, b) { return a + Math.floor(rr() * (b - a + 1)); }
 function rpick(a) { return a[Math.floor(rr() * a.length)]; }
 function rshuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -1731,7 +1762,7 @@ function spawnFoe(type, x, z, o) {
   o = o || {};
   const d = FOE[type] || EN[type];
   const e = { type, x, z, y: o.y || 0, vx: 0, vz: 0, vy: 0, kvx: 0, kvz: 0, r: d.r, st: o.st || 'idle', t: 0, tt: 1, cd: rnd(0.6, 1.4), stag: 0, flash: 0,
-    spawnT: o.delay === undefined ? 0.7 : o.delay, face: 0, id: ++g.eid, dead: false, aim: 0, life: 0, bob: Math.random() * 6,
+    spawnT: o.delay === undefined ? 0.7 : o.delay, face: 0, id: newEid(), dead: false, aim: 0, life: 0, bob: R() * 6,
     burn: 0, burnT: 0, burnTick: 0, guard: 0, guardMax: 0, broken: 0, shield: false, side: !!o.side, dir: 1, area: true };
   const p = nearestP(x, z); if (p) e.face = Math.atan2(p.x - x, p.z - z);
   e.hp = e.maxHp = o.hp !== undefined ? o.hp : foeHp(d.hp);
@@ -1898,7 +1929,7 @@ function makeDoors() {
   let rw = shuffle(['level', 'charm', 'gold', 'heart']).slice(0, 3);
   if (g.step < 2 && rw.indexOf('charm') < 0) rw[0] = 'charm';
   if (g.p.hp >= g.p.maxHp - 5) rw = rw.map(r => (r === 'heart' ? 'gold' : r));
-  if (g.step >= 2 && g.step % 2 === 0 && g.masts.length < MASTERIES.length) rw[Math.floor(Math.random() * 3)] = 'mastery';
+  if (g.step >= 2 && g.step % 2 === 0 && g.masts.length < MASTERIES.length) rw[Math.floor(R() * 3)] = 'mastery';
   return kinds.map((k, i) => ({ x: GATE_X[i], kind: k, reward: rw[i] }));
 }
 function enterHub(first) {
@@ -2061,7 +2092,7 @@ function calcHit(src, e, base, o) {
   let sure = false;
   if (lv('backstab') && e && (src === 'stomp' || (g.view === 'top' && behind(e)))) sure = true;
   if (lv('exec') && x.fin && e && e.markT > 0) sure = true;
-  if (sure || Math.random() < critChance(src, e)) { x.crit = true; pool += critBonus(); }
+  if (sure || PR() < critChance(src, e)) { x.crit = true; pool += critBonus(); }
   x.pool = pool; x.mult = 1 + pool;
   for (let i = 0; i < SLOTS; i++) { const id = g.charms[i]; if (id && CH[id].fn(x)) x.trig.push(i); }
   x.dmg = base * x.mult;
@@ -2101,9 +2132,9 @@ function strike(e, src, base, kx, kz, stagger, o) {
     if (lv('downpour')) famHit(e, 'tide', V3([0, 6, 9, 12], lv('downpour')));
   } else {
     if (swingSrc(src)) {
-      { const mc = multiChance(e); let n = Math.floor(mc) + (Math.random() < mc % 1 ? 1 : 0); n = Math.min(n, 12); for (let k = 0; k < n; k++) g.echoes.push({ e, t: 0.11 + 0.07 * k, base, by: g.p }); }
+      { const mc = multiChance(e); let n = Math.floor(mc) + (PR() < mc % 1 ? 1 : 0); n = Math.min(n, 12); for (let k = 0; k < n; k++) g.echoes.push({ e, t: 0.11 + 0.07 * k, base, by: g.p }); }
       if (lv('splash')) famHit(e, 'tide', V3([0, 4, 6, 8], lv('splash')));
-      if (lv('wire') && Math.random() < V3([0, 0.3, 0.45, 0.6], lv('wire'))) famHit(e, 'volt', V3([0, 6, 8, 10], lv('wire')));
+      if (lv('wire') && PR() < V3([0, 0.3, 0.45, 0.6], lv('wire'))) famHit(e, 'volt', V3([0, 6, 8, 10], lv('wire')));
     }
     if (x.fin) {
       if (lv('flare')) flareBurst(e, V3([0, 12, 18, 24], lv('flare')));
@@ -2305,7 +2336,7 @@ function kill(e, quiet) {
     if (g.combo >= 2) pop('COMBO ' + g.combo, g.p.x, g.p.y + 1.6, 0.5, 'word');
   }
   if (quiet !== 'boom' && !e.side) {
-    if (Math.random() < TUNE.heartChance * (1 + lv('medic'))) dropHeart(e.x, e.z);
+    if (PR() < TUNE.heartChance * (1 + lv('medic'))) dropHeart(e.x, e.z);
   }
 }
 function dropHeart(x, z) {
@@ -2331,7 +2362,7 @@ function hurtPlayer(n, sx, sz, shot, pl) {
   const p = g.p;
   if (p.down) return false;
   if (p.dead || p.iframe > 0 || p.dashI > 0 || g.winT > 0 || g.trans > 0) return false;
-  if (g.insp === 'feet' && Math.random() < (shot ? 0.2 : 0.1)) {
+  if (g.insp === 'feet' && PR() < (shot ? 0.2 : 0.1)) {
     p.iframe = 0.4; pop('DODGE', p.x, (g.view === 'side' ? p.y : 0) + 1.7, g.view === 'side' ? 0.5 : p.z, 'shade'); sfx('dash');
     return false;
   }
@@ -2399,8 +2430,8 @@ function rushGold(n) {
 function spawnEnemy(type, x, z, delay) {
   const d = EN[type], L = g.L;
   const e = { type, x, z, y: 0, vx: 0, vz: 0, vy: 0, kvx: 0, kvz: 0, r: d.r, st: 'walk', t: 0, tt: 1, cd: rnd(0.6, 1.5), stag: 0, flash: 0,
-    spawnT: delay === undefined ? 0.7 : delay, face: Math.atan2(nearestP(x, z).x - x, nearestP(x, z).z - z), id: ++g.eid, dead: false,
-    rushHit: false, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: rnd(1.2, 2.4), aim: 0, life: 0, bob: Math.random() * 6,
+    spawnT: delay === undefined ? 0.7 : delay, face: Math.atan2(nearestP(x, z).x - x, nearestP(x, z).z - z), id: newEid(), dead: false,
+    rushHit: false, strafe: R() < 0.5 ? 1 : -1, strafeT: rnd(1.2, 2.4), aim: 0, life: 0, bob: R() * 6,
     burn: 0, burnT: 0, burnTick: 0, guard: 0, guardMax: 0, broken: 0, shield: false, side: false };
   e.hp = type === 'keeper' ? TUNE.bossHp[L] : d.hp * TUNE.enemyHp[L] * (1 + TUNE.starHp * g.stars);
   e.maxHp = e.hp;
@@ -2846,7 +2877,7 @@ function updateKeeper(e, dt, ux, uz, dist) {
     }
     case 'rwind':
       e.t -= dt;
-      if (e.t <= 0) { orbRing(e, Math.random()); if (e.phase === 2 && !e.again) { e.again = true; e.st = 'rwind'; e.t = e.tt = wu(0.7); } else { e.again = false; e.st = 'recover'; e.t = 0.9; } }
+      if (e.t <= 0) { orbRing(e, R()); if (e.phase === 2 && !e.again) { e.again = true; e.st = 'rwind'; e.t = e.tt = wu(0.7); } else { e.again = false; e.st = 'recover'; e.t = 0.9; } }
       break;
     case 'smwind':
       e.t -= dt;
@@ -2939,10 +2970,10 @@ function updateStorm(dt) {
   st.t -= dt;
   if (st.t > 0) return;
   st.t = rnd(1.1, 1.8) / ((1 + 0.12 * g.stars + 0.1 * g.L) * (g.scene === 'boss' ? 1.25 : 1));
-  const n = Math.random() < 0.35 + 0.05 * g.stars ? 2 : 1, ps = liveP();
+  const n = R() < 0.35 + 0.05 * g.stars ? 2 : 1, ps = liveP();
   for (let i = 0; i < n; i++) {
     let x = rnd(-W + 0.9, W - 0.9), z = rnd(-D + 0.9, D - 0.9);
-    if (i === 0 && ps.length && Math.random() < 0.6) { const q = pickOne(ps); x = clamp(q.x + rnd(-1.2, 1.2), -W + 0.9, W - 0.9); z = clamp(q.z + rnd(-1.2, 1.2), -D + 0.9, D - 0.9); }
+    if (i === 0 && ps.length && R() < 0.6) { const q = pickOne(ps); x = clamp(q.x + rnd(-1.2, 1.2), -W + 0.9, W - 0.9); z = clamp(q.z + rnd(-1.2, 1.2), -D + 0.9, D - 0.9); }
     tele({ shape: 'circle', x, z, r: 1.1, time: wu(1.05), dmg: 1, foes: 20,
       fx: () => { zapLine(x, 7, z, x, 0.1, z); burst(x, 0.3, z, 14, 0xd8c8ff, 6, 0.14); shake(0.15); sfx('zap'); } });
   }
@@ -2993,10 +3024,10 @@ function boom(h) {
     for (const e of g.enemies) {
       if (e.dead || e === h.owner || e.spawnT > 0) continue;
       const d = Math.hypot(e.x - h.x, e.z - h.z) || 0.001;
-      if (d < h.r + e.r) damageEnemy(e, e.type === 'keeper' ? h.dmgE * 0.7 : h.dmgE, (e.x - h.x) / d * 10, (e.z - h.z) / d * 10, 0.5, null);
+      if (d < h.r + e.r) eDmg(e, e.type === 'keeper' ? h.dmgE * 0.7 : h.dmgE, (e.x - h.x) / d * 10, (e.z - h.z) / d * 10, 0.5, null);
     }
   }
-  if (h.owner && !h.owner.dead) kill(h.owner, 'boom');
+  if (h.owner && !h.owner.dead) eKill(h.owner, 'boom');
   burst(h.x, 0.3, h.z, h.owner ? 22 : 12, 0xff8a2a, 7, 0.16);
   shake(h.owner ? 0.4 : 0.25);
   sfx(h.owner ? 'boom' : 'thud');
@@ -3124,7 +3155,7 @@ function addLedge(x0, x1, y, floor, o) {
 function spawnSide(type, x, y, ledge) {
   const d = EN[type];
   const e = { type, x, y, z: 0, vx: 0, vy: 0, kvx: 0, kvz: 0, r: d.r, st: 'walk', t: 0, tt: 1, cd: rnd(0.5, 1.2), stag: 0, flash: 0, spawnT: 0,
-    id: ++g.eid, dead: false, dir: Math.random() < 0.5 ? 1 : -1, ledge: ledge || null, bob: Math.random() * 6, face: 0,
+    id: newEid(), dead: false, dir: R() < 0.5 ? 1 : -1, ledge: ledge || null, bob: R() * 6, face: 0,
     burn: 0, burnT: 0, burnTick: 0, guard: 0, guardMax: 0, broken: 0, shield: false, side: true, fDash: -1 };
   e.hp = type === 'keeper' ? TUNE.bossHp[g.L] : d.hp * TUNE.enemyHp[g.L] * (1 + TUNE.starHp * g.stars);
   e.maxHp = e.hp;
@@ -3144,18 +3175,18 @@ function spawnSkulls(x, y, n) {
 }
 /* open air: no ledge, something floating instead (Downwell cut ledges and added floaters) */
 function openRow(y, s) {
-  const r = Math.random(), bio = g.biome || 0;
+  const r = R(), bio = g.biome || 0;
   if (bio === 0) { if (r < 0.62) spawnSide('floater', rnd(-SW + 0.8, SW - 0.8), y + 1.2, null); else spawnSide('cinder', rnd(-SW + 1, SW - 1), y + 1.2, null); return; }
-  if (r < 0.7) spawnSkulls(rnd(-1.4, 1.4), y + 1.2, Math.random() < 0.35 + 0.1 * s ? 3 : 2);
+  if (r < 0.7) spawnSkulls(rnd(-1.4, 1.4), y + 1.2, R() < 0.35 + 0.1 * s ? 3 : 2);
   else spawnSide('cinder', rnd(-SW + 1, SW - 1), y + 1.2, null);
 }
 /* the third biome: no safe ground. Ledges are all spikes, floating lamps are the only reload, dark murks drift on fixed paths */
 function limboRow(y, s, boss) {
-  if (!boss && Math.random() < 0.45) { const c = rnd(-1.6, 1.6), h = rnd(0.7, 1.2); addLedge(Math.max(-SW, c - h), Math.min(SW, c + h), y, false, { spike: true }); }
-  if (Math.random() < (boss ? 0.85 : 0.62)) addLamp(rnd(-SW + 0.7, SW - 0.7), y + rnd(0.6, 1.6));
-  if (!boss && Math.random() < 0.4 + 0.05 * s) spawnMurk(rnd(-SW + 0.8, SW - 0.8), y + rnd(0.8, 2.2));
+  if (!boss && R() < 0.45) { const c = rnd(-1.6, 1.6), h = rnd(0.7, 1.2); addLedge(Math.max(-SW, c - h), Math.min(SW, c + h), y, false, { spike: true }); }
+  if (R() < (boss ? 0.85 : 0.62)) addLamp(rnd(-SW + 0.7, SW - 0.7), y + rnd(0.6, 1.6));
+  if (!boss && R() < 0.4 + 0.05 * s) spawnMurk(rnd(-SW + 0.8, SW - 0.8), y + rnd(0.8, 2.2));
 }
-function spawnMurk(x, y) { const e = spawnSide('murk', x, y, null); e.hx = x; e.hy = y; e.mode = Math.random() < 0.5 ? 'line' : 'spin'; e.ph = Math.random() * 6.3; return e; }
+function spawnMurk(x, y) { const e = spawnSide('murk', x, y, null); e.hx = x; e.hy = y; e.mode = R() < 0.5 ? 'line' : 'spin'; e.ph = R() * 6.3; return e; }
 /* a floating lamp: bullets pass through, a stomp breaks it, bounces you and refills your shots */
 let lampM = null, lampGlowM = null;
 function addLamp(x, y) {
@@ -3188,8 +3219,8 @@ function tickLamps() {
 function makeRow(y) {
   const s = g.stars + 0.5 * g.L, boss = g.shaftBoss, bio = g.biome || 0;
   if (bio === 2) { limboRow(y, s, boss); return; }
-  if (!boss && Math.random() < 0.2 + 0.05 * s) spawnClinger(Math.random() < 0.5 ? -SW + 0.36 : SW - 0.36, y + rnd(1.2, 2.4));
-  if (!boss && Math.random() < 0.24 + 0.03 * s) { openRow(y, s); return; }
+  if (!boss && R() < 0.2 + 0.05 * s) spawnClinger(R() < 0.5 ? -SW + 0.36 : SW - 0.36, y + rnd(1.2, 2.4));
+  if (!boss && R() < 0.24 + 0.03 * s) { openRow(y, s); return; }
   const lay = boss ? pickOne(['L', 'R', 'LR']) : pickOne(['L', 'R', 'C', 'LR', 'LR']);
   const spans = [];
   if (lay === 'L') spans.push([-SW, rnd(-1.2, 0.7)]);
@@ -3198,10 +3229,10 @@ function makeRow(y) {
   else { const c = rnd(-1.0, 1.0); spans.push([-SW, c - 0.75], [c + 0.75, SW]); }
   for (const sp of spans) {
     if (sp[1] - sp[0] < 0.8) continue;
-    const L = addLedge(sp[0], sp[1], y, false, { spike: bio === 1 && Math.random() < (boss ? 0.4 : 0.5 + 0.04 * s) });
+    const L = addLedge(sp[0], sp[1], y, false, { spike: bio === 1 && R() < (boss ? 0.4 : 0.5 + 0.04 * s) });
     if (boss) continue;
-    if (sp[1] - sp[0] >= 1.7 && Math.random() < (bio === 1 ? 0.35 : 0.45) + 0.07 * s) {
-      const r = Math.random();
+    if (sp[1] - sp[0] >= 1.7 && R() < (bio === 1 ? 0.35 : 0.45) + 0.07 * s) {
+      const r = R();
       const t = bio === 1 ? (r < 0.3 ? 'spiker' : 'crawler') : r < 0.14 + 0.03 * s ? 'spiker' : r < 0.42 + 0.04 * s ? 'hopper' : r < 0.62 + 0.04 * s ? 'shellback' : 'crawler';
       const e = spawnSide(t, rnd(sp[0] + 0.5, sp[1] - 0.5), y, L);
       if (t === 'hopper') { e.st = 'sit'; e.cd = rnd(0.3, 1); }
@@ -3209,17 +3240,17 @@ function makeRow(y) {
     }
   }
   const fl = bio === 1 ? 0 : boss ? 0.12 : 0.16 + 0.05 * s;
-  if (Math.random() < fl) spawnSide('floater', rnd(-SW + 0.8, SW - 0.8), y + 1.4, null);
+  if (R() < fl) spawnSide('floater', rnd(-SW + 0.8, SW - 0.8), y + 1.4, null);
 }
 function makeChute(y) {
   const cx = rnd(-0.9, 0.9), hw = 0.85, h = TUNE.rowGap * 3, s = g.stars + 0.5 * g.L;
   addLedge(-SW, cx - hw, y, false, { solid: true, pillar: h });
   addLedge(cx + hw, SW, y, false, { solid: true, pillar: h });
   g.chutes.push({ cx, hw, y0: y, y1: y - h });
-  if (Math.random() < 0.45) spawnSide('cinder', cx, y - h * 0.55, null);
+  if (R() < 0.45) spawnSide('cinder', cx, y - h * 0.55, null);
   else if (!g.biome) spawnSide('floater', cx, y - h * 0.55, null);
-  else for (let i = 0, n = Math.random() < 0.3 + 0.1 * s ? 3 : 2; i < n; i++) { const e = spawnSide('skull', cx + rnd(-0.25, 0.25), y - 1.8 - i * 2.4, null); e.hx = e.x; e.hy = e.y; e.st = 'calm'; e.tight = hw; }
-  const side = Math.random() < 0.5 ? -1 : 1;
+  else for (let i = 0, n = R() < 0.3 + 0.1 * s ? 3 : 2; i < n; i++) { const e = spawnSide('skull', cx + rnd(-0.25, 0.25), y - 1.8 - i * 2.4, null); e.hx = e.x; e.hy = e.y; e.st = 'calm'; e.tight = hw; }
+  const side = R() < 0.5 ? -1 : 1;
   const c = spawnClinger(cx + side * (hw - 0.36), y - rnd(2.5, h - 2)); c.dir = -side;
   return y - h;
 }
@@ -3238,9 +3269,9 @@ function buildShaft(boss) {
   addLedge(-SW, -1.0, 0, false); addLedge(1.0, SW, 0, false);
   if (boss) { g.rowY = -TUNE.rowGap * 1.4; g.bottomY = null; genRows(); return; }
   let y = -TUNE.rowGap, row = 0, lastChute = -9;
-  const s = g.stars + 0.5 * g.L, firstChute = 3 + Math.floor(Math.random() * 6);
+  const s = g.stars + 0.5 * g.L, firstChute = 3 + Math.floor(R() * 6);
   for (; y > -TUNE.dropDepth; y -= TUNE.rowGap, row++) {
-    if (g.biome !== 2 && row >= 3 && row - lastChute >= 5 && y > -TUNE.dropDepth + TUNE.rowGap * 4 && (row === firstChute || Math.random() < 0.08 + 0.03 * s)) { y = makeChute(y); lastChute = row; continue; }
+    if (g.biome !== 2 && row >= 3 && row - lastChute >= 5 && y > -TUNE.dropDepth + TUNE.rowGap * 4 && (row === firstChute || R() < 0.08 + 0.03 * s)) { y = makeChute(y); lastChute = row; continue; }
     makeRow(y);
   }
   g.bottomY = y;
@@ -3249,7 +3280,7 @@ function buildShaft(boss) {
 function genRows() {
   if (!g.shaftBoss) return;
   const gap = TUNE.rowGap * 1.4;
-  while (g.rowY > g.camY - 16) { makeRow(g.rowY); g.rowY -= gap; }
+  while (g.rowY > g.camY - 16) { const y = g.rowY; rowSeeded(y, () => makeRow(y)); g.rowY -= gap; }
   for (const L of g.ledges) if (!L.dead && L.y > g.camY + 14) { L.dead = true; rm(L.mesh); }
   g.ledges = g.ledges.filter(L => !L.dead);
   for (const e of g.enemies) if (!e.dead && e.type !== 'keeper' && e.y > g.camY + 14) kill(e, 'silent');
@@ -3408,7 +3439,7 @@ function stomp(e) {
 function safeStomp() { const A = g.scene === 'area' && typeof curArea === 'function' ? curArea() : null; return !!(A && A.safeStomp); }
 function contactAll(e) {
   if (g.ps.length < 2) { sideContact(e); return; }
-  for (const q of g.ps) if (!q.dead && !q.down && !e.dead) withP(q, () => sideContact(e));
+  for (const q of g.ps) if (!q.dead && !q.down && !q.pup && !e.dead) withP(q, () => sideContact(e));
 }
 function sideContact(e) {
   const p = g.p;
@@ -3587,7 +3618,7 @@ function sideMurk(e, dt, spd) {
 }
 /* spike ledges: stand on one and the spikes fire a moment later (no zone shown: it is a trap) */
 function tickSpikes(dt) {
-  if (g.ps.length > 1) { for (const q of g.ps) if (!q.dead && !q.down) withP(q, () => tickSpike1(dt)); return; }
+  if (g.ps.length > 1) { for (const q of g.ps) if (!q.dead && !q.down && !q.pup) withP(q, () => tickSpike1(dt)); return; }
   tickSpike1(dt);
 }
 function tickSpike1(dt) {
@@ -3629,7 +3660,7 @@ function updateKeeperSide(e, dt) {
         const opts = ['orbs', 'orbs', 'spike'];
         if (above < 5 && above > 0.8) opts.push('lunge', 'lunge');
         let pick = pickOne(opts);
-        if (pick === e.lastPick && Math.random() < 0.6) pick = pickOne(opts);
+        if (pick === e.lastPick && R() < 0.6) pick = pickOne(opts);
         e.lastPick = pick;
         if (pick === 'orbs') { e.st = 'owind'; e.t = e.tt = wu(0.65); }
         else if (pick === 'spike') { e.st = 'kwind'; e.t = e.tt = wu(0.5); }
@@ -3815,7 +3846,7 @@ function bh_killB(b, popIt) {
   if (b.dead) return;
   b.dead = true;
   burst(b.x, 0.55, b.z, 3, b.big ? 0xffa23a : 0xff9ff3, 2, 0.08);
-  if (popIt && b.pop) { const x = clamp(b.x, -W + 0.5, W - 0.5), z = clamp(b.z, -D + 0.5, D - 0.5); bh_ring(x, z, b.pop, 3.3, Math.random() * 6); sfx('spit'); }
+  if (popIt && b.pop) { const x = clamp(b.x, -W + 0.5, W - 0.5), z = clamp(b.z, -D + 0.5, D - 0.5); bh_ring(x, z, b.pop, 3.3, R() * 6); sfx('spit'); }
 }
 function bh_clearEB(fx) { for (const b of (g.ad.eb || [])) { if (!fx) b.dead = true; else bh_killB(b, false); } bh_compact(); }
 /* a shot passed through a rolling player during the safe part of the roll: a small cyan puff shows it worked */
@@ -3936,7 +3967,7 @@ function bh_updEm(dt) {
 function bh_fuse(x, z, n) {
   const t = tele({ shape: 'circle', x, z, r: 1.1, time: 0.5, dmg: 0, fx: () => {
     if (g.ad.hush > 0 || g.roomDone) return;
-    bh_ring(x, z, n, 3.0, Math.random() * 6); sfx('spit');
+    bh_ring(x, z, n, 3.0, R() * 6); sfx('spit');
   } });
   t.bhFuse = true;
 }
@@ -3953,7 +3984,7 @@ function bh_deaths() {
     burst(e.x, 0.6, e.z, e.boss ? 40 : 10, BH_COL[e.type] || 0xffffff, e.boss ? 8 : 5, e.boss ? 0.2 : 0.13);
     if (e.boss) { shake(0.7); sfx('boom'); continue; }
     if (g.areaRoom === 2) bh_fuse(e.x, e.z, e.type === 'bh_bat' ? 4 : e.type === 'bh_ringer' ? 8 : 6);
-    else if (e.type === 'bh_spread' && Math.random() < 0.3) bh_fuse(e.x, e.z, 6);
+    else if (e.type === 'bh_spread' && R() < 0.3) bh_fuse(e.x, e.z, 6);
   }
   if (any) g.ad.foes = L.filter(e => !e.bhGone);
 }
@@ -3978,7 +4009,7 @@ function bh_table(x, z, horiz) {
 }
 function bh_tableBreak(pr) {
   if (pr.data.flipped) for (const b of (g.ad.eb || [])) if (!b.dead && Math.hypot(b.x - pr.x, b.z - pr.z) < 1.4) bh_killB(b, false);
-  if (Math.random() < 0.25) dropGold(pr.x, pr.z, 1);
+  if (PR() < 0.25) dropGold(pr.x, pr.z, 1);
   for (const p of g.ps) if (p.bh && p.bh.slide === pr) p.bh.slide = null;
 }
 function bh_flip(pr, fx, fz, side, who) {
@@ -4002,7 +4033,7 @@ function bh_flip(pr, fx, fz, side, who) {
     who.dashI = Math.max(who.dashI, 0.3);
     burst((cx + ex) / 2, 0.6, (cz + ez) / 2, 10, 0xffffff, 4, 0.1);
     pop('FLIP', ex, 1.4, ez, 'word');
-    if (Math.random() < 0.3) dropGold(cx, cz, 1);
+    if (PR() < 0.3) dropGold(cx, cz, 1);
   }
 }
 function bh_touchTable(p, r) {
@@ -4245,7 +4276,7 @@ function bh_spawn(type, o) {
   o = o || {};
   const s = o.at || bh_spot(o.minP || 4.2);
   const e = spawnFoe(type, s[0], s[1], { delay: o.delay === undefined ? 0.7 : o.delay, hp: o.hp });
-  e.cd = rnd(1.1, 1.9); e.strafe = Math.random() < 0.5 ? 1 : -1; e.strafeT = rnd(1.2, 2.4); e.aim = e.face;
+  e.cd = rnd(1.1, 1.9); e.strafe = R() < 0.5 ? 1 : -1; e.strafeT = rnd(1.2, 2.4); e.aim = e.face;
   if (FOE[type].init) FOE[type].init(e, o);
   (g.ad.foes || (g.ad.foes = [])).push(e);
   return e;
@@ -4392,9 +4423,9 @@ defFoe('bh_ringer', {
       if (e.t <= 0) {
         e.st = 'idle'; e.cd = rnd(2.6, 3.4);
         if (!bh_canFire(e)) return;
-        if (e.pat) { bh_ring(e.x, e.z, 12, 3.1 * eSpd(), Math.random() * 6); sfx('spit'); }
+        if (e.pat) { bh_ring(e.x, e.z, 12, 3.1 * eSpd(), R() * 6); sfx('spit'); }
         else {
-          const a0 = q.a, dir = Math.random() < 0.5 ? 1 : -1;
+          const a0 = q.a, dir = R() < 0.5 ? 1 : -1;
           for (let k = 0; k < 11; k++) bh_later(e, k * 0.11, () => { for (let arm = 0; arm < 2; arm++) bh_from(e, a0 + dir * k * 0.24 + arm * Math.PI, 3.3 * eSpd()); });
           sfx('spit');
         }
@@ -4535,12 +4566,12 @@ function bh_wFire(e, q) {
     bh_from(e, e.aim, 3.6 * sp, { big: true, life: 1.1, pop: 12 }); sfx('shot');
     e.st = 'rec'; e.t = 0.8;
   } else if (n === 'spiral') {
-    const arms = e.phase === 3 ? 4 : 3, dir = Math.random() < 0.5 ? 1 : -1, a0 = e.aim;
+    const arms = e.phase === 3 ? 4 : 3, dir = R() < 0.5 ? 1 : -1, a0 = e.aim;
     for (let k = 0; k < 17; k++) bh_later(e, k * 0.11, () => { for (let m = 0; m < arms; m++) bh_from(e, a0 + dir * k * 0.24 + m * Math.PI * 2 / arms, 3.3 * sp); });
     sfx('spit');
     e.st = 'rec'; e.t = 2.0;
   } else if (n === 'sweep') {
-    e.swDir = Math.random() < 0.5 ? 1 : -1; e.swA = e.sweepF - e.swDir * Math.PI / 2;
+    e.swDir = R() < 0.5 ? 1 : -1; e.swA = e.sweepF - e.swDir * Math.PI / 2;
     e.st = 'sweep'; e.t = e.tt = 2.0; e.emT = 0;
   } else if (n === 'curtain') {
     g.ad.gx = clamp(q.p.x + rnd(-1, 1), -W + 1.6, W - 1.6);
@@ -4587,8 +4618,8 @@ function bh_warden(e, dt) {
       if (!e.atk || e.atk.live || e.atk.done) {
         e.x = L.x; e.z = L.z; e.air = false; e.r = e.r0;
         if (e.atk && e.atk.live) {
-          const g0 = Math.floor(Math.random() * 16);
-          bh_ring(e.x, e.z, 16, 3.2 * eSpd(), Math.random() * 0.3, i => i === g0 || i === (g0 + 1) % 16);
+          const g0 = Math.floor(R() * 16);
+          bh_ring(e.x, e.z, 16, 3.2 * eSpd(), R() * 0.3, i => i === g0 || i === (g0 + 1) % 16);
           shake(0.45); sfx('boom'); burst(e.x, 0.3, e.z, 20, 0xd9c7a0, 6, 0.16);
         }
         e.atk = null; e.st = 'rec'; e.t = 0.9 * rate;
@@ -4599,7 +4630,7 @@ function bh_warden(e, dt) {
       const k = clamp(1 - e.t / e.tt, 0, 1);
       e.aim = e.swA + e.swDir * Math.PI * k; e.face = e.aim;
       e.emT -= dt;
-      if (e.emT <= 0 && g.ad.hush <= 0) { e.emT = 0.07; bh_from(e, e.aim, 4.8 * eSpd()); if (Math.random() < 0.3) sfx('spit'); }
+      if (e.emT <= 0 && g.ad.hush <= 0) { e.emT = 0.07; bh_from(e, e.aim, 4.8 * eSpd()); if (VR() < 0.3) sfx('spit'); }
       e.t -= dt;
       if (e.t <= 0) { e.st = 'heat'; e.t = 1.5; e.broken = 1.5; pop('OVERHEAT', e.x, 2.8, e.z, 'ember'); burst(e.x, 1.4, e.z, 14, 0xff8a2a, 4, 0.12); }
       break;
@@ -4879,7 +4910,7 @@ function bh_corePat(e) {
   const c = { x: e.cx, z: e.cz, r: BH.CORE_R }, sp = eSpd(), st = e.stage;
   const list = st === 0 ? [0, 1, 2] : st === 1 ? [0, 1, 2, 3] : [0, 3, 1, 2];
   e.pat = (e.pat + 1) % list.length;
-  const P = list[e.pat], dir = Math.random() < 0.5 ? 1 : -1, a0 = Math.random() * 6;
+  const P = list[e.pat], dir = R() < 0.5 ? 1 : -1, a0 = R() * 6;
   sfx('spit');
   if (P === 0) {
     const arms = st === 2 ? 4 : 3;
@@ -5323,7 +5354,7 @@ function bh_nextHint(ad) {
     if (live.length) {
       sfx('zap');
       for (let s = 0; s < Math.min(6, live.length); s++) {
-        const a = live[(Math.random() * live.length) | 0], b = live[(Math.random() * live.length) | 0];
+        const a = live[(R() * live.length) | 0], b = live[(R() * live.length) | 0];
         zapLine(tx(a) + rnd(-0.3, 0.3), 0.12, tz(a) + rnd(-0.3, 0.3), tx(b) + rnd(-0.3, 0.3), 0.12, tz(b) + rnd(-0.3, 0.3));
       }
     }
@@ -5347,7 +5378,7 @@ function bh_nextHint(ad) {
       if (!F || CR.dep[i] > 0 || CR.shd[i] > 0) { CR.fs[i] = 0; continue; }
       CR.ft[i] -= dt;
       if (f === 1) {
-        if (CR.ft[i] <= 0 && burning < NUM.burnCap && (CR.fsure[i] || Math.random() < F.chance)) { CR.fs[i] = 2; CR.ft[i] = F.burn; burning++; }
+        if (CR.ft[i] <= 0 && burning < NUM.burnCap && (CR.fsure[i] || R() < F.chance)) { CR.fs[i] = 2; CR.ft[i] = F.burn; burning++; }
       } else {
         const own = CR.fown[i];
         nbrs(i, j => { if (!CR.fs[j] && flammable(j)) smolder(j, own, false); });
@@ -5604,14 +5635,14 @@ function bh_nextHint(ad) {
     if (!e || e.dead || e.spawnT > 0) return false;
     CR.env = true;
     let ok = false;
-    try { ok = damageEnemy(e, dmg, kx || 0, kz || 0, stag || 0, null); } finally { CR.env = false; }
+    try { ok = eDmg(e, dmg, kx || 0, kz || 0, stag || 0, null); } finally { CR.env = false; }
     if (ok) pop(fmt(dmg), e.x + rnd(-0.3, 0.3), 1.5, e.z, cls || 'word');
     return ok;
   }
   function envKill(e) {
     if (!e || e.dead) return;
     CR.env = true;
-    try { kill(e, false); } finally { CR.env = false; }
+    try { eKill(e, false); } finally { CR.env = false; }
   }
   /* strikes hit foes too (Into the Breach friendly fire): used by foe attacks, flame jets and the Smelter */
   function hitFoes(t, owner, dmg) {
@@ -5968,7 +5999,7 @@ function bh_nextHint(ad) {
     if (R.k < 0) {
       R.t -= dt * rate;
       if (R.t < 1.2 && !R.warned) {
-        R.warned = true; R.start = (Math.random() * R.path.length) | 0;
+        R.warned = true; R.start = (R() * R.path.length) | 0;
         const j = railTile(R, 0);
         R.warnRing = tele({ shape: 'circle', x: tx(j), z: tz(j), r: 0.7, time: 1.2, dmg: 0, color: 0xffe14d });
         pop('SPARK', tx(j), 1.6, tz(j), 'volt');
@@ -6013,7 +6044,7 @@ function bh_nextHint(ad) {
       for (const p of liveP()) if (Math.hypot(p.x - C.x, p.z - C.z) < 0.8) busy = true;
       for (const e of g.enemies) if (!e.dead && Math.hypot(e.x - C.x, e.z - C.z) < e.r + 0.4) busy = true;
       if (busy) { C.t = 0.6; return; }
-      C.pr = barrel(C.x, C.z, Math.random() < C.oilP); C.t = C.period; CR.stats.barrels++;
+      C.pr = barrel(C.x, C.z, R() < C.oilP); C.t = C.period; CR.stats.barrels++;
       burst(C.x, 0.8, C.z, 10, 0xffd34d, 3, 0.1); sfx('pick'); pop('BARREL', C.x, 1.5, C.z, 'word');
     } });
   }
@@ -6031,7 +6062,7 @@ function bh_nextHint(ad) {
     if (!(e.crPanic > 0) || !(e.crBurn > 0)) return false;
     if (e.atk && !e.atk.done) e.atk.done = true;
     e.atk = null; e.st = 'idle';
-    if (e.crRunA === undefined || Math.random() < dt * 2) { const p = nearestP(e.x, e.z); e.crRunA = Math.atan2(e.x - p.x, e.z - p.z) + rnd(-1.3, 1.3); }
+    if (e.crRunA === undefined || R() < dt * 2) { const p = nearestP(e.x, e.z); e.crRunA = Math.atan2(e.x - p.x, e.z - p.z) + rnd(-1.3, 1.3); }
     e.face = e.crRunA; e.x += Math.sin(e.crRunA) * sp * 1.2 * dt; e.z += Math.cos(e.crRunA) * sp * 1.2 * dt;
     return true;
   }
@@ -7471,8 +7502,8 @@ function dr_stepToward(e, tx, tz, avoidP) {
   const dx = tx - e.cx, dz = tz - e.cz, sx = Math.sign(dx), sz = Math.sign(dz), opts = [];
   if (Math.abs(dx) >= Math.abs(dz)) { if (sx) opts.push([sx, 0]); if (sz) opts.push([0, sz]); }
   else { if (sz) opts.push([0, sz]); if (sx) opts.push([sx, 0]); }
-  if (!sx) opts.push(Math.random() < 0.5 ? [1, 0] : [-1, 0]);
-  if (!sz) opts.push(Math.random() < 0.5 ? [0, 1] : [0, -1]);
+  if (!sx) opts.push(R() < 0.5 ? [1, 0] : [-1, 0]);
+  if (!sz) opts.push(R() < 0.5 ? [0, 1] : [0, -1]);
   for (const o of opts) { const nx = e.cx + o[0], nz = e.cz + o[1]; if (dr_free(nx, nz, e) && !(avoidP && dr_pIn(nx, nz))) return [nx, nz]; }
   return null;
 }
@@ -7509,7 +7540,7 @@ function dr_cellTele(cx, cz, dmg, owner) {
 }
 function dr_spawn(type, cx, cz, o) {
   const e = spawnFoe(type, cx, cz, o);
-  e.cx = cx; e.cz = cz; e.drCell = true; e.ph = Math.floor(Math.random() * 4); e.hy = 0; e.lastHp = e.hp;
+  e.cx = cx; e.cz = cz; e.drCell = true; e.ph = Math.floor(R() * 4); e.hy = 0; e.lastHp = e.hp;
   return e;
 }
 function dr_spot(minD, avoidLit) {
@@ -7884,7 +7915,7 @@ function dr_stepPlan(e, rand) {
   const p = nearestP(e.x, e.z), pcx = Math.round(p.x), pcz = Math.round(p.z);
   let c = null;
   if (!rand && Math.abs(pcx - e.cx) + Math.abs(pcz - e.cz) === 1 && dr_inB(pcx, pcz)) c = [pcx, pcz];
-  else if (rand && Math.random() < 0.7) {
+  else if (rand && R() < 0.7) {
     const dirs = shuffle([[1, 0], [-1, 0], [0, 1], [0, -1]]);
     for (const o of dirs) if (dr_free(e.cx + o[0], e.cz + o[1], e)) { c = [e.cx + o[0], e.cz + o[1]]; break; }
   } else c = dr_stepToward(e, pcx, pcz, false);
@@ -8198,7 +8229,7 @@ function dr_wardenBeat(e) {
     for (const o of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = e.cx + o[0], nz = e.cz + o[1];
       if (!dr_bigFree(nx, nz, e)) continue;
-      const d = Math.hypot(p.x - nx, p.z - nz) + Math.random() * 0.3;
+      const d = Math.hypot(p.x - nx, p.z - nz) + R() * 0.3;
       if (d > bd) { bd = d; best = o; }
     }
     if (best && bd > Math.hypot(p.x - e.x, p.z - e.z) - 0.2) dr_bigStep(e, [best]);
@@ -9530,7 +9561,7 @@ function platHazards(lev, pl, k) {
 /* hurt a player. o: pierce (dash i-frames don't help), reset (back to the last safe ledge), lethal (big hit; areas may react) */
 function platHurt(pl, n, sx, sy, o) {
   o = o || {};
-  if (!pl || pl.dead || pl.down) return false;
+  if (!pl || pl.dead || pl.down || pl.pup) return false;
   const k = pl.pk;
   if (k && k.resetT > 0) return false;
   if (o.pierce) { pl.dashI = 0; if (pl.dashT > 0) { pl.dashT = 0; dashEnd(); } }
@@ -9688,7 +9719,7 @@ function platFoeRender(e) {
 }
 function platSpawnFoe(type, x, y, o) {
   const e = spawnFoe(type, x, y, Object.assign({ side: true, y, delay: 0.35 }, o || {}));
-  e.vx = 0; e.vy = 0; e.kx = 0; e.dir = Math.random() < 0.5 ? 1 : -1; e.onG = false;
+  e.vx = 0; e.vy = 0; e.kx = 0; e.dir = R() < 0.5 ? 1 : -1; e.onG = false;
   e.z = 100 + (e.id % 150) * 60;
   return e;
 }
@@ -9736,8 +9767,8 @@ function platFoeHaz(e, vy0) {
   const c0 = Math.floor(e.x - e.r * 0.7 - lev.x0), c1 = Math.floor(e.x + e.r * 0.7 - lev.x0), cy = Math.floor(e.y + 0.1);
   for (let cx = c0; cx <= c1; cx++) {
     const ch = platTile(lev, cx, cy);
-    if (ch === '~') { damageEnemy(e, e.heavy ? 0 : 9999, 0, 0, 0, null); return; }
-    if (ch === '^' && vy0 < -4.5 && !e.heavy && (e.spikeCd || 0) < g.t) { e.spikeCd = g.t + 0.8; damageEnemy(e, 40, 0, 0, 0, null); const P = popAt(e); pop('40', P[0], P[1], P[2], 'word'); return; }
+    if (ch === '~') { eDmg(e, e.heavy ? 0 : 9999, 0, 0, 0, null); return; }
+    if (ch === '^' && vy0 < -4.5 && !e.heavy && (e.spikeCd || 0) < g.t) { e.spikeCd = g.t + 0.8; eDmg(e, 40, 0, 0, 0, null); const P = popAt(e); pop('40', P[0], P[1], P[2], 'word'); return; }
   }
   if (e.y < -4) kill(e, 'silent');
 }
@@ -9810,7 +9841,7 @@ function platShots(dt) {
     if (s.foes > 0) for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0 || e === s.owner || e.noDart) continue;
       if (platFoeIn(e, s.x, s.y, s.r)) {
-        damageEnemy(e, s.foes, 0, 0, 0, null); const P = popAt(e); pop(fmt(s.foes), P[0], P[1], P[2], 'word');
+        eDmg(e, s.foes, 0, 0, 0, null); const P = popAt(e); pop(fmt(s.foes), P[0], P[1], P[2], 'word');
         if (!e.heavy) e.kx = (e.kx || 0) + Math.sign(s.vx || 0) * 4;
         s.dead = true; break;
       }
@@ -9896,7 +9927,7 @@ function platRender(now) {
     const sh = s.t >= 0 ? 0.06 * (0.4 + s.t / lev.crT[0]) : 0;
     if (s.pop > 0) s.pop -= 0.016;
     const k = s.pop > 0 ? 1 - s.pop * 1.5 : 1;
-    s.mesh.position.set(s.x + 0.5 + (Math.random() - 0.5) * sh, s.y + 0.5 + (Math.random() - 0.5) * sh, -0.3);
+    s.mesh.position.set(s.x + 0.5 + (VR() - 0.5) * sh, s.y + 0.5 + (VR() - 0.5) * sh, -0.3);
     s.mesh.scale.set(k, k, 1);
   }
   for (const C of g.ad.crys || []) {
@@ -9953,7 +9984,7 @@ function platCam(tgt, sh) {
   if (!c.init) { c.x = tx; c.y = ty; c.init = true; }
   c.x += (tx - c.x) * 0.12; c.y += (ty - c.y) * 0.12;
   c.hw = hw; c.hh = hh;
-  tgt.set(c.x + (Math.random() - 0.5) * sh, c.y + (Math.random() - 0.5) * sh, 0);
+  tgt.set(c.x + (VR() - 0.5) * sh, c.y + (VR() - 0.5) * sh, 0);
 }
 /* is a point on screen (with a margin)? */
 function platOnScreen(x, y, m) { const c = g.ad.cam; if (!c || !c.hw) return true; m = m || 0; return Math.abs(x - c.x) < c.hw - m && Math.abs(y - c.y) < c.hh - m; }
@@ -9994,7 +10025,7 @@ function plMinions(e) {
     if (t === 'skull') spawnSkulls(x, y, 1);
     else if (t === 'murk') spawnMurk(x, y);
     else if (t === 'clinger') { const c = spawnClinger(x < 0 ? -SW + 0.36 : SW - 0.36, y + 1); c.st = 'tell'; c.t = 0.4; }
-    else { const m = spawnSide(t, x, y, null); if (t === 'cinder') { m.awake = true; m.ang = Math.random() * 6.3; m.aT = 0; } }
+    else { const m = spawnSide(t, x, y, null); if (t === 'cinder') { m.awake = true; m.ang = R() * 6.3; m.aT = 0; } }
   }
   burst(e.x, e.y + 0.6, 0.4, 14, 0x2a1a3a, 4, 0.14);
 }
@@ -10017,7 +10048,7 @@ function plTooth() {
   g.orbs.push({ x, y, vx: 0, vy: -5.4 * eSpd(), r: 0.22, life: 4, mesh: m, dead: false });
 }
 function plMawAi(e, dt) {
-  const h = g.p, L = g.L;
+  const h = leadP(), L = g.L;
   const lid = e.vis.lid; lid.visible = !!e.ping;
   if (e.st !== 'scream' && e.st !== 'sink' && e.st !== 'wait' && e.st !== 'intro') {
     const f = e.hp / e.maxHp;
@@ -10118,7 +10149,7 @@ defArea({
     genRows();
     const h = g.p;
     for (const q of g.ps) {
-      if (q === h || q.dead || q.down) continue;
+      if (q === h || q.dead || q.down || q.pup) continue;
       if (Math.abs(q.y - h.y) > 11) { q.x = h.x; q.y = h.y + 0.2; q.vy = 0; q.grounded = false; q.ledge = null; q.iframe = Math.max(q.iframe, 1); }
     }
   },
@@ -10282,12 +10313,12 @@ function swQueue(dt) {
 }
 /* a swarm lane: a telegraphed strip, then a stream of fast fliers that ignore you and cross the room in a straight line */
 function swLane(tx, tz, horiz) {
-  if (horiz === undefined) horiz = Math.random() < 0.5;
-  const s = Math.random() < 0.5 ? 1 : -1;
+  if (horiz === undefined) horiz = R() < 0.5;
+  const s = R() < 0.5 ? 1 : -1;
   let x, z, face, len;
   if (horiz) { z = clamp(tz + rnd(-0.5, 0.5), -D + 0.9, D - 0.9); x = -s * W; face = s > 0 ? Math.PI / 2 : -Math.PI / 2; len = 2 * W; }
   else { x = clamp(tx + rnd(-0.5, 0.5), -W + 0.9, W - 0.9); z = -s * D; face = s > 0 ? 0 : Math.PI; len = 2 * D; }
-  const tw = wu(1.1), fx = Math.sin(face), fz = Math.cos(face), n = 9 + Math.floor(Math.random() * 4);
+  const tw = wu(1.1), fx = Math.sin(face), fz = Math.cos(face), n = 9 + Math.floor(R() * 4);
   tele({ shape: 'rect', x, z, face, len, w: 1.6, time: tw, dmg: 0 });
   for (let k = 0; k < n; k++) {
     g.ad.q.push({ t: tw + k * 0.07, fn: () => {
@@ -10323,7 +10354,7 @@ function swLanterns(dt) {
   if (n < (g.areaRoom === 3 ? 1 : 3)) { const s = swSpot(4); swLantern(s[0], s[1]); }
 }
 function swDrop(x, z) {
-  const r = Math.random();
+  const r = R();
   if (r < 0.3) dropHeart(x, z);
   else if (r < 0.55) swPickup('vac', x, z);
   else if (r < 0.72) swPickup('clock', x, z);
@@ -10366,7 +10397,7 @@ function swDeaths() {
     mine.splice(i, 1);
     rm(e.hb); e.hb = null;               /* kill() leaves the hurtbox ring behind, so clear it here */
     if (e.swSilent || g.roomDone) continue;
-    if (e.type === 'sw_dart' && Math.random() > 0.4) continue;
+    if (e.type === 'sw_dart' && R() > 0.4) continue;
     swGem(e.x, e.z, swXpOf[e.type] || 1);
     if (e.type === 'sw_hoarder') swChest(e.x, e.z);
   }
@@ -10457,7 +10488,7 @@ function swOpenChest() {
   const C = g.ad.chest; if (!C || C.open || g.roomDone) return;
   C.open = true;
   /* the reference's roll: 5 items at 3%, then 3 items at 10%, otherwise 1 */
-  const r = Math.random(), n = r < 0.03 ? 5 : r < 0.13 ? 3 : 1, got = [];
+  const r = R(), n = r < 0.03 ? 5 : r < 0.13 ? 3 : 1, got = [];
   for (let k = 0; k < n; k++) got.push(swChestItem(k === 0));
   banner(g.ad.fused ? 'FUSION CHEST' : n === 5 ? 'JACKPOT CHEST' : 'TREASURE CHEST', got.join(' · '), 0, 3.2);
   C.lid.rotation.x = -1.1; C.lid.position.z = -0.22; C.lid.position.y = 0.62;
@@ -11158,7 +11189,7 @@ function trMove(e, tx, tz, sp, dt, rate) {
     const net = Math.hypot(e.x - e.mvx, e.z - e.mvz);
     e.stuck = net < e.mvs * 0.35 ? (e.stuck || 0) + dt : Math.max(0, (e.stuck || 0) - dt);
   }
-  if (e.stuck > 0.35 && !(e.detT > 0)) { e.detT = rnd(0.7, 1.0); e.detS = Math.random() < 0.5 ? 1 : -1; e.stuck = 0; }
+  if (e.stuck > 0.35 && !(e.detT > 0)) { e.detT = rnd(0.7, 1.0); e.detS = R() < 0.5 ? 1 : -1; e.stuck = 0; }
   if (e.detT > 0) {
     e.detT -= dt;
     const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz) || 1;
@@ -11192,7 +11223,7 @@ function trSideSpot(sx) {
 function trSpawn(type, x, z, o) {
   o = o || {};
   const e = spawnFoe(type, x, z, { delay: o.delay === undefined ? 0.9 : o.delay, hp: o.hp });
-  e.st = 'idle'; e.cd = rnd(0.9, 1.6); e.sd = Math.random() < 0.5 ? 1 : -1; e.atks = [];
+  e.st = 'idle'; e.cd = rnd(0.9, 1.6); e.sd = R() < 0.5 ? 1 : -1; e.atks = [];
   if (o.elite) trMakeElite(e, o.elite);
   return e;
 }
@@ -11277,7 +11308,7 @@ defFoe('tr_lobber', { hp: 20, r: 0.4, speed: 1.7, score: 60, gold: 1, kb: 1.2,
       const f = e.face;
       if (d < 3.6) trMove(e, e.x - dx / d * 2, e.z - dz / d * 2, sp, dt);
       else if (d > 6.2) trMove(e, p.x, p.z, sp, dt);
-      else { trMove(e, e.x + dz / d * e.sd * 2, e.z - dx / d * e.sd * 2, sp * 0.5, dt); if (Math.random() < dt * 0.4) e.sd = -e.sd; }
+      else { trMove(e, e.x + dz / d * e.sd * 2, e.z - dx / d * e.sd * 2, sp * 0.5, dt); if (R() < dt * 0.4) e.sd = -e.sd; }
       e.face = turn(f, Math.atan2(dx, dz), 6 * dt);
       e.cd -= dt;
       if (e.cd <= 0 && d < 9) {
@@ -11390,7 +11421,7 @@ function trScatter(n, avoid) {
     if (Math.hypot(x, z - (D - 1.3)) < 2.8) continue;
     if (avoid.some(a => Math.hypot(x - a[0], z - a[1]) < a[2])) continue;
     if (propAt(x, z, 1.3)) continue;
-    const r = Math.random();
+    const r = R();
     if (r < 0.4) addProp('crate', x, z, { w: 0.42, d: 0.42 });
     else if (r < 0.68) addProp('barrel', x, z, { r: 0.36 });
     else if (r < 0.86) addProp('rock', x, z, { r: 0.5 });
@@ -11592,7 +11623,7 @@ function trTroveReward() {
   let extra = '';
   if (tier === 0) { g.queue.push('level'); extra = ' and a power level'; }
   else if (tier === 1) { g.queue.push('heart'); extra = ' and a heal'; }
-  if (Math.random() < 0.05) { g.queue.push('charm'); extra += ', plus a lucky charm'; }
+  if (PR() < 0.05) { g.queue.push('charm'); extra += ', plus a lucky charm'; }
   banner('TROVE LOCKED · ' + V + '%', TR_TIER[tier].n.charAt(0) + TR_TIER[tier].n.slice(1).toLowerCase() + ' tier: +' + n + ' gold' + extra + '. Pick a power-up.', 0, 2.4);
 }
 
@@ -12452,7 +12483,7 @@ defFoe('tv_slab', { hp: 520, r: 1.1, speed: 0, score: 1500, gold: 0, kb: 0,
   render(e, now) {
     platFoeRender(e);
     e.mesh.rotation.y = 0; e.vis.hbG.rotation.y = 0;
-    if (e.st === 'hover' || e.st === 'land' || e.st === 'lock' || e.st === 'crouch') e.mesh.position.x = e.x + (Math.random() - 0.5) * 0.09;
+    if (e.st === 'hover' || e.st === 'land' || e.st === 'lock' || e.st === 'crouch') e.mesh.position.x = e.x + (VR() - 0.5) * 0.09;
     if (e.st === 'crouch') e.mesh.scale.y = 0.9;
     const hot = e.st === 'hover' || e.st === 'lock' || e.st === 'slam' || e.st === 'crouch' || e.st === 'hop' || e.st === 'aim';
     e.vis.eyes.forEach(m => m.material.color.setHex(e.st === 'stun' ? 0x7fb0ff : hot ? 0xff3b3b : 0xffc24a));
@@ -12593,7 +12624,7 @@ function tvDrop(pl, throwIt, c) {
     const up = c && c.mz < -0.5, down = c && c.mz > 0.5 && !pl.grounded;
     R.vx = down ? 0 : pl.dir * (up ? 3 : 10) + pl.vx * 0.3; R.vy = down ? -4 : up ? 10 : 4;
     sfx('swing');
-  } else { R.vx = (Math.random() - 0.5) * 3; R.vy = 4; pop('DROPPED', pl.x, pl.y + 1.7, 0.5, 'hurt'); }
+  } else { R.vx = (R() - 0.5) * 3; R.vy = 4; pop('DROPPED', pl.x, pl.y + 1.7, 0.5, 'hurt'); }
 }
 const TV_PO = {
   attack(pl, c) {
@@ -12825,7 +12856,7 @@ function tvCrusher(C, dt, lev, arm) {
     }
     for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0 || C.hit.has(e) || e.type === 'tv_wraith' || e.heavy) continue;
-      if (e.x + platFoeHW(e) > C.x0 && e.x - platFoeHW(e) < C.x1 && e.y < C.y + 0.4 && e.y + platFoeH(e) > C.y) { C.hit.add(e); damageEnemy(e, 60, 0, 0, 0, null); const P = popAt(e); pop('60', P[0], P[1], P[2], 'word'); }
+      if (e.x + platFoeHW(e) > C.x0 && e.x - platFoeHW(e) < C.x1 && e.y < C.y + 0.4 && e.y + platFoeH(e) > C.y) { C.hit.add(e); eDmg(e, 60, 0, 0, 0, null); const P = popAt(e); pop('60', P[0], P[1], P[2], 'word'); }
     }
     if (landed) {
       C.st = 'rest'; C.t = 0.8; shake(0.3); burst((C.x0 + C.x1) / 2, C.fy, 0.3, 12, 0xc0a57a, 4, 0.12); sfx('thud');
@@ -12898,7 +12929,7 @@ function tvSlide(S, dt, lev) {
       if (!(e.x + hw > nx && e.x - hw < nx + 1 && e.y + platFoeH(e) > ny && e.y < ny + 1)) continue;
       const b = { x: e.x, y: e.y, hw, h: platFoeH(e) };
       const want = ax === 'x' ? (S.dx > 0 ? nx + 1 + hw + 0.01 - e.x : nx - hw - 0.01 - e.x) : (S.dy > 0 ? ny + 1.01 - e.y : ny - b.h - 0.01 - e.y);
-      if (platMove(lev, b, ax, want, false, S.dyn)) { damageEnemy(e, 9999, 0, 0, 0, null); burst(e.x, e.y + 0.4, 0.3, 10, 0xff5a6e, 4, 0.12); }
+      if (platMove(lev, b, ax, want, false, S.dyn)) { eDmg(e, 9999, 0, 0, 0, null); burst(e.x, e.y + 0.4, 0.3, 10, 0xff5a6e, 4, 0.12); }
       else { e.x = b.x; e.y = b.y; }
     }
     const R = g.ad.relic;
@@ -12952,7 +12983,7 @@ function tvBlock(B, dt, lev) {
     }
     for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0 || B.hit.has(e) || e.type === 'tv_wraith' || e.heavy) continue;
-      if (e.x + platFoeHW(e) > B.x && e.x - platFoeHW(e) < B.x + 1 && e.y + platFoeH(e) > B.y - 0.05 && e.y < B.y + 0.5 && B.vy < -3) { B.hit.add(e); damageEnemy(e, 9999, 0, 0, 0, null); }
+      if (e.x + platFoeHW(e) > B.x && e.x - platFoeHW(e) < B.x + 1 && e.y + platFoeH(e) > B.y - 0.05 && e.y < B.y + 0.5 && B.vy < -3) { B.hit.add(e); eDmg(e, 9999, 0, 0, 0, null); }
     }
     const cx = Math.floor(B.x + 0.5 - lev.x0), cy = Math.floor(B.y + 0.3);
     if (platTile(lev, cx, cy) === '~' || B.y < -2) { B.st = 'gone'; B.dyn.on = false; B.grp.visible = false; burst(B.x + 0.5, B.y + 0.5, 0.3, 14, 0xff7a2a, 4, 0.12); sfx('splash'); return; }
@@ -12981,7 +13012,7 @@ function tvBoulderWake() {
 }
 function tvBoulder(dt) {
   const O = g.ad.boulder, lev = g.ad.lev; if (!O || O.st === 'gone' || O.st === 'sleep') return;
-  if (O.st === 'rumble') { O.t -= dt; O.mesh.position.x = O.x + (Math.random() - 0.5) * 0.12; if (O.t <= 0) { O.st = 'fall'; sfx('brk'); burst(O.x, O.y + 1.6, 0.3, 12, 0x8a7a62, 4, 0.12); } return; }
+  if (O.st === 'rumble') { O.t -= dt; O.mesh.position.x = O.x + (VR() - 0.5) * 0.12; if (O.t <= 0) { O.st = 'fall'; sfx('brk'); burst(O.x, O.y + 1.6, 0.3, 12, 0x8a7a62, 4, 0.12); } return; }
   const b = O.b; b.x = O.x; b.y = O.y;
   O.vy = Math.max(-16, O.vy - PLAT.grav * 0.8 * dt);
   if (O.st === 'roll') {
@@ -13015,7 +13046,7 @@ function tvBoulder(dt) {
   }
   for (const e of g.enemies) {
     if (e.dead || e.spawnT > 0 || e.type === 'tv_wraith' || e.heavy) continue;
-    if (Math.hypot(e.x - O.x, e.y + platFoeH(e) * 0.5 - cy) < 0.85 + platFoeHW(e)) damageEnemy(e, 9999, 0, 0, 0, null);
+    if (Math.hypot(e.x - O.x, e.y + platFoeH(e) * 0.5 - cy) < 0.85 + platFoeHW(e)) eDmg(e, 9999, 0, 0, 0, null);
   }
   const ccx = Math.floor(O.x - lev.x0), ccy = Math.floor(O.y + 0.2);
   if (O.m <= 0 || O.y < -3 || platTile(lev, ccx, ccy) === '~') {
@@ -13142,7 +13173,7 @@ function tvSlabAI(e, dt) {
     else e.y = ny;
     return;
   }
-  if (e.st === 'land') { if (e.t <= 0) { e.st = 'think'; e.t = (e.ph === 3 ? 0.35 : 0.6) + Math.random() * 0.3; } return; }
+  if (e.st === 'land') { if (e.t <= 0) { e.st = 'think'; e.t = (e.ph === 3 ? 0.35 : 0.6) + R() * 0.3; } return; }
   if (e.st === 'rise') {
     const fy = tvSlabFloor(lev, e), hy = Math.min(fy + 4.6, tvSlabCeil(lev, e) - 2.3);
     const tx = clamp(P.p.x, minX, maxX);
@@ -13195,7 +13226,7 @@ function tvSlabFall(e, dt, lev) {
   /* the glow at the bottom finishes it */
   if (platTile(lev, Math.floor(e.x - lev.x0), Math.floor(ny + 0.3)) === '~') {
     e.y = ny; burst(e.x, ny + 0.5, 0.3, 30, 0xff7a2a, 7, 0.18); sfx('splash'); shake(0.6);
-    e.shield = false; e.buf = 0; damageEnemy(e, 1e9, 0, 0, 0, null); return;
+    e.shield = false; e.buf = 0; eDmg(e, 1e9, 0, 0, 0, null); return;
   }
   if (!tvSpanSolid(lev, x0, x1, cyB)) { e.y = ny; return; }
   e.y = cyB + 1;
@@ -13374,13 +13405,13 @@ defArea({
         S.sp.scale.x = k; S.mark.visible = false;
       }
       for (const C of T.crush) {
-        C.grp.position.set((C.x0 + C.x1) / 2 + (C.st === 'warn' ? (Math.random() - 0.5) * 0.08 : 0), C.y, -0.2);
+        C.grp.position.set((C.x0 + C.x1) / 2 + (C.st === 'warn' ? (VR() - 0.5) * 0.08 : 0), C.y, -0.2);
         C.l1.visible = C.l2.visible = false;
       }
-      for (const K of T.rocks) if (K.st === 'warn') K.mesh.position.set(K.x + (Math.random() - 0.5) * 0.1, K.cy + 0.62, 0.1);
+      for (const K of T.rocks) if (K.st === 'warn') K.mesh.position.set(K.x + (VR() - 0.5) * 0.1, K.cy + 0.62, 0.1);
       for (const S of T.slides) {
         const j = S.st === 'wind' ? 0.06 : 0;
-        S.grp.position.set(S.x + 0.5 + (Math.random() - 0.5) * j, S.y + 0.5 + (Math.random() - 0.5) * j, -0.25);
+        S.grp.position.set(S.x + 0.5 + (VR() - 0.5) * j, S.y + 0.5 + (VR() - 0.5) * j, -0.25);
         S.eye.material.color.setHex(S.st === 'wind' || S.st === 'slide' ? (Math.floor(now * 16) % 2 ? 0xffffff : 0xff3b3b) : S.st === 'rest' ? 0x5a2018 : 0xff3b3b);
       }
       for (const B of T.blocks) if (B.st !== 'gone') B.grp.position.set(B.x + 0.5, B.y + 0.5, -0.25);
@@ -13389,7 +13420,7 @@ defArea({
     if (S && lev) for (const q of S.list) {
       if (q.st !== 'shake') continue;
       const mesh = lev.bm[q.m.cy * lev.cols + q.m.cx];
-      if (mesh) mesh.position.set(q.m.x + (Math.random() - 0.5) * 0.1, q.m.cy + 0.5 + (Math.random() - 0.5) * 0.08 - (0.5 - q.t) * 0.2, -0.3);
+      if (mesh) mesh.position.set(q.m.x + (VR() - 0.5) * 0.1, q.m.cy + 0.5 + (VR() - 0.5) * 0.08 - (0.5 - q.t) * 0.2, -0.3);
     }
   },
   cam(tgt, sh) { platCam(tgt, sh); },
@@ -13422,6 +13453,18 @@ function withP(pl, fn) {
 }
 function placeTopAll(x, z) {
   g.ps.forEach((pl, i) => withP(pl, () => { placeTop(); if (x !== undefined) { pl.x = x + (g.ps.length > 1 ? (i ? 0.7 : -0.7) : 0); pl.z = z; } else if (g.ps.length > 1) pl.x = i ? 0.7 : -0.7; }));
+}
+/* co-op: the run facts every phone needs to build the same room (not anyone's own build, gold or screens) */
+const FLOW = ['level', 'L', 'step', 'stars', 'stage', 'area', 'areaRoom', 'areaN', 'areasDone', 'practice', 'crawlLen', 'areaStep', 'areaLen', 'areaPlan',
+  'rvar', 'twist', 'eliteDone', 'roomsWon', 'roomsLost', 'biome', 'afterBoss', 'doors', 'reward', 'kind', 'scene', 'shaftBoss'];
+function flowSnap() { const o = {}; for (const k of FLOW) { const v = g[k]; o[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; } return o; }
+function flowLoad(o) { if (!o) return; for (const k of FLOW) if (k in o) g[k] = o[k] && typeof o[k] === 'object' ? JSON.parse(JSON.stringify(o[k])) : o[k]; }
+/* co-op: start a room build from a seed. The old area closes first, so its clean-up never eats the new room's numbers */
+function seedEnter(fn, args, seed) {
+  const tgt = fn === 'enterArea' ? args[0] : null;
+  if (g.area && g.area !== tgt && AREAS[g.area] && AREAS[g.area].leave) { AREAS[g.area].leave(); g.area = null; }
+  if (fn !== 'enterArea') g.ad = {};
+  g.rsOn = true; g.rs = seed >>> 0; g.rf = 0; g.eidS = -1; g.eidK = 0; reseed(g.rs);
 }
 function areaShards(won) { return won ? (g.areaRoom === 3 ? 6 : 2) : 0; }
 function enterArea(id, i) {
@@ -13501,15 +13544,15 @@ const CRAWL = 'crawl';
 function runPool() { return [CRAWL].concat(AREA_LIST); }
 function crossDoors() {
   const left = shuffle(runPool().filter(id => g.areasDone.indexOf(id) < 0));
-  const n = g.areasDone.length ? 2 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 3);   // start: 1 to 3 doors; after a boss: 2 to 3
+  const n = g.areasDone.length ? 2 + Math.floor(R() * 2) : 1 + Math.floor(R() * 3);   // start: 1 to 3 doors; after a boss: 2 to 3
   const pickA = left.slice(0, n);
   const xs = pickA.length === 1 ? [GATE_X[1]] : pickA.length === 2 ? [GATE_X[0], GATE_X[2]] : GATE_X;
   return pickA.map((id, i) => id === CRAWL ? { x: xs[i], kind: 'crawl', reward: null, len: rollLen() } : { x: xs[i], kind: 'area', area: id, reward: null, len: rollLen() });
 }
 /* rooms before the boss: 3 to 5, rolled when the crossroads doors are made */
-function rollLen() { return 3 + Math.floor(Math.random() * 3); }
+function rollLen() { return 3 + Math.floor(R() * 3); }
 /* which room designs a visit uses, in order: design 0 first, design 2 last, extras are 1s and 2s */
-function areaPlan(n) { const extra = []; for (let k = 3; k < n; k++) extra.push(Math.random() < 0.5 ? 1 : 2); return [0].concat([1].concat(extra).sort(), [2]); }
+function areaPlan(n) { const extra = []; for (let k = 3; k < n; k++) extra.push(R() < 0.5 ? 1 : 2); return [0].concat([1].concat(extra).sort(), [2]); }
 function startArea(id, n) {
   g.areaN = g.areasDone.length; g.areaPlan = areaPlan(n || rollLen()); g.areaLen = g.areaPlan.length; g.areaStep = 0;
   enterArea(id, g.areaPlan[0]);
@@ -13548,7 +13591,7 @@ const NOCTL = { mx: 0, mz: 0, mag: 0, atkHeld: false, atkEdge: false, dash: fals
 function stepPlayers(dt, c) {
   const A = g.scene === 'area' ? curArea() : null;
   for (const pl of g.ps) {
-    if (pl.dead) continue;
+    if (pl.dead || pl.pup) continue;
     const cc = pl === g.me ? c : (pl.ctl || NOCTL);
     withP(pl, () => {
       netPre(pl);
@@ -14472,7 +14515,7 @@ const NET = (function () {
     if (g.ps.length < 2) return;
     const h = g.p;
     for (const pl of g.ps) {
-      if (pl === h || pl.dead) continue;
+      if (pl === h || pl.dead || pl.pup) continue;
       withP(pl, () => { if (pl.down) tickDown(pl, dt); else updateSidePlayer(dt, pl.ctl || NOCTL); });
       if (pl.ctl) { pl.ctl.atkEdge = false; pl.ctl.dash = false; pl.ctl.shoot = false; pl.ctl.jump = false; pl.ctl.swipe = null; }
       if (!pl.down && (pl.y > g.crushY - 1.2 || pl.y < h.y - 30)) { pl.x = h.x; pl.y = h.y + 0.2; pl.vy = 0; pl.grounded = false; pl.ledge = null; pl.iframe = Math.max(pl.iframe, 1); }
@@ -15278,6 +15321,7 @@ const NET = (function () {
     G.kvx += c.kiX - G.kiX; G.kvz += c.kiZ - G.kiZ; G.kiX = c.kiX; G.kiZ = c.kiZ;
   }
   function onMsg(msg) {
+    if (msg && !msg.sameTab && msg.data && msg.data.tw === 1) { if (TW.want && S.role === 'guest') twOnHost(msg); return; }
     if (!msg || msg.sameTab || !S.mirror || msg.peer !== S.hostPeer) return;
     let d = msg.data;
     if (!d || typeof d !== 'object' || d.v !== V || d.k !== S.code || typeof d.n !== 'number') return;
@@ -15976,7 +16020,7 @@ const NET = (function () {
     if (!S.rm) return;
     const gp = gpList();
     S.sentPhase = S.phase; S.sentGp = gp.join(',');
-    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp } }).catch(noop);
+    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp, tw: TW.want ? 1 : 0 } }).catch(noop);
   }
   function gpList() { return S.gs.map(sl => sl ? sl.peer : null); }
   function guestPresence() {
@@ -16024,6 +16068,7 @@ const NET = (function () {
     S.rm = rm;
     S.unsubs.push(rm.onPeers(onPeers, onRoomErr));
     if (role === 'guest') S.unsubs.push(rm.on(TOPIC, onMsg, onRoomErr));
+    if (role === 'host') S.unsubs.push(rm.on(TWT, twOnGuest, onRoomErr));
     S.phase = g.mode === 'menu' ? 'lobby' : 'play';
     if (role === 'host') hostPresence(); else { G.sy = 0; guestPresence(); }
     S.since = performance.now();
@@ -16113,10 +16158,14 @@ const NET = (function () {
       const gp = Array.isArray(c.gp) ? c.gp.slice(0, MAXG) : typeof c.gp === 'string' ? [c.gp] : [];
       G.slot = S.me ? gp.indexOf(S.me) : -1;
       S.accepted = G.slot >= 0; S.full = !S.accepted && gp.filter(x => typeof x === 'string').length >= MAXG; S.hostPh = c.ph === 'play' ? 'play' : 'lobby';
+      TW.hostTw = c.tw === 1 && TW.want;
     }
     if (S.full && !S.mirror) S.st = 'full';
     else if (S.st === 'full' && !S.full) S.st = 'guest';
-    if (S.accepted && S.hostPh === 'play' && !S.mirror && host) enterMirror();
+    if (TW.hostTw) {
+      if (S.mirror) exitMirror('lobby');
+      if (TW.g && host && (!S.accepted || S.hostPh !== 'play')) twExit('lobby');
+    } else if (S.accepted && S.hostPh === 'play' && !S.mirror && host) enterMirror();
     else if (S.mirror && host && (!S.accepted || S.hostPh !== 'play')) exitMirror('lobby');
     if (!$('lobby').classList.contains('hidden')) renderLobby();
   }
@@ -16136,12 +16185,13 @@ const NET = (function () {
       const TK = tickMs();
       if (S.phase === 'play' && anyGuest() && now - H.lastTick >= TK) {
         H.lastTick = now - Math.min(TK, now - H.lastTick - TK);
-        hostTick();
+        if (twH()) twHostTick(now); else hostTick();
       }
       if (now - G.tagAt > 250) { G.tagAt = now; netTag(); }
     } else if (S.role === 'guest') {
       if (S.mirror) guestHousekeeping(now);
-      const hostGone = (S.hostGoneAt && now - S.hostGoneAt > (S.rm && S.rm.info ? 15000 : 6000)) || (S.mirror && now - G.msgAt > 30000);
+      if (TW.hostTw && S.accepted) twGuestTick(now);
+      const hostGone = (S.hostGoneAt && now - S.hostGoneAt > (S.rm && S.rm.info ? 15000 : 6000)) || (S.mirror && now - G.msgAt > 30000) || (TW.g && now - TW.msgAt > 30000);
       if (hostGone) hostLeft();
       else if (!S.sawHost && S.st === 'guest' && now - S.since > 9000) {
         const inf = S.rm && S.rm.info ? S.rm.info() : null;
@@ -16262,7 +16312,835 @@ const NET = (function () {
   setInterval(() => { if (S.st === 'connecting' && !$('lobby').classList.contains('hidden')) renderLobby(); }, 4000);
 
   window.__NET = { S, H, G, hurt: p => hurtPlayer(9999, p.x, p.z, false, p), state: () => ({ role: S.role, st: S.st, code: S.code, gp: gpList(), slot: G.slot, mirror: S.mirror, objs: G.objs.size, mats: G.mats.size, geos: G.geos.size, pls: guestPls().map(q => ({ x: q.x, z: q.z, y: q.y, hp: q.hp })), sent: H.n, recs: H.recs.size }) };
-  return { startRun() { if (S.role !== 'host') return; g.curB = null; S.hostOnly = 0; hideH2(); for (const sl of S.gs) if (sl) { sl.pl = null; sl.want = false; addGuest(sl); } }, down, renderOthers: renderOthersImpl,
+  /* =====================================================================================
+     TWIN: every phone runs the whole game with its own hero. The host keeps the run in line:
+     it sends each room's seed as the room starts, room ends, kills, the run's end, and where
+     every foe is. Friends send their own hero and the damage they did. Nobody's moves wait on
+     another phone. Add ?net=1 to the address for the older "host runs everything" mode.
+     ===================================================================================== */
+  const TWT = 'cc.tw';
+  const TW = {
+    want: !/[?&]net=1/.test(location.search),
+    g: false, slot: -1, me: 1, drive: 0, applying: 0, ep: 0, edepth: 0, redepth: 0, lastEn: null,
+    sess: [0, 0, 0], speer: [null, null, null], gin: [0, 0, 0], gbuf: [new Map(), new Map(), new Map()], gack: [0, 0, 0], out: [[], [], []], oseq: [0, 0, 0],
+    reSeq: [0, 0, 0], gb: [0, 0, 0], gAt: [0, 0, 0], gpt: [0, 0, 0], gst: [null, null, null], frot: 0, hn: 0, waiting: false, waitAt: 0, hint0: '', lastTick: 0,
+    js: -1, hin: 0, inQ: new Map(), gout: [], gseq: 0, hits: new Map(), msgAt: 0, sentAt: 0, tagAt: 0, rtt: 150, lastPe: 0,
+    ft: new Map(), fprev: new Map(), fullAt: 0, miss: new Map(), gone: new Map(), killed: new Map(),
+    pendEnter: false, enAt: 0, forceDoors: null, wantInsp: false, catchUp: 0, noPick: false, shells: {}, own: null, hostTw: false,
+    doorAt: 0, doorHint: false, ending: false, arcObj: null, arcN: 0, buf: {}, types: null,
+    stats: { flowMiss: 0, made: 0, culled: 0, retyped: 0, hitsSent: 0, hitsIn: 0, kIn: 0, kOut: 0, evIn: 0, en: 0, re: 0 }
+  };
+  const twH = () => S.role === 'host' && TW.want;
+  const twGuests = () => TW.sess.some(Boolean);
+  const ENTERS = ['enterHub', 'enterArea', 'enterRoom', 'enterBoss'];
+
+  /* ---------- the state each phone sends of its own hero ---------- */
+  function twBusy() {
+    if (!TW.g || g.mode !== 'play') return 0;
+    if (g.ui === 'pick' || TW.wantInsp) return 1;
+    if (g.ui === 'shop') return 2;
+    if (g.afterBoss || g.winT > 0) return 1;
+    if (g.roomDone && g.scene !== 'hub' && (g.outT > 0 || (g.queue && g.queue.length))) return 1;
+    return 0;
+  }
+  function twOwnState(now) {
+    const p = g.me || g.p; if (!p) return null;
+    const side = g.view === 'side';
+    const a = g.arc && (!g.arc.owner || g.arc.owner === p) ? g.arc : null;
+    if (a && a !== TW.arcObj) { TW.arcObj = a; TW.arcN = (TW.arcN + 1) % 1000; }
+    const A = TW.arcObj;
+    const fl = (p.down ? 1 : 0) | (p.dead ? 2 : 0) | (p.grounded ? 4 : 0) | (p.iframe > 0 ? 8 : 0) | (side ? 16 : 0) | (twBusy() === 1 ? 32 : 0);
+    return [TW.me, Math.round(now), q2(p.x), q2(side ? p.y : p.z), q2(p.face || 0), p.dir < 0 ? -1 : 1, fl,
+      Math.round(Math.max(0, p.swingT || 0) * 1000), Math.round((p.swingDur || 0.2) * 1000), p.swingDir < 0 ? -1 : 1, Math.round(Math.max(0, p.dashT || 0) * 1000),
+      Math.round((p.hp || 0) * 10), Math.round(p.maxHp || 1), q2(p.vx || 0), q2(side ? (p.vy || 0) : (p.vz || 0)),
+      TW.arcN, A ? q2(A.reach || 1) : 0, A ? q2(A.side ? (A.dir || 1) : (A.face || 0)) : 0, A ? ((A.big ? 1 : 0) | (A.side ? 2 : 0)) : 0, TW.ep];
+  }
+  function twValidState(a) {
+    if (!Array.isArray(a) || a.length !== 20) return null;
+    const o = new Array(20);
+    for (let i = 0; i < 20; i++) { if (typeof a[i] !== 'number' || !isFinite(a[i])) return null; o[i] = a[i]; }
+    o[0] = int(o[0], 1, 4); o[1] = num(o[1], 0, 1e13);
+    o[2] = num(o[2], -1e7, 1e7); o[3] = num(o[3], -1e7, 1e7); o[4] = num(o[4], -1000, 1000); o[5] = o[5] < 0 ? -1 : 1; o[6] = int(o[6], 0, 63);
+    o[7] = num(o[7], 0, 5000); o[8] = num(o[8], 1, 5000); o[9] = o[9] < 0 ? -1 : 1; o[10] = num(o[10], 0, 5000);
+    o[11] = num(o[11], -1e4, 1e6); o[12] = num(o[12], 1, 1e5); o[13] = num(o[13], -1e4, 1e4); o[14] = num(o[14], -1e4, 1e4);
+    o[15] = int(o[15], 0, 999); o[16] = num(o[16], 0, 2000); o[17] = num(o[17], -1000, 1000); o[18] = int(o[18], 0, 3); o[19] = int(o[19], 0, 1e9);
+    return o;
+  }
+
+  /* ---------- other heroes: smooth playback of what their phones sent ---------- */
+  function twFeed(a, rt) {
+    const nid = a[0]; if (nid === TW.me) return;
+    let B = TW.buf[nid];
+    if (!B) B = TW.buf[nid] = { s: [], offs: [], off: 0, gap: 60, jit: 15, rt: 0, arcN: -1 };
+    const t = a[1];
+    if (B.s.length && t <= B.s[B.s.length - 1].t) return;
+    const o = rt - t;
+    B.offs.push(o); if (B.offs.length > 40) B.offs.shift();
+    B.off = Math.min.apply(null, B.offs);
+    if (B.rt) B.gap += (Math.min(rt - B.rt, 500) - B.gap) * 0.1;
+    B.rt = rt;
+    B.jit += (Math.min(o - B.off, 400) - B.jit) * 0.1;
+    B.s.push({ t, a }); if (B.s.length > 40) B.s.shift();
+    twPup(nid);
+  }
+  function twSample(B, now) {
+    const s = B.s; if (!s.length) return null;
+    const d = Math.min(350, Math.max(60, B.gap * 1.3 + B.jit * 1.5 + 25));
+    const tt = now - d - B.off;
+    if (tt <= s[0].t) return { a: s[0].a, b: s[0].a, f: 0, ext: 0 };
+    for (let i = s.length - 1; i >= 0; i--) {
+      if (s[i].t > tt) continue;
+      const n = s[i + 1];
+      if (!n) return { a: s[i].a, b: s[i].a, f: 0, ext: tt - s[i].t };
+      return { a: s[i].a, b: n.a, f: (tt - s[i].t) / Math.max(1, n.t - s[i].t), ext: 0 };
+    }
+    return null;
+  }
+  function twPup(nid) {
+    if (nid === TW.me || g.mode === 'menu' || !g.p) return null;
+    let q = null;
+    for (const x of g.ps) if (x.pup && x.nid === nid) { q = x; break; }
+    if (q) return q;
+    q = newPlayer(); q.pup = true; q.nid = nid; q.dead = true; q.net = true; q.ctl = null; q.stAt = 0;
+    q.x = g.p.x; q.z = g.p.z; q.y = g.p.y;
+    if (g.me) g.me.nid = TW.me;
+    g.ps.push(q);
+    g.ps.sort((a, b) => (a.nid || 9) - (b.nid || 9));
+    return q;
+  }
+  function twApplyPups(now, dt) {
+    for (const q of g.ps) {
+      if (!q.pup) continue;
+      const B = TW.buf[q.nid], s = B && twSample(B, now);
+      if (q.arcO) { q.arcO.t -= dt; if (q.arcO.t <= 0) q.arcO = null; }
+      if (!s || now - B.rt > 3000) { q.dead = true; q.arcO = null; continue; }
+      const A = s.a, N = s.b, f = s.f;
+      let x = (A[2] + (N[2] - A[2]) * f) / 100, zy = (A[3] + (N[3] - A[3]) * f) / 100;
+      if (Math.abs(N[2] - A[2]) > 300 || Math.abs(N[3] - A[3]) > 300) { x = N[2] / 100; zy = N[3] / 100; }
+      if (s.ext > 0) { const e = Math.min(s.ext, 150) / 1000; x += N[13] / 100 * e; zy += N[14] / 100 * e; }
+      const fl = N[6], side = (fl & 16) === 16;
+      q.x = x; if (side) q.y = zy; else { q.z = zy; q.y = 0; }
+      let fa = A[4] / 100, fb = N[4] / 100, df = fb - fa;
+      df -= Math.PI * 2 * Math.round(df / (Math.PI * 2));
+      q.face = fa + df * f; q.dir = N[5];
+      q.down = (fl & 1) === 1; q.dead = (fl & 2) === 2 || N[19] !== TW.ep;
+      q.grounded = (fl & 4) === 4; q.iframe = (fl & 8) ? 0.3 : 0; q.busy = (fl & 32) === 32;
+      q.swingT = (A[7] + (N[7] - A[7]) * f) / 1000; q.swingDur = Math.max(0.05, N[8] / 1000); q.swingDir = N[9]; q.dashT = N[10] / 1000;
+      q.hp = N[11] / 10; q.maxHp = N[12];
+      q.vx = N[13] / 100; if (side) q.vy = N[14] / 100; else q.vz = N[14] / 100;
+      q.vx = q.vx || 0; q.kvx = q.kvz = 0;
+      if (N[15] !== B.arcN) {
+        const fresh = B.arcN >= 0;
+        B.arcN = N[15];
+        if (fresh && N[16] > 0) { const bits = N[18]; q.arcO = { t: 0.13, reach: N[16] / 100, big: (bits & 1) === 1, side: (bits & 2) === 2, owner: q }; if (q.arcO.side) q.arcO.dir = N[17] < 0 ? -1 : 1; else q.arcO.face = N[17] / 100; }
+      }
+      q.stAt = B.rt;
+    }
+  }
+  function twBuildShell() {
+    const G2 = hero.G.clone(true), mats = new Map();
+    G2.traverse(o => { if (!o.isMesh) return; let m = mats.get(o.material); if (!m) { m = o.material.clone(); mats.set(o.material, m); } o.material = m; });
+    const bi = hero.G.children.indexOf(hero.body), body = G2.children[bi];
+    const sword = body.children[hero.body.children.indexOf(hero.sword)], boots = body.children[hero.body.children.indexOf(hero.boots)];
+    const shell = mats.get(hero.shell) || hero.shell;
+    sword.visible = true; body.rotation.set(0, 0, 0); G2.rotation.set(0, 0, 0);
+    scene.add(G2);
+    const shadow = add(scene, geo.circle, M.shadow, 0.45, 1, 0.45, 0, 0.012, 0);
+    const arc = add(scene, geo.arc, basic(0x59f0ff, 0.8, true), 1, 1, 1, 0, 0.35, 0);
+    arc.visible = false;
+    return { G: G2, body, sword, shell, shadow, arc, boots };
+  }
+  function twRecolorOwn(on) {
+    if (on === false) {
+      if (!TW.own) return;
+      for (const [o, m] of TW.own.mats) o.material = m;
+      hero.shell = TW.own.shell; if (hero.arc && TW.own.arcM) hero.arc.material = TW.own.arcM;
+      TW.own = null; return;
+    }
+    if (TW.own) return;
+    const C = GCOL[TW.slot] || GCOL[0];
+    const save = new Map(), clones = new Map();
+    hero.G.traverse(o => {
+      if (!o.isMesh) return;
+      save.set(o, o.material);
+      let m = clones.get(o.material);
+      if (!m) { m = o.material.clone(); clones.set(o.material, m); if (m.isMeshBasicMaterial && m.color.getHex() === 0x59f0ff) m.color.setHex(C.glow); }
+      o.material = m;
+    });
+    const shell0 = hero.shell, sh = clones.get(hero.shell);
+    if (sh) { sh.color.setHex(C.shell); if (sh.emissive) sh.emissive.setHex(0); hero.shell = sh; }
+    TW.own = { mats: save, shell: shell0, arcM: hero.arc ? hero.arc.material : null };
+    if (hero.arc) hero.arc.material = basic(C.shell, 0.8, true);
+  }
+  function twShell(nid) {
+    if (S.role === 'host') { const k = nid - 2; if (k < 0 || k >= MAXG) return null; if (!HS[k] || !HS[k].G.parent) HS[k] = buildH2(k); return HS[k]; }
+    let V2 = TW.shells[nid];
+    if (V2 && V2.G.parent) return V2;
+    const rc = !!TW.own; if (rc) twRecolorOwn(false);
+    try { V2 = nid === 1 ? twBuildShell() : buildH2(nid - 2); } finally { if (rc) twRecolorOwn(true); }
+    TW.shells[nid] = V2; return V2;
+  }
+  function twHideShell(V2) { if (V2) { V2.G.visible = false; V2.shadow.visible = false; V2.arc.visible = false; } }
+  function twRenderOthers(now) {
+    const live = g.mode !== 'menu' && !!g.p, seen = {};
+    if (live) for (const q of g.ps) {
+      if (!q.pup) continue;
+      const V2 = twShell(q.nid); if (!V2) continue;
+      seen[q.nid] = 1;
+      const save = { G: hero.G, body: hero.body, sword: hero.sword, shell: hero.shell, shadow: hero.shadow, arc: hero.arc, boots: hero.boots }, a0 = g.arc;
+      Object.assign(hero, V2); g.arc = q.arcO && q.arcO.t > 0 ? q.arcO : null;
+      try { renderHero(q, now); } finally { Object.assign(hero, save); g.arc = a0; }
+      V2.shadow.visible = g.view === 'top' && !q.dead;
+    }
+    if (S.role === 'host') { for (let k = 0; k < MAXG; k++) if (!seen[k + 2]) hideHk(k); }
+    else for (const n in TW.shells) if (!seen[n]) twHideShell(TW.shells[n]);
+  }
+
+  /* ---------- foe table: one number per foe type, the same on every phone ---------- */
+  function twTypes() {
+    const n = Object.keys(EN).length + Object.keys(FOE).length;
+    if (TW.types && TW.types.n === n) return TW.types;
+    const list = Array.from(new Set(Object.keys(EN).concat(Object.keys(FOE)))).sort(), idx = {};
+    list.forEach((k, i) => { idx[k] = i; });
+    return (TW.types = { list, idx, n });
+  }
+  function twFoe(id) { for (const e of g.enemies) if (e.id === id && !e.dead) return e; return null; }
+
+  /* =====================================================================================
+     HOST side
+     ===================================================================================== */
+  function twQ(k, ev) {
+    const seq = ++TW.oseq[k];
+    TW.out[k].push({ seq, ev, at: 0 });
+    if (TW.out[k].length > 400) { const sl = S.gs[k]; TW.sess[k] = 0; TW.speer[k] = null; TW.out[k] = []; if (sl) sl.want = true; }
+    return seq;
+  }
+  function twQAll(ev) { for (let k = 0; k < MAXG; k++) if (TW.sess[k]) { const s = twQ(k, ev); if (ev[0] === 're') TW.reSeq[k] = s; } }
+  function twDiff(a, b) { const o = {}; for (const k in b) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) o[k] = b[k]; return o; }
+  function twArgs(args) {
+    const out = [];
+    for (const v of args) {
+      if (v && typeof v === 'object') { const o = {}; for (const k in v) { const x = v[k]; if (x === null || typeof x === 'number' || typeof x === 'string' || typeof x === 'boolean') o[k] = x; } out.push(o); }
+      else out.push(v === undefined ? null : v);
+    }
+    return out;
+  }
+  function twAddGuest(sl) {
+    if (!sl) return;
+    sl.want = false;
+    if (g.mode === 'menu' || !g.p) return;
+    const k = sl.k;
+    if (TW.sess[k] && TW.speer[k] === sl.peer) return;
+    TW.speer[k] = sl.peer;
+    TW.sess[k] = 1 + Math.floor(Math.random() * 1e9);
+    TW.gin[k] = 0; TW.gbuf[k].clear(); TW.gack[k] = 0; TW.out[k] = []; TW.oseq[k] = 0; TW.reSeq[k] = 0; TW.gb[k] = 0; TW.gst[k] = null; TW.gAt[k] = performance.now();
+    if (g.me) g.me.nid = 1;
+    const nids = [1]; for (let j = 0; j < MAXG; j++) if (TW.sess[j]) nids.push(j + 2);
+    const pr = g.practice && typeof g.practice === 'object' ? { area: String(g.practice.area || ''), room: g.practice.room | 0 } : 0;
+    twQ(k, ['join', { lv: g.level, pr, me: k + 2, nids, en: TW.lastEn, ep: TW.ep, rw: Math.min(8, g.roomsWon || 0) }]);
+    delete TW.buf[k + 2];
+    twPup(k + 2);
+    twShell(k + 2);
+  }
+  function twStartRun() {
+    TW.lastEn = null; TW.ep = 0; TW.buf = {};
+    for (let k = 0; k < MAXG; k++) { TW.sess[k] = 0; TW.speer[k] = null; TW.out[k] = []; }
+    if (g.me) g.me.nid = 1;
+    for (const sl of S.gs) if (sl) twAddGuest(sl);
+  }
+  function twGuestBusy(now) {
+    for (let k = 0; k < MAXG; k++) if (TW.sess[k] && now - TW.gAt[k] < 5000 && TW.gb[k] === 1) return true;
+    return false;
+  }
+  function twWaitHint() { const now = performance.now(); TW.waitAt = now; if (!TW.waiting) { TW.waiting = true; TW.hint0 = H.hint; hint(S.gs.filter(Boolean).length > 1 ? 'Waiting for your friends to pick' : 'Waiting for your friend to pick'); } }
+  function twWaitDone() { if (TW.waiting) { TW.waiting = false; hint(TW.hint0 || ''); } }
+  function twRawHit(e, loss, kx, kz, st) {
+    if (!e || e.dead || e.spawnT > 0 || !(loss > 0)) return;
+    if (e.type === 'keeper' && (e.st === 'intro' || e.st === 'dead' || e.st === 'falling')) return;
+    if (e.type === 'keeper') loss = Math.min(loss, e.maxHp * TUNE.bossHitCap);
+    e.hp -= loss; e.flash = 0.09; TW.stats.hitsIn++;
+    if (e.type === 'keeper' && e.phase < 3) e.hp = Math.max(e.hp, e.maxHp * (e.phase === 1 ? 0.655 : 0.325));
+    if (e.side) { if (e.hp <= 0) kill(e, false); return; }
+    const km = EN[e.type] && typeof EN[e.type].kb === 'number' ? EN[e.type].kb : 1;
+    if (!(e.type === 'charger' && e.st === 'rush')) { e.kvx = (e.kvx || 0) + kx * km; e.kvz = (e.kvz || 0) + kz * km; }
+    if (e.type === 'bomber' && e.st === 'fuse') { e.hp = Math.max(1, e.hp); return; }
+    if (st >= 0.5 && e.type !== 'keeper') {
+      if (e.type === 'grub' && (e.st === 'wind' || e.st === 'bite')) { e.st = 'walk'; e.cd = 0.5; }
+      if (e.type === 'spitter' && e.st === 'wind') { e.st = 'move'; e.cd = 0.8; }
+      e.stag = Math.max(e.stag || 0, st * (e.type === 'charger' || e.type === 'bulwark' ? 0.5 : 1));
+    } else if (st > 0 && e.type !== 'keeper' && e.type !== 'charger' && e.type !== 'bulwark') e.stag = Math.max(e.stag || 0, 0.08);
+    if (e.hp <= 0) kill(e, false);
+  }
+  function twHostEv(k, ev) {
+    if (!Array.isArray(ev) || g.mode !== 'play' || !g.p) return;
+    const t = ev[0];
+    if (t === 'H' && Array.isArray(ev[1]) && ev[2] === TW.ep) {
+      for (const h of ev[1].slice(0, 80)) {
+        if (!Array.isArray(h) || h.length !== 5) continue;
+        const e = twFoe(int(h[0], 0, 2e9));
+        if (e) twRawHit(e, num(h[1], 0, 1e8) / 10, num(h[2], -1e5, 1e5) / 100, num(h[3], -1e5, 1e5) / 100, num(h[4], 0, 1e4) / 100);
+      }
+    } else if (t === 'k' && ev[2] === TW.ep) {
+      const e = twFoe(int(ev[1], 0, 2e9));
+      if (e && e.type !== 'keeper') kill(e, false);
+    }
+  }
+  function twOnGuest(m) {
+    if (!m || m.sameTab || S.role !== 'host' || !TW.want) return;
+    const k = S.gs.findIndex(sl => sl && sl.peer === m.peer); if (k < 0) return;
+    const d = m.data;
+    if (!d || typeof d !== 'object' || d.v !== V || d.k !== S.code || d.tw !== 1) return;
+    const now = performance.now();
+    TW.gAt[k] = now;
+    if (!TW.sess[k] || d.js !== TW.sess[k]) return;
+    TW.gpt[k] = int(d.pt, 0, 1e13); TW.gb[k] = int(d.b, 0, 2);
+    const ak = int(d.ak, 0, 1e9); if (ak > TW.gack[k]) TW.gack[k] = ak;
+    if (d.S) { const a = twValidState(d.S); if (a) { a[0] = k + 2; TW.gst[k] = { a, rt: now }; twFeed(a, now); } }
+    if (Array.isArray(d.E)) {
+      for (const it of d.E.slice(0, 60)) {
+        if (!Array.isArray(it) || it.length !== 2) continue;
+        const seq = int(it[0], 0, 1e9); if (seq <= TW.gin[k]) continue;
+        TW.gbuf[k].set(seq, it[1]);
+      }
+      let n = 0;
+      while (n++ < 200 && TW.gbuf[k].has(TW.gin[k] + 1)) { const s = TW.gin[k] + 1, ev = TW.gbuf[k].get(s); TW.gbuf[k].delete(s); TW.gin[k] = s; twHostEv(k, ev); }
+      if (TW.gbuf[k].size > 300) TW.gbuf[k].clear();
+    }
+  }
+  function twFoeSnap(room) {
+    const side = g.view === 'side', T = twTypes(), list = [];
+    for (const e of g.enemies) if (!e.dead && e.id) list.push(e);
+    const out = [TW.ep, 1];
+    let size = 12, n = 0;
+    const start = list.length ? TW.frot % list.length : 0;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[(start + i) % list.length], ti = T.idx[e.type];
+      const it = [e.id, ti === undefined ? -1 : ti, q2(e.x), q2(side ? e.y : e.z), Math.round(Math.max(0, e.hp) * 10), (e.side ? 1 : 0) | (e.area ? 2 : 0) | (e.type === 'keeper' ? 4 : 0)];
+      const l = JSON.stringify(it).length + 1;
+      if (size + l > room) break;
+      out.push(it); size += l; n++;
+    }
+    if (n < list.length) { out[1] = 0; TW.frot = (start + n) % list.length; } else TW.frot = 0;
+    return out;
+  }
+  function twHostTick(now) {
+    for (const sl of S.gs) if (sl && sl.want) twAddGuest(sl);
+    if (!S.rm || !twGuests() || !emitOk()) return;
+    const B = msgBudget();
+    const msg = { v: V, k: S.code, n: ++TW.hn, tw: 1, t: Math.round(now), ep: TW.ep, J: TW.sess.slice(), A: TW.gin.slice(), pe: TW.gpt.slice(), P: [], E: [] };
+    if (g.mode !== 'menu' && g.p) { const own = twOwnState(now); if (own) msg.P.push(own); }
+    for (let k = 0; k < MAXG; k++) { const s = TW.gst[k]; if (s && TW.sess[k] && now - s.rt < 1500) msg.P.push(s.a); }
+    let size = JSON.stringify(msg).length;
+    for (let k = 0; k < MAXG; k++) {
+      if (!TW.sess[k]) continue;
+      TW.out[k] = TW.out[k].filter(e => e.seq > TW.gack[k]);
+      for (const e of TW.out[k]) {
+        if (e.at && now - e.at < 300) continue;
+        const it = [k, e.seq, e.ev], l = JSON.stringify(it).length + 1;
+        if (size + l > B * 0.65 && msg.E.length) break;
+        msg.E.push(it); e.at = now; size += l;
+      }
+    }
+    if (g.mode === 'play' && g.p) msg.F = twFoeSnap(Math.max(200, B - size - 40));
+    emitMsg(msg);
+  }
+  function twHostFrame(now) {
+    if (TW.waiting && now - TW.waitAt > 300) twWaitDone();
+    const p = g.p;
+    if (g.mode === 'play' && p && p.down && !p.dead) {
+      let up = false;
+      for (const q of g.ps) if (q.pup && !q.dead && !q.down && now - (q.stAt || 0) < 3000) up = true;
+      if (!up) { p.down = false; p.dead = true; g.deadT = 1.4; }
+    }
+  }
+
+  /* =====================================================================================
+     FRIEND side
+     ===================================================================================== */
+  function twGQ(ev) { TW.gout.push({ seq: ++TW.gseq, ev, at: 0 }); if (TW.gout.length > 400) TW.gout.splice(0, TW.gout.length - 400); }
+  function twFlushHits() {
+    if (!TW.hits.size) return;
+    const L = [];
+    for (const [id, h] of TW.hits) L.push([id, Math.round(h[0] * 10), Math.round(h[1] * 100), Math.round(h[2] * 100), Math.round(h[3] * 100)]);
+    TW.hits.clear();
+    TW.stats.hitsSent += L.length;
+    for (let i = 0; i < L.length; i += 40) twGQ(['H', L.slice(i, i + 40), TW.ep]);
+  }
+  function twGuestTick(now) {
+    if (!S.rm) return;
+    if (TW.g && now - TW.tagAt > 250) { TW.tagAt = now; netTag(); }
+    const gap = relayOn() ? 100 : 50;
+    if (now - TW.sentAt < gap) return;
+    TW.sentAt = now;
+    twFlushHits();
+    const msg = { v: V, k: S.code, tw: 1, js: TW.js, ak: TW.hin, pt: Math.round(now), b: twBusy(), E: [] };
+    if (TW.g && g.mode !== 'menu' && g.me) msg.S = twOwnState(now);
+    let size = 400;
+    for (const e of TW.gout) {
+      if (e.at && now - e.at < 300) continue;
+      const it = [e.seq, e.ev], l = JSON.stringify(it).length + 1;
+      if (size + l > 3200 && msg.E.length) break;
+      msg.E.push(it); e.at = now; size += l;
+    }
+    try { const pr = S.rm.emit(TWT, msg); if (pr && pr.catch) pr.catch(noop); } catch (e) { /* the link is down; next tick tries again */ }
+  }
+  function twValidEn(o) {
+    if (!o || typeof o !== 'object' || ENTERS.indexOf(o.f) < 0 || !o.pre || typeof o.pre !== 'object') return null;
+    const a = Array.isArray(o.a) ? o.a.slice(0, 3) : [];
+    if (o.f === 'enterArea' && !hasOwn(AREAS, a[0])) return null;
+    return { f: o.f, a, s: int(o.s, 0, 4294967295), pre: o.pre, post: o.post && typeof o.post === 'object' ? o.post : {}, ep: int(o.ep, 0, 1e9) };
+  }
+  function twEnterNow(en) {
+    TW.pendEnter = false;
+    if (!en || !TW.g) return;
+    TW.drive++;
+    try {
+      const post = Object.assign(JSON.parse(JSON.stringify(en.pre)), en.post);
+      TW.forceDoors = en.f === 'enterHub' && Array.isArray(post.doors) ? post.doors : null;
+      flowLoad(en.pre);
+      seedEnter(en.f, en.a, en.s);
+      TW.ep = en.ep;
+      TW.ft.clear(); TW.fprev.clear(); TW.miss.clear(); TW.killed.clear(); TW.gone.clear(); TW.hits.clear(); TW.fullAt = 0;
+      const a = en.a;
+      if (en.f === 'enterHub') enterHub(a[0]);
+      else if (en.f === 'enterArea') enterArea(a[0], a[1]);
+      else if (en.f === 'enterRoom') enterRoom(a[0]);
+      else enterBoss();
+      const mine = flowSnap();
+      let miss = 0;
+      for (const k of FLOW) if (k !== 'doors' && k in post && JSON.stringify(mine[k]) !== JSON.stringify(post[k])) miss++;
+      if (miss) TW.stats.flowMiss++;
+      const p2 = Object.assign({}, post); delete p2.doors; flowLoad(p2);
+      TW.stats.en++;
+    } finally { TW.drive--; TW.forceDoors = null; }
+    if (TW.wantInsp) { TW.wantInsp = false; showPick('insp', shuffle(INSPS.slice()).slice(0, 3)); }
+  }
+  function twGuestEv(ev) {
+    if (!Array.isArray(ev)) return true;
+    const t = ev[0];
+    TW.stats.evIn++;
+    if (t === 'join') { twJoin(ev[1]); return true; }
+    if (!TW.g) return true;
+    if (t === 'end') {
+      if (g.mode === 'play' || g.mode === 'pause') { TW.drive++; TW.ending = true; try { endRun(ev[1] === 1); } finally { TW.drive--; TW.ending = false; } }
+      const ab = $('againBtn'); if (ab) ab.style.display = 'none';
+      return true;
+    }
+    if (g.mode === 'win' || g.mode === 'lose') return true;
+    if (g.mode !== 'play') return false;
+    if (t === 'en') {
+      const en = twValidEn(ev[1]); if (!en) return true;
+      if (g.trans > 0 || g.ui === 'pick') return false;
+      if (g.ui === 'shop') {
+        const now = performance.now();
+        if (!TW.enAt) { TW.enAt = now; hint('The host is moving on'); }
+        if (now - TW.enAt < 3000) return false;
+        leaveShop();
+      }
+      TW.enAt = 0;
+      TW.pendEnter = true;
+      TW.drive++;
+      try { startTrans(() => twEnterNow(en)); } finally { TW.drive--; }
+      if (g.trans <= 0) twEnterNow(en);
+      return true;
+    }
+    if (t === 're') {
+      if (int(ev[4], 0, 1e9) !== TW.ep) return true;
+      if (g.trans > 0) return false;
+      const why = str(ev[3], 40) || undefined;
+      TW.drive++;
+      try { if (ev[1] === 'areaRoomEnd') areaRoomEnd(ev[2] === 1, why); else roomEnd(ev[2] === 1, why); } finally { TW.drive--; }
+      TW.stats.re++;
+      return true;
+    }
+    if (t === 'k') {
+      if (int(ev[2], 0, 1e9) !== TW.ep) return true;
+      const id = int(ev[1], 0, 2e9), e = twFoe(id);
+      TW.stats.kIn++;
+      if (e) { if (e.type !== 'keeper') { TW.applying++; try { kill(e, false); } finally { TW.applying--; } } }
+      else TW.killed.set(id, performance.now());
+      return true;
+    }
+    if (t === 'bd') {
+      if (int(ev[1], 0, 1e9) !== TW.ep) return true;
+      const b = boss();
+      if (b && !b.dead) { TW.drive++; try { bossDie(b); } finally { TW.drive--; } }
+      return true;
+    }
+    return true;
+  }
+  function twPump() {
+    let n = 0;
+    while (n++ < 60 && !TW.pendEnter) {
+      const seq = TW.hin + 1;
+      if (!TW.inQ.has(seq)) break;
+      let ok = true;
+      try { ok = twGuestEv(TW.inQ.get(seq)); } catch (err) { TW.drive = 0; TW.applying = 0; TW.pendEnter = false; TW.stats.err = (TW.stats.err || 0) + 1; console.error('co-op event failed: ' + (err && err.stack || err)); }
+      if (!ok) break;
+      TW.inQ.delete(seq); TW.hin = seq;
+    }
+  }
+  function twJoin(j) {
+    if (!j || typeof j !== 'object') return;
+    const me = int(j.me, 2, 4);
+    if (TW.g) twClear();
+    TW.g = true; TW.me = me; TW.slot = me - 2; TW.ep = int(j.ep, 0, 1e9); TW.pendEnter = false;
+    const ab = $('againBtn'); if (ab) ab.style.display = 'none';
+    showScreen(null); HTML.classList.add('ingame'); $('hud').classList.remove('hidden'); releaseInputs();
+    Object.keys(hudCache).forEach(x => { delete hudCache[x]; });
+    const pr = j.pr && typeof j.pr === 'object' && hasOwn(AREAS, j.pr.area) ? { area: j.pr.area, room: int(j.pr.room, 0, 3) } : null;
+    TW.noPick = true;
+    try { newRun(int(j.lv, 1, 9), pr); } finally { TW.noPick = false; }
+    g.me.nid = me;
+    twShell(1); twRecolorOwn(true);
+    if (Array.isArray(j.nids)) for (const n of j.nids.slice(0, 4)) { const nn = int(n, 1, 4); if (nn !== me) twPup(nn); }
+    twPup(1);
+    TW.wantInsp = !pr;
+    TW.catchUp = int(j.rw, 0, 8);
+    const en = j.en ? twValidEn(j.en) : null;
+    if (en) twEnterNow(en);
+    TW.msgAt = performance.now();
+  }
+  function twClear() {
+    twRecolorOwn(false);
+    for (const n in TW.shells) { const V2 = TW.shells[n]; if (V2) { scene.remove(V2.G); scene.remove(V2.shadow); scene.remove(V2.arc); } }
+    TW.shells = {};
+    if (g.ps) g.ps = g.ps.filter(q => !q.pup);
+    TW.ft.clear(); TW.fprev.clear(); TW.miss.clear(); TW.gone.clear(); TW.killed.clear(); TW.hits.clear(); TW.buf = {};
+    TW.pendEnter = false; TW.wantInsp = false; TW.catchUp = 0; TW.enAt = 0; g.rsOn = false;
+  }
+  function twExit(to) {
+    if (!TW.g) return;
+    TW.g = false;
+    twClear();
+    TW.js = -1; TW.hin = 0; TW.inQ.clear(); TW.gout = []; TW.gseq = 0;
+    const ab = $('againBtn'); if (ab) ab.style.display = '';
+    _toMenu();
+    if (to === 'lobby' && S.role === 'guest') { renderLobby(); showScreen('lobby'); }
+    updateCoopBtn();
+  }
+  function twOnHost(m) {
+    const d = m.data;
+    if (!d || typeof d !== 'object' || d.v !== V || d.k !== S.code || d.tw !== 1 || S.role !== 'guest') return;
+    if (S.hostPeer && m.peer !== S.hostPeer) return;
+    const now = performance.now();
+    TW.msgAt = now; TW.hostTw = true;
+    const k = G.slot; if (k < 0 || k >= MAXG) return;
+    const js = Array.isArray(d.J) ? int(d.J[k], 0, 2e9) : 0;
+    if (js !== TW.js) { TW.js = js; TW.hin = 0; TW.inQ.clear(); TW.gout = []; TW.gseq = 0; TW.hits.clear(); TW.pendEnter = false; }
+    if (!js) return;
+    const ak = Array.isArray(d.A) ? int(d.A[k], 0, 1e9) : 0;
+    if (ak) TW.gout = TW.gout.filter(e => e.seq > ak);
+    const pe = Array.isArray(d.pe) ? int(d.pe[k], 0, 1e13) : 0;
+    if (pe && pe !== TW.lastPe) { TW.lastPe = pe; const r = now - pe; if (r > 0 && r < 5000) TW.rtt += (r - TW.rtt) * 0.2; }
+    if (Array.isArray(d.E)) for (const it of d.E.slice(0, 80)) {
+      if (!Array.isArray(it) || it.length !== 3 || it[0] !== k) continue;
+      const seq = int(it[1], 0, 1e9);
+      if (seq > TW.hin && TW.inQ.size < 600) TW.inQ.set(seq, it[2]);
+    }
+    twPump();
+    if (!TW.g) return;
+    if (Array.isArray(d.P)) for (const a0 of d.P.slice(0, 5)) { const a = twValidState(a0); if (a && a[0] !== TW.me) twFeed(a, now); }
+    if (Array.isArray(d.F) && d.F.length >= 2) twFoeIn(d.F, num(d.t, 0, 1e13), now);
+  }
+  function twFoeIn(F, ht, now) {
+    if (int(F[0], 0, 1e9) !== TW.ep || TW.pendEnter) return;
+    const full = F[1] === 1, ids = new Set();
+    for (let i = 2; i < F.length && i < 400; i++) {
+      const it = F[i]; if (!Array.isArray(it) || it.length !== 6) continue;
+      const id = int(it[0], 0, 2e9);
+      const f = { id, ti: int(it[1], -1, 9999), x: num(it[2], -1e7, 1e7) / 100, y: num(it[3], -1e7, 1e7) / 100, hp: num(it[4], 0, 1e9) / 10, fl: int(it[5], 0, 15), vx: 0, vy: 0, at: now };
+      const pv = TW.fprev.get(id);
+      if (pv && ht > pv.t) {
+        const dts = (ht - pv.t) / 1000;
+        if (dts < 0.6) { let vx = (f.x - pv.x) / dts, vy = (f.y - pv.y) / dts; const sp = Math.hypot(vx, vy); if (sp > 12) vx = vy = 0; else if (sp > 6) { vx *= 6 / sp; vy *= 6 / sp; } f.vx = vx; f.vy = vy; }
+      }
+      TW.fprev.set(id, { x: f.x, y: f.y, t: ht });
+      TW.ft.set(id, f); ids.add(id);
+    }
+    if (full) {
+      TW.fullAt = now;
+      for (const e of g.enemies) {
+        if (e.dead || !e.id) continue;
+        if (ids.has(e.id)) { e.twAbs = 0; e.twAbsAt = 0; }
+        else { e.twAbs = (e.twAbs || 0) + 1; if (!e.twAbsAt) e.twAbsAt = now; }
+      }
+      for (const id of TW.ft.keys()) if (!ids.has(id)) TW.ft.delete(id);
+    }
+  }
+  function twMake(ty, f, side) {
+    const k0 = g.eidK, n0 = g.enemies.length;
+    try { if (side) spawnSide(ty, f.x, f.y); else spawnEnemy(ty, f.x, f.y, 0); } catch (err) { /* this foe can't be made here */ }
+    g.eidK = k0;
+    if (g.enemies.length <= n0) return null;
+    const e = g.enemies[g.enemies.length - 1];
+    e.id = f.id; e.hp = Math.max(0.01, f.hp); e.twMade = 1; TW.stats.made++;
+    return e;
+  }
+  /* an area foe that rolled a different kind here: turn it into the host's kind in place */
+  function twRetype(e, ty) {
+    const d = FOE[ty] || EN[ty];
+    if (!d || !BUILD[ty] || !e.area) return false;
+    try {
+      const v = BUILD[ty]();
+      if (e.mesh) scene.remove(e.mesh);
+      e.type = ty; e.r = d.r; e.mesh = v.g; e.vis = v; scene.add(e.mesh);
+      e.mesh.position.set(e.x, e.side ? e.y : 0, e.side ? 0 : e.z);
+      if (e.hb) e.hb.scale.set(e.r, 1, e.r);
+      if (e.shadow) e.shadow.scale.set(e.r * 1.15, 1, e.r * 1.15);
+      e.st = 'idle'; e.t = 0; e.cd = 1; e.stag = 0;
+      if (typeof e.swSwarm === 'boolean') e.swSwarm = !/^sw_(dart|bramble|hoarder|mother)$/.test(ty);
+      if (FOE[ty] && typeof FOE[ty].init === 'function') FOE[ty].init(e, {});
+      return true;
+    } catch (err) { return false; }
+  }
+  function twFoeFix(dt, now) {
+    if (g.mode !== 'play' || g.trans > 0 || TW.pendEnter || !g.p) return;
+    const side = g.view === 'side', T = twTypes();
+    const loc = new Map(); for (const e of g.enemies) if (!e.dead && e.id) loc.set(e.id, e);
+    const kk = 1 - Math.exp(-dt / 0.12), lead = Math.min(0.25, TW.rtt / 2000), snapD = side ? 1.5 : 3;
+    for (const [id, f] of TW.ft) {
+      if (now - f.at > 1500) { TW.ft.delete(id); continue; }
+      let e = loc.get(id);
+      const ty = f.ti >= 0 ? T.list[f.ti] : null;
+      if (e && ty && e.type !== ty && !(f.fl & 4) && !e.boss && EN[ty] && EN[e.type]) {
+        if (f.fl & 2) { if (twRetype(e, ty)) TW.stats.retyped++; }
+        else { kill(e, 'silent'); TW.stats.retyped++; e = null; }
+      }
+      if (!e) {
+        if ((f.fl & 6) || !ty || !EN[ty]) continue;
+        const g0 = TW.gone.get(id); if (g0 && now - g0 < 1500) continue;
+        if (TW.killed.has(id)) continue;
+        const m = TW.miss.get(id); if (!m) { TW.miss.set(id, now); continue; }
+        if (now - m < 500) continue;
+        TW.miss.delete(id);
+        e = twMake(ty, f, side); if (!e) continue;
+      } else TW.miss.delete(id);
+      const age = Math.min(0.3, (now - f.at) / 1000 + lead);
+      const tx = f.x + f.vx * age, tz = f.y + f.vy * age;
+      const cz = side ? e.y : e.z, dx = tx - e.x, dz = tz - cz;
+      if (e.type === 'murk' && typeof e.ph === 'number' && typeof e.hx === 'number') {   // its path sets where it is: line up the path instead
+        if (dx * dx + dz * dz > 0.04 && now - (e.twPhAt || 0) > 200) {
+          e.twPhAt = now;
+          let best = e.ph, bd = 1e9;
+          for (let i = -40; i <= 40; i++) {
+            const ph = e.ph + i * 0.04;
+            const x = e.mode === 'line' ? e.hx + Math.sin(ph * 0.5) * 0.3 : Math.max(-SW + e.r, Math.min(SW - e.r, e.hx + Math.cos(ph) * 1.1));
+            const y = e.mode === 'line' ? e.hy + Math.sin(ph) * 2.2 : e.hy + Math.sin(ph) * 1.1;
+            const d = (x - tx) * (x - tx) + (y - tz) * (y - tz);
+            if (d < bd) { bd = d; best = ph; }
+          }
+          e.ph = best;
+        }
+      } else if (dx * dx + dz * dz > snapD * snapD) {
+        e.x = tx; if (side) { e.y = tz; e.vy = 0; if (e.ledge) { e.ledge = null; if (e.st === 'walk') e.st = 'air'; } } else e.z = tz;
+        TW.stats.snaps = (TW.stats.snaps || 0) + 1;
+        const sb = TW.stats.snapBy || (TW.stats.snapBy = {}), sk = (g.area || g.kind || '') + ':' + e.type; sb[sk] = (sb[sk] || 0) + 1;
+      }
+      else { e.x += dx * kk; if (side) e.y += dz * kk; else e.z += dz * kk; }
+      const own = e.twHitAt && now - e.twHitAt < TW.rtt + 350;
+      e.hp = own ? Math.min(e.hp, f.hp) : Math.max(0.01, f.hp);
+    }
+    let hy = null;
+    for (const q of g.ps) if (q.pup && q.nid === 1 && !q.dead) hy = q.y;
+    for (const e of g.enemies) {
+      if (e.dead || !e.id || e.type === 'keeper') continue;
+      if (TW.killed.has(e.id)) { kill(e, 'silent'); continue; }
+      if (TW.fullAt && e.twAbs >= 3 && now - e.twAbsAt > 1200 && (!side || hy === null || Math.abs(e.y - hy) < 12)) { kill(e, 'silent'); TW.stats.culled++; }
+    }
+  }
+
+  function twDown(p) {
+    if (!p) return false;
+    if (p.pup) return true;
+    const now = performance.now();
+    let up = false;
+    for (const q of g.ps) if (q.pup && !q.dead && !q.down && now - (q.stAt || 0) < 3000) up = true;
+    if (!up && !TW.g) return false;
+    p.down = true; p.hp = 0; p.vx = p.vz = p.kvx = p.kvz = 0; p.dashT = 0; p.swingT = 0; p.iframe = 0;
+    burst(p.x, g.view === 'side' ? p.y + 0.5 : 0.6, g.view === 'side' ? 0.3 : p.z, 18, 0xeef2ff, 5, 0.14);
+    pop('DOWN! Back up when the room ends', p.x, (g.view === 'side' ? p.y : 0) + 1.8, g.view === 'side' ? 0.5 : p.z, 'word');
+    sfx('lose');
+    return true;
+  }
+
+  /* =====================================================================================
+     wrappers (both sides)
+     ===================================================================================== */
+  const _twUpd = update;
+  update = function (dt) {
+    const now = performance.now();
+    if (TW.g) {
+      twPump();
+      const p = g.p; if (p && p.dead && !TW.ending) { p.dead = false; p.down = true; p.hp = 0; }
+    }
+    if (TW.g || twH()) twApplyPups(now, dt);
+    _twUpd(dt);
+    if (TW.g) twFoeFix(dt, now);
+    if (twH()) twHostFrame(now);
+  };
+  function twWrapEnter(name, orig) {
+    return function () {
+      const args = Array.prototype.slice.call(arguments);
+      if (TW.g && !TW.drive) return;
+      if (!twH() || TW.edepth > 0) { TW.edepth++; try { return orig.apply(this, args); } finally { TW.edepth--; } }
+      const seed = (Math.random() * 4294967296) >>> 0;
+      const pre = flowSnap();
+      seedEnter(name, args, seed);
+      TW.ep++;
+      TW.edepth++;
+      try { return orig.apply(this, args); } finally {
+        TW.edepth--;
+        const en = { f: name, a: twArgs(args), s: seed, pre, post: twDiff(pre, flowSnap()), ep: TW.ep };
+        TW.lastEn = en;
+        twQAll(['en', en]);
+      }
+    };
+  }
+  enterHub = twWrapEnter('enterHub', enterHub);
+  enterArea = twWrapEnter('enterArea', enterArea);
+  enterRoom = twWrapEnter('enterRoom', enterRoom);
+  enterBoss = twWrapEnter('enterBoss', enterBoss);
+  function twWrapRE(name, orig) {
+    return function (won, why) {
+      if (TW.g && !TW.drive) return;
+      const was = g.roomDone;
+      TW.redepth++;
+      let r;
+      try { r = orig(won, why); } finally { TW.redepth--; }
+      if (twH() && TW.redepth === 0 && !was && g.roomDone) twQAll(['re', name, won ? 1 : 0, typeof why === 'string' ? why.slice(0, 40) : '', TW.ep]);
+      return r;
+    };
+  }
+  roomEnd = twWrapRE('roomEnd', roomEnd);
+  areaRoomEnd = twWrapRE('areaRoomEnd', areaRoomEnd);
+  const _twKill = kill;
+  kill = function (e, quiet) {
+    const was = !!(e && !e.dead);
+    const r = _twKill(e, quiet);
+    if (was && e.dead) {
+      if (TW.g) {
+        if (e.id) TW.gone.set(e.id, performance.now());
+        if (quiet !== 'silent' && !envN && !TW.applying && e.id && e.type !== 'keeper') { twGQ(['k', e.id, TW.ep]); TW.stats.kOut++; }
+      } else if (twH() && quiet !== 'silent' && e.id && e.type !== 'keeper') twQAll(['k', e.id, TW.ep]);
+    }
+    return r;
+  };
+  const _twDE = damageEnemy;
+  damageEnemy = function (e, dmg, kx, kz, st, x) {
+    if (!TW.g || envN > 0 || TW.applying || !e || e.dead || !e.id) return _twDE(e, dmg, kx, kz, st, x);
+    const h0 = e.hp, r = _twDE(e, dmg, kx, kz, st, x), loss = h0 - e.hp;
+    if (r && loss > 0) {
+      let h = TW.hits.get(e.id); if (!h) TW.hits.set(e.id, (h = [0, 0, 0, 0]));
+      h[0] += loss; h[1] += kx || 0; h[2] += kz || 0; h[3] = Math.max(h[3], st || 0);
+      e.twHitAt = performance.now();
+    }
+    return r;
+  };
+  const _twBD = bossDie;
+  bossDie = function (e) {
+    if (TW.g && !TW.drive) { if (e) e.hp = Math.max(e.hp, 0.01); return; }
+    const r = _twBD(e);
+    if (twH()) twQAll(['bd', TW.ep]);
+    return r;
+  };
+  const _twER = endRun;
+  endRun = function (win) {
+    if (TW.g && !TW.drive) { const p = g.p; if (p && p.dead) { p.dead = false; p.down = true; p.hp = 0; } return; }
+    const r = _twER(win);
+    if (twH() && twGuests()) { twQAll(['end', win ? 1 : 0]); twHostTick(performance.now()); }
+    return r;
+  };
+  const _twST = startTrans;
+  startTrans = function (fn) {
+    if (TW.g && !TW.drive) {
+      if (g.scene === 'hub' && g.mode === 'play' && !g.ui) {
+        const now = performance.now();
+        if (now - TW.doorAt > 1500) { TW.doorAt = now; if (!TW.doorHint) { TW.doorHint = true; hint('The host picks the door'); setTimeout(() => { if (TW.doorHint) { TW.doorHint = false; hint(''); } }, 1600); } }
+      }
+      return;
+    }
+    if (twH() && g.mode === 'play' && g.trans <= 0 && twGuestBusy(performance.now())) { twWaitHint(); return; }
+    return _twST(fn);
+  };
+  const _twONP = openNextPick;
+  openNextPick = function () {
+    const r = _twONP();
+    if (r || !twH() || S.cap) return r;
+    const now = performance.now();
+    for (let k = 0; k < MAXG; k++) {
+      if (!TW.sess[k] || now - TW.gAt[k] > 5000) continue;
+      if (TW.gack[k] < TW.reSeq[k] || TW.gb[k] === 1) { twWaitHint(); return true; }
+    }
+    return false;
+  };
+  const _twMD = makeDoors;
+  makeDoors = function () { const r = _twMD(); return TW.forceDoors ? JSON.parse(JSON.stringify(TW.forceDoors)) : r; };
+  const _twCD = crossDoors;
+  crossDoors = function () { const r = _twCD(); return TW.forceDoors ? JSON.parse(JSON.stringify(TW.forceDoors)) : r; };
+  const _twSP = showPick;
+  showPick = function (kind, list) { if (TW.noPick) return; return _twSP(kind, list); };
+  const _twCh = choose;
+  choose = function (i) {
+    const k = g.pickKind;
+    const r = _twCh(i);
+    if (TW.g && k === 'insp' && TW.catchUp > 0 && g.ui !== 'pick') { for (let n = 0; n < TW.catchUp; n++) g.queue.push('bless'); TW.catchUp = 0; openNextPick(); }
+    return r;
+  };
+  const _twHP = hurtPlayer;
+  hurtPlayer = function (n, sx, sz, shot, pl) {
+    if (!pl && g.ps.length > 1) pl = g.p !== g.me ? g.p : nearestP(sx, sz);
+    if (pl && pl.pup) return false;
+    return _twHP(n, sx, sz, shot, pl);
+  };
+  const _twLH = loseHeart;
+  loseHeart = function () { if (g.p && g.p.pup) return; return _twLH(); };
+  const _twRA = reviveAll;
+  reviveAll = function () {
+    if (!g.ps.some(q => q.pup)) return _twRA();
+    const sv = g.ps; g.ps = sv.filter(q => !q.pup);
+    try { _twRA(); } finally { g.ps = sv; }
+  };
+  const _twAG = addGuest;
+  addGuest = function (sl) { if (twH()) return twAddGuest(sl); return _twAG(sl); };
+  const _twDG = dropGuest;
+  dropGuest = function (sl) {
+    if (sl && twH()) {
+      const k = sl.k;
+      TW.sess[k] = 0; TW.speer[k] = null; TW.out[k] = []; TW.gst[k] = null; delete TW.buf[k + 2];
+      const i = g.ps ? g.ps.findIndex(q => q.pup && q.nid === k + 2) : -1; if (i >= 0) g.ps.splice(i, 1);
+      hideHk(k);
+    }
+    return _twDG(sl);
+  };
+  const _twLR = leaveRoom;
+  leaveRoom = function () { if (TW.g) twExit('title'); TW.hostTw = false; TW.js = -1; return _twLR(); };
+  const _twTag = netTag;
+  netTag = function () {
+    if (!((twH() && g.mode !== 'menu') || TW.g)) return _twTag();
+    let el = $('netTag');
+    if (!el) { el = document.createElement('div'); el.id = 'netTag'; $('hud').appendChild(el); }
+    const now = performance.now(), dl = relayOn() ? ' · relay' : ' · direct';
+    let t;
+    if (twH()) {
+      const fr = [];
+      S.gs.forEach((sl, k) => {
+        if (!sl) return;
+        let q = null; for (const x of g.ps) if (x.pup && x.nid === k + 2) q = x;
+        const ok = q && !q.dead && now - (q.stAt || 0) < 3000;
+        fr.push(GCOL[k].n + ' ' + (ok ? Math.max(0, Math.round(q.hp)) + '/' + q.maxHp + ' HP' + (q.down ? ' (down)' : '') : 'joining…'));
+      });
+      t = 'Co-op ' + S.code + ' · ' + (fr.length ? fr.join(' · ') : 'waiting for friends') + dl;
+    } else {
+      let h = null; for (const x of g.ps) if (x.pup && x.nid === 1) h = x;
+      t = 'Co-op · you are ' + (GCOL[TW.slot] || GCOL[0]).n + (h && !h.dead ? ' · host ' + Math.max(0, Math.round(h.hp)) + '/' + h.maxHp + ' HP' + (h.down ? ' (down)' : '') : '') + ' · ping ' + Math.round(TW.rtt) + ' ms' + dl;
+      if (g.p && g.p.down) t += ' · you are down until the room ends';
+      if (now - TW.msgAt > 3000) t = 'Co-op · waiting for your host…';
+    }
+    if (el.textContent !== t) el.textContent = t;
+  };
+  window.__TW = TW;
+  return { startRun() { if (S.role !== 'host') { if (!TW.g) g.rsOn = false; return; } g.curB = null; S.hostOnly = 0; hideH2(); if (twH()) { twStartRun(); return; } g.rsOn = false; for (const sl of S.gs) if (sl) { sl.pl = null; sl.want = false; addGuest(sl); } }, down(p) { if (TW.g || twH()) return twDown(p); return down(p); }, renderOthers(now) { if (TW.g || twH()) return twRenderOthers(now); return renderOthersImpl(now); },
     guestPlat() { return S.role === 'guest' && S.mirror ? !!(G.h && G.h.jp && !G.h.pz) : undefined; },
     localPos() { return S.mirror ? (G.c ? { x: G.c.x, z: G.c.y } : null) : (g.me || g.p); } };
 })();
@@ -16285,14 +17163,14 @@ function powerChoices(onlyLevel) {
   pool = shuffle(pool);
   const out = [], duo = pool.find(P => P.duo), n = {};
   const take = P => { out.push(P); if (P.fam) n[P.fam] = (n[P.fam] || 0) + 1; };
-  if (duo && Math.random() < 0.5) take(duo);
+  if (duo && PR() < 0.5) take(duo);
   const f0 = !g.fams.length ? inspFam() : null;
   if (f0) { const P = pool.find(Q => Q.fam === f0); if (P) take(P); }
   while (out.length < 3) {
     const left = Object.keys(FAM).filter(f => (n[f] || 0) < 2 && pool.some(Q => Q.fam === f && out.indexOf(Q) < 0));
     if (!left.length) break;
     const w = f => 1 + famCount(f);
-    let r = Math.random() * left.reduce((s, f) => s + w(f), 0), pick = left[left.length - 1];
+    let r = PR() * left.reduce((s, f) => s + w(f), 0), pick = left[left.length - 1];
     for (const f of left) { r -= w(f); if (r < 0) { pick = f; break; } }
     take(pool.find(Q => Q.fam === pick && out.indexOf(Q) < 0));
   }
@@ -16305,12 +17183,12 @@ function famBanner(f) {
   banner('New family: ' + FAM[f].name, o.length ? 'Duo powers with ' + (o.length > 1 ? o.slice(0, -1).join(', ') + ' or ' + o[o.length - 1] : o[0]) + ' can show up now'
     : 'Take a power from another family and duo powers can show up', 0, 2.6);
 }
-function rollRar() { let r = Math.random() * 100; for (const k of ['c', 'u', 'r']) { r -= RAR[k].w; if (r < 0) return k; } return 'c'; }
+function rollRar() { let r = PR() * 100; for (const k of ['c', 'u', 'r']) { r -= RAR[k].w; if (r < 0) return k; } return 'c'; }
 function charmChoices(n, avoid) {
   const out = [];
   for (let tries = 0; out.length < n && tries < 80; tries++) {
     const k = rollRar(), pool = CHARMS.filter(c => c.r === k && out.indexOf(c) < 0 && !(avoid && avoid.indexOf(c.id) >= 0));
-    if (pool.length) out.push(pool[Math.floor(Math.random() * pool.length)]);
+    if (pool.length) out.push(pool[Math.floor(PR() * pool.length)]);
   }
   return out;
 }
@@ -16616,6 +17494,7 @@ function update(dt) {
   g.time += dt;
   if (g.readT > 0) g.readT -= dt;
   const c = readControls(dt);
+  if (g.rsOn) reseed(hash2(g.rs, ++g.rf));   // co-op: each frame's world numbers come from the room seed and the frame count
   if (g.scene !== 'hub') tickBuffs(dt);
   updateEchoes(dt);
   if (g.scene === 'area') { updateAreaScene(dt, c); return; }
@@ -17159,7 +18038,7 @@ function renderEnemyBase(e, now) {
     }
   }
   if (e.type === 'spitter') e.vis.top.position.y = 0.15 + Math.sin(now * 3 + e.bob) * 0.08;
-  if (e.type === 'bomber' && e.vis.spark) { const s = 0.07 + Math.random() * 0.06; e.vis.spark.scale.set(s, s, s); }
+  if (e.type === 'bomber' && e.vis.spark) { const s = 0.07 + VR() * 0.06; e.vis.spark.scale.set(s, s, s); }
   if (e.type === 'bulwark') e.vis.shield.visible = e.guard > 0;
   if (e.type === 'keeper') {
     const v = e.vis;
@@ -17239,7 +18118,7 @@ function render() {
     const A = g.scene === 'area' ? curArea() : null;
     crusher.position.y = g.crushY; crusher.visible = !A || !!g.shaftBoss;
     shaftScroll.position.y = Math.round(g.camY / 8) * 8;
-    tgt.set((Math.random() - 0.5) * sh, g.camY + (Math.random() - 0.5) * sh, 0);
+    tgt.set((VR() - 0.5) * sh, g.camY + (VR() - 0.5) * sh, 0);
     if (A && A.cam) A.cam(tgt, sh);
     camera.position.set(tgt.x, tgt.y, CAM.sd);
     camera.lookAt(tgt);
@@ -17248,7 +18127,7 @@ function render() {
     const wx = playing && me ? clamp(me.x, -ex, ex) + me.x * 0.05 : 0, wz = (playing && me ? clamp(me.z, -ez, ez) + me.z * 0.1 : 0.4) + CAM.shift;
     if (!g.camInit || !playing) { g.camX = wx; g.camZ = wz; g.camInit = playing; }
     g.camX += (wx - g.camX) * 0.12; g.camZ += (wz - g.camZ) * 0.12;
-    tgt.set(g.camX + (Math.random() - 0.5) * sh, 0, g.camZ + (Math.random() - 0.5) * sh);
+    tgt.set(g.camX + (VR() - 0.5) * sh, 0, g.camZ + (VR() - 0.5) * sh);
     camera.position.set(tgt.x, Math.sin(CAM.pitch) * CAM.d, tgt.z + Math.cos(CAM.pitch) * CAM.d);
     camera.lookAt(tgt);
   }
@@ -17322,6 +18201,7 @@ window.__T = {
   practice(area, room) { startPractice(area, room || 0); },
   AREAS, AREA_LIST, META, enterArea, areaRoomEnd, tele, addProp, nearestP, eachP, openShop, shopTab, buyHeal, buy, placeCharm, gainPower, hasMast, enterCrossroads, renderEnemyBase,
   step(dt) { if (g.mode === 'play') update(dt || STEP); },
+  ev(code) { return eval(code); },   // tests only: run code inside the game
   pick(i) { choose(i); },
   buy(i) { return buy(i); }, leave() { leaveShop(); }, tapSlot(i) { tapSlot(i); }, sell() { sellSel(); }, reroll() { reroll(); },
   render() { render(); },
