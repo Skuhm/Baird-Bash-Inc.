@@ -309,6 +309,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
   <div class="panel">
     <h2 id="pickTitle">Pick a power</h2>
     <div id="cards"></div>
+    <button id="diceBtn" class="btn ghost" style="display:none;margin:10px auto 0">Reroll</button>
     <p class="small" id="pickHint">Tap a card, or press 1, 2 or 3.</p>
   </div>
 </div>
@@ -317,7 +318,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
   <div class="panel">
     <h2>Shop</h2>
     <div id="shopGold"></div>
-    <div id="shopTabs"><button class="btn ghost" data-t="hp">HP</button><button class="btn ghost" data-t="up">Upgrades</button><button class="btn ghost" data-t="ch">Charms</button></div>
+    <div id="shopTabs"><button class="btn ghost" data-t="hp">Support</button><button class="btn ghost" data-t="up">Upgrades</button><button class="btn ghost" data-t="ch">Charms</button></div>
     <div id="shopCharmBox">
     <div class="sh">YOUR CHARMS &middot; THEY FIRE LEFT TO RIGHT</div>
     <div id="shopSlots"></div>
@@ -556,6 +557,7 @@ const MASTERIES = [
   { id: 'angel', name: 'Guardian Angel', desc: 'Once per room, a hit that would knock you out leaves you at 1 HP.' },
   { id: 'quickdraw', name: 'Quick Draw', desc: 'Your dash comes back 30% faster.' },
   { id: 'arc', name: 'Wide Arc', desc: 'Your sword swings 25% wider and reaches 10% farther.' },
+  { id: 'scholar', name: 'Scholar', desc: 'Get 2 lucky dice now and 1 more after every boss. A die rerolls the cards of a pick.' },
   { id: 'stout', name: 'Stout', desc: '+40 max HP, and heal 40 HP now.' },
   { id: 'opener', name: 'Opener', desc: '+50% damage to foes at full HP.' },
   { id: 'reaper', name: 'Reaper', desc: '+40% damage to foes under 30% HP.' },
@@ -1924,7 +1926,7 @@ function newPlayer() {
   return { x: 0, z: D - 1.3, y: 0, vx: 0, vz: 0, vy: 0, kvx: 0, kvz: 0, face: Math.PI, dir: 1, hp: TUNE.maxHp[L], maxHp: TUNE.maxHp[L],
     iframe: 0, dashT: 0, dashI: 0, dashCd: 0, dashCharges: 1, dashMax: 1, dashDx: 0, dashDz: 1, flameT: 0, lastDash: -9,
     swingT: 0, swingDur: 0.2, hitDone: true, combo: 2, comboT: 0, buffer: false, swingDir: 1, dead: false, capF: 0, cleanReady: false, lastAtk: -9, dashId: 0,
-    grounded: false, ledge: null, dropT: 0, ammo: TUNE.ammo, ammoMax: TUNE.ammo, shotCd: 0 };
+    grounded: false, ledge: null, dropT: 0, ammo: TUNE.ammo, ammoMax: TUNE.ammo, shotCd: 0, dice: TUNE.startDice | 0 };
 }
 function newRun(level, practice) {
   if (g.area && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
@@ -3888,7 +3890,7 @@ function bh_ray(x, z, a, max, side) {
 }
 /* can this foe be seen by any player? (no shots from off screen) */
 function bh_seen(e) {
-  const ex = Math.max(0, W - HUB_W), ez = Math.max(0, D - HUB_D), sh = (typeof CAM !== 'undefined' && CAM.shift) || 0;
+  const ex = Math.max(0, W - HUB_W), ez = Math.max(0, D - HUB_D), sh = 1.67;   // fixed (a portrait phone's camera shift): screen size must not change the game, or co-op phones drift apart
   for (const p of g.ps) {
     if (p.dead || p.down) continue;
     const cx = clamp(p.x, -ex, ex) + p.x * 0.05, cz = clamp(p.z, -ez, ez) + p.z * 0.1 + sh;
@@ -14693,6 +14695,12 @@ const NET = (function () {
       } else { gainPower(b.id); if (b.id === 'pockets') syncMag(false); }
     });
   }
+  /* a friend's lucky die: their same pick again with new cards */
+  function guestDice(p2, n) {
+    const nx = nxOf(p2), P = nx && nx.gpick;
+    if (!P || P.n !== n) return;
+    capture(p2, () => { g.ui = 'pick'; g.pickKind = P.k; g.choices = P.l; rerollPick(); });
+  }
   function waitHint() { if (!S.gWait) { S.gWait = true; _hint(guestPls().length > 1 ? 'Waiting for your friends to pick their own powers' : 'Your friend is picking their own power'); } }
   const pickPending = () => guestNxs().some(q => q.nx.gpick);
   /* the friend's shop opens when they stand on the shop mat in the hub */
@@ -17495,7 +17503,7 @@ const NET = (function () {
   const rbV0 = r => (typeof r === 'number' ? r : r.v) >>> 0;
   function rbSanC(c) {
     if (!Array.isArray(c) || c.length < 3) return null;
-    const t = str(c[0], 1); if (!t || 'qkbswrhx'.indexOf(t) < 0) return null;
+    const t = str(c[0], 1); if (!t || 'qkbswrhxd'.indexOf(t) < 0) return null;
     return [t, int(c[1], -1, 999), typeof c[2] === 'string' ? str(c[2], 40) : int(c[2], -1, 1e6)];
   }
   function rbSanR(r) {
@@ -17600,6 +17608,8 @@ const NET = (function () {
         return;
       }
       if (t === 'k') { if (g.ui === 'pick' && (g.pickSer | 0) === b && g.choices && g.choices[a]) choose(a); return; }
+      /* a lucky die: the same pick again with new cards. Friends already have their own copy of this pick, so none is added for them */
+      if (t === 'd') { if (g.ui === 'pick' && (g.pickSer | 0) === b) { const h0 = S.hostOnly | 0; S.hostOnly = h0 + 1; try { rerollPick(); } finally { S.hostOnly = h0; } } return; }
       if (g.ui !== 'shop') return;
       if (t === 'b') { const it = g.stock && g.stock[a]; if (it && it.id === b) buy(a); }
       else if (t === 's') { if (a >= 0 && a < SLOTS && g.charms[a] && g.charms[a] === b) { const s0 = g.sel; g.sel = a; sellSel(); g.sel = s0; } }
@@ -17612,11 +17622,13 @@ const NET = (function () {
     const pl = RS.pls[p];
     if (!pl || pl.dead || g.ps.indexOf(pl) < 0) return;
     if (t === 'k') guestChoose(pl, a, b);
+    else if (t === 'd') guestDice(pl, b);
     else if ('bswrhx'.indexOf(t) >= 0) guestShopCmd(pl, t, a, b);
   }
   function rbSim(fr) {
     if (fr % RB_K === 0 && fr !== RS.loadF && fr >= Math.floor(RS.c0 / RB_K) * RB_K) RS.snaps.set(fr, rbSave());
     if (fr % RS.hashEvery === 0) { RS.myH.set(fr, rbHash(false)); if (RS.dbg && fr <= RS.dbg) RS.dumps.set(fr, rbDumpAll()); }
+    if (RB.atF && RB.atF[fr]) RB.atF[fr]();   // tests only: run the same game event on every phone at the same step
     const recs = [];
     for (let p = 0; p < RS.n; p++) { const r = rbRec(p, fr); RS.used[p].set(fr, r); recs.push(r); }
     for (let p = 0; p < RS.n; p++) { const r = recs[p]; if (typeof r === 'object') for (const c of r.c) rbCmd(p, c); }
@@ -17974,9 +17986,9 @@ const NET = (function () {
   /* ---------- this phone's screens: picks and the shop come from the shared game, for your own hero ---------- */
   function rbShopKey() {
     const lp = RS.lp; if (!lp) return '';
-    if (RS.me === 0) return JSON.stringify([g.gold, (g.stock || []).map(it => it && it.id), g.charms, lp.hp | 0, lp.maxHp, g.shopMsg, g.rerolls, g.healBuys, g.sel, g.shopTab, SLOTS]);
+    if (RS.me === 0) return JSON.stringify([g.gold, (g.stock || []).map(it => it && it.id), g.charms, lp.hp | 0, lp.maxHp, g.shopMsg, g.rerolls, g.healBuys, g.sel, g.shopTab, SLOTS, lp.dice | 0]);
     const nx = lp.nx || {}, B = lp.B || {};
-    return JSON.stringify([g.gold, (nx.stock || []).map(it => it && it.id), B.charms, lp.hp | 0, lp.maxHp, nx.msg, nx.rr, g.healBuys, g.sel, g.shopTab, B.slots]);
+    return JSON.stringify([g.gold, (nx.stock || []).map(it => it && it.id), B.charms, lp.hp | 0, lp.maxHp, nx.msg, nx.rr, g.healBuys, g.sel, g.shopTab, B.slots, lp.dice | 0]);
   }
   function rbPickExtra() {
     const fr = guestNxs();
@@ -18004,7 +18016,7 @@ const NET = (function () {
     const was = RS.uiKey; RS.uiKey = key;
     if (!key) { _rbSS(null); return; }
     if (ui === 'pick') {
-      if (leader) { _showPick(g.pickKind, g.choices); rbPickExtra(); }
+      if (leader) { withP(lp || g.p, () => _showPick(g.pickKind, g.choices)); rbPickExtra(); }
       else {
         const P = lp.nx.gpick;
         withP(lp, () => {
@@ -18048,7 +18060,7 @@ const NET = (function () {
 
   /* ---------- hooks: while the shared game steps, it reads the step's presses instead of this phone's buttons ---------- */
   const _rbRC = readControls, _rbPJ = platJumpCtl, _rbDRD = dr_readDir, _rbUpd = update, _rbRender = render, _rbSP = showPick, _rbER = endRun,
-    _rbGS = gainShards, _rbPG = pauseGame, _rbRG = resumeGame, _rbCh = choose, _rbBuy = buy, _rbSell = sellSel, _rbTap = tapSlot, _rbRer = reroll,
+    _rbGS = gainShards, _rbPG = pauseGame, _rbRG = resumeGame, _rbCh = choose, _rbDT = diceTap, _rbBuy = buy, _rbSell = sellSel, _rbTap = tapSlot, _rbRer = reroll,
     _rbHeal = buyHeal, _rbLeave = leaveShop, _rbTab = shopTab, _rbSG = startGame, _rbSPr = startPractice, _rbTM2 = toMenu, _rbSS = showScreen,
     _rbRS = renderShop, _rbRI = releaseInputs, _rbSfx = sfx, _rbPop = pop, _rbBurst = burst, _rbZap = zapLine, _rbUP = updateParts, _rbUL = updateLines;
   RS.menuTxt = ($('menuBtn') || {}).textContent || 'Menu';
@@ -18104,6 +18116,16 @@ const NET = (function () {
 
   /* ---------- this phone's buttons: picks and the shop become commands that ride along with the presses ---------- */
   function rbCmdQ(c) { RS.cq.push(c); RS.urgent = true; }
+  diceTap = function () {
+    if (!rbV()) return _rbDT.apply(this, arguments);
+    if (RS.fin || RS.paused) return;
+    const lp = RS.lp;
+    if (!lp || !(lp.dice | 0)) { _rbSfx('nope'); return; }
+    if (RS.me === 0) { if (RS.simV.ui !== 'pick' || DICE_KINDS.indexOf(g.pickKind) < 0) return; rbCmdQ(['d', -1, g.pickSer | 0]); }
+    else { const P = lp.nx && lp.nx.gpick; if (!P || DICE_KINDS.indexOf(P.k) < 0) return; rbCmdQ(['d', -1, P.n]); }
+    _rbSfx('pick');
+    RS.hide = { key: RS.uiKey, at: performance.now() }; _rbSS(null);
+  };
   choose = function (i) {
     if (!rbV()) return _rbCh.apply(this, arguments);
     if (RS.fin || RS.paused) return;
@@ -18385,6 +18407,7 @@ const PRIZES = [
 const BOSS_GOLD = 20, BOSS_HEAL = 0.32;
 function bossSpoils() {
   for (const pl of g.ps) if (!pl.dead) withP(pl, () => heal(Math.ceil(pl.maxHp * BOSS_HEAL)));
+  for (const pl of g.ps) if (!pl.dead) withP(pl, () => { if (hasMast('scholar')) pl.dice = (pl.dice | 0) + 1; });
   g.queue = ['bless', 'charm', 'level', 'gift', 'prize'];
 }
 /* after every boss: pick a mastery or one more inspiration. Three cards, at least one of each while any are left */
@@ -18402,6 +18425,7 @@ function gainMast(id) {
   if (hasMast(id)) return;
   g.masts.push(id); if (!g.mast) g.mast = id;
   if (id === 'stout') { g.p.maxHp += 40; heal(40); }
+  if (id === 'scholar') g.p.dice = (g.p.dice | 0) + 2;
 }
 function gainInsp(id) {
   if (hasInsp(id)) return;
@@ -18437,6 +18461,31 @@ function cardEl(b, kind) {
   return el;
 }
 const PICK_TITLE = { prize: 'Pick a boss prize', bless: 'Pick a power', level: 'Level up a power', charm: 'Pick a free charm', insp: 'Pick your inspiration', mastery: 'Pick a mastery', gift: 'Pick a mastery or inspiration' };
+/* lucky dice: bought at the Support shop, each one rerolls the cards of one pick you get after a room or a boss */
+const DICE_KINDS = ['bless', 'level', 'charm', 'mastery', 'gift'];
+function pickList(kind) {
+  if (kind === 'bless' || kind === 'level') { let ch = powerChoices(kind === 'level'); if (!ch.length && kind === 'level') ch = powerChoices(false); return ch; }
+  if (kind === 'charm') return charmChoices(3, g.charms);
+  if (kind === 'mastery') return shuffle(MASTERIES.filter(M => !hasMast(M.id))).slice(0, 3);
+  if (kind === 'gift') return giftChoices();
+  return [];
+}
+function rerollPick() {
+  const p = g.p;
+  if (g.ui !== 'pick' || DICE_KINDS.indexOf(g.pickKind) < 0 || !p || (p.dice | 0) <= 0) return false;
+  const l = pickList(g.pickKind); if (!l.length) return false;
+  p.dice--;
+  showPick(g.pickKind, l);
+  return true;
+}
+function diceTap() { if (rerollPick()) sfx('buy'); else sfx('nope'); }
+function diceLabel(kind) {
+  const db = $('diceBtn'); if (!db) return;
+  const n = (g.p && g.p.dice) | 0;
+  db.style.display = DICE_KINDS.indexOf(kind) >= 0 ? '' : 'none';
+  db.disabled = !n; db.style.opacity = n ? '' : '0.55';
+  db.textContent = n ? 'Reroll these cards with a lucky die (' + n + ' left)' : 'No lucky dice. The Support shop sells them.';
+}
 function showPick(kind, list) {
   g.ui = 'pick'; g.pickKind = kind; g.choices = list;
   releaseInputs();
@@ -18447,6 +18496,7 @@ function showPick(kind, list) {
     box.appendChild(el);
   });
   $('pickTitle').textContent = PICK_TITLE[kind] || 'Pick one';
+  diceLabel(kind);
   const fn = g.fams.map(f => FAM[f].name), fams = fn.length > 1 ? fn.slice(0, -1).join(', ') + ' and ' + fn[fn.length - 1] : fn[0];
   const lead = kind === 'charm' ? 'Damage = base damage plus your % bonus. Charms fire left to right. It goes in your first empty slot, and you can reorder charms at the shop. '
     : kind === 'insp' ? 'It lasts the whole run, and your first power pick includes one from its family. '
@@ -18492,15 +18542,17 @@ const HEALS = [
   { id: 'snack', name: 'Trail Snack', desc: 'Heal 25% of your max HP.', cost: 6, f: 0.25 },
   { id: 'tonic', name: 'Big Tonic', desc: 'Heal 60% of your max HP.', cost: 12, f: 0.6 },
   { id: 'mend', name: 'Full Mend', desc: 'Heal to full HP.', cost: 18, f: 1 },
-  { id: 'root', name: 'Heart Root', desc: '+15 max HP for this run, and heal 15 HP.', cost: 20, up: 15 }
+  { id: 'root', name: 'Heart Root', desc: '+15 max HP for this run, and heal 15 HP.', cost: 20, up: 15 },
+  { id: 'die', name: 'Lucky Die', desc: 'Reroll the cards of one pick you get after a room or a boss. Each die costs more than the last.', cost: 7, die: true }
 ];
 function healCost(h) { return Math.max(1, Math.round(h.cost * (1 + 0.5 * ((g.healBuys && g.healBuys[h.id]) || 0)) * (g.shopMul || 1))); }
 function buyHeal(j) {
   if (g.ui !== 'shop') return false;
   const h = HEALS[j]; if (!h) return false;
   const cost = healCost(h), hurt = g.ps.some(pl => !pl.dead && pl.hp < pl.maxHp);
-  if (g.gold < cost || (!h.up && !hurt)) { sfx('nope'); return false; }
+  if (g.gold < cost || (!h.up && !h.die && !hurt)) { sfx('nope'); return false; }
   g.gold -= cost; g.healBuys = g.healBuys || {}; g.healBuys[h.id] = (g.healBuys[h.id] || 0) + 1;
+  if (h.die) { g.p.dice = (g.p.dice | 0) + 1; sfx('buy'); renderShop(); return true; }
   for (const pl of g.ps) if (!pl.dead) withP(pl, () => { if (h.up) { pl.maxHp += h.up; heal(h.up); } else heal(Math.ceil(pl.maxHp * h.f)); });
   sfx('buy'); renderShop();
   return true;
@@ -18537,7 +18589,7 @@ function renderShop() {
   $('shopCharmBox').style.display = tab === 'ch' ? '' : 'none';
   $('sellBtn').style.display = tab === 'ch' ? '' : 'none';
   $('shopRow').style.display = tab === 'hp' ? 'none' : '';
-  $('saleHead').textContent = tab === 'hp' ? 'HEALING' : tab === 'ch' ? 'CHARMS FOR SALE' : 'POWERS AND BOOSTS FOR SALE';
+  $('saleHead').textContent = tab === 'hp' ? 'SUPPORT' : tab === 'ch' ? 'CHARMS FOR SALE' : 'POWERS AND BOOSTS FOR SALE';
   const sl = $('shopSlots'); sl.innerHTML = '';
   for (let i = 0; i < SLOTS; i++) {
     const id = g.charms[i], d = document.createElement('div');
@@ -18561,8 +18613,10 @@ function renderShop() {
     HEALS.forEach((h, j) => {
       const cost = healCost(h), el = document.createElement('button');
       el.className = 'card'; el.style.borderColor = '#ff6b8a';
-      el.innerHTML = '<span class="k">HEALING</span><div class="n">' + h.name + '</div><div class="d">' + h.desc + '</div><div class="s">' + cost + ' gold' + (!h.up && !hurt ? ' · you are at full HP' : '') + '</div>';
-      el.disabled = g.gold < cost || (!h.up && !hurt);
+      if (h.die) el.style.borderColor = '#7ad7ff';
+      el.innerHTML = '<span class="k">' + (h.die ? 'LUCKY DIE' : 'HEALING') + '</span><div class="n">' + h.name + '</div><div class="d">' + h.desc + '</div><div class="s">' + cost + ' gold' +
+        (h.die ? ' · you have ' + ((g.p && g.p.dice) | 0) : !h.up && !hurt ? ' · you are at full HP' : '') + '</div>';
+      el.disabled = g.gold < cost || (!h.up && !h.die && !hurt);
       if (el.disabled) el.style.opacity = '0.5';
       el.addEventListener('click', () => buyHeal(j));
       fs.appendChild(el);
@@ -19038,6 +19092,7 @@ $('quitBtn').addEventListener('click', toMenu);
 $('againBtn').addEventListener('click', () => { ensureAudio(); startGame(g.level); });
 $('menuBtn').addEventListener('click', toMenu);
 $('leaveBtn').addEventListener('click', leaveShop);
+$('diceBtn').addEventListener('click', () => diceTap());
 function buildPractice() {
   const box = $('practiceList'); box.innerHTML = '';
   const rows = [{ id: 'crawl', name: 'The Crawl', tag: 'Brawl, Hold, Storm and the Keeper', color: 0xb06bff, labels: ['Brawl', 'Hold', 'Storm', 'Keeper'] }]
