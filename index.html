@@ -379,7 +379,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 
 /* ================= TUNING ================= */
 const TUNE = {
-  W: 4.5, D: 6.5, areasPerRun: 0, runHpEnd: 12, runDmg: 0.5, runBudget: 11,   /* 0 = a run goes through every zone */
+  W: 4.5, D: 6.5, areasPerRun: 0, runHpEnd: 22, runHpJump: 1.5, runDmg: 0.5, runBudget: 11,   /* 0 = a run goes through every zone */
   maxHp: [100, 90, 80], hitHp: 18, failHp: 20, pickupHp: 10, doorHp: 30, shopHeal: 0.15, shopPower: 7, rerollBase: 3, priceMul: 5, heartChance: 0.04, startGold: 4,
   pR: 0.38, pSpeed: 5.4,
   swing: [0.2, 0.2, 0.3], hitAt: 0.05, comboWindow: 0.34,
@@ -1309,7 +1309,27 @@ function setBand(m, r0, r1) {
 const POPS = [];
 for (let i = 0; i < 16; i++) { const d = document.createElement('div'); d.className = 'pop'; $('pops').appendChild(d); POPS.push({ d, life: 0, x: 0, y: 0, z: 0, cls: '' }); }
 let popI = 0;
+/* lean text: no plain damage, heal or gold numbers (bars, coins and flashes show them); crits and countdowns keep theirs.
+   Words for things you can see happen stay off */
+const POP_OFF = new Set(['SHOVE', 'STILL WATER', 'DISCHARGE', 'SNUFFED', 'FROZEN', 'MARKED', 'SHATTER 30', 'CHARGED', 'DODGE', 'BONK', 'STOMP',
+  'PING', 'ANGRY', 'RELOAD', 'HEAVY', 'SKIP', 'BLOCKED', 'ARMOR', 'CATCHES', 'TIPPED', 'CRACKED', 'OPEN', 'RELIC', 'DROPPED', 'FLOATERS',
+  'CLOSED', 'TRAPS', 'SNACK +1 HP', 'GUARDS!', 'LEAKS OIL', 'ARMOUR', 'BURNING', 'BARREL', 'SIZZLE', 'HISS', 'STEAM', 'SPARK', 'ZAP',
+  'ROLL', 'SUNK', 'FELL', 'DAZED', 'ADDS', 'SLIDE', 'FLIP', 'SHUT', 'EMPTY']);
+function popOk(s, cls) {
+  if (cls !== 'crit' && cls !== 'word' && /^[-+]?\d/.test(s)) return false;
+  if (POP_OFF.has(s) || /^(COMBO|OVERHEAL|CHAIN) /.test(s)) return false;
+  return true;
+}
+/* tips and subtitles you have already read (kept on this phone) show the first time only */
+const SEEN = (function () { try { return new Set(JSON.parse(localStorage.getItem('bb_seen') || '[]')); } catch (e) { return new Set(); } })();
+function seen(t) { return !t || SEEN.has(t); }
+function markSeen(t) {
+  if (!t || SEEN.has(t)) return;
+  SEEN.add(t);
+  try { localStorage.setItem('bb_seen', JSON.stringify(Array.from(SEEN).slice(-500))); } catch (e) {}
+}
 function pop(text, x, y, z, cls) {
+  if (!popOk(String(text), cls)) return;
   const P = POPS[popI]; popI = (popI + 1) % POPS.length;
   P.d.textContent = text; P.d.className = 'pop' + (cls ? ' ' + cls : ''); P.d.style.display = 'block';
   P.x = x + vrnd(-0.2, 0.2); P.y = y; P.z = z; P.life = P.max = cls === 'word' ? 1.1 : 0.75;
@@ -1558,7 +1578,7 @@ function teleStrike(t) {
       t.hitIds.add(e);
       const dx = e.x - t.x, dz = ez - (t.side ? t.y : t.z), d = Math.hypot(dx, dz) || 1;
       eDmg(e, t.foes, dx / d * 8, t.side ? 0 : dz / d * 8, 0.4, null);
-      if (!e.dead) pop(fmt(t.foes), e.x, 1.6, e.z, 'word');
+      if (!e.dead) pop(fmt(t.foes), e.x, 1.6, e.z, 'num');
     }
   }
 }
@@ -1795,8 +1815,13 @@ function runProg() {
 }
 /* the danger dial every room reads (foe mix, layouts, stars): the run's progress */
 function stepFrac() { return runProg(); }
-/* foe health: x1 at the start of the run, x TUNE.runHpEnd at the last boss, growing the same share every zone */
-function runHpMul() { return g.practice ? 1 + 0.24 * visitFrac() : Math.pow(TUNE.runHpEnd, runProg()); }
+/* foe health: x1 at the start of the run, x TUNE.runHpEnd at the last boss, growing the same share every zone, and
+   x TUNE.runHpJump more once the first zone is beaten (its boss and rewards are where your build jumps the most) */
+function runHpMul() {
+  if (g.practice) return 1 + 0.24 * visitFrac();
+  const done = g.area ? (g.areaN || 0) : (g.areasDone ? g.areasDone.length : 0);
+  return Math.pow(TUNE.runHpEnd, runProg()) * (done >= 1 ? TUNE.runHpJump : 1);
+}
 /* foe damage: x1 at the start, x(1 + TUNE.runDmg) at the last boss */
 function runDmgMul() { return g.practice ? 1 : 1 + TUNE.runDmg * runProg(); }
 function roomBudget() { return Math.round(4 + (g.practice ? 4 : TUNE.runBudget) * stepFrac() + g.L); }
@@ -2061,11 +2086,9 @@ function enterHub(first) {
   buildSigns();
   if (g.stage === 'cross' && finalDue()) banner('FINAL BOSS', 'All ' + runLen() + ' zones beaten. Gear up at the stall, then take the gold door to the Chairman.', 0, 3.4);
   else if (g.stage === 'cross' && !g.areasDone.length) banner('FIRST AREA', (g.doors.length > 1 ? 'Pick where this run starts.' : 'Your run starts here.') + ' Shop on the right.', 0, 3.2);
-  else if (g.stage === 'cross') banner('CROSSROADS', 'Pick your next area. ' + g.areasDone.length + ' of ' + runLen() + ' done. Shop on the right.', 0, 3);
   else if (crawlMiniDue()) banner('MINI BOSS', CRAWL_MINI.name + ' blocks the way. Shop first, then take the red door.', g.stars, 2.8);
   else if (first) banner('THE CRAWL', g.crawlLen + ' rooms, then the Keeper. Pick a door; each shows its rule and reward. Shop on the right.', 0, 3.2);
-  else if (g.step < g.crawlLen) banner('ROOM ' + (g.step + 1) + ' OF ' + g.crawlLen, 'Pick your next door. Spend gold at the stall.', g.stars, 2.4);
-  else banner('THE KEEPER WAITS', 'Gear up at the stall, then take the gold door.', g.stars, 2.8);
+
   hint('');
 }
 function enterRoom(door) {
@@ -2132,8 +2155,7 @@ function roomEnd(won, why) {
     const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = (g.mini ? Math.round(BOSS_GOLD / 2) : 3) + interest + (g.twist === 'rich' ? 3 : 0) + cloverGold(); g.gold += bonus;
     if (g.roomHits === 0) g.clean++;
     g.score += (g.mini ? 1200 : 500) + Math.max(0, Math.round(600 - 12 * g.roomT));
-    if (g.mini) { gainShards(4); banner(CRAWL_MINI.name.toUpperCase() + ' DOWN', '+' + bonus + ' gold, +4 shards. A power-up and a mastery or inspiration.', g.stars, 2.2); }
-    else banner('ROOM CLEAR', '+' + (bonus - interest) + ' gold' + (interest ? ', +' + interest + ' interest' : '') + '. Pick a power-up.', g.stars, 1.8);
+    if (g.mini) { gainShards(4); banner(CRAWL_MINI.name.toUpperCase() + ' DOWN', '', g.stars, 1.6); }
     sfx('clear');
     g.queue = ['bless'];
     if (g.reward) g.queue.push(g.reward);
@@ -2474,7 +2496,6 @@ function kill(e, quiet) {
   if (hasMast('momentum') && g.p.dashCharges < g.p.dashMax) g.p.dashCharges++;
   if (g.view === 'side' && !g.p.grounded) {
     g.combo++;
-    if (g.combo >= 2) pop('COMBO ' + g.combo, g.p.x, g.p.y + 1.6, 0.5, 'word');
   }
   if (quiet !== 'boom' && !e.side) {
     if (PR() < TUNE.heartChance * (1 + lv('medic'))) dropHeart(e.x, e.z);
@@ -3148,7 +3169,7 @@ function bossDie(e) {
   g.winT = 2.0;
   burst(e.x, e.side ? e.y + 1 : 1.2, e.side ? 0.3 : e.z, 40, 0xffd166, 8, 0.2);
   shake(0.7);
-  banner('KEEPER DOWN', '+' + BOSS_GOLD + ' gold, +' + Math.round(BOSS_HEAL * 100) + '% HP. Three upgrades and a prize.', 5, 2);
+  banner('KEEPER DOWN', '', 5, 1.8);
   sfx('boom');
 }
 
@@ -3473,10 +3494,10 @@ function land(L) {
     g.gold += 3; g.score += g.combo * 40;
     if (g.combo >= 8) { g.extraShots = (g.extraShots || 0) + 1; syncMag(true); got.push('+1 magazine'); }
     if (g.combo >= 12) { heal(10); got.push('+10 HP'); }
-    pop('COMBO ' + g.combo + ': ' + got.join(', '), p.x, p.y + 1.8, 0.5, 'gold');
+    if (got.length) pop(got.join(', ').toUpperCase(), p.x, p.y + 1.8, 0.5, 'gold');
     sfx('coin');
     rushGold(3);
-  } else if (g.combo >= 2) pop('COMBO ' + g.combo + ' (4 pays)', p.x, p.y + 1.8, 0.5, 'word');
+  }
   g.combo = 0;
   burst(p.x, p.y + 0.05, 0.3, 4, 0xbff6ff, 2, 0.08);
   if (L.floor && !g.shaftBoss && !g.roomDone) { if (g.scene === 'area') areaRoomEnd(true); else roomEnd(true); }
@@ -5619,7 +5640,7 @@ function bh_nextHint(ad) {
     if (pr.dead) return;
     if (pr.data && pr.data.cr === 'nest') {
       pr.data.hp -= dmg; pr.flash = 0.1;
-      pop(fmt(dmg), pr.x + rnd(-0.2, 0.2), 1.4, pr.z, 'word');
+      pop(fmt(dmg), pr.x + rnd(-0.2, 0.2), 1.4, pr.z, 'num');
       if (pr.data.hp <= 0) breakProp(pr);
     } else if (pr.hp) hitProp(pr, dmg);
   }
@@ -5830,7 +5851,7 @@ function bh_nextHint(ad) {
     CR.env = true;
     let ok = false;
     try { ok = eDmg(e, dmg, kx || 0, kz || 0, stag || 0, null); } finally { CR.env = false; }
-    if (ok) pop(fmt(dmg), e.x + rnd(-0.3, 0.3), 1.5, e.z, cls || 'word');
+    if (ok) pop(fmt(dmg), e.x + rnd(-0.3, 0.3), 1.5, e.z, cls || 'num');
     return ok;
   }
   function envKill(e) {
@@ -10067,7 +10088,7 @@ function platShots(dt) {
     if (s.foes > 0) for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0 || e === s.owner || e.noDart) continue;
       if (platFoeIn(e, s.x, s.y, s.r)) {
-        eDmg(e, s.foes, 0, 0, 0, null); const P = popAt(e); pop(fmt(s.foes), P[0], P[1], P[2], 'word');
+        eDmg(e, s.foes, 0, 0, 0, null); const P = popAt(e); pop(fmt(s.foes), P[0], P[1], P[2], 'num');
         if (!e.heavy) e.kx = (e.kx || 0) + Math.sign(s.vx || 0) * 4;
         s.dead = true; break;
       }
@@ -11887,7 +11908,7 @@ function trTroveReward() {
   if (tier === 0) { g.queue.push('level'); extra = ' and a power level'; }
   else if (tier === 1) { g.queue.push('heart'); extra = ' and a heal'; }
   if (PR() < 0.05) { g.queue.push('charm'); extra += ', plus a lucky charm'; }
-  banner('TROVE LOCKED · ' + V + '%', TR_TIER[tier].n.charAt(0) + TR_TIER[tier].n.slice(1).toLowerCase() + ' tier: +' + n + ' gold' + extra + '. Pick a power-up.', 0, 2.4);
+  banner('TROVE LOCKED · ' + V + '%', '', 0, 1.6);
 }
 
 /* ----- design 1: the spotless trial (may come up more than once) ----- */
@@ -11929,7 +11950,6 @@ function trTrialReward() {
     banner('SPOTLESS!', 'No hits taken: double prize. Pick your powers.', 0, 2.4);
   } else {
     for (const p of g.ps) if (!p.dead) withP(p, () => { p.hp = Math.min(p.maxHp, p.hp + 1); pop('SNACK +1 HP', p.x, 1.9, p.z, 'heal'); });
-    banner('ROOM CLEAR', 'You were hit, so no double prize. Have a snack: +1 HP.', 0, 2.4);
   }
 }
 
@@ -11982,7 +12002,7 @@ function trPactAccept(pad) {
   trEndCurse();   // a pact carried from an earlier altar ends here (its max HP comes back) before the new cost
   trPayCost(P);
   burst(pad.x, 0.8, pad.z, 22, parseInt(P.col.slice(1), 16), 6, 0.15); sfx('buy');
-  banner(P.name + ' SEALED', 'Cost: ' + P.cost + '. Prize after the fight: ' + P.prize + '.', 0, 2.4);
+  banner(P.name + ' SEALED', '', 0, 1.4);
   trPactFight();
 }
 function trPactUpdate(dt) {
@@ -11995,8 +12015,6 @@ function trPactUpdate(dt) {
       if (pad.prog >= 1) { trPactAccept(pad); break; }
     }
     if (ad.st === 'choose' && ad.chooseT <= 0) {
-      if (TRS.curse) banner('NO NEW PACT', 'Your pact carries on to the boss. A plain fight for the plain prize.', 0, 1.6);
-      else banner('NO PACT', 'A plain fight for the plain prize.', 0, 1.6);
       trPactFight();
     }
     return;
@@ -12254,7 +12272,7 @@ defArea({
     if (i === 0 && won) trTroveReward();
     else if (i === 1 && won) trTrialReward();
     else if (i === 2) {
-      if (won && g.ad.pact) { trPayPrize(g.ad.pact); banner('PACT PAID OUT', 'Prize: ' + g.ad.pact.prize + '. Pick a power-up.', 0, 2.4); }
+      if (won && g.ad.pact) { trPayPrize(g.ad.pact); banner('PACT PAID OUT', '', 0, 1.4); }
       if (TRS.curse) TRS.curse.left = 1;
     } else if (i === 3) trEndCurse();
     trSyncHp();
@@ -13818,7 +13836,8 @@ function enterArea(id, i) {
   g.rvar = i < 3 ? plan.slice(0, step).filter(d => d === i).length : 0;
   g.stars = i < 3 ? 1 + Math.round(2 * stepFrac()) : mini ? 4 : 5;
   rollTwist(i < 3 ? step : 0, A.view === 'side');
-  banner((i < 3 || (mini && !g.practice) ? 'ROOM ' + (step + 1) + ' OF ' + plan.length + ' · ' : '') + (mini ? 'MINI BOSS · ' : '') + R.name.toUpperCase() + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), twistLine() + (R.sub || ''), 0, 3);
+  { const sub = twistLine() + (R.sub || '');
+    if (g.twist || mini || i === 3 || !seen(sub)) banner((mini ? 'MINI BOSS · ' : '') + R.name.toUpperCase() + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), sub, 0, 2.4); }
   hint('');
   sfx('beat');
   syncMag(true);
@@ -13844,14 +13863,14 @@ function areaRoomEnd(won, why) {
     if (g.roomHits === 0) g.clean++;
     g.score += (bossRoom ? 2000 : mini ? 1200 : 600) + Math.max(0, Math.round(600 - 10 * g.roomT));
     if (mini) {
-      banner(A.mini.name.toUpperCase() + ' DOWN', '+' + bonus + ' gold' + (sh ? ', +' + sh + ' shards' : '') + '. A power-up and a mastery or inspiration.', g.stars, 2.2);
+      banner(A.mini.name.toUpperCase() + ' DOWN', '', g.stars, 1.6);
       sfx('boom');
       g.queue = ['bless', 'gift'];
       g.outT = 1.2;
       if (A.roomEnd) A.roomEnd(won);
       return;
     }
-    banner(bossRoom ? A.boss.name.toUpperCase() + ' DOWN' : 'ROOM CLEAR', '+' + bonus + ' gold' + (bossRoom ? ', +' + Math.round(BOSS_HEAL * 100) + '% HP' : '') + (sh ? ', +' + sh + ' shards' : '') + (bossRoom ? '. Three upgrades and a prize.' : '. Pick a power-up.'), 0, 2);
+    if (bossRoom) banner(A.boss.name.toUpperCase() + ' DOWN', '', 0, 1.8);
     sfx(bossRoom ? 'boom' : 'clear');
     g.queue = ['bless'];
     if (bossRoom) bossSpoils();
@@ -14237,13 +14256,12 @@ function fbShift(e) {
   e.st = 'shift'; e.t = 1.8; e.shield = true;
   const fresh = e.phase >= 4 ? e.order.slice(6, 8) : e.order.slice((e.phase - 1) * 2, e.phase * 2);
   e.fresh = fresh.slice();
-  banner('THE CHAIRMAN · PHASE ' + e.phase, e.phase >= 4 ? 'Every zone at once. Last stretch!' : 'New tricks from ' + fresh.map(fbZoneName).join(' and '), 0, 2.4);
+  banner('THE CHAIRMAN · PHASE ' + e.phase, '', 0, 1.6);
   sfx('roar'); shake(0.5); burst(e.x, 1.4, e.z, 30, 0xffd166, 7, 0.18);
 }
 /* start a zone's attack; the ones that run over time put him in the act state */
 function fbStart(e, k, p) {
   e.last = k; e.act = k; e.k = 0; e.st = 'act'; e.t = 0.8; e.sub = null;
-  pop(fbZoneName(k).toUpperCase(), e.x, 3.4, e.z, 'word');
   const ph = e.phase;
   if (k === 'crawl') { e.chain = false; fbCharge(e, p, 0.95); }
   else if (k === 'bullet') { e.sub = ph >= 3 && R() < 0.5 ? 'spiral' : 'rings'; e.t = 0; e.k = 0; e.sa = R() * 6.28; e.dur = 1.8; }
@@ -14380,7 +14398,7 @@ AREAS.final = {
   },
   leave() {}
 };
-const FB_HP_BASE = 2400;
+const FB_HP_BASE = 1700;
 function enterFinal() { g.areaPlan = [3]; g.areaStep = 0; g.mini = false; enterArea('final', 3); }
 /* ================= NET: two-player co-op over the artifact's live room, or peer to peer (PeerJS) outside Claude =================
    The host runs the whole game. The guest is a second player in g.ps: its controls arrive
@@ -18868,12 +18886,6 @@ function powerChoices(onlyLevel) {
   for (const P of pool) { if (out.length >= 3) break; if (out.indexOf(P) < 0) take(P); }
   return out;
 }
-/* a banner when you first take a power from a family */
-function famBanner(f) {
-  const o = g.fams.filter(x => x !== f).map(x => FAM[x].name);
-  banner('New family: ' + FAM[f].name, o.length ? 'Duo powers with ' + (o.length > 1 ? o.slice(0, -1).join(', ') + ' or ' + o[o.length - 1] : o[0]) + ' can show up now'
-    : 'Take a power from another family and duo powers can show up', 0, 2.6);
-}
 function rollRar() { let r = PR() * 100; for (const k of ['c', 'u', 'r']) { r -= RAR[k].w; if (r < 0) return k; } return 'c'; }
 function charmChoices(n, avoid) {
   const out = [];
@@ -19037,16 +19049,15 @@ function choose(i) {
   sfx('pick');
   if (k === 'insp') {
     g.insp = b.id; g.stock = null;
-    banner(b.name, b.desc, 0, 2.6);
-  } else if (k === 'mastery') { gainMast(b.id); banner(b.name, b.desc, 0, 2.6); }
-  else if (k === 'gift') { if (b.gk === 'insp') gainInsp(b.id); else gainMast(b.id); banner(b.name, b.desc, 0, 2.6); }
+  } else if (k === 'mastery') gainMast(b.id);
+  else if (k === 'gift') { if (b.gk === 'insp') gainInsp(b.id); else gainMast(b.id); }
   else if (k === 'charm') placeCharm(b.id);
   else if (k === 'prize') {
     if (b.id === 'feast') { for (const pl of g.ps) if (!pl.dead) withP(pl, () => heal(pl.maxHp)); }
     else if (b.id === 'hoard') { g.gold += 30; popMe('+30 gold', 'gold'); sfx('coin'); }
     else g.queue.unshift('bless', 'bless');
   }
-  else { const nf = g.fams.length; gainPower(b.id); if (g.fams.length > nf) famBanner(g.fams[g.fams.length - 1]); }
+  else gainPower(b.id);
 }
 
 /* ================= SHOP ================= */
@@ -19176,7 +19187,6 @@ function buy(i) {
   if (it.t === 'charm') placeCharm(it.id);
   else gainPower(it.id);
   if (it.id === 'pockets') syncMag(false);
-  if (g.fams.length > nf && g.p === g.me) famBanner(g.fams[g.fams.length - 1]);
   g.stock.splice(i, 1);
   sfx('buy'); renderShop();
   return true;
@@ -19301,11 +19311,12 @@ function update(dt) {
 /* ================= UI ================= */
 function banner(title, sub, stars, time) {
   g.bannerText = title;
+  if (seen(sub)) { sub = ''; time = Math.min(time || 2.4, 1.3); } else markSeen(sub);
   $('bt').textContent = title; $('bs').textContent = sub || '';
   $('bk').textContent = stars ? '★'.repeat(stars) : '';
   $('banner').classList.add('show'); g.bannerT = time || 2.4;
 }
-function hint(t) { $('hint').textContent = t; $('hint').classList.toggle('on', !!t); }
+function hint(t) { if (seen(t)) t = ''; else markSeen(t); $('hint').textContent = t; $('hint').classList.toggle('on', !!t); }
 function shake(s) { g.shake = Math.max(g.shake, s); }
 const hudCache = {};
 function setHud(id, key, fn) { if (hudCache[id] !== key) { hudCache[id] = key; fn($(id)); } }
