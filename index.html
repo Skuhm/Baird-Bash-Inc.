@@ -463,27 +463,27 @@ const POWERS = [
     desc: 'Your dash leaves flames on the ground that burn foes standing in them.' },
   { id: 'fury', fam: 'ember', name: 'Fury', hook: 'LOW HP', max: 3, lbl: 'Damage while under 35% HP', val: l => '+' + V3([0, 40, 70, 100], l) + '%',
     desc: 'When your HP drops under 35%, every hit deals more damage.' },
-  { id: 'searing', fam: 'ember', name: 'Searing Crits', hook: 'CRITS', max: 3, req: ['hot'], lbl: 'Crit damage', val: l => '+' + (100 + V3([0, 60, 120, 180], l)) + '%',
-    desc: 'Your crits hit harder. Needs Hot Streak.' },
-  { id: 'flash', fam: 'ember', name: 'Flashpoint', hook: 'CRITS', max: 3, req: ['hot'], lbl: 'Flame on each crit', val: l => l ? '+' + V3([0, 10, 15, 20], l) + ' Ember damage' : 'none',
-    desc: 'Each crit also scorches the foe for Ember damage and burns it. Needs Hot Streak.' },
-  { id: 'kindling', fam: 'ember', name: 'Kindling', hook: 'BURNING FOES', max: 3, req: EMBER_DMG, lbl: 'Crit chance on burning foes', val: l => '+' + V3([0, 15, 30, 45], l) + '%',
-    desc: 'Burning foes are easier to crit. Needs a power that deals Ember damage.' },
+  { id: 'searing', fam: 'ember', name: 'Searing Crits', hook: 'CRITS', max: 3, lbl: 'Crit damage', val: l => '+' + (100 + V3([0, 60, 120, 180], l)) + '%',
+    desc: 'Your crits hit harder.' },
+  { id: 'flash', fam: 'ember', name: 'Flashpoint', hook: 'CRITS', max: 3, lbl: 'Flame on each crit', val: l => l ? '+' + V3([0, 10, 15, 20], l) + ' Ember damage' : 'none',
+    desc: 'Each crit also scorches the foe for Ember damage and burns it.' },
+  { id: 'kindling', fam: 'ember', name: 'Kindling', hook: 'BURNING FOES', max: 3, lbl: 'Crit chance on burning foes', val: l => '+' + V3([0, 15, 30, 45], l) + '%',
+    desc: 'Burning foes are easier to crit.' },
   // TIDE
-  { id: 'riptide', fam: 'tide', name: 'Riptide', hook: 'FINISHER', max: 3, not: 'still', lbl: 'Multi-hit chance per Soak stack', val: l => l ? '+' + V3([0, 8, 10, 12], l) + '%' : 'none',
+  { id: 'riptide', fam: 'tide', name: 'Riptide', hook: 'FINISHER', max: 3, lbl: 'Multi-hit chance per Soak stack', val: l => l ? '+' + V3([0, 8, 10, 12], l) + '%' : 'none',
     desc: 'Each finisher gives you a Soak stack for 4s, up to 5. Soak raises your multi-hit chance: a swing strikes the same foe again for the same damage.' },
   { id: 'undertow', fam: 'tide', name: 'Undertow', hook: 'DASH END', max: 3, lbl: 'Wave when a dash ends', val: l => l ? V3([0, 12, 18, 24], l) + ' Tide damage' : 'none',
     desc: 'When your dash ends, a wave hits every foe around you.' },
   { id: 'splash', fam: 'tide', name: 'Splash', hook: 'SWING', max: 3, lbl: 'Extra damage per swing', val: l => l ? '+' + V3([0, 4, 6, 8], l) + ' Tide damage' : 'none',
     desc: 'Every swing that lands adds a little Tide damage.' },
-  { id: 'still', fam: 'tide', name: 'Still Water', hook: 'WAITING', max: 3, not: 'riptide', lbl: 'Bonus after 2s without attacking', val: l => '+' + V3([0, 80, 100, 120], l) + '%',
-    desc: 'Hold off attacking for 2s. Your next hit deals more and counts as a finisher. Can\'t be taken with Riptide.' },
-  { id: 'downpour', fam: 'tide', name: 'Downpour', hook: 'MULTI-HITS', max: 3, req: ['riptide'], lbl: 'Extra damage on multi-hits', val: l => l ? '+' + V3([0, 6, 9, 12], l) + ' Tide damage' : 'none',
-    desc: 'Every multi-hit strike adds Tide damage. Needs Riptide.' },
-  { id: 'chill', fam: 'tide', name: 'Chill', hook: 'TIDE HITS', max: 3, req: TIDE_DMG, lbl: 'Slow from Tide damage', val: l => l ? V3([0, 50, 60, 70], l) + '% for 3s' : 'none',
-    desc: 'Tide damage slows foes, so they move and wind up slower. Needs a power that deals Tide damage.' },
-  { id: 'freeze', fam: 'tide', name: 'Flash Freeze', hook: 'FIRST CHILL', max: 3, req: ['chill'], lbl: 'Freeze on first chill', val: l => l ? V3([0, 0.7, 1.2, 1.5], l) + 's' : 'none',
-    desc: 'The first time you chill a foe, it freezes in place. The Keeper can\'t be frozen. Needs Chill.' },
+  { id: 'still', fam: 'tide', name: 'Still Water', hook: 'WAITING', max: 3, lbl: 'Bonus after 2s without attacking', val: l => '+' + V3([0, 80, 100, 120], l) + '%',
+    desc: 'Hold off attacking for 2s. Your next hit deals more and counts as a finisher.' },
+  { id: 'downpour', fam: 'tide', name: 'Downpour', hook: 'MULTI-HITS', max: 3, lbl: 'Extra damage on multi-hits', val: l => l ? '+' + V3([0, 6, 9, 12], l) + ' Tide damage' : 'none',
+    desc: 'Every multi-hit strike adds Tide damage.' },
+  { id: 'chill', fam: 'tide', name: 'Chill', hook: 'TIDE HITS', max: 3, lbl: 'Slow from Tide damage', val: l => l ? V3([0, 50, 60, 70], l) + '% for 3s' : 'none',
+    desc: 'Tide damage slows foes, so they move and wind up slower.' },
+  { id: 'freeze', fam: 'tide', name: 'Flash Freeze', hook: 'FIRST CHILL', max: 3, lbl: 'Freeze on first chill', val: l => l ? V3([0, 0.7, 1.2, 1.5], l) + 's' : 'none',
+    desc: 'The first time you chill a foe, it freezes in place. The Keeper can\'t be frozen.' },
   // SHADE
   { id: 'adren', fam: 'shade', name: 'Adrenaline', hook: 'KILLS', max: 3, lbl: 'Damage per stack', val: l => '+' + V3([0, 5, 10, 15], l) + '%',
     desc: 'Each kill gives a stack, up to 5. Getting hit drops all of them.' },
@@ -493,12 +493,12 @@ const POWERS = [
     desc: 'Dash through a foe to mark it for 2s. Marked foes take more damage, and their guard drains twice as fast.' },
   { id: 'dodge', fam: 'shade', name: 'Extra Dodge', hook: 'DASH', max: 1, lbl: 'Dash charges', val: l => String(1 + l),
     desc: 'Dash twice in a row. You can\'t be hit while dashing.' },
-  { id: 'backstab', fam: 'shade', name: 'Backstab', hook: 'POSITION', max: 1, req: ['step'], lbl: 'Hits from behind', val: l => l ? 'always crit' : 'normal',
-    desc: 'Hits on a foe\'s back always crit. In The Plunge, stomps count. Needs Shadow Step.' },
-  { id: 'pressure', fam: 'shade', name: 'Pressure', hook: 'FINISHER', max: 3, req: ['adren'], lbl: 'Adrenaline per finisher', val: l => l ? '+' + V3([0, 1, 2, 3], l) + ' ' + (l === 1 ? 'stack' : 'stacks') : 'none',
-    desc: 'Each finisher also gives Adrenaline stacks. Needs Adrenaline.' },
-  { id: 'exec', fam: 'shade', name: 'Executioner', hook: 'FINISHER', max: 1, req: ['step'], lbl: 'Finisher on a marked foe', val: l => l ? 'always crits' : 'normal',
-    desc: 'Dash through a foe, then land your third swing on it for a sure crit. Needs Shadow Step.' },
+  { id: 'backstab', fam: 'shade', name: 'Backstab', hook: 'POSITION', max: 1, lbl: 'Hits from behind', val: l => l ? 'always crit' : 'normal',
+    desc: 'Hits on a foe\'s back always crit. In The Plunge, stomps count.' },
+  { id: 'pressure', fam: 'shade', name: 'Pressure', hook: 'FINISHER', max: 3, lbl: 'Adrenaline per finisher', val: l => l ? '+' + V3([0, 1, 2, 3], l) + ' ' + (l === 1 ? 'stack' : 'stacks') : 'none',
+    desc: 'Each finisher also gives Adrenaline stacks.' },
+  { id: 'exec', fam: 'shade', name: 'Executioner', hook: 'FINISHER', max: 1, lbl: 'Finisher on a marked foe', val: l => l ? 'always crits' : 'normal',
+    desc: 'Dash through a foe, then land your third swing on it for a sure crit.' },
   { id: 'glass', fam: 'shade', name: 'Glass Edge', hook: 'RISK', max: 1, lbl: 'Damage dealt / taken', val: l => l ? '+50% / +25%' : '+0% / +0%',
     desc: 'You hit much harder, and get hit harder too.' },
   // VOLT
@@ -508,12 +508,12 @@ const POWERS = [
     desc: 'In The Plunge, stomping a foe sends out a shockwave.' },
   { id: 'cap', fam: 'volt', name: 'Capacitor', hook: 'CHARGE', max: 3, lbl: 'Time to charge', val: l => l ? V3([0, 5, 4, 3], l) + 's' : 'none',
     desc: 'A meter fills while you fight. When full, your next hit gets +100% and arcs to 1 more foe for half its damage.' },
-  { id: 'chain', fam: 'volt', name: 'Chain Lightning', hook: 'VOLT HITS', max: 3, req: VOLT_DMG, lbl: 'Arc to 2 nearby foes', val: l => l ? V3([0, 4, 6, 8], l) + ' Volt damage each' : 'none',
-    desc: 'Volt damage jumps to 2 nearby foes. Needs a power that deals Volt damage.' },
-  { id: 'overload', fam: 'volt', name: 'Overload', hook: 'SHOCKED FOES', max: 3, req: VOLT_DMG, lbl: 'Volt damage shocked foes take', val: l => '+' + V3([0, 30, 50, 70], l) + '%',
-    desc: 'Shocked foes take more Volt damage. Needs a power that deals Volt damage.' },
-  { id: 'deep', fam: 'volt', name: 'Deep Charge', hook: 'CHARGE', max: 3, req: ['cap'], lbl: 'Crit chance per charge used', val: l => '+' + V3([0, 5, 10, 15], l) + '% until the room ends',
-    desc: 'Each Capacitor charge you spend raises your crit chance for the rest of the room. Needs Capacitor.' }
+  { id: 'chain', fam: 'volt', name: 'Chain Lightning', hook: 'VOLT HITS', max: 3, lbl: 'Arc to 2 nearby foes', val: l => l ? V3([0, 4, 6, 8], l) + ' Volt damage each' : 'none',
+    desc: 'Volt damage jumps to 2 nearby foes.' },
+  { id: 'overload', fam: 'volt', name: 'Overload', hook: 'SHOCKED FOES', max: 3, lbl: 'Volt damage shocked foes take', val: l => '+' + V3([0, 30, 50, 70], l) + '%',
+    desc: 'Shocked foes take more Volt damage.' },
+  { id: 'deep', fam: 'volt', name: 'Deep Charge', hook: 'CHARGE', max: 3, lbl: 'Crit chance per charge used', val: l => '+' + V3([0, 5, 10, 15], l) + '% until the room ends',
+    desc: 'Each Capacitor charge you spend raises your crit chance for the rest of the room.' }
 ];
 const DUOS = [
   { id: 'steam', fams: ['ember', 'tide'], name: 'Steam', lbl: 'Cross damage', val: l => l ? '30%' : 'none',
@@ -18858,8 +18858,6 @@ const NET = (function () {
 function hasAny(ids) { return ids.some(id => lv(id) > 0); }
 function canTake(P) {
   if (P.duo) return !lv(P.id) && P.fams.every(f => famCount(f) > 0);
-  if (P.req && !hasAny(P.req)) return false;
-  if (P.not && lv(P.not)) return false;
   return true;
 }
 /* three cards from any family. No families are set at the start: the ones you take powers from become your build.
