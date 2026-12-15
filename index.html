@@ -651,7 +651,7 @@ function ensureAudio() {
       for (let i = 0; i < n; i++) d[i] = VR() * 2 - 1;
       S.nbuf = b;
     }
-    if (S.ctx.state !== 'running' && S.ctx.state !== 'closed') S.ctx.resume();
+    if (S.ctx.state !== 'running' && S.ctx.state !== 'closed') { const pr = S.ctx.resume(); if (pr && pr.catch) pr.catch(() => {}); }
   } catch (e) { S.ctx = null; }
 }
 function tone(f, dur, type, vol, slide, delay) {
@@ -19617,9 +19617,29 @@ function musicLbl() { for (const id of ['musicBtn', 'musicBtn2']) $(id).textCont
 for (const id of ['musicBtn', 'musicBtn2']) $(id).addEventListener('click', () => { OPT.music = !OPT.music; MUS.on = OPT.music; saveOpt(); musicLbl(); ensureAudio(); musicFrame(); });
 musicLbl();
 /* phones only start sound after a tap, so the first tap or key starts the music too */
-function audioKick() { if (S.ctx && S.ctx.state === 'running') return; ensureAudio(); musicFrame(); }
+/* a phone can leave the sound stuck, silent or garbled after the game goes to the background,
+   so the first tap after coming back throws the old sound engine away and builds a fresh one */
+let audioStale = false;
+function audioQuiet(pr) { if (pr && pr.catch) pr.catch(() => {}); }
+function audioRebuild() {
+  audioStale = false;
+  const old = S.ctx;
+  S.ctx = null; S.master = null; S.nbuf = null;
+  MUS.bus = null; MUS.song = null; MUS.want = undefined; MUS.tok++;
+  if (old) { try { audioQuiet(old.close()); } catch (e) { /* already gone */ } }
+  ensureAudio(); musicFrame();
+}
+function audioKick() {
+  if (audioStale) { audioRebuild(); return; }
+  if (S.ctx && S.ctx.state === 'running') return; ensureAudio(); musicFrame();
+}
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) document.addEventListener(ev, audioKick, true);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.ctx && S.ctx.state !== 'running') { try { S.ctx.resume(); } catch (e) { /* needs a tap */ } } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { audioStale = true; if (S.ctx && S.ctx.state === 'running') { try { audioQuiet(S.ctx.suspend()); } catch (e) { /* fine */ } } }
+  else if (S.ctx && S.ctx.state !== 'running' && S.ctx.state !== 'closed') { try { audioQuiet(S.ctx.resume()); } catch (e) { /* needs a tap */ } }
+});
+window.addEventListener('pagehide', () => { audioStale = true; });
+window.addEventListener('pageshow', e => { if (e.persisted) audioStale = true; });
 $('quitBtn').addEventListener('click', toMenu);
 $('againBtn').addEventListener('click', () => { ensureAudio(); startGame(g.level); });
 $('menuBtn').addEventListener('click', toMenu);
