@@ -893,28 +893,95 @@ function musicFrame() { if (S.ctx) musPlay(musicKey()); }
 
 /* ================= THREE SETUP ================= */
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+try { renderer = new THREE.WebGLRenderer({ antialias: false }); }
 catch (e) { $('nogl').classList.remove('hidden'); $('title').classList.add('hidden'); return; }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(1);
 $('game').appendChild(renderer.domElement);
+renderer.domElement.style.imageRendering = 'pixelated';
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x14121c);
-const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 160);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 400);
 scene.add(new THREE.HemisphereLight(0xe2e9ff, 0x3a2a4a, 0.8));
 const sun = new THREE.DirectionalLight(0xffffff, 0.75);
-sun.position.set(4, 10, 6);
+sun.position.set(-4, 10, 6);   /* light from the screen's left: the left faces lit, the right faces shaded */
 scene.add(sun);
 
 const geo = {
-  sphere: new THREE.IcosahedronGeometry(1, 1),
+  sphere: new THREE.BoxGeometry(1.7, 1.7, 1.7),            /* the voxel look: every round part is a block */
   box: new THREE.BoxGeometry(1, 1, 1),
-  cone: new THREE.ConeGeometry(1, 1, 6),
-  cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
+  cone: new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4),
+  cyl: new THREE.BoxGeometry(1.8, 1, 1.8),
   circle: new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2),
   outline: new THREE.RingGeometry(0.9, 1, 40).rotateX(-Math.PI / 2),
   plane: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
   arc: new THREE.RingGeometry(0.35, 1, 20, 1, -TUNE.arcHalf, 2 * TUNE.arcHalf).rotateX(-Math.PI / 2)
 };
+/* ----- the locked voxel pixel look: low-res render, 1 px dark outline, tilted orthographic camera -----
+   The game draws into a small buffer (about 290 px across on a phone), then the browser blows it up with
+   hard pixel edges. The camera looks down 30 degrees, turned 45 degrees, with no perspective. */
+const ISO = { yaw: Math.PI / 4, pitch: 30 * Math.PI / 180, d: 80 };
+ISO.ox = Math.sin(ISO.yaw) * Math.cos(ISO.pitch) * ISO.d; ISO.oy = Math.sin(ISO.pitch) * ISO.d; ISO.oz = Math.cos(ISO.yaw) * Math.cos(ISO.pitch) * ISO.d;
+const PIX = { bw: 292, bh: 633, ppu: 24, side: false, rt: null, mat: null, sc: null, cam: null };
+function pixSize(w, h) {
+  const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(Math.min(w, h) * dpr / 280));
+  PIX.bw = Math.max(64, Math.floor(w * dpr / k)); PIX.bh = Math.max(64, Math.floor(h * dpr / k));
+  PIX.ppu = Math.min(PIX.bw / 12, PIX.bh / 9);
+  renderer.setSize(PIX.bw, PIX.bh, false);
+  const el = renderer.domElement; el.style.width = (PIX.bw * k / dpr) + 'px'; el.style.height = (PIX.bh * k / dpr) + 'px';
+  if (typeof renderer.setRenderTarget !== 'function') return;   /* the test stub has no real renderer */
+  try {
+    if (!PIX.rt) {
+      PIX.rt = new THREE.WebGLRenderTarget(PIX.bw, PIX.bh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      PIX.rt.depthTexture = new THREE.DepthTexture(PIX.bw, PIX.bh);
+      PIX.mat = new THREE.ShaderMaterial({
+        uniforms: { tC: { value: PIX.rt.texture }, tD: { value: PIX.rt.depthTexture }, px: { value: new THREE.Vector2() }, thr: { value: 0.002 }, oc: { value: new THREE.Color(0x2a2d36) } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'uniform sampler2D tC; uniform sampler2D tD; uniform vec2 px; uniform float thr; uniform vec3 oc; varying vec2 vUv;\n' +
+          'void main(){ vec4 c = texture2D(tC, vUv); float d = texture2D(tD, vUv).x;\n' +
+          ' float n = min(min(texture2D(tD, vUv + vec2(px.x, 0.0)).x, texture2D(tD, vUv - vec2(px.x, 0.0)).x), min(texture2D(tD, vUv + vec2(0.0, px.y)).x, texture2D(tD, vUv - vec2(0.0, px.y)).x));\n' +
+          ' if (d - n > thr) c.rgb = oc; gl_FragColor = vec4(c.rgb, 1.0); }',
+        depthTest: false, depthWrite: false
+      });
+      PIX.sc = new THREE.Scene(); PIX.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), PIX.mat); q.frustumCulled = false; PIX.sc.add(q);
+    } else PIX.rt.setSize(PIX.bw, PIX.bh);
+    PIX.mat.uniforms.px.value.set(1 / PIX.bw, 1 / PIX.bh);
+  } catch (e) { PIX.rt = null; }
+}
+/* the side views keep their framing; the top view uses a fixed pixel scale so blocks stay crisp */
+function pixHalf() {
+  if (PIX.side) { const hh = CAM.sd * Math.tan(camera.fov * Math.PI / 360); return [hh * PIX.bw / PIX.bh, hh]; }
+  return [PIX.bw / 2 / PIX.ppu, PIX.bh / 2 / PIX.ppu];
+}
+function pixProj() {
+  const h = pixHalf();
+  camera.projectionMatrix.makeOrthographic(-h[0], h[0], h[1], -h[1], camera.near, camera.far);
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+}
+function pixRender() {
+  pixProj();
+  if (!PIX.rt) { renderer.render(scene, camera); return; }
+  PIX.mat.uniforms.thr.value = 0.3 / (camera.far - camera.near);
+  renderer.setRenderTarget(PIX.rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
+  renderer.render(PIX.sc, PIX.cam);
+}
+/* camera placement, snapped to whole pixels so the blocks never shimmer */
+function camSide(t) {
+  PIX.side = true;
+  const u = PIX.bh / 2 / pixHalf()[1];
+  t.x = Math.round(t.x * u) / u; t.y = Math.round(t.y * u) / u;
+  camera.position.set(t.x, t.y, CAM.sd); camera.lookAt(t);
+}
+function camTop(t) {
+  PIX.side = false;
+  const c = Math.cos(ISO.yaw), s = Math.sin(ISO.yaw), u = PIX.ppu;
+  let r = t.x * c - t.z * s, f = t.x * s + t.z * c;
+  r = Math.round(r * u) / u; const fu = u * Math.sin(ISO.pitch); f = Math.round(f * fu) / fu;
+  t.set(r * c + f * s, 0, -r * s + f * c);
+  camera.position.set(t.x + ISO.ox, ISO.oy, t.z + ISO.oz); camera.lookAt(t);
+}
+/* the stick and drag-aim are read on the screen; turn them into the world's axes (the camera is turned 45 degrees) */
+function isoXZ(x, z) { const c = Math.cos(ISO.yaw), s = Math.sin(ISO.yaw); return [x * c + z * s, -x * s + z * c]; }
 function lam(c) { return new THREE.MeshLambertMaterial({ color: c, flatShading: true }); }
 function basic(c, op, addv) {
   const m = new THREE.MeshBasicMaterial({ color: c });
@@ -943,7 +1010,7 @@ const M = {
 
 /* ----- top-down floor (hub and rooms) ----- */
 const PAL = {
-  hub:   [0x4a4058, 0x433a50, 0x8a7aa8],
+  hub:   [0x4c9f5c, 0x469456, 0x2f6b3a],
   brawl: [0x4a3a2c, 0x41332a, 0x8a5a3a],
   hold:  [0x2d4a45, 0x27413d, 0x4f7a6a],
   storm: [0x2f3350, 0x292c46, 0x6a6aa8],
@@ -951,6 +1018,18 @@ const PAL = {
 };
 const floorG = new THREE.Group(); scene.add(floorG);
 const floorA = lam(PAL.hub[0]), floorB = lam(PAL.hub[1]), wallMat = lam(PAL.hub[2]), trimMat = lam(0xffffff);
+/* voxel island floor: blocks a third of a unit across, each one a touch lighter or darker, with pixel speckle on top */
+const BS = 1 / 3, blockGeo = new THREE.BoxGeometry(BS, BS, BS), slabMat = lam(0x57241b);
+function hash2(x, z) { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); }
+{
+  const n = 8, a = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) { const h = hash2(i % n, (i / n) | 0), v = h < 0.14 ? 255 : h > 0.86 ? 200 : 236; a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = v; a[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(a, n, n, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  floorA.map = t; slabMat.map = t;
+}
+/* the island's sides: the floor's second colour pulled toward dark earth */
+const DIRT = new THREE.Color(0x57241b);
+function slabTint() { slabMat.color.copy(floorB.color).multiplyScalar(0.62).lerp(DIRT, 0.35); }
 const arenaG = new THREE.Group(); floorG.add(arenaG);
 const gates = [];
 const tileGeo = new THREE.BoxGeometry(0.97, 0.1, 0.97);
@@ -960,22 +1039,37 @@ function buildFloor(w, d) {
   while (arenaG.children.length) arenaG.remove(arenaG.children[0]);
   const open = gates.map(G => G.open);
   gates.length = 0;
-  const cells = [], nx = Math.floor(w), nz = Math.floor(d);
-  for (let ix = -nx; ix <= nx; ix++) for (let iz = -nz; iz <= nz; iz++) cells.push([ix, iz]);
-  const a = cells.filter(c => (c[0] + c[1]) % 2 === 0), b = cells.filter(c => (c[0] + c[1]) % 2 !== 0);
-  const dm = new THREE.Object3D();
-  [[a, floorA], [b, floorB]].forEach(([list, mat]) => {
-    const im = new THREE.InstancedMesh(tileGeo, mat, list.length);
-    im.frustumCulled = false;
-    list.forEach((c, i) => { dm.position.set(c[0], -0.05, c[1]); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); });
-    im.instanceMatrix.needsUpdate = true;
-    arenaG.add(im);
+  /* a rounded-square slab: top blocks, a rim three blocks thick, and a few blocks hanging off the rim */
+  const nx = Math.ceil((w + 0.6) / BS), nz = Math.ceil((d + 0.6) / BS), rc = 3, cells = [], has = new Set();
+  for (let ix = -nx; ix < nx; ix++) for (let iz = -nz; iz < nz; iz++) {
+    const cx = Math.max(0, Math.abs(ix + 0.5) - (nx - rc)), cz = Math.max(0, Math.abs(iz + 0.5) - (nz - rc));
+    if (cx * cx + cz * cz > rc * rc) continue;
+    cells.push([ix, iz]); has.add(ix + ',' + iz);
+  }
+  const rim = [];
+  for (const c of cells) {
+    const [ix, iz] = c;
+    if (has.has((ix + 1) + ',' + iz) && has.has((ix - 1) + ',' + iz) && has.has(ix + ',' + (iz + 1)) && has.has(ix + ',' + (iz - 1))) continue;
+    const h = hash2(ix + 7, iz - 3), deep = 2 + (h > 0.7 ? 1 : 0) + (h > 0.9 ? 1 : 0);
+    for (let k = 1; k <= deep; k++) rim.push([ix, iz, k]);
+  }
+  const dm = new THREE.Object3D(), col = new THREE.Color();
+  const top = new THREE.InstancedMesh(blockGeo, floorA, cells.length);
+  cells.forEach((c, i) => {
+    dm.position.set((c[0] + 0.5) * BS, -BS / 2, (c[1] + 0.5) * BS); dm.updateMatrix(); top.setMatrixAt(i, dm.matrix);
+    const v = 1 + (hash2(c[0], c[1]) - 0.5) * 0.09; top.setColorAt(i, col.setRGB(v, v, v));
   });
-  add(arenaG, geo.box, lam(0x0e0c16), 2 * w + 3, 0.1, 2 * d + 3, 0, -0.12, 0);
+  const side = new THREE.InstancedMesh(blockGeo, slabMat, rim.length);
+  rim.forEach((c, i) => {
+    dm.position.set((c[0] + 0.5) * BS, -BS / 2 - c[2] * BS, (c[1] + 0.5) * BS); dm.updateMatrix(); side.setMatrixAt(i, dm.matrix);
+    const v = (1 + (hash2(c[0] * 3 + c[2], c[1]) - 0.5) * 0.09) * (1 - c[2] * 0.06); side.setColorAt(i, col.setRGB(v, v, v));
+  });
+  for (const im of [top, side]) { im.frustumCulled = false; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; arenaG.add(im); }
+  slabTint();
   const wh = 1.1, th = 0.6;
-  add(arenaG, geo.box, wallMat, 2 * w + 1.2, 0.45, th, 0, 0.225, d + 0.3);
+  add(arenaG, geo.box, wallMat, 2 * w + 1.2, 0.4, th, 0, 0.2, d + 0.3);
   add(arenaG, geo.box, wallMat, th, wh, 2 * d + 1.2, -w - 0.3, wh / 2, 0);
-  add(arenaG, geo.box, wallMat, th, wh, 2 * d + 1.2, w + 0.3, wh / 2, 0);
+  add(arenaG, geo.box, wallMat, th, 0.4, 2 * d + 1.2, w + 0.3, 0.2, 0);
   const segs = [[-w - 0.6, -3 - GATE_HW], [-3 + GATE_HW, -GATE_HW], [GATE_HW, 3 - GATE_HW], [3 + GATE_HW, w + 0.6]];
   segs.forEach(s => add(arenaG, geo.box, wallMat, s[1] - s[0], wh, th, (s[0] + s[1]) / 2, wh / 2, -d - 0.3));
   [[-w - 0.3, -d - 0.3], [w + 0.3, -d - 0.3], [-w - 0.3, d + 0.3], [w + 0.3, d + 0.3]].forEach(p => {
@@ -999,7 +1093,7 @@ function buildFloor(w, d) {
   });
 }
 buildFloor(TUNE.W, TUNE.D);
-function setPalette(k) { const p = PAL[k] || PAL.hub; floorA.color.setHex(p[0]); floorB.color.setHex(p[1]); wallMat.color.setHex(p[2]); }
+function setPalette(k) { const p = PAL[k] || PAL.hub; floorA.color.setHex(p[0]); floorB.color.setHex(p[1]); wallMat.color.setHex(p[2]); slabTint(); }
 function setGate(i, open, color) {
   const G = gates[i]; G.open = open; G.glow.visible = open;
   if (color !== undefined) G.glowM.color.setHex(color);
@@ -1389,7 +1483,7 @@ function dynGeo(kind, a, b) {
 
 /* ----- arena: rooms can be any size; the hub keeps its own size ----- */
 const HUB_W = TUNE.W, HUB_D = TUNE.D;
-function setPaletteHex(a, b, wall) { floorA.color.setHex(a); floorB.color.setHex(b); wallMat.color.setHex(wall); }
+function setPaletteHex(a, b, wall) { floorA.color.setHex(a); floorB.color.setHex(b); wallMat.color.setHex(wall); slabTint(); }
 /* a top-down room of any size; the camera follows the player when the room is bigger than the screen */
 function arena(w, d, pal) {
   if (Math.abs(w - W) > 1e-3 || Math.abs(d - D) > 1e-3) buildFloor(w, d);
@@ -2683,13 +2777,17 @@ function spawnWave(list) { list.forEach((t, i) => { const s = spawnSpot(3.8); sp
 /* ================= TOP-DOWN PLAYER ================= */
 function readControls(dt) {
   let kx = 0, kz = 0;
+  const aimXZ = (x, z) => g.view === 'side' ? [x, z] : isoXZ(x, z);
   if (keys.KeyA || keys.ArrowLeft) kx -= 1;
   if (keys.KeyD || keys.ArrowRight) kx += 1;
   if (keys.KeyW || keys.ArrowUp) kz -= 1;
   if (keys.KeyS || keys.ArrowDown) kz += 1;
   const k = Math.min(1, dt * (stick.active ? 18 : 30));
   stick.vx += (stick.rx - stick.vx) * k; stick.vy += (stick.ry - stick.vy) * k;
-  let mx = kx + stick.vx + (+input.moveX || 0), mz = kz + stick.vy + (+input.moveY || 0);
+  let mx = kx + stick.vx, mz = kz + stick.vy;
+  /* keys and the stick are read on the screen; the top-view camera is turned 45 degrees, so turn them to the world */
+  if (g.view !== 'side') { const r = isoXZ(mx, mz); mx = r[0]; mz = r[1]; }
+  mx += +input.moveX || 0; mz += +input.moveY || 0;
   let mag = Math.hypot(mx, mz);
   if (mag > 1) { mx /= mag; mz /= mag; mag = 1; }
   const c = {
@@ -2710,7 +2808,7 @@ function readControls(dt) {
   /* no auto-fire: walking never shoots; hold ATTACK to fire */
   const keyShoot = !!(keys.KeyL || keys.KeyC || input.shoot);
   if (aimS.id !== null) {
-    if (aimS.on) { c.aim = true; c.ax = aimS.ax; c.az = aimS.ay; c.autoFire = false; }
+    if (aimS.on) { c.aim = true; [c.ax, c.az] = aimXZ(aimS.ax, aimS.ay); c.autoFire = false; }
     if (!aimS.fired) {
       if ((performance.now() - aimS.t) / 1000 < TUNE.aimWind) { if (!keyShoot) { c.shootHeld = false; c.autoFire = false; } }
       else { aimS.fired = true; c.shoot = true; }
@@ -2718,7 +2816,7 @@ function readControls(dt) {
   }
   if (aimS.rel) {
     c.shoot = true;
-    if (aimS.rel.on) { c.aim = true; c.ax = aimS.rel.ax; c.az = aimS.rel.ay; }
+    if (aimS.rel.on) { c.aim = true; [c.ax, c.az] = aimXZ(aimS.rel.ax, aimS.rel.ay); }
     aimS.rel = null;
   }
   /* one button: tap ATTACK to swing; hold it to shoot the way you face (or where you drag off it).
@@ -2732,7 +2830,7 @@ function readControls(dt) {
       c.shootHeld = true; c.autoFire = false;
       if (g.view !== 'side') {
         c.aim = true;
-        if (aimS.id !== null && aimS.atk && aimS.on) { c.ax = aimS.ax; c.az = aimS.ay; }
+        if (aimS.id !== null && aimS.atk && aimS.on) { [c.ax, c.az] = aimXZ(aimS.ax, aimS.ay); }
         else { c.ax = Math.sin(atkH.fa); c.az = Math.cos(atkH.fa); }
       }
     }
@@ -2743,7 +2841,7 @@ function readControls(dt) {
     const held = atkH.id !== null && (performance.now() - atkH.t) / 1000 >= 0.1;
     if (c.aim && (c.ax || c.az)) { AIMV.on = true; AIMV.ax = c.ax; AIMV.az = c.az; }
     else if (held || (aimS.id !== null && aimS.on)) {
-      const me = g.me || g.p, a = aimS.id !== null && aimS.on ? Math.atan2(aimS.ax, aimS.ay) : atkH.fired ? atkH.fa : (me ? me.face : 0);
+      const me = g.me || g.p, a = aimS.id !== null && aimS.on ? Math.atan2(...aimXZ(aimS.ax, aimS.ay)) : atkH.fired ? atkH.fa : (me ? me.face : 0);
       AIMV.on = true; AIMV.ax = Math.sin(a); AIMV.az = Math.cos(a);
     }
   }
@@ -14515,7 +14613,7 @@ const NET = (function () {
   /* particles and spark lines are local effects: never streamed, replayed as events instead */
   for (const p of PARTS) p.m.userData.nonet = true;
   for (const L of LINES) L.l.userData.nonet = true;
-  regGeo('tile', tileGeo);
+  regGeo('tile', tileGeo); regGeo('block', blockGeo);
 
   /* =====================================================================================
      HOST: scene scan and stream
@@ -16340,20 +16438,17 @@ const NET = (function () {
       if (!G.camInit) { G.camX = c.x; G.camY = c.y; G.camInit = true; }
       G.camX += (c.x - G.camX) * 0.35; G.camY += (c.y - G.camY) * 0.35;
       tgt.set(G.camX, G.camY, 0);
-      camera.position.set(tgt.x, tgt.y, CAM.sd);
-      camera.lookAt(tgt);
+      camSide(tgt);
     } else if (c) {
       const me = c.h ? G.objs.get(c.h) : null, mine = G.own && G.pHas;
       const px = mine ? G.px : me && me.o ? me.o.position.x : c.x, pz = mine ? G.pz : me && me.o ? me.o.position.z : c.y;
-      const ex = Math.max(0, W - HUB_W), ez = Math.max(0, D - HUB_D);
-      const wx = clamp(px, -ex, ex) + px * 0.05, wz = clamp(pz, -ez, ez) + pz * 0.1 + CAM.shift;
+      const wx = clamp(px, -W, W), wz = clamp(pz, -D, D);
       if (!G.camInit) { G.camX = wx; G.camZ = wz; G.camInit = true; }
       G.camX += (wx - G.camX) * 0.12; G.camZ += (wz - G.camZ) * 0.12;
       tgt.set(G.camX, 0, G.camZ);
-      camera.position.set(tgt.x, Math.sin(CAM.pitch) * CAM.d, tgt.z + Math.cos(CAM.pitch) * CAM.d);
-      camera.lookAt(tgt);
+      camTop(tgt);
     }
-    camera.updateMatrixWorld();
+    camera.updateMatrixWorld(); pixProj();
     const showSigns = g.scene === 'hub' && !!c && c.v === 'top';
     for (const s of (g.signs || [])) {
       if (!showSigns) { s.el.style.display = 'none'; continue; }
@@ -16370,7 +16465,7 @@ const NET = (function () {
     }
     guestHud();
     if (now - G.tagAt > 250) { G.tagAt = now; netTag(); }
-    renderer.render(scene, camera);
+    pixRender();
     sessionFrame();
   }
   function guestHousekeeping(now) {
@@ -19758,7 +19853,7 @@ function layout() {
   LAY.stickMaxX = Math.min(w * 0.55, LAY.dash.x - rs - 6);
   LAY.stickMinY = sa.t + Math.min(150, h * 0.28);   // a short landscape screen keeps more room for the stick
   place('bAttack', LAY.attack); place('bDash', LAY.dash); place('bShoot', LAY.shoot); place('pauseBtn', LAY.pause);
-  renderer.setSize(w, h);
+  pixSize(w, h);
   camera.aspect = w / h;
   const tv = Math.tan(camera.fov * Math.PI / 360), th = tv * camera.aspect;
   const needW = 2 * HUB_W + 2.4, needD = (2 * HUB_D + 2.2) * Math.sin(CAM.pitch);
@@ -19983,18 +20078,17 @@ function render() {
     shaftScroll.position.y = Math.round(g.camY / 8) * 8;
     tgt.set((VR() - 0.5) * sh, g.camY + (VR() - 0.5) * sh, 0);
     if (A && A.cam) A.cam(tgt, sh);
-    camera.position.set(tgt.x, tgt.y, CAM.sd);
-    camera.lookAt(tgt);
+    camSide(tgt);
   } else {
-    const ex = Math.max(0, W - HUB_W), ez = Math.max(0, D - HUB_D), me = g.me || p;
-    const wx = playing && me ? clamp(me.x, -ex, ex) + me.x * 0.05 : 0, wz = (playing && me ? clamp(me.z, -ez, ez) + me.z * 0.1 : 0.4) + CAM.shift;
+    /* the tilted island camera follows your hero; the island floats in the dark around it */
+    const me = g.me || p;
+    const wx = playing && me ? clamp(me.x, -W, W) : 0, wz = playing && me ? clamp(me.z, -D, D) : 0;
     if (!g.camInit || !playing) { g.camX = wx; g.camZ = wz; g.camInit = playing; }
     g.camX += (wx - g.camX) * 0.12; g.camZ += (wz - g.camZ) * 0.12;
     tgt.set(g.camX + (VR() - 0.5) * sh, 0, g.camZ + (VR() - 0.5) * sh);
-    camera.position.set(tgt.x, Math.sin(CAM.pitch) * CAM.d, tgt.z + Math.cos(CAM.pitch) * CAM.d);
-    camera.lookAt(tgt);
+    camTop(tgt);
   }
-  camera.updateMatrixWorld();
+  camera.updateMatrixWorld(); pixProj();
   const showSigns = playing && g.scene === 'hub' && g.trans <= 0;
   /* fit door signs to the space between doors on screen; on narrow screens drop the tagline */
   let signW = 0;
@@ -20021,7 +20115,7 @@ function render() {
     P.d.style.opacity = Math.min(1, P.life / P.max * 2.5).toFixed(2);
   }
   if (playing) updateHud();
-  renderer.render(scene, camera);
+  pixRender();
 }
 
 /* aim reticle: while ATTACK is held (or dragged off) in the top view, a ring shows where your shots go, with dots back to your hero */
