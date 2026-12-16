@@ -154,6 +154,17 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 .prow .pb{display:flex;gap:6px}.prow .pb button{flex:1;padding:8px 4px;font-size:13px;margin:0}
 #workList{display:flex;flex-direction:column;gap:8px;margin-top:6px;max-height:58vh;overflow-y:auto}
 #workList .card{padding:10px 12px}
+#startInsp .card,#startCharm .card{padding:9px 12px}
+.card.on{border-color:#ffd166;background:#ffd16626;box-shadow:0 0 0 2px #ffd16655}
+.lkbox{display:flex;gap:10px;align-items:center}
+#lookCv{width:120px;height:120px;image-rendering:pixelated;flex:none;background:#ffffff0d;border-radius:14px}
+#lookOpts{flex:1;text-align:left}
+.lkrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0}
+.lklbl{width:100%;font:500 12px Rubik,system-ui,sans-serif;color:#ffffffaa}
+.sw{width:26px;height:26px;border-radius:7px;border:2px solid #ffffff33;padding:0;cursor:pointer}
+.sw.txt{width:auto;padding:0 7px;background:#59f0ff14;color:var(--ink);font:500 12px Rubik,system-ui,sans-serif}
+.sw.on{border-color:#ffd166;box-shadow:0 0 0 2px #ffd16666}
+.csub{margin:16px 0 8px;font:600 15px Rubik,system-ui,sans-serif;color:#ffd166;text-align:left}
 #shopTabs{display:flex;gap:6px;margin-top:8px}#shopTabs button{flex:1;margin:0;padding:9px 4px;font-size:14px}
 #shopTabs button.on{background:#ffd166;color:#1a1424;border-color:#ffd166}
 #lobbyBody input{width:100%;font-size:22px;text-align:center;letter-spacing:6px;padding:10px;border-radius:10px;border:2px solid #ffffff44;background:#0b0914;color:#fff;margin-top:8px;text-transform:uppercase}
@@ -290,7 +301,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
     <button class="btn l2" data-lv="2">Level 2 &middot; Normal</button>
     <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
     <div id="metaLine" class="small"></div>
-    <div class="row2b"><button class="btn ghost" id="workBtn">Workshop</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
+    <div class="row2b"><button class="btn ghost" id="workBtn">Character</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
     <button class="btn ghost" id="coopBtn">Play together</button>
     <div class="row2b"><button class="btn ghost" id="soundBtn">Sound: On</button><button class="btn ghost" id="musicBtn">Music: On</button></div>
   </div>
@@ -342,8 +353,15 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 
 <div id="workshop" class="screen hidden">
   <div class="panel">
-    <h2>Workshop</h2>
+    <h2>Character</h2>
     <div id="workShards" class="small"></div>
+    <h3 class="csub">Your hero</h3>
+    <div class="lkbox"><canvas id="lookCv" width="84" height="84"></canvas><div id="lookOpts"></div></div>
+    <h3 class="csub">Starting inspiration</h3>
+    <div id="startInsp" class="cards"></div>
+    <h3 class="csub">Starting charm</h3>
+    <div id="startCharm" class="cards"></div>
+    <h3 class="csub">Workshop</h3>
     <p class="small">These upgrades are permanent. They apply at the start of every run.</p>
     <div id="workList" class="cards"></div>
     <button class="btn" id="workBack">Back</button>
@@ -1170,13 +1188,20 @@ const hero = (function () {
 /* aim reticle: a thin line from the hero (the Barrage Hall sight line, shorter) and a red crosshair at its end
    (drawing only, left out of saved game state) */
 const aimM = (function () {
-  const G = new THREE.Group(), lineM = basic(0xffe08a, 0.6, true), redM = basic(0xff3b3b, 0.95);
-  const line = add(G, geo.plane, lineM, 0.06, 1, 1, 0, 0, 0);
+  const G = new THREE.Group(), lineM = basic(0xffe08a, 0.75, true), redM = basic(0xff2a2a), backM = basic(0x220000);
+  for (const m of [lineM, redM, backM]) { m.depthTest = false; m.depthWrite = false; m.transparent = true; }
+  const line = add(G, geo.plane, lineM, 0.09, 1, 1, 0, 0, 0); line.renderOrder = 6;
+  /* the crosshair floats at chest height and always faces the camera: a thick red ring, four ticks and a dot, on a dark backing */
   const cross = new THREE.Group(); G.add(cross);
-  const ring = add(cross, geo.outline, redM, 0.3, 1, 0.3, 0, 0, 0);
-  const ticks = [[0, 0.32, 0.05, 0.2], [0, -0.32, 0.05, 0.2], [0.32, 0, 0.2, 0.05], [-0.32, 0, 0.2, 0.05]]
-    .map(t => add(cross, geo.plane, redM, t[2], 1, t[3], t[0], 0, t[1]));
-  G.visible = false; G.renderOrder = 5; scene.add(G);
+  const ringG = new THREE.RingGeometry(0.6, 1, 32).rotateX(-Math.PI / 2), backG = new THREE.RingGeometry(0.48, 1.12, 32).rotateX(-Math.PI / 2);
+  const part = (gm, m, sx, sz, x, z, ro) => { const o = add(cross, gm, m, sx, 1, sz, x, 0, z); o.renderOrder = ro; return o; };
+  part(backG, backM, 0.36, 0.36, 0, 0, 7);
+  const ring = part(ringG, redM, 0.36, 0.36, 0, 0, 8);
+  const T = [[0, 0.56, 0.13, 0.32], [0, -0.56, 0.13, 0.32], [0.56, 0, 0.32, 0.13], [-0.56, 0, 0.32, 0.13]];
+  for (const t of T) part(geo.plane, backM, t[2] + 0.08, t[3] + 0.08, t[0], t[1], 7);
+  const ticks = T.map(t => part(geo.plane, redM, t[2], t[3], t[0], t[1], 8));
+  part(geo.plane, backM, 0.16, 0.16, 0, 0, 7); part(geo.plane, redM, 0.09, 0.09, 0, 0, 8);
+  G.visible = false; G.renderOrder = 6; scene.add(G);
   return { G, line, cross, ring, ticks, lineM };
 })();
 
@@ -2926,7 +2951,9 @@ const NPCS = {
   al.add(mk([[0, -1.8, 0, 1.4, 3.6, 1.6, Wt], [0, -3.8, 0, 1.5, 1, 1.7, Dk]], shell)); B.add(al);
   const sw = hero.sword;
   while (sw.children.length) sw.remove(sw.children[0]);
-  sw.add(mk([[0, 0, 6, 0.8, 0.8, 9.6, 0xffffff], [0, 0, 11.2, 0.5, 0.5, 0.8, 0xffffff]], basic(0x9ffcff)));
+  const bladeM = basic(0x9ffcff);
+  sw.add(mk([[0, 0, 6, 0.8, 0.8, 9.6, 0xffffff], [0, 0, 11.2, 0.5, 0.5, 0.8, 0xffffff]], bladeM));
+  hero.lookM = { shell, glow: gm, blade: bladeM, S };   /* the Character screen recolours these (5c-meta.js) */
   sw.add(mk([[0, 0.45, 6, 0.3, 0.1, 9.6, 0xffffff], [0, 0, 0.8, 2.8, 0.9, 0.9, 0xffd166], [0, 0, -0.3, 0.6, 0.6, 1.4, 0x7a5236], [0, 0, -1.2, 0.9, 0.9, 0.9, 0xffd166]], new THREE.MeshLambertMaterial({ vertexColors: true })));
 })();
 /* ----- pickups: a pixel coin and a pixel heart (shared geometry and material) ----- */
@@ -3138,7 +3165,8 @@ function newRun(level, practice) {
   }
   g.stage = 'cross';
   enterHub(true);
-  showPick('insp', shuffle(INSPS.slice()).slice(0, 3));
+  const I0 = INSPS[mlv('_insp') - 1];   /* chosen on the Character screen; otherwise pick from 3 */
+  if (I0) { g.insp = I0.id; g.stock = null; } else showPick('insp', shuffle(INSPS.slice()).slice(0, 3));
 }
 function eSpd() { return TUNE.enemySpeed[g.L] * (1 + 0.05 * g.roomsWon) * twistSpd(); }
 function wu(b) { return Math.max(TUNE.minWind, b * TUNE.tele[g.L]); }
@@ -6449,15 +6477,13 @@ defArea({
       hero.body.rotation.x = me.dashT > 0 ? k * Math.PI * 2 : 0;
       if (me.dashT > 0) hero.body.position.y = k < safe ? Math.sin(k / safe * Math.PI) * 0.45 : 0;
     }
-    /* each player: a sidearm in the off hand, an aim line (bright while locked), a ring that glows white while the roll
+    /* each player: an aim line (bright while locked), a ring that glows white while the roll
        is safe (orange in its tail), and a magazine bar */
     g.ps.forEach((p, i) => {
       let v = ad.vis[i];
       if (!v) {
         v = ad.vis[i] = { gun: new THREE.Group(), auraM: basic(0xffffff, 0.45), barF: basic(0xffe08a, 0.95), aimM: basic(0xffe08a, 0.5, true) };
         areaGroup().add(v.gun);
-        add(v.gun, geo.box, BH_M.dark, 0.11, 0.13, 0.46, -0.34, 0.55, 0.36);
-        add(v.gun, geo.box, BH_M.steel, 0.12, 0.05, 0.3, -0.34, 0.64, 0.3);
         v.aim = add(areaGroup(), geo.plane, v.aimM, 0.06, 1, 2.2, 0, 0.07, 0);
         v.aimTip = add(areaGroup(), geo.circle, v.aimM, 0.1, 1, 0.1, 0, 0.07, 0);
         v.aura = add(areaGroup(), geo.circle, v.auraM, 0.62, 1, 0.62, 0, 0.03, 0);
@@ -14307,7 +14333,7 @@ function updateAreaScene(dt, c) {
 
 /* ================= SAVES: shards and permanent upgrades that carry between runs ================= */
 const SAVE_KEY = 'charmcrawl.save.v1';
-const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0 };
+const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 } };
 const WORK = [
   { id: 'vigor',  name: 'Tough Hide',   max: 5, cost: [4, 7, 11, 16, 22], desc: n => '+' + n * 10 + ' max HP at the start of every run' },
   { id: 'edge',   name: 'Whetstone',    max: 5, cost: [5, 8, 12, 17, 23], desc: n => '+' + n * 6 + '% damage on every hit' },
@@ -14331,9 +14357,11 @@ function mergeSave(d) {
   META.runs = n(d.runs); META.wins = n(d.wins); META.best = n(d.best); META.total = n(d.total);
   META.ups = {};
   if (d.ups && typeof d.ups === 'object') for (const w of WORK) { const v = Math.floor(n(d.ups[w.id])); if (v > 0) META.ups[w.id] = Math.min(w.max, v); }
+  if (d.look && typeof d.look === 'object') for (const k of ['shell', 'glow', 'head']) { const v = Math.floor(n(d.look[k])); META.look[k] = v >= 0 && v < LOOK_OPT[k].length ? v : 0; }
+  if (d.ups && typeof d.ups === 'object') for (const k of ['_insp', '_charm']) { const v = Math.floor(n(d.ups[k])); if (v > 0) META.ups[k] = v; }
 }
 function saveMeta() {
-  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, at: Date.now() };
+  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), at: Date.now() };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {}
   if (SAVE.doc) { try { const r = SAVE.doc.set(d); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
@@ -14375,14 +14403,14 @@ function applyMeta() {
   g.healMul = 1 + 0.2 * mlv('mend');
   g.shopMul = 1 - 0.1 * mlv('haggle');
   g.windLeft = mlv('wind');
-  if (mlv('charm')) { const c = charmChoices(1, []); if (c[0]) g.charms[0] = c[0].id; }
+  if (mlv('charm')) { const C = CHARMS[mlv('_charm') - 1], c = C && START_CHARM(C) ? [C] : charmChoices(1, []); if (c[0]) g.charms[0] = c[0].id; }
 }
 function metaRunEnd(win) {
   META.runs++; if (win) META.wins++;
   META.best = Math.max(META.best, Math.round(g.score));
   saveMeta();
   const el = $('rShards');
-  if (el) el.innerHTML = 'Shards this run <b>' + (g.runShards || 0) + '</b> &middot; saved <b>' + META.shards + '</b>. Spend them in the Workshop on the title screen.';
+  if (el) el.innerHTML = 'Shards this run <b>' + (g.runShards || 0) + '</b> &middot; saved <b>' + META.shards + '</b>. Spend them in Character on the title screen.';
 }
 function buyWork(id) {
   const w = WK[id], n = mlv(id);
@@ -14391,7 +14419,108 @@ function buyWork(id) {
   saveMeta(); sfx('buy'); renderWorkshop();
   return true;
 }
+/* ----- the hero's look: body colour, glow colour (visor, chest, blade) and a head piece; saved with the shards.
+   Co-op heroes keep their player colours, so the look shows when you play alone. ----- */
+const LOOK_OPT = {
+  shell: [0xeef2ff, 0x9aa3c0, 0x4a4f63, 0xffd166, 0xff6b6b, 0x6ba8ff, 0xb48cff, 0x7ef2c0],
+  glow: [0x59f0ff, 0xff4040, 0x9dff5a, 0xffc04a, 0xc07aff, 0xffffff],
+  head: ['Antenna', 'Plume', 'Horns', 'Crown', 'Halo']
+};
+const LOOK = { key: '', heads: null, n: 0 };
+function lookHeads() {
+  if (LOOK.heads || !hero.lookM) return LOOK.heads;
+  const S = hero.lookM.S, P = 0xff4d6a, H = 0xe8dcc0, Gd = 0xffd166, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mk = (bx, m) => { const o = new THREE.Mesh(VC.geom(bx), m || mat); o.scale.setScalar(S); o.visible = false; hero.body.add(o); return o; };
+  const horn = x => [[x * 2.5, 11.2, 0.6, 0.9, 0.9, 0.9, H], [x * 2.9, 12, 0.6, 0.8, 1, 0.8, H], [x * 3, 12.9, 0.4, 0.6, 1, 0.6, H]];
+  const spikes = [[-1.9, -1.85], [1.9, -1.85], [-1.9, 1.85], [1.9, 1.85], [0, 1.85], [0, -1.85], [1.9, 0], [-1.9, 0]].map(q => [q[0], 12.9, q[1], 0.6, 1, 0.6, Gd]);
+  LOOK.heads = [null,
+    mk([[0, 12.9, -0.2, 0.8, 1.2, 3.4, P], [0, 13.7, -1.2, 0.8, 1, 2.6, P], [0, 14.3, -2.2, 0.8, 0.8, 1.4, P]]),
+    mk(horn(-1).concat(horn(1))),
+    mk([[0, 12.3, 0, 4.4, 0.6, 4.3, Gd], [0, 12.3, 2.2, 0.6, 0.5, 0.2, P]].concat(spikes)),
+    mk([[0, 14.6, 1.6, 3.6, 0.35, 0.35, 0xffffff], [0, 14.6, -1.6, 3.6, 0.35, 0.35, 0xffffff], [1.6, 14.6, 0, 0.35, 0.35, 3.6, 0xffffff], [-1.6, 14.6, 0, 0.35, 0.35, 3.6, 0xffffff]], basic(0xfff2a0))];
+  return LOOK.heads;
+}
+function coopOn() { try { const s = window.__NET && window.__NET.state && window.__NET.state(); return !!(s && s.role); } catch (e) { return false; } }
+/* apply the saved look to your hero (defaults while in a co-op room); cheap to call often */
+function lookApply(force) {
+  const L = hero.lookM; if (!L) return;
+  const lk = coopOn() ? { shell: 0, glow: 0, head: 0 } : META.look, key = lk.shell + ',' + lk.glow + ',' + lk.head;
+  if (key === LOOK.key && !force) return;
+  LOOK.key = key;
+  L.shell.color.setHex(LOOK_OPT.shell[lk.shell] || LOOK_OPT.shell[0]);
+  const gl = LOOK_OPT.glow[lk.glow] || LOOK_OPT.glow[0];
+  L.glow.color.setHex(gl);
+  L.blade.color.setHex(lk.glow ? new THREE.Color(gl).lerp(new THREE.Color(0xffffff), 0.35).getHex() : 0x9ffcff);
+  const hs = lookHeads(); if (hs) hs.forEach((o, i) => { if (o) o.visible = i === lk.head; });
+}
+/* a small turning preview of your hero on the Character screen (its own little renderer) */
+const PREV = { r: null, sc: null, cam: null, m: null, raf: 0 };
+function lookPreview() {
+  const cv = $('lookCv'); if (!cv) return;
+  try {
+    if (!PREV.r) {
+      PREV.r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: false }); PREV.r.setPixelRatio(1); PREV.r.setSize(84, 84, false);
+      PREV.sc = new THREE.Scene(); PREV.sc.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 4, 3); PREV.sc.add(dl);
+      PREV.cam = new THREE.OrthographicCamera(-0.85, 0.85, 1.55, -0.15, 0.1, 20); PREV.cam.position.set(0, 1.5, 4); PREV.cam.lookAt(0, 0.6, 0);
+    }
+    if (PREV.m) PREV.sc.remove(PREV.m);
+    const m = PREV.m = hero.G.clone(true);
+    m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.visible = true; m.traverse(o => { if (o.isGroup) o.visible = true; });
+    const b = m.children[hero.G.children.indexOf(hero.body)]; if (b) { b.position.set(0, 0, 0); b.scale.set(1, 1, 1); b.rotation.set(0, 0, 0); }
+    PREV.sc.add(m);
+    if (!PREV.raf) {
+      const tick = () => {
+        if ($('workshop').classList.contains('hidden')) { PREV.raf = 0; return; }
+        PREV.raf = requestAnimationFrame(tick);
+        if (PREV.m) PREV.m.rotation.y = performance.now() / 1400;
+        PREV.r.render(PREV.sc, PREV.cam);
+      };
+      PREV.raf = requestAnimationFrame(tick);
+    }
+  } catch (e) { cv.style.display = 'none'; }
+}
+function setLook(k, v) { META.look[k] = v; saveMeta(); sfx('pick'); lookApply(true); renderLook(); }
+function renderLook() {
+  const box = $('lookOpts'); if (!box) return;
+  box.innerHTML = '';
+  const row = (lbl, k, fill) => {
+    const r = document.createElement('div'); r.className = 'lkrow';
+    r.innerHTML = '<span class="lklbl">' + lbl + '</span>';
+    LOOK_OPT[k].forEach((v, i) => {
+      const b = document.createElement('button'); b.className = 'sw' + (META.look[k] === i ? ' on' : '');
+      fill(b, v, i); b.addEventListener('click', () => setLook(k, i)); r.appendChild(b);
+    });
+    box.appendChild(r);
+  };
+  const hex = v => '#' + v.toString(16).padStart(6, '0');
+  row('Body', 'shell', (b, v) => { b.style.background = hex(v); });
+  row('Glow', 'glow', (b, v) => { b.style.background = hex(v); });
+  row('Head', 'head', (b, v) => { b.textContent = v; b.classList.add('txt'); });
+  lookPreview();
+}
+/* the Character screen: pick the starting inspiration and charm. They are kept with the upgrades,
+   so a co-op run starts everyone with the lead's picks, like the upgrades. 0 = random. */
+const START_CHARM = C => C.r === 'c' || C.r === 'u';
+function setStart(key, v) { if (v) META.ups[key] = v; else delete META.ups[key]; saveMeta(); sfx('pick'); renderWorkshop(); }
+function renderStart() {
+  const bi = $('startInsp'), bc = $('startCharm'); if (!bi || !bc) return;
+  const mk = (box, on, k, name, desc, fn) => {
+    const el = document.createElement('button'); el.className = 'card' + (on ? ' on' : '');
+    el.innerHTML = '<span class="k">' + k + (on ? ' &middot; CHOSEN' : '') + '</span><div class="n">' + name + '</div>' + (desc ? '<div class="d">' + desc + '</div>' : '');
+    el.addEventListener('click', fn); box.appendChild(el);
+  };
+  const si = mlv('_insp'); bi.innerHTML = '';
+  mk(bi, !si, 'RANDOM', 'Pick from 3', 'Choose from three random inspirations when the run starts.', () => setStart('_insp', 0));
+  INSPS.forEach((I, i) => mk(bi, si === i + 1, famTag(I.fam), I.name, I.desc, () => setStart('_insp', i + 1)));
+  bc.innerHTML = '';
+  if (!mlv('charm')) { bc.innerHTML = '<p class="small" style="text-align:left">Buy Lucky Start in the Workshop below to start every run with a charm you pick.</p>'; return; }
+  const sc = mlv('_charm');
+  mk(bc, !sc, 'RANDOM', 'Random charm', 'A random charm every run.', () => setStart('_charm', 0));
+  CHARMS.forEach((C, i) => { if (START_CHARM(C)) mk(bc, sc === i + 1, C.r === 'c' ? 'COMMON' : 'UNCOMMON', C.name, C.desc, () => setStart('_charm', i + 1)); });
+}
 function renderWorkshop() {
+  renderStart(); renderLook();
   const box = $('workList'); if (!box) return;
   $('workShards').textContent = META.shards + ' shards' + (SAVE.cloud ? ' · saved to your account' : ' · saved on this device');
   box.innerHTML = '';
@@ -20024,6 +20153,17 @@ function project(x, y, z, out) {
   return out;
 }
 const scr = { x: 0, y: 0, vis: true };
+let HGUN_G = null, HGUN_M = null;
+function heroGun(sw) {
+  let gn = sw.userData.gun;
+  if (!gn) {
+    HGUN_G = HGUN_G || VC.geom([[0, 0, 2.4, 1.3, 1.5, 4.2, 0x3a3f58], [0, 0.35, 5.6, 0.8, 0.8, 2.6, 0x9aa3c0], [0, -1.5, 0.9, 1, 2.2, 1.1, 0x7a5236],
+      [0, 0.35, 7, 0.95, 0.95, 0.3, 0x59f0ff], [0, 0.95, 2, 0.5, 0.3, 1.4, 0xffd166]]);
+    HGUN_M = HGUN_M || new THREE.MeshLambertMaterial({ vertexColors: true });
+    gn = sw.userData.gun = new THREE.Mesh(HGUN_G, HGUN_M); gn.scale.setScalar(0.088); gn.visible = false; sw.add(gn);
+  }
+  return gn;
+}
 function renderHero(p, now) {
   const side = g.view === 'side';
   hero.G.visible = !p.dead;
@@ -20046,6 +20186,11 @@ function renderHero(p, now) {
     hero.sword.rotation.x = 0;
     if (p.swingT > 0) { const k = 1 - p.swingT / p.swingDur; hero.sword.rotation.y = p.swingDir * (-1.4 + 2.8 * Math.min(1, k * 2.2)); }
     else hero.sword.rotation.y = 0.35 + Math.sin(now * 3) * 0.05;
+    /* Barrage Hall: the sword turns into the gun while you shoot (and a moment after), pointed where you aim */
+    const BH_ = p.bh, gunOn = g.scene === 'area' && g.area === 'bullet' && !!BH_ && !g.roomDone && (BH_.aim !== null || (BH_.lastShot > 0 && g.t - BH_.lastShot < 1.5));
+    const gun = heroGun(hero.sword);
+    if (gun.visible !== gunOn) { gun.visible = gunOn; for (const o of hero.sword.children) if (o !== gun) o.visible = !gunOn; }
+    if (gunOn) { let r = (BH_.aim !== null ? BH_.aim : p.face) - p.face; r = Math.atan2(Math.sin(r), Math.cos(r)); hero.sword.rotation.set(0, r, 0); }
     hero.body.position.y = Math.abs(Math.sin(g.t * 12)) * Math.min(1, Math.hypot(p.vx, p.vz) / 5) * 0.08;
     hero.shadow.position.set(p.x, 0.012, p.z);
     hero.boots.visible = false;
@@ -20256,9 +20401,10 @@ function drawAim() {
   aimM.G.visible = !!(on && P);
   if (!aimM.G.visible) return;
   const L = Math.hypot(AIMV.ax, AIMV.az) || 1, ux = AIMV.ax / L, uz = AIMV.az / L;
-  const L0 = 0.55, len = 1.6, R = L0 + len + 0.35, y = 0.07, a = Math.atan2(ux, uz);
+  const L0 = 0.6, R = 4, len = R - 0.55 - L0, y = 0.8, a = Math.atan2(ux, uz);
   aimM.line.position.set(P.x + ux * (L0 + len / 2), y, P.z + uz * (L0 + len / 2)); aimM.line.rotation.y = a; aimM.line.scale.z = len;
   aimM.cross.position.set(P.x + ux * R, y, P.z + uz * R);
+  aimM.cross.quaternion.copy(camera.quaternion); aimM.cross.rotateX(Math.PI / 2);
 }
 /* ================= LOOP ================= */
 let last = performance.now(), acc = 0, musN = 0;
@@ -20273,7 +20419,7 @@ function frame(now) {
     if (n >= 6) acc = 0;
   } else acc = 0;
   render();
-  if ((++musN & 7) === 0) musicFrame();
+  if ((++musN & 7) === 0) { musicFrame(); lookApply(); }
 }
 layout();
 resetScene();
