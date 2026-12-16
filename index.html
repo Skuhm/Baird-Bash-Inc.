@@ -2239,10 +2239,11 @@ function coverLayout(n, opts) {
    every path at least two blocks wide, and the start spot, the exit gates and the middle stay clear. ----- */
 const SHAPE_SETS = [['corners', 'islands'], ['bites'], ['bites', 'islands'], ['divider'], ['divider', 'corners'], ['cross'], ['zig'],
   ['corners', 'bites'], ['cross', 'islands'], ['islands', 'islands'], ['zig', 'corners']];
-function roomShape(keep) {
+function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (the Drum Vaults' whole tiles)
   g.shape = null;
-  const nx = Math.max(8, Math.round(2 * W)), nz = Math.max(8, Math.round(2 * D)), cw = 2 * W / nx, cd = 2 * D / nz;
-  const cx = i => -W + (i + 0.5) * cw, cz = j => -D + (j + 0.5) * cd;
+  const nx = Gd ? Gd.nx : Math.max(8, Math.round(2 * W)), nz = Gd ? Gd.nz : Math.max(8, Math.round(2 * D));
+  const cw = Gd ? Gd.cw : 2 * W / nx, cd = Gd ? Gd.cd : 2 * D / nz, X0 = Gd ? Gd.x0 : -W, Z0 = Gd ? Gd.z0 : -D;
+  const cx = i => X0 + (i + 0.5) * cw, cz = j => Z0 + (j + 0.5) * cd;
   const prot = new Uint8Array(nx * nz);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const x = cx(i), z = cz(j);
@@ -2291,8 +2292,8 @@ function roomShape(keep) {
     }
   }
   if (!best) return false;
-  g.shape = { nx, nz, cw, cd, s: best.s, prot };
-  shapeBuild(best.s, nx, nz, cw, cd);
+  g.shape = { nx, nz, cw, cd, x0: X0, z0: Z0, s: best.s, prot };
+  shapeBuild(best.s, nx, nz, cw, cd, X0, Z0);
   return true;
 }
 /* fill slivers too thin to walk, then check the open floor: enough of it, all in one piece, a path everywhere */
@@ -2324,7 +2325,7 @@ function shapeOk(s, prot, nx, nz) {
   return n === free;
 }
 /* the solid cells become block walls: merged into boxes, drawn in third-unit blocks like the room's own walls */
-function shapeBuild(s, nx, nz, cw, cd) {
+function shapeBuild(s, nx, nz, cw, cd, X0, Z0) {
   const used = new Uint8Array(s.length), o = new THREE.Object3D(), c = new THREE.Color();
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     if (!s[i + j * nx] || used[i + j * nx]) continue;
@@ -2332,12 +2333,12 @@ function shapeBuild(s, nx, nz, cw, cd) {
     let j1 = j;
     for (;;) { let ok = j1 + 1 < nz; for (let a = i; ok && a <= i1; a++) if (!s[a + (j1 + 1) * nx] || used[a + (j1 + 1) * nx]) ok = false; if (!ok) break; j1++; }
     for (let a = i; a <= i1; a++) for (let b = j; b <= j1; b++) used[a + b * nx] = 1;
-    const x0 = -W + i * cw, x1 = -W + (i1 + 1) * cw, z0 = -D + j * cd, z1 = -D + (j1 + 1) * cd;
-    const back = (z0 + z1) / 2 < -D * 0.1 && x1 < W - 0.01, h = back ? 0.8 : 0.45;
+    const x0 = X0 + i * cw, x1 = X0 + (i1 + 1) * cw, z0 = Z0 + j * cd, z1 = Z0 + (j1 + 1) * cd;
+    const back = (z0 + z1) / 2 < -D * 0.1 && i1 < nx - 1, h = back ? 0.8 : 0.45;
     const pr = { kind: 'wall', x: (x0 + x1) / 2, z: (z0 + z1) / 2, round: false, r: 0.45, w: (x1 - x0) / 2, d: (z1 - z0) / 2, hp: null, maxHp: 0, h,
       dead: false, flash: 0, onBreak: null, blocksShots: true, walk: false, data: null, shape: true, mat: wallMat };
     /* drawn out to the room's walls where it touches them, so no gap shows */
-    const vx0 = i === 0 ? x0 - 0.3 : x0, vx1 = i1 === nx - 1 ? x1 + 0.3 : x1, vz0 = j === 0 ? z0 - 0.3 : z0, vz1 = j1 === nz - 1 ? z1 + 0.3 : z1;
+    const vx0 = i === 0 ? -W - 0.3 : x0, vx1 = i1 === nx - 1 ? W + 0.3 : x1, vz0 = j === 0 ? -D - 0.3 : z0, vz1 = j1 === nz - 1 ? D + 0.3 : z1;
     const sx = vx1 - vx0, sz = vz1 - vz0, bx = Math.max(1, Math.round(sx / BS)), by = Math.max(1, Math.round(h / BS)), bz = Math.max(1, Math.round(sz / BS));
     const G = new THREE.Group(); scene.add(G);
     const im = new THREE.InstancedMesh(geo.box, wallMat, bx * by * bz);
@@ -2352,6 +2353,17 @@ function shapeBuild(s, nx, nz, cw, cd) {
     g.props.push(pr);
   }
 }
+/* keep shape walls off cells near these points [x, z, radius] and near the props already placed */
+function shapeKeepNear(pts, m) {
+  const props = g.props.filter(pr => !pr.dead && !pr.shape);
+  m = m == null ? 1.0 : m;
+  return (x, z, cw, cd) => pts.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2]) || props.some(pr => propOverlap(pr, x, z, Math.max(cw, cd) / 2 + m));
+}
+/* take the shape walls back out (a room whose own check fails with them) */
+function shapeUndo() {
+  for (let k = g.props.length - 1; k >= 0; k--) if (g.props[k].shape) { rm(g.props[k].mesh); g.props.splice(k, 1); }
+  g.shape = null;
+}
 function shapeHit(x, z, r) { if (!g.shape) return false; for (const pr of g.props) if ((pr.shape || pr.pit || pr.hop) && propOverlap(pr, x, z, r || 0)) return true; return false; }
 /* move a spot out of the shape walls to the nearest open floor with room round it (spawns) */
 function shapeSpot(x, z, r) {
@@ -2361,7 +2373,7 @@ function shapeSpot(x, z, r) {
   let best = null, bd = 1e9;
   for (let i = 0; i < S.nx; i++) for (let j = 0; j < S.nz; j++) {
     if (!F(i, j) || !F(i + 1, j) || !F(i - 1, j) || !F(i, j + 1) || !F(i, j - 1)) continue;
-    const px = -W + (i + 0.5) * S.cw, pz = -D + (j + 0.5) * S.cd, q = (px - x) * (px - x) + (pz - z) * (pz - z);
+    const px = S.x0 + (i + 0.5) * S.cw, pz = S.z0 + (j + 0.5) * S.cd, q = (px - x) * (px - x) + (pz - z) * (pz - z);
     if (q < bd) { bd = q; best = [px, pz]; }
   }
   return best || [x, z];
@@ -2399,7 +2411,7 @@ function roomHazards(nP, nH) {
     const o = new THREE.Object3D(), c = new THREE.Color();
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const k = h[i + j * nx]; if (!k) continue;
-      const x = -W + (i + 0.5) * cw, z = -D + (j + 0.5) * cd, G = new THREE.Group(); G.position.set(x, 0, z); scene.add(G);
+      const x = S.x0 + (i + 0.5) * cw, z = S.z0 + (j + 0.5) * cd, G = new THREE.Group(); G.position.set(x, 0, z); scene.add(G);
       const pr = { kind: k === 1 ? 'pit' : 'wall', x, z, round: false, r: 0.45, w: cw / 2, d: cd / 2, hp: null, maxHp: 0, h: k === 1 ? 0 : BS,
         dead: false, flash: 0, onBreak: null, blocksShots: false, walk: k === 1, data: null, pit: k === 1, hop: k === 2, mat: wallMat, mesh: G };
       if (k === 1) {
@@ -8943,7 +8955,7 @@ function bh_coreSetup(at) {
 }
 
 defArea({
-  noShape: true,
+  shapeLate: true,   // shaped after the room layout, round its props and the core
   id: 'bullet', name: 'Barrage Hall', tag: 'Roll through fire, flip tables, shoot back', color: 0xff4fd8,
   pal: [0x2c3440, 0x262d38, 0x66708a],
   size: [6, 8.5],
@@ -8965,6 +8977,7 @@ defArea({
     /* layout from the room generator (pool + random parts, checked doable); foes bought with the room's budget */
     const lay = bh_plan(i);
     bh_build(lay);
+    if (i < 3) roomShape(shapeKeepNear(lay.core ? [[lay.core[0], lay.core[1], 2.6]] : [], 0.45));
     if (i === 0) {
       ad.wave = 1;
       /* wave 1 always has a Plinker that flips a table, to show the trick */
@@ -10587,6 +10600,22 @@ function bh_nextHint(ad) {
   }
   function allReached(R) { for (let i = 0; i < CR.N; i++) if (R.open[i] && !R.seen[i]) return false; return true; }
   function reachedNear(R, x, z, r) { let ok = false; around(x, z, Math.ceil(r), j => { if (R.seen[j] && Math.hypot(tx(j) - x, tz(j) - z) <= r) ok = true; }); return ok; }
+  /* shape walls stay off every painted tile and its ring, the vents' lanes, pipes, chutes and the way out */
+  function shapeKeepCr() {
+    const near = shapeKeepNear([], 0.45), ad = g.ad;
+    return (x, z, cw, cd) => {
+      if (near(x, z, cw, cd)) return true;
+      let bad = false;
+      around(x, z, 0, j => { if (CR.mat[j] !== STONE && CR.mat[j] !== GRASS) bad = true; });   // grass under a wall turns to stone
+      around(x, z, 1, j => { if (CR.mat[j] === WATER || CR.mat[j] === OIL) bad = true; });   // no wall dams a pool or a slick
+      if (bad) return true;
+      for (const v of ad.vents || []) if (laneDist(v, x, z) < 0.9) return true;
+      for (const P of ad.pipes || []) for (const j of P.path) if (Math.hypot(tx(j) - x, tz(j) - z) < 1.0) return true;
+      for (const C of ad.chutes || []) if (Math.hypot(C.x - x, C.z - z) < 1.6) return true;
+      const ew = ad.exitWall;
+      return !!(ew && z < -1.5 && Math.abs(x - ew.x) < 3);
+    };
+  }
   function laneDist(v, x, z) {
     const sx = Math.sin(v.face), sz = Math.cos(v.face), x0 = v.x + sx * 0.35, z0 = v.z + sz * 0.35;
     const t = clamp((x - x0) * sx + (z - z0) * sz, 0, v.len);
@@ -10987,6 +11016,16 @@ function bh_nextHint(ad) {
     }
     if (rr() < 0.5) mirrorRoom();
     clearStart();
+    for (let t = 0; t < 3 && roomShape(shapeKeepCr()); t++) {   // block walls round the room's features, before its foes come in; the tiles under them turn to stone
+      const was = [];
+      for (const pr of g.props) if (pr.shape) for (let iz = Math.ceil(pr.z - pr.d); iz <= Math.floor(pr.z + pr.d); iz++) for (let ix = Math.ceil(pr.x - pr.w); ix <= Math.floor(pr.x + pr.w); ix++) {
+        const j = gi(ix, iz); if (j < 0) continue;
+        was.push([j, CR.mat[j], CR.base[j], CR.dep[j]]); paint(ix, iz, STONE);
+      }
+      if (CHECKS[i]()) break;   // the room's own check still has the last word
+      for (const w of was) { CR.mat[w[0]] = w[1]; CR.base[w[0]] = w[2]; CR.dep[w[0]] = w[3]; }
+      shapeUndo();
+    }
     SETUP[i]();
     hint(tip);
   }
@@ -11222,7 +11261,7 @@ function bh_nextHint(ad) {
 
   /* ----- the area ----- */
   defArea({
-    noShape: true,
+    shapeLate: true,   // shaped inside buildRoom, round its features
     id: ID, name: 'The Crucible', tag: 'The floor fights back: shove foes into fire, pits, live water and blasts', color: 0xff9a3d,
     pal: [0x3a3640, 0x34303a, 0x5a4a52],
     size: [6.5, 9.5], takeMul: TAKE,
@@ -12421,10 +12460,17 @@ function dr_build(i, fit) {
     const o = L.gen();
     if (L.mir && rr() < 0.5) dr_mirror(o);
     const need = fit(o, false);
-    if (need && dr_layOk(o.P, need)) { o.id = L.id; dr_props(o.P); return o; }
+    if (need && dr_layOk(o.P, need)) { o.id = L.id; dr_props(o.P); dr_shape(i, need); return o; }
   }
-  const o = pool[0].base(); fit(o, true); o.id = pool[0].id + '-base'; dr_props(o.P);
+  const o = pool[0].base(), need = fit(o, true); o.id = pool[0].id + '-base'; dr_props(o.P); dr_shape(i, need);
   return o;
+}
+/* block walls on whole tiles round the layout: its props, the goal tiles and the start stay open, and every open tile stays reachable */
+function dr_shape(i, need) {
+  if (i > 2) return;
+  const cw = dr_cw(), cd = dr_cd(), pts = (need || []).map(c => [c[0], c[1], 1.6]);
+  pts.push([0, dr_startZ(), 3]);
+  roomShape(shapeKeepNear(pts, 0.6), { x0: -cw - 0.5, z0: -cd - 0.5, nx: 2 * cw + 1, nz: 2 * cd + 1, cw: 1, cd: 1 });
 }
 /* pods for the Hush: 2 (3 on a big budget) from the slots, at least 3 tiles apart */
 function dr_pods(slots) {
@@ -12797,7 +12843,7 @@ function dr_drawUi(bf) {
 
 /* ================= THE AREA ================= */
 defArea({
-  noShape: true,
+  shapeLate: true,   // shaped on whole tiles inside dr_build
   id: 'drum', name: 'The Drum Vaults', tag: 'One step per beat. Move into foes to hit them.', color: 0xffb347,
   pal: [0x3a2c3e, 0x332637, 0xa0704a],
   size: [7, 9.5],
