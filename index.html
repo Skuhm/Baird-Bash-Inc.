@@ -242,6 +242,23 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 /* one button swings and shoots: tap = swing, hold = shoot */
 #bShoot{display:none!important}
 #bAttack::after{content:'HOLD: SHOOT';position:absolute;left:0;right:0;bottom:16%;text-align:center;font-size:8px;letter-spacing:.6px;opacity:.8}
+/* the Character screen on a wide screen: your hero big on the left, the picks and upgrades in columns on the right */
+@media (min-width:820px){
+#workshop .panel{width:min(96vw,1240px);text-align:left}
+#workshop h2,#workshop #workShards{text-align:center}
+#workshop .chgrid{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:28px;align-items:start;margin-top:6px}
+#workshop .chhero{position:sticky;top:0}
+#workshop .lkbox{flex-direction:column;align-items:stretch;gap:14px}
+#workshop #lookCv{width:100%;height:auto;aspect-ratio:1;max-height:min(380px,58vh);border-radius:20px}
+#workshop .lkrow{gap:6px}
+#workshop .sw{width:32px;height:32px}
+#workshop .sw.txt{height:32px;font-size:13px}
+#workshop .chrest .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+#workshop .chrest .cards .card{margin:0;height:100%}
+#workshop .chrest .cards p.small{grid-column:1/-1}
+#workshop #workList{max-height:none;overflow:visible}
+#workshop #workBack{max-width:380px;margin:18px auto 0}
+}
 /* ----- the hero creator screen (the voxel character creator, scoped under #vcRoot) ----- */
 #heroMaker{display:block;padding:0;background:#f5f5f5;overflow:hidden}
 #heroMaker .hmbar{position:absolute;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 56px);padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;display:flex;gap:8px;align-items:center;background:#1f2228;z-index:6}
@@ -335,7 +352,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #vcRoot #vc-psl{margin-top:6px}
 #vcRoot .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 #vcRoot .code.bare{padding:0}
-@media(min-width:900px){#vcRoot #vc-app{grid-template-columns:minmax(0,1fr) 420px;align-items:start}
+@media(min-width:760px){#vcRoot #vc-app{grid-template-columns:minmax(0,1fr) 420px;align-items:start}
 #vcRoot #vc-view{height:calc(100vh - 56px - env(safe-area-inset-top,0px));display:flex;flex-direction:column;padding:20px}
 #vcRoot .card{flex:1;height:auto;max-height:none}
 #vcRoot #vc-panel{height:calc(100vh - 56px - env(safe-area-inset-top,0px));overflow-y:auto;padding-top:24px;max-width:none}}
@@ -469,8 +486,12 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
   <div class="panel">
     <h2>Character</h2>
     <div id="workShards" class="small"></div>
+    <div class="chgrid">
+    <div class="chhero">
     <h3 class="csub">Your hero</h3>
     <div class="lkbox"><canvas id="lookCv" width="84" height="84"></canvas><div id="lookOpts"></div></div>
+    </div>
+    <div class="chrest">
     <h3 class="csub">Starting inspiration</h3>
     <div id="startInsp" class="cards"></div>
     <h3 class="csub">Starting charm</h3>
@@ -478,6 +499,8 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
     <h3 class="csub">Workshop</h3>
     <p class="small">These upgrades are permanent. They apply at the start of every run.</p>
     <div id="workList" class="cards"></div>
+    </div>
+    </div>
     <button class="btn" id="workBack">Back</button>
   </div>
 </div>
@@ -16770,6 +16793,7 @@ function lookPreview() {
       const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 4, 3); PREV.sc.add(dl);
       PREV.cam = new THREE.OrthographicCamera(-0.85, 0.85, 1.55, -0.15, 0.1, 20); PREV.cam.position.set(0, 1.5, 4); PREV.cam.lookAt(0, 0.6, 0);
     }
+    { const px = Math.max(84, Math.min(256, Math.round((cv.clientWidth || 0) / 1.6))); if (PREV.px !== px) { PREV.px = px; PREV.r.setSize(px, px, false); } }   /* more pixels when the box is big (wide screens) */
     if (PREV.m) PREV.sc.remove(PREV.m);
     const m = PREV.m = hero.G.clone(true);
     m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.visible = true;
