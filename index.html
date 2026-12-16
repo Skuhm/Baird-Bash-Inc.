@@ -2220,6 +2220,7 @@ function coverLayout(n, opts) {
     const x = rnd(-W + 1.6, W - 1.6), z = rnd(-D + 2.0, D - 2.6);
     if (Math.abs(x) < 1.2 && z < -D + 3.5) continue;
     if (Math.hypot(x, z - (D - 1.3)) < 2.6) continue;
+    if (shapeHit(x, z, 1.2)) continue;
     if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < 2.6)) continue;
     spots.push([x, z]);
   }
@@ -2230,6 +2231,139 @@ function coverLayout(n, opts) {
       else addProp('wall', s[0], s[1], R() < 0.5 ? { w: rnd(0.9, 1.4), d: 0.28 } : { w: 0.28, d: rnd(0.9, 1.4) });
     } else addProp('crate', s[0], s[1], { w: 0.42, d: 0.42 });
   });
+}
+
+/* ----- room shapes: solid block walls that cut corners, bite into the sides, split the room or stand inside it, so rooms stop
+   being plain rectangles. Built from the room's seed (every phone builds the same room). The open floor stays in one piece with
+   every path at least two blocks wide, and the start spot, the exit gates and the middle stay clear. ----- */
+const SHAPE_SETS = [['corners', 'islands'], ['bites'], ['bites', 'islands'], ['divider'], ['divider', 'corners'], ['cross'], ['zig'],
+  ['corners', 'bites'], ['cross', 'islands'], ['islands', 'islands'], ['zig', 'corners']];
+function roomShape(keep) {
+  g.shape = null;
+  const nx = Math.max(8, Math.round(2 * W)), nz = Math.max(8, Math.round(2 * D)), cw = 2 * W / nx, cd = 2 * D / nz;
+  const cx = i => -W + (i + 0.5) * cw, cz = j => -D + (j + 0.5) * cd;
+  const prot = new Uint8Array(nx * nz);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const x = cx(i), z = cz(j);
+    if ((Math.abs(x) < 2.4 && z > D - 3.4) || (z < -D + 2.6 && GATE_X.some(gx => Math.abs(x - gx) < 1.5))
+      || (Math.abs(x) < 1.3 && Math.abs(z) < 1.3) || (keep && keep(x, z, cw, cd))) prot[i + j * nx] = 1;
+  }
+  const ax = Math.max(2, Math.floor(nx * 0.32)), az = Math.max(2, Math.floor(nz * 0.3));
+  let best = null;
+  for (let tries = 0; tries < 24; tries++) {
+    const s = new Uint8Array(nx * nz);
+    const box = (i0, j0, i1, j1) => { for (let i = Math.max(0, i0); i <= Math.min(nx - 1, i1); i++) for (let j = Math.max(0, j0); j <= Math.min(nz - 1, j1); j++) s[i + j * nx] = 1; };
+    const corner = (sx, sz, a, b) => box(sx ? nx - a : 0, sz ? nz - b : 0, sx ? nx - 1 : a - 1, sz ? nz - 1 : b - 1);
+    const kinds = tries < 20 ? SHAPE_SETS[rri(0, SHAPE_SETS.length - 1)] : ['corners'];
+    for (const k of kinds) {
+      if (k === 'corners' || k === 'cross') {
+        const all = k === 'cross', first = rri(0, 3);
+        [[0, 0], [1, 0], [0, 1], [1, 1]].forEach((c, q) => {
+          if (all || q === first || rr() < 0.45) corner(c[0], c[1], all ? rri(ax - 1, ax) : rri(2, ax), all ? rri(az - 1, az) : rri(2, az));
+        });
+      } else if (k === 'bites') {
+        const both = rr() < 0.6, len = rri(2, 4), dep = rri(2, ax), j0 = rri(3, nz - 4 - len);
+        const sd = rr() < 0.5 ? 0 : 1;
+        if (both || sd === 0) box(0, j0, dep - 1, j0 + len - 1);
+        if (both || sd === 1) { const j1 = rr() < 0.6 ? j0 : rri(3, nz - 4 - len); box(nx - dep, j1, nx - 1, j1 + len - 1); }
+      } else if (k === 'islands') {
+        for (let n = rri(2, 4); n > 0; n--) {
+          const w = rri(1, 3), h = rri(1, 3), i0 = rri(2, nx - 3 - w), j0 = rri(2, nz - 3 - h);
+          box(i0, j0, i0 + w - 1, j0 + h - 1);
+        }
+      } else if (k === 'divider') {
+        const j = rri(Math.floor(nz * 0.3), Math.floor(nz * 0.62));
+        box(0, j, nx - 1, j);
+        for (let n = rri(1, 2); n > 0; n--) { const gw = rri(2, 3), i0 = rri(0, nx - gw); for (let i = i0; i < i0 + gw; i++) s[i + j * nx] = 0; }
+      } else if (k === 'zig') {
+        const j1 = rri(Math.floor(nz * 0.22), Math.floor(nz * 0.38)), j2 = rri(Math.floor(nz * 0.58), Math.floor(nz * 0.72)), l = rr() < 0.5;
+        const span = Math.floor(nx * 0.55);
+        box(l ? 0 : nx - span, j1, l ? span - 1 : nx - 1, j1);
+        box(l ? nx - span : 0, j2, l ? nx - 1 : span - 1, j2);
+      }
+    }
+    for (let q = 0; q < s.length; q++) if (prot[q]) s[q] = 0;
+    if (shapeOk(s, prot, nx, nz)) {
+      let sol = 0; for (let q = 0; q < s.length; q++) sol += s[q];
+      if (!best || sol > best.sol) best = { s, sol };
+      if (sol >= s.length * 0.14) break;      // bold enough to read as a shaped room
+    }
+  }
+  if (!best) return false;
+  g.shape = { nx, nz, cw, cd, s: best.s };
+  shapeBuild(best.s, nx, nz, cw, cd);
+  return true;
+}
+/* fill slivers too thin to walk, then check the open floor: enough of it, all in one piece, a path everywhere */
+function shapeOk(s, prot, nx, nz) {
+  const F = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && !s[i + j * nx];
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      if (!F(i, j)) continue;
+      const in22 = [[0, 0], [-1, 0], [0, -1], [-1, -1]].some(o => F(i + o[0], j + o[1]) && F(i + o[0] + 1, j + o[1]) && F(i + o[0], j + o[1] + 1) && F(i + o[0] + 1, j + o[1] + 1));
+      if (!in22) { if (prot[i + j * nx]) return false; s[i + j * nx] = 1; changed = true; }
+    }
+    if (!changed) break;
+  }
+  let free = 0, solid = 0;
+  for (let q = 0; q < s.length; q++) if (s[q]) solid++; else free++;
+  if (solid < 4 || free < s.length * 0.6) return false;
+  const si = Math.min(nx - 1, Math.floor(W / (2 * W / nx))), sj = nz - 2;
+  if (!F(si, sj)) return false;
+  const seen = new Uint8Array(s.length), st = [si + sj * nx]; seen[st[0]] = 1; let n = 0;
+  while (st.length) {
+    const q = st.pop(); n++;
+    const i = q % nx, j = (q - i) / nx;
+    for (const o of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = i + o[0], b = j + o[1];
+      if (F(a, b) && !seen[a + b * nx]) { seen[a + b * nx] = 1; st.push(a + b * nx); }
+    }
+  }
+  return n === free;
+}
+/* the solid cells become block walls: merged into boxes, drawn in third-unit blocks like the room's own walls */
+function shapeBuild(s, nx, nz, cw, cd) {
+  const used = new Uint8Array(s.length), o = new THREE.Object3D(), c = new THREE.Color();
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    if (!s[i + j * nx] || used[i + j * nx]) continue;
+    let i1 = i; while (i1 + 1 < nx && s[i1 + 1 + j * nx] && !used[i1 + 1 + j * nx]) i1++;
+    let j1 = j;
+    for (;;) { let ok = j1 + 1 < nz; for (let a = i; ok && a <= i1; a++) if (!s[a + (j1 + 1) * nx] || used[a + (j1 + 1) * nx]) ok = false; if (!ok) break; j1++; }
+    for (let a = i; a <= i1; a++) for (let b = j; b <= j1; b++) used[a + b * nx] = 1;
+    const x0 = -W + i * cw, x1 = -W + (i1 + 1) * cw, z0 = -D + j * cd, z1 = -D + (j1 + 1) * cd;
+    const back = (z0 + z1) / 2 < -D * 0.1 && x1 < W - 0.01, h = back ? 0.8 : 0.45;
+    const pr = { kind: 'wall', x: (x0 + x1) / 2, z: (z0 + z1) / 2, round: false, r: 0.45, w: (x1 - x0) / 2, d: (z1 - z0) / 2, hp: null, maxHp: 0, h,
+      dead: false, flash: 0, onBreak: null, blocksShots: true, walk: false, data: null, shape: true, mat: wallMat };
+    /* drawn out to the room's walls where it touches them, so no gap shows */
+    const vx0 = i === 0 ? x0 - 0.3 : x0, vx1 = i1 === nx - 1 ? x1 + 0.3 : x1, vz0 = j === 0 ? z0 - 0.3 : z0, vz1 = j1 === nz - 1 ? z1 + 0.3 : z1;
+    const sx = vx1 - vx0, sz = vz1 - vz0, bx = Math.max(1, Math.round(sx / BS)), by = Math.max(1, Math.round(h / BS)), bz = Math.max(1, Math.round(sz / BS));
+    const G = new THREE.Group(); scene.add(G);
+    const im = new THREE.InstancedMesh(geo.box, wallMat, bx * by * bz);
+    let n = 0;
+    for (let a = 0; a < bx; a++) for (let b = 0; b < by; b++) for (let d = 0; d < bz; d++) {
+      const px = vx0 + (a + 0.5) * sx / bx, py = (b + 0.5) * h / by, pz = vz0 + (d + 0.5) * sz / bz;
+      o.position.set(px, py, pz); o.scale.set(sx / bx, h / by, sz / bz); o.updateMatrix(); im.setMatrixAt(n, o.matrix);
+      const v = (b === by - 1 ? 1.12 : 1) * (1 + (hash2(px * 3.1 + py * 7, pz * 2.3) - 0.5) * 0.14); im.setColorAt(n, c.setRGB(v, v, v)); n++;
+    }
+    im.frustumCulled = false; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    G.add(im); pr.mesh = G;
+    g.props.push(pr);
+  }
+}
+function shapeHit(x, z, r) { if (!g.shape) return false; for (const pr of g.props) if (pr.shape && propOverlap(pr, x, z, r || 0)) return true; return false; }
+/* move a spot out of the shape walls to the nearest open floor with room round it (spawns) */
+function shapeSpot(x, z, r) {
+  const S = g.shape;
+  if (!S || !shapeHit(x, z, r || 0.4)) return [x, z];
+  const F = (i, j) => i >= 0 && j >= 0 && i < S.nx && j < S.nz && !S.s[i + j * S.nx];
+  let best = null, bd = 1e9;
+  for (let i = 0; i < S.nx; i++) for (let j = 0; j < S.nz; j++) {
+    if (!F(i, j) || !F(i + 1, j) || !F(i - 1, j) || !F(i, j + 1) || !F(i, j - 1)) continue;
+    const px = -W + (i + 0.5) * S.cw, pz = -D + (j + 0.5) * S.cd, q = (px - x) * (px - x) + (pz - z) * (pz - z);
+    if (q < bd) { bd = q; best = [px, pz]; }
+  }
+  return best || [x, z];
 }
 
 /* ----- telegraphs: every enemy attack draws its hit zone first; the drawn zone IS the hitbox ----- */
@@ -2617,6 +2751,7 @@ function defFoe(type, d) { FOE[type] = d; EN[type] = { hp: d.hp, r: d.r, speed: 
 function spawnFoe(type, x, z, o) {
   o = o || {};
   const d = FOE[type] || EN[type];
+  if (!o.side && g.shape) { const q = shapeSpot(x, z, d.r + 0.1); x = q[0]; z = q[1]; }
   const e = { type, x, z, y: o.y || 0, vx: 0, vz: 0, vy: 0, kvx: 0, kvz: 0, r: d.r, st: o.st || 'idle', t: 0, tt: 1, cd: rnd(0.6, 1.4), stag: 0, flash: 0,
     spawnT: o.delay === undefined ? 0.7 : o.delay, face: 0, id: newEid(), dead: false, aim: 0, life: 0, bob: R() * 6,
     burn: 0, burnT: 0, burnTick: 0, guard: 0, guardMax: 0, broken: 0, shield: false, side: !!o.side, dir: 1, area: true };
@@ -5435,7 +5570,7 @@ function clearWorld() {
   clearList(g.enemies); clearList(g.bullets); clearList(g.hazards); clearList(g.rings);
   clearList(g.pwaves); clearList(g.fires); clearList(g.hearts); clearList(g.fx);
   clearList(g.shots); clearList(g.bolts); clearList(g.orbs); clearList(g.ledges); g.echoes.length = 0;
-  clearTeles(); clearProps(); clearList(g.coins); clearAreaGroup();
+  clearTeles(); clearProps(); g.shape = null; clearList(g.coins); clearAreaGroup();
   { const A = g.area ? AREAS[g.area] : null; if (A && A.clear) A.clear(); }
   for (const p of PARTS) { p.life = 0; p.m.visible = false; }
   for (const L of LINES) { L.life = 0; L.l.visible = false; }
@@ -5585,6 +5720,7 @@ function enterRoom(door) {
   banner(PROMPT[kind] + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), twistLine() + KINDS[kind].sub, g.stars + 1, 3);
   hint('');
   setView('top'); arena(ROOM_W, ROOM_D); setPalette(kind); placeTopAll();
+  roomShape();
   coverLayout(kind === 'hold' ? 4 : 5);
   if (kind === 'brawl' || kind === 'storm') { g.waves = buildWaves(); g.waveIdx = 0; g.waveT = 1.3; }
   if (kind === 'storm') g.storm = { t: 1.6 };
@@ -6101,6 +6237,7 @@ function rushGold(n) {
 /* ================= TOP-DOWN SPAWN ================= */
 function spawnEnemy(type, x, z, delay) {
   const d = EN[type], L = g.L;
+  if (g.shape) { const q = shapeSpot(x, z, d.r + 0.1); x = q[0]; z = q[1]; }
   const e = { type, x, z, y: 0, vx: 0, vz: 0, vy: 0, kvx: 0, kvz: 0, r: d.r, st: 'walk', t: 0, tt: 1, cd: rnd(0.6, 1.5), stag: 0, flash: 0,
     spawnT: delay === undefined ? 0.7 : delay, face: Math.atan2(nearestP(x, z).x - x, nearestP(x, z).z - z), id: newEid(), dead: false,
     rushHit: false, strafe: R() < 0.5 ? 1 : -1, strafeT: rnd(1.2, 2.4), aim: 0, life: 0, bob: R() * 6,
@@ -6814,6 +6951,7 @@ function updateBrawl() {
 function zoneSpot(z) {
   for (let k = 0; k < 40; k++) {
     const x = rnd(-W + 1.7, W - 1.7), zz = rnd(-D + 1.9, D - 1.9);
+    if (k < 36 && shapeHit(x, zz, 1.4)) continue;
     if (!z || Math.hypot(x - z.x, zz - z.z) > 3.2) return [x, zz];
   }
   return [0, 0];
@@ -8715,6 +8853,7 @@ function bh_coreSetup(at) {
 }
 
 defArea({
+  noShape: true,
   id: 'bullet', name: 'Barrage Hall', tag: 'Roll through fire, flip tables, shoot back', color: 0xff4fd8,
   pal: [0x2c3440, 0x262d38, 0x66708a],
   size: [6, 8.5],
@@ -10993,6 +11132,7 @@ function bh_nextHint(ad) {
 
   /* ----- the area ----- */
   defArea({
+    noShape: true,
     id: ID, name: 'The Crucible', tag: 'The floor fights back: shove foes into fire, pits, live water and blasts', color: 0xff9a3d,
     pal: [0x3a3640, 0x34303a, 0x5a4a52],
     size: [6.5, 9.5], takeMul: TAKE,
@@ -12567,6 +12707,7 @@ function dr_drawUi(bf) {
 
 /* ================= THE AREA ================= */
 defArea({
+  noShape: true,
   id: 'drum', name: 'The Drum Vaults', tag: 'One step per beat. Move into foes to hit them.', color: 0xffb347,
   pal: [0x3a2c3e, 0x332637, 0xa0704a],
   size: [7, 9.5],
@@ -14346,6 +14487,7 @@ function shRender(now) {
   }
 }
 defArea({
+  noShape: true,   // the shaft rooms are their own shape
   id: 'plunge', name: 'The Plunge', tag: 'Fall down the waterfall shaft: stomp foes, shoot straight down', color: 0x59c8ff,
   pal: [0x23314a, 0x283a55, 0x141c2c], size: [6.5, 7], view: 'top',
   rooms: [
@@ -15852,6 +15994,12 @@ function trBuild(props, mx, keep) {
     if (s[0] === 'W') trWallP(x, z, s[3], s[4]); else trPillar(x, z, s[3]);
   }
 }
+/* cells near the hand layout's props and goals stay open */
+function trShapeKeep(L) {
+  const goals = (L.pads || [L.chest || L.ped]).filter(Boolean);
+  const props = g.props.filter(pr => !pr.dead);
+  return (x, z, cw, cd) => goals.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.4) || props.some(pr => propOverlap(pr, x, z, Math.max(cw, cd) / 2 + 1.0));
+}
 function trLayout(i) {
   if (i < 3) {
     const pool = TR_LAY[i], L = pool[trPick('lay' + i, pool.length)], mx = L.mirror && rr() < 0.5 ? -1 : 1;
@@ -16237,6 +16385,7 @@ function trSwingHit(p) {
 }
 
 defArea({
+  shapeLate: true,   // shaped after the hand layout, round its props and goals
   id: 'trials', name: 'Trial Halls', tag: 'Every room makes you an offer', color: 0x7fd8c0,
   pal: [0x4a4436, 0x433d31, 0x7fb8a8],
   size: [6.5, 9],
@@ -16253,6 +16402,7 @@ defArea({
     // a pact lasts its room and the boss, so it carries through a repeated altar room (design 2 can come up twice)
     if (i < 2 || (i === 2 && !g.rvar)) trEndCurse();
     const L = trLayout(i);
+    if (i < 3) roomShape(trShapeKeep(L));
     g.ad.pill = trPill();
     if (i === 0) trTroveEnter(L);
     else if (i === 1) trTrialEnter(L);
@@ -16469,6 +16619,7 @@ function tvOn(c, x, z, r) { return Math.abs(x - c.x) < (r || 0.5) && Math.abs(z 
 function tvAir(p) { return p.dashT > 0 || p.hopT > 0; }
 function tvCellFree(A, x, z) {
   if (Math.abs(x) < 1.3 && (z > D - 2.6 || z < -D + 2.4)) return false;   // the door lane and the relic stand stay clear
+  if (shapeHit(x, z, 0.45)) return false;
   return ![A.spk, A.crm, A.pl, A.pit, A.fv || [], A.cv || []].some(L => L.some(c => c.x === x && c.z === z));
 }
 function tvSnap(v) { return Math.floor(v) + 0.5; }
@@ -16851,6 +17002,7 @@ function enterArea(id, i) {
   const plan = g.areaPlan || [0, 1, 2], step = g.areaStep || 0;
   g.rvar = i < 3 ? plan.slice(0, step).filter(d => d === i).length : 0;
   g.stars = i < 3 ? 1 + Math.round(2 * stepFrac()) : mini ? 4 : 5;
+  if (A.view !== 'side' && i < 3 && !mini && !A.noShape && !A.shapeLate) roomShape(A.shapeKeep);
   rollTwist(i < 3 ? step : 0, A.view === 'side');
   { const sub = twistLine() + (R.sub || '');
     if (g.twist || mini || i === 3 || !seen(sub)) banner((mini ? 'MINI BOSS · ' : '') + R.name.toUpperCase() + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), sub, 0, 2.4); }
