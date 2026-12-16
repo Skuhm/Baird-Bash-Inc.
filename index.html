@@ -1369,7 +1369,7 @@ function buildFloor(w, d, carve) {
       const px = (ix + 0.5) * BS, pz = (iz + 0.5) * BS;
       const i = Math.floor((px - S.x0) / S.cw), j = Math.floor((pz - S.z0) / S.cd);
       const q = i + j * S.nx;
-      if (i < 0 || j < 0 || i >= S.nx || j >= S.nz || !S.s[q] || (!(S.pil && S.pil[q]) && cut(px, pz, 0.6))) continue;
+      if (i < 0 || j < 0 || i >= S.nx || j >= S.nz || !S.s[q] || (S.drop && S.drop[q]) || (!(S.pil && S.pil[q]) && cut(px, pz, 0.6))) continue;   // an open edge has no wall
       const h = carveFront(px, pz, 0.6, S) ? 0.4 : 0.8, ny = Math.round(h / BS);
       for (let k = 0; k < ny; k++) wb.push([px, (k + 0.5) * h / ny, pz, BS, h / ny, BS, k === ny - 1]);
     }
@@ -2275,8 +2275,137 @@ function coverLayout(n, opts) {
 /* ----- room shapes: solid block walls that cut corners, bite into the sides, split the room or stand inside it, so rooms stop
    being plain rectangles. Built from the room's seed (every phone builds the same room). The open floor stays in one piece with
    every path at least two blocks wide, and the start spot, the exit gates and the middle stay clear. ----- */
-const SHAPE_SETS = [['corners', 'islands'], ['bites'], ['bites', 'islands'], ['divider'], ['divider', 'corners'], ['cross'], ['zig'],
-  ['corners', 'bites'], ['cross', 'islands'], ['islands', 'islands'], ['zig', 'corners']];
+/* ---- grown room shapes: every room grows its own outline from its seed, in its zone's style.
+   Open floor grows as blobs joined by halls from the start, the middle, the gates and anything the room must keep open;
+   the rest is cut away. Some cut edges have no wall: walk off there and you fall (a heart, like a pit). ---- */
+const SHAPE_STYLE = {
+  crawl:    { blob: 'round', nb: [3, 5], rb: [1.8, 3.2], hall: 'wiggle', hw: [2, 3], smooth: 1, rough: 0.1, drop: 0.35 },
+  swarm:    { blob: 'round', nb: [4, 6], rb: [2.0, 3.6], hall: 'wiggle', hw: [2, 4], smooth: 3, rough: 0.04, drop: 0.45 },   // caves
+  vault:    { blob: 'box', nb: [4, 6], rb: [1.4, 2.6], hall: 'straight', hw: [2, 2], smooth: 0, rough: 0, drop: 0.4 },      // sharp rooms, tight halls
+  trials:   { blob: 'box', nb: [2, 3], rb: [1.8, 3.2], hall: 'straight', hw: [2, 3], smooth: 0, rough: 0.03, mirror: true, drop: 0.3 },   // mirrored temple
+  bullet:   { blob: 'box', nb: [2, 4], rb: [2.4, 4.2], hall: 'straight', hw: [3, 4], smooth: 0, rough: 0.08, drop: 0.3 },   // wide halls with bays
+  crucible: { blob: 'jag', nb: [3, 5], rb: [2.2, 3.6], hall: 'line', hw: [2, 3], smooth: 1, rough: 0.18, drop: 0.5 },    // torn, jagged
+  drum:     { blob: 'diamond', nb: [3, 5], rb: [2.0, 3.4], hall: 'straight', hw: [2, 3], smooth: 0, rough: 0, drop: 0 }    // stepped diagonals
+};
+const ROOM_GROW = 1.3;   /* a shaped room is this much bigger each way; the camera follows you round it */
+function shapeGrow(nx, nz, prot, st, extra) {
+  const F = new Uint8Array(nx * nz), sc = Math.sqrt(nx * nz) / 15;
+  const set = (i, j) => { if (i >= 0 && j >= 0 && i < nx && j < nz) F[i + j * nx] = 1; };
+  const blob = (cx, cy, rx, ry, kind) => {
+    kind = kind || st.blob;
+    const a1 = rnd(0.05, 0.35), p1 = rnd(0, 6.283), a2 = rnd(0, 0.2), p2 = rnd(0, 6.283), k = rri(2, 4);
+    if (kind === 'diamond') { rx *= 1.35; ry *= 1.35; }
+    for (let i = Math.floor(cx - rx - 2); i <= Math.ceil(cx + rx + 2); i++) for (let j = Math.floor(cy - ry - 2); j <= Math.ceil(cy + ry + 2); j++) {
+      const dx = (i + 0.5 - cx) / rx, dy = (j + 0.5 - cy) / ry, th = Math.atan2(dy, dx);
+      let d;
+      if (kind === 'box') d = Math.max(Math.abs(dx), Math.abs(dy));
+      else if (kind === 'diamond') d = Math.abs(dx) + Math.abs(dy);
+      else d = Math.hypot(dx, dy) / (1 + a1 * Math.sin(k * th + p1) + a2 * Math.sin((k + 2) * th + p2));
+      if (kind === 'jag') d *= 1 + (rr() - 0.5) * 0.45;
+      if (d <= 1) set(i, j);
+    }
+  };
+  const paint = (x, y, w) => { const h = Math.floor(w / 2); for (let i = -h; i < w - h; i++) for (let j = -h; j < w - h; j++) set(Math.floor(x) + i, Math.floor(y) + j); };
+  const hall = (a, b, w) => {
+    if (st.hall === 'straight') {
+      const xs = Math.sign(b[0] - a[0]) || 1, ys = Math.sign(b[1] - a[1]) || 1, xf = rr() < 0.5;
+      const cx = xf ? b[0] : a[0], cy = xf ? a[1] : b[1];
+      for (let t = 0; t <= Math.abs(cx - a[0]) + 0.01; t += 0.5) paint(a[0] + xs * t, a[1], w);
+      for (let t = 0; t <= Math.abs(cy - a[1]) + 0.01; t += 0.5) paint(cx, a[1] + ys * t, w);
+      for (let t = 0; t <= Math.abs(b[0] - cx) + 0.01; t += 0.5) paint(cx + xs * t, cy, w);
+      for (let t = 0; t <= Math.abs(b[1] - cy) + 0.01; t += 0.5) paint(b[0], cy + ys * t, w);
+    } else if (st.hall === 'line') {
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) + 1;
+      for (let t = 0; t <= n; t++) paint(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n, w);
+    } else {
+      let x = a[0], y = a[1];
+      for (let n = 0; n < 300 && Math.hypot(b[0] - x, b[1] - y) > 0.8; n++) {
+        paint(x, y, w);
+        const ang = Math.atan2(b[1] - y, b[0] - x) + rnd(-1, 1);
+        x = clamp(x + Math.cos(ang) * 0.6, 0.5, nx - 0.5); y = clamp(y + Math.sin(ang) * 0.6, 0.5, nz - 0.5);
+      }
+      paint(b[0], b[1], w);
+    }
+  };
+  const hw = () => rri(st.hw[0], st.hw[1]);
+  /* the anchors: the start at the bottom, the middle, and every patch the room keeps open */
+  const anchors = [];
+  const link = (p, rx, ry, kind) => {
+    blob(p[0], p[1], rx, ry, kind);
+    if (anchors.length) { let best = anchors[0], bd = 1e9; for (const q of anchors) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = q; } } hall(best, p, hw()); }
+    anchors.push(p);
+  };
+  link([nx / 2, nz - 1.5], 2.6 * sc, 1.8 * sc);
+  link([nx / 2, nz / 2], rnd(1.6, 2.4) * sc, rnd(1.6, 2.4) * sc);
+  const seen = new Uint8Array(nx * nz);
+  for (let q0 = 0; q0 < nx * nz; q0++) {
+    if (!prot[q0] || seen[q0]) continue;
+    let i0 = 1e9, i1 = -1, j0 = 1e9, j1 = -1; const stq = [q0]; seen[q0] = 1;
+    while (stq.length) {
+      const q = stq.pop(), i = q % nx, j = (q - i) / nx;
+      i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j);
+      for (const o of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + o[0], b = j + o[1], k = a + b * nx; if (a >= 0 && b >= 0 && a < nx && b < nz && prot[k] && !seen[k]) { seen[k] = 1; stq.push(k); } }
+    }
+    /* the patch itself (a cell wider, so nothing is left a sliver), joined from its cell nearest the others */
+    let rep = null, rd = 1e9;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      if (!prot[i + j * nx]) continue;
+      paint(i < nx - 1 ? i + 1 : i, j < nz - 1 ? j + 1 : j, 2);
+      for (const q of anchors) { const d = Math.hypot(q[0] - i - 0.5, q[1] - j - 0.5); if (d < rd) { rd = d; rep = [i + 0.5, j + 0.5]; } }
+    }
+    if (rep) { let best = anchors[0], bd = 1e9; for (const q of anchors) { const d = Math.hypot(q[0] - rep[0], q[1] - rep[1]); if (d < bd) { bd = d; best = q; } } hall(best, rep, hw()); }
+  }
+  /* then the room's own growth: blobs of its zone's kind, each joined to the nearest one already there */
+  const nb = rri(st.nb[0], st.nb[1]) + (extra || 0);
+  for (let n = 0; n < nb; n++) {
+    const r = rnd(st.rb[0], st.rb[1]) * sc, asp = rnd(0.6, 1.5);
+    link([rnd(1.5, nx - 1.5), rnd(1.5, nz - 1.5)], r * Math.sqrt(asp), r / Math.sqrt(asp));
+  }
+  if (st.mirror) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (F[i + j * nx]) F[nx - 1 - i + j * nx] = 1;
+  for (let it = 0; it < (st.smooth || 0); it++) {
+    const G = F.slice();
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      let n = 0; for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) n += a >= 0 && b >= 0 && a < nx && b < nz ? F[a + b * nx] : 0;
+      G[i + j * nx] = n >= 5 ? 1 : n <= 3 ? 0 : F[i + j * nx];
+    }
+    F.set(G);
+  }
+  if (st.rough) {
+    const G = F.slice();
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const q = i + j * nx; let edge = false;
+      for (const o of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + o[0], b = j + o[1]; if (a >= 0 && b >= 0 && a < nx && b < nz && F[a + b * nx] !== F[q]) edge = true; }
+      if (edge && rr() < st.rough) G[q] = 1 - F[q];
+    }
+    F.set(G);
+  }
+  const s = new Uint8Array(nx * nz);
+  for (let q = 0; q < s.length; q++) s[q] = F[q] || prot[q] ? 0 : 1;
+  return s;
+}
+/* the cut edges left open, in stretches: a smooth random field over the room, open where it is low. Never next to the kept patches */
+function shapeDrops(S, st) {
+  const { nx, nz, s, pil, prot } = S, drop = new Uint8Array(nx * nz);
+  if (!st.drop) return drop;
+  const gw = Math.ceil(nx / 4) + 2, gh = Math.ceil(nz / 4) + 2, v = []; for (let k = 0; k < gw * gh; k++) v.push(rr());
+  const at = (i, j) => { const x = i / 4, y = j / 4, a = Math.floor(x), b = Math.floor(y), fx = x - a, fy = y - b, V = (p, q) => v[p + q * gw];
+    return (V(a, b) * (1 - fx) + V(a + 1, b) * fx) * (1 - fy) + (V(a, b + 1) * (1 - fx) + V(a + 1, b + 1) * fx) * fy; };
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const q = i + j * nx; if (!s[q] || pil[q] || at(i, j) > st.drop) continue;
+    let near = false;
+    for (let a = i - 2; !near && a <= i + 2; a++) for (let b = j - 2; !near && b <= j + 2; b++) if (a >= 0 && b >= 0 && a < nx && b < nz && prot[a + b * nx]) near = true;
+    if (!near) drop[q] = 1;
+  }
+  /* keep only the open edge: drop cells next to floor, and one ring of drop behind them; drop cells walled off from the floor go back to wall */
+  const keepD = new Uint8Array(nx * nz), N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (let ring = 0; ring < 2; ring++) for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const q = i + j * nx; if (!drop[q] || keepD[q]) continue;
+    for (const [a, b] of N4) { const u = i + a, w = j + b; if (u < 0 || w < 0 || u >= nx || w >= nz) continue; const r = u + w * nx;
+      if (ring === 0 ? !s[r] : keepD[r] === 1) { keepD[q] = ring + 1; break; } }
+  }
+  for (let q = 0; q < nx * nz; q++) drop[q] = keepD[q] ? 1 : 0;
+  return drop;
+}
 function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (the Drum Vaults' whole tiles)
   g.shape = null;
   const nx = Gd ? Gd.nx : Math.max(8, Math.round(2 * W)), nz = Gd ? Gd.nz : Math.max(8, Math.round(2 * D));
@@ -2288,49 +2417,18 @@ function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (th
     if ((Math.abs(x) < 2.4 && z > D - 3.4) || (z < -D + 2.6 && GATE_X.some(gx => Math.abs(x - gx) < 1.5))
       || (Math.abs(x) < 1.3 && Math.abs(z) < 1.3) || (keep && keep(x, z, cw, cd))) prot[i + j * nx] = 1;
   }
-  const ax = Math.max(2, Math.floor(nx * 0.32)), az = Math.max(2, Math.floor(nz * 0.3));
+  const st = SHAPE_STYLE[g.scene === 'room' ? 'crawl' : g.area] || SHAPE_STYLE.crawl, minF = g.roomGrow ? 0.48 : 0.6;
   let best = null;
   for (let tries = 0; tries < 24; tries++) {
-    const s = new Uint8Array(nx * nz);
-    const box = (i0, j0, i1, j1) => { for (let i = Math.max(0, i0); i <= Math.min(nx - 1, i1); i++) for (let j = Math.max(0, j0); j <= Math.min(nz - 1, j1); j++) s[i + j * nx] = 1; };
-    const corner = (sx, sz, a, b) => box(sx ? nx - a : 0, sz ? nz - b : 0, sx ? nx - 1 : a - 1, sz ? nz - 1 : b - 1);
-    const kinds = tries < 20 ? SHAPE_SETS[rri(0, SHAPE_SETS.length - 1)] : ['corners'];
-    for (const k of kinds) {
-      if (k === 'corners' || k === 'cross') {
-        const all = k === 'cross', first = rri(0, 3);
-        [[0, 0], [1, 0], [0, 1], [1, 1]].forEach((c, q) => {
-          if (all || q === first || rr() < 0.45) corner(c[0], c[1], all ? rri(ax - 1, ax) : rri(2, ax), all ? rri(az - 1, az) : rri(2, az));
-        });
-      } else if (k === 'bites') {
-        const both = rr() < 0.6, len = rri(2, 4), dep = rri(2, ax), j0 = rri(3, nz - 4 - len);
-        const sd = rr() < 0.5 ? 0 : 1;
-        if (both || sd === 0) box(0, j0, dep - 1, j0 + len - 1);
-        if (both || sd === 1) { const j1 = rr() < 0.6 ? j0 : rri(3, nz - 4 - len); box(nx - dep, j1, nx - 1, j1 + len - 1); }
-      } else if (k === 'islands') {
-        for (let n = rri(2, 4); n > 0; n--) {
-          const w = rri(1, 3), h = rri(1, 3), i0 = rri(2, nx - 3 - w), j0 = rri(2, nz - 3 - h);
-          box(i0, j0, i0 + w - 1, j0 + h - 1);
-        }
-      } else if (k === 'divider') {
-        const j = rri(Math.floor(nz * 0.3), Math.floor(nz * 0.62));
-        box(0, j, nx - 1, j);
-        for (let n = rri(1, 2); n > 0; n--) { const gw = rri(2, 3), i0 = rri(0, nx - gw); for (let i = i0; i < i0 + gw; i++) s[i + j * nx] = 0; }
-      } else if (k === 'zig') {
-        const j1 = rri(Math.floor(nz * 0.22), Math.floor(nz * 0.38)), j2 = rri(Math.floor(nz * 0.58), Math.floor(nz * 0.72)), l = rr() < 0.5;
-        const span = Math.floor(nx * 0.55);
-        box(l ? 0 : nx - span, j1, l ? span - 1 : nx - 1, j1);
-        box(l ? nx - span : 0, j2, l ? nx - 1 : span - 1, j2);
-      }
-    }
-    for (let q = 0; q < s.length; q++) if (prot[q]) s[q] = 0;
-    if (shapeOk(s, prot, nx, nz)) {
+    const s = shapeGrow(nx, nz, prot, st, tries >= 12 ? 2 : 0);
+    if (shapeOk(s, prot, nx, nz, minF)) {
       let sol = 0; for (let q = 0; q < s.length; q++) sol += s[q];
-      const deep = shapeDeep(s, nx, nz), sc = sol + 3 * deep;
+      const deep = shapeDeep(s, nx, nz), sc = deep - Math.abs(sol / s.length - 0.36) * 40;
       if (!best || sc > best.sc) best = { s, sol, sc };
-      if (sol >= s.length * 0.14 && deep >= 4) break;      // bold enough to read as a shaped room, and its outline is cut
+      if (sol >= s.length * 0.2 && deep >= 4) break;      // bold enough to read as its own shape, and its outline is cut
     }
   }
-  if (!best) return false;
+  if (!best) { g.shapeFail = (g.shapeFail | 0) + 1; return false; }
   /* solid parts that touch the room's edge cut the island; parts standing alone inside stay as solid block pillars */
   const pil = new Uint8Array(nx * nz), seen = new Uint8Array(nx * nz);
   for (let q0 = 0; q0 < nx * nz; q0++) {
@@ -2343,8 +2441,18 @@ function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (th
     }
     if (!edge) for (const q of comp) pil[q] = 1;
   }
-  g.shape = { nx, nz, cw, cd, x0: X0, z0: Z0, s: best.s, pil, prot, ck: nx + ':' + Array.prototype.join.call(best.s, '') };
-  shapeBuild(best.s, nx, nz, cw, cd, X0, Z0);
+  g.shape = { nx, nz, cw, cd, x0: X0, z0: Z0, s: best.s, pil, prot, minF, ck: nx + ':' + Array.prototype.join.call(best.s, '') };
+  const drop = g.shape.drop = shapeDrops(g.shape, st);
+  let nd = 0; for (let q = 0; q < drop.length; q++) nd += drop[q];
+  g.shape.nDrop = nd;
+  if (nd && !g.haz) g.haz = { h: new Uint8Array(nx * nz) };   // the open edges work like pits
+  /* crates and barrels left out in the cut go */
+  for (let k = g.props.length - 1; k >= 0; k--) {
+    const pr = g.props[k]; if (pr.shape || !pr.hp || pr.dead) continue;
+    const i = Math.floor((pr.x - X0) / cw), j = Math.floor((pr.z - Z0) / cd);
+    if (i >= 0 && j >= 0 && i < nx && j < nz && best.s[i + j * nx]) { rm(pr.mesh); g.props.splice(k, 1); }
+  }
+  shapeBuild(best.s, nx, nz, cw, cd, X0, Z0, drop);
   buildFloor(W, D, g.shape);   // the island itself takes the shape
   dressZone();
   return true;
@@ -2365,7 +2473,7 @@ function shapeDeep(s, nx, nz) {
   return n;
 }
 /* fill slivers too thin to walk, then check the open floor: enough of it, all in one piece, a path everywhere */
-function shapeOk(s, prot, nx, nz) {
+function shapeOk(s, prot, nx, nz, minF) {
   const F = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz && !s[i + j * nx];
   for (let pass = 0; pass < 3; pass++) {
     let changed = false;
@@ -2378,7 +2486,7 @@ function shapeOk(s, prot, nx, nz) {
   }
   let free = 0, solid = 0;
   for (let q = 0; q < s.length; q++) if (s[q]) solid++; else free++;
-  if (solid < 4 || free < s.length * 0.6) return false;
+  if (solid < 4 || free < s.length * (minF || 0.6)) return false;
   const si = Math.min(nx - 1, Math.floor(W / (2 * W / nx))), sj = nz - 2;
   if (!F(si, sj)) return false;
   const seen = new Uint8Array(s.length), st = [si + sj * nx]; seen[st[0]] = 1; let n = 0;
@@ -2393,17 +2501,20 @@ function shapeOk(s, prot, nx, nz) {
   return n === free;
 }
 /* the solid cells become block walls: merged into boxes, drawn in third-unit blocks like the room's own walls */
-function shapeBuild(s, nx, nz, cw, cd, X0, Z0) {
-  const used = new Uint8Array(s.length);
+function shapeBuild(s, nx, nz, cw, cd, X0, Z0, drop) {
+  const used = new Uint8Array(s.length), D0 = drop || new Uint8Array(s.length);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     if (!s[i + j * nx] || used[i + j * nx]) continue;
-    let i1 = i; while (i1 + 1 < nx && s[i1 + 1 + j * nx] && !used[i1 + 1 + j * nx]) i1++;
+    const dk = D0[i + j * nx], same = q => s[q] && !used[q] && D0[q] === dk;
+    let i1 = i; while (i1 + 1 < nx && same(i1 + 1 + j * nx)) i1++;
     let j1 = j;
-    for (;;) { let ok = j1 + 1 < nz; for (let a = i; ok && a <= i1; a++) if (!s[a + (j1 + 1) * nx] || used[a + (j1 + 1) * nx]) ok = false; if (!ok) break; j1++; }
+    for (;;) { let ok = j1 + 1 < nz; for (let a = i; ok && a <= i1; a++) if (!same(a + (j1 + 1) * nx)) ok = false; if (!ok) break; j1++; }
     for (let a = i; a <= i1; a++) for (let b = j; b <= j1; b++) used[a + b * nx] = 1;
     const x0 = X0 + i * cw, x1 = X0 + (i1 + 1) * cw, z0 = Z0 + j * cd, z1 = Z0 + (j1 + 1) * cd;
     const back = (z0 + z1) / 2 < -D * 0.1 && i1 < nx - 1, h = back ? 0.8 : 0.45;
-    const pr = { kind: 'wall', x: (x0 + x1) / 2, z: (z0 + z1) / 2, round: false, r: 0.45, w: (x1 - x0) / 2, d: (z1 - z0) / 2, hp: null, maxHp: 0, h,
+    const pr = dk ? { kind: 'pit', x: (x0 + x1) / 2, z: (z0 + z1) / 2, round: false, r: 0.45, w: (x1 - x0) / 2, d: (z1 - z0) / 2, hp: null, maxHp: 0, h: 0,
+      dead: false, flash: 0, onBreak: null, blocksShots: false, walk: true, data: null, shape: true, pit: true, edge: true, mat: wallMat }   // an open edge: walk off and fall
+      : { kind: 'wall', x: (x0 + x1) / 2, z: (z0 + z1) / 2, round: false, r: 0.45, w: (x1 - x0) / 2, d: (z1 - z0) / 2, hp: null, maxHp: 0, h,
       dead: false, flash: 0, onBreak: null, blocksShots: true, walk: false, data: null, shape: true, mat: wallMat };
     pr.mesh = new THREE.Group();   // drawn by the cut island (buildFloor)
     g.props.push(pr);
@@ -2411,14 +2522,14 @@ function shapeBuild(s, nx, nz, cw, cd, X0, Z0) {
 }
 /* keep shape walls off cells near these points [x, z, radius] and near the props already placed */
 function shapeKeepNear(pts, m) {
-  const props = g.props.filter(pr => !pr.dead && !pr.shape);
+  const props = g.props.filter(pr => !pr.dead && !pr.shape && !pr.hp);   // crates and barrels don't hold the shape back
   m = m == null ? 1.0 : m;
   return (x, z, cw, cd) => pts.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2]) || props.some(pr => propOverlap(pr, x, z, Math.max(cw, cd) / 2 + m));
 }
 /* take the shape walls back out (a room whose own check fails with them) */
 function shapeUndo() {
   for (let k = g.props.length - 1; k >= 0; k--) if (g.props[k].shape) { rm(g.props[k].mesh); g.props.splice(k, 1); }
-  g.shape = null;
+  g.shape = null; g.haz = null;
   if (floorCarve) { buildFloor(W, D); dressZone(); }
 }
 function shapeHit(x, z, r) { if (!g.shape) return false; for (const pr of g.props) if ((pr.shape || pr.pit || pr.hop) && propOverlap(pr, x, z, r || 0)) return true; return false; }
@@ -2439,8 +2550,9 @@ function shapeSpot(x, z, r) {
 /* ----- pits and low walls on the way: a pit costs a heart when you walk in (hop or dash over it), a low wall stops walking but
    not a hop or a dash. Foes on foot go round both; a foe knocked hard into a pit falls. Shots fly over both. ----- */
 function roomHazards(nP, nH) {
-  g.haz = null;
-  const S = g.shape; if (!S) return false;
+  const S = g.shape;
+  g.haz = S && S.nDrop ? { h: new Uint8Array(S.nx * S.nz) } : null;   // the open edges work like pits
+  if (!S) return false;
   const { nx, nz, cw, cd, s, prot } = S;
   nP = nP === undefined ? rri(2, 3) + (g.stars >= 3 ? 1 : 0) : nP; nH = nH === undefined ? rri(1, 2) + (g.stars >= 2 ? 1 : 0) : nH;
   const near = (i, j) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(o => { const a = i + o[0], b = j + o[1]; return a < 0 || b < 0 || a >= nx || b >= nz || s[a + b * nx]; });
@@ -2463,7 +2575,7 @@ function roomHazards(nP, nH) {
     for (let n = 0; n < nH; n++) strip(2, rri(3, 4));
     /* foes on foot still reach every part of the room */
     const t = s.slice(); for (let q = 0; q < t.length; q++) if (h[q]) t[q] = 1;
-    if (!shapeOk(t, prot, nx, nz)) continue;
+    if (!shapeOk(t, prot, nx, nz, (S.minF || 0.6) - 0.06)) continue;
     g.haz = { h };
     const o = new THREE.Object3D(), c = new THREE.Color();
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -5878,7 +5990,8 @@ function enterRoom(door) {
   rollTwist(g.practice ? 0 : g.step, false);
   banner(PROMPT[kind] + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), twistLine() + KINDS[kind].sub, g.stars + 1, 3);
   hint('');
-  setView('top'); arena(ROOM_W, ROOM_D); setPalette(kind); placeTopAll();
+  g.roomGrow = ROOM_GROW;
+  setView('top'); arena(ROOM_W * ROOM_GROW, ROOM_D * ROOM_GROW); setPalette(kind); placeTopAll();
   roomShape(); roomHazards();
   coverLayout(kind === 'hold' ? 4 : 5);
   if (kind === 'brawl' || kind === 'storm') { g.waves = buildWaves(); g.waveIdx = 0; g.waveT = 1.3; }
@@ -11098,7 +11211,7 @@ function bh_nextHint(ad) {
     }
     if (rr() < 0.5) mirrorRoom();
     clearStart();
-    for (let t = 0; t < 3 && roomShape(shapeKeepCr()); t++) {   // block walls round the room's features, before its foes come in; the tiles under them turn to stone
+    for (let t = 0; t < 8 && roomShape(shapeKeepCr()); t++) {   // block walls round the room's features, before its foes come in; the tiles under them turn to stone
       const was = [];
       for (const pr of g.props) if (pr.shape) for (let iz = Math.ceil(pr.z - pr.d); iz <= Math.floor(pr.z + pr.d); iz++) for (let ix = Math.ceil(pr.x - pr.w); ix <= Math.floor(pr.x + pr.w); ix++) {
         const j = gi(ix, iz); if (j < 0) continue;
@@ -12929,6 +13042,7 @@ function dr_drawUi(bf) {
 /* ================= THE AREA ================= */
 defArea({
   shapeLate: true,   // shaped on whole tiles inside dr_build
+  grow: 1.15,   // a little bigger: every tile is a beat
   id: 'drum', name: 'The Drum Vaults', tag: 'One step per beat. Move into foes to hit them.', color: 0xffb347,
   pal: [0x3a2c3e, 0x332637, 0xa0704a],
   size: [7, 9.5],
@@ -15690,7 +15804,7 @@ defArea({
       lanternT: 8, got: 0, endT: 0, hintT: 0, big: null, chest: null, hoarder: null, boss: null, bossDone: false, fused: null,
       sched: i < 3 ? swMix(i) : null, lay: V.lay, set: V.set, edge: V.edge, lane: V.lane, hoard: V.hoard });
     /* a new room shape: rebuild the floor and put the players back on the (always clear) start spot before any prop goes down */
-    if (V.size && (Math.abs(V.size[0] - W) > 1e-3 || Math.abs(V.size[1] - D) > 1e-3)) { arena(V.size[0], V.size[1]); placeTopAll(); }
+    { const k = g.roomGrow || 1; if (V.size && (Math.abs(V.size[0] * k - W) > 1e-3 || Math.abs(V.size[1] * k - D) > 1e-3)) { arena(V.size[0] * k, V.size[1] * k); placeTopAll(); } }
     if (i < 3 && !g.mini) { roomShape(); roomHazards(); }
     SW_LAYS[V.lay](i);
     swDecor(i === 3 ? 10 : 16);
@@ -16251,7 +16365,7 @@ function trBuild(props, mx, keep) {
 /* cells near the hand layout's props and goals stay open */
 function trShapeKeep(L) {
   const goals = (L.pads || [L.chest || L.ped]).filter(Boolean);
-  const props = g.props.filter(pr => !pr.dead);
+  const props = g.props.filter(pr => !pr.dead && !pr.hp);   // crates and barrels don't hold the shape back
   return (x, z, cw, cd) => goals.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.4) || props.some(pr => propOverlap(pr, x, z, Math.max(cw, cd) / 2 + 1.0));
 }
 function trLayout(i) {
@@ -17250,7 +17364,8 @@ function enterArea(id, i) {
   } else {
     setView('top');
     const sz = (i < 3 ? A.rooms[i].size : A.boss.size) || A.size || [ROOM_W, ROOM_D];
-    arena(sz[0], sz[1], A.pal);
+    g.roomGrow = i < 3 && !mini && !A.noShape ? (A.grow || ROOM_GROW) : 0;   // shaped rooms are bigger; the camera follows you
+    arena(sz[0] * (g.roomGrow || 1), sz[1] * (g.roomGrow || 1), A.pal);
     placeTopAll();
   }
   const plan = g.areaPlan || [0, 1, 2], step = g.areaStep || 0;
