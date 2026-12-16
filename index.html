@@ -19888,11 +19888,32 @@ function audioRebuild() {
   if (old) { try { audioQuiet(old.close()); } catch (e) { /* already gone */ } }
   ensureAudio(); musicFrame();
 }
-function audioKick() {
+/* iPhone: play a silent clip on a real tap and ask for the playback audio session, so the game is heard even on silent
+   and the audio context is allowed to start; a context that stays stuck after a real tap is rebuilt on the next one */
+let audioUnlocked = false, silentEl = null;
+function silentWav() {
+  const n = 800, b = new DataView(new ArrayBuffer(44 + n * 2)), w = (o, t) => { for (let i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, 8000, true); b.setUint32(28, 16000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, 'data'); b.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }));
+}
+function audioUnlock() {
+  if (!S.on) return;
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* older phone */ }
+  if (audioUnlocked || !window.URL || !URL.createObjectURL || !window.Blob) return;
+  try {
+    if (!silentEl) { silentEl = document.createElement('audio'); silentEl.setAttribute('playsinline', ''); silentEl.preload = 'auto'; silentEl.src = silentWav(); }
+    const pr = silentEl.play(); if (pr && pr.then) pr.then(() => { audioUnlocked = true; }, () => {}); else audioUnlocked = true;
+  } catch (e) { /* no media element */ }
+}
+function audioKick(e) {
+  const real = e && (e.type === 'touchend' || e.type === 'click' || e.type === 'pointerup' || e.type === 'keydown');
+  if (real) audioUnlock();
   if (audioStale) { audioRebuild(); return; }
   if (S.ctx && S.ctx.state === 'running') return; ensureAudio(); musicFrame();
+  if (real) setTimeout(() => { if (S.on && S.ctx && S.ctx.state !== 'running' && S.ctx.state !== 'closed') audioStale = true; }, 500);
 }
-for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) document.addEventListener(ev, audioKick, true);
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, audioKick, true);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { audioStale = true; if (S.ctx && S.ctx.state === 'running') { try { audioQuiet(S.ctx.suspend()); } catch (e) { /* fine */ } } }
   else if (S.ctx && S.ctx.state !== 'running' && S.ctx.state !== 'closed') { try { audioQuiet(S.ctx.resume()); } catch (e) { /* needs a tap */ } }
