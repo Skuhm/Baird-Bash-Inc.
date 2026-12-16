@@ -11411,184 +11411,395 @@ function platCam(tgt, sh) {
 }
 /* is a point on screen (with a margin)? */
 function platOnScreen(x, y, m) { const c = g.ad.cam; if (!c || !c.hw) return true; m = m || 0; return Math.abs(x - c.x) < c.hw - m && Math.abs(y - c.y) < c.hh - m; }
-/* ================= THE PLUNGE (side view): fall to the bottom, shooting down and stomping =================
-   Mechanics copied from Downwell (see research/downwell.md and downwell-deep2.md). Uses the shaft in 5-side.js:
-   gun-boot shots down that slow your fall and only reload on landing or a stomp, red foes that can't be stomped,
-   combos paid on landing, chasers that drop in from above.
-   Room 1 is the cave biome (most ledges, soft foes), room 2 the bone biome (red ledges fire if you stand on them, skulls
-   that turn red and chase once shot), room 3 the hollow biome (no safe ground, floating lamps are the only reload,
-   murks on fixed paths). The boss copies Downwell's last fight: you fall inside its mouth, the ceiling closes in, only the
-   eye takes damage, it shuts and fires a fan, calls minions, drops teeth, and twice sinks into the next biome. Prefix: pl_ */
-EN.pl_maw = { hp: 1, r: 1.0, speed: 1, score: 2000, kb: 0, gold: 0, stomp: false };
-BUILD.pl_maw = function () {
-  const G = new THREE.Group(), body = lam(0x5a1a2a), petal = lam(0xc24a6a), lidM = lam(0x7a2438);
-  add(G, geo.sphere, body, 2.3, 1.2, 1.0, 0, -1.25, -0.2);
-  for (let i = 0; i < 9; i++) { const x = -2.2 + i * 0.55; add(G, geo.cone, petal, 0.22, 0.7, 0.22, x, -0.35 + Math.abs(i - 4) * -0.08, 0.1); }
-  for (let i = 0; i < 12; i++) add(G, geo.cone, M.spike, 0.07, 0.22, 0.07, -1.9 + i * 0.35, -0.55, 0.55);
-  add(G, geo.sphere, M.white, 0.62, 0.62, 0.5, 0, 0, 0.35);
-  add(G, geo.sphere, basic(0xff3b3b), 0.3, 0.3, 0.2, 0, 0, 0.72);
-  add(G, geo.sphere, M.black, 0.15, 0.15, 0.1, 0, 0, 0.86);
-  const lid = add(G, geo.sphere, lidM, 0.66, 0.66, 0.54, 0, 0, 0.36);
-  lid.visible = false;
-  return { g: G, mats: [body, petal], lid };
-};
-const PL_MINION = [['floater', 'clinger', 'cinder'], ['skull', 'skull', 'cinder'], ['murk', 'murk', 'murk']];
-function plSink(e) {
-  e.phase++;
-  e.st = 'scream'; e.t = 0.9; e.ping = true;
-  e.hp = Math.max(e.hp, e.maxHp * (e.phase === 2 ? 0.655 : 0.325));
-  clearList(g.orbs);
-  banner('IT SINKS', e.phase === 2 ? 'Dive after it. Red ledges below fire if you stand on them.' : 'Dive after it. No safe ground now: bounce on the lamps.', 5, 2.4);
-  sfx('roar'); shake(0.6);
-}
-function plMinions(e) {
-  const pool = PL_MINION[g.biome || 0], n = g.L === 2 ? 3 : 2;
-  for (let i = 0; i < n; i++) {
-    const t = pool[i % pool.length], x = clamp(e.x + (i - (n - 1) / 2) * 1.6, -SW + 0.6, SW - 0.6), y = e.y + 1.6 + rnd(0, 0.8);
-    if (t === 'skull') spawnSkulls(x, y, 1);
-    else if (t === 'murk') spawnMurk(x, y);
-    else if (t === 'clinger') { const c = spawnClinger(x < 0 ? -SW + 0.36 : SW - 0.36, y + 1); c.st = 'tell'; c.t = 0.4; }
-    else { const m = spawnSide(t, x, y, null); if (t === 'cinder') { m.awake = true; m.ang = R() * 6.3; m.aT = 0; } }
+/* ================= THE PLUNGE (island view): drop down a waterfall, island by island, stomping as you land =================
+   Each room is a stack of floating islands down a waterfall. Clear an island, or wait a few seconds, and a waterfall hole opens.
+   Step in and everyone falls to the island below. Steer while you fall: land on a foe to stomp it. Landing reloads your magazine.
+   Room 1 is the root falls (soft foes), room 2 the bone falls (red tiles fire if you stand on them; a skull you hit turns red and
+   charges), room 3 the hollow (the ground breaks under you, landing doesn't reload, floating lamps do; murks drift on set paths).
+   Deep Maw waits in the pool at the bottom: shoot its eye while it is open. Twice it sinks and you drop after it. Prefix: pl_ */
+SPEC.pl_wisp = SPEC.floater; SPEC.pl_hop = SPEC.hopper; SPEC.pl_cling = SPEC.clinger; SPEC.pl_cinder = SPEC.cinder;
+SPEC.pl_skull = SPEC.skull; SPEC.pl_murk = SPEC.murk;
+SPEC.pl_lamp = ['lantern', { m: 0x6a5a7a, d: 0x4a3e58, g: 0xffd070 }, {}];
+const PL_N = [4, 5, 5];
+const PL_SZ = [[6.5, 7], [7.5, 6], [6, 7.5], [7, 6.5], [8, 6], [6.5, 6.5]];
+const PL_BS = [[8, 7.5], [7.5, 8], [8.5, 7]];
+const PL_BIO = [{ top: 0x4c9f5c, side: 0x3f8a50 }, { top: 0xd6cbb0, side: 0xb3a68a }, { top: 0x4e4470, side: 0x3e365e }, { top: 0x3a7a9a, side: 0x2e6480 }];
+const PL_POOL = [['pl_wisp', 'pl_hop', 'pl_hop', 'pl_cling'], ['pl_skull', 'pl_skull', 'pl_hop', 'pl_cinder'], ['pl_murk', 'pl_wisp', 'pl_cinder', 'pl_skull']];
+const PL_NOSTOMP = { pl_cinder: 1, pl_murk: 1, pl_maw: 1 };
+function plTouch(e, n) { eachP(p => { if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + TUNE.pR * 0.75) hurtPlayer(n, e.x, e.z, false, p); }); }
+function plSpot(minD) {
+  for (let k = 0; k < 16; k++) {
+    const x = rnd(-W + 0.8, W - 0.8), z = rnd(-D + 0.8, D - 0.8);
+    if (!g.ps.some(p => Math.hypot(p.x - x, p.z - z) < minD)) return [x, z];
   }
-  burst(e.x, e.y + 0.6, 0.4, 14, 0x2a1a3a, 4, 0.14);
+  return [rnd(-W + 0.8, W - 0.8), -D + 1];
 }
+function plFoe(type, x, z, o) {
+  const e = spawnFoe(type, x, z, o);
+  if (PL_NOSTOMP[type]) e.noStomp = true;
+  if (type === 'pl_lamp') g.ad.lamps.push(e.id);
+  return e;
+}
+defFoe('pl_wisp', { hp: 16, r: 0.4, speed: 1.3, score: 50, gold: 1, kb: 0.6, build: () => foeLook(0xe0f0ff), ai(e, dt) {
+  e.life += dt;
+  if (e.big) { plWispBig(e, dt); return; }
+  const p = nearestP(e.x, e.z); if (!p) return;
+  const a = Math.atan2(p.x - e.x, p.z - e.z), o = Math.sin(e.life * 2.2 + e.bob) * 1.1;
+  stepToward(e, p.x + Math.cos(a) * o, p.z - Math.sin(a) * o, 1.3 * eSpd(), dt, 6);
+  plTouch(e, 1);
+} });
+defFoe('pl_hop', { hp: 20, r: 0.4, speed: 3, score: 60, gold: 1, kb: 0.8, build: () => foeLook(0x3fae5a), ai(e, dt) {
+  e.life += dt;
+  if (e.hopT > 0) {
+    e.hopT -= dt; const k = Math.min(dt, e.hopT + dt) / 0.45;
+    e.x += e.hx * k; e.z += e.hz * k; e.fly = e.hopT > 0.06;
+    if (e.hopT <= 0) e.fly = false;
+    return;
+  }
+  e.cd -= dt;
+  if (e.cd <= 0) {
+    const p = nearestP(e.x, e.z); if (!p) return;
+    const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1, s = Math.min(2.2, d);
+    e.hx = dx / d * s; e.hz = dz / d * s; e.face = Math.atan2(dx, dz); e.hopT = 0.45; e.cd = rnd(0.9, 1.3) / eSpd();
+  } else plTouch(e, 1);
+} });
+defFoe('pl_cling', { hp: 14, r: 0.36, speed: 9, score: 60, gold: 2, kb: 0.4, build: () => foeLook(0x4b3a66), ai(e, dt) {
+  e.life += dt;
+  if (e.st === 'rush') {
+    e.x += e.rvx * dt; plTouch(e, 1);
+    if ((e.rvx > 0 && e.x >= W - 0.45) || (e.rvx < 0 && e.x <= -W + 0.45)) { e.st = 'idle'; e.cd = rnd(1.2, 1.8); }
+    return;
+  }
+  e.face = e.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+  if (e.st === 'tell') { e.t -= dt; if (e.t <= 0) { e.st = 'rush'; e.rvx = (e.x < 0 ? 1 : -1) * 9 * eSpd(); sfx('dash'); } return; }
+  e.x += clamp((e.x < 0 ? -W + 0.45 : W - 0.45) - e.x, -1, 1) * 3 * dt;
+  const p = nearestP(e.x, e.z); if (!p) return;
+  e.z += clamp(p.z - e.z, -1, 1) * 1.6 * eSpd() * dt;
+  e.cd -= dt;
+  if (e.cd <= 0 && Math.abs(p.z - e.z) < 0.7) {
+    e.st = 'tell'; e.t = wu(0.55);
+    tele({ shape: 'rect', x: e.x < 0 ? -W : W, z: e.z, face: e.x < 0 ? Math.PI / 2 : -Math.PI / 2, len: 2 * W, w: 0.8, time: e.t, dmg: 0, owner: e });
+  }
+} });
+defFoe('pl_cinder', { hp: 26, r: 0.42, speed: 1.4, score: 90, gold: 3, kb: 0.5, build: () => foeLook(0xd2452a), ai(e, dt) {
+  e.life += dt;
+  const a = e.life * 0.6 + e.bob, rx = Math.max(1, W - 1.6), rz = Math.max(1, D - 1.6);
+  stepToward(e, Math.sin(a) * rx, Math.cos(a) * rz, 1.4 * eSpd(), dt, 5);
+  e.cd -= dt;
+  if (e.cd <= 0) {
+    const p = nearestP(e.x, e.z); e.cd = rnd(2.3, 2.9) / eSpd();
+    if (p) { addBullet(e.x, e.z, Math.atan2(p.x - e.x, p.z - e.z), 4.5 * eSpd(), false); sfx('spit'); }
+  }
+  plTouch(e, 1);
+} });
+defFoe('pl_skull', { hp: 24, r: 0.38, speed: 1.2, score: 70, gold: 2, kb: 0.6, build: () => foeLook(0xe8e0c8), ai(e, dt) {
+  e.life += dt;
+  if (!e.mad && e.hp < e.maxHp) { e.mad = true; e.noStomp = true; pop('!', e.x, 1.6, e.z, 'word'); sfx('roar'); }
+  const p = nearestP(e.x, e.z); if (!p) return;
+  stepToward(e, p.x, p.z, (e.mad ? 4.2 : 1.1) * eSpd(), dt, e.mad ? 10 : 4);
+  plTouch(e, 1);
+} });
+defFoe('pl_murk', { hp: 18, r: 0.38, speed: 1.6, score: 70, gold: 2, kb: 0, build: () => foeLook(0x3f7a5a), ai(e, dt) {
+  e.life += dt;
+  if (e.pax === undefined) { e.pax = e.x; e.paz = e.z; e.pbx = -e.x; e.pbz = rnd(-D + 1, D - 1); e.leg = 0; }
+  const tx = e.leg ? e.pax : e.pbx, tz = e.leg ? e.paz : e.pbz;
+  if (stepToward(e, tx, tz, 1.6 * eSpd(), dt, 4) < 0.2) e.leg = 1 - e.leg;
+  plTouch(e, 1);
+} });
+defFoe('pl_lamp', { hp: 1, r: 0.34, speed: 0, score: 10, gold: 0, kb: 0, build: () => foeLook(0xffd070), ai(e, dt) { e.life += dt; } });
+defFoe('pl_maw', { hp: 1, r: 1.0, speed: 0, score: 2000, kb: 0, gold: 0, build() {
+  const G = new THREE.Group(), body = lam(0x5a1a2a), petal = lam(0xc24a6a);
+  add(G, geo.sphere, body, 1.2, 0.9, 1.0, 0, 0.9, 0);
+  for (let i = 0; i < 8; i++) add(G, geo.cone, petal, 0.18, 0.5, 0.18, Math.sin(i * 0.8) * 1.1, 1.5, Math.cos(i * 0.8) * 0.9);
+  add(G, geo.sphere, M.white, 0.4, 0.4, 0.3, 0, 1.1, 0.75);
+  add(G, geo.sphere, basic(0xff3b3b), 0.2, 0.2, 0.15, 0, 1.1, 0.95);
+  return { g: G, mats: [body, petal] };
+}, ai(e, dt) { plMawAi(e, dt); } });
+/* ---- the waterfall hole, red tiles and spray: looks only, kept outside the game state ---- */
+const PLV = { G: null, hole: null, rim: null, sp: [], reds: [] };
+function plVis() {
+  if (PLV.G) return PLV;
+  const G = new THREE.Group(); G.userData.nonet = true; scene.add(G); PLV.G = G;
+  PLV.hole = add(G, geo.circle, basic(0x0a2a3a, 0.95), 1, 1, 1, 0, 0.02, 0);
+  PLV.rim = add(G, geo.outline, basic(0xe8fbff, 0.9), 1, 1, 1, 0, 0.03, 0);
+  for (let i = 0; i < 10; i++) PLV.sp.push(add(G, geo.box, basic(0xe8fbff, 0.9), 0.11, 0.11, 0.11, 0, 0, 0));
+  for (let i = 0; i < 5; i++) PLV.reds.push(add(G, geo.box, basic(0xff4a3a, 0.5), 1.1, 0.04, 1.1, 0, 0.02, 0));
+  return PLV;
+}
+function plTint(b) { const B = PL_BIO[b]; floorA.color.setHex(B.top); floorB.color.setHex(B.side); slabTint(); }
+/* build the next island: a new shape (so it looks new), the biome's ground, a hole spot, red tiles on the bone falls */
+function plIsland() {
+  const A = g.ad, s = A.boss || A.i === 3 ? PL_BS[Math.min(2, A.phase - 1)] : A.pool ? [6, 6] : PL_SZ[(A.isl + A.sz0) % PL_SZ.length];
+  arena(s[0], s[1]);
+  plTint(A.pool ? 3 : A.bio);
+  A.islT = 0; A.brkT = 2.2;
+  A.hole = { x: 0, z: 0, r: 0.95, open: false };
+  { const h = plSpot(2.6); A.hole.x = h[0]; A.hole.z = h[1]; }
+  A.reds = [];
+  if (A.bio === 1 && !A.pool) for (let k = 0; k < 3 + (g.L === 2 ? 1 : 0); k++) {
+    const r = plSpot(1.6); if (Math.hypot(r[0] - A.hole.x, r[1] - A.hole.z) > 1.6) A.reds.push({ x: r[0], z: r[1], f: 0, cd: 0 });
+  }
+}
+function plWave() {
+  const A = g.ad, pool = PL_POOL[A.bio], n = Math.min(7, 3 + A.isl + (g.L === 2 ? 1 : 0));
+  /* one soft foe right under the lead player, so a good fall lands a stomp */
+  const h = leadP() || g.p;
+  if (h) plFoe(A.bio === 1 ? 'pl_skull' : A.bio === 2 ? 'pl_wisp' : 'pl_hop', clamp(h.x + rnd(-0.6, 0.6), -W + 0.7, W - 0.7), clamp(h.z + rnd(-0.6, 0.6), -D + 0.7, D - 0.7), { delay: 0.2 });
+  for (let k = 1; k < n; k++) {
+    const t = pool[(k + A.isl) % pool.length];
+    if (t === 'pl_cling') plFoe(t, rr() < 0.5 ? -W + 0.45 : W - 0.45, rnd(-D + 1, D - 1), { delay: 0.3 });
+    else { const s = plSpot(1.8); plFoe(t, s[0], s[1], { delay: 0.3 + k * 0.08 }); }
+  }
+  if (A.bio === 2) for (let k = 0; k < 2; k++) { const s = plSpot(2); plFoe('pl_lamp', s[0], s[1], { delay: 0.3, hp: 1 }); }
+}
+function plDrop() {
+  const A = g.ad;
+  A.fall = 0.9; A.mid = false; A.hole.open = false; A.autoT = 0;
+  for (const e of g.enemies) if (!e.dead && e.type !== 'pl_maw') kill(e, 'silent');
+  A.lamps = [];
+  clearList(g.bullets); clearList(g.hazards); clearList(g.orbs); clearTeles();
+  A.reds = [];
+  eachP(p => { p.iframe = Math.max(p.iframe, 1.3); });
+  sfx('splash');
+}
+function plMaw() { const A = g.ad; return g.enemies.find(e => e.id === A.mawId && !e.dead) || null; }
+function plMid() {
+  const A = g.ad;
+  A.mid = true; A.isl++;
+  if (A.boss) {
+    const b = plMaw();
+    A.bio = Math.min(2, A.phase - 1);
+    plIsland();
+    if (b) { b.x = 0; b.z = -D + 1.8; b.st = 'intro'; b.t = 1.2; b.shield = true; }
+  } else {
+    A.pool = A.isl >= A.n;
+    plIsland();
+    if (!A.pool) plWave();
+  }
+  eachP(p => { p.x = clamp(p.x, -W + 0.6, W - 0.6); p.z = clamp(p.z, -D + 0.6, D - 0.6); });
+}
+function plLand() {
+  const A = g.ad;
+  A.fall = 0;
+  shake(0.25); sfx('land');
+  eachP(p => withP(p, () => {
+    burst(p.x, 0.15, p.z, 12, 0xe8fbff, 4, 0.12);
+    let hit = 0;
+    for (const e of g.enemies) {
+      if (e.dead || !canStomp(e)) continue;
+      if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.45) {
+        e.spawnT = 0;
+        strike(e, 'stomp', TUNE.stompBase * 1.5, 0, 0, 0.3, { fin: hasMast('boots'), still: takeStill() });
+        hit++;
+      }
+    }
+    if (hit) {
+      pop(hit > 1 ? 'STOMP x' + hit : 'STOMP!', p.x, 2.2, p.z, 'gold'); sfx('stomp'); g.hitstop = Math.max(g.hitstop, 0.06);
+      if (hasMast('boots')) p.ammo = Math.min(p.ammoMax + 2, (p.ammo || 0) + 2);
+    }
+  }));
+  if (A.bio !== 2 || A.pool) syncMag(true);
+  if (A.boss) eachP(q => withP(q, () => heal(10)));
+  if (A.pool) { burst(0, 0.3, 0, 30, 0x8ad8ff, 6, 0.16); areaRoomEnd(true); }
+}
+/* ---- Deep Maw: sits at the back of the pool island; only its open eye takes full damage ---- */
+const PL_MIN = [['pl_wisp', 'pl_hop'], ['pl_skull', 'pl_skull'], ['pl_murk', 'pl_lamp']];
 function plFan(e) {
-  const p = nearestP(e.x, e.y), n = g.L === 2 ? 4 : 3, ox = e.x, oy = e.y + 0.6;
-  const dx = p.x - ox, dy = p.y + 0.5 - oy, d = Math.hypot(dx, dy) || 1, base = Math.atan2(dx / d, dy / d);
-  for (let i = 0; i < n; i++) {
-    const a = base + (i - (n - 1) / 2) * 0.32, sp = 4.6 * eSpd();
-    const m = add(scene, geo.sphere, M.orbB, 0.26, 0.26, 0.26, ox, oy, 0.3);
-    add(m, geo.sphere, M.orbGlow, 1.7, 1.7, 1.7, 0, 0, 0);
-    g.orbs.push({ x: ox, y: oy, vx: Math.sin(a) * sp, vy: Math.cos(a) * sp, r: 0.26, life: 3.4, mesh: m, dead: false, src: e });
-  }
+  const p = nearestP(e.x, e.z); if (!p) return;
+  const n = (g.L === 2 ? 4 : 3) + (e.phase === 3 ? 1 : 0), base = Math.atan2(p.x - e.x, p.z - e.z), sp = 4.6 * eSpd();
+  for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.32; addBullet(e.x + Math.sin(a), e.z + Math.cos(a), a, sp, true); }
   sfx('spit');
 }
-function plTooth() {
-  const x = rnd(-SW + 0.5, SW - 0.5), y = g.crushY - 0.7;
-  const m = add(scene, geo.cone, M.spike, 0.16, 0.42, 0.16, x, y, 0.3);
-  m.rotation.z = Math.PI;
-  add(m, geo.sphere, M.orbGlow, 1.6, 1.0, 1.6, 0, 0, 0);
-  g.orbs.push({ x, y, vx: 0, vy: -5.4 * eSpd(), r: 0.22, life: 4, mesh: m, dead: false });
+function plTooth(e) {
+  const ps = liveP(); if (!ps.length) return;
+  const p = rpick(ps), x = clamp(p.x + rnd(-1.4, 1.4), -W + 0.6, W - 0.6), z = clamp(p.z + rnd(-1.4, 1.4), -D + 0.6, D - 0.6);
+  tele({ shape: 'circle', x, z, r: 0.75, time: wu(0.9), dmg: 1, owner: e, fx: t => { burst(t.x, 0.3, t.z, 8, 0xe8f0f0, 4, 0.12); sfx('thud'); } });
+}
+function plMinions(e) {
+  const pool = PL_MIN[g.ad.bio], n = g.L === 2 ? 3 : 2;
+  for (let i = 0; i < n; i++) plFoe(pool[i % pool.length], clamp(e.x + (i - (n - 1) / 2) * 1.6, -W + 0.7, W - 0.7), clamp(e.z + 1.8, -D + 0.7, D - 0.7), { delay: 0.6 });
+  burst(e.x, 0.6, e.z + 1, 14, 0x2a1a3a, 4, 0.14);
+}
+function plSink(e) {
+  const A = g.ad;
+  e.phase++; e.st = 'sink'; e.t = 1.0; e.shield = true;
+  e.hp = Math.max(e.hp, e.maxHp * (e.phase === 2 ? 0.655 : 0.325));
+  clearList(g.bullets); clearTeles();
+  banner('IT SINKS', 'Jump in the hole after it.', 5, 2.2);
+  sfx('roar'); shake(0.6);
 }
 function plMawAi(e, dt) {
-  const h = leadP(), L = g.L;
-  const lid = e.vis.lid; lid.visible = !!e.ping;
-  if (e.st !== 'scream' && e.st !== 'sink' && e.st !== 'wait' && e.st !== 'intro') {
+  const A = g.ad, L = g.L;
+  e.life += dt;
+  if (A.fall > 0) return;
+  if (e.st !== 'sink' && e.st !== 'intro') {
     const f = e.hp / e.maxHp;
     if ((e.phase === 1 && f <= 0.66) || (e.phase === 2 && f <= 0.33)) { plSink(e); return; }
   }
-  e.txT -= dt;
-  if (e.txT <= 0) { e.tx = rnd(-0.9, 0.9); e.txT = rnd(1.4, 2.2); }
-  const sway = () => { e.x += clamp(e.tx - e.x, -1, 1) * 1.4 * dt; };
-  const keep = () => {
-    e.y -= e.fall * dt;
-    if (e.y < h.y - 9) e.y = h.y - 9;
-    if (e.y > h.y - 5.6) e.y = h.y - 5.6;
-  };
-  if (h.y < e.y - 0.6 && e.st !== 'sink' && e.st !== 'dive' && e.st !== 'scream') { e.st = 'dive'; e.ping = true; }
+  e.shield = e.st !== 'open';
+  if (e.st === 'sink') {
+    e.t -= dt;
+    if (e.t <= 0 && !A.hole.open) { A.hole.x = e.x; A.hole.z = clamp(e.z + 1.6, -D + 1, D - 1); A.hole.open = true; A.autoT = 6; pop('DROP!', A.hole.x, 1.8, A.hole.z, 'gold'); }
+    return;
+  }
   e.toothT -= dt;
-  if (e.toothT <= 0 && e.st !== 'sink' && e.st !== 'wait') { plTooth(); e.toothT = rnd(1.7, 2.5) / (1 + 0.15 * L + 0.1 * (e.phase - 1)); }
+  if (e.toothT <= 0) { plTooth(e); e.toothT = rnd(1.7, 2.5) / (1 + 0.15 * L + 0.1 * (e.phase - 1)); }
+  e.txT -= dt; if (e.txT <= 0) { e.tx = rnd(-W + 2, W - 2); e.txT = rnd(1.6, 2.4); }
+  e.x += clamp(e.tx - e.x, -1, 1) * 1.1 * dt;
+  const p = nearestP(e.x, e.z); if (p) e.face = Math.atan2(p.x - e.x, p.z - e.z);
   switch (e.st) {
-    case 'intro': e.t -= dt; keep(); if (e.t <= 0) { e.st = 'open'; e.t = 0; e.hp0 = e.hp; e.ping = false; } break;
-    case 'open':
-      sway(); keep(); e.t += dt;
-      if (e.hp0 - e.hp >= e.maxHp * 0.07 || e.t > 4.5) { e.st = 'shut'; e.t = 0.45; e.ping = true; sfx('clink'); }
-      break;
-    case 'shut': sway(); keep(); e.t -= dt; if (e.t <= 0) { e.st = 'wind'; e.t = wu(0.75); e.next = 'fan'; } break;
+    case 'intro': e.t -= dt; if (e.t <= 0) { e.st = 'open'; e.t = 0; e.hp0 = e.hp; } break;
+    case 'open': e.t += dt; if (e.hp0 - e.hp >= e.maxHp * 0.07 || e.t > 4.5) { e.st = 'shut'; e.t = 0.45; sfx('clink'); } break;
+    case 'shut': e.t -= dt; if (e.t <= 0) { e.st = 'wind'; e.t = wu(0.75); e.next = 'fan'; } break;
     case 'wind':
-      keep(); e.t -= dt;
+      e.t -= dt;
       if (e.t <= 0) {
-        if (e.next === 'fan') { plFan(e); if (L === 2 && !e.again) { e.again = true; e.t = wu(0.55); break; } e.again = false; e.st = 'wind'; e.t = wu(0.6); e.next = 'call'; }
+        if (e.next === 'fan') { plFan(e); if (L === 2 && !e.again) { e.again = true; e.t = wu(0.55); break; } e.again = false; e.t = wu(0.6); e.next = 'call'; }
         else { plMinions(e); e.st = 'rest'; e.t = 0.6; }
       }
       break;
-    case 'rest': sway(); keep(); e.t -= dt; if (e.t <= 0) { e.st = 'open'; e.t = 0; e.hp0 = e.hp; e.ping = false; } break;
-    case 'dive':
-      e.y -= 13 * dt;
-      if (e.y <= h.y - 6.5) { e.st = 'open'; e.t = 0; e.hp0 = e.hp; e.ping = false; }
-      break;
-    case 'scream': e.t -= dt; if (e.t <= 0) { e.st = 'sink'; sfx('boom'); } break;
-    case 'sink':
-      e.y -= 15 * dt;
-      if (e.y < h.y - 16) {
-        g.biome = Math.min(2, e.phase - 1); g.crushV *= 1.2;
-        eachP(q => withP(q, () => heal(10)));
-        e.st = 'wait';
-      }
-      break;
-    case 'wait': if (h.y - e.y < 7.5) { e.st = 'open'; e.t = 0; e.hp0 = e.hp; e.ping = false; sfx('roar'); } break;
+    case 'rest': e.t -= dt; if (e.t <= 0) { e.st = 'open'; e.t = 0; e.hp0 = e.hp; } break;
     default: e.st = 'open';
   }
-  e.x = clamp(e.x, -0.9, 0.9);
-  /* the mouth below the eye hurts and throws you back up */
-  for (const q of g.ps) {
-    if (q.dead || q.down) continue;
-    if (Math.abs(q.x - e.x) < 2.3 && q.y < e.y - 0.3 && q.y > e.y - 2.6 && hurtPlayer(1, e.x, 0, false, q)) { q.vy = TUNE.bounce; q.grounded = false; q.ledge = null; }
-  }
+  plTouch(e, 1);
 }
-function plStart(i) {
-  shaftG.visible = true; crusher.visible = i === 3 && !g.mini;
-  g.biome = i < 3 ? i : 0;
-  buildShaft(i === 3);
-  g.ad.i = i;
-  if (i === 3 && g.mini) {
-    const e = spawnSide('cinder', 0, g.p.y - 4.5, null);
-    e.hp = e.maxHp = foeHp(300); e.noShove = true;
-    miniMark(e, 1.7);
-    g.ad.boss = e;
-    sfx('roar');
-  } else if (i === 3) {
-    const e = spawnSide('pl_maw', 0, g.p.y - 7.5, null);
-    e.hp = e.maxHp = foeHp(360);
-    e.boss = true; e.heavy = true; e.noStomp = true; e.noShove = true;
-    e.cyO = 0; e.hxO = 0.72; e.hyO = 0.62; e.r = 1.0;
-    e.sideAi = plMawAi; e.phase = 1; e.st = 'intro'; e.t = 1.2; e.ping = true;
-    e.tx = 0; e.txT = 0; e.toothT = 2.5; e.fall = 1.6 + 0.2 * g.L; e.hp0 = e.hp;
-    g.ad.boss = e;
-    sfx('roar');
+/* the mini boss: a giant wisp that can't be stomped; it drifts after you and fires fans */
+function plWispBig(e, dt) {
+  const p = nearestP(e.x, e.z); if (!p) return;
+  stepToward(e, p.x, p.z, 0.9 * eSpd(), dt, 3);
+  e.cd -= dt;
+  if (e.cd <= 0) {
+    e.cd = g.ad.mbRage ? 2.2 : 3.0;
+    const a0 = Math.atan2(p.x - e.x, p.z - e.z);
+    for (let k = 0; k < 5; k++) addBullet(e.x, e.z, a0 + (k - 2) * 0.3, 4.2 * eSpd(), true);
+    sfx('spit');
   }
+  plTouch(e, 1);
 }
 defArea({
-  id: 'plunge', name: 'The Plunge', tag: 'Fall to the bottom, shooting down and stomping', color: 0x59c8ff,
-  pal: [0x23314a, 0x283a55, 0x141c2c],
-  view: 'side', sideShaft: true, diveDash: true, bumpCap: 2, safeStomp: true,
+  id: 'plunge', name: 'The Plunge', tag: 'Drop down the waterfall island by island, stomping as you land', color: 0x59c8ff,
+  pal: [0x23314a, 0x283a55, 0x141c2c], size: [6.5, 7], view: 'top',
   rooms: [
-    { name: 'Root Shaft', sub: 'Fall to the bottom. In the air, ATTACK fires down and slows you. Landing reloads. DASH jumps on a ledge and dives straight down in the air. Stomp soft foes', rule: 'Red foes cannot be stomped, but landing on one only bounces you. A foe only knocks you up on its first 2 hits. Land a combo of 4 or more kills for a payout.' },
-    { name: 'Bone Shaft', sub: 'Red ledges fire if you stand on them. A skull you shoot turns red and chases, so stomp it', rule: 'Red ledges fire after a short fill. Shot skulls turn red and charge.' },
-    { name: 'Hollow Shaft', sub: 'No safe ledges. Stomp the floating lamps to bounce and reload. Dark murks cannot be stomped', rule: 'Every ledge is red. Lamps are the only reload. Murks drift on set paths.' }
+    { name: 'Root Falls', sub: 'Clear the island or wait, then step in the waterfall hole. Steer as you fall: land on a foe to stomp it. Landing reloads', rule: 'Red foes can\'t be stomped. The hole opens when the island is clear, or after 8s.' },
+    { name: 'Bone Falls', sub: 'Red tiles fire if you stand on them. A skull you hit turns red and charges, so stomp it first', rule: 'Red tiles fire after a short fill. Hit skulls turn red and charge.' },
+    { name: 'Hollow Falls', sub: 'The ground breaks under you. Landing no longer reloads: break the lamps. Murks drift on set paths', rule: 'Breaking ground follows you. Lamps are the only reload. Murks can\'t be stomped.' }
   ],
-  mini: { name: 'The Spray Wisp', sub: 'A giant wisp that falls just below you. It cannot be stomped: shoot it. Stomp the lamps it calls to reload.',
-    add() { const s = rr() < 0.5 ? -1 : 1; spawnSide('floater', s * rnd(1, SW - 1), g.p.y - 6, null); } },
-  boss: { name: 'Deep Maw', sub: 'Shoot its eye while it is open. The ceiling closes in. When it sinks, dive after it' },
-  enter(i) { plStart(i); },
-  idle(dt) { tickLamps(); updateSideWorld(dt); },
-  update(dt) {
-    if (g.ad.i === 3) {
-      if (!g.mini) updateCrusher(dt);
-      const b = g.ad.boss;
-      if (b && b.dead) { areaRoomEnd(true); return; }
-    } else {
-      tickAbove(dt);
-      if (g.bottomY) g.meter = clamp(-g.p.y / -g.bottomY, 0, 1);
-    }
+  mini: { name: 'The Spray Wisp', sub: 'A giant wisp that can\'t be stomped. Shoot it, dodge its fans, break lamps to reload.', size: [8, 7.5],
+    add() { const s = plSpot(2.5), t = rr() < 0.5 ? 'pl_lamp' : 'pl_wisp'; plFoe(t, s[0], s[1], t === 'pl_lamp' ? { delay: 0.7, hp: 1 } : { delay: 0.7 }); } },
+  boss: { name: 'Deep Maw', sub: 'Shoot its eye while it is open. Dodge the falling teeth. When it sinks, jump in after it', size: [8, 7.5] },
+  enter(i) {
+    const A = g.ad;
+    Object.assign(A, { i, isl: 0, n: i < 3 ? PL_N[i] : 1, sz0: (g.rs >>> 4) % PL_SZ.length, bio: i < 3 ? i : 0, fall: 0, mid: false, autoT: 0,
+      islT: 0, brkT: 2.2, lamps: [], reds: [], pool: false, boss: i === 3 && !g.mini, phase: 1, mawId: 0 });
+    plVis();
+    plIsland(); placeTopAll();
+    if (i === 3 && g.mini) {
+      const e = plFoe('pl_wisp', 0, -D + 2.2, { hp: foeHp(300) });
+      e.big = true; e.noStomp = true; e.noShove = true; e.cd = 2.5;
+      miniMark(e, 2.0);
+      for (let k = 0; k < 2; k++) { const s = plSpot(2.5); plFoe('pl_lamp', s[0], s[1], { hp: 1 }); }
+      sfx('roar');
+    } else if (i === 3) {
+      const e = plFoe('pl_maw', 0, -D + 1.8, { hp: foeHp(360) });
+      e.boss = true; e.heavy = true; e.noStomp = true; e.noShove = true; e.phase = 1; e.st = 'intro'; e.t = 1.4; e.shield = true;
+      e.tx = 0; e.txT = 0; e.toothT = 2.5; e.hp0 = e.hp;
+      A.mawId = e.id; A.phase = 1;
+      sfx('roar');
+    } else plWave();
+    hint(['Clear the island, then step in the hole. Land on foes to stomp them.', 'Stay off the red tiles. Stomp skulls before you hit them.',
+      'Keep moving: the ground breaks. Break lamps to reload.', 'Shoot the eye while it is open.'][i]);
   },
-  after(dt) {
-    tickSpikes(dt);
-    tickLamps();
-    updateSideEnemies(dt);
-    updateSideWorld(dt);
-    genRows();
-    const h = g.p;
-    for (const q of g.ps) {
-      if (q === h || q.dead || q.down || q.pup) continue;
-      if (Math.abs(q.y - h.y) > 11) { q.x = h.x; q.y = h.y + 0.2; q.vy = 0; q.grounded = false; q.ledge = null; q.iframe = Math.max(q.iframe, 1); }
+  update(dt) {
+    const A = g.ad; if (!A.hole) return;
+    if (A.fall > 0) {
+      A.fall -= dt;
+      if (!A.mid && A.fall <= 0.45) plMid();
+      if (A.fall <= 0) plLand();
+      return;
+    }
+    A.islT += dt;
+    if (A.boss) {
+      const b = plMaw();
+      if (!b) { areaRoomEnd(true); return; }
+      A.phase = b.phase;
+      if (A.hole.open) { A.autoT -= dt; if (A.autoT <= 0) plDrop(); }
+    } else if (!g.mini && !A.hole.open) {
+      const left = g.enemies.some(e => !e.dead && e.type !== 'pl_lamp');
+      if (!left || A.islT >= 8) { A.hole.open = true; pop('DROP!', A.hole.x, 1.8, A.hole.z, 'gold'); sfx('clink'); }
+    }
+    if (A.hole.open) for (const p of liveP()) if (Math.hypot(p.x - A.hole.x, p.z - A.hole.z) < A.hole.r) { plDrop(); return; }
+    /* bone falls: red tiles fill while someone stands on them, then fire */
+    for (const t of A.reds) {
+      if (t.cd > 0) { t.cd -= dt; continue; }
+      const on = liveP().some(p => Math.abs(p.x - t.x) < 0.6 && Math.abs(p.z - t.z) < 0.6);
+      t.f = on ? t.f + dt / 0.7 : Math.max(0, t.f - dt);
+      if (t.f >= 1) {
+        t.f = 0; t.cd = 2.5;
+        eachP(p => { if (Math.abs(p.x - t.x) < 0.65 && Math.abs(p.z - t.z) < 0.65) hurtPlayer(1, t.x, t.z, false, p); });
+        for (const e of g.enemies) if (!e.dead && Math.abs(e.x - t.x) < 0.65 && Math.abs(e.z - t.z) < 0.65) eDmg(e, 20, 0, 0, 0.2);
+        burst(t.x, 0.3, t.z, 14, 0xff4a3a, 5, 0.14); sfx('boom');
+      }
+    }
+    /* the hollow: the ground breaks under someone every so often */
+    if (A.bio === 2 && !g.mini) {
+      A.brkT -= dt;
+      if (A.brkT <= 0) {
+        const ps = liveP();
+        if (ps.length) { const p = rpick(ps); tele({ shape: 'circle', x: p.x, z: p.z, r: 0.9, time: wu(0.9), dmg: 1, fx: t => { burst(t.x, 0.2, t.z, 12, 0x4e4470, 5, 0.14); sfx('brk'); } }); }
+        A.brkT = Math.max(1.1, 1.9 - 0.15 * A.isl);
+      }
+    }
+    /* lamps: one that is gone was broken, and refills every magazine */
+    if (A.lamps.length) {
+      const live = A.lamps.filter(id => g.enemies.some(e => e.id === id && !e.dead));
+      if (live.length < A.lamps.length) { for (const p of g.ps) p.ammo = p.ammoMax; sfx('clink'); }
+      A.lamps = live;
+    }
+    if (!A.boss && !g.mini) g.meter = A.isl / A.n;
+  },
+  render(now) {
+    const A = g.ad, V = PLV; if (!A || !A.hole || !V.G) return;
+    V.G.visible = true;
+    const op = A.hole.open && !(A.fall > 0);
+    V.hole.visible = V.rim.visible = op;
+    if (op) {
+      const s = A.hole.r * (1 + Math.sin(now * 5) * 0.04);
+      V.hole.position.set(A.hole.x, 0.02, A.hole.z); V.hole.scale.set(s, 1, s);
+      V.rim.position.set(A.hole.x, 0.03, A.hole.z); V.rim.scale.set(s * 1.08, 1, s * 1.08);
+    }
+    V.sp.forEach((m, k) => {
+      m.visible = op;
+      if (!op) return;
+      const ph = (now * 1.4 + k / V.sp.length) % 1, a = k * 2.4;
+      m.position.set(A.hole.x + Math.sin(a) * A.hole.r * (1 - ph * 0.5), 0.1 + (1 - ph) * 0.6, A.hole.z + Math.cos(a) * A.hole.r * (1 - ph * 0.5));
+    });
+    V.reds.forEach((m, k) => {
+      const t = A.reds[k]; m.visible = !!t && !(A.fall > 0);
+      if (!m.visible) return;
+      m.position.set(t.x, 0.02, t.z);
+      m.material.opacity = t.cd > 0 ? 0.18 : 0.4 + t.f * 0.5 + (t.f > 0 ? Math.sin(now * 30) * 0.1 : 0);
+    });
+    /* the fall: you drop out of sight, then come down onto the island below */
+    if (A.fall > 0 && typeof hero !== 'undefined' && hero.G) {
+      const y = A.fall > 0.45 ? -Math.pow((0.9 - A.fall) / 0.45, 2) * 4 : Math.pow(A.fall / 0.45, 2) * 5;
+      hero.G.position.y += y;
+    }
+    for (const e of g.enemies) {
+      if (e.dead || !e.mesh) continue;
+      if (e.type === 'pl_hop' && e.hopT > 0) e.mesh.position.y = Math.sin(Math.PI * (1 - e.hopT / 0.45)) * 0.8;
+      else if (e.type === 'pl_wisp' || e.type === 'pl_lamp') e.mesh.position.y = 0.3 + Math.sin(now * 3 + e.bob) * 0.08;
+      else if (e.type === 'pl_maw') e.mesh.position.y = e.st === 'sink' ? -Math.min(1, 1 - e.t) * 2 : 0;
+      if (e.mad) for (const mt of e.vis.mats) mt.emissive.setHex(Math.floor(now * 8) % 2 ? 0x881100 : 0x440000);
     }
   },
   goal() {
-    if (g.ad.i === 3) { const b = g.ad.boss; return { lbl: 'DEEP MAW · PHASE ' + (b ? b.phase : 1) + '/3', f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true }; }
-    return { lbl: ['ROOT', 'BONE', 'HOLLOW'][g.ad.i] + ' SHAFT · DEPTH ' + Math.round((g.meter || 0) * 100) + '%', f: g.meter || 0, boss: false };
+    const A = g.ad; if (!A || !A.hole) return null;
+    if (A.boss) { const b = plMaw(); return { lbl: 'DEEP MAW · PHASE ' + (b ? b.phase : A.phase) + '/3', f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true }; }
+    if (g.mini) return null;
+    return { lbl: ['ROOT', 'BONE', 'HOLLOW'][A.i] + ' FALLS · ISLAND ' + Math.min(A.n, A.isl + 1) + '/' + A.n + (A.hole.open ? ' · DROP!' : ''), f: A.isl / A.n, boss: false };
   },
-  leave() { shaftG.visible = false; }
+  clear() { if (PLV.G) PLV.G.visible = false; },
+  leave() { if (PLV.G) PLV.G.visible = false; }
 });
 /* ================= AREA: Mothlight Hollow (the swarm keeps growing; gems level up your run) =================
    Reference mechanics, rebuilt on the shared verbs (sword, SHOOT, dash): a spawn floor that refills from the edges and changes
@@ -13456,1466 +13667,333 @@ defArea({
   leave() { trEndCurse(); trClearTags(); TRS.bars.length = 0; hint(''); },
   clear() { trClearTags(); TRS.bars.length = 0; }
 });
-/* ================= TRAP VAULT (side view): grab the relic and get out, past traps that chain and hurt foes too =================
-   Uses the platform kit in a-plat.js (JUMP button / I or V, ladders, ledge grab, side-view sword, SHOOT and dash shove).
-   Mechanics copied from Spelunky (see research/spelunky-deep2.md): motion-sensor dart traps that fire once, the tiki stabber,
-   the drop crusher and the sliding crush trap, push blocks, falling rocks, the idol boulder, the collapsing idol floor,
-   lava, the ghost timer (warning, chaser through walls, splits as it lingers, the skull rule) and Olmec's three phases.
-   Foe attacks show a red zone that fills before they hit; traps do not (their own look and sound are the only warning). Prefix: tv_ */
-const TV_PAL = { col: 0xa8803e, top: 0xe8cc86, edge: 0x5a3e20, back: 0x3a2a18, back2: 0x4a3620, ow: 0xd8b878,
-  spike: 0xe8e0d0, spikeBase: 0x7a2a1a, brk: 0x8a7458, brkTop: 0xc0a57a, pool: 0xff7a2a, spikeDmg: 1.6, poolDmg: 1.6, spikeRule: 'fall',
-  ladder: 0x8a6438, rung: 0xc89a5a,
-  under: { D: '#', d: '#', L: '#', J: '#', S: 'B' } };
-/* top row first. P door (start and exit), G relic, D/d dart trap (fires right/left), L/J stabber (stabs right/left),
-   K drop crusher, X sliding crush block, M push block, R hanging rock, O boulder in the ceiling, S floor that sinks after the relic moves,
-   H ladder, s snake, b bat, p spider, c brute, W the Warden, $ gem.
-   Rooms 0-2 are rolled per visit (see "room generator" below): each design has 3 hand-made layouts (TV_MAPS + TV_ALT), may be mirrored,
-   and has digit cells that roll on or off, all placed off the main path: 1 rubble block, 2 ledge, 3 gem, 4 hanging rock
-   (a run of one digit rolls as one piece). Foe letters are preferred foe spots; the foes themselves are bought from roomBudget(). */
-const TV_MAPS = [
-  [ /* Dart Hall */
-    '####################################',
-    '#.......b.....O......KK..R.....R...#',
-    '#..................................#',
-    '#..................................#',
-    '#...222.....................222....#',
-    '#.........G........3....s....c...$.#',
-    '#####..###########====##########H###',
-    '#...4....p.......b.....4........H..#',
-    '#...............................H..#',
-    '#............#............#.....H..#',
-    '#.P.....$....D......1.....d...3.H..J',
-    '#######^^^##########################',
-    '####################################'
-  ],
-  [ /* Slide Gallery */
-    '########################################',
-    '#.......KK.......b..KK.......R...p....##',
-    '#....................................###',
-    '#....................................###',
-    '#...........222.........222..........###',
-    '#......c...............3............G.#',
-    '###==######..####====#####.=====H#######',
-    '#.....4................4........H......#',
-    '#...............................H......#',
-    '#...............X...............H......#',
-    '#...............................H......#',
-    '#..........#........#.........#.H......#',
-    '#P...M.....d..s..3..J..1.X....D.H....$.#',
-    '####SSSSSSSSSSSSSSSSSSSSSSSSSSSS########',
-    '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
-    '########################################'
-  ],
-  [ /* Skull Shaft */
-    '##########################',
-    '#..R....p.......4....R...#',
-    '#...........G............#',
-    '#..........=====.........#',
-    'D....3...................#',
-    '#=========...====H=====..#',
-    '#.....K..........H...b...d',
-    '#.........222....H.......#',
-    '#................H.M.3...#',
-    '#..H========...=======H..#',
-    '#..H..................H..#',
-    'D..H......X...........H..#',
-    '#..H...1...^^^^^......H..#',
-    '#==H=======#####======H==#',
-    '#..H........4............d',
-    '#..H...s.................#',
-    '#.PH...$....1.....c......#',
-    '##########################'
-  ],
-  [ /* the Warden's well */
-    '#####################',
-    '#...................#',
-    '#...................#',
-    '#...................#',
-    '#==...............==#',
-    '#..P.............W..#',
-    '##BBBBBBBBBBBBBBBBB##',
-    '#...................#',
-    '#...................#',
-    '#...................#',
-    '#==...............==#',
-    '#...................#',
-    '##BBBBBBBBBBBBBBBBB##',
-    '#...................#',
-    '#...................#',
-    '#...................#',
-    '#==.......=.......==#',
-    '#...................#',
-    '##BBBBBBBBBBBBBBBBB##',
-    '#...................#',
-    '#~~~~~~~~~~~~~~~~~~~#',
-    '#####################'
-  ]
-];
-/* the other two layouts of each design (same rules, same marks) */
-const TV_ALT = [
-  [
-    [ /* Dart Hall: high door, the relic down past a dart crossfire, a ladder up */
-      '####################################',
-      '#.....4...R.........KK........b....#',
-      '#..................................#',
-      '#..................................#',
-      '#.............#..........#...222...#',
-      '#.P...........D.....3....d....c....#',
-      '######..#############====#######H###',
-      '#...b.......4.............O.....H..#',
-      '#...............................H.3#',
-      '#..................#...#........H..#',
-      '#......$........1..D...d......G.H..J',
-      '###########^^^######################',
-      '####################################'
-    ],
-    [ /* Dart Hall: stepped hall, the boulder roams the floor, a high road home */
-      '######################################',
-      '#.......O.........R..........4....b..#',
-      '#....................................#',
-      '#....................................#',
-      'D.$..........................c...G...d',
-      '##=====...======...##....=========####',
-      '#................................3...#',
-      '#...................=====....========#',
-      '#....................................d',
-      '#......................=====.=====...#',
-      '#...........................3........#',
-      '#.........2222.....#.......======....#',
-      '#.P.....$...1......D..........1......J',
-      '#####^^^#######.######################',
-      '######################################'
-    ]
-  ],
-  [
-    [ /* Slide Gallery: door in the middle, both wings sink toward it, steps up to the high road */
-      '########################################',
-      '#....b...KK....4.....R........KK....4..#',
-      '#......................................#',
-      '#......................................#',
-      '#.......3........1...............$.....#',
-      '#....======...======..=====...=====....#',
-      '#......................................#',
-      '#....###...............................#',
-      '#......................................#',
-      '####.....#..........#......#......#....#',
-      '#.G..3...D....M.....J...P..D...X..d..$.#',
-      '#####SSSS#SSSSSSSSSS######S#SSSSSS#SS###',
-      '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
-      '########################################'
-    ],
-    [ /* Slide Gallery: sinking bridge over a lava pit, the relic down a ladder in the pit */
-      '########################################',
-      '#......b.KK.....4.....R....KK....4...b.#',
-      '#......................................#',
-      '#..........................3...........#',
-      '#....======...=======...=======...===..#',
-      '#......................................#',
-      '#...222.....#.......===...#............#',
-      '#.P.........D......$..1...d.......s....#',
-      '#####SSSSSSS#SSSSS#H#SSSSS#SSSSSSSS#####',
-      '#.................#H#..X...............#',
-      '#.................#H#..................#',
-      '#...........X......H...................#',
-      '#..................H.3..G..#...........#',
-      '#~~~~~~~~~~~~~~~~~##########~~~~~~~~~~~#',
-      '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
-      '########################################'
-    ]
-  ],
-  [
-    [ /* Skull Shaft: zigzag floors, a trap at the foot of every ladder */
-      '######################',
-      '#...R.......R...p....#',
-      '#....................#',
-      '#.......$.......G....d',
-      '#H====###########====#',
-      '#H......K............#',
-      '#H...................#',
-      'DH..........1......b.#',
-      '######====#####===H###',
-      '#....4............H..#',
-      '#.................H..#',
-      '#.#.^^^..3..M....#H..d',
-      '#H#######====######..#',
-      '#H........R..........#',
-      '#H...................#',
-      'LH.......s...1..3....#',
-      '######====#####====H##',
-      '#...........4......H.#',
-      '#..................H.#',
-      '#.P.....$....1.....H.d',
-      '######################',
-      '######################'
-    ],
-    [ /* Skull Shaft upside down: drop to the relic, climb back out */
-      '####################',
-      '#..R......b.....R..#',
-      '#..................#',
-      '#.P.....$..........#',
-      '#######====#####H###',
-      '#...........K...H..#',
-      '#...............H..#',
-      '#..#..M..3......H..J',
-      '##H#====############',
-      '#.H.......4........#',
-      '#.H.........c......#',
-      'L.H..3...^^^...1...#',
-      '####====#####====H##',
-      '#.........4......H.#',
-      '#....p...........H.#',
-      '#...........222..H.#',
-      'D..3..G..s.1.....H.d',
-      '####################',
-      '####################'
-    ]
-  ]
-];
-
-/* ================= room generator (Spelunky style: hand-made layouts, optional off-path pieces, a reachability check) ================= */
-/* digit pieces: tile, chance (f = stepFrac()) */
-const TV_DIG = { '1': ['#', () => 0.5], '2': ['=', () => 0.55], '3': ['$', () => 0.4], '4': ['R', f => 0.25 + 0.35 * f] };
-const TV_FLIP = { D: 'd', d: 'D', L: 'J', J: 'L', '<': '>', '>': '<' };
-/* layouts used this visit per design ({ k: layout, m: mirrored }); reset on a design's first room */
-const TV_SEEN = [[], [], []];
-function tvPad(rows) { const C = Math.max.apply(null, rows.map(r => r.length)); return rows.map(r => r.padEnd(C, '.')); }
-function tvMirror(rows) { return tvPad(rows).map(r => r.split('').reverse().map(c => TV_FLIP[c] || c).join('')); }
-/* turn each run of one digit into its piece or empty floor; roll(digit, runLength) says which */
-function tvDigits(rows, roll) {
-  return rows.map(s => s.replace(/([1-4])\1*/g, run => (roll(run[0], run.length) ? TV_DIG[run[0]][0] : '.').repeat(run.length)));
-}
-function tvFind(rows, c) { const R = rows.length; for (let r = 0; r < R; r++) { const i = rows[r].indexOf(c); if (i >= 0) return [i, R - 1 - r]; } return null; }
-/* cells a player can stand in, from (sx, sy), on the ASCII rows (x = column, y = row from the bottom). Conservative moves only:
-   walk, fall, ladders, drop through '=', jump up 1 (reach 4 across) or 2 (reach 2 across); no dash, no ledge grab.
-   Trap blocks (X, M, K) count as solid where they start; S counts as gone with o.sinkGone. */
-function tvReach(rows, sx, sy, o) {
-  o = o || {};
-  const R = rows.length, C = rows[0].length;
-  const ch = (x, y) => (x < 0 || x >= C || y < 0) ? '#' : y >= R ? '.' : (rows[R - 1 - y][x] || '#');
-  const SOLID = '#BDdLJMXK' + (o.sinkGone ? '' : 'S'), FLOOR = '#BDdLJM=' + (o.sinkGone ? '' : 'S');
-  const solid = (x, y) => SOLID.indexOf(ch(x, y)) >= 0;
-  const pass = (x, y) => !solid(x, y) && '^v<>~'.indexOf(ch(x, y)) < 0;
-  const lad = (x, y) => ch(x, y) === 'H';
-  const sup = (x, y) => { const b = ch(x, y - 1); return FLOOR.indexOf(b) >= 0 || (b === 'H' && !lad(x, y)); };
-  const node = (x, y) => pass(x, y) && (lad(x, y) || sup(x, y));
-  const settle = (x, y) => { if (!pass(x, y)) return -1; while (y > 0 && pass(x, y) && !node(x, y)) y--; return node(x, y) ? y : -1; };
-  const seen = new Uint8Array(C * R), q = [];
-  const add = (x, y) => { if (x >= 0 && x < C && y >= 0 && y < R && !seen[y * C + x]) { seen[y * C + x] = 1; q.push(x, y); } };
-  const land = (x, y) => { const s = settle(x, y); if (s >= 0) add(x, s); };
-  land(sx, sy);
-  while (q.length) {
-    const y = q.pop(), x = q.pop();
-    for (const s of [-1, 1]) if (pass(x + s, y)) land(x + s, y);
-    if (lad(x, y) && pass(x, y + 1) && node(x, y + 1)) add(x, y + 1);
-    if (lad(x, y - 1)) add(x, y - 1);
-    else if (lad(x, y) && pass(x, y - 1)) land(x, y - 1);
-    if (ch(x, y - 1) === '=') land(x, y - 1);
-    if (!sup(x, y)) continue;
-    for (const a of [1, 2]) {
-      let ok = true;
-      for (let k = 1; k <= a + 1; k++) if (!pass(x, y + k)) { ok = false; break; }
-      if (!ok) continue;
-      land(x, y + a);
-      for (const s of [-1, 1]) for (let i = 1; i <= (a === 1 ? 4 : 2); i++) {
-        if (!pass(x + s * i, y + a) || !pass(x + s * i, y + a + 1)) break;
-        land(x + s * i, y + a);
-      }
-    }
+/* ================= TRAP VAULT (island view): grab the relic and get it out past the traps =================
+   Desert tomb islands seen from above. Take the relic from its stand at the back and carry it to the glowing door at the front.
+   Traps: spike tiles that rise in turn, arrow slits in the side walls that fire along their row at anything that moves in it,
+   crumbling floor that cracks and falls once stepped on (dash to leap a gap), and rolling stones that sweep a row or column after
+   a red warning. Traps hurt foes too. Room 1 Dart Hall: slits and spikes; lifting the relic sets the stones rolling.
+   Room 2 Slide Gallery: crumbling floor and rolling stones. Room 3 Skull Shaft: every trap, faster; lifting the relic wakes the wraith.
+   The Sarcophagus slams down on you: dodge, then hit it (or stomp it) while it is stuck. Prefix: tv_ */
+const TV_SEEN = [[], [], []];   // kept: the rollback list watches it
+const TV_FOES = [['tv_snake', 'tv_bat', 'tv_snake'], ['tv_spider', 'tv_snake', 'tv_bat'], ['tv_float', 'tv_drone', 'tv_bat']];
+function tvTouch(e, n) { eachP(p => { if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + TUNE.pR * 0.75) hurtPlayer(n, e.x, e.z, false, p); }); }
+function tvSpot(minD) {
+  for (let k = 0; k < 16; k++) {
+    const x = rnd(-W + 0.8, W - 0.8), z = rnd(-D + 1.5, D - 2.5);
+    if (!g.ps.some(p => Math.hypot(p.x - x, p.z - z) < minD)) return [x, z];
   }
-  return { has: (x, y) => x >= 0 && x < C && y >= 0 && y < R && !!seen[y * C + x] };
+  return [rnd(-W + 0.8, W - 0.8), -D + 1.5];
 }
-/* a rolled layout is fine when the relic is reachable, the way back works with the sinking floor up or gone,
-   and every cell the plain layout could reach (and that is still open) can still be reached; returns the forward reach or null */
-function tvLayoutOk(rows, base) {
-  const P = tvFind(rows, 'P'), G = tvFind(rows, 'G');
-  const f = tvReach(rows, P[0], P[1]);
-  if (!f.has(G[0], G[1])) return null;
-  if (!tvReach(rows, G[0], G[1], { sinkGone: true }).has(P[0], P[1]) || !tvReach(rows, G[0], G[1]).has(P[0], P[1])) return null;
-  if (base) {
-    const R = rows.length, C = rows[0].length;
-    for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
-      const c = rows[R - 1 - y][x];
-      if (base.has(x, y) && '#BDdLJMXKS^v<>~'.indexOf(c) < 0 && !f.has(x, y)) return null;
-    }
+defFoe('tv_snake', { hp: 18, r: 0.36, speed: 2.6, score: 50, gold: 1, kb: 1, build: () => foeLook(0xc0a050), ai(e, dt) {
+  e.life += dt;
+  const p = nearestP(e.x, e.z); if (!p) return;
+  const a = Math.atan2(p.x - e.x, p.z - e.z), o = Math.sin(e.life * 5 + e.bob) * 0.8;
+  stepToward(e, p.x + Math.cos(a) * o, p.z - Math.sin(a) * o, 2.6 * eSpd(), dt, 8);
+  tvTouch(e, 1);
+} });
+defFoe('tv_bat', { hp: 12, r: 0.32, speed: 3.5, score: 40, gold: 1, kb: 1.2, build: () => foeLook(0x5a4a3a), ai(e, dt) {
+  e.life += dt; e.fly = true;
+  e.cd -= dt;
+  if (e.cd <= 0 || e.tx === undefined) { const p = nearestP(e.x, e.z) || { x: 0, z: 0 }; e.tx = p.x + rnd(-1.2, 1.2); e.tz = p.z + rnd(-1.2, 1.2); e.cd = rnd(1.0, 1.4); }
+  stepToward(e, e.tx, e.tz, 3.5 * eSpd(), dt, 9);
+  tvTouch(e, 1);
+} });
+defFoe('tv_spider', { hp: 22, r: 0.38, speed: 1.6, score: 60, gold: 1, kb: 0.8, build: () => foeLook(0x4a3426), ai(e, dt) {
+  e.life += dt;
+  const p = nearestP(e.x, e.z); if (!p) return;
+  const d = Math.hypot(p.x - e.x, p.z - e.z), a = Math.atan2(p.x - e.x, p.z - e.z);
+  if (d > 3.4) stepToward(e, p.x, p.z, 1.6 * eSpd(), dt, 6);
+  else if (d < 2.4) stepToward(e, e.x - Math.sin(a), e.z - Math.cos(a), 1.4 * eSpd(), dt, 6);
+  else e.face = a;
+  e.cd -= dt;
+  if (e.cd <= 0) { e.cd = rnd(2.2, 2.8) / eSpd(); addBullet(e.x, e.z, a, 4 * eSpd(), false); sfx('spit'); }
+  tvTouch(e, 1);
+} });
+defFoe('tv_float', { hp: 20, r: 0.38, speed: 1, score: 70, gold: 2, kb: 0.5, build: () => foeLook(0xd0a040), ai(e, dt) {
+  e.life += dt; e.fly = true;
+  const p = nearestP(e.x, e.z); if (!p) return;
+  stepToward(e, p.x + Math.sin(e.life * 0.7 + e.bob) * 2, p.z + Math.cos(e.life * 0.7) * 2, 1 * eSpd(), dt, 4);
+  e.cd -= dt;
+  if (e.cd <= 0) { e.cd = rnd(2.8, 3.4) / eSpd(); const a0 = (e.life * 0.9) % 6.283; for (let k = 0; k < 4; k++) addBullet(e.x, e.z, a0 + k * Math.PI / 2, 3.6 * eSpd(), false); sfx('spit'); }
+} });
+defFoe('tv_drone', { hp: 16, r: 0.34, speed: 2.4, score: 60, gold: 1, kb: 0.8, build: () => foeLook(0x2a5a6a), ai(e, dt) {
+  e.life += dt; e.fly = true;
+  const p = nearestP(e.x, e.z); if (!p) return;
+  const a = e.life * 0.9 + e.bob;
+  stepToward(e, p.x + Math.sin(a) * 2.6, p.z + Math.cos(a) * 2.6, 2.4 * eSpd(), dt, 6);
+  e.cd -= dt;
+  if (e.cd <= 0) { e.cd = rnd(1.8, 2.3) / eSpd(); addBullet(e.x, e.z, Math.atan2(p.x - e.x, p.z - e.z), 4.6 * eSpd(), false); sfx('shot'); }
+} });
+defFoe('tv_wraith', { hp: 80, r: 0.45, speed: 1.6, score: 150, gold: 3, kb: 0.2, build: () => foeLook(0xe0d0a0), ai(e, dt) {
+  e.life += dt; e.fly = true; e.noStomp = true;
+  const p = nearestP(e.x, e.z); if (!p) return;
+  stepToward(e, p.x, p.z, (1.5 + Math.min(1.2, e.life * 0.05)) * eSpd(), dt, 5);
+  tvTouch(e, 1);
+} });
+/* the mini boss: a giant brute that rushes along a red lane, then stands dazed */
+defFoe('tv_brute', { hp: 100, r: 0.55, speed: 1.2, score: 400, gold: 4, kb: 0.1, build: () => foeLook(0xd8ccb0, { box: true }), ai(e, dt) {
+  e.life += dt; e.noStomp = e.st !== 'daze';
+  const p = nearestP(e.x, e.z); if (!p) return;
+  if (e.st === 'rush') {
+    e.x += Math.sin(e.ra) * 8 * dt; e.z += Math.cos(e.ra) * 8 * dt; e.t -= dt; tvTouch(e, 1);
+    if (e.t <= 0 || Math.abs(e.x) > W - 0.6 || Math.abs(e.z) > D - 0.6) { e.st = 'daze'; e.t = 1.1; shake(0.3); sfx('thud'); }
+    return;
   }
-  return f;
-}
-/* pick a layout for room design i (a repeat this visit takes one not used yet), mirror it or not, roll its pieces.
-   Returns { rows, rocks (rolled hanging rocks), reach (forward reach from the door) }. Falls back to the plain layout. */
-function tvRoomGen(i) {
-  if (!g.rvar) TV_SEEN[i] = [];
-  const pool = [TV_MAPS[i]].concat(TV_ALT[i]), seen = TV_SEEN[i];
-  const all = [];
-  for (let k = 0; k < pool.length; k++) for (let m = 0; m < 2; m++) all.push({ k, m });
-  const last = seen[seen.length - 1];
-  const opts = [c => !seen.some(s => s.k === c.k), c => !seen.some(s => s.k === c.k && s.m === c.m), c => !last || c.k !== last.k || c.m !== last.m]
-    .map(fn => all.filter(fn)).find(l => l.length) || all;
-  const pick = rpick(opts);
-  seen.push(pick);
-  let src = tvPad(pool[pick.k]);
-  if (pick.m) src = tvMirror(src);
-  const plain = tvDigits(src, () => false);
-  const P = tvFind(plain, 'P');
-  const base = tvReach(plain, P[0], P[1]);
-  const f = stepFrac();
-  for (let t = 0; t < 6; t++) {
-    let rocks = 0;
-    const rows = tvDigits(src, (d, n) => { const on = rr() < TV_DIG[d][1](f); if (on && d === '4') rocks += n; return on; });
-    const reach = tvLayoutOk(rows, base);
-    if (reach) return { rows, rocks, reach };
+  if (e.st === 'tell') { e.t -= dt; if (e.t <= 0) { e.st = 'rush'; e.t = 0.75; sfx('dash'); } return; }
+  if (e.st === 'daze') { e.t -= dt; if (e.t <= 0) { e.st = 'idle'; e.cd = g.ad.mbRage ? 1.8 : 2.6; } return; }
+  stepToward(e, p.x, p.z, 1.2 * eSpd(), dt, 5);
+  tvTouch(e, 1);
+  e.cd -= dt;
+  if (e.cd <= 0) {
+    e.ra = Math.atan2(p.x - e.x, p.z - e.z); e.face = e.ra; e.st = 'tell'; e.t = wu(0.7);
+    tele({ shape: 'rect', x: e.x, z: e.z, face: e.ra, len: 6, w: 1.2, time: e.t, dmg: 0, owner: e });
   }
-  return { rows: plain, rocks: 0, reach: base };
-}
-
-/* the ghost timer per room: a warning 8 s before, then the wraith; in the Skull Shaft lifting the relic wakes it at once */
-const TV_FUSE = [45, 50, 60];
-const TV_WARN = 8, TV_SPLIT = [12, 8], TV_GRACE = [35, 35, 45];
-/* the Warden: floor breaks need its HP at or under these (so build damage is what opens each floor); HP can't drop past the clamps early */
-const TV_GATE = [0.78, 0.54, 0.12], TV_CLAMP = [0.75, 0.50, 0];
-
-/* ================= foes ================= */
-/* Snake: patrols, bites what is right in front (a box fills first) */
-defFoe('tv_snake', { hp: 30, r: 0.3, speed: 1.3, score: 50, gold: 1,
-  build: () => platFoeLook(0x5fae4a, { sx: 0.36, sy: 0.24, box: true }, 0.72, 0.5),
-  ai(e, dt) {
-    const P = platNear(e);
-    if (e.st === 'stun') { e.vx = 0; platFoePhys(e, dt); e.t -= dt; if (e.t <= 0) e.st = 'idle'; return; }
-    if (e.st === 'wind') { e.vx = 0; platFoePhys(e, dt); if (!e.atk || e.atk.done || e.atk.live) { e.st = 'bite'; e.t = 0.25; e.kx = e.dir * 4; } return; }
-    if (e.st === 'bite') { e.vx = 0; platFoePhys(e, dt); e.t -= dt; if (e.t <= 0) { e.st = 'idle'; e.cd = 1.1; } return; }
-    e.cd -= dt;
-    if (e.cd <= 0 && e.onG && Math.abs(P.dx) < 1.7 && Math.abs(P.dy) < 0.8) {
-      e.dir = P.dx >= 0 ? 1 : -1; e.st = 'wind';
-      e.atk = tele({ side: true, shape: 'box', x: e.x + e.dir * 0.9, y: e.y + 0.35, w: 1.3, h: 0.7, time: wu(0.6), dmg: 1, owner: e, follow: e });
-      return;
-    }
-    platPatrol(e, dt, 1.2 * eSpd());
-  },
-  render: platFoeRender
-});
-/* Bat: hangs until you come near, then swoops; its body hurts on touch (red box) */
-defFoe('tv_bat', { hp: 15, r: 0.28, speed: 2.6, score: 40, gold: 1,
-  build: () => platFoeLook(0x6a4a8a, { sx: 0.28, sy: 0.24, horns: 0x2a1a3a }, 0.6, 0.5, true),
-  ai(e, dt) {
-    const P = platNear(e);
-    if (e.st === 'idle') e.st = 'hang';
-    if (e.st === 'hang') {
-      e.vx = e.vy = 0;
-      if (P.d < 4.4 && P.dy < 0.5 && platSees(e.x, e.y, P.p.x, P.p.y + 0.5)) { e.st = 'fly'; sfx('spit'); }
-      return;
-    }
-    if (e.st === 'away') { e.t -= dt; e.vx = -e.dir * 2.5; e.vy = 2.5; platFoePhys(e, dt, { fly: true }); if (e.t <= 0) e.st = 'fly'; return; }
-    e.dir = P.dx >= 0 ? 1 : -1;
-    const sp = 2.7 * eSpd(), d = P.d || 1;
-    e.vx = P.dx / d * sp; e.vy = P.dy / d * sp + Math.sin(g.t * 6 + e.id) * 1.5;
-    platFoePhys(e, dt, { fly: true });
-    if (platTouch(e, 0.75)) { e.st = 'away'; e.t = 0.6; }
-  },
-  render(e, now) { platFoeRender(e); e.mesh.scale.y = e.st === 'hang' ? -1 : 1; if (e.st === 'hang') e.mesh.position.y = e.y + 0.56; }
-});
-/* Spider: hangs from the ceiling, drops on whoever passes beneath, then hops at you (red only while it hops) */
-defFoe('tv_spider', { hp: 22, r: 0.3, speed: 2, score: 50, gold: 1,
-  build: () => platFoeLook(0x3a3046, { sx: 0.32, sy: 0.22, spikes: 0x8a2a3a }, 0.64, 0.46),
-  ai(e, dt) {
-    const P = platNear(e);
-    e.redNow = e.st === 'hop';
-    if (e.st === 'idle' && !e.onG && !e.dropped) e.st = 'hang';
-    if (e.st === 'hang') {
-      e.vx = e.vy = 0;
-      for (const pl of liveP()) {
-        const dy = e.y - pl.y;
-        if (Math.abs(pl.x - e.x) < 1.0 && dy > 0.3 && dy < 6.5 && platSees(e.x, e.y, pl.x, pl.y + 0.8)) { e.st = 'drop'; e.dropped = true; sfx('spit'); break; }
-      }
-      return;
-    }
-    if (e.st === 'drop') { e.vx = 0; platFoePhys(e, dt); if (e.onG) { e.st = 'idle'; e.cd = 0.35; } return; }
-    if (e.st === 'stun') { e.vx = 0; platFoePhys(e, dt); e.t -= dt; if (e.t <= 0) { e.st = 'idle'; e.cd = 0.4; } return; }
-    if (e.st === 'crouch') {
-      e.vx = 0; platFoePhys(e, dt);
-      if (!e.atk || e.atk.done || e.atk.t <= e.air) { e.st = 'hop'; e.vy = 7.2; e.vx = e.hopV; }
-      return;
-    }
-    if (e.st === 'hop') {
-      platFoePhys(e, dt);
-      const hit = platTouch(e, 1);
-      if ((e.onG && e.vy <= 0) || hit) { e.st = 'idle'; e.cd = rnd(0.8, 1.2); e.vx = 0; }
-      return;
-    }
-    e.vx = 0; platFoePhys(e, dt);
-    e.cd -= dt;
-    if (e.cd <= 0 && e.onG && Math.abs(P.dx) < 6 && Math.abs(P.dy) < 2.5) {
-      e.dir = P.dx >= 0 ? 1 : -1;
-      const dist = Math.min(Math.abs(P.dx), 2.8), air = 2 * 7.2 / (PLAT.grav * 0.8);
-      e.hopV = e.dir * dist / air; e.air = air;
-      e.st = 'crouch';
-      e.atk = tele({ side: true, shape: 'box', x: e.x + e.dir * dist, y: e.y + 0.45, w: 1.2, h: 0.9, time: wu(0.45) + air, dmg: 0, owner: e });
-    }
-  },
-  stompStun(e) { e.st = 'stun'; e.t = 0.8; },
-  render(e, now) { platFoeRender(e); e.mesh.scale.y = e.st === 'hang' ? -1 : (e.st === 'crouch' ? 0.75 : 1); if (e.st === 'hang') e.mesh.position.y = e.y + 0.5; }
-});
-/* Brute: walks; sees you straight ahead, yells (its lane fills), then charges with a red body; runs off ledges, a wall stuns it */
-defFoe('tv_brute', { hp: 70, r: 0.42, speed: 1.4, score: 90, gold: 2,
-  build: () => platFoeLook(0x9a6a4a, { sx: 0.4, sy: 0.45, box: true, hat: 0x5a3a22 }, 0.8, 0.95),
-  ai(e, dt) {
-    const P = platNear(e);
-    e.redNow = e.st === 'charge';
-    if (e.st === 'stun') { e.vx = 0; platFoePhys(e, dt); e.t -= dt; if (e.t <= 0) { e.st = 'idle'; e.cd = 0.8; } return; }
-    if (e.st === 'yell') { e.vx = 0; platFoePhys(e, dt); if (!e.atk || e.atk.done || e.atk.live) { e.st = 'charge'; e.run = 0; } return; }
-    if (e.st === 'charge') {
-      e.vx = e.dir * 7.5 * eSpd();
-      const x0 = e.x;
-      platFoePhys(e, dt);
-      e.run += Math.abs(e.x - x0);
-      platTouch(e, 1.2);
-      if (e.hitWall) { e.st = 'stun'; e.t = 1.5; e.vx = 0; shake(0.15); sfx('thud'); const Q = popAt(e); pop('BONK', Q[0], Q[1] + 0.5, Q[2], 'word'); return; }
-      if (e.run > 9 || (e.onG && e.run > 1 && Math.sign(P.dx) !== e.dir && Math.abs(P.dx) > 3)) { e.st = 'idle'; e.cd = 1.0; e.vx = 0; }
-      return;
-    }
-    e.cd -= dt;
-    const ahead = Math.sign(P.dx) === e.dir || Math.abs(P.dx) < 0.5;
-    if (e.cd <= 0 && e.onG && Math.abs(P.p.y - e.y) < 0.7 && Math.abs(P.dx) < 6.5 && platSees(e.x, e.y + 0.6, P.p.x, P.p.y + 0.5)) {
-      if (!ahead && Math.abs(P.dx) < 4) { e.dir = -e.dir; e.cd = 0.5; }
-      else if (ahead) {
-        e.st = 'yell'; e.vx = 0; sfx('roar');
-        e.atk = tele({ side: true, shape: 'box', x: e.x + e.dir * 4, y: e.y + 0.5, w: 8, h: 1.0, time: wu(0.55), dmg: 0, owner: e, follow: e });
-        return;
-      }
-    }
-    platPatrol(e, dt, 1.4 * eSpd());
-  },
-  stompStun(e) { e.st = 'stun'; e.t = 1.2; },
-  render: platFoeRender
-});
-/* Wraith: comes when the fuse runs out, through walls, and cannot be beaten. Touching it costs a lot; it backs off after a hit.
-   Kinds: 0 chases, 1 circles you (counter-clockwise, closing in), 2 heads for where you are going */
-defFoe('tv_wraith', { hp: 1e7, r: 0.4, speed: 3, score: 0, gold: 0, kb: 0,
-  build: () => platFoeLook(0xdfe8ff, { sx: 0.42, sy: 0.42, hat: 0x9aa8d8 }, 0.9, 0.9, true),
-  ai(e, dt) {
-    e.hp = e.maxHp; e.shield = true;
-    const P = platNear(e), age = g.roomT - (e.born || 0);
-    const sp = PLAT.run * Math.min(0.8, 0.46 + 0.025 * age) * (e.kind ? 0.9 : 1);
-    if (e.st === 'away') {
-      e.t -= dt; const d = P.d || 1;
-      e.vx = -P.dx / d * 3; e.vy = -P.dy / d * 3;
-      platFoePhys(e, dt, { fly: true, ghost: true });
-      if (e.t <= 0) e.st = 'idle';
-      return;
-    }
-    let tx = P.p.x, ty = P.p.y + 0.5 - 0.4;
-    if (e.kind === 1) {
-      e.ang = (e.ang === undefined ? Math.atan2(e.y - ty, e.x - tx) : e.ang) + dt * 0.9;
-      const rad = Math.max(1.2, 4 - age * 0.12);
-      tx += Math.cos(e.ang) * rad; ty += Math.sin(e.ang) * rad;
-    } else if (e.kind === 2) { tx += clamp(P.p.vx || 0, -7, 7) * 0.8; ty += clamp(P.p.vy || 0, -7, 7) * 0.3; }
-    const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1;
-    e.dir = P.dx >= 0 ? 1 : -1;
-    e.vx = dx / d * sp; e.vy = dy / d * sp;
-    platFoePhys(e, dt, { fly: true, ghost: true });
-    if (platTouch(e, 1.2)) { e.st = 'away'; e.t = 1.0; }
-  },
-  render(e, now) { platFoeRender(e); e.mesh.position.y = e.y + Math.sin(now * 3 + e.id) * 0.1; }
-});
-/* the Warden's floaters (phase 2): small, held up under it; break both to bring it down */
-defFoe('tv_float', { hp: 30, r: 0.34, speed: 0, score: 60, gold: 1, kb: 0,
-  build: () => platFoeLook(0xb05aff, { sx: 0.34, sy: 0.3, horns: 0x5a2a8a }, 0.7, 0.62),
-  ai(e, dt) {
-    const B = e.boss;
-    if (!B || B.dead) { kill(e, 'silent'); return; }
-    e.x = B.x + e.ox; e.y = B.y + e.oy + Math.sin(g.t * 5 + e.id) * 0.05; e.vx = e.vy = 0; e.kx = 0; e.dir = e.ox > 0 ? 1 : -1;
-  },
-  render: platFoeRender
-});
-/* the Warden's drones (phase 3): fly to your row, then fire along it (the lane fills first) */
-defFoe('tv_drone', { hp: 25, r: 0.3, speed: 2.4, score: 50, gold: 1,
-  build: () => platFoeLook(0x5ad1ff, { sx: 0.34, sy: 0.18, box: true }, 0.7, 0.42),
-  ai(e, dt) {
-    const lev = g.ad.lev, P = platNear(e);
-    if (e.st === 'aim') { e.vx *= 0.8; e.vy *= 0.8; platFoePhys(e, dt, { fly: true }); if (!e.atk || e.atk.done || e.atk.live) { e.st = 'idle'; e.cd = rnd(2.0, 2.6); sfx('zap'); } return; }
-    const side = e.x < P.p.x ? -1 : 1;
-    const tx = clamp(P.p.x + side * 4, lev.x0 + 1.5, lev.x0 + lev.cols - 1.5), ty = P.p.y + 0.3;
-    const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, sp = 2.6 * eSpd();
-    e.vx = dx / d * Math.min(sp, d * 3); e.vy = dy / d * Math.min(sp, d * 3);
-    e.dir = P.dx >= 0 ? 1 : -1;
-    platFoePhys(e, dt, { fly: true });
-    e.cd -= dt;
-    if (e.cd <= 0 && Math.abs(P.dy) < 0.45 && Math.abs(P.dx) < 9) {
-      let len = 0; while (len < 14 && !platPtSolid(lev, e.x + e.dir * (len + 0.6), e.y + e.r)) len += 0.5;
-      e.st = 'aim';
-      e.atk = tele({ side: true, shape: 'box', x: e.x + e.dir * (len / 2 + 0.3), y: e.y + e.r, w: Math.max(0.6, len), h: 0.5, time: wu(0.75), dmg: 1, owner: e, shot: true });
-    }
-  },
-  render: platFoeRender
-});
-/* Slab Warden: Olmec's three phases. Hops at you, rises above you and pounds (breaking the floor only when it rose above you and its HP
-   is low enough), floats on two floaters and lobs bombs when you are under it, then pounds again and lets out drones */
-defFoe('tv_slab', { hp: 520, r: 1.1, speed: 0, score: 1500, gold: 0, kb: 0,
-  build: () => platFoeLook(0x8a7a5a, { build: tvSlabLook }, 2.4, 2.2),
-  ai(e, dt) { tvSlabAI(e, dt); },
-  render(e, now) {
-    platFoeRender(e);
-    e.mesh.rotation.y = 0; e.vis.hbG.rotation.y = 0;
-    if (e.st === 'hover' || e.st === 'land' || e.st === 'lock' || e.st === 'crouch') e.mesh.position.x = e.x + (VR() - 0.5) * 0.09;
-    if (e.st === 'crouch') e.mesh.scale.y = 0.9;
-    const hot = e.st === 'hover' || e.st === 'lock' || e.st === 'slam' || e.st === 'crouch' || e.st === 'hop' || e.st === 'aim';
-    e.vis.eyes.forEach(m => m.material.color.setHex(e.st === 'stun' ? 0x7fb0ff : hot ? 0xff3b3b : 0xffc24a));
+} });
+/* the boss: The Sarcophagus hovers after you, slams down, and is only open to hits while stuck in the floor */
+defFoe('tv_slab', { hp: 1, r: 1.0, speed: 1, score: 2500, gold: 0, kb: 0, build: () => foeLook(0xd0a040, { box: true, sx: 0.8, sy: 0.6 }), ai(e, dt) { tvSlabAi(e, dt); } });
+function tvSlabAi(e, dt) {
+  const A = g.ad, L = g.L;
+  e.life += dt;
+  const f = e.hp / e.maxHp;
+  if (e.phase === 1 && f <= 0.66) { e.phase = 2; banner('THE LID OPENS', 'It fires darts as it hovers. The spikes wake.', 5, 1.8); sfx('roar'); A.spkOn = true; }
+  if (e.phase === 2 && f <= 0.33) { e.phase = 3; banner('THE TOMB SHAKES', 'Stones roll and the wraith wakes.', 5, 1.8); sfx('roar'); A.stoneOn = true; A.stoneT = 2; tvFoe('tv_wraith', 0, -D + 1.2, 0.8); }
+  e.shield = e.st !== 'stuck'; e.noStomp = e.st !== 'stuck';
+  const p = nearestP(e.x, e.z); if (!p) return;
+  switch (e.st) {
+    case 'hover':
+      e.t -= dt; stepToward(e, p.x, p.z, (1.3 + 0.2 * L) * eSpd(), dt, 4);
+      if (e.phase >= 2) { e.cd -= dt; if (e.cd <= 0) { e.cd = 1.5; for (let k = 0; k < 4; k++) addBullet(e.x, e.z, e.life + k * Math.PI / 2, 4 * eSpd(), true); sfx('shot'); } }
+      if (e.t <= 0) { e.st = 'tell'; e.tx = p.x; e.tz = p.z; e.t = wu(0.9); tele({ shape: 'circle', x: p.x, z: p.z, r: 1.5, time: e.t, dmg: 1, owner: e }); }
+      break;
+    case 'tell': e.t -= dt; stepToward(e, e.tx, e.tz, 6, dt, 8); if (e.t <= 0) { e.x = e.tx; e.z = e.tz; e.st = 'stuck'; e.t = 2.0; addRing(e.x, e.z, 4.5, 4, 1); shake(0.5); sfx('boom'); burst(e.x, 0.3, e.z, 20, 0xd8b878, 6, 0.16); } break;
+    case 'stuck': e.t -= dt; if (e.t <= 0) { e.st = 'hover'; e.t = e.phase === 3 && !e.again ? 0.4 : rnd(2.0, 2.8) / (1 + 0.1 * L); e.again = e.phase === 3 && !e.again; } break;
+    default: e.st = 'hover'; e.t = 2;
   }
-});
-function tvSlabLook() {
-  const G = new THREE.Group(), stone = lam(0x8a7a5a), dark = lam(0x5a4c36), gold = lam(0xd8b04a);
-  add(G, geo.box, stone, 2.3, 2.1, 1.4, 0, 1.08, 0);
-  add(G, geo.box, dark, 2.4, 0.2, 1.46, 0, 0.15, 0);
-  add(G, geo.box, gold, 2.4, 0.18, 1.46, 0, 2.05, 0);
-  add(G, geo.box, dark, 1.4, 0.18, 0.1, 0, 0.75, 0.72);
-  const e1 = add(G, geo.box, basic(0xffc24a), 0.38, 0.26, 0.1, -0.5, 1.4, 0.72);
-  const e2 = add(G, geo.box, basic(0xffc24a), 0.38, 0.26, 0.1, 0.5, 1.4, 0.72);
-  add(G, geo.box, gold, 0.3, 0.5, 0.1, 0, 1.75, 0.72);
-  return { g: G, mats: [stone, dark, gold], eyes: [e1, e2] };
-}
-/* hurtbox sizes that match the drawn boxes (half width, height) */
-const TV_BOX = { tv_snake: [0.36, 0.5], tv_bat: [0.3, 0.5], tv_spider: [0.32, 0.46], tv_brute: [0.4, 0.95], tv_wraith: [0.45, 0.9],
-  tv_float: [0.35, 0.62], tv_drone: [0.35, 0.42], tv_slab: [1.2, 2.2] };
-function tvFoe(type, x, y, o) {
-  const e = platSpawnFoe(type, x, y, o);
-  const b = TV_BOX[type]; if (b) { e.bw = b[0]; e.bh = b[1]; }
-  return e;
-}
-/* the foe mix: roomBudget() buys foes (cheap 1, mid 2, heavy 3), heavier ones more likely later in the visit.
-   at: 'ground' stands on a floor the player can reach; 'ceil' hangs under a ceiling or ledge, 2+ tiles over a reachable floor (drop). */
-const TV_MIX = [
-  { type: 'tv_bat', cost: 1, at: 'ceil', drop: 8, w: () => 3 },
-  { type: 'tv_snake', cost: 1, at: 'ground', w: () => 3 },
-  { type: 'tv_spider', cost: 2, at: 'ceil', drop: 6, w: f => 1.5 + 2 * f },
-  { type: 'tv_brute', cost: 3, at: 'ground', run: 5, w: f => 0.5 + 2.5 * f }
-];
-/* spots for foes on the built level: not near the door or relic, not on trap marks, not in a trap block, clear of spikes */
-function tvFoeSpots(lev, reach) {
-  const D = lev.marks.P[0], G = lev.marks.G[0], hand = {};
-  const busy = [];
-  'DdLJKXMRO$'.split('').forEach(ch => (lev.marks[ch] || []).forEach(m => busy.push([m.cx, m.cy, ch === 'O' ? 2 : 1])));
-  'scbp'.split('').forEach(ch => (lev.marks[ch] || []).forEach(m => { hand[m.cy * lev.cols + m.cx] = 1; }));
-  const t = (cx, cy) => platTile(lev, cx, cy);
-  const free = (cx, cy) => t(cx, cy) === '.';
-  const stand = (cx, cy) => free(cx, cy) && '#B='.indexOf(t(cx, cy - 1)) >= 0;
-  const out = { ground: [], ceil: [] };
-  for (let cy = 1; cy < lev.rows - 1; cy++) for (let cx = 1; cx < lev.cols - 1; cx++) {
-    if (!free(cx, cy)) continue;
-    const x = lev.x0 + cx + 0.5;
-    if (Math.hypot(x - D.x, cy - D.cy) < 6 || Math.hypot(x - G.x, cy - G.cy) < 2.5) continue;
-    if (busy.some(b => Math.abs(b[0] - cx) <= b[2] && Math.abs(b[1] - cy) <= b[2])) continue;
-    if (platBoxSolid(lev, x - 0.42, cy + 0.02, x + 0.42, cy + 0.98, null)) continue;
-    const s = { cx, cy, x, hand: !!hand[cy * lev.cols + cx] };
-    if (stand(cx, cy) && reach.has(cx, cy) && platClearOfSpikes(lev, x, cy)) {
-      let a = cx, b = cx;
-      while (stand(a - 1, cy) && a - cx > -6) a--;
-      while (stand(b + 1, cy) && b - cx < 6) b++;
-      s.run = b - a + 1;
-      out.ground.push(s);
-    } else if ('#B='.indexOf(t(cx, cy + 1)) >= 0) {
-      let y = cy;
-      while (y > 0 && free(cx, y) && !reach.has(cx, y)) y--;
-      if (reach.has(cx, y) && cy - y >= 2) { s.drop = cy - y; out.ceil.push(s); }
-    }
-  }
-  return out;
-}
-function tvFoesSpawn(lev, gen) {
-  const f = stepFrac(), spots = tvFoeSpots(lev, gen.reach), took = [], dead = new Set();
-  let pts = Math.max(3, roomBudget() - (gen.rocks || 0)), n = 0;
-  const cap = 3 + Math.round(4 * f);
-  while (pts > 0 && n < cap) {
-    const opts = TV_MIX.filter(m => m.cost <= pts && !dead.has(m));
-    if (!opts.length) break;
-    let r = rr() * opts.reduce((a, m) => a + m.w(f), 0), M = opts[0];
-    for (const m of opts) { r -= m.w(f); if (r <= 0) { M = m; break; } }
-    const fit = spots[M.at].filter(s => (!M.run || s.run >= M.run) && (!M.drop || s.drop <= M.drop)
-      && !took.some(q => Math.abs(q.cx - s.cx) + Math.abs(q.cy - s.cy) < 3));
-    if (!fit.length) { dead.add(M); continue; }
-    const hand = fit.filter(s => s.hand);
-    const s = hand.length && rr() < 0.5 ? rpick(hand) : rpick(fit);
-    took.push(s); pts -= M.cost; n++;
-    if (M.at === 'ground') tvFoe(M.type, s.x, s.cy);
-    else { const e = tvFoe(M.type, s.x, s.cy + 1 - (M.type === 'tv_bat' ? 0.62 : 0.55)); e.st = 'hang'; }
+  if (e.st !== 'stuck') {
+    const dn = e.st === 'tell';
+    if (!dn) tvTouch(e, 1);
   }
 }
-
-/* ================= the relic ================= */
-function tvRelicMake(x, y) {
-  const G = new THREE.Group(); areaGroup().add(G);
-  add(G, geo.cone, lam(0xffd24a), 0.22, 0.42, 0.22, 0, 0.26, 0);
-  add(G, geo.sphere, lam(0xffe9a0), 0.16, 0.16, 0.16, 0, 0.5, 0);
-  add(G, geo.box, lam(0xb8862a), 0.36, 0.08, 0.36, 0, 0.04, 0);
-  const glow = add(G, geo.sphere, basic(0xffd24a, 0.25, true), 0.55, 0.55, 0.55, 0, 0.3, 0);
-  return g.ad.relic = { x, y, vx: 0, vy: 0, carrier: null, mesh: G, glow, pickCd: 0, hitIds: new Set(), taken: false, by: null, b: { x, y, hw: 0.2, h: 0.5 } };
+function tvFoe(type, x, z, delay) { return spawnFoe(type, x, z, { delay: delay === undefined ? 0.7 : delay }); }
+/* ---- traps ---- */
+function tvCellFree(A, x, z) {
+  if (Math.abs(x) < 1.3 && (z > D - 2.6 || z < -D + 2.4)) return false;   // the door lane and the relic stand stay clear
+  return !A.spk.some(c => c.x === x && c.z === z) && !A.crm.some(c => c.x === x && c.z === z);
 }
-function tvRelicStep(dt) {
-  const R = g.ad.relic, lev = g.ad.lev; if (!R || !lev) return;
-  if (R.pickCd > 0) R.pickCd -= dt;
-  if (R.carrier && (R.carrier.dead || R.carrier.down)) tvDrop(R.carrier);
-  if (R.carrier) { R.x = R.carrier.x; R.y = R.carrier.y + 1.05; R.vx = R.vy = 0; return; }
-  R.vy = Math.max(-14, R.vy - PLAT.grav * 0.8 * dt);
-  const b = R.b; b.x = R.x; b.y = R.y;
-  platUnstick(lev, b);
-  if (platMove(lev, b, 'x', R.vx * dt, false)) R.vx *= -0.4;
-  if (platMove(lev, b, 'y', R.vy * dt, true)) { if (R.vy < 0) { R.vx *= 0.6; if (R.vy < -3) sfx('clink'); } R.vy = 0; }
-  if (Math.abs(R.vy) < 0.01 && platBoxSolid(lev, b.x - 0.2, b.y - 0.05, b.x + 0.2, b.y, b.y)) R.vx = platApp(R.vx, 0, 10 * dt);
-  R.x = b.x; R.y = b.y;
-  const cx = Math.floor(R.x - lev.x0), cy = Math.floor(R.y + 0.2);
-  if (R.y < -2 || platTile(lev, cx, cy) === '~') { const s = g.ad.relicHome; R.x = s.x; R.y = s.y; R.vx = R.vy = 0; burst(s.x, s.y + 0.3, 0.3, 10, 0xffd24a, 3, 0.1); pop('RELIC RETURNS', s.x, s.y + 1.2, 0.5, 'gold'); }
-  /* a thrown relic hurts foes, through strike() as the thrower's hit */
-  if (Math.abs(R.vx) + Math.abs(R.vy) > 4) for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0 || R.hitIds.has(e) || e.type === 'tv_wraith') continue;
-    if (platFoeIn(e, R.x, R.y + 0.25, 0.25)) {
-      R.hitIds.add(e);
-      withP(R.by && !R.by.dead ? R.by : g.p, () => strike(e, 'shot', TUNE.boltBase * 2, 0, 0, 0.1));
-      if (!e.heavy && !e.dead) e.kx = Math.sign(R.vx || 1) * 5;
-      R.vx *= -0.3; sfx('thud');
-    }
-  }
-  if (R.pickCd <= 0) for (const pl of g.ps) {
-    if (pl.dead || pl.down || !pl.pk || pl.pk.resetT > 0) continue;
-    if (Math.abs(pl.x - R.x) < 0.5 && pl.y < R.y + 0.5 && pl.y + PLAT.h > R.y) { tvPick(pl); break; }
+function tvSnap(v) { return Math.floor(v) + 0.5; }
+function tvSpikes(A, n, len) {
+  for (let k = 0; k < n; k++) {
+    const x0 = tvSnap(rnd(-W + 0.5, W - len - 0.5)), z = tvSnap(rnd(-D + 2, D - 3)), ph = rr() * 2;
+    for (let i = 0; i < len; i++) { const x = x0 + i; if (x < W - 0.4 && tvCellFree(A, x, z)) A.spk.push({ x, z, ph: ph + i * 0.18, up: false }); }
   }
 }
-function tvPick(pl) {
-  const R = g.ad.relic;
-  R.carrier = pl; R.hitIds.clear();
-  pop('RELIC', pl.x, pl.y + 1.7, 0.5, 'gold'); sfx('pick');
-  if (!R.taken) {
-    R.taken = true;
-    hint('Back to the door with it. ATTACK throws it (it sets traps off and hurts foes).');
-    if (g.ad.boulder) tvBoulderWake();
-    if (g.ad.sink) { g.ad.sink.t = 2.2; banner('THE FLOOR GIVES WAY', 'It sinks from the far end. Run, or take the high road', 0, 1.8); sfx('roar'); shake(0.3); }
-    if (g.ad.skull) tvSkull();
+function tvBand(A, z) { for (let x = -Math.floor(W) + 0.5; x < W - 0.4; x++) if (tvCellFree(A, x, tvSnap(z))) A.crm.push({ x, z: tvSnap(z), st: 0, t: 0 }); }
+function tvSlits(A, n) {
+  for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
+    const z = -D + 2.2 + (k + 0.5 + (s > 0 ? 0.35 : 0)) * (2 * D - 4.6) / n;
+    A.sl.push({ s, z, cd: rr() * 1.5, t: 0 });
   }
 }
-function tvDrop(pl, throwIt, c) {
-  const R = g.ad.relic; if (!R || R.carrier !== pl) return;
-  R.carrier = null; R.pickCd = throwIt ? 0.4 : 0.6; R.hitIds.clear(); R.by = pl;
-  if (throwIt) {
-    const up = c && c.mz < -0.5, down = c && c.mz > 0.5 && !pl.grounded;
-    R.vx = down ? 0 : pl.dir * (up ? 3 : 10) + pl.vx * 0.3; R.vy = down ? -4 : up ? 10 : 4;
-    sfx('swing');
-  } else { R.vx = (R() - 0.5) * 3; R.vy = 4; pop('DROPPED', pl.x, pl.y + 1.7, 0.5, 'hurt'); }
-}
-const TV_PO = {
-  attack(pl, c) {
-    const R = g.ad.relic;
-    if (!R || R.carrier !== pl) return false;
-    if (c.atkEdge) tvDrop(pl, true, c);
-    return true;
-  },
-  atkLbl(pl) { const R = g.ad.relic; return R && R.carrier === pl ? 'THROW' : 'ATTACK'; },
-  onHurt(pl, n, o, hit) { if (o && o.lethal && (hit || o.reset)) tvDrop(pl, false); },
-  onPush(pl, s, dt) { tvPushTry(pl, s, dt); },
-  respawn(pl, s) { return s; },
-  safeOk(x, y) {
-    /* a sinking tile or a tile next to a trap is no place to come back to */
-    const lev = g.ad.lev, cx = Math.floor(x - lev.x0), cy = Math.floor(y - 0.05);
-    if (g.ad.sinkSet && (g.ad.sinkSet.has(cy * lev.cols + cx) || g.ad.sinkSet.has(cy * lev.cols + cx + 1) || g.ad.sinkSet.has(cy * lev.cols + cx - 1))) return false;
-    return true;
-  }
-};
-
-/* ================= traps ================= */
-function tvTrapsInit(lev) {
-  const T = g.ad.traps = { darts: [], stabs: [], crush: [], rocks: [], slides: [], blocks: [] };
-  const G = areaGroup();
-  const dark = lam(0x2a2018), red = basic(0xff3b3b, 0.9);
-  /* dart traps: a motion sensor along the line in front (up to 6 tiles or the first solid); one dart, then spent */
-  [['D', 1], ['d', -1]].forEach(([ch, dir]) => (lev.marks[ch] || []).forEach(m => {
-    const fx = m.x + dir * 0.5, y = m.cy + 0.5;
-    add(G, geo.box, dark, 0.06, 0.8, 0.9, fx + dir * 0.02, y, -0.3);
-    const slot = add(G, geo.box, red, 0.08, 0.14, 0.95, fx + dir * 0.04, y, -0.3);
-    const line = add(G, geo.box, basic(0xff3b3b, 0.22, true), 1, 0.05, 0.05, fx, y, 0.4);
-    const ends = add(G, geo.box, basic(0xff3b3b, 0.35, true), 0.05, 0.5, 0.05, fx, y, 0.4);
-    T.darts.push({ x: fx, y, cy: m.cy, dir, n: 0, armed: true, t: -1, re: 0, slot, line, ends });
-  }));
-  /* stabbers: a spear that thrusts three tiles out when something stands in front */
-  [['L', 1], ['J', -1]].forEach(([ch, dir]) => (lev.marks[ch] || []).forEach(m => {
-    const fx = m.x + dir * 0.5, y = m.cy + 0.5;
-    add(G, geo.box, dark, 0.06, 0.8, 0.9, fx + dir * 0.02, y, -0.3);
-    const sp = new THREE.Group(); sp.position.set(fx, y, 0.1); G.add(sp);
-    add(sp, geo.box, lam(0x9a8a70), 2.6, 0.1, 0.1, dir * 1.3, 0, 0);
-    add(sp, geo.cone, lam(0xe8e0d0), 0.14, 0.35, 0.14, dir * 2.75, 0, 0).rotation.z = -dir * Math.PI / 2;
-    sp.scale.x = 0.05;
-    const mark = add(G, geo.box, basic(0xff3b3b, 0.18, true), 3, 0.04, 0.05, fx + dir * 1.5, m.cy + 0.04, 0.4);
-    T.stabs.push({ x: fx, y, cy: m.cy, dir, st: 'idle', t: 0, sp, mark, tel: null });
-  }));
-  /* drop crushers: blocks in the ceiling that slam down on whatever walks under, stop on ledges, then rise */
-  const K = (lev.marks.K || []).slice().sort((a, b) => a.cy - b.cy || a.cx - b.cx);
-  const used = new Set();
-  K.forEach(m => {
-    if (used.has(m)) return;
-    let w = 1; used.add(m);
-    for (;;) { const nx = K.find(q => q.cy === m.cy && q.cx === m.cx + w); if (!nx) break; used.add(nx); w++; }
-    const x0 = lev.x0 + m.cx, x1 = x0 + w, top = m.cy;
-    const grp = new THREE.Group(); G.add(grp);
-    add(grp, geo.box, lam(0x7a6a52), w - 0.04, 0.96, 1.1, 0, 0.5, 0);
-    for (let i = 0; i < w * 2; i++) add(grp, geo.cone, lam(0xe8e0d0), 0.14, 0.3, 0.14, -w / 2 + 0.25 + i * 0.5, -0.12, 0).rotation.x = Math.PI;
-    add(grp, geo.box, lam(0x3a2e20), w, 0.12, 1.14, 0, 0.94, 0);
-    const lm = basic(0xff3b3b, 0.16, true);
-    const l1 = add(G, geo.box, lm, 0.05, 1, 0.05, x0 + 0.05, top, 0.4);
-    const l2 = add(G, geo.box, lm, 0.05, 1, 0.05, x1 - 0.05, top, 0.4);
-    const dyn = { x0, y0: top, x1, y1: top + 1, on: true, kind: 'crush' };
-    lev.dyn.push(dyn);
-    const C = { x0, x1, top, fy: top, y: top, st: 'idle', t: 0, grp, dyn, l1, l2, hit: new Set() };
-    C.fy = tvColFloor(lev, x0, x1, top, dyn);
-    tvCrushLines(C);
-    T.crush.push(C);
-  });
-  /* hanging rocks: fall on whoever passes under (the column fills first) */
-  (lev.marks.R || []).forEach(m => {
-    const mesh = add(G, geo.sphere, lam(0x8a7a62), 0.34, 0.3, 0.34, m.x, m.cy + 0.62, 0.1);
-    add(mesh, geo.cone, lam(0x6a5a44), 0.5, 0.5, 0.5, 0, 0.7, 0).rotation.x = Math.PI;
-    T.rocks.push({ x: m.x, cx: m.cx, cy: m.cy, fy: tvColFloor(lev, m.x - 0.3, m.x + 0.3, m.cy, null), st: 'hang', t: 0, mesh });
-  });
-  /* sliding crush blocks (Temple crush trap): see along all four lines up to 5 tiles (through walls), wait, then slide to the next wall */
-  (lev.marks.X || []).forEach(m => {
-    const x0 = lev.x0 + m.cx, y0 = m.cy;
-    const grp = new THREE.Group(); G.add(grp);
-    add(grp, geo.box, lam(0x6a5a8a), 0.98, 0.98, 1.2, 0, 0, 0);
-    add(grp, geo.box, lam(0x3a2e50), 0.7, 0.7, 1.24, 0, 0, 0);
-    const eye = add(grp, geo.box, basic(0xff3b3b), 0.3, 0.3, 1.28, 0, 0, 0);
-    const dyn = { x0, y0, x1: x0 + 1, y1: y0 + 1, on: true, kind: 'slide' };
-    lev.dyn.push(dyn);
-    T.slides.push({ x: x0, y: y0, st: 'idle', t: 0, dx: 0, dy: 0, end: 0, grp, eye, dyn, hit: new Set() });
-  });
-  /* push blocks: walk into one to slide it a tile; with nothing under it, it falls and crushes what is below */
-  (lev.marks.M || []).forEach(m => {
-    const x0 = lev.x0 + m.cx, y0 = m.cy;
-    const grp = new THREE.Group(); G.add(grp);
-    add(grp, geo.box, lam(0x9a8466), 0.98, 0.98, 1.16, 0, 0, 0);
-    add(grp, geo.box, lam(0xc8b08a), 1.0, 0.12, 1.2, 0, 0.44, 0);
-    add(grp, geo.box, lam(0x5a4a34), 0.9, 0.08, 1.2, 0, 0, 0.0).rotation.z = 0.7;
-    const dyn = { x0, y0, x1: x0 + 1, y1: y0 + 1, on: true, kind: 'block' };
-    lev.dyn.push(dyn);
-    T.blocks.push({ x: x0, y: y0, st: 'idle', vy: 0, tx: 0, dir: 0, pushT: 0, pushAt: -9, grp, dyn, hit: new Set() });
-  });
-}
-/* the floor under a column (tiles, ledges and blocks count), from cy down */
-function tvColFloor(lev, x0, x1, cy, skip) {
-  let fy = cy;
-  while (fy > 0 && !platBoxSolid(lev, x0 + 0.05, fy - 1, x1 - 0.05, fy - 0.02, fy - 0.02 + 0.03, skip)) fy--;
-  return fy;
-}
-function tvCrushLines(C) {
-  const h = Math.max(0.01, C.top - C.fy);
-  [C.l1, C.l2].forEach(l => { l.scale.y = h; l.position.y = (C.top + C.fy) / 2; });
-}
-function tvSpanSolid(lev, x0, x1, cy) {
-  for (let cx = Math.floor(x0 - lev.x0); cx < Math.ceil(x1 - lev.x0); cx++) if (platSolidTile(lev, cx, cy)) return true;
-  return false;
-}
-/* bodies standing in a box (players and foes; for stabbers and crushers) */
-function tvAnyIn(x0, y0, x1, y1) {
-  for (const pl of g.ps) if (!pl.dead && !pl.down && pl.x + PLAT.hw > x0 && pl.x - PLAT.hw < x1 && pl.y + PLAT.h > y0 && pl.y < y1) return true;
-  for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0 || e.type === 'tv_wraith' || e.st === 'hang') continue;
-    const hw = platFoeHW(e);
-    if (e.x + hw > x0 && e.x - hw < x1 && e.y + platFoeH(e) > y0 && e.y < y1) return true;
-  }
-  return false;
-}
-/* anything MOVING in a box (motion sensors): players, foes, the loose relic, bolts, darts, rocks, blocks, crushers, the boulder */
-function tvMovingIn(x0, y0, x1, y1) {
-  const inB = (ax, ay, bx, by) => bx > x0 && ax < x1 && by > y0 && ay < y1;
-  for (const pl of g.ps) {
-    if (pl.dead || pl.down || (pl.pk && pl.pk.resetT > 0)) continue;
-    if (Math.abs(pl.vx) + Math.abs(pl.vy) + Math.abs(pl.kvx || 0) > 0.6 && inB(pl.x - PLAT.hw, pl.y, pl.x + PLAT.hw, pl.y + PLAT.h)) return true;
-  }
-  for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0 || e.type === 'tv_wraith' || e.type === 'tv_float') continue;
-    if (Math.abs(e.vx || 0) + Math.abs(e.vy || 0) + Math.abs(e.kx || 0) < 0.4) continue;
-    const hw = platFoeHW(e);
-    if (inB(e.x - hw, e.y, e.x + hw, e.y + platFoeH(e))) return true;
-  }
-  const R = g.ad.relic;
-  if (R && !R.carrier && Math.abs(R.vx) + Math.abs(R.vy) > 1.5 && inB(R.x - 0.2, R.y, R.x + 0.2, R.y + 0.5)) return true;
-  for (const b of g.ad.bolts || []) if (!b.dead && inB(b.x - 0.1, b.y - 0.1, b.x + 0.1, b.y + 0.1)) return true;
-  for (const s of g.ad.shots || []) if (!s.dead && inB(s.x - 0.1, s.y - 0.1, s.x + 0.1, s.y + 0.1)) return true;
-  const T = g.ad.traps;
-  if (T) {
-    for (const K of T.rocks) if (K.st === 'fall' && inB(K.x - 0.3, K.y - 0.3, K.x + 0.3, K.y + 0.3)) return true;
-    for (const B of T.blocks) if ((B.st === 'move' || B.st === 'fall') && inB(B.x, B.y, B.x + 1, B.y + 1)) return true;
-    for (const S of T.slides) if (S.st === 'slide' && inB(S.x, S.y, S.x + 1, S.y + 1)) return true;
-    for (const C of T.crush) if (C.st === 'slam' && inB(C.x0, C.y, C.x1, C.y + 1)) return true;
-  }
-  const O = g.ad.boulder;
-  if (O && (O.st === 'roll' || O.st === 'fall') && inB(O.x - 0.8, O.y, O.x + 0.8, O.y + 1.6)) return true;
-  return false;
+function tvStone() {
+  const A = g.ad, ps = liveP(); if (!ps.length) return;
+  const p = rpick(ps), row = rr() < 0.5;
+  const st = row ? { x: rr() < 0.5 ? -W : W, z: clamp(p.z, -D + 0.6, D - 0.6) } : { x: clamp(p.x, -W + 0.6, W - 0.6), z: -D };
+  const face = row ? (st.x < 0 ? Math.PI / 2 : -Math.PI / 2) : 0, len = row ? 2 * W : 2 * D;
+  tele({ shape: 'rect', x: st.x, z: st.z, face, len, w: 1.0, time: wu(0.8), dmg: 0 });
+  A.stones.push({ x: st.x, z: st.z, vx: Math.sin(face) * 5.5 * eSpd(), vz: Math.cos(face) * 5.5 * eSpd(), wait: wu(0.8), rot: 0, dead: false });
 }
 function tvTraps(dt) {
-  const T = g.ad.traps, lev = g.ad.lev; if (!T || !lev) return;
-  const arm = !!g.ad.arm;
-  for (const D of T.darts) {
-    /* the line runs to the first solid (a pushed block shortens it) */
-    let n = 0; while (n < 6 && !platPtSolid(lev, D.x + D.dir * (n + 0.5), D.y)) n++;
-    if (n !== D.n) { D.n = n; const len = Math.max(0.01, n); D.line.scale.x = len; D.line.position.x = D.x + D.dir * len / 2; D.ends.position.x = D.x + D.dir * len; }
-    if (D.armed && D.t < 0 && D.n > 0) {
-      const a = D.dir > 0 ? D.x : D.x - D.n, b = D.dir > 0 ? D.x + D.n : D.x;
-      if (tvMovingIn(a, D.cy + 0.05, b, D.cy + 0.95)) {
-        D.t = 0.35; sfx('clink');
-        tele({ side: true, hide: true, shape: 'box', x: (a + b) / 2, y: D.y, w: Math.max(0.5, b - a), h: 0.42, time: 0.35, dmg: 0 });
-      }
-    }
-    if (D.t >= 0) {
-      D.t -= dt;
-      if (D.t < 0) {
-        D.armed = false; D.re = arm ? 3 : 0;
-        platShot({ x: D.x + D.dir * 0.35, y: D.y, vx: D.dir * 14, vy: 0, r: 0.16, dmg: 1, foes: 30, life: 1.4, dart: true });
-        sfx('shot');
-      }
-    }
-    if (!D.armed && D.re > 0) { D.re -= dt; if (D.re <= 0) { D.armed = true; sfx('clink'); } }
-  }
-  for (const S of T.stabs) {
-    if (S.st === 'idle') {
-      const a = S.dir > 0 ? S.x : S.x - 3, b = S.dir > 0 ? S.x + 3 : S.x;
-      if (tvAnyIn(a, S.cy + 0.05, b, S.cy + 0.95)) {
-        S.st = 'wind';
-        S.tel = tele({ side: true, hide: true, shape: 'box', x: S.x + S.dir * 1.5, y: S.y, w: 3.0, h: 0.8, time: arm ? 0.4 : 0.5, dmg: 1.4, foes: 30, hold: 0.25, fx: () => sfx('swing') });
-      }
-    } else if (S.st === 'wind') { if (S.tel.done || S.tel.live) { S.st = 'stab'; S.t = 0.3; } }
-    else if (S.st === 'stab') { S.t -= dt; if (S.t <= 0) { S.st = 'cool'; S.t = arm ? 1.0 : 1.5; } }
-    else if (S.st === 'cool') { S.t -= dt; if (S.t <= 0) S.st = 'idle'; }
-  }
-  for (const C of T.crush) tvCrusher(C, dt, lev, arm);
-  for (const K of T.rocks) tvRock(K, dt, lev, arm);
-  for (const S of T.slides) tvSlide(S, dt, lev);
-  for (const B of T.blocks) tvBlock(B, dt, lev);
-}
-function tvRockWarn(K) {
-  K.st = 'warn'; K.t = 0;
-  K.tel = tele({ side: true, hide: true, shape: 'box', x: K.x, y: (K.cy + 0.6 + K.fy) / 2, w: 0.9, h: Math.max(0.3, K.cy + 0.6 - K.fy), time: 0.6, dmg: 1, foes: 30,
-    hold: (K.cy - K.fy) / 16 + 0.05, fx: () => sfx('thud') });
-}
-function tvRock(K, dt, lev, arm) {
-  if (K.st === 'hang') {
-    for (const pl of liveP()) {
-      if (Math.abs(pl.x - K.x) < 0.75 && pl.y < K.cy && pl.y >= K.fy - 0.1 && platSees(K.x, K.cy + 0.3, pl.x, pl.y + 0.5)) { tvRockWarn(K); break; }
-    }
-  } else if (K.st === 'warn') { if (K.tel.done || K.tel.live) { K.st = 'fall'; K.t = 0; K.y = K.cy + 0.62; } }
-  else if (K.st === 'fall') {
-    K.t += dt;
-    K.y = K.cy + 0.62 - 16 * K.t;
-    K.mesh.position.set(K.x, Math.max(K.fy + 0.3, K.y), 0.1);
-    if (K.y <= K.fy + 0.3) { K.st = 'gone'; K.t = arm ? 2 : -1; K.mesh.visible = false; burst(K.x, K.fy + 0.3, 0.3, 10, 0x8a7a62, 4, 0.12); shake(0.1); }
-  } else if (K.st === 'gone' && K.t > 0) {
-    K.t -= dt;
-    if (K.t <= 0) { K.st = 'hang'; K.mesh.visible = true; K.mesh.position.set(K.x, K.cy + 0.62, 0.1); K.fy = tvColFloor(lev, K.x - 0.3, K.x + 0.3, K.cy, null); }
-  }
-}
-function tvCrusher(C, dt, lev, arm) {
-  const set = y => { C.y = y; C.dyn.y0 = y; C.dyn.y1 = y + 1; };
-  if (C.st === 'idle') {
-    if (C.t > 0) { C.t -= dt; return; }
-    const fy = tvColFloor(lev, C.x0, C.x1, C.top, C.dyn);
-    if (fy !== C.fy) { C.fy = fy; tvCrushLines(C); }
-    if (C.top - C.fy >= 1 && tvAnyIn(C.x0 + 0.05, C.fy, C.x1 - 0.05, C.top)) {
-      C.st = 'warn';
-      C.tel = tele({ side: true, hide: true, shape: 'box', x: (C.x0 + C.x1) / 2, y: (C.top + C.fy) / 2, w: C.x1 - C.x0, h: C.top - C.fy, time: wu(0.6), dmg: 0 });
-    }
-  } else if (C.st === 'warn') {
-    if (C.tel.done || C.tel.live) { C.st = 'slam'; C.hit.clear(); sfx('boom'); }
-  } else if (C.st === 'slam') {
-    let ny = C.y - 18 * dt, landed = false;
-    if (ny <= C.fy) { ny = C.fy; landed = true; }
-    set(ny);
-    for (const pl of g.ps) {
-      if (pl.dead || pl.down || C.hit.has(pl)) continue;
-      if (pl.x + PLAT.hw > C.x0 + 0.05 && pl.x - PLAT.hw < C.x1 - 0.05 && pl.y < C.y + 0.4 && pl.y + PLAT.h > C.y) { C.hit.add(pl); platHurt(pl, 1.6, (C.x0 + C.x1) / 2, C.y, { pierce: true, reset: true, lethal: true }); }
-    }
-    for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0 || C.hit.has(e) || e.type === 'tv_wraith' || e.heavy) continue;
-      if (e.x + platFoeHW(e) > C.x0 && e.x - platFoeHW(e) < C.x1 && e.y < C.y + 0.4 && e.y + platFoeH(e) > C.y) { C.hit.add(e); eDmg(e, 60, 0, 0, 0, null); const P = popAt(e); pop('60', P[0], P[1], P[2], 'word'); }
-    }
-    if (landed) {
-      C.st = 'rest'; C.t = 0.8; shake(0.3); burst((C.x0 + C.x1) / 2, C.fy, 0.3, 12, 0xc0a57a, 4, 0.12); sfx('thud');
-      /* the slam shakes loose any rock hanging nearby */
-      const cx = (C.x0 + C.x1) / 2;
-      for (const K of g.ad.traps.rocks) if (K.st === 'hang' && Math.abs(K.x - cx) < 5) tvRockWarn(K);
-    }
-  } else if (C.st === 'rest') { C.t -= dt; if (C.t <= 0) C.st = 'rise'; }
-  else if (C.st === 'rise') {
-    const ny = Math.min(C.top, C.y + 2.5 * dt);
-    set(ny);
-    if (ny >= C.top) { C.st = 'idle'; C.t = 0.6; }
-  }
-}
-/* how far a 1x1 block at (x, y) can move along (dx, dy) before a solid (tiles, ledges, other blocks) */
-function tvPathLen(lev, x, y, dx, dy, skip, max) {
-  let n = 0;
-  while (n < (max || 24)) {
-    const ax = x + dx * (n + 1), ay = y + dy * (n + 1);
-    if (platBoxSolid(lev, ax + 0.03, ay + 0.03, ax + 0.97, ay + 0.97, null, skip)) break;
-    if (dy < 0 && platBoxSolid(lev, ax + 0.03, ay, ax + 0.97, ay + 0.97, ay + 0.98, skip)) break;
-    n++;
-  }
-  return n;
-}
-function tvSlide(S, dt, lev) {
-  const set = (x, y) => { S.x = x; S.y = y; S.dyn.x0 = x; S.dyn.x1 = x + 1; S.dyn.y0 = y; S.dyn.y1 = y + 1; };
-  if (S.st === 'idle') {
-    if (S.t > 0) { S.t -= dt; return; }
-    let best = null, bd = 99;
-    for (const pl of liveP()) {
-      const pcx = pl.x, pcy = pl.y + 0.45;
-      /* rows: the player overlaps the block's row band */
-      if (pl.y < S.y + 0.85 && pl.y + PLAT.h > S.y + 0.15) {
-        const d = pcx > S.x + 1 ? pl.x - PLAT.hw - (S.x + 1) : pcx < S.x ? S.x - (pl.x + PLAT.hw) : 99;
-        if (d >= -0.2 && d <= 5 && d < bd) { bd = d; best = [pcx > S.x + 0.5 ? 1 : -1, 0]; }
-      }
-      if (Math.abs(pl.x - (S.x + 0.5)) < 0.5 + PLAT.hw - 0.12) {
-        const d = pcy > S.y + 1 ? pl.y - (S.y + 1) : pcy < S.y ? S.y - (pl.y + PLAT.h) : 99;
-        if (d >= -0.2 && d <= 5 && d < bd) { bd = d; best = [0, pcy > S.y + 0.5 ? 1 : -1]; }
-      }
-    }
-    if (!best) return;
-    const n = tvPathLen(lev, S.x, S.y, best[0], best[1], S.dyn);
-    if (n <= 0) { S.t = 0.5; return; }
-    S.dx = best[0]; S.dy = best[1]; S.end = n; S.st = 'wind'; S.hit.clear();
-    const ex = S.x + S.dx * n, ey = S.y + S.dy * n;
-    const ax = Math.min(S.x, ex), bx = Math.max(S.x, ex) + 1, ay = Math.min(S.y, ey), by = Math.max(S.y, ey) + 1;
-    S.tel = tele({ side: true, hide: true, shape: 'box', x: (ax + bx) / 2, y: (ay + by) / 2, w: bx - ax, h: by - ay, time: wu(0.68), dmg: 0 });
-    sfx('clink');
-  } else if (S.st === 'wind') {
-    if (S.tel.done || S.tel.live) { S.st = 'slide'; S.done = 0; sfx('boom'); }
-  } else if (S.st === 'slide') {
-    const step = Math.min(14 * dt, S.end - S.done);
-    const nx = S.x + S.dx * step, ny = S.y + S.dy * step, ax = S.dx ? 'x' : 'y', dd = (S.dx || S.dy) * step;
-    /* push what is in front; anything that can't move is crushed */
-    for (const pl of g.ps) {
-      if (pl.dead || pl.down || !pl.pk || S.hit.has(pl)) continue;
-      if (!(pl.x + PLAT.hw > nx + 0.02 && pl.x - PLAT.hw < nx + 0.98 && pl.y + PLAT.h > ny + 0.02 && pl.y < ny + 0.98)) continue;
-      const b = { x: pl.x, y: pl.y, hw: PLAT.hw, h: PLAT.h };
-      const want = ax === 'x' ? (S.dx > 0 ? nx + 1 + PLAT.hw + 0.01 - pl.x : nx - PLAT.hw - 0.01 - pl.x) : (S.dy > 0 ? ny + 1.01 - pl.y : ny - PLAT.h - 0.01 - pl.y);
-      const blocked = platMove(lev, b, ax, want, false, S.dyn);
-      pl.x = b.x; pl.y = b.y;
-      if (blocked) { S.hit.add(pl); pop('CRUSHED', pl.x, pl.y + 1.6, 0.5, 'hurt'); platHurt(pl, 1.6, nx + 0.5, ny + 0.5, { pierce: true, reset: true, lethal: true }); }
-      else if (ax === 'y' && S.dy > 0) { pl.vy = Math.max(pl.vy, 0); }
-    }
-    for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0 || e.type === 'tv_wraith' || e.type === 'tv_float' || e.heavy) continue;
-      const hw = platFoeHW(e);
-      if (!(e.x + hw > nx && e.x - hw < nx + 1 && e.y + platFoeH(e) > ny && e.y < ny + 1)) continue;
-      const b = { x: e.x, y: e.y, hw, h: platFoeH(e) };
-      const want = ax === 'x' ? (S.dx > 0 ? nx + 1 + hw + 0.01 - e.x : nx - hw - 0.01 - e.x) : (S.dy > 0 ? ny + 1.01 - e.y : ny - b.h - 0.01 - e.y);
-      if (platMove(lev, b, ax, want, false, S.dyn)) { eDmg(e, 9999, 0, 0, 0, null); burst(e.x, e.y + 0.4, 0.3, 10, 0xff5a6e, 4, 0.12); }
-      else { e.x = b.x; e.y = b.y; }
-    }
-    const R = g.ad.relic;
-    if (R && !R.carrier && R.x + 0.2 > nx && R.x - 0.2 < nx + 1 && R.y + 0.5 > ny && R.y < ny + 1) { R.vx = S.dx * 6; R.vy = S.dy > 0 ? 6 : 2; }
-    set(nx, ny); S.done += step;
-    if (S.done >= S.end - 1e-4) {
-      set(Math.round(S.x), Math.round(S.y));
-      S.st = 'rest'; S.t = 1.0; shake(0.3); sfx('thud');
-      burst(S.x + 0.5 + S.dx * 0.5, S.y + 0.5 + S.dy * 0.5, 0.3, 12, 0xb8aee0, 4, 0.12);
-    }
-  } else if (S.st === 'rest') { S.t -= dt; if (S.t <= 0) { S.st = 'idle'; S.t = 0; } }
-}
-/* push blocks */
-function tvPushTry(pl, s, dt) {
-  const T = g.ad.traps, lev = g.ad.lev; if (!T || !lev || !pl.grounded) return;
-  for (const B of T.blocks) {
-    if (B.st !== 'idle') continue;
-    const gap = s > 0 ? B.x - (pl.x + PLAT.hw) : (pl.x - PLAT.hw) - (B.x + 1);
-    if (Math.abs(gap) > 0.08 || pl.y >= B.y + 0.85 || pl.y + PLAT.h <= B.y + 0.1) continue;
-    if (g.t - B.pushAt > 0.08) B.pushT = 0;
-    B.pushAt = g.t; B.pushT += dt;
-    if (B.pushT < 0.12) return;
-    const tx = B.x + s;
-    if (platBoxSolid(lev, tx + 0.03, B.y + 0.03, tx + 0.97, B.y + 0.97, null, B.dyn) || platBodyIn(tx + 0.05, B.y + 0.05, tx + 0.95, B.y + 0.95)) { B.pushT = 0; return; }
-    B.st = 'move'; B.tx = tx; B.dir = s; B.pushT = 0; sfx('thud');
-    return;
-  }
-}
-function tvBlock(B, dt, lev) {
-  if (B.st === 'gone') return;
-  const set = (x, y) => { B.x = x; B.y = y; B.dyn.x0 = x; B.dyn.x1 = x + 1; B.dyn.y0 = y; B.dyn.y1 = y + 1; };
-  const support = () => platBoxSolid(lev, B.x + 0.05, B.y - 0.05, B.x + 0.95, B.y, B.y, B.dyn);
-  if (B.st === 'move') {
-    let nx = B.x + B.dir * 3.5 * dt;
-    if ((B.dir > 0 && nx >= B.tx) || (B.dir < 0 && nx <= B.tx)) { nx = B.tx; B.st = 'idle'; }
-    set(nx, B.y);
-    return;
-  }
-  if (B.st === 'idle') {
-    if (!support()) { B.st = 'fall'; B.vy = 0; B.hit.clear(); }
-    return;
-  }
-  if (B.st === 'fall') {
-    B.vy = Math.max(-16, B.vy - PLAT.grav * 0.8 * dt);
-    const b = { x: B.x + 0.5, y: B.y, hw: 0.49, h: 0.98 };
-    const landed = platMove(lev, b, 'y', B.vy * dt, true, B.dyn);
-    set(b.x - 0.5, b.y);
-    for (const pl of g.ps) {
-      if (pl.dead || pl.down || B.hit.has(pl)) continue;
-      if (pl.x + PLAT.hw > B.x + 0.05 && pl.x - PLAT.hw < B.x + 0.95 && pl.y + PLAT.h > B.y - 0.05 && pl.y < B.y + 0.5 && B.vy < -3) { B.hit.add(pl); platHurt(pl, 1.6, B.x + 0.5, B.y, { pierce: true, reset: true, lethal: true }); }
-    }
-    for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0 || B.hit.has(e) || e.type === 'tv_wraith' || e.heavy) continue;
-      if (e.x + platFoeHW(e) > B.x && e.x - platFoeHW(e) < B.x + 1 && e.y + platFoeH(e) > B.y - 0.05 && e.y < B.y + 0.5 && B.vy < -3) { B.hit.add(e); eDmg(e, 9999, 0, 0, 0, null); }
-    }
-    const cx = Math.floor(B.x + 0.5 - lev.x0), cy = Math.floor(B.y + 0.3);
-    if (platTile(lev, cx, cy) === '~' || B.y < -2) { B.st = 'gone'; B.dyn.on = false; B.grp.visible = false; burst(B.x + 0.5, B.y + 0.5, 0.3, 14, 0xff7a2a, 4, 0.12); sfx('splash'); return; }
-    if (landed && B.vy <= 0) { set(B.x, Math.round(B.y)); B.vy = 0; B.st = 'idle'; shake(0.2); sfx('thud'); burst(B.x + 0.5, B.y, 0.3, 8, 0xc8b08a, 3, 0.1); }
-  }
-}
-/* the boulder: lodged in the ceiling; lifting the relic breaks it loose. It drops, rolls at you, smashes blocks, rebounds off walls,
-   and loses momentum each time until it crumbles. Anyone in its path is hit hard. A 1-tile hole lets it roll over you */
-function tvBoulderMake(m) {
-  const mesh = new THREE.Group(); areaGroup().add(mesh);
-  const y = m.cy + 1 - 1.62;
-  add(mesh, geo.sphere, lam(0x8a7a62), 0.85, 0.85, 0.85, 0, 0, 0);
-  add(mesh, geo.box, lam(0x6a5a44), 1.0, 0.14, 1.0, 0, 0.2, 0.5).rotation.z = 0.6;
-  const ring = add(mesh, geo.outline, basic(0xff3b3b, 0.8), 0.92, 1, 0.92, 0, 0, 0.9); ring.rotation.x = Math.PI / 2; ring.visible = false;
-  mesh.position.set(m.x, y + 0.85, 0.1);
-  g.ad.boulder = { x: m.x, y, vx: 0, vy: 0, dir: 1, st: 'sleep', t: 0, m: 1, mesh, ring, b: { x: m.x, y, hw: 0.8, h: 1.6 }, hit: new Set(), rot: 0 };
-}
-function tvBoulderWake() {
-  const O = g.ad.boulder, lev = g.ad.lev; if (!O || O.st !== 'sleep') return;
-  const P = nearestP(O.x, O.y);
-  O.dir = P.x < O.x ? -1 : 1; O.st = 'rumble'; O.t = 0.9;
-  const fy = tvColFloor(lev, O.x - 0.8, O.x + 0.8, Math.floor(O.y), null);
-  tele({ side: true, hide: true, shape: 'box', x: O.x, y: (O.y + 1.6 + fy) / 2, w: 1.7, h: Math.max(0.5, O.y + 1.6 - fy), time: 0.9, dmg: 0 });
-  tele({ side: true, hide: true, shape: 'box', x: O.x + O.dir * 5, y: fy + 0.85, w: 10, h: 1.7, time: 1.3, dmg: 0 });
-  banner('RUMBLE', 'The boulder breaks loose. Get out, or get above it', 0, 1.6); sfx('roar'); shake(0.3);
-}
-function tvBoulder(dt) {
-  const O = g.ad.boulder, lev = g.ad.lev; if (!O || O.st === 'gone' || O.st === 'sleep') return;
-  if (O.st === 'rumble') { O.t -= dt; O.mesh.position.x = O.x + (VR() - 0.5) * 0.12; if (O.t <= 0) { O.st = 'fall'; sfx('brk'); burst(O.x, O.y + 1.6, 0.3, 12, 0x8a7a62, 4, 0.12); } return; }
-  const b = O.b; b.x = O.x; b.y = O.y;
-  O.vy = Math.max(-16, O.vy - PLAT.grav * 0.8 * dt);
-  if (O.st === 'roll') {
-    O.vx = platApp(O.vx, O.dir * 6.2, 8 * dt);
-    O.m -= 0.05 * dt;
-    /* smash breakable tiles and push blocks in the way */
-    const ahead = O.x + O.dir * 0.95;
-    for (let cy = Math.floor(O.y + 0.05); cy <= Math.floor(O.y + 1.5); cy++) {
-      const cx = Math.floor(ahead - lev.x0), ch = platTile(lev, cx, cy);
-      if (ch === 'B' && platBreak(lev, cx, cy)) { O.m -= 0.2; shake(0.2); sfx('brk'); }
-      else if (ch === 'C') platCrumbleStart(lev, cx, cy);
-    }
-    for (const B of g.ad.traps.blocks) {
-      if (B.st === 'gone') continue;
-      if (B.x < ahead + 0.1 && B.x + 1 > ahead - 0.1 && B.y < O.y + 1.5 && B.y + 1 > O.y + 0.1) { B.st = 'gone'; B.dyn.on = false; B.grp.visible = false; O.m -= 0.25; burst(B.x + 0.5, B.y + 0.5, 0.3, 14, 0xc8b08a, 5, 0.14); sfx('brk'); }
+  const A = g.ad, T = A.fast ? 1.8 : 2.4;
+  A.clock += dt;
+  /* spike tiles: down, warning flicker, then up and hurting whatever stands on them */
+  if (A.spkOn) for (const c of A.spk) {
+    const t = (A.clock + c.ph) % T, up = t > T - 0.8, was = c.up;
+    c.warn = !up && t > T - 1.4; c.up = up;
+    if (up) {
+      eachP(p => { if (Math.abs(p.x - c.x) < 0.5 && Math.abs(p.z - c.z) < 0.5) hurtPlayer(1, c.x, c.z, false, p); });
+      if (!was) for (const e of g.enemies) if (!e.dead && !e.fly && e.spawnT <= 0 && Math.abs(e.x - c.x) < 0.55 && Math.abs(e.z - c.z) < 0.55) eDmg(e, 15, 0, 0, 0.2);
     }
   }
-  if (platMove(lev, b, 'x', O.vx * dt, false)) {
-    O.m -= 0.34; shake(0.3); sfx('thud');
-    burst(b.x + O.dir * 0.8, b.y + 0.8, 0.3, 10, 0x8a7a62, 4, 0.12);
-    O.dir = -O.dir; O.vx = O.dir * 2; O.hit.clear();
+  /* arrow slits: fire along their row at anything that moves in it */
+  for (const s of A.sl) {
+    if (s.t > 0) { s.t -= dt; if (s.t <= 0) { A.darts.push({ x: s.s * (W - 0.2), z: s.z, vx: -s.s * 9, life: 2, dead: false }); sfx('shot'); s.cd = A.fast ? 1.2 : 1.7; } continue; }
+    if (s.cd > 0) { s.cd -= dt; continue; }
+    const seen = liveP().some(p => Math.abs(p.z - s.z) < 0.45) || g.enemies.some(e => !e.dead && !e.fly && e.spawnT <= 0 && Math.abs(e.z - s.z) < 0.45);
+    if (seen) { s.t = wu(0.45); tele({ shape: 'rect', x: s.s * W, z: s.z, face: s.s < 0 ? Math.PI / 2 : -Math.PI / 2, len: 2 * W, w: 0.5, time: s.t, dmg: 0 }); }
   }
-  if (platMove(lev, b, 'y', O.vy * dt, true)) { if (O.vy < -6) { shake(0.35); sfx('boom'); } O.vy = 0; if (O.st === 'fall') O.st = 'roll'; }
-  O.x = b.x; O.y = b.y;
-  O.rot -= O.vx * dt / 0.85;
-  O.mesh.position.set(O.x, O.y + 0.85, 0.1); O.mesh.children[0].rotation.z = O.rot; O.mesh.children[1].rotation.z = O.rot + 0.6;
-  const cy = O.y + 0.85;
-  for (const pl of g.ps) {
-    if (pl.dead || pl.down || O.hit.has(pl)) continue;
-    if (Math.hypot(pl.x - O.x, pl.y + 0.45 - cy) < 0.85 + 0.4) { O.hit.add(pl); platHurt(pl, 1.6, O.x, cy, { pierce: true, lethal: true }); pl.kvx = Math.sign(O.vx || 1) * 9; pl.vy = 7; }
+  for (const d of A.darts) {
+    if (d.dead) continue;
+    d.x += d.vx * dt; d.life -= dt;
+    if (d.life <= 0 || Math.abs(d.x) > W + 0.5) { d.dead = true; continue; }
+    for (const p of liveP()) if (Math.abs(p.x - d.x) < 0.35 && Math.abs(p.z - d.z) < 0.35) { hurtPlayer(1, d.x - d.vx, d.z, true, p); d.dead = true; break; }
+    if (d.dead) continue;
+    for (const e of g.enemies) if (!e.dead && !e.fly && e.spawnT <= 0 && Math.abs(e.x - d.x) < e.r + 0.15 && Math.abs(e.z - d.z) < e.r + 0.15) { eDmg(e, 25, d.vx * 0.3, 0, 0.3); d.dead = true; break; }
   }
-  for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0 || e.type === 'tv_wraith' || e.heavy) continue;
-    if (Math.hypot(e.x - O.x, e.y + platFoeH(e) * 0.5 - cy) < 0.85 + platFoeHW(e)) eDmg(e, 9999, 0, 0, 0, null);
+  A.darts = A.darts.filter(d => !d.dead);
+  /* crumbling floor: cracks once stepped on, falls away, then comes back */
+  for (const c of A.crm) {
+    if (c.st === 0) { if (liveP().some(p => Math.abs(p.x - c.x) < 0.5 && Math.abs(p.z - c.z) < 0.5)) { c.st = 1; c.t = A.fast ? 0.45 : 0.6; sfx('brk'); } }
+    else if (c.st === 1) { c.t -= dt; if (c.t <= 0) { c.st = 2; c.t = 3; burst(c.x, 0.1, c.z, 8, 0xc49a5c, 3, 0.12); } }
+    else { c.t -= dt; if (c.t <= 0 && !liveP().some(p => Math.abs(p.x - c.x) < 0.6 && Math.abs(p.z - c.z) < 0.6)) c.st = 0; }
+    if (c.st === 2) for (const e of g.enemies) if (!e.dead && !e.fly && !e.boss && !e.mini && e.spawnT <= 0 && Math.abs(e.x - c.x) < 0.45 && Math.abs(e.z - c.z) < 0.45) eKill(e);
   }
-  const ccx = Math.floor(O.x - lev.x0), ccy = Math.floor(O.y + 0.2);
-  if (O.m <= 0 || O.y < -3 || platTile(lev, ccx, ccy) === '~') {
-    O.st = 'gone'; rm(O.mesh); burst(O.x, O.y + 0.8, 0.3, 24, 0x8a7a62, 6, 0.16); sfx('brk'); shake(0.3);
+  for (const p of liveP()) {
+    const hole = p.dashT <= 0 && A.crm.some(c => c.st === 2 && Math.abs(p.x - c.x) < 0.45 && Math.abs(p.z - c.z) < 0.45);
+    if (hole) {
+      hurtPlayer(1, p.x, p.z, false, p);
+      p.x = p.tvSX === undefined ? 0 : p.tvSX; p.z = p.tvSZ === undefined ? D - 1.3 : p.tvSZ; p.iframe = Math.max(p.iframe, 0.8);
+      burst(p.x, 0.3, p.z, 10, 0xffffff, 4, 0.12); sfx('nope');
+    } else if (p.dashT <= 0 && !A.crm.some(c => c.st > 0 && Math.abs(p.x - c.x) < 0.6 && Math.abs(p.z - c.z) < 0.6)) { p.tvSX = p.x; p.tvSZ = p.z; }
   }
-}
-/* the sinking floor: once the relic moves, its tiles shake and drop away from the far end toward the door; each comes back 6 s later
-   (ordered by distance from the door, so mirrored layouts and a door between two wings work too) */
-function tvSinkInit(lev) {
-  const P = lev.marks.P[0], far = m => Math.abs(m.x - P.x) + Math.abs(m.cy - P.cy);
-  const L = (lev.marks.S || []).slice().sort((a, b) => far(b) - far(a));
-  if (!L.length) return;
-  g.ad.sinkSet = new Set(L.map(m => m.cy * lev.cols + m.cx));
-  g.ad.sink = { t: -1, k: 0, list: L.map(m => ({ m, st: 'up', t: 0 })), next: 0 };
-}
-function tvSink(dt) {
-  const S = g.ad.sink, lev = g.ad.lev; if (!S || S.t < 0 && S.next === 0) return;
-  if (S.t > 0) { S.t -= dt; if (S.t <= 0) S.t = 0; return; }
-  if (S.next < S.list.length) {
-    S.k -= dt;
-    if (S.k <= 0) { S.k = 0.24; const q = S.list[S.next++]; q.st = 'shake'; q.t = 0.5; }
+  /* rolling stones: wait out their warning, then roll the lane */
+  if (A.stoneOn) { A.stoneT -= dt; if (A.stoneT <= 0) { tvStone(); A.stoneT = (A.fast ? 2.6 : 3.4) / (1 + 0.1 * g.L); } }
+  for (const s of A.stones) {
+    if (s.wait > 0) { s.wait -= dt; continue; }
+    s.x += s.vx * dt; s.z += s.vz * dt; s.rot += dt * 9;
+    if (Math.abs(s.x) > W + 0.8 || Math.abs(s.z) > D + 0.8) { s.dead = true; continue; }
+    eachP(p => { if (Math.hypot(p.x - s.x, p.z - s.z) < 0.5 + TUNE.pR && hurtPlayer(1, s.x, s.z, false, p)) { p.kvx += Math.sign(s.vx) * 6; p.kvz += Math.sign(s.vz) * 6; } });
+    for (const e of g.enemies) if (!e.dead && !e.boss && e.spawnT <= 0 && Math.hypot(e.x - s.x, e.z - s.z) < 0.5 + e.r && !(e.stoneHit > g.t - 0.5)) { e.stoneHit = g.t; eDmg(e, 40, s.vx * 0.5, s.vz * 0.5, 0.5); }
   }
-  for (const q of S.list) {
-    const i = q.m.cy * lev.cols + q.m.cx, mesh = lev.bm[i];
-    if (q.st === 'shake') {
-      q.t -= dt;
-      if (q.t <= 0) { q.st = 'down'; q.t = 6; lev.t[i] = '.'; if (mesh) mesh.visible = false; burst(q.m.x, q.m.cy + 0.5, 0.3, 6, 0xa8927a, 3, 0.1); sfx('brk'); }
-    } else if (q.st === 'down') {
-      q.t -= dt;
-      if (q.t <= 0) {
-        if (platBodyIn(q.m.x - 0.5, q.m.cy, q.m.x + 0.5, q.m.cy + 1)) q.t = 0.3;
-        else { q.st = 'back'; lev.t[i] = 'B'; if (mesh) { mesh.visible = true; mesh.position.set(q.m.x, q.m.cy + 0.5, -0.3); } }
-      }
-    }
+  A.stones = A.stones.filter(s => !s.dead);
+}
+/* ---- looks: kept outside the game state, rebuilt from it each frame ---- */
+const TVV = { G: null, cells: [], slits: [], stones: [], darts: [], relic: null, stand: null, door: null, mats: null };
+function tvVis() {
+  if (TVV.G) return TVV;
+  const G = new THREE.Group(); G.userData.nonet = true; scene.add(G); TVV.G = G;
+  TVV.mats = { plate: lam(0x8a6a44), spike: lam(0xd8d0c0), crack: lam(0xc49a5c), hole: basic(0x1a120a, 0.95), slit: lam(0x3a2a18), eye: basic(0xff4a3a), stone: lam(0x9a8a70), dart: basic(0xe8d8a0), gold: lam(0xf2c14e), stand: lam(0x8a6a44), door: basic(0x59f0ff, 0.6) };
+  TVV.mats.gold.emissive.setHex(0x664400);
+  for (let i = 0; i < 6; i++) { const s = new THREE.Group(); add(s, geo.box, TVV.mats.stone, 0.9, 0.9, 0.9, 0, 0, 0); add(s, geo.box, TVV.mats.stone, 0.7, 1.05, 0.7, 0, 0, 0); s.visible = false; G.add(s); TVV.stones.push(s); }
+  for (let i = 0; i < 8; i++) { const d = add(G, geo.box, TVV.mats.dart, 0.4, 0.06, 0.06, 0, 0.5, 0); d.visible = false; TVV.darts.push(d); }
+  TVV.stand = add(G, geo.box, TVV.mats.stand, 0.7, 0.5, 0.7, 0, 0.25, 0);
+  TVV.relic = new THREE.Group(); add(TVV.relic, geo.box, TVV.mats.gold, 0.32, 0.32, 0.32, 0, 0, 0); add(TVV.relic, geo.box, TVV.mats.gold, 0.12, 0.5, 0.12, 0, 0, 0); G.add(TVV.relic);
+  TVV.door = add(G, geo.outline, TVV.mats.door, 0.9, 1, 0.9, 0, 0.04, 0);
+  return TVV;
+}
+function tvBuildVis() {
+  const V = tvVis(), A = g.ad;
+  for (const c of V.cells) V.G.remove(c);
+  for (const s of V.slits) V.G.remove(s);
+  V.cells = []; V.slits = [];
+  for (const c of A.spk) {
+    const m = new THREE.Group(); add(m, geo.box, V.mats.plate, 0.9, 0.06, 0.9, 0, 0.03, 0);
+    const sp = new THREE.Group(); for (let i = 0; i < 4; i++) add(sp, geo.box, V.mats.spike, 0.12, 0.4, 0.12, (i % 2 - 0.5) * 0.4, 0.2, (Math.floor(i / 2) - 0.5) * 0.4);
+    m.add(sp); m.userData.sp = sp; m.position.set(c.x, 0, c.z); V.G.add(m); V.cells.push(m);
   }
-}
-
-/* ================= the ghost timer ================= */
-function tvGhostInit(i) {
-  g.ad.ghost = { at: TV_FUSE[i], warned: false, n: 0, next: 0, fail: TV_FUSE[i] + TV_GRACE[i], fog: null, fogK: 0 };
-}
-function tvSkull() {
-  const G = g.ad.ghost; if (!G) return;
-  G.at = Math.min(G.at, g.roomT + 1.2);
-  G.fail = G.at + TV_GRACE[g.ad.i];
-  const D = g.ad.door, H = g.ad.relicHome, dy = D && H ? D.y - H.y : -9;
-  tvGhostWarn('THE SKULL WAKES THE WRAITH', (dy < -1 ? 'Down' : dy > 1 ? 'Up' : 'Back') + ' to the door, fast');
-}
-function tvGhostWarn(t, s) {
-  const G = g.ad.ghost; if (!G || G.warned) return;
-  G.warned = true;
-  banner(t || 'THE AIR GOES COLD', s || 'Something is coming for the relic', 0, 1.8); sfx('roar');
-  const lev = g.ad.lev;
-  G.fog = add(areaGroup(), geo.box, basic(0xaab4cc, 0.0), lev.cols + 40, lev.rows + 40, 0.05, lev.x0 + lev.cols / 2, lev.rows / 2, 1.4);
-}
-function tvGhost(dt) {
-  const G = g.ad.ghost; if (!G) return;
-  if (!G.warned && g.roomT >= G.at - TV_WARN) tvGhostWarn();
-  if (G.fog) { G.fogK = Math.min(1, G.fogK + dt / 6); G.fog.material.opacity = 0.16 * G.fogK + (G.n ? 0.04 * Math.sin(g.t * 2) + 0.04 : 0); }
-  if (G.n === 0 && g.roomT >= G.at) { tvWraithSpawn(0); G.n = 1; G.next = g.roomT + TV_SPLIT[0]; }
-  else if (G.n === 1 && g.roomT >= G.next) { tvWraithSpawn(1); G.n = 2; G.next = g.roomT + TV_SPLIT[1]; banner('IT SPLITS', '', 0, 1.2); }
-  else if (G.n === 2 && g.roomT >= G.next) { tvWraithSpawn(2); G.n = 3; banner('IT SPLITS AGAIN', '', 0, 1.2); }
-}
-/* the wraith enters from the level edge nearest a player (at least 6 tiles away) */
-function tvWraithSpawn(kind) {
-  const lev = g.ad.lev, P = liveP()[0] || g.p;
-  const xL = lev.x0 + 0.6, xR = lev.x0 + lev.cols - 0.6, yB = 0.6, yT = lev.rows - 1.2;
-  const C = [[xL, clamp(P.y, 1, yT)], [xR, clamp(P.y, 1, yT)], [clamp(P.x, xL, xR), yT], [clamp(P.x, xL, xR), yB]]
-    .map(q => ({ q, d: Math.hypot(q[0] - P.x, q[1] - P.y) })).sort((a, b) => a.d - b.d);
-  const pick = (C.find(c => c.d >= 6) || C[C.length - 1]).q;
-  const e = tvFoe('tv_wraith', pick[0], pick[1], { delay: 0.8 });
-  e.born = g.roomT; e.heavy = true; e.noStomp = true; e.noShove = true; e.noBolt = true; e.noDart = true; e.kind = kind || 0;
-  if (!kind) { banner('THE WRAITH WAKES', 'It goes through walls. Get out with the relic', 0, 1.8); sfx('roar'); }
-}
-
-/* ================= the Slab Warden ================= */
-function tvSlabFloor(lev, e) {
-  const x0 = e.x - 1.15, x1 = e.x + 1.15;
-  let cy = Math.floor(e.y - 0.01);
-  while (cy > 0 && !tvSpanSolid(lev, x0, x1, cy)) cy--;
-  return cy + 1;
-}
-function tvSlabCeil(lev, e) {
-  const x0 = e.x - 1.15, x1 = e.x + 1.15;
-  let cy = Math.floor(e.y + 2.3);
-  while (cy < lev.rows && !tvSpanSolid(lev, x0, x1, cy)) cy++;
-  return cy;
-}
-/* the real HP fraction (phases 1-2 keep a buffer so one huge hit can't skip a floor) */
-function tvSlabFrac(e) { return clamp((e.hp - (e.buf || 0)) / (e.hp0 || e.maxHp), 0, 1); }
-function tvSlabSyncDyn(e) { const d = e.dyn; if (!d) return; d.x0 = e.x - 1.15; d.x1 = e.x + 1.15; d.y0 = e.y; d.y1 = e.y + 2.15; d.on = !e.dead; }
-/* shock strips along the floor on both sides of an impact (jump them) */
-function tvSlabShock(e, x, fy, time) {
-  for (const s of [-1, 1]) tele({ side: true, shape: 'box', x: x + s * 2.6, y: fy + 0.3, w: 2.8, h: 0.6, time, dmg: 1, hold: 0.12, owner: e });
-}
-function tvSlabAI(e, dt) {
-  const lev = g.ad.lev, P = platNear(e);
-  const minX = lev.x0 + 2 + 1.2, maxX = lev.x0 + lev.cols - 2 - 1.2;
-  if (e.ph < 3 && tvSlabFrac(e) < TV_CLAMP[e.ph - 1]) e.hp = (e.buf || 0) + e.hp0 * TV_CLAMP[e.ph - 1];
-  e.t -= dt;
-  e.shield = e.st === 'slam' || e.st === 'fall' || e.st === 'hop';
-  tvSlabSyncDyn(e);
-  const fast = e.ph === 3 ? 0.7 : 1;
-  if (e.st === 'sleep') { if (e.t <= 0) { e.st = 'think'; e.t = 0.3; } return; }
-  if (e.st === 'think') {
-    if (e.t > 0) return;
-    if (e.ph === 2) { tvSlabReveal(e); return; }
-    const under = liveP().filter(pl => Math.abs(pl.x - e.x) < 3.2 && pl.y < e.y + 1.6 && pl.y > e.y - 1.5);
-    if (under.length || e.hops >= 2) { e.hops = 0; e.st = 'rise'; e.t = 1.4; return; }
-    /* hop toward the nearest player */
-    const tx = clamp(e.x + clamp(P.dx, -4, 4), minX, maxX);
-    const crouch = wu(0.45) * fast, air = 0.55;
-    e.hx = tx; e.air = air; e.st = 'crouch'; e.t = crouch; e.hops = (e.hops || 0) + 1;
-    const fy = tvSlabFloor(lev, e);
-    tele({ side: true, shape: 'box', x: tx, y: fy + 1.1, w: 2.6, h: 2.2, time: crouch + air, dmg: 1.4, foes: 60, owner: e, hold: 0.1 });
-    tvSlabShock(e, tx, fy, crouch + air);
-    return;
-  }
-  if (e.st === 'crouch') { if (e.t <= 0) { e.st = 'hop'; e.y0 = e.y; e.hvx = (e.hx - e.x) / e.air; e.vy = 0.5 * PLAT.grav * 0.8 * e.air; } return; }
-  if (e.st === 'hop') {
-    e.x += e.hvx * dt; e.vy -= PLAT.grav * 0.8 * dt;
-    const ny = e.y + e.vy * dt;
-    if (e.vy < 0 && ny <= e.y0) { e.y = e.y0; e.x = e.hx; e.st = 'land'; e.t = 0.3; shake(0.35); burst(e.x, e.y, 0.3, 14, 0xc0a57a, 5, 0.12); sfx('thud'); }
-    else e.y = ny;
-    return;
-  }
-  if (e.st === 'land') { if (e.t <= 0) { e.st = 'think'; e.t = (e.ph === 3 ? 0.35 : 0.6) + R() * 0.3; } return; }
-  if (e.st === 'rise') {
-    const fy = tvSlabFloor(lev, e), hy = Math.min(fy + 4.6, tvSlabCeil(lev, e) - 2.3);
-    const tx = clamp(P.p.x, minX, maxX);
-    e.x = platApp(e.x, tx, 4.5 * dt); e.y = platApp(e.y, hy, 6 * dt);
-    if ((Math.abs(e.y - hy) < 0.05 && Math.abs(e.x - tx) < 0.4) || e.t <= 0) { e.st = 'hover'; e.t = 0.35 * fast; }
-    return;
-  }
-  if (e.st === 'hover') {
-    e.x = platApp(e.x, clamp(P.p.x, minX, maxX), 2 * dt);
-    if (e.t <= 0) tvSlabLock(e, wu(0.7) * fast);
-    return;
-  }
-  if (e.st === 'lock') { if (!e.atk || e.atk.done || e.atk.live) { e.st = 'slam'; e.vy = -18; } return; }
-  if (e.st === 'slam' || e.st === 'fall') { tvSlabFall(e, dt, lev); return; }
-  if (e.st === 'stun') { if (e.t <= 0) { e.st = e.ph === 2 ? 'think' : 'think'; e.t = 0.3; } return; }
-  /* phase 2: floating on its floaters */
-  if (e.st === 'reveal') {
-    const fy = tvSlabFloor(lev, e), hy = Math.min(fy + 3.4, tvSlabCeil(lev, e) - 2.3);
-    e.y = platApp(e.y, hy, 3 * dt);
-    if (e.t <= 0 && Math.abs(e.y - hy) < 0.05) { e.st = 'float'; e.cd = 0.8; }
-    return;
-  }
-  if (e.st === 'float' || e.st === 'aim') {
-    const fl = e.floats.filter(f => !f.dead);
-    if (!fl.length) { tvSlabShakeDrop(e); return; }
-    if (e.st === 'float') {
-      e.fdir = e.fdir || 1;
-      const want = Math.sign(P.dx) || e.fdir; e.fdir = want;
-      e.x += e.fdir * 1.6 * dt * eSpd();
-      if (e.x < minX) { e.x = minX; e.fdir = 1; } if (e.x > maxX) { e.x = maxX; e.fdir = -1; }
-      e.cd -= dt;
-      const below = liveP().some(pl => pl.y + 0.5 < e.y + 1.2 && Math.abs(pl.x - e.x) < 7);
-      if (below && e.cd <= 0 && e.vol < 3) {
-        e.st = 'aim'; e.t = wu(0.6);
-        e.atk = tele({ side: true, shape: 'circle', x: e.x, y: e.y + 0.75, r: 0.9, time: e.t, dmg: 0, owner: e, follow: e });
-      }
-    } else if (e.t <= 0) { tvSlabBombs(e); e.vol++; e.st = 'float'; e.cd = 2.2; if (e.vol >= 3) pop('BREAK ITS FLOATERS', e.x, e.y + 2.8, 0.5, 'word'); }
-    return;
+  for (const c of A.crm) { const m = add(V.G, geo.box, V.mats.crack, 0.96, 0.05, 0.96, c.x, 0.025, c.z); V.cells.push(m); m.userData.crm = true; }
+  for (const s of A.sl) {
+    const m = new THREE.Group(); add(m, geo.box, V.mats.slit, 0.25, 0.5, 0.5, 0, 0.45, 0); add(m, geo.box, V.mats.eye, 0.06, 0.1, 0.3, -s.s * 0.13, 0.5, 0);
+    m.position.set(s.s * (W - 0.05), 0, s.z); V.G.add(m); V.slits.push(m);
   }
 }
-function tvSlabLock(e, time) {
-  const lev = g.ad.lev, fy = tvSlabFloor(lev, e), fall = (e.y - fy) / 18;
-  e.st = 'lock'; e.fy = fy; e.y0 = e.y;
-  e.atk = tele({ side: true, shape: 'box', x: e.x, y: (fy + e.y + 0.4) / 2, w: 2.5, h: Math.max(0.3, e.y + 0.4 - fy), time: Math.max(0.05, time), dmg: 1.6, foes: 60, owner: e, hold: fall + 0.06, fx: () => sfx('roar') });
-  tvSlabShock(e, e.x, fy, Math.max(0.05, time) + fall);
-}
-function tvSlabFall(e, dt, lev) {
-  if (e.st === 'fall') e.vy = Math.max(-18, e.vy - PLAT.grav * 0.8 * dt);
-  const ny = e.y + e.vy * dt, x0 = e.x - 1.15, x1 = e.x + 1.15, cyB = Math.floor(ny);
-  /* the glow at the bottom finishes it */
-  if (platTile(lev, Math.floor(e.x - lev.x0), Math.floor(ny + 0.3)) === '~') {
-    e.y = ny; burst(e.x, ny + 0.5, 0.3, 30, 0xff7a2a, 7, 0.18); sfx('splash'); shake(0.6);
-    e.shield = false; e.buf = 0; eDmg(e, 1e9, 0, 0, 0, null); return;
+function tvRender(now) {
+  const A = g.ad, V = TVV; if (!V.G || !A || !A.spk) return;
+  V.G.visible = true;
+  let k = 0;
+  for (const c of A.spk) {
+    const m = V.cells[k++]; if (!m) break;
+    const sp = m.userData.sp;
+    sp.position.y = !A.spkOn ? -0.42 : c.up ? 0 : c.warn ? -0.3 + (Math.floor(now * 12) % 2) * 0.06 : -0.42;
   }
-  if (!tvSpanSolid(lev, x0, x1, cyB)) { e.y = ny; return; }
-  e.y = cyB + 1;
-  shake(0.45); burst(e.x, e.y, 0.3, 18, 0xc0a57a, 5, 0.14); sfx('boom');
-  if (e.st === 'fall') {
-    /* landed on the next floor: a new phase */
-    tvSlabPhase(e);
-    return;
+  for (const c of A.crm) {
+    const m = V.cells[k++]; if (!m) break;
+    m.visible = c.st !== 2;
+    m.material = c.st === 1 && Math.floor(now * 14) % 2 ? V.mats.hole : V.mats.crack;
   }
-  /* it only breaks the floor when it rose above someone standing on it, and when its HP is low enough */
-  const lure = liveP().some(pl => pl.y > cyB + 0.7 && pl.y < cyB + 2.6);
-  const gate = tvSlabFrac(e) <= TV_GATE[e.ph - 1] + 1e-6;
-  let broke = false;
-  if (lure && gate) {
-    for (let cx = Math.floor(x0 - 0.3 - lev.x0); cx < Math.ceil(x1 + 0.3 - lev.x0); cx++) if (platBreak(lev, cx, cyB)) broke = true;
+  V.stones.forEach((s, i) => { const t = A.stones[i]; s.visible = !!t && !(t.wait > 0); if (s.visible) { s.position.set(t.x, 0.45, t.z); s.rotation.set(t.vz ? t.rot : 0, 0, t.vx ? -t.rot * Math.sign(t.vx) : 0); } });
+  V.darts.forEach((d, i) => { const t = A.darts[i]; d.visible = !!t; if (t) d.position.set(t.x, 0.5, t.z); });
+  const R = A.relic, show = A.i < 3 && R;
+  V.stand.visible = !!show; V.door.visible = !!show; V.relic.visible = !!show && R.st !== 2;
+  if (show) {
+    V.stand.position.set(A.standX, 0.25, A.standZ);
+    V.door.position.set(0, 0.04, D - 0.9); V.door.material.opacity = R.st === 1 ? 0.5 + Math.sin(now * 6) * 0.3 : 0.25;
+    const c = R.st === 1 ? g.ps[R.k] : null;
+    if (c) V.relic.position.set(c.x, 1.7 + Math.sin(now * 5) * 0.06, c.z);
+    else V.relic.position.set(R.x, (R.x === A.standX && R.z === A.standZ ? 0.75 : 0.25) + Math.sin(now * 3) * 0.05, R.z);
+    V.relic.rotation.y = now * 1.5;
   }
-  if (broke) {
-    pop('THE FLOOR BREAKS', e.x, e.y + 2.8, 0.5, 'word');
-    e.st = 'fall'; e.vy = -2;
-    for (const f of e.floats || []) if (!f.dead) kill(f, 'silent');
-    return;
-  }
-  if (lure && !gate) pop('IT HOLDS: HIT IT MORE', e.x, e.y + 2.8, 0.5, 'word');
-  e.st = 'stun'; e.t = e.ph === 2 ? 2.2 : e.ph === 3 ? 0.9 : 1.1;
-  const Q = popAt(e); pop('STUNNED', Q[0], Q[1] + 1.2, Q[2], 'word');
-  if (e.ph === 3) tvSlabDrones(e);
-  if (e.ph === 2) e.vol = 0;
+  /* the Sarcophagus hovers until it slams */
+  for (const e of g.enemies) if (e.type === 'tv_slab' && !e.dead && e.mesh) e.mesh.position.y = e.st === 'stuck' ? 0 : e.st === 'tell' ? 0.6 * Math.max(0, e.t) : 0.9 + Math.sin(now * 2) * 0.1;
 }
-function tvSlabPhase(e) {
-  e.ph = Math.min(3, e.ph + 1);
-  e.st = 'stun'; e.t = e.ph === 3 ? 0.7 : 1.2; e.hops = 0;
-  if (e.ph === 3) {
-    /* last floor: drop the buffer so its HP can run out for real */
-    e.hp = Math.max(1, e.hp - (e.buf || 0)); e.maxHp = e.hp0; e.buf = 0;
-    banner('PHASE 3', 'It pounds faster and lets out drones', 0, 1.6);
-    tvSlabDrones(e);
-  } else banner('PHASE 2', 'It floats on two floaters and lobs bombs when you are below it', 0, 1.8);
-  sfx('roar');
+/* ---- the relic: lift it from the stand, carry it to the door ---- */
+function tvLift() {
+  const A = g.ad, i = A.i;
+  pop('RELIC!', A.relic.x, 2, A.relic.z, 'gold'); sfx('pick');
+  if (i === 0 || i === 2) { A.stoneOn = true; A.stoneT = 1.2; }
+  if (i === 1) A.fast = true;
+  if (i === 2 && !A.wraith) { A.wraith = true; tvFoe('tv_wraith', A.standX, A.standZ - 0.4, 0.5); banner('THE WRAITH WAKES', 'Run.', 0, 1.4); sfx('roar'); }
+  const pool = TV_FOES[i];
+  for (let k = 0; k < 2; k++) { const s = tvSpot(2.5); tvFoe(pool[k % pool.length], s[0], s[1], 0.6); }
 }
-function tvSlabReveal(e) {
-  e.st = 'reveal'; e.t = 0.8; e.vol = 0;
-  e.floats = [-0.95, 0.95].map(ox => {
-    const f = tvFoe('tv_float', e.x + ox, e.y - 0.4, { hp: foeHp(30), delay: 0.5 });
-    f.boss = e; f.ox = ox; f.oy = -0.55; f.noShove = true; f.noStomp = false;
-    return f;
-  });
-  pop('FLOATERS', e.x, e.y + 2.6, 0.5, 'word');
-}
-function tvSlabShakeDrop(e) {
-  pop('IT FALLS', e.x, e.y + 2.6, 0.5, 'word');
-  tvSlabLock(e, wu(0.7));
-}
-/* three bombs each side: they arc, land, and a red circle fills before each one goes off */
-function tvSlabBombs(e) {
-  sfx('spit');
-  for (const s of [-1, 1]) for (const v of [2.2, 3.8, 5.4]) {
-    platShot({ x: e.x + s * 1.4, y: e.y + 0.8, vx: s * v, vy: 4.5, r: 0.2, dmg: 0, life: 3, col: 0xff8a3a, grav: 22, noParry: false,
-      onTile(sh) {
-        sh.dead = true;
-        const y = Math.floor(sh.y) + 1;
-        tele({ side: true, shape: 'circle', x: sh.x, y: y + 0.35, r: 1.25, time: wu(0.8), dmg: 1, foes: 0, hold: 0.12, fx: t => { burst(t.x, t.y, 0.3, 14, 0xff8a3a, 5, 0.14); sfx('boom'); shake(0.15); } });
-      },
-      onEnd(sh) { tele({ side: true, shape: 'circle', x: sh.x, y: sh.y, r: 1.25, time: 0.7, dmg: 1, hold: 0.12, fx: t => { burst(t.x, t.y, 0.3, 14, 0xff8a3a, 5, 0.14); sfx('boom'); } }); }
-    });
-  }
-}
-function tvSlabDrones(e) {
-  const alive = g.enemies.filter(f => !f.dead && f.type === 'tv_drone').length;
-  for (let k = 0; k < Math.min(2, 4 - alive); k++) {
-    const s = k ? 1 : -1;
-    const d = tvFoe('tv_drone', e.x + s * 1.6, e.y + 1.6, { hp: foeHp(25), delay: 0.5 });
-    d.cd = 1.4 + k * 0.6;
-  }
-}
-
-/* ================= helpers ================= */
-function tvDoorMesh(m) {
-  const G = areaGroup(), wood = lam(0x5a3a1e), frame = lam(0xc0a57a);
-  add(G, geo.box, lam(0x0c0906), 1.0, 1.5, 0.1, m.x, m.y + 0.75, -0.75);
-  add(G, geo.box, frame, 0.14, 1.7, 0.3, m.x - 0.57, m.y + 0.85, -0.6);
-  add(G, geo.box, frame, 0.14, 1.7, 0.3, m.x + 0.57, m.y + 0.85, -0.6);
-  add(G, geo.box, frame, 1.28, 0.16, 0.3, m.x, m.y + 1.72, -0.6);
-  add(G, geo.box, wood, 0.08, 1.4, 0.06, m.x - 0.4, m.y + 0.7, -0.7);
-  g.ad.doorGlow = add(G, geo.box, basic(0x7dffb0, 0.0, true), 1.0, 1.5, 0.4, m.x, m.y + 0.75, -0.3);
-}
-function tvJumpWord() { return HTML.classList.contains('touch') ? 'DASH' : 'K or Shift'; }
-
 defArea({
-  id: 'vault', name: 'Trap Vault', tag: 'Grab the relic and get out past traps that set each other off', color: 0xd8b04a,
-  pal: [0x4a3c2c, 0x54442f, 0x2a2118],
-  view: 'side', jumpDash: true,
+  id: 'vault', name: 'Trap Vault', tag: 'Grab the relic and get out past traps that hurt foes too', color: 0xd8b04a,
+  pal: [0x4a3c2c, 0x54442f, 0x2a2118], view: 'top',
   rooms: [
-    { name: 'Dart Hall', sub: 'Take the relic back to the door. Darts fire at anything that moves in their line', rule: 'Darts fire once at whatever moves in front of them. Lifting the relic wakes the boulder.' },
-    { name: 'Slide Gallery', sub: 'Slide blocks rush at you along their lines. The floor sinks once the relic moves', rule: 'Push blocks into dart lines. A slide block crushes you against the next wall.' },
-    { name: 'Skull Shaft', sub: 'Lifting the relic wakes the wraith at once. Every trap re-arms', rule: 'Darts reload, rocks hang again and the spears stab faster.' }
+    { name: 'Dart Hall', sub: 'Carry the relic from its stand to the glowing door. Slits fire along their row at anything that moves in it', rule: 'Slits and spikes hurt foes too. Lifting the relic sets stones rolling.', size: [6.5, 8] },
+    { name: 'Slide Gallery', sub: 'The floor cracks and falls once you step on it: keep moving, dash to leap a gap. Stones roll down the lanes', rule: 'A gap costs a heart and sends you back. Lifting the relic speeds every trap.', size: [7, 7.5] },
+    { name: 'Skull Shaft', sub: 'Every trap, faster. Lifting the relic wakes the wraith at once', rule: 'Spikes, slits, cracks and stones, all faster. The wraith never stops.', size: [6.5, 8.5] }
   ],
-  mini: { name: 'The Tomb Brute', sub: 'A giant brute that cannot be stomped. Dodge its rush; the vault keeps sending help.',
-    add() { const S = g.ad.mbSpots; if (!S) return; const p = nearestP(S[0][0], S[0][1]), k = Math.abs(p.x - S[0][0]) > Math.abs(p.x - S[1][0]) ? 0 : 1; tvFoe(rr() < 0.5 ? 'tv_snake' : 'tv_bat', S[k][0], S[k][1], { delay: 0.7 }); } },
-  boss: { name: 'The Sarcophagus', sub: 'Stand on its floor so it rises over you, dodge the pound, then hit it. Low enough, it smashes down a floor' },
+  mini: { name: 'The Tomb Brute', sub: 'A giant brute that rushes along a red lane. Dodge it, then hit it while it stands dazed.', size: [7.5, 7.5],
+    add() { const s = tvSpot(3); tvFoe(rr() < 0.5 ? 'tv_snake' : 'tv_bat', s[0], s[1], 0.7); } },
+  boss: { name: 'The Sarcophagus', sub: 'It hovers after you and slams down. Dodge the red circle, then hit or stomp it while it is stuck', size: [8, 8] },
   enter(i) {
-    /* rooms 0-2 come from the generator; the boss well is symmetric, so it only flips sides at random */
-    const gen = i < 3 ? tvRoomGen(i) : { rows: rr() < 0.5 ? tvMirror(TV_MAPS[3]) : TV_MAPS[3] };
-    const lev = platLevel(gen.rows, TV_PAL);
-    g.ad.i = i;
-    platPlaceAll();
-    g.ad.door = lev.marks.P[0];
-    g.ad.camUp = 0;
-    tvTrapsInit(lev);
-    if (i < 3) {
-      tvDoorMesh(g.ad.door);
-      const G0 = lev.marks.G[0];
-      g.ad.relicHome = { x: G0.x, y: G0.y };
-      tvRelicMake(G0.x, G0.y);
-      if (lev.marks.O) tvBoulderMake(lev.marks.O[0]);
-      tvSinkInit(lev);
-      g.ad.arm = i === 2;
-      g.ad.skull = i === 2;
-      g.ad.fuse = TV_FUSE[i];
-      tvGhostInit(i);
-    }
-    if (i < 3) tvFoesSpawn(lev, gen);
+    const A = g.ad;
+    Object.assign(A, { i, clock: 0, spk: [], crm: [], sl: [], darts: [], stones: [], spkOn: true, stoneOn: false, stoneT: 3, fast: i === 2, wraith: false,
+      relic: null, standX: 0, standZ: -D + 1.2, trickT: 9 });
+    if (i === 0) { tvSlits(A, 3); tvSpikes(A, 3, 3); }
+    else if (i === 1) { tvBand(A, -D * 0.35); tvBand(A, D * 0.3); tvSpikes(A, 1, 3); A.stoneOn = true; }
+    else if (i === 2) { tvSlits(A, 2); tvSpikes(A, 3, 3); tvBand(A, 0); }
+    else if (g.mini) { tvSpikes(A, 2, 3); }
+    else { A.spkOn = false; tvSpikes(A, 4, 3); }
+    if (i < 3) A.relic = { x: A.standX, z: A.standZ, st: 0, k: -1 };
+    tvBuildVis();
+    eachP(p => { p.tvSX = p.x; p.tvSZ = p.z; });
     if (i === 3 && g.mini) {
-      const W = lev.marks.W[0], P = lev.marks.P[0];
-      const b = tvFoe('tv_brute', W.x, W.y, { hp: foeHp(300), delay: 0.6 });
-      b.noStomp = true; miniMark(b, 1.6); b.bw *= 1.6; b.bh *= 1.6;
-      g.ad.boss = b; g.ad.aims = [b]; g.ad.mbSpots = [[P.x, P.y], [W.x, W.y]];
+      const e = miniMark(tvFoe('tv_brute', 0, -D + 2.2, 0.8), 1.8);
+      e.hp = e.maxHp = foeHp(320); e.cd = 2.5; e.noShove = true;
+      sfx('roar');
     } else if (i === 3) {
-      const W = lev.marks.W[0];
-      const hp0 = foeHp(520), buf = hp0 * 2;
-      const b = tvFoe('tv_slab', W.x, W.y, { hp: hp0 + buf, delay: 0.6 });
-      b.boss = true; b.heavy = true; b.noStomp = true; b.noShove = false; b.st = 'sleep'; b.t = 1.4; b.dir = 1;
-      b.hp0 = hp0; b.buf = buf; b.ph = 1; b.hops = 0; b.vol = 0; b.floats = [];
-      b.dyn = { x0: 0, y0: 0, x1: 0, y1: 0, on: true, kind: 'slab' };
-      lev.dyn.push(b.dyn); tvSlabSyncDyn(b);
-      g.ad.boss = b; g.ad.aims = [b];
+      const e = tvFoe('tv_slab', 0, -D + 2, 1.0);
+      e.hp = e.maxHp = foeHp(420); e.boss = true; e.heavy = true; e.noShove = true; e.noStomp = true; e.phase = 1; e.st = 'hover'; e.t = 2.2; e.cd = 1.5;
+      A.slabId = e.id;
+      sfx('roar');
+    } else {
+      const pool = TV_FOES[i], n = 2 + Math.round(stepFrac() * 2) + (g.L === 2 ? 1 : 0);
+      for (let k = 0; k < n; k++) { const s = tvSpot(3); tvFoe(pool[k % pool.length], s[0], s[1], 0.6 + k * 0.1); }
     }
-    const jw = tvJumpWord();
-    hint(i === 0 ? jw + ' jumps on the ground (hold for height) and dashes in the air. Up and down climb ladders. You catch ledges by jumping at them.'
-      : i === 1 ? 'Walk into a push block to slide it. Slide blocks wait, then rush along the red lane.'
-      : i === 2 ? 'The moment you lift the relic, the wraith comes. Darts and rocks re-arm.'
-      : g.mini ? 'It cannot be stomped. Dodge its rush and the red circles, then hit it.'
-      : 'Stand on its floor to lure the pound. A floor only breaks once its HP is low enough.');
+    hint(['Take the relic to the door. Stay out of a slit\'s row.', 'Keep moving on cracked floor. Dash over gaps.', 'Grab it and run.', 'Dodge the slam, then hit it.'][i]);
   },
   update(dt) {
-    const i = g.ad.i;
-    if (i === 3) {
-      const b = g.ad.boss;
-      if (!b || b.dead) { areaRoomEnd(true); return; }
-      if (g.roomT > 150) areaRoomEnd(false, 'THE WARDEN HOLDS');
-      return;
-    }
-    const R = g.ad.relic, D = g.ad.door;
-    if (R && R.carrier && Math.abs(R.carrier.x - D.x) < 0.8 && Math.abs(R.carrier.y - D.y) < 0.7) {
-      const left = Math.max(0, g.ad.ghost.at - g.roomT);
-      if (left > 0) { const n = Math.ceil(left / 10); g.gold += n; pop('+' + n + 'g', D.x, D.y + 2, 0.5, 'gold'); }
-      areaRoomEnd(true); return;
-    }
-    tvGhost(dt);
-    if (g.roomT > g.ad.ghost.fail) areaRoomEnd(false, 'THE VAULT KEPT ITS RELIC');
-  },
-  player(pl, dt, c) { platPlayer(pl, dt, c, TV_PO); },
-  after(dt) {
-    if (g.roomDone) return;
-    platAfter(dt);
+    const A = g.ad; if (!A.spk) return;
     tvTraps(dt);
-    tvRelicStep(dt);
-    tvBoulder(dt);
-    tvSink(dt);
-  },
-  render(now) {
-    platRender(now);
-    const R = g.ad.relic;
-    if (R) { R.mesh.position.set(R.x, R.y + (R.carrier ? Math.sin(now * 5) * 0.04 : 0), 0.35); R.glow.material.opacity = 0.2 + Math.sin(now * 4) * 0.08; }
-    if (g.ad.doorGlow) g.ad.doorGlow.material.opacity = R && R.carrier ? 0.25 + Math.sin(now * 6) * 0.12 : 0;
-    const T = g.ad.traps;
-    if (T) {
-      for (const D of T.darts) {
-        D.line.visible = D.ends.visible = false;
-        D.slot.material.color.setHex(D.t >= 0 ? (Math.floor(now * 20) % 2 ? 0xffffff : 0xff3b3b) : D.armed ? 0xff3b3b : 0x5a2018);
+    const R = A.relic;
+    if (R) {
+      if (R.st === 0) {
+        for (let k = 0; k < g.ps.length; k++) { const p = g.ps[k]; if (!p.dead && !p.down && Math.hypot(p.x - R.x, p.z - R.z) < 0.75) { const first = R.x === A.standX && R.z === A.standZ && !A.lifted; R.st = 1; R.k = k; if (first) { A.lifted = true; tvLift(); } break; } }
+      } else if (R.st === 1) {
+        const c = g.ps[R.k];
+        if (!c || c.dead || c.down) { R.st = 0; R.x = c ? c.x : 0; R.z = c ? c.z : 0; R.k = -1; }
+        else if (Math.hypot(c.x, c.z - (D - 0.9)) < 0.9) { R.st = 2; burst(0, 0.6, D - 0.9, 30, 0xf2c14e, 6, 0.16); areaRoomEnd(true); return; }
       }
-      for (const S of T.stabs) {
-        let k = 0.05;
-        if (S.st === 'stab') k = 1; else if (S.st === 'cool') k = Math.max(0.05, 1 - (1.5 - S.t) * 2.5);
-        S.sp.scale.x = k; S.mark.visible = false;
+      A.trickT -= dt;
+      if (A.trickT <= 0) {
+        A.trickT = 9;
+        if (g.enemies.filter(e => !e.dead).length < 5) { const s = tvSpot(3); tvFoe(rpick(TV_FOES[A.i]), s[0], s[1], 0.7); }
       }
-      for (const C of T.crush) {
-        C.grp.position.set((C.x0 + C.x1) / 2 + (C.st === 'warn' ? (VR() - 0.5) * 0.08 : 0), C.y, -0.2);
-        C.l1.visible = C.l2.visible = false;
-      }
-      for (const K of T.rocks) if (K.st === 'warn') K.mesh.position.set(K.x + (VR() - 0.5) * 0.1, K.cy + 0.62, 0.1);
-      for (const S of T.slides) {
-        const j = S.st === 'wind' ? 0.06 : 0;
-        S.grp.position.set(S.x + 0.5 + (VR() - 0.5) * j, S.y + 0.5 + (VR() - 0.5) * j, -0.25);
-        S.eye.material.color.setHex(S.st === 'wind' || S.st === 'slide' ? (Math.floor(now * 16) % 2 ? 0xffffff : 0xff3b3b) : S.st === 'rest' ? 0x5a2018 : 0xff3b3b);
-      }
-      for (const B of T.blocks) if (B.st !== 'gone') B.grp.position.set(B.x + 0.5, B.y + 0.5, -0.25);
-    }
-    const S = g.ad.sink, lev = g.ad.lev;
-    if (S && lev) for (const q of S.list) {
-      if (q.st !== 'shake') continue;
-      const mesh = lev.bm[q.m.cy * lev.cols + q.m.cx];
-      if (mesh) mesh.position.set(q.m.x + (VR() - 0.5) * 0.1, q.m.cy + 0.5 + (VR() - 0.5) * 0.08 - (0.5 - q.t) * 0.2, -0.3);
+    } else if (!g.mini) {
+      const b = g.enemies.find(e => e.id === A.slabId && !e.dead);
+      if (!b) { areaRoomEnd(true); return; }
     }
   },
-  cam(tgt, sh) { platCam(tgt, sh); },
+  render(now) { tvRender(now); },
   goal() {
-    const i = g.ad.i;
-    if (i === undefined) return null;
-    if (i === 3) { const b = g.ad.boss; return { lbl: 'THE SARCOPHAGUS · PHASE ' + (b ? b.ph : 1), f: b && !b.dead ? tvSlabFrac(b) : 0, boss: true }; }
-    const G = g.ad.ghost; if (!G) return null;
-    const left = G.at - g.roomT, R = g.ad.relic;
-    const what = R && R.carrier ? 'TO THE DOOR' : 'GRAB THE RELIC';
-    if (left > 0) return { lbl: what + ' · WRAITH IN ' + Math.ceil(left) + 's', f: clamp(left / g.ad.fuse, 0, 1), boss: false };
-    return { lbl: what + ' · THE WRAITH IS OUT', f: 0, boss: false };
+    const A = g.ad; if (!A || !A.spk || g.mini) return null;
+    if (A.i === 3) { const b = g.enemies.find(e => e.id === A.slabId && !e.dead); return { lbl: 'THE SARCOPHAGUS · PHASE ' + (b ? b.phase : 3) + '/3', f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true }; }
+    const R = A.relic, nm = ['DART HALL', 'SLIDE GALLERY', 'SKULL SHAFT'][A.i];
+    return { lbl: nm + (R && R.st === 1 ? ' · TO THE DOOR' : ' · GRAB THE RELIC'), f: R && R.st === 1 ? 0.5 : 0, boss: false };
   },
-  roomEnd() { platLeave(); },
-  leave() { platLeave(); },
-  clear() { platLeave(); }
+  clear() { if (TVV.G) TVV.G.visible = false; },
+  leave() { if (TVV.G) TVV.G.visible = false; }
 });
 
 /* ================= AREAS: flow between rooms, the crossroads, practice ================= */
