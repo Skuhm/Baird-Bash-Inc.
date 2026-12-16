@@ -2742,6 +2742,7 @@ function fireTele(t) {
 function teleStrike(t) {
   if (t.dmg > 0) eachP(p => {
     if (t.hitIds.has(p)) return;
+    if (t.sy !== undefined && p.sy !== undefined && Math.abs(p.sy - t.sy) > 1.2) return;   /* the Plunge shaft: only at its height */
     const py = t.side ? p.y + 0.5 : p.z;
     if (inTele(t, p.x, py, TUNE.pR * 0.7)) { t.hitIds.add(p); hurtPlayer(t.dmg, t.x, t.side ? t.y : t.z, !!t.shot, p); }
   });
@@ -14277,7 +14278,8 @@ function platOnScreen(x, y, m) { const c = g.ad.cam; if (!c || !c.hw) return tru
    shoot straight down while in the air, and reach the pool at the bottom. Room 1 is the root falls (soft foes), room 2 the
    bone falls (red ledges fire if you stand on them; a skull you hit turns red and charges), room 3 the hollow (purple
    ledges crumble, landing doesn't reload, stomps give 2 shots and lamps refill; murks drift on set paths).
-   The mini boss and Deep Maw stay on islands: shoot its eye while it is open. Twice it sinks and you drop after it. Prefix: pl_ */
+   The mini boss and Deep Maw are fought in the shaft too. Deep Maw waits on a solid floor at the end of each of the three
+   stretches: fall to it, shoot its eye while it is open; twice it sinks, the floor breaks and you fall after it. Prefix: pl_ */
 SPEC.pl_wisp = SPEC.floater; SPEC.pl_hop = SPEC.hopper; SPEC.pl_cling = SPEC.clinger; SPEC.pl_cinder = SPEC.cinder;
 SPEC.pl_skull = SPEC.skull; SPEC.pl_murk = SPEC.murk;
 SPEC.pl_lamp = ['lantern', { m: 0x6a5a7a, d: 0x4a3e58, g: 0xffd070 }, {}];
@@ -14472,17 +14474,20 @@ const PL_MIN = [['pl_wisp', 'pl_hop'], ['pl_skull', 'pl_skull'], ['pl_murk', 'pl
 function plFan(e) {
   const p = nearestP(e.x, e.z); if (!p) return;
   const n = (g.L === 2 ? 4 : 3) + (e.phase === 3 ? 1 : 0), base = Math.atan2(p.x - e.x, p.z - e.z), sp = 4.6 * eSpd();
-  for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.32; addBullet(e.x + Math.sin(a), e.z + Math.cos(a), a, sp, true); }
+  for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.32; addBullet(e.x + Math.sin(a), e.z + Math.cos(a), a, sp, true); const b = g.bullets[g.bullets.length - 1]; if (b && e.sy !== undefined) b.sy = e.sy; }
   sfx('spit');
 }
 function plTooth(e) {
-  const ps = liveP(); if (!ps.length) return;
+  const ps = liveP().filter(p => e.sy === undefined || Math.abs((p.sy || 0) - e.sy) < 1.2); if (!ps.length) return;
   const p = rpick(ps), x = clamp(p.x + rnd(-1.4, 1.4), -W + 0.6, W - 0.6), z = clamp(p.z + rnd(-1.4, 1.4), -D + 0.6, D - 0.6);
-  tele({ shape: 'circle', x, z, r: 0.75, time: wu(0.9), dmg: 1, owner: e, fx: t => { burst(t.x, 0.3, t.z, 8, 0xe8f0f0, 4, 0.12); sfx('thud'); } });
+  tele({ shape: 'circle', x, z, r: 0.75, time: wu(0.9), dmg: 1, owner: e, sy: e.sy, fx: t => { burst(t.x, 0.3, t.z, 8, 0xe8f0f0, 4, 0.12); sfx('thud'); } });
 }
 function plMinions(e) {
   const pool = PL_MIN[g.ad.bio], n = g.L === 2 ? 3 : 2;
-  for (let i = 0; i < n; i++) plFoe(pool[i % pool.length], clamp(e.x + (i - (n - 1) / 2) * 1.6, -W + 0.7, W - 0.7), clamp(e.z + 1.8, -D + 0.7, D - 0.7), { delay: 0.6 });
+  for (let i = 0; i < n; i++) {
+    const m = plFoe(pool[i % pool.length], clamp(e.x + (i - (n - 1) / 2) * 1.6, -W + 0.7, W - 0.7), clamp(e.z + 1.8, -D + 0.7, D - 0.7), { delay: 0.6 });
+    if (e.sy !== undefined && m) { m.sy = e.sy; m.lg = e.lg; m.gnd = true; }   /* in the shaft: on its floor */
+  }
   burst(e.x, 0.6, e.z + 1, 14, 0x2a1a3a, 4, 0.14);
 }
 function plSink(e) {
@@ -14490,7 +14495,7 @@ function plSink(e) {
   e.phase++; e.st = 'sink'; e.t = 1.0; e.shield = true;
   e.hp = Math.max(e.hp, e.maxHp * (e.phase === 2 ? 0.655 : 0.325));
   clearList(g.bullets); clearTeles();
-  banner('IT SINKS', 'Jump in the hole after it.', 5, 2.2);
+  banner('IT SINKS', A.shaft ? 'The floor breaks. Fall after it.' : 'Jump in the hole after it.', 5, 2.2);
   sfx('roar'); shake(0.6);
 }
 function plMawAi(e, dt) {
@@ -14504,6 +14509,7 @@ function plMawAi(e, dt) {
   e.shield = e.st !== 'open';
   if (e.st === 'sink') {
     e.t -= dt;
+    if (e.t <= 0 && A.shaft) { plShaftSink(e); return; }
     if (e.t <= 0 && !A.hole.open) { A.hole.x = e.x; A.hole.z = clamp(e.z + 1.6, -D + 1, D - 1); A.hole.open = true; A.autoT = 6; pop('DROP!', A.hole.x, 1.8, A.hole.z, 'gold'); }
     return;
   }
@@ -14528,6 +14534,15 @@ function plMawAi(e, dt) {
   }
   plTouch(e, 1);
 }
+/* Deep Maw in the shaft: its floor breaks and it drops to the next solid floor (the last is the pool); you fall after it */
+function plShaftSink(e) {
+  const A = g.ad, k = Math.min(2, e.phase - 1), old = e.lg;
+  e.sy = A.secY[k]; e.lg = k < 2 ? A.solid[k] : -1; e.x = 0; e.z = 0; e.tx = 0;
+  const L = A.L[old];
+  if (L && !L.gone) { L.gone = true; burst(0, 0.2, 0, 30, 0x5a4a3a, 7, 0.18); burst(0, 0.2, 0, 16, 0x8ad8ff, 5, 0.14); }
+  sfx('brk'); sfx('boom'); shake(0.5);
+  e.st = 'intro'; e.t = 1.4; e.shield = true;
+}
 /* the mini boss: a giant wisp that can't be stomped; it drifts after you and fires fans */
 function plWispBig(e, dt) {
   const p = nearestP(e.x, e.z); if (!p) return;
@@ -14547,6 +14562,7 @@ function plWispBig(e, dt) {
    Everyone has a height, sy (0 at the top, A.bot at the floor). Only a foe at your height can touch you or be hit; one below
    your feet can only be stomped or shot down at; the rest wait. Everything is drawn relative to your height, so the camera
    stays level and the shaft slides past you. ---- */
+const PL_BSEC = 16;   /* Deep Maw's shaft: three stretches, each ending on a solid floor where it waits (the last is the pool) */
 const SH_DEP = [40, 48, 54], SH_G = 24, SH_MAXF = 10.5, SH_JUMP = 8.5, SH_BOUNCE = 8, SH_KICK = 2.4, SH_SIZE = [6, 4.5];
 const SH_WALK = [['pl_hop', 'pl_hop', 'pl_cinder'], ['pl_skull', 'pl_hop', 'pl_cinder', 'pl_skull', 'pl_cinder'], ['pl_skull', 'pl_cinder', 'pl_hop', 'pl_cinder']];
 const SH_FLY = [['pl_wisp'], ['pl_wisp'], ['pl_murk', 'pl_wisp']];
@@ -14559,21 +14575,32 @@ function shBelow(x, z, y) {
   return [best, li];
 }
 function shBuild() {
-  const A = g.ad, dep = (g.mini ? 34 : SH_DEP[A.i]) + (g.L === 2 ? 6 : 0);
+  const A = g.ad, boss = A.boss, xl = g.L === 2 ? 6 : 0, dep = (boss ? 3 * PL_BSEC : g.mini ? 34 : SH_DEP[A.i]) + xl;
   arena(SH_SIZE[0], SH_SIZE[1]); plTint(A.bio);
   Object.assign(A, { shaft: true, fin: false, bot: -dep, L: [], dn: [], lamps: [], reds: [] });
+  if (boss) { A.secY = [-PL_BSEC - xl / 3, -2 * PL_BSEC - xl * 2 / 3, A.bot]; A.solid = []; }
   A.L.push({ x: 0, z: 0, w: 2.2, d: 1.6, y: 0 });   /* the top: everyone starts here */
   /* floors that fill the shaft with a few holes, like Downwell: you land, find a hole past the foes, drop to the next.
      A floor's holes never sit right under the last floor's holes, so you always have to move. */
-  const C = 4, R = 3, cw = 2 * W / C, cz = 2 * D / R, wp = SH_WALK[A.bio], fp = SH_FLY[A.bio];
+  const C = 4, R = 3, cw = 2 * W / C, cz = 2 * D / R;
+  let sb = A.bio;   /* each of Deep Maw's stretches has its own ledges and foes: root, then bone, then hollow */
   const nh = Math.max(1, [3, 2, 2][Math.min(2, A.i)] - (g.L === 2 ? 1 : 0));
   let prev = [[1, 1], [2, 1]], y = -4, fl = 0;
   const cellX = c => -W + cw * (c + 0.5), cellZ = r => -D + cz * (r + 0.5);
   while (y > A.bot + 3) {
+    if (boss && A.solid.length < 2 && y < A.secY[A.solid.length] + 3) {
+      const k = A.solid.length;
+      A.L.push({ x: 0, z: 0, w: W - 0.04, d: D - 0.04, y: A.secY[k], solid: k, bio: sb });
+      A.solid.push(A.L.length - 1);
+      y = A.secY[k] - 4.5; prev = [[1, 1], [2, 1]]; fl++; sb = k + 1;
+      continue;
+    }
+    const lim = boss && A.solid.length < 2 ? A.secY[A.solid.length] + 1 : A.bot + 1;   /* nothing below the next solid floor */
+    const wp = SH_WALK[sb], fp = SH_FLY[sb];
     const cells = []; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) cells.push([c, r]);
     const holes = rshuffle(cells.filter(([c, r]) => !prev.some(([pc, pr]) => pc === c && pr === r))).slice(0, nh);
     const isHole = (c, r) => holes.some(([hc, hr]) => hc === c && hr === r);
-    const kind = {}; for (const [c, r] of cells) kind[c + ',' + r] = A.bio === 1 && rr() < 0.25 ? 'red' : A.bio === 2 && rr() < 0.4 ? 'crum' : '';
+    const kind = {}; for (const [c, r] of cells) kind[c + ',' + r] = sb === 1 && rr() < 0.25 ? 'red' : sb === 2 && rr() < 0.4 ? 'crum' : '';
     const runs = [];
     for (let r = 0; r < R; r++) {
       let c = 0;
@@ -14581,7 +14608,7 @@ function shBuild() {
         if (isHole(c, r)) { c++; continue; }
         const k = kind[c + ',' + r]; let e2 = c;
         while (e2 + 1 < C && !isHole(e2 + 1, r) && kind[(e2 + 1) + ',' + r] === k) e2++;
-        const L = { x: (cellX(c) + cellX(e2)) / 2, z: cellZ(r), w: (e2 - c + 1) * cw / 2 - 0.04, d: cz / 2 - 0.04, y, floor: fl };
+        const L = { x: (cellX(c) + cellX(e2)) / 2, z: cellZ(r), w: (e2 - c + 1) * cw / 2 - 0.04, d: cz / 2 - 0.04, y, floor: fl, bio: sb };
         if (k === 'red') L.red = { f: 0, cd: 0 };
         if (k === 'crum') L.crum = 0;
         A.L.push(L); runs.push(A.L.length - 1);
@@ -14592,7 +14619,7 @@ function shBuild() {
     const nw = Math.min(3, 1 + (fl > 0 ? 1 : 0) + (rr() < 0.5 ? 1 : 0) + (g.L === 2 || A.i === 2 ? 1 : 0));
     for (let k = 0; k < nw && runs.length; k++) {
       const li = rpick(runs), L = A.L[li], h = holes[k % holes.length];
-      const t = fl === 0 && k === 0 ? (A.bio === 1 ? 'pl_skull' : 'pl_hop') : wp[(fl + k) % wp.length];
+      const t = fl === 0 && k === 0 ? (sb === 1 ? 'pl_skull' : 'pl_hop') : wp[(fl + k) % wp.length];
       const bx = k < holes.length ? cellX(h[0]) : rnd(L.x - L.w, L.x + L.w), bz = k < holes.length ? cellZ(h[1]) : rnd(L.z - L.d, L.z + L.d);
       const e = plFoe(t, clamp(bx, L.x - L.w + 0.4, L.x + L.w - 0.4), clamp(bz, L.z - L.d + 0.4, L.z + L.d - 0.4), { delay: 0 });
       e.sy = L.y; e.lg = li;
@@ -14605,11 +14632,12 @@ function shBuild() {
     }
     const gap = rnd(4.4, 5.6);
     /* a wisp loose in the gap, that drifts to your height */
-    if (fl > 0 && rr() < 0.6) { const e = plFoe('pl_wisp', rnd(-W + 0.8, W - 0.8), rnd(-D + 0.8, D - 0.8), { delay: 0 }); e.sy = y - gap * rnd(0.3, 0.7); e.lg = -1; }
+    if (fl > 0 && rr() < 0.6) { const e = plFoe('pl_wisp', rnd(-W + 0.8, W - 0.8), rnd(-D + 0.8, D - 0.8), { delay: 0 }); e.sy = Math.max(lim, y - gap * rnd(0.3, 0.7)); e.lg = -1; }
     /* now and then a small ledge in the gap under a floor, to land on or get in the way */
-    if (rr() < 0.5 && y - gap > A.bot + 3) {
+    const ly = y - gap * rnd(0.4, 0.6);
+    if (rr() < 0.5 && y - gap > A.bot + 3 && ly > lim + 0.5) {
       const w = rnd(0.8, 1.3), d = rnd(0.7, 1.0), h = rpick(holes);
-      A.L.push({ x: clamp(cellX(h[0]) + rnd(-0.6, 0.6), -W + w + 0.2, W - w - 0.2), z: clamp(cellZ(h[1]) + rnd(-0.5, 0.5), -D + d + 0.2, D - d - 0.2), w, d, y: y - gap * rnd(0.4, 0.6) });
+      A.L.push({ x: clamp(cellX(h[0]) + rnd(-0.6, 0.6), -W + w + 0.2, W - w - 0.2), z: clamp(cellZ(h[1]) + rnd(-0.5, 0.5), -D + d + 0.2, D - d - 0.2), w, d, y: ly, bio: sb });
     }
     prev = holes; y -= gap; fl++;
   }
@@ -14692,7 +14720,7 @@ function shLand(p, li) {
     pop('COMBO x' + n + ' +' + n + 'g', p.x, p.sy - PLV.cd + 2.2, p.z, 'gold'); sfx('coin');
   }
   p.sCombo = 0;
-  if (li === -1 && !(g.mini && A.mb && !A.mb.dead)) shFinish();   /* the mini boss follows you to the floor */
+  if (li === -1 && !(g.mini && A.mb && !A.mb.dead) && !(A.boss && plMaw())) shFinish();   /* a boss on the floor: beat it first */
 }
 /* someone reached the floor: the pool island at the bottom ends the room */
 function shFinish() {
@@ -14760,7 +14788,7 @@ function shAfter(dt) {
   for (const b of g.bullets) { if (b.sy === undefined) b.sy = me ? me.sy : 0; if (!liveP().some(p => Math.abs(p.sy - b.sy) < 1.6)) b.dead = true; }
   /* a foe that waits below someone falling toward it moves under them: walkers along their ledge, fliers rise to meet them */
   for (const e of g.enemies) {
-    if (e.dead || !e.off || e.sy === undefined || e.spawnT > 0 || e.big || e.type === 'pl_lamp') continue;
+    if (e.dead || !e.off || e.sy === undefined || e.spawnT > 0 || e.big || e.maw || e.type === 'pl_lamp') continue;
     let p = null, bd = 6;
     for (const q of liveP()) { const d = q.sy - e.sy; if (d > 0 && d < bd) { bd = d; p = q; } }
     if (!p) continue;
@@ -14802,10 +14830,11 @@ function shVis() {
   }
   for (const m of V.ledges) { V.S.remove(m.G); }
   V.ledges = [];
-  const A = g.ad, B = PL_BIO[A.bio];
-  const top = lam(B.top), side = lam(B.side), red = basic(0xff4a3a, 0.5);
+  const A = g.ad, red = basic(0xff4a3a, 0.5), mats = {};
+  const matsOf = b => mats[b] || (mats[b] = { top: lam(PL_BIO[b].top), side: lam(PL_BIO[b].side) });
   for (const L of A.L) {
     const G = new THREE.Group(); V.S.add(G);
+    const { top, side } = matsOf(L.bio !== undefined ? L.bio : A.bio);
     add(G, geo.box, side, L.w * 2, 0.5, L.d * 2, 0, -0.25, 0);
     add(G, geo.box, L.crum !== undefined ? lam(0x6a5e94) : top, L.w * 2 + 0.06, 0.12, L.d * 2 + 0.06, 0, -0.04, 0);
     const o = { G, red: L.red ? add(G, geo.box, red.clone(), L.w * 2 + 0.08, 0.05, L.d * 2 + 0.08, 0, 0.02, 0) : null };
@@ -14853,9 +14882,9 @@ function shRender(now) {
   /* foes at their height; far ones out of sight */
   for (const e of g.enemies) {
     if (e.dead || !e.mesh || e.sy === undefined) continue;
-    const ry = e.sy - cd, fl = e.lg < 0;
+    const ry = e.sy - cd, fl = e.lg < 0 && !e.gnd;
     e.mesh.visible = ry > -18 && ry < 1.8;
-    e.mesh.position.y = ry + (fl ? 0.3 + Math.sin(now * 3 + e.bob) * 0.08 : 0) + (e.type === 'pl_hop' && e.hopT > 0 ? Math.sin(Math.PI * (1 - e.hopT / 0.45)) * 0.8 : 0);
+    e.mesh.position.y = ry + (fl ? 0.3 + Math.sin(now * 3 + e.bob) * 0.08 : 0) + (e.type === 'pl_hop' && e.hopT > 0 ? Math.sin(Math.PI * (1 - e.hopT / 0.45)) * 0.8 : 0) - (e.maw && e.st === 'sink' ? Math.min(1, 1 - e.t) * 2 : 0);
     if (e.shadow) { e.shadow.visible = e.mesh.visible && !fl; e.shadow.position.y = e.sy - cd + 0.012; }   /* no shadows under fliers */
     if (e.hb) { e.hb.position.y = e.sy - cd + 0.016; if (!e.mesh.visible || !(e.st === 'rush' || e.st === 'charge' || e.hbRed)) e.hb.visible = false; }   /* hit rings only while it warns of an attack */
     if (e.sr) { e.sr.position.y = e.sy - cd + 0.03; e.sr.visible = e.mesh.visible; }
@@ -14877,7 +14906,7 @@ defArea({
       if (A.shaft) { if (A.fin) return; const e = plFoe('pl_wisp', rnd(-W + 0.8, W - 0.8), rnd(-D + 0.8, D - 0.8), { delay: 0.7 }); e.sy = Math.max(A.bot + 0.5, (h ? h.sy : 0) - rnd(1, 3)); e.lg = -1; return; }
       const s = plSpot(2.5), t = rr() < 0.5 ? 'pl_lamp' : 'pl_wisp'; plFoe(t, s[0], s[1], t === 'pl_lamp' ? { delay: 0.7, hp: 1 } : { delay: 0.7 });
     } },
-  boss: { name: 'Deep Maw', sub: 'Shoot its eye while it is open. Dodge the falling teeth. When it sinks, jump in after it', size: [8, 7.5] },
+  boss: { name: 'Deep Maw', sub: 'Fall down the shaft to it. Shoot its eye while it is open and dodge the falling teeth. When it sinks, its floor breaks: fall after it', size: [8, 7.5] },
   enter(i) {
     const A = g.ad;
     Object.assign(A, { i, isl: 0, n: i < 3 ? PL_N[i] : 1, sz0: (g.rs >>> 4) % PL_SZ.length, bio: i < 3 ? i : g.mini ? 2 : 0, fall: 0, mid: false, autoT: 0,
@@ -14900,20 +14929,30 @@ defArea({
       hint('The Spray Wisp follows you down. Shoot down at it while you fall. Break lamps to reload.');
       return;
     }
-    plIsland(); placeTopAll();
     if (i === 3) {
-      const e = plFoe('pl_maw', 0, -D + 1.8, { hp: foeHp(360) });
+      /* Deep Maw: three stretches of shaft; it waits on the solid floor at the end of each */
+      placeTopAll(); shBuild();
+      const e = plFoe('pl_maw', 0, 0, { hp: foeHp(360), delay: 0 });
       e.boss = true; e.heavy = true; e.noStomp = true; e.noShove = true; e.phase = 1; e.st = 'intro'; e.t = 1.4; e.shield = true;
       e.tx = 0; e.txT = 0; e.toothT = 2.5; e.hp0 = e.hp;
+      e.maw = true; e.gnd = true; e.sy = A.secY[0]; e.lg = A.solid[0];
       A.mawId = e.id; A.phase = 1;
       sfx('roar');
-    } else plWave();
+      hint('Fall down to Deep Maw. Shoot its eye while it is open. When it sinks, fall after it.');
+      return;
+    }
+    plIsland(); placeTopAll();
+    plWave();
     hint(['Clear the island, then step in the hole. Land on foes to stomp them.', 'Stay off the red tiles. Stomp skulls before you hit them.',
       'Keep moving: the ground breaks. Break lamps to reload.', 'Shoot the eye while it is open.'][i]);
   },
   update(dt) {
     const A = g.ad;
-    if (A.shaft) { if (g.mini && A.mb && A.mb.dead && !A.fin) { shFinish(); return; } shUpdate(dt); return; }
+    if (A.shaft) {
+      if (g.mini && A.mb && A.mb.dead && !A.fin) { shFinish(); return; }
+      if (A.boss && !A.fin) { const b = plMaw(); if (!b) { shFinish(); return; } A.phase = b.phase; }
+      shUpdate(dt); return;
+    }
     if (!A.hole) return;
     if (A.fall > 0) {
       A.fall -= dt;
@@ -15004,6 +15043,7 @@ defArea({
     const A = g.ad;
     if (A && A.shaft) {
       if (A.fin || g.mini) return null;
+      if (A.boss) { const b = plMaw(); return { lbl: 'DEEP MAW · PHASE ' + (b ? b.phase : A.phase) + '/3', f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true }; }
       const h = leadP() || g.p, d = Math.round(Math.max(0, -(h ? h.sy : 0)));
       return { lbl: ['ROOT', 'BONE', 'HOLLOW'][A.i] + ' FALLS · DEPTH ' + d + ' / ' + Math.round(-A.bot), f: g.meter, boss: false };
     }
