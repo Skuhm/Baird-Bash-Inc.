@@ -16035,10 +16035,11 @@ defArea({
 });
 /* ================= TRAP VAULT (island view): grab the relic and get it out past the traps =================
    Desert tomb islands seen from above. Take the relic from its stand at the back and carry it to the glowing door at the front.
-   Traps: spike tiles that rise in turn, arrow slits in the side walls that fire along their row at anything that moves in it,
-   crumbling floor that cracks and falls once stepped on (dash to leap a gap), and rolling stones that sweep a row or column after
-   a red warning. Traps hurt foes too. Room 1 Dart Hall: slits and spikes; lifting the relic sets the stones rolling.
-   Room 2 Slide Gallery: crumbling floor and rolling stones. Room 3 Skull Shaft: every trap, faster; lifting the relic wakes the wraith.
+   Traps stay hidden until they go off: spikes that shoot up after a click, plates that fire a dart from a wall along their row or
+   column, and false floor that cracks and falls. Once found they show. Gaps cut across the rooms with one narrow bridge that hides a
+   trap: hop or dash over. Stones roll in from any wall after a rumble, with no marker. Traps hurt foes too.
+   Room 1 Dart Hall: plates, spikes, stray darts, a gap; lifting the relic sets the stones rolling.
+   Room 2 Slide Gallery: false floor, two gaps, stones. Room 3 Skull Shaft: every trap, faster; lifting the relic wakes the wraith.
    The Sarcophagus slams down on you: dodge, then hit it (or stomp it) while it is stuck. Prefix: tv_ */
 const TV_SEEN = [[], [], []];   // kept: the rollback list watches it
 const TV_FOES = [['tv_snake', 'tv_bat', 'tv_snake'], ['tv_spider', 'tv_snake', 'tv_bat'], ['tv_float', 'tv_drone', 'tv_bat']];
@@ -16121,7 +16122,7 @@ function tvSlabAi(e, dt) {
   const A = g.ad, L = g.L;
   e.life += dt;
   const f = e.hp / e.maxHp;
-  if (e.phase === 1 && f <= 0.66) { e.phase = 2; banner('THE LID OPENS', 'It fires darts as it hovers. The spikes wake.', 5, 1.8); sfx('roar'); A.spkOn = true; }
+  if (e.phase === 1 && f <= 0.66) { e.phase = 2; banner('THE LID OPENS', 'It fires darts as it hovers. Hidden spikes wake in the floor.', 5, 1.8); sfx('roar'); tvSpikes(A, 5); tvBuildVis(); }
   if (e.phase === 2 && f <= 0.33) { e.phase = 3; banner('THE TOMB SHAKES', 'Stones roll and the wraith wakes.', 5, 1.8); sfx('roar'); A.stoneOn = true; A.stoneT = 2; tvFoe('tv_wraith', 0, -D + 1.2, 0.8); }
   e.shield = e.st !== 'stuck'; e.noStomp = e.st !== 'stuck';
   const p = nearestP(e.x, e.z); if (!p) return;
@@ -16141,83 +16142,95 @@ function tvSlabAi(e, dt) {
   }
 }
 function tvFoe(type, x, z, delay) { return spawnFoe(type, x, z, { delay: delay === undefined ? 0.7 : delay }); }
-/* ---- traps ---- */
+/* ---- traps: hidden until they go off (spikes, dart plates, false floor); gaps are open and must be hopped ---- */
+function tvOn(c, x, z, r) { return Math.abs(x - c.x) < (r || 0.5) && Math.abs(z - c.z) < (r || 0.5); }
+function tvAir(p) { return p.dashT > 0 || p.hopT > 0; }
 function tvCellFree(A, x, z) {
   if (Math.abs(x) < 1.3 && (z > D - 2.6 || z < -D + 2.4)) return false;   // the door lane and the relic stand stay clear
-  return !A.spk.some(c => c.x === x && c.z === z) && !A.crm.some(c => c.x === x && c.z === z);
+  return ![A.spk, A.crm, A.pl, A.pit].some(L => L.some(c => c.x === x && c.z === z));
 }
 function tvSnap(v) { return Math.floor(v) + 0.5; }
-function tvSpikes(A, n, len) {
-  for (let k = 0; k < n; k++) {
-    const x0 = tvSnap(rnd(-W + 0.5, W - len - 0.5)), z = tvSnap(rnd(-D + 2, D - 3)), ph = rr() * 2;
-    for (let i = 0; i < len; i++) { const x = x0 + i; if (x < W - 0.4 && tvCellFree(A, x, z)) A.spk.push({ x, z, ph: ph + i * 0.18, up: false }); }
-  }
+function tvCell(A) {
+  for (let k = 0; k < 30; k++) { const x = tvSnap(rnd(-W + 0.5, W - 0.5)), z = tvSnap(rnd(-D + 2, D - 3)); if (x < W - 0.4 && tvCellFree(A, x, z)) return [x, z]; }
+  return null;
 }
-function tvBand(A, z) { for (let x = -Math.floor(W) + 0.5; x < W - 0.4; x++) if (tvCellFree(A, x, tvSnap(z))) A.crm.push({ x, z: tvSnap(z), st: 0, t: 0 }); }
-function tvSlits(A, n) {
-  for (let k = 0; k < n; k++) for (const s of [-1, 1]) {
-    const z = -D + 2.2 + (k + 0.5 + (s > 0 ? 0.35 : 0)) * (2 * D - 4.6) / n;
-    A.sl.push({ s, z, cd: rr() * 1.5, t: 0 });
-  }
+function tvSpikes(A, n) { for (let k = 0; k < n; k++) { const c = tvCell(A); if (c) A.spk.push({ x: c[0], z: c[1], st: 0, t: 0, seen: false }); } }
+function tvPlates(A, n) { for (let k = 0; k < n; k++) { const c = tvCell(A); if (c) A.pl.push({ x: c[0], z: c[1], cd: 0, seen: false }); } }
+function tvFalse(A, n) { for (let k = 0; k < n; k++) { const c = tvCell(A); if (c) A.crm.push({ x: c[0], z: c[1], st: 0, t: 0, seen: false }); } }
+/* a gap across the room with one narrow bridge; the bridge hides a trap */
+function tvGap(A, z) {
+  z = tvSnap(z); const xs = []; for (let x = -Math.floor(W) + 0.5; x < W - 0.4; x++) xs.push(x);
+  const br = xs[1 + Math.floor(rr() * (xs.length - 2))];
+  for (const x of xs) if (x !== br) A.pit.push({ x, z });
+  if (rr() < 0.5) A.spk.push({ x: br, z, st: 0, t: 0, seen: false }); else A.crm.push({ x: br, z, st: 0, t: 0, seen: false });
+}
+/* a dart from one wall, along a row or a column through (x, z); a click and a glint first */
+function tvDart(A, x, z, wait) {
+  const side = rr() < 0.5 ? -1 : 1, row = rr() < 0.5, sp = 9;
+  const d = row ? { x: side * (W - 0.2), z, vx: -side * sp, vz: 0 } : { x, z: side * (D - 0.2), vx: 0, vz: -side * sp };
+  d.life = 2.2; d.wait = wait; d.dead = false; A.darts.push(d);
+  sfx('clink'); burst(d.x, 0.5, d.z, 3, 0xffe08a, 1.5, 0.06);
 }
 function tvStone() {
   const A = g.ad, ps = liveP(); if (!ps.length) return;
-  const p = rpick(ps), row = rr() < 0.5;
-  const st = row ? { x: rr() < 0.5 ? -W : W, z: clamp(p.z, -D + 0.6, D - 0.6) } : { x: clamp(p.x, -W + 0.6, W - 0.6), z: -D };
-  const face = row ? (st.x < 0 ? Math.PI / 2 : -Math.PI / 2) : 0, len = row ? 2 * W : 2 * D;
-  tele({ shape: 'rect', x: st.x, z: st.z, face, len, w: 1.0, time: wu(0.8), dmg: 0 });
-  A.stones.push({ x: st.x, z: st.z, vx: Math.sin(face) * 5.5 * eSpd(), vz: Math.cos(face) * 5.5 * eSpd(), wait: wu(0.8), rot: 0, dead: false });
+  const p = rpick(ps), k = Math.floor(rr() * 4);   // from any of the four walls
+  const st = k === 0 ? { x: -W, z: clamp(p.z, -D + 0.6, D - 0.6) } : k === 1 ? { x: W, z: clamp(p.z, -D + 0.6, D - 0.6) } : k === 2 ? { x: clamp(p.x, -W + 0.6, W - 0.6), z: -D } : { x: clamp(p.x, -W + 0.6, W - 0.6), z: D };
+  const vx = k === 0 ? 1 : k === 1 ? -1 : 0, vz = k === 2 ? 1 : k === 3 ? -1 : 0, wait = wu(0.7);
+  A.stones.push({ x: st.x, z: st.z, vx: vx * 5.5 * eSpd(), vz: vz * 5.5 * eSpd(), wait, rot: 0, dead: false });
+  sfx('thud'); burst(st.x, 0.3, st.z, 6, 0xc49a5c, 2, 0.1);   // a rumble and dust at the wall, no marker
 }
 function tvTraps(dt) {
-  const A = g.ad, T = A.fast ? 1.8 : 2.4;
+  const A = g.ad, F = A.fast;
   A.clock += dt;
-  /* spike tiles: down, warning flicker, then up and hurting whatever stands on them */
-  if (A.spkOn) for (const c of A.spk) {
-    const t = (A.clock + c.ph) % T, up = t > T - 0.8, was = c.up;
-    c.warn = !up && t > T - 1.4; c.up = up;
-    if (up) {
-      eachP(p => { if (Math.abs(p.x - c.x) < 0.5 && Math.abs(p.z - c.z) < 0.5) hurtPlayer(1, c.x, c.z, false, p); });
-      if (!was) for (const e of g.enemies) if (!e.dead && !e.fly && e.spawnT <= 0 && Math.abs(e.x - c.x) < 0.55 && Math.abs(e.z - c.z) < 0.55) eDmg(e, 15, 0, 0, 0.2);
-    }
+  /* hidden spikes: a click when stepped on, then they shoot up */
+  for (const c of A.spk) {
+    if (c.st === 0) {
+      if (liveP().some(p => !tvAir(p) && tvOn(c, p.x, p.z)) || g.enemies.some(e => !e.dead && !e.fly && e.spawnT <= 0 && tvOn(c, e.x, e.z, 0.45))) { c.st = 1; c.t = F ? 0.22 : 0.3; c.seen = true; sfx('clink'); }
+    } else if (c.st === 1) { c.t -= dt; if (c.t <= 0) { c.st = 2; c.t = 0.7; for (const e of g.enemies) if (!e.dead && !e.fly && e.spawnT <= 0 && tvOn(c, e.x, e.z, 0.55)) eDmg(e, 15, 0, 0, 0.2); } }
+    else if (c.st === 2) { c.t -= dt; eachP(p => { if (!tvAir(p) && tvOn(c, p.x, p.z)) hurtPlayer(1, c.x, c.z, false, p); }); if (c.t <= 0) { c.st = 3; c.t = 0.9; } }
+    else { c.t -= dt; if (c.t <= 0) c.st = 0; }
   }
-  /* arrow slits: fire along their row at anything that moves in it */
-  for (const s of A.sl) {
-    if (s.t > 0) { s.t -= dt; if (s.t <= 0) { A.darts.push({ x: s.s * (W - 0.2), z: s.z, vx: -s.s * 9, life: 2, dead: false }); sfx('shot'); s.cd = A.fast ? 1.2 : 1.7; } continue; }
-    if (s.cd > 0) { s.cd -= dt; continue; }
-    const seen = liveP().some(p => Math.abs(p.z - s.z) < 0.45) || g.enemies.some(e => !e.dead && !e.fly && e.spawnT <= 0 && Math.abs(e.z - s.z) < 0.45);
-    if (seen) { s.t = wu(0.45); tele({ shape: 'rect', x: s.s * W, z: s.z, face: s.s < 0 ? Math.PI / 2 : -Math.PI / 2, len: 2 * W, w: 0.5, time: s.t, dmg: 0 }); }
+  /* hidden plates: a dart from a wall along the plate's row or column */
+  for (const c of A.pl) {
+    if (c.cd > 0) { c.cd -= dt; continue; }
+    if (liveP().some(p => !tvAir(p) && tvOn(c, p.x, p.z))) { c.seen = true; c.cd = 1.1; tvDart(A, c.x, c.z, F ? 0.25 : 0.35); if (F) tvDart(A, c.x, c.z, 0.6); }
   }
+  /* stray darts from the walls now and then, aimed through someone's spot */
+  if (A.dartOn) { A.dartT -= dt; if (A.dartT <= 0) { const p = rpick(liveP()); if (p) tvDart(A, p.x, p.z, F ? 0.35 : 0.45); A.dartT = (F ? 2.8 : 4) / (1 + 0.1 * g.L); } }
   for (const d of A.darts) {
     if (d.dead) continue;
-    d.x += d.vx * dt; d.life -= dt;
-    if (d.life <= 0 || Math.abs(d.x) > W + 0.5) { d.dead = true; continue; }
-    for (const p of liveP()) if (Math.abs(p.x - d.x) < 0.35 && Math.abs(p.z - d.z) < 0.35) { hurtPlayer(1, d.x - d.vx, d.z, true, p); d.dead = true; break; }
+    if (d.wait > 0) { d.wait -= dt; continue; }
+    d.x += d.vx * dt; d.z += d.vz * dt; d.life -= dt;
+    if (d.life <= 0 || Math.abs(d.x) > W + 0.5 || Math.abs(d.z) > D + 0.5) { d.dead = true; continue; }
+    for (const p of liveP()) if (!(p.hopT > 0) && Math.abs(p.x - d.x) < 0.35 && Math.abs(p.z - d.z) < 0.35) { hurtPlayer(1, d.x - d.vx, d.z - d.vz, true, p); d.dead = true; break; }
     if (d.dead) continue;
-    for (const e of g.enemies) if (!e.dead && !e.fly && e.spawnT <= 0 && Math.abs(e.x - d.x) < e.r + 0.15 && Math.abs(e.z - d.z) < e.r + 0.15) { eDmg(e, 25, d.vx * 0.3, 0, 0.3); d.dead = true; break; }
+    for (const e of g.enemies) if (!e.dead && !e.fly && e.spawnT <= 0 && Math.abs(e.x - d.x) < e.r + 0.15 && Math.abs(e.z - d.z) < e.r + 0.15) { eDmg(e, 25, d.vx * 0.3, d.vz * 0.3, 0.3); d.dead = true; break; }
   }
   A.darts = A.darts.filter(d => !d.dead);
-  /* crumbling floor: cracks once stepped on, falls away, then comes back */
+  /* false floor: looks like floor until stepped on, cracks, falls away, then comes back (cracked, so you know) */
   for (const c of A.crm) {
-    if (c.st === 0) { if (liveP().some(p => Math.abs(p.x - c.x) < 0.5 && Math.abs(p.z - c.z) < 0.5)) { c.st = 1; c.t = A.fast ? 0.45 : 0.6; sfx('brk'); } }
+    if (c.st === 0) { if (liveP().some(p => !tvAir(p) && tvOn(c, p.x, p.z))) { c.st = 1; c.t = F ? 0.4 : 0.55; c.seen = true; sfx('brk'); } }
     else if (c.st === 1) { c.t -= dt; if (c.t <= 0) { c.st = 2; c.t = 3; burst(c.x, 0.1, c.z, 8, 0xc49a5c, 3, 0.12); } }
-    else { c.t -= dt; if (c.t <= 0 && !liveP().some(p => Math.abs(p.x - c.x) < 0.6 && Math.abs(p.z - c.z) < 0.6)) c.st = 0; }
-    if (c.st === 2) for (const e of g.enemies) if (!e.dead && !e.fly && !e.boss && !e.mini && e.spawnT <= 0 && Math.abs(e.x - c.x) < 0.45 && Math.abs(e.z - c.z) < 0.45) eKill(e);
+    else { c.t -= dt; if (c.t <= 0 && !liveP().some(p => tvOn(c, p.x, p.z, 0.6))) c.st = 0; }
+    if (c.st === 2) for (const e of g.enemies) if (!e.dead && !e.fly && !e.boss && !e.mini && e.spawnT <= 0 && tvOn(c, e.x, e.z, 0.45)) eKill(e);
   }
+  /* gaps: walkers step back from the edge */
+  for (const e of g.enemies) if (!e.dead && !e.fly && e.spawnT <= 0) for (const c of A.pit) if (tvOn(c, e.x, e.z, 0.5 + e.r * 0.5)) { e.z = c.z + (e.z >= c.z ? 1 : -1) * (0.52 + e.r * 0.5); }
   for (const p of liveP()) {
-    const hole = p.dashT <= 0 && A.crm.some(c => c.st === 2 && Math.abs(p.x - c.x) < 0.45 && Math.abs(p.z - c.z) < 0.45);
+    const hole = !tvAir(p) && (A.pit.some(c => tvOn(c, p.x, p.z, 0.42)) || A.crm.some(c => c.st === 2 && tvOn(c, p.x, p.z, 0.45)));
     if (hole) {
       hurtPlayer(1, p.x, p.z, false, p);
       p.x = p.tvSX === undefined ? 0 : p.tvSX; p.z = p.tvSZ === undefined ? D - 1.3 : p.tvSZ; p.iframe = Math.max(p.iframe, 0.8);
       burst(p.x, 0.3, p.z, 10, 0xffffff, 4, 0.12); sfx('nope');
-    } else if (p.dashT <= 0 && !A.crm.some(c => c.st > 0 && Math.abs(p.x - c.x) < 0.6 && Math.abs(p.z - c.z) < 0.6)) { p.tvSX = p.x; p.tvSZ = p.z; }
+    } else if (!tvAir(p) && !A.pit.some(c => tvOn(c, p.x, p.z, 0.75)) && !A.crm.some(c => c.st > 0 && tvOn(c, p.x, p.z, 0.6))) { p.tvSX = p.x; p.tvSZ = p.z; }
   }
-  /* rolling stones: wait out their warning, then roll the lane */
-  if (A.stoneOn) { A.stoneT -= dt; if (A.stoneT <= 0) { tvStone(); A.stoneT = (A.fast ? 2.6 : 3.4) / (1 + 0.1 * g.L); } }
+  /* rolling stones: from any wall, after a rumble */
+  if (A.stoneOn) { A.stoneT -= dt; if (A.stoneT <= 0) { tvStone(); A.stoneT = (F ? 2.6 : 3.4) / (1 + 0.1 * g.L); } }
   for (const s of A.stones) {
     if (s.wait > 0) { s.wait -= dt; continue; }
     s.x += s.vx * dt; s.z += s.vz * dt; s.rot += dt * 9;
     if (Math.abs(s.x) > W + 0.8 || Math.abs(s.z) > D + 0.8) { s.dead = true; continue; }
-    eachP(p => { if (Math.hypot(p.x - s.x, p.z - s.z) < 0.5 + TUNE.pR && hurtPlayer(1, s.x, s.z, false, p)) { p.kvx += Math.sign(s.vx) * 6; p.kvz += Math.sign(s.vz) * 6; } });
+    eachP(p => { if (!(p.hopT > 0) && Math.hypot(p.x - s.x, p.z - s.z) < 0.5 + TUNE.pR && hurtPlayer(1, s.x, s.z, false, p)) { p.kvx += Math.sign(s.vx) * 6; p.kvz += Math.sign(s.vz) * 6; } });
     for (const e of g.enemies) if (!e.dead && !e.boss && e.spawnT <= 0 && Math.hypot(e.x - s.x, e.z - s.z) < 0.5 + e.r && !(e.stoneHit > g.t - 0.5)) { e.stoneHit = g.t; eDmg(e, 40, s.vx * 0.5, s.vz * 0.5, 0.5); }
   }
   A.stones = A.stones.filter(s => !s.dead);
@@ -16247,25 +16260,24 @@ function tvBuildVis() {
     m.add(sp); m.userData.sp = sp; m.position.set(c.x, 0, c.z); V.G.add(m); V.cells.push(m);
   }
   for (const c of A.crm) { const m = add(V.G, geo.box, V.mats.crack, 0.96, 0.05, 0.96, c.x, 0.025, c.z); V.cells.push(m); m.userData.crm = true; }
-  for (const s of A.sl) {
-    const m = new THREE.Group(); add(m, geo.box, V.mats.slit, 0.25, 0.5, 0.5, 0, 0.45, 0); add(m, geo.box, V.mats.eye, 0.06, 0.1, 0.3, -s.s * 0.13, 0.5, 0);
-    m.position.set(s.s * (W - 0.05), 0, s.z); V.G.add(m); V.slits.push(m);
-  }
+  for (const c of A.pl) { const m = add(V.G, geo.box, V.mats.plate, 0.7, 0.04, 0.7, c.x, 0.02, c.z); V.cells.push(m); }
+  for (const c of A.pit) { const m = add(V.G, geo.box, V.mats.hole, 1.0, 0.05, 1.0, c.x, 0.03, c.z); V.slits.push(m); }
 }
 function tvRender(now) {
   const A = g.ad, V = TVV; if (!V.G || !A || !A.spk) return;
   V.G.visible = true;
   let k = 0;
-  for (const c of A.spk) {
+  for (const c of A.spk) {   // hidden until found: then a plate shows where it is
     const m = V.cells[k++]; if (!m) break;
-    const sp = m.userData.sp;
-    sp.position.y = !A.spkOn ? -0.42 : c.up ? 0 : c.warn ? -0.3 + (Math.floor(now * 12) % 2) * 0.06 : -0.42;
+    m.visible = c.seen; m.children[0].visible = c.seen;
+    m.userData.sp.position.y = c.st === 2 ? 0 : c.st === 1 ? -0.32 : -0.42;
   }
   for (const c of A.crm) {
     const m = V.cells[k++]; if (!m) break;
-    m.visible = c.st !== 2;
+    m.visible = c.st === 1 || (c.seen && c.st !== 2);
     m.material = c.st === 1 && Math.floor(now * 14) % 2 ? V.mats.hole : V.mats.crack;
   }
+  for (const c of A.pl) { const m = V.cells[k++]; if (!m) break; m.visible = c.seen; }
   V.stones.forEach((s, i) => { const t = A.stones[i]; s.visible = !!t && !(t.wait > 0); if (s.visible) { s.position.set(t.x, 0.45, t.z); s.rotation.set(t.vz ? t.rot : 0, 0, t.vx ? -t.rot * Math.sign(t.vx) : 0); } });
   V.darts.forEach((d, i) => { const t = A.darts[i]; d.visible = !!t; if (t) d.position.set(t.x, 0.5, t.z); });
   const R = A.relic, show = A.i < 3 && R;
@@ -16295,22 +16307,21 @@ defArea({
   id: 'vault', name: 'Trap Vault', tag: 'Grab the relic and get out past traps that hurt foes too', color: 0xd8b04a,
   pal: [0x4a3c2c, 0x54442f, 0x2a2118], view: 'top',
   rooms: [
-    { name: 'Dart Hall', sub: 'Carry the relic from its stand to the glowing door. Slits fire along their row at anything that moves in it', rule: 'Slits and spikes hurt foes too. Lifting the relic sets stones rolling.', size: [6.5, 8] },
-    { name: 'Slide Gallery', sub: 'The floor cracks and falls once you step on it: keep moving, dash to leap a gap. Stones roll down the lanes', rule: 'A gap costs a heart and sends you back. Lifting the relic speeds every trap.', size: [7, 7.5] },
-    { name: 'Skull Shaft', sub: 'Every trap, faster. Lifting the relic wakes the wraith at once', rule: 'Spikes, slits, cracks and stones, all faster. The wraith never stops.', size: [6.5, 8.5] }
+    { name: 'Dart Hall', sub: 'Carry the relic from its stand to the glowing door. Hidden plates fire darts from the walls, hidden spikes wait in the floor, and a gap cuts the hall', rule: 'Traps hurt foes too. Lifting the relic sets stones rolling from any side.', size: [6.5, 8] },
+    { name: 'Slide Gallery', sub: 'Some floor gives way under you, and gaps cut across the hall: hop or dash over them. Stones roll in from any side', rule: 'A fall costs a heart and sends you back. Lifting the relic speeds every trap.', size: [7, 7.5] },
+    { name: 'Skull Shaft', sub: 'Every hidden trap, faster. Lifting the relic wakes the wraith at once', rule: 'Spikes, darts, false floor, gaps and stones, all faster. The wraith never stops.', size: [6.5, 8.5] }
   ],
   mini: { name: 'The Tomb Brute', sub: 'A giant brute that rushes along a red lane. Dodge it, then hit it while it stands dazed.', size: [7.5, 7.5],
     add() { const s = tvSpot(3); tvFoe(rr() < 0.5 ? 'tv_snake' : 'tv_bat', s[0], s[1], 0.7); } },
   boss: { name: 'The Sarcophagus', sub: 'It hovers after you and slams down. Dodge the red circle, then hit or stomp it while it is stuck', size: [8, 8] },
   enter(i) {
     const A = g.ad;
-    Object.assign(A, { i, clock: 0, spk: [], crm: [], sl: [], darts: [], stones: [], spkOn: true, stoneOn: false, stoneT: 3, fast: i === 2, wraith: false,
+    Object.assign(A, { i, clock: 0, spk: [], crm: [], pl: [], pit: [], darts: [], stones: [], dartOn: false, dartT: 3, stoneOn: false, stoneT: 3, fast: i === 2, wraith: false,
       relic: null, standX: 0, standZ: -D + 1.2, trickT: 9 });
-    if (i === 0) { tvSlits(A, 3); tvSpikes(A, 3, 3); }
-    else if (i === 1) { tvBand(A, -D * 0.35); tvBand(A, D * 0.3); tvSpikes(A, 1, 3); A.stoneOn = true; }
-    else if (i === 2) { tvSlits(A, 2); tvSpikes(A, 3, 3); tvBand(A, 0); }
-    else if (g.mini) { tvSpikes(A, 2, 3); }
-    else { A.spkOn = false; tvSpikes(A, 4, 3); }
+    if (i === 0) { tvGap(A, 0); tvPlates(A, 5); tvSpikes(A, 5); A.dartOn = true; }
+    else if (i === 1) { tvGap(A, -D * 0.35); tvGap(A, D * 0.3); tvFalse(A, 9); tvSpikes(A, 3); A.stoneOn = true; }
+    else if (i === 2) { tvGap(A, -D * 0.3); tvGap(A, D * 0.25); tvPlates(A, 4); tvSpikes(A, 6); tvFalse(A, 6); A.dartOn = true; }
+    else if (g.mini) { tvSpikes(A, 4); tvPlates(A, 2); }
     if (i < 3) A.relic = { x: A.standX, z: A.standZ, st: 0, k: -1 };
     tvBuildVis();
     eachP(p => { p.tvSX = p.x; p.tvSZ = p.z; });
@@ -16327,7 +16338,7 @@ defArea({
       const pool = TV_FOES[i], n = 2 + Math.round(stepFrac() * 2) + (g.L === 2 ? 1 : 0);
       for (let k = 0; k < n; k++) { const s = tvSpot(3); tvFoe(pool[k % pool.length], s[0], s[1], 0.6 + k * 0.1); }
     }
-    hint(['Take the relic to the door. Stay out of a slit\'s row.', 'Keep moving on cracked floor. Dash over gaps.', 'Grab it and run.', 'Dodge the slam, then hit it.'][i]);
+    hint(['Take the relic to the door. The floor hides traps.', 'Hop or dash over gaps. Some floor gives way.', 'Grab it and run.', 'Dodge the slam, then hit it.'][i]);
   },
   update(dt) {
     const A = g.ad; if (!A.spk) return;
