@@ -1019,13 +1019,14 @@ const PAL = {
 const floorG = new THREE.Group(); scene.add(floorG);
 const floorA = lam(PAL.hub[0]), floorB = lam(PAL.hub[1]), wallMat = lam(PAL.hub[2]), trimMat = lam(0xffffff);
 /* voxel island floor: blocks a third of a unit across, each one a touch lighter or darker, with pixel speckle on top */
+const ZM = { f: 3.2, n: 1.3 };   /* how far each island runs past its walls: far sides (left, back), near sides */
 const BS = 1 / 3, blockGeo = new THREE.BoxGeometry(BS, BS, BS), slabMat = lam(0x57241b);
 function hash2(x, z) { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); }
 {
   const n = 8, a = new Uint8Array(n * n * 4);
   for (let i = 0; i < n * n; i++) { const h = hash2(i % n, (i / n) | 0), v = h < 0.14 ? 255 : h > 0.86 ? 200 : 236; a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = v; a[i * 4 + 3] = 255; }
   const t = new THREE.DataTexture(a, n, n, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
-  floorA.map = t; slabMat.map = t;
+  floorA.map = t; slabMat.map = t; wallMat.map = t;
 }
 /* the island's sides: the floor's second colour pulled toward dark earth */
 const DIRT = new THREE.Color(0x57241b);
@@ -1040,9 +1041,9 @@ function buildFloor(w, d) {
   const open = gates.map(G => G.open);
   gates.length = 0;
   /* a rounded-square slab: top blocks, a rim three blocks thick, and a few blocks hanging off the rim */
-  const nx = Math.ceil((w + 0.6) / BS), nz = Math.ceil((d + 0.6) / BS), rc = 3, cells = [], has = new Set();
-  for (let ix = -nx; ix < nx; ix++) for (let iz = -nz; iz < nz; iz++) {
-    const cx = Math.max(0, Math.abs(ix + 0.5) - (nx - rc)), cz = Math.max(0, Math.abs(iz + 0.5) - (nz - rc));
+  const x0 = -Math.ceil((w + ZM.f) / BS), x1 = Math.ceil((w + ZM.n) / BS), z0 = -Math.ceil((d + ZM.f) / BS), z1 = Math.ceil((d + ZM.n) / BS), rc = 4, cells = [], has = new Set();
+  for (let ix = x0; ix < x1; ix++) for (let iz = z0; iz < z1; iz++) {
+    const cx = Math.max(0, x0 + rc - (ix + 0.5), ix + 0.5 - (x1 - rc)), cz = Math.max(0, z0 + rc - (iz + 0.5), iz + 0.5 - (z1 - rc));
     if (cx * cx + cz * cz > rc * rc) continue;
     cells.push([ix, iz]); has.add(ix + ',' + iz);
   }
@@ -1093,7 +1094,7 @@ function buildFloor(w, d) {
   });
 }
 buildFloor(TUNE.W, TUNE.D);
-function setPalette(k) { const p = PAL[k] || PAL.hub; floorA.color.setHex(p[0]); floorB.color.setHex(p[1]); wallMat.color.setHex(p[2]); slabTint(); }
+function setPalette(k) { const p = PAL[k] || PAL.hub; floorA.color.setHex(p[0]); floorB.color.setHex(p[1]); wallMat.color.setHex(p[2]); slabTint(); dressZone(); }
 function setGate(i, open, color) {
   const G = gates[i]; G.open = open; G.glow.visible = open;
   if (color !== undefined) G.glowM.color.setHex(color);
@@ -1453,6 +1454,384 @@ function pop(text, x, y, z, cls) {
   P.d.textContent = text; P.d.className = 'pop' + (cls ? ' ' + cls : ''); P.d.style.display = 'block';
   P.x = x + vrnd(-0.2, 0.2); P.y = y; P.z = z; P.life = P.max = cls === 'word' ? 1.1 : 0.75;
 }
+/* ----- voxel props from the zone editor (V's locked island look): built on a 1-unit builder grid,
+   drawn in half-size blocks, then scaled so one small block is one floor block (a third of a unit) ----- */
+const VXP = (() => {
+const T = THREE;
+const VX = (() => {
+  const ISL = 8, FINE = .5, HI = 0xc0d4af, LO = 0x231b16;
+  function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const hex = (c, k = 1) => [((c >> 16) & 255) / 255 * k, ((c >> 8) & 255) / 255 * k, (c & 255) / 255 * k];
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const mixc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const LOc = hex(LO);
+  // Pixel-speckle kind for a ground colour: 1 green (pale and dark dots), 2 soil and rock (dark and light dots), 3 pale ground (faint dots).
+  const spk = c => c[1] > c[0] * 1.08 && c[1] > c[2] * 1.02 ? 1 : c[0] + c[1] + c[2] > 2.2 ? 3 : 2;
+
+  // A voxel grid plus free-size boxes ("props"). Each small block gets its own small random shade (+-4.5%).
+  class Build {
+    constructor(seed) { this.g = new Map(); this.props = []; this.fine = []; this.r = rng(seed); }
+    k(x, y, z) { return x + ',' + y + ',' + z; }
+    set(x, y, z, c, tag) { this.g.set(this.k(x, y, z), { x, y, z, c, tag }); }
+    has(x, y, z) { return this.g.has(this.k(x, y, z)); }
+    box(x0, y0, z0, x1, y1, z1, c, tag) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) this.set(x, y, z, c, tag); }
+    top(x, z) { for (let y = 30; y >= -20; y--) if (this.has(x, y, z)) return y; return 0; }
+    p(x, y, z, sx, sy, sz, c, ry = 0, tag) { this.props.push({ x, y, z, sx, sy, sz, ry, c: this.j(c), tag }); }
+    j(c) { return hex(c, 1 + (this.r() - .5) * .09); }
+    items() {
+      // Small blocks: the terrain's own (unless a builder cell took that spot), then every builder cell split 2x2x2.
+      const F = new Map(), K = (i, j, k) => ((i + 512) * 1024 + j + 512) * 1024 + k + 512;
+      for (const t of this.fine) { const v = this.g.get(this.k(t.i >> 1, t.j >> 1, t.k >> 1)); if (!v || v.ter) F.set(K(t.i, t.j, t.k), t); }
+      for (const v of this.g.values()) if (!v.ter) for (let n = 0; n < 8; n++) {
+        const i = 2 * v.x + (n & 1), j = 2 * v.y + (n >> 1 & 1), k = 2 * v.z + (n >> 2);
+        F.set(K(i, j, k), { i, j, k, c: this.j(v.c), tag: v.tag, s: 0 });
+      }
+      const out = [], X = 1048576, hf = FINE / 2;
+      for (const [q, t] of F) { // drop blocks hidden on all six sides
+        if (F.has(q + X) && F.has(q - X) && F.has(q + 1024) && F.has(q - 1024) && F.has(q + 1) && F.has(q - 1)) continue;
+        out.push({ x: t.i * FINE - hf, y: t.j * FINE - hf, z: t.k * FINE - hf, sx: FINE, sy: FINE, sz: FINE, c: t.c, tag: t.tag, s: t.s });
+      }
+      return out.concat(this.props);
+    }
+  }
+
+  // Floating-island body: a rounded-square slab 2*ISL+1 builder cells across, drawn in small blocks.
+  // It is 4 small blocks thick at the rim, grass drips over the edge, and a few blocks hang under the middle.
+  // o.h(x, z, d) gives the top cell on the builder grid; o.col(x, y, z, h, d) gives a cell's colour, or { c, tag }.
+  // Water ({ tag: 'water' }) sits one small block below the ground and is two blocks deep, so its depth shows at the edge.
+  return { rng, hex, ss, mixc, Build, FINE, HI, LO };
+})();
+/* ---------- palette ---------- */
+const C = { // deeper, natural colours; grass, dark leaves, water, roof and dirt are the clip's own
+  grass: 0x4c9f5c, grass2: 0x3f8a4f, dirt: 0x57241b, dirt2: 0x4a2018, rock: 0x6e7380, rock2: 0x5d6270,
+  sand: 0xcdb07a, sand2: 0xbb9c68, water: 0x34957a, waterD: 0x287a64, foam: 0xa6d8c4,
+  log: 0x8a5a33, logB: 0x7a4e2c, log2: 0x573a20, door: 0x4a2f19, glass: 0x8cc0cc, roof: 0x903f2b, roof2: 0x7a3424, stone: 0x868a91, path: 0xb0a387, plank: 0x9c7146,
+  trunk: 0x5a3a22, pine: 0x2b5c34, pine2: 0x204929, red: 0xc63f46, yel: 0xe2bb3e, white: 0xebebe6, dark: 0x34383f, orange: 0xd5772a,
+  ss1: 0xc98f58, ss2: 0xb57846, ss3: 0xa2673a, mesa: 0xd39c62, adobe: 0xd2a06e, adobe2: 0xc08e5e, wood: 0x6c4628, teal: 0x3f949f, cactus: 0x4a8f4a, cactus2: 0x3b7a3c, pink: 0xdc6b96,
+  snow: 0xedf2f7, snow2: 0xd3dde8, fdirt: 0x6f6258, srock: 0x737b8b, srock2: 0x626a7d, ice: 0xdfeaf5, ice2: 0xc5d6e8, coal: 0x24242a,
+  rockT: 0x8d9299, rockT2: 0x7c8189, moss: 0x5f9a4f, sea: 0x2f8e78, lhR: 0xbf3d35, lamp: 0xffef9a, slate: 0x445e7c,
+  soil: 0x5e3a22, soil2: 0x4e2f1b, wheat: 0xd6b244, leaf: 0x4e9e46, cabbage: 0x7abd62, barn: 0xa63a2c, trim: 0xe6e0d2, barnRoof: 0x4d434a, silo: 0xb4bcc5, silo2: 0x98a3ae, fence: 0xc5b192, hay: 0xd2ad4c, cow: 0xeeece6, cowS: 0x2a2727,
+  ngrass: 0x3f7f4b, ngrass2: 0x356f41, camp: 0x6e5238, tent: 0xcd6934, tent2: 0xad5424, tentIn: 0x34261f, flap: 0xdd894a, lantern: 0xffd86b,
+  basalt: 0x403b46, basalt2: 0x34303a, ash: 0x5e5863, lava: 0xff6a1f, lavaHi: 0xffd25a,
+  moss2: 0x4f8f52, moss3: 0x427f47, stem: 0xe0d6c4, cap: 0xc03934, capB: 0x5fd7f2, capO: 0xd7812f,
+  bl1: 0xea98b4, bl2: 0xde7ca1, bl3: 0xf4bace, gate: 0xc03c2a, gateD: 0x2a282e, stoneL: 0xa3a098
+};
+const GR = { dirt: C.dirt, dirt2: C.dirt2, rock: 0x452b22, rock2: 0x3a241c, edge: C.grass2 };
+const grassTop = b => b.r() < .25 ? C.grass2 : C.grass;
+const PI = Math.PI, ss = VX.ss;
+/* ---------- reusable props ---------- */
+function pine(b, x, z, o = {}) {
+  const y0 = b.top(x, z), T1 = o.t || 1;
+  for (let i = 1; i <= T1; i++) b.set(x, y0 + i, z, C.trunk);
+  let y = y0 + T1 + 1;
+  for (const s of (o.big ? ['d2', 's1', 'd1', 'p'] : ['s1', 'd1', 'p'])) {
+    const r = +s[1] || 0, sq = s[0] === 's';
+    for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+      const q = Math.abs(dx) + Math.abs(dz);
+      if (!sq && q > r) continue;
+      b.set(x + dx, y, z + dz, o.snow && (s === 'p' || (q >= r && b.r() < .55)) ? C.snow : b.r() < .3 ? C.pine2 : C.pine);
+    }
+    y++;
+  }
+}
+function cactus(b, x, z, h, arms) {
+  const y0 = b.top(x, z);
+  for (let i = 1; i <= h; i++) b.set(x, y0 + i, z, i % 2 ? C.cactus : C.cactus2);
+  if (arms) { b.set(x - 1, y0 + 2, z, C.cactus2); b.set(x - 1, y0 + 3, z, C.cactus); b.set(x + 1, y0 + 3, z, C.cactus2); b.set(x + 1, y0 + 4, z, C.cactus); }
+  b.p(x, y0 + h + .62, z, .3, .24, .3, C.pink);
+}
+function shroom(b, x, z, h, r, cap, tag) {
+  const y0 = b.top(x, z);
+  for (let i = 1; i <= h; i++) b.set(x, y0 + i, z, C.stem);
+  const y = y0 + h + 1;
+  for (let dx = -r - 1; dx <= r + 1; dx++) for (let dz = -r - 1; dz <= r + 1; dz++) {
+    const q = Math.hypot(dx, dz);
+    if (q <= r + .6) b.set(x + dx, y, z + dz, q > r - .4 && b.r() < .3 ? C.white : cap, tag);
+    if (q <= r - .3 + (r === 1 ? .5 : 0)) b.set(x + dx, y + 1, z + dz, b.r() < .2 ? C.white : cap, tag);
+  }
+  if (r >= 2) for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) b.set(x + dx, y + 2, z + dz, dx || dz ? cap : C.white, tag);
+}
+function minishroom(b, x, z, cap, tag) { const y = b.top(x, z) + .5; b.p(x, y + .15, z, .14, .3, .14, C.stem); b.p(x, y + .34, z, .4, .14, .4, cap, 0, tag); }
+function flower(b, x, z, c) { if (b.has(x, 1, z) && !b.has(x, 2, z)) b.p(x, 1.68, z, .3, .36, .3, c); }
+
+
+class PBuild extends VX.Build {
+  top(x, z) { for (let y = 30; y >= -20; y--) if (this.has(x, y, z)) return y; return -1; }
+}
+const PF = {
+  pine: { name: 'Pine', grp: 'Nature', role: 'solid', def: { big: 0, snow: 0, tr: 1 }, params: [['big', 'b', 'Big'], ['snow', 'b', 'Snow'], ['tr', 'n', 'Trunk', 1, 5, 1]],
+    make(b, o) { pine(b, 0, 0, { big: o.big, snow: o.snow, t: o.tr }); } },
+  tree: { name: 'Leafy tree', grp: 'Nature', role: 'solid', def: { c: C.leaf, c2: 0x4fae4a, tr: 2 }, params: [['c', 'c', 'Leaves'], ['c2', 'c', 'Leaves 2'], ['tr', 'n', 'Trunk', 1, 5, 1]],
+    make(b, o) {
+      for (let y = 0; y < o.tr; y++) b.set(0, y, 0, C.trunk);
+      for (let y = o.tr; y <= o.tr + 1; y++) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (y === o.tr || Math.abs(dx) + Math.abs(dz) < 2) b.set(dx, y, dz, b.r() < .3 ? o.c2 : o.c);
+      b.set(0, o.tr + 2, 0, o.c);
+    } },
+  blossom: { name: 'Blossom tree', grp: 'Nature', role: 'solid', def: { c1: C.bl1, c2: C.bl2, c3: C.bl3 }, params: [['c1', 'c', 'Colour 1'], ['c2', 'c', 'Colour 2'], ['c3', 'c', 'Colour 3']],
+    make(b, o) {
+      b.box(0, 0, 0, 0, 2, 0, 0x5e3d2c); b.set(1, 2, 0, 0x5e3d2c); b.set(-1, 3, 0, 0x5e3d2c);
+      for (let dx = -3; dx <= 3; dx++) for (let dy = -2; dy <= 2; dy++) for (let dz = -3; dz <= 3; dz++)
+        if (dx * dx / 5.8 + dy * dy / 2.6 + dz * dz / 5.8 <= 1 && b.r() > .08) b.set(dx, 4 + dy, dz, [o.c1, o.c2, o.c3][(b.r() * 3) | 0]);
+    } },
+  palm: { name: 'Palm', grp: 'Nature', role: 'solid', def: {}, params: [],
+    make(b) {
+      const py = -.5;
+      for (let i = 0; i < 5; i++) b.p(i * .12 - .24, py + .3 + i * .6, i * .05 - .1, .42, .62, .42, i % 2 ? 0x9b7647 : 0x8a6639);
+      for (let k = 0; k < 6; k++) { const a = k * PI / 3; b.p(.24 + Math.cos(a) * .7, py + 3.25, .1 - Math.sin(a) * .7, 1.3, .12, .42, k % 2 ? 0x4fae4a : 0x3f9a42, a); }
+      b.p(.26, py + 3, .2, .22, .22, .22, 0x6b4a2a);
+    } },
+  cactus: { name: 'Cactus', grp: 'Nature', role: 'solid', def: { h: 4, arms: 1 }, params: [['h', 'n', 'Height', 1, 7, 1], ['arms', 'b', 'Arms']],
+    make(b, o) { cactus(b, 0, 0, o.h, o.arms); } },
+  shroom: { name: 'Toadstool', grp: 'Nature', role: 'solid', def: { h: 3, r: 1, c: C.cap, glow: 0 }, params: [['h', 'n', 'Stem', 1, 7, 1], ['r', 'n', 'Cap', 1, 3, 1], ['c', 'c', 'Cap colour'], ['glow', 'b', 'Glow']],
+    make(b, o) { shroom(b, 0, 0, o.h, o.r, o.c, o.glow ? 'glow' : undefined); } },
+  minishroom: { name: 'Small mushroom', grp: 'Nature', role: 'walk', def: { c: C.capB, glow: 1 }, params: [['c', 'c', 'Cap colour'], ['glow', 'b', 'Glow']],
+    make(b, o) { minishroom(b, 0, 0, o.c, o.glow ? 'glow' : undefined); } },
+  flower: { name: 'Flower', grp: 'Nature', role: 'walk', def: { c: C.red }, params: [['c', 'c', 'Colour']],
+    make(b, o) { b.p(0, -.32, 0, .3, .36, .3, o.c); } },
+  tuft: { name: 'Grass tuft', grp: 'Nature', role: 'walk', def: { c: C.grass2 }, params: [['c', 'c', 'Colour']],
+    make(b, o) { b.p(-.15, -.3, .1, .12, .4, .12, o.c); b.p(.14, -.33, -.06, .12, .34, .12, o.c); b.p(.02, -.26, .2, .12, .48, .12, o.c); } },
+  bush: { name: 'Bush', grp: 'Nature', role: 'solid', def: { c: C.leaf, c2: 0x4fae4a }, params: [['c', 'c', 'Leaves'], ['c2', 'c', 'Leaves 2']],
+    make(b, o) { b.p(0, -.1, 0, .9, .8, .9, o.c); b.p(.35, -.2, .3, .55, .6, .55, o.c2); b.p(-.35, -.22, -.25, .5, .55, .5, o.c2); } },
+  crops: { name: 'Crops', grp: 'Nature', role: 'walk', def: { e: 0 }, params: [['e', 'e', 'Kind', ['Wheat', 'Leafy', 'Cabbage']]],
+    make(b, o) { if (o.e === 1) b.p(0, -.3, 0, .46, .4, .46, C.leaf); else if (o.e === 2) b.p(0, -.23, 0, .62, .54, .62, C.cabbage); else b.p(0, -.12, 0, .74, .76, .74, b.r() < .5 ? C.wheat : 0xdcb540); } },
+  rock: { name: 'Rock', grp: 'Nature', role: 'solid', def: { c: C.rock2 }, params: [['c', 'c', 'Colour']],
+    make(b, o) { b.p(0, -.3, 0, .7, .4, .6, o.c, .3); } },
+  boulder: { name: 'Boulder', grp: 'Nature', role: 'solid', def: { c: C.rock, c2: C.rock2 }, params: [['c', 'c', 'Colour'], ['c2', 'c', 'Colour 2']],
+    make(b, o) { b.set(0, 0, 0, o.c); b.set(1, 0, 0, o.c2); b.set(0, 0, 1, o.c2); if (b.r() < .7) b.set(1, 0, 1, o.c); b.set(0, 1, 0, o.c); if (b.r() < .5) b.set(1, 1, 0, o.c2); b.p(-.55, -.25, .6, .5, .5, .5, o.c2, .3); } },
+  log: { name: 'Log', grp: 'Nature', role: 'solid', def: { c: C.log }, params: [['c', 'c', 'Bark']],
+    make(b, o) { b.p(0, -.2, 0, 2.6, .6, .6, o.c); b.p(1.26, -.2, 0, .1, .62, .62, 0xc89a62); } },
+  stump: { name: 'Stump', grp: 'Nature', role: 'solid', def: { c: C.log }, params: [['c', 'c', 'Bark']],
+    make(b, o) { b.p(0, -.15, 0, .8, .7, .8, o.c); b.p(0, .21, 0, .62, .04, .62, 0xc89a62); } },
+  crystal: { name: 'Crystal', grp: 'Nature', role: 'solid', def: { c: 0x9ff3ff }, params: [['c', 'c', 'Colour']],
+    make(b, o) { b.p(0, -.05, 0, .3, .9, .3, o.c, .3, 'glow'); b.p(.25, -.25, .1, .2, .5, .2, o.c, -.4, 'glow'); b.p(-.2, -.3, -.15, .18, .4, .18, o.c, .8, 'glow'); } },
+  cabin: { name: 'Log cabin', grp: 'Buildings', role: 'solid', def: {}, params: [],
+    make(b) {
+      for (let y = 0; y <= 2; y++) for (let x = -2; x <= 2; x++) for (let z = -2; z <= 1; z++) {
+        if (x > -2 && x < 2 && z > -2 && z < 1) continue;
+        b.set(x, y, z, (x === -2 || x === 2) && (z === -2 || z === 1) ? C.log2 : y % 2 ? C.log : C.logB);
+      }
+      b.set(0, 0, 1, C.door); b.set(0, 1, 1, C.door); b.set(-1, 1, 1, C.glass); b.set(1, 1, 1, C.glass); b.set(2, 1, -1, C.glass);
+      for (let x = -3; x <= 3; x++) { for (let z = -3; z <= 2; z++) b.set(x, 3, z, C.roof); for (let z = -2; z <= 1; z++) b.set(x, 4, z, C.roof2); for (let z = -1; z <= 0; z++) b.set(x, 5, z, C.roof); }
+      b.box(-1, 3, 0, -1, 6, 0, C.stone);
+    } },
+  adobe: { name: 'Adobe house', grp: 'Buildings', role: 'solid', def: {}, params: [],
+    make(b) {
+      for (let y = 0; y <= 2; y++) for (let x = -1; x <= 2; x++) for (let z = -2; z <= 1; z++) { if (x > -1 && x < 2 && z > -2 && z < 1) continue; b.set(x, y, z, b.r() < .3 ? C.adobe2 : C.adobe); }
+      b.box(-1, 3, -2, 2, 3, 1, C.adobe2);
+      for (let x = -1; x <= 2; x++) for (let z = -2; z <= 1; z++) if ((x === -1 || x === 2 || z === -2 || z === 1) && ((x + z) & 1) === 0) b.set(x, 4, z, C.adobe);
+      b.set(0, 0, 1, C.door); b.set(0, 1, 1, C.door); b.set(1, 1, 1, C.teal); b.set(2, 1, -1, C.teal);
+      for (let x = -1; x <= 2; x++) b.p(x, 2.35, 1.78, .22, .22, .55, C.wood);
+    } },
+  barn: { name: 'Barn', grp: 'Buildings', role: 'solid', def: { c: C.barn }, params: [['c', 'c', 'Walls']],
+    make(b, o) {
+      for (let y = 0; y <= 2; y++) for (let x = -2; x <= 1; x++) for (let z = -2; z <= 1; z++) { if (x > -2 && x < 1 && z > -2 && z < 1) continue; b.set(x, y, z, (x === -2 || x === 1) && (z === -2 || z === 1) ? C.trim : o.c); }
+      for (const x of [-1, 0]) { b.set(x, 0, 1, 0x7a2a22); b.set(x, 1, 1, 0x7a2a22); b.set(x, 2, 1, C.trim); }
+      for (let z = -3; z <= 2; z++) { b.box(-3, 3, z, 2, 3, z, C.barnRoof); b.box(-2, 4, z, 1, 4, z, 0x6a5d63); b.box(-1, 5, z, 0, 5, z, C.barnRoof); }
+    } },
+  silo: { name: 'Silo', grp: 'Buildings', role: 'solid', def: {}, params: [],
+    make(b) { for (let y = 0; y <= 5; y++) b.box(0, y, 0, 1, y, 1, y % 2 ? C.silo : C.silo2); b.p(.5, 5.8, .5, 1.7, .5, 1.7, C.slate); b.p(.5, 6.2, .5, 1, .4, 1, C.slate); } },
+  lighthouse: { name: 'Lighthouse', grp: 'Buildings', role: 'solid', def: {}, params: [],
+    make(b) {
+      for (let y = 0; y <= 4; y++) b.box(-1, y, -1, 1, y, 1, y === 2 || y === 3 ? C.lhR : C.white);
+      b.set(0, 0, 1, C.door); b.set(1, 1, 0, C.dark);
+      b.box(-1, 5, -1, 1, 5, 1, C.dark);
+      for (const [x, z] of [[-2.4, -2.4], [.4, -2.4], [-2.4, .4], [.4, .4], [-1, .45], [.45, -1], [-2.45, -1], [-1, -2.45]]) b.p(x + 1, 5.8, z + 1, .12, .6, .12, C.dark);
+      b.set(0, 6, 0, C.lamp, 'glow');
+      for (const [x, z] of [[-1.75, -1.75], [-.25, -1.75], [-1.75, -.25], [-.25, -.25]]) b.p(x + 1, 6, z + 1, .18, 1, .18, C.dark);
+      b.box(-1, 7, -1, 1, 7, 1, C.lhR); b.set(0, 8, 0, C.lhR); b.p(0, 8.75, 0, .2, .5, .2, C.dark);
+    } },
+  hut: { name: 'Keeper hut', grp: 'Buildings', role: 'solid', def: {}, params: [],
+    make(b) { b.box(0, 0, 0, 1, 1, 1, 0xf1ede4); b.set(0, 0, 1, C.door); b.set(1, 1, 1, C.glass); b.box(-1, 2, -1, 2, 2, 2, C.slate); b.box(0, 3, 0, 1, 3, 1, C.slate); } },
+  tent: { name: 'Tent', grp: 'Buildings', role: 'solid', def: { c: C.tent, c2: C.tent2, c3: C.flap }, params: [['c', 'c', 'Cloth'], ['c2', 'c', 'Edges'], ['c3', 'c', 'Flaps']],
+    make(b, o) {
+      for (let z = -2; z <= 1; z++) { b.box(-2, 0, z, 2, 0, z, z === 1 || z === -2 ? o.c2 : o.c); b.box(-1, 1, z, 1, 1, z, o.c); b.set(0, 2, z, o.c2); }
+      b.set(0, 0, 1, C.tentIn); b.set(0, 1, 1, C.tentIn); b.set(-1, 0, 1, o.c3); b.set(1, 0, 1, o.c3);
+    } },
+  torii: { name: 'Shrine gate', grp: 'Buildings', role: 'solid', def: { c: C.gate, c2: C.gateD }, params: [['c', 'c', 'Gate'], ['c2', 'c', 'Top beam']],
+    make(b, o) { for (const x of [-1, 2]) b.box(x, 0, 0, x, 2, 0, o.c); b.box(-1, 3, 0, 2, 3, 0, o.c); b.box(-2, 4, 0, 3, 4, 0, o.c); b.box(-3, 5, 0, 4, 5, 0, o.c2); } },
+  shrine: { name: 'Small shrine', grp: 'Buildings', role: 'solid', def: {}, params: [],
+    make(b) { b.box(0, 0, -1, 1, 1, 0, 0xb4613f); b.set(0, 0, 0, C.door); b.box(-1, 2, -2, 2, 2, 1, 0x3c3a40); b.box(0, 3, -1, 1, 3, 0, 0x3c3a40); } },
+  well: { name: 'Well', grp: 'Buildings', role: 'solid', def: {}, params: [],
+    make(b) {
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (dx || dz) b.set(dx, 0, dz, (dx + dz) & 1 ? C.stone : C.rock2);
+      b.set(0, 0, 0, C.water, 'water');
+      for (const x of [-1, 1]) b.p(x, 1.3, 0, .16, 1.6, .16, C.wood);
+      b.p(0, 2.18, 0, 2.6, .16, 1.6, C.roof); b.p(0, 2.36, 0, 2.2, .16, 1.1, C.roof2);
+      b.p(0, 1.85, 0, 2, .1, .1, C.log2); b.p(0, 1.4, 0, .04, .8, .04, C.dark); b.p(0, .95, 0, .3, .3, .3, C.wood);
+    } },
+  bridge: { name: 'Bridge', grp: 'Buildings', role: 'walk', def: { len: 3 }, params: [['len', 'n', 'Length', 1, 12, 1]],
+    make(b, o) { b.p(0, -.38, 0, .9, .14, o.len - .2, C.plank); b.p(-.38, -.05, 0, .08, .5, o.len - .4, C.log2); b.p(.38, -.05, 0, .08, .5, o.len - .4, C.log2); } },
+  fence: { name: 'Fence', grp: 'Buildings', role: 'solid', def: { len: 3, c: C.fence }, params: [['len', 'n', 'Posts', 2, 12, 1], ['c', 'c', 'Colour']],
+    make(b, o) { for (let x = 0; x < o.len; x++) b.p(x, -.15, 0, .15, .7, .15, o.c); b.p((o.len - 1) / 2, .02, 0, o.len - .6, .09, .08, o.c); b.p((o.len - 1) / 2, -.25, 0, o.len - .6, .09, .08, o.c); } },
+  pillar: { name: 'Pillar', grp: 'Buildings', role: 'solid', def: { h: 3, c: C.stone, c2: C.stoneL }, params: [['h', 'n', 'Height', 1, 9, 1], ['c', 'c', 'Column'], ['c2', 'c', 'Ends']],
+    make(b, o) { for (let y = 0; y < o.h; y++) b.set(0, y, 0, o.c); b.p(0, -.38, 0, 1.24, .24, 1.24, o.c2); b.p(0, o.h - .38, 0, 1.24, .24, 1.24, o.c2); } },
+  lamppost: { name: 'Lamp post', grp: 'Buildings', role: 'solid', def: { h: 2.4, c: C.lantern }, params: [['h', 'n', 'Height', 1, 6, .2], ['c', 'c', 'Light']],
+    make(b, o) { b.p(0, -.5 + o.h / 2, 0, .14, o.h, .14, C.dark); b.p(0, -.5 + o.h + .2, 0, .34, .36, .34, o.c, 0, 'glow'); b.p(0, -.5 + o.h + .43, 0, .44, .1, .44, C.dark); } },
+  stonelantern: { name: 'Stone lantern', grp: 'Buildings', role: 'solid', def: {}, params: [],
+    make(b) { b.p(0, -.35, 0, .8, .3, .8, C.stoneL); b.p(0, .15, 0, .3, .7, .3, C.stoneL); b.p(0, .6, 0, .7, .2, .7, C.stoneL); b.p(0, .9, 0, .45, .4, .45, C.lantern, 0, 'glow'); b.p(0, 1.25, 0, .85, .22, .85, C.stoneL); b.p(0, 1.48, 0, .3, .24, .3, C.stoneL); } },
+  sign: { name: 'Sign post', grp: 'Buildings', role: 'solid', def: { c: C.plank }, params: [['c', 'c', 'Board']],
+    make(b, o) { b.p(0, .2, 0, .14, 1.4, .14, C.log2); b.p(0, .62, .09, .9, .42, .08, o.c); } },
+  snowman: { name: 'Snowman', grp: 'Things', role: 'solid', def: { c: C.red }, params: [['c', 'c', 'Scarf']],
+    make(b, o) {
+      const sx = 0, sz = 0, sy = -.5, a = .7071;
+      b.p(sx, sy + .5, sz, 1, 1, 1, C.white); b.p(sx, sy + 1.38, sz, .76, .76, .76, C.white); b.p(sx, sy + 2.06, sz, .6, .6, .6, C.white);
+      b.p(sx, sy + 1.74, sz, .82, .14, .82, o.c);
+      b.p(sx + a * .45, sy + 2.04, sz + a * .45, .34, .1, .1, C.orange, -PI / 4);
+      for (const e of [-1, 1]) { b.p(sx + a * .3 + a * .13 * e, sy + 2.18, sz + a * .3 - a * .13 * e, .08, .08, .08, C.coal); b.p(sx + a * .6 * e, sy + 1.45, sz - a * .6 * e, .55, .07, .07, C.trunk, PI / 4); }
+      b.p(sx + a * .38, sy + 1.45, sz + a * .38, .08, .08, .08, C.coal); b.p(sx + a * .4, sy + 1.2, sz + a * .4, .08, .08, .08, C.coal);
+      b.p(sx, sy + 2.4, sz, .64, .08, .64, C.coal); b.p(sx, sy + 2.62, sz, .42, .36, .42, C.coal);
+    } },
+  igloo: { name: 'Igloo', grp: 'Buildings', role: 'solid', def: {}, params: [],
+    make(b) {
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+        const r = Math.hypot(dx, dz), c = ((dx + dz) & 1) ? C.ice2 : C.ice;
+        if (r <= 2) b.set(dx, 0, dz, c); if (r <= 1.5) b.set(dx, 1, dz, c); if (r <= 1) b.set(dx, 2, dz, c);
+      }
+      b.set(0, 0, 3, C.ice); b.p(0, .05, 3.52, .6, .72, .06, C.coal);
+    } },
+  cow: { name: 'Cow', grp: 'Things', role: 'solid', def: {}, params: [],
+    make(b) {
+      const cx = 0, cz = 0, cy = -.5;
+      for (const [dx, dz] of [[-.4, -.2], [.4, -.2], [-.4, .2], [.4, .2]]) b.p(cx + dx, cy + .2, cz + dz, .18, .4, .18, C.cowS);
+      b.p(cx, cy + .7, cz, 1.2, .6, .62, C.cow); b.p(cx - .25, cy + .72, cz, .34, .62, .66, C.cowS); b.p(cx + .3, cy + .96, cz + .1, .3, .14, .4, C.cowS);
+      b.p(cx + .75, cy + .85, cz, .42, .42, .46, C.cow); b.p(cx + .98, cy + .78, cz, .1, .22, .34, 0xf0b6a8); b.p(cx - .65, cy + .6, cz, .08, .4, .08, C.cowS);
+    } },
+  hay: { name: 'Hay bale', grp: 'Things', role: 'solid', def: {}, params: [], make(b) { b.p(0, -.15, 0, .8, .7, .7, C.hay); } },
+  crate: { name: 'Crate', grp: 'Things', role: 'breakable', def: { c: C.plank }, params: [['c', 'c', 'Wood']],
+    make(b, o) { b.p(0, -.06, 0, .88, .88, .88, o.c); b.p(0, .33, 0, .94, .12, .94, C.logB); b.p(0, -.45, 0, .94, .12, .94, C.logB); } },
+  barrel: { name: 'Barrel', grp: 'Things', role: 'breakable', def: { c: 0x8a5a33 }, params: [['c', 'c', 'Wood']],
+    make(b, o) { b.p(0, -.08, 0, .72, .84, .72, o.c); b.p(0, .16, 0, .78, .09, .78, C.dark); b.p(0, -.32, 0, .78, .09, .78, C.dark); } },
+  chest: { name: 'Chest', grp: 'Things', role: 'chest', def: { c: 0x9a5d2a }, params: [['c', 'c', 'Wood']],
+    make(b, o) { b.p(0, -.22, 0, .8, .56, .56, o.c); b.p(0, .14, 0, .84, .2, .6, 0x7d4a22); b.p(0, -.02, .3, .14, .16, .04, C.yel, 0, 'glow'); } },
+  boat: { name: 'Rowboat', grp: 'Things', role: 'solid', def: { c: C.plank }, params: [['c', 'c', 'Hull']],
+    make(b, o) { b.p(0, -.3, 0, .9, .3, 2, o.c); b.p(-.42, -.1, 0, .1, .3, 2, C.logB); b.p(.42, -.1, 0, .1, .3, 2, C.logB); b.p(0, -.1, .95, .8, .3, .1, C.logB); b.p(0, -.1, -.95, .8, .3, .1, C.logB); b.p(0, -.05, 0, .8, .08, .3, C.log2); } }
+};
+/* Free-size boxes: any size, colour and turn. */
+return { VX, C, PF, PBuild };
+})();
+
+/* ----- each zone's own island (V picked these Dec 15): ground colours, walls, a ring of props past the walls,
+   a small looping effect, the sky and the light. Tall props stand only on the far sides (left and back on
+   screen), so nothing ever hides the fight; the near sides get low props. Visual only: nothing here touches play. ----- */
+const ZLOOK = {
+  hub:      { top: 0x4c9f5c, side: 0x469456, wall: 0x2f6b3a, bg: 0x1b2630, sky: [0xe8f0ff, 0x3a4a3a, 0.85], sun: 0.75, far: ['tree', 'pine', 'tree', 'lamppost', 'bush', 'cabin'], near: ['flower', 'tuft', 'bush', 'rock', 'flower'], fx: 'birds' },
+  crawl:    { top: 0x4c9f5c, side: 0x3f8a50, wall: 0x2f6b3a, bg: 0x1b2630, sky: [0xeef3ff, 0x3a4a3a, 0.85], sun: 0.75, far: ['cabin', 'tree', 'tree', 'well', 'lamppost', 'pine', 'hay'], near: ['flower', 'tuft', 'bush', 'rock', 'fence', 'flower'], fx: 'birds' },
+  swarm:    { top: 0x3f6b46, side: 0x355c3c, wall: 0x2a3d2c, bg: 0x17142a, sky: [0xb8a8ff, 0x2a2440, 0.8], sun: 0.5, far: ['shroom', 'shroom', 'tree', 'crystal', 'hut', 'shroom'], near: ['minishroom', 'crystal', 'tuft', 'minishroom', 'flower'], fx: 'flies' },
+  crucible: { top: 0x4a3d38, side: 0x3f332f, wall: 0x2e2522, bg: 0x2a1210, sky: [0xffc8a0, 0x401a10, 0.75], sun: 0.6, far: ['boulder', 'rock', 'pillar', 'boulder', 'lava', 'crystal'], near: ['rock', 'lava', 'rock', 'lava'], fx: 'embers' },
+  trials:   { top: 0x5aa564, side: 0x4e9658, wall: 0xb3b6bd, bg: 0x241a2c, sky: [0xffe6f0, 0x4a3a4a, 0.85], sun: 0.7, far: ['blossom', 'shrine', 'stonelantern', 'pine', 'blossom', 'torii'], near: ['flower', 'tuft', 'rock', 'flower', 'bush'], fx: 'petals' },
+  bullet:   { top: 0xd9c38a, side: 0xcfb77c, wall: 0x9a8f80, bg: 0x163040, sky: [0xfff4e0, 0x406070, 0.9], sun: 0.8, far: ['palm', 'lighthouse', 'palm', 'crate', 'barrel', 'boat', 'palm'], near: ['crate', 'barrel', 'rock', 'crate'], fx: 'spray' },
+  drum:     { top: 0x2f5d38, side: 0x2a5432, wall: 0x5e3d2c, bg: 0x10181a, sky: [0xffd8b0, 0x1a2420, 0.7], sun: 0.55, far: ['tent', 'pine', 'pine', 'campfire', 'tent', 'log'], near: ['log', 'stump', 'rock', 'tuft', 'flower'], fx: 'flies' },
+  plunge:   { top: 0x4c9f5c, side: 0x3f8a50, wall: 0x6b7077, bg: 0x14262e, sky: [0xe0f4ff, 0x30403a, 0.85], sun: 0.75, far: ['pine', 'rock', 'pine'], near: ['rock', 'tuft'], fx: 'spray' },
+  vault:    { top: 0xd2a868, side: 0xc49a5c, wall: 0x8a6a44, bg: 0x2e2216, sky: [0xffe8c0, 0x4a3420, 0.85], sun: 0.8, far: ['cactus', 'pillar', 'boulder', 'cactus', 'adobe'], near: ['rock', 'cactus', 'crate'], fx: 'sand' },
+  final:    { top: 0x8a8fa0, side: 0x7a8090, wall: 0x4a5a7a, bg: 0x2b3f66, sky: [0xeef4ff, 0x5a6a8a, 0.9], sun: 0.8, far: ['pillar', 'lamppost', 'pillar', 'sign'], near: ['crate', 'lamppost'], fx: 'clouds' }
+};
+const LOW = new Set(['flower', 'tuft', 'bush', 'rock', 'fence', 'minishroom', 'crystal', 'lava', 'log', 'stump', 'crate', 'barrel', 'cactus', 'lamppost', 'hay']);
+let hemi = null;
+scene.children.forEach(o => { if (o.isHemisphereLight) hemi = o; });
+const dressG = new THREE.Group(); floorG.add(dressG); dressG.userData.nonet = true;
+const dressMat = new THREE.MeshLambertMaterial({ flatShading: true }), glowMat = new THREE.MeshBasicMaterial();
+const VS = BS / VXP.VX.FINE;   /* a builder's small block becomes one floor block */
+const propCache = new Map();
+/* a few props the zone editor doesn't have: a lava pool and a campfire */
+function extraProp(kind, b) {
+  const C = VXP.C;
+  if (kind === 'lava') { for (let x = -1; x <= 1; x++) for (let z = -1; z <= 0; z++) if (b.r() > 0.15) b.p(x * 0.5, -0.45, z * 0.5, 0.5, 0.1, 0.5, b.r() < 0.4 ? 0xffb030 : 0xff5a1a, 0, 'glow'); return true; }
+  if (kind === 'campfire') {
+    b.p(-0.35, -0.38, 0, 0.9, 0.24, 0.24, 0x5e3d2c, 0.4); b.p(0.35, -0.38, 0, 0.9, 0.24, 0.24, 0x5e3d2c, -0.4);
+    for (let i = 0; i < 6; i++) b.p((b.r() - 0.5) * 0.4, -0.2 + i * 0.12, (b.r() - 0.5) * 0.4, 0.22, 0.22, 0.22, i > 3 ? 0xffd166 : 0xff7a2a, 0, 'glow');
+    return true;
+  }
+  return false;
+}
+function propItems(kind, v) {
+  const key = kind + v;
+  if (propCache.has(key)) return propCache.get(key);
+  const b = new VXP.PBuild(17 + v * 131 + kind.length * 7);
+  let out = [];
+  try {
+    if (!extraProp(kind, b)) { const P = VXP.PF[kind]; if (P) P.make(b, Object.assign({}, P.def)); }
+    out = b.items();
+  } catch (e) { out = []; }
+  propCache.set(key, out); return out;
+}
+let dressKey = '';
+function zoneKey() {
+  if (g.scene === 'area' && g.area) return ZLOOK[g.area] ? g.area : 'crawl';
+  return g.scene === 'hub' || !g.scene ? 'hub' : 'crawl';
+}
+function dressZone() {
+  const k = zoneKey(), L = ZLOOK[k], room = g.roomN | 0, sig = k + '|' + W + '|' + D + '|' + (k === 'hub' ? 0 : room);
+  const jit = 1 + (hash2(room, k.length) - 0.5) * 0.08;
+  floorA.color.setHex(L.top).multiplyScalar(jit); floorB.color.setHex(L.side); wallMat.color.setHex(L.wall); slabTint();
+  scene.background.setHex(L.bg);
+  if (hemi) { hemi.color.setHex(L.sky[0]); hemi.groundColor.setHex(L.sky[1]); hemi.intensity = L.sky[2]; }
+  sun.intensity = L.sun;
+  zfx.kind = L.fx;
+  if (sig === dressKey) return;
+  dressKey = sig;
+  while (dressG.children.length) { const m = dressG.children[0]; dressG.remove(m); if (m.geometry) m.geometry.dispose(); }
+  const solid = [], glow = [], seed = room * 7 + k.length * 13;
+  const gap = x => GATE_X.some(gx => Math.abs(x - gx) < GATE_HW + 0.9);
+  const place = (kind, x, z, rot) => {
+    const it = propItems(kind, Math.floor(hash2(x * 3.1, z * 1.7 + seed) * 3)), c = Math.cos(rot), s = Math.sin(rot);
+    for (const q of it) {
+      const lx = q.x * VS, lz = q.z * VS;
+      (q.tag === 'glow' ? glow : solid).push({ x: x + lx * c + lz * s, y: (q.y + 0.5) * VS, z: z - lx * s + lz * c, sx: (q.sx || 0.5) * VS, sy: (q.sy || 0.5) * VS, sz: (q.sz || 0.5) * VS, ry: (q.ry || 0) + rot, c: q.c });
+    }
+  };
+  const pick = (list, x, z, low) => { const l = low ? list.filter(n => LOW.has(n)) : list; return l.length ? l[Math.floor(hash2(x + seed, z * 2.3) * l.length) % l.length] : null; };
+  const rot = (x, z) => Math.floor(hash2(z + seed, x) * 4) * Math.PI / 2;
+  /* far left and far back: tall things allowed, but the doors stay in sight */
+  for (let z = -D - ZM.f + 1; z < D + ZM.n - 0.6; z += 1.7) {
+    const x = -W - 1.2 - hash2(z, seed) * (ZM.f - 1.9), n = pick(L.far, x, z, false);
+    if (n && hash2(z * 5, seed) < 0.85) place(n, x, z + (hash2(seed, z) - 0.5) * 0.6, rot(x, z));
+  }
+  for (let x = -W - ZM.f + 2.6; x < W + ZM.n - 0.6; x += 1.7) {
+    const z = -D - 1.2 - hash2(x, seed + 3) * (ZM.f - 1.9), n = pick(L.far, x, z, gap(x));
+    if (n && hash2(x * 5, seed + 1) < 0.85) place(n, x + (hash2(seed, x) - 0.5) * 0.5, z, rot(x, z));
+  }
+  /* near right and near front: low things only */
+  for (let z = -D; z < D + ZM.n - 0.6; z += 1.3) { const x = W + 0.95, n = pick(L.near, x, z, true); if (n && hash2(z * 7, seed + 2) < 0.6) place(n, x, z, rot(x, z)); }
+  for (let x = -W; x < W; x += 1.3) { const z = D + 0.95, n = pick(L.near, x, z, true); if (n && hash2(x * 7, seed + 4) < 0.6) place(n, x, z, rot(x, z)); }
+  const O = new THREE.Object3D(), TC = new THREE.Color();
+  for (const [list, mat] of [[solid, dressMat], [glow, glowMat]]) {
+    if (!list.length) continue;
+    const m = new THREE.InstancedMesh(geo.box, mat, list.length); m.frustumCulled = false; m.userData.nonet = true;
+    list.forEach((q, i) => { O.position.set(q.x, q.y, q.z); O.rotation.set(0, q.ry, 0); O.scale.set(q.sx, q.sy, q.sz); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, TC.setRGB(q.c[0], q.c[1], q.c[2])); });
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    dressG.add(m);
+  }
+}
+/* the zone's small loop: fireflies, embers, petals, spray, sand, clouds or birds; driven by the clock only */
+const zfx = { kind: '', n: 36, m: null };
+{
+  const m = new THREE.InstancedMesh(geo.box, new THREE.MeshBasicMaterial(), zfx.n); m.frustumCulled = false; m.userData.nonet = true; m.visible = false;
+  const TC = new THREE.Color(); for (let i = 0; i < zfx.n; i++) m.setColorAt(i, TC.setHex(0xffffff));
+  floorG.add(m); zfx.m = m;
+}
+const ZFXC = { flies: [0xd8ff7a, 0xfff2a0], embers: [0xff9a3c, 0xffd166], petals: [0xffb7d5, 0xffe0ec], spray: [0xe8fbff, 0xbfe8f0], sand: [0xe8cf98, 0xd8b878], clouds: [0xffffff, 0xe6eeff], birds: [0xf4f4f4, 0xd8d8d8] };
+function zoneFx(now) {
+  const m = zfx.m, k = zfx.kind, cols = ZFXC[k];
+  m.visible = !!cols && floorG.visible;
+  if (!m.visible) return;
+  const TC = new THREE.Color();
+  if (zfx.ck !== k) { zfx.ck = k; for (let i = 0; i < zfx.n; i++) m.setColorAt(i, TC.setHex(cols[i & 1])); if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  const t = now / 1000, O = new THREE.Object3D(), n = k === 'birds' ? 6 : k === 'clouds' ? 14 : zfx.n;
+  const sx = W + ZM.n, sz = D + ZM.n;
+  for (let i = 0; i < zfx.n; i++) {
+    if (i >= n) { O.scale.setScalar(1e-4); O.updateMatrix(); m.setMatrixAt(i, O.matrix); continue; }
+    const a = hash2(i, 1), b = hash2(i, 2), c = hash2(i, 3), ph = a * 50;
+    let x = -sx + a * 2 * sx, z = -sz + b * 2 * sz, y = 0.4, s = BS * 0.35;
+    if (k === 'flies') { x += Math.sin(t * 0.7 + ph) * 0.6; z += Math.cos(t * 0.5 + ph) * 0.6; y = 0.5 + 0.4 * Math.sin(t * 1.3 + ph); s = (Math.sin(t * 3 + ph) > 0.2 ? 0.3 : 0.18) * BS; }
+    else if (k === 'embers') { const f = (t * (0.25 + c * 0.2) + a) % 1; y = f * 4; x += Math.sin(t + ph) * 0.3; s = BS * 0.3 * (1 - f * 0.6); }
+    else if (k === 'petals') { const f = (t * (0.08 + c * 0.05) + a) % 1; y = 4 - f * 4; x += Math.sin(t * 1.1 + ph) * 0.8 + f * 2; s = BS * 0.3; }
+    else if (k === 'spray' || k === 'sand') { const f = (t * (0.12 + c * 0.1) + a) % 1; x = -sx + f * 2 * sx; y = 0.15 + c * (k === 'sand' ? 0.4 : 1.2) + Math.sin(t * 2 + ph) * 0.1; s = BS * (k === 'sand' ? 0.22 : 0.3); }
+    else if (k === 'clouds') { const f = (t * 0.02 + a) % 1; x = -sx * 2 + f * 4 * sx; y = -2.5 - c * 2; s = BS * (3 + c * 4); }
+    else if (k === 'birds') { const f = (t * 0.04 + a) % 1; x = -sx * 1.5 + f * 3 * sx; z = -sz - 2 + b * 3; y = 4.5 + c + Math.sin(t * 6 + ph) * 0.08; s = BS * 0.5; }
+    O.position.set(x, y, z); O.scale.set(s, k === 'clouds' ? s * 0.4 : s, s); O.updateMatrix(); m.setMatrixAt(i, O.matrix);
+  }
+  m.instanceMatrix.needsUpdate = true;
+}
 
 /* ================= CORE FRAMEWORK: geometry registry, arena, props, telegraphs, players, areas ================= */
 
@@ -1490,6 +1869,7 @@ function arena(w, d, pal) {
   floorG.visible = true; hubG.visible = false;
   if (pal) setPaletteHex(pal[0], pal[1], pal[2]);
   gates.forEach((G, i) => setGate(i, false));
+  dressZone();
 }
 
 /* ----- props: cover that blocks movement and shots; some can be broken ----- */
@@ -20115,6 +20495,7 @@ function render() {
     P.d.style.opacity = Math.min(1, P.life / P.max * 2.5).toFixed(2);
   }
   if (playing) updateHud();
+  zoneFx(now);
   pixRender();
 }
 
