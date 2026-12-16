@@ -165,6 +165,8 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 .kbrow .lklbl{width:auto;flex:1;text-align:left;font-size:13px;color:#fff}
 .kb{min-width:104px;padding:7px 8px;border-radius:8px;border:2px solid #ffffff33;background:#ffffff14;color:#fff;font:600 12px Rubik,system-ui,sans-serif;cursor:pointer}
 .kb.wait{border-color:#ffd166;color:#ffd166}
+.kb.on{border-color:#ffd166;box-shadow:0 0 0 2px #ffd16666}
+#viewList .kb{min-width:0;flex:1;font-size:13px;padding:9px 6px}#viewList .lklbl{flex:0 0 78px}
 .sw{width:26px;height:26px;border-radius:7px;border:2px solid #ffffff33;padding:0;cursor:pointer}
 .sw.txt{width:auto;padding:0 7px;background:#59f0ff14;color:var(--ink);font:500 12px Rubik,system-ui,sans-serif}
 .sw.on{border-color:#ffd166;box-shadow:0 0 0 2px #ffd16666}
@@ -334,9 +336,9 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #vcRoot .sl{display:grid;grid-template-columns:84px minmax(0,1fr) 50px;align-items:center;gap:10px;min-height:40px;color:var(--mute);font-size:14px}
 #vcRoot .sl output{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
 #vcRoot input[type=range]{width:100%;accent-color:var(--ink);height:32px;margin:0}
-#vcRoot .swr{display:grid;grid-template-columns:62px minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:6px}
+#vcRoot .swr{display:grid;grid-template-columns:62px minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:10px}
 #vcRoot .swr>span{font-size:13px;color:var(--mute)}
-#vcRoot .strip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 3px}
+#vcRoot .strip{display:flex;flex-wrap:wrap;gap:6px;padding:4px 3px}
 #vcRoot .strip::-webkit-scrollbar{display:none}
 #vcRoot .dot{flex:0 0 30px;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(20,22,28,.18)}
 #vcRoot .dot[aria-pressed=true]{box-shadow:0 0 0 2px var(--page),0 0 0 4px var(--ink)}
@@ -347,6 +349,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #vcRoot .sels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 #vcRoot .sels label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 #vcRoot select{border-radius:12px;padding:0 10px;appearance:auto}
+#vcRoot .fz{display:grid;grid-template-columns:minmax(0,1fr) 42px;align-items:center;gap:6px;min-height:30px}#vcRoot .fz output{text-align:right;color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums}#vcRoot .fz input:disabled{opacity:.35}
 #vcRoot details{background:#fff;border-radius:14px;box-shadow:0 0 0 1px rgba(20,22,28,.06)}
 #vcRoot summary{cursor:pointer;padding:12px 14px;font-weight:500;list-style-position:inside}
 #vcRoot .code{padding:0 14px 14px;display:grid;gap:8px}
@@ -483,6 +486,9 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 <div id="settings" class="screen hidden">
   <div class="panel">
     <h2>Settings</h2>
+    <h3 class="csub">Display</h3>
+    <p class="small">Smaller pixels show more detail. A closer zoom makes everything bigger but shows less of the room. Saved on this device.</p>
+    <div id="viewList"></div>
     <h3 class="csub">Controls (keyboard and mouse)</h3>
     <p class="small">Click a box, then press a key or mouse button. Backspace clears it, Esc cancels. Saved on this device.</p>
     <div id="kbList"></div>
@@ -1161,10 +1167,16 @@ const geo = {
 const ISO = { yaw: Math.PI / 4, pitch: 30 * Math.PI / 180, d: 80 };
 ISO.ox = Math.sin(ISO.yaw) * Math.cos(ISO.pitch) * ISO.d; ISO.oy = Math.sin(ISO.pitch) * ISO.d; ISO.oz = Math.cos(ISO.yaw) * Math.cos(ISO.pitch) * ISO.d;
 const PIX = { bw: 292, bh: 633, ppu: 24, side: false, rt: null, mat: null, sc: null, cam: null };
+/* Settings > Display: pixel size sets how many pixels fit across the short side of the screen,
+   zoom sets how many blocks fit across (width, height); the first of each is the old look */
+const VIEW_PX = [280, 380, 480], VIEW_ZM = [[13, 9], [11, 7.6], [9.5, 6.6]];
+const VIEW = (() => { let v = null; try { v = JSON.parse(localStorage.getItem('bbi_view') || 'null'); } catch (e) { /* storage blocked */ }
+  const ok = x => x === 0 || x === 1 || x === 2; return { px: v && ok(v.px) ? v.px : 1, zoom: v && ok(v.zoom) ? v.zoom : 1 }; })();
+function viewSave() { try { localStorage.setItem('bbi_view', JSON.stringify(VIEW)); } catch (e) { /* storage blocked */ } }
 function pixSize(w, h) {
-  const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(Math.min(w, h) * dpr / 280));
+  const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(Math.min(w, h) * dpr / VIEW_PX[VIEW.px]));
   PIX.bw = Math.max(64, Math.floor(w * dpr / k)); PIX.bh = Math.max(64, Math.floor(h * dpr / k));
-  PIX.ppu = Math.min(PIX.bw / 13, PIX.bh / 9);   /* about 7 px per block, as locked */
+  PIX.ppu = Math.min(PIX.bw / VIEW_ZM[VIEW.zoom][0], PIX.bh / VIEW_ZM[VIEW.zoom][1]);
   renderer.setSize(PIX.bw, PIX.bh, false);
   const el = renderer.domElement; el.style.width = (PIX.bw * k / dpr) + 'px'; el.style.height = (PIX.bh * k / dpr) + 'px';
   if (typeof renderer.setRenderTarget !== 'function') return;   /* the test stub has no real renderer */
@@ -3438,10 +3450,26 @@ function PART(b,j,vox,pivot,name){if(!vox.m.size)return null;const {geo,surf}=vo
 function topBox(v,top){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,y,z] of v.m.values())if(y>=top-1){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}return {x0,x1,z0,z1};}
 const isBright=c=>lum(c)>.42;
 
+/* feature sizes (horns, ears, eyes, mouth): each cube becomes about s x s cubes, measured out from an
+   anchor edge so the feature stays attached; A = anchor edges (x may be a function of the cube's x),
+   K = which axes grow, B = optional [x0,x1,yMax] limits */
+let FSZ=null;
+function szv(v,s,A,K,B){
+ if(!s||Math.abs(s-1)<.01)return v;
+ const span=(q,a,k)=>{if(!k)return [q,q];const lo=a+(q-a)*s,hi=a+(q+1-a)*s;if(s<1){const c=Math.floor(lo+1e-6);return [c,c];}const c0=Math.round(lo);return [c0,Math.max(c0,Math.round(hi)-1)];};
+ const P={m:v.m,has:(x,y,z)=>v.has(x,y,z),set(x,y,z,c){
+  const ax=typeof A[0]==='function'?A[0](x):A[0];let [x0,x1]=span(x,ax,K[0]),[y0,y1]=span(y,A[1],K[1]);const [z0,z1]=span(z,A[2],K[2]);
+  if(B){x0=Math.max(x0,B[0]);x1=Math.min(x1,B[1]);y1=Math.min(y1,B[2]);}
+  for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++)for(let k=z0;k<=z1;k++)v.set(i,j,k,c);
+  return P;}};
+ return P;
+}
+const fsz=k=>(FSZ&&FSZ[k])||1;
 /* eyes: style auto | big | one | three | four | many | none ; glow when the eye color is bright */
 function eyesOn(v,h,style,col){
  if(style==='none')return;
  const e=isBright(col)?glow(col):hx(col),f=h.f,ey=h.ey,xl=h.xl,xr=h.xr,cx=Math.floor((h.x0+h.x1)/2),W=h.x1-h.x0+1;
+ {const mid=(xl+xr)/2;v=szv(v,fsz('eyes'),[style==='one'?cx:(x=>x<=mid?xl+1:xr),ey,f],[1,1,0],[h.x0,h.x1,h.top]);}
  const put=(x,y)=>{if(v.has(x,y,f))v.set(x,y,f,e);else v.set(x,y,f,e);};
  if(style==='one'){
   if(W>=6){for(let x=cx-1;x<=cx+1;x++)for(let y=ey-1;y<=ey+1;y++)v.set(x,y,f,M.white);v.set(cx,ey,f,e);v.set(cx,ey,f+1,e);}
@@ -3457,6 +3485,7 @@ function eyesOn(v,h,style,col){
 /* mouth: auto | none | fangs | tusks | beak | grin | teeth */
 function mouthOn(v,h,type,c){
  const my=h.my,mz=h.mz==null?h.f:h.mz,cx0=Math.floor((h.x0+h.x1)/2),cx1=Math.ceil((h.x0+h.x1)/2);
+ v=szv(v,fsz('mouth'),[x=>x<=cx0?cx0+1:cx1,my,mz+1],[1,1,1],[h.x0,h.x1,h.top]);
  if(type==='fangs'){v.set(cx0-1,my-1,mz,M.teeth);v.set(cx1+1,my-1,mz,M.teeth);v.set(cx0,my,mz,M.dark);v.set(cx1,my,mz,M.dark);}
  else if(type==='tusks'){const a=Math.max(h.x0,cx0-2),b=Math.min(h.x1,cx1+2);for(const x of [a,b]){v.set(x,my,mz+1,M.bone);v.set(x,my+1,mz+1,M.bone);v.set(x,my+2,mz+1,M.bone2);}}
  else if(type==='beak'){for(let x=cx0;x<=cx1;x++){v.set(x,my,mz+1,M.straw);v.set(x,my,mz+2,M.straw2);v.set(x,my-1,mz+1,M.straw2);}}
@@ -3466,8 +3495,9 @@ function mouthOn(v,h,type,c){
 /* ears: pointed | up | long | round | droopy | big | fin */
 function earsOn(v,h,type,col,inner){
  const top=h.top,y=h.ey,zc=h.ez==null?Math.floor((h.z0+h.z1)/2):h.ez,x0=h.x0,x1=h.x1;
- inner=inner==null?shade(col,.8):inner;
+ inner=inner==null?shade(col,.8):inner;const v0=v,es=fsz('ears'),onTop=type==='long'||type==='up'||type==='round'||type==='big';
  for(const sg of [-1,1]){const xb=sg<0?x0:x1;
+  v=szv(v0,es,onTop?[sg<0?x0+1:x1,top+1,zc]:[sg<0?x0:x1+1,y,zc],[1,1,1]);
   if(type==='pointed'){v.set(xb+sg,y,zc,col).set(xb+sg,y+1,zc,col).set(xb+sg*2,y+1,zc-1,col).set(xb+sg*2,y+2,zc-1,col);}
   else if(type==='long'){const xe=sg<0?x0+1:x1-1;for(let k=1;k<=Math.max(4,R((x1-x0)*.9));k++){v.set(xe,top+k,zc,col);v.set(xe-sg,top+k,zc,k>1?inner:col);}}
   else if(type==='wide'){for(let k=1;k<=4;k++){v.set(xb+sg*k,y+(k>>1),zc,col);if(k<=2)v.set(xb+sg*k,y-1+(k>>1),zc,inner);}v.set(xb+sg,y,zc-1,col);}
@@ -3482,8 +3512,10 @@ function earsOn(v,h,type,col,inner){
 function hornsOn(v,h,type){
  const top=h.top,x0=h.x0,x1=h.x1,zc=h.hz==null?Math.floor((h.z0+h.z1)/2)+1:h.hz,W=x1-x0+1,big=W>=8;
  const B=M.bone,B2=M.bone2;
- if(type==='unicorn'){const cx=Math.floor((x0+x1)/2),z=Math.min(h.f,zc+1);for(let k=1;k<=(big?6:4);k++){v.set(cx,top+k,z+(k>2?1:0),k%2?B:M.gold);}return;}
+ const v0=v,hs=fsz('horns');
+ if(type==='unicorn'){const cx=Math.floor((x0+x1)/2),z=Math.min(h.f,zc+1);v=szv(v0,hs,[cx,top+1,z],[1,1,1]);for(let k=1;k<=(big?6:4);k++){v.set(cx,top+k,z+(k>2?1:0),k%2?B:M.gold);}return;}
  for(const sg of [-1,1]){const xb=sg<0?x0:x1,xi=sg<0?x0+1:x1-1;
+  v=szv(v0,hs,[sg<0?x0:x1+1,top+1,zc],[1,1,1]);
   let pts;
   if(type==='nubs')pts=[[xi,top+1,zc]];
   else if(type==='ram')pts=[[xb,top,zc],[xb+sg,top+1,zc],[xb+sg,top+1,zc-1],[xb+sg*2,top,zc-1],[xb+sg*2,top-1,zc],[xb+sg*2,top-2,zc+1],[xb+sg,top-2,zc+1]];
@@ -4888,8 +4920,10 @@ function normSettings(s){
  if(s.extras){const e=s.extras;if(e.hat)parts.hat='straw';if(e.helmet)parts.hat='helm';if(e.horns)traits.horns='nubs';if(e.tail)traits.tail='thin';if(e.wings)traits.wings='bat';if(e.eyes)traits.eyes='three';}
  return {plan,kind,height:n(s.height,1),width:n(s.width,1),head:n(s.head,1),tier:TIERS[s.tier]?s.tier:(s.boss?'boss':'normal'),
   colors:{skin:col(c.skin,'#e3b48e'),hair:col(c.hair,'#5e3a22'),main:col(c.main||c.top,'#3a5f9a'),second:col(c.second||c.bottom,'#3b3f4a'),trim:col(c.trim||c.accent,'#d2a63e'),eye:col(c.eye,'#15101c')},
-  parts,traits,morph:normMorph(s.morph)};
+  parts,traits,morph:normMorph(s.morph),fsize:normFsize(s.fsize)};
 }
+const FSIZE_KEYS=['horns','ears','eyes','mouth'];
+function normFsize(f){const o={};if(f&&typeof f==='object')for(const k of FSIZE_KEYS){const x=+f[k];if(isFinite(x)&&x>0){const w=R(clamp(x,.5,2.5)*4)/4;if(w!==1)o[k]=w;}}return o;}
 function normMorph(m){const o={};if(m&&typeof m==='object')for(const [k] of PART_CATS){const v=m[k];if(Array.isArray(v)&&v.length===3){const w=v.map(x=>R(clamp(isFinite(+x)&&+x>0?+x:1,.4,2.5)*100)/100);if(w.some(x=>x!==1))o[k]=w;}}return o;}
 function resolveParts(s,P,k){const o={};for(const p in PART_OPTS){const v=s.parts[p];o[p]=v!=='auto'?v:(k.dp&&k.dp[p])||(typeof k[p]==='string'?k[p]:null)||(P.dp&&P.dp[p])||'none';}return o;}
 
@@ -4929,7 +4963,7 @@ function makeBody(settings){
  const ts=tier.s,bs={plan:s.plan,kind:s.kind,H:Math.min(2.6,s.height*ts),W:Math.min(2.6,s.width*ts),Hd:Math.min(2.4,s.head*Math.pow(ts,.8)),parts:resolveParts(s,P,k),traits:s.traits};
  const b={plan:s.plan,kind:s.kind,s,gait:'biped',j:{},p:{},parts:[],legs:[],rest:[],d:{},mat:makeVoxelMaterial(),line:tier.line||null};
  b.root=new T.Group();b.pop=new T.Group();b.rig=new T.Group();b.rig.userData.j=1;b.root.add(b.pop);b.pop.add(b.rig);
- partSalt=1;P.build(b,bs,c,k);if(!b.core)b.core=b.rig;applyMorph(b,s.morph);
+ partSalt=1;FSZ=s.fsize;try{P.build(b,bs,c,k);}finally{FSZ=null;}if(!b.core)b.core=b.rig;applyMorph(b,s.morph);
  if(b.wings&&k.wings==='bug'||b.gait==='hover'&&b.wings&&b.plan==='insect')b.buzz=1;
  if(b.plan==='orb'&&s.kind==='bomb')b.bomb=1;
  b.root.updateMatrixWorld(true);
@@ -5093,7 +5127,7 @@ let UI = null;
 function uiStart(INIT) {
 /* ---------- scene, at game scale ---------- */
 /* Islands: 34 blocks ≈ 130 px. 3 character cubes = 1 island block, so one cube ≈ 1.27 low-res px and a person ≈ 24 px */
-const BLOCK_PX=130/34,CUBES_PER_BLOCK=3,PPU=BLOCK_PX/CUBES_PER_BLOCK,LINE=0x2a2d36;
+const BLOCK_PX=130/34,CUBES_PER_BLOCK=1.5,PPU=BLOCK_PX/CUBES_PER_BLOCK,LINE=0x2a2d36;   /* 1.5: twice the pixels per cube of the first creator, so small parts read */
 const ROOT=document.getElementById('vcRoot'),$=s=>ROOT.querySelector(s),card=$('#vc-card'),cv=$('#vc-cv');
 let px;
 try{px=makePixelRenderer(cv,{bg:0xebebeb,line:LINE});}catch(e){$('#vc-nogl').style.display='grid';throw e;}
@@ -5108,10 +5142,10 @@ function layout(){
  const w=Math.floor(card.clientWidth),h=Math.floor(card.clientHeight);if(!w||!h)return;
  cv.style.width=w+'px';cv.style.height=h+'px';
  const hint=$('#vc-hint'),bar=$('#vc-anims'),pt=hint.offsetTop+hint.offsetHeight+4,pb=h-bar.offsetTop+4;
- let p=Math.min(h/64,w/56);
+ let p=Math.min(h/128,w/112);
  if(body){const r=Math.max(body.r,4),needH=((body.h+Math.max(0,body.hoverY||0))*CE+2*r*SE)*PPU+8,needW=2*r*PPU*1.05+8;
   p=Math.min(p,(h-pt-pb)/needH,w/needW);}
- px.resize(w,h,clamp(Math.floor(p),2,12));
+ {const dpr=Math.min(3,window.devicePixelRatio||1);px.resize(w,h,Math.min(12,Math.max(1,Math.floor(p*dpr))/dpr));}
  const c=px.size.cssPx;pads.t=pt/c;pads.b=pb/c;
  const {w:lw,h:lh}=px.size,hw=lw/(2*PPU),hh=lh/(2*PPU);
  cam.left=-hw;cam.right=hw;cam.top=hh;cam.bottom=-hh;cam.updateProjectionMatrix();
@@ -5213,12 +5247,19 @@ function drawPartUI(){
  $('#vc-resetPart').disabled=!ui.pcat||!cur.morph[ui.pcat];$('#vc-resetAll').disabled=!Object.keys(cur.morph).length;
 }
 let selKey='';
+/* size sliders under Features: horns, ears, eyes and mouth scale their cubes; tail and wings use the part size */
+const FZ_OF={horns:'f',ears:'f',eyes:'f',mouth:'f',tail:'m',wings:'m'};
+const fzGet=(c,t)=>FZ_OF[t]==='f'?((c.fsize&&c.fsize[t])||1):((c.morph[t]&&c.morph[t][0])||1);
+function fzSet(c,t,x){if(FZ_OF[t]==='f'){c.fsize=Object.assign({},c.fsize);if(x===1)delete c.fsize[t];else c.fsize[t]=x;}
+ else{const v=(c.morph[t]||[1,1,1]).slice();v[0]=x;if(v.every(q=>q===1))delete c.morph[t];else c.morph[t]=v;}}
 function drawSelects(){
  const P=PLANS[cur.plan],k=P.kinds[cur.kind],res=resolveParts(cur,P,k),key=cur.plan+'|'+cur.kind;
  const opt=(v,t,sel)=>`<option value="${v}"${sel?' selected':''}>${esc(t)}</option>`;
  $('#vc-partsSec').hidden=!P.parts.length;
  $('#vc-parts').innerHTML=P.parts.map(p=>`<label>${PART_NAMES[p]}<select data-part="${p}">${opt('auto','Auto ('+cap(res[p])+')',cur.parts[p]==='auto')}${PART_OPTS[p].map(o=>opt(o,cap(o),cur.parts[p]===o)).join('')}</select></label>`).join('');
- $('#vc-traits').innerHTML=P.traits.map(t=>`<label>${TRAIT_NAMES[t]}<select data-trait="${t}">${TRAIT_OPTS[t].map(o=>opt(o,cap(o),cur.traits[t]===o)).join('')}</select></label>`).join('');
+ const th=P.traits.map(t=>`<label>${TRAIT_NAMES[t]}<select data-trait="${t}">${TRAIT_OPTS[t].map(o=>opt(o,cap(o),cur.traits[t]===o)).join('')}</select>${FZ_OF[t]?`<span class="fz"><input type="range" data-fz="${t}" min="0.5" max="2.5" step="0.25" aria-label="${TRAIT_NAMES[t]} size"><output id="vc-fzo-${t}"></output></span>`:''}</label>`).join('');
+ const tr=$('#vc-traits');if(tr._h!==th){tr.innerHTML=th;tr._h=th;}   /* left alone while a size slider is dragged */
+ tr.querySelectorAll('[data-fz]').forEach(el=>{const t=el.dataset.fz,v=fzGet(cur,t);if(document.activeElement!==el)el.value=v;el.disabled=cur.traits[t]==='none';$('#vc-fzo-'+t).textContent=(+v).toFixed(2).replace(/0$/,'')+'×';});
  selKey=key;
 }
 function syncUI(){
@@ -5275,6 +5316,7 @@ ROOT.addEventListener('change',e=>{const t=e.target;
 let tipT=0;$('#vc-next').addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;const tip=$('#vc-tip');tip.classList.add('on');clearTimeout(tipT);tipT=setTimeout(()=>tip.classList.remove('on'),1100);});
 $('#vc-seed').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();loadSeed($('#vc-seed').value.trim()||'1');}});
 ROOT.querySelectorAll('[data-s]').forEach(i=>i.addEventListener('input',()=>edit(s=>{s[i.dataset.s]=+i.value;})));
+ROOT.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.fz)edit(s=>{fzSet(s,t.dataset.fz,+t.value);});});
 ROOT.querySelectorAll('[data-m]').forEach(i=>i.addEventListener('input',()=>{const k=ui.pcat;if(!k)return;edit(s=>{const v=(s.morph[k]||[1,1,1]).slice();v[+i.dataset.m]=+i.value;s.morph[k]=v;});}));
 ROOT.querySelectorAll('[data-c]').forEach(i=>i.addEventListener('input',()=>edit(s=>{s.colors[i.dataset.c]=i.value;})));
 
@@ -22493,7 +22535,20 @@ function kbCapture(code) {
   if (code === 'Mouse0') KBSET.skipT = performance.now();   /* the click that follows this press must not start another wait */
   kbSave(); KBSET.wait = null; renderKeys();
 }
-function openSettings(from) { KBSET.from = from; KBSET.wait = null; renderKeys(); showScreen('settings'); }
+function renderView() {
+  const box = $('viewList'); box.innerHTML = '';
+  for (const [key, name, opts] of [['px', 'Pixel size', ['Big', 'Medium', 'Small']], ['zoom', 'Zoom', ['Far', 'Normal', 'Close']]]) {
+    const row = document.createElement('div'); row.className = 'kbrow';
+    const l = document.createElement('span'); l.className = 'lklbl'; l.textContent = name; row.appendChild(l);
+    opts.forEach((t, i) => {
+      const b = document.createElement('button'); b.className = 'kb' + (VIEW[key] === i ? ' on' : ''); b.textContent = t;
+      b.addEventListener('click', ev => { ev.preventDefault(); VIEW[key] = i; viewSave(); layout(); renderView(); });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  }
+}
+function openSettings(from) { KBSET.from = from; KBSET.wait = null; renderKeys(); renderView(); showScreen('settings'); }
 $('setBtn').addEventListener('click', () => openSettings('title'));
 $('setBtn2').addEventListener('click', () => openSettings('pause'));
 $('kbReset').addEventListener('click', () => { for (const a in KB_DEF) KB[a] = KB_DEF[a].slice(); kbSave(); KBSET.wait = null; renderKeys(); });
