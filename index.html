@@ -161,6 +161,10 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 #lookOpts{flex:1;text-align:left}
 .lkrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0}
 .lklbl{width:100%;font:500 12px Rubik,system-ui,sans-serif;color:#ffffffaa}
+.kbrow{display:flex;align-items:center;gap:6px;margin:5px 0}
+.kbrow .lklbl{width:auto;flex:1;text-align:left;font-size:13px;color:#fff}
+.kb{min-width:104px;padding:7px 8px;border-radius:8px;border:2px solid #ffffff33;background:#ffffff14;color:#fff;font:600 12px Rubik,system-ui,sans-serif;cursor:pointer}
+.kb.wait{border-color:#ffd166;color:#ffd166}
 .sw{width:26px;height:26px;border-radius:7px;border:2px solid #ffffff33;padding:0;cursor:pointer}
 .sw.txt{width:auto;padding:0 7px;background:#59f0ff14;color:var(--ink);font:500 12px Rubik,system-ui,sans-serif}
 .sw.on{border-color:#ffd166;box-shadow:0 0 0 2px #ffd16666}
@@ -292,9 +296,9 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
     <p class="pitch">Walk the floor, pick a door, build your hit. Every hit deals base damage plus a % bonus.</p>
     <ul class="how">
       <li><b>Move:</b> drag on the left side, or WASD / arrows.</li>
-      <li><b>Attack:</b> tap ATTACK, or J / Space, to swing. In The Plunge, in the air, it shoots down.</li>
-      <li><b>Shoot:</b> hold ATTACK (or L / C) to shoot the way you face; drag off the button to aim. Walking never shoots. When the magazine runs dry, or you stop shooting for 1 second, it reloads all at once in 1.5 seconds. Each sword hit does 20% of the reload.</li>
-      <li><b>Dash:</b> DASH, or K / Shift. You can't be hit mid-dash.</li>
+      <li><b>Attack:</b> tap ATTACK, or left click, to swing. In The Plunge, in the air, it shoots down.</li>
+      <li><b>Shoot:</b> hold ATTACK to shoot the way you face; drag off the button to aim. On PC, hold right click to aim and left click to shoot. Walking never shoots. When the magazine runs dry, or you stop shooting for 1 second, it reloads all at once in 1.5 seconds. Each sword hit does 20% of the reload.</li>
+      <li><b>Dash:</b> DASH, or Shift. You can't be hit mid-dash. On PC, Space hops, and landing on a foe stomps it. Change PC keys in Settings.</li>
       <li><b>Areas:</b> pick a door at each crossroads. Each area has 3 to 5 rooms and a boss. Play alone or with up to 3 friends.</li>
     </ul>
     <button class="btn" data-lv="1">Level 1 &middot; Easy</button>
@@ -302,7 +306,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
     <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
     <div id="metaLine" class="small"></div>
     <div class="row2b"><button class="btn ghost" id="workBtn">Character</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
-    <button class="btn ghost" id="coopBtn">Play together</button>
+    <div class="row2b"><button class="btn ghost" id="coopBtn">Play together</button><button class="btn ghost" id="setBtn">Settings</button></div>
     <div class="row2b"><button class="btn ghost" id="soundBtn">Sound: On</button><button class="btn ghost" id="musicBtn">Music: On</button></div>
   </div>
 </div>
@@ -312,6 +316,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
     <h2>Paused</h2>
     <div id="pauseBuild" class="small"></div>
     <button class="btn" id="resumeBtn">Resume</button><button class="btn ghost" id="musicBtn2">Music: On</button>
+    <button class="btn ghost" id="setBtn2">Settings</button>
     <button class="btn ghost" id="quitBtn">Quit to menu</button>
   </div>
 </div>
@@ -348,6 +353,17 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
     <p class="small">Jump into any room with a starter build. Nothing here counts toward a run, but you still earn shards.</p>
     <div id="practiceList"></div>
     <button class="btn" id="practiceBack">Back</button>
+  </div>
+</div>
+
+<div id="settings" class="screen hidden">
+  <div class="panel">
+    <h2>Settings</h2>
+    <h3 class="csub">Controls (keyboard and mouse)</h3>
+    <p class="small">Click a box, then press a key or mouse button. Backspace clears it, Esc cancels. Saved on this device.</p>
+    <div id="kbList"></div>
+    <button class="btn ghost" id="kbReset">Reset controls</button>
+    <button class="btn" id="setBack">Back</button>
   </div>
 </div>
 
@@ -3073,9 +3089,9 @@ const g = {
   ps: [], me: null, props: [], teles: [], coins: [], area: null, areaRoom: 0, areaN: 0, areasDone: [], stage: 'floor', practice: null, ad: {}, runShards: 0, afterBoss: false
 };
 const keys = {};
-const press = { attack: false, dash: false, shoot: false };
+const press = { attack: false, dash: false, shoot: false, jump: false };
 const input = { moveX: 0, moveY: 0, attack: false, dash: false };
-const prevIn = { attack: false, dash: false, shoot: false };
+const prevIn = { attack: false, dash: false, shoot: false, jump: false };
 /* areas where the DASH button jumps on the ground and dashes in the air (The Plunge, Trap Vault) */
 function oneBtnJump() { const A = g && g.scene === 'area' && typeof curArea === 'function' ? curArea() : null; return !!(A && (A.diveDash || A.jumpDash)); }
 const stick = { active: false, id: null, bx: 0, by: 0, x: 0, y: 0, rx: 0, ry: 0, vx: 0, vy: 0, sw: null };
@@ -3091,6 +3107,52 @@ const swQ = [];
 const OPT = { autofire: false, music: true };
 try { OPT.music = localStorage.getItem('bbi_music') !== '0'; } catch (e) { /* storage blocked */ }
 MUS.on = OPT.music;
+/* PC controls: each action has two slots; a slot is a key code or Mouse0 / Mouse1 / Mouse2 (left, middle, right click). Kept on this device. */
+const KB_DEF = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
+  jump: ['Space', ''], dash: ['ShiftLeft', 'ShiftRight'], melee: ['Mouse0', 'KeyJ'], aim: ['Mouse2', ''], shoot: ['Mouse0', 'KeyL'] };
+const KB_NAME = { up: 'Move up', down: 'Move down', left: 'Move left', right: 'Move right', jump: 'Jump (hop)', dash: 'Dash', melee: 'Melee', aim: 'Aim (hold)', shoot: 'Shoot' };
+const KB = {};
+function kbLoad() {
+  let s = null; try { s = JSON.parse(localStorage.getItem('bbi_keys') || 'null'); } catch (e) { /* storage blocked */ }
+  for (const a in KB_DEF) KB[a] = s && Array.isArray(s[a]) && s[a].length === 2 ? s[a].map(v => typeof v === 'string' ? v : '') : KB_DEF[a].slice();
+}
+function kbSave() { try { localStorage.setItem('bbi_keys', JSON.stringify(KB)); } catch (e) { /* storage blocked */ } }
+kbLoad();
+function kbHas(a, code) { return !!code && KB[a].indexOf(code) >= 0; }
+function kbAny(code) { for (const a in KB) if (kbHas(a, code)) return true; return false; }
+function kbDown(a) { return KB[a].some(k => k && keys[k]); }
+/* a slot in both Melee and Shoot (left click by default) shoots while Aim is held and swings otherwise */
+function kbMeleeHeld() { const a = kbDown('aim'); return KB.melee.some(k => k && keys[k] && !(a && kbHas('shoot', k))); }
+function kbShootHeld() { const a = kbDown('aim'); return KB.shoot.some(k => k && keys[k] && (a || !kbHas('melee', k))); }
+function kbPress(code) {
+  const m = kbHas('melee', code), s = kbHas('shoot', code);
+  if (s && (kbDown('aim') || !m)) press.shoot = true; else if (m) press.attack = true;
+  if (kbHas('dash', code)) press.dash = true;
+  if (kbHas('jump', code)) press.jump = true;
+}
+/* where the mouse pointer is (PC aiming) */
+const MOU = { x: 0, y: 0, has: false };
+const MRAY = new THREE.Raycaster(), MV2 = new THREE.Vector2(), MPL = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.8), MHIT = new THREE.Vector3();
+function mouseAimXZ(p) {
+  if (!MOU.has) return null;
+  const r = renderer.domElement.getBoundingClientRect(); if (!r.width || !r.height) return null;
+  MV2.set((MOU.x - r.left) / r.width * 2 - 1, -((MOU.y - r.top) / r.height) * 2 + 1);
+  MRAY.setFromCamera(MV2, camera);
+  if (!MRAY.ray.intersectPlane(MPL, MHIT)) return null;
+  const dx = MHIT.x - p.x, dz = MHIT.z - p.z, d = Math.hypot(dx, dz);
+  return d > 0.05 ? [dx / d, dz / d] : null;
+}
+/* the hop (PC jump): straight up; landing on a foe stomps it. The dash is still the leap. */
+const HOP_T = 0.45;
+function hopTick(dt, c) {
+  const p = g.p;
+  if (p.dashT > 0) { p.hopT = 0; return; }
+  if (c.jump && !(p.hopT > 0)) { p.hopT = HOP_T; sfx('dash'); burst(p.x, 0.15, p.z, 4, 0xffffff, 2, 0.1); }
+  if (p.hopT > 0) {
+    p.hopT -= dt;
+    if (p.hopT <= 0) { p.hopT = 0; if (g.scene !== 'hub') { const m = Math.hypot(p.vx, p.vz); leapStomp(m > 0.5 ? p.vx / m : Math.sin(p.face), m > 0.5 ? p.vz / m : Math.cos(p.face)); } }
+  }
+}
 function saveOpt() { try { localStorage.setItem('cc_autofire', OPT.autofire ? '1' : '0'); localStorage.setItem('bbi_music', OPT.music ? '1' : '0'); } catch (e) { /* storage blocked */ } }
 const tb = { attack: false, shoot: false, dash: false };
 const ptr = {};
@@ -3806,10 +3868,10 @@ function spawnWave(list) { list.forEach((t, i) => { const s = spawnSpot(3.8); sp
 function readControls(dt) {
   let kx = 0, kz = 0;
   const aimXZ = (x, z) => g.view === 'side' ? [x, z] : isoXZ(x, z);
-  if (keys.KeyA || keys.ArrowLeft) kx -= 1;
-  if (keys.KeyD || keys.ArrowRight) kx += 1;
-  if (keys.KeyW || keys.ArrowUp) kz -= 1;
-  if (keys.KeyS || keys.ArrowDown) kz += 1;
+  if (kbDown('left')) kx -= 1;
+  if (kbDown('right')) kx += 1;
+  if (kbDown('up')) kz -= 1;
+  if (kbDown('down')) kz += 1;
   const k = Math.min(1, dt * (stick.active ? 18 : 30));
   stick.vx += (stick.rx - stick.vx) * k; stick.vy += (stick.ry - stick.vy) * k;
   let mx = kx + stick.vx, mz = kz + stick.vy;
@@ -3820,21 +3882,23 @@ function readControls(dt) {
   if (mag > 1) { mx /= mag; mz /= mag; mag = 1; }
   const c = {
     mx, mz, mag,
-    atkHeld: !!(keys.KeyJ || keys.KeyZ || keys.Space || input.attack || tb.attack),
+    atkHeld: !!(kbMeleeHeld() || input.attack || tb.attack),
     atkEdge: press.attack || (!!input.attack && !prevIn.attack),
     dash: press.dash || (!!input.dash && !prevIn.dash),
-    shootHeld: !!(keys.KeyL || keys.KeyC || input.shoot || tb.shoot),
-    shoot: press.shoot || (!!input.shoot && !prevIn.shoot)
+    shootHeld: !!(kbShootHeld() || input.shoot || tb.shoot),
+    shoot: press.shoot || (!!input.shoot && !prevIn.shoot),
+    jump: press.jump || (!!input.jump && !prevIn.jump),
+    jumpHeld: !!(kbDown('jump') || input.jump)
   };
   /* where one button jumps and dashes (Trap Vault), holding DASH is holding the jump (hold for height) */
-  if (oneBtnJump()) c.jumpHeld = !!(tb.dash || keys.KeyK || keys.KeyX || keys.ShiftLeft || keys.ShiftRight || input.dash);
-  prevIn.attack = !!input.attack; prevIn.dash = !!input.dash; prevIn.shoot = !!input.shoot;
-  press.attack = press.dash = press.shoot = false;
+  if (oneBtnJump()) c.jumpHeld = !!(tb.dash || kbDown('dash') || input.dash);
+  prevIn.attack = !!input.attack; prevIn.dash = !!input.dash; prevIn.shoot = !!input.shoot; prevIn.jump = !!input.jump;
+  press.attack = press.dash = press.shoot = press.jump = false;
   c.touchMv = !!stick.active;
   c.swipe = swQ.length ? swQ.shift() : null;
   c.aim = false; c.ax = 0; c.az = 0; c.autoFire = false;
   /* no auto-fire: walking never shoots; hold ATTACK to fire */
-  const keyShoot = !!(keys.KeyL || keys.KeyC || input.shoot);
+  const keyShoot = !!(kbShootHeld() || input.shoot);
   if (aimS.id !== null) {
     if (aimS.on) { c.aim = true; [c.ax, c.az] = aimXZ(aimS.ax, aimS.ay); c.autoFire = false; }
     if (!aimS.fired) {
@@ -3862,6 +3926,11 @@ function readControls(dt) {
         else { c.ax = Math.sin(atkH.fa); c.az = Math.cos(atkH.fa); }
       }
     }
+  }
+  /* PC mouse: while Aim is held, aim at the pointer; Shoot fires there */
+  if (kbDown('aim') && !g.ui) {
+    c.autoFire = false;
+    if (g.view !== 'side' && !drum) { const me = g.me || g.p, d = me && mouseAimXZ(me); if (d) { c.aim = true; c.ax = d[0]; c.az = d[1]; } else if (me) { c.aim = true; c.ax = Math.sin(me.face); c.az = Math.cos(me.face); } }
   }
   /* the reticle: shown while ATTACK is held (or dragged off) in the top view, pointing where the shots will go */
   AIMV.on = false;
@@ -4017,7 +4086,7 @@ function addFire(x, z) {
 /* the dash is a leap: landing on a foe stomps it, so every stomp power works in every room */
 const NO_STOMP = { spiker: 1, bh_ringer: 1, cr_sparker: 1, pl_maw: 1, sw_bramble: 1, tv_slab: 1 };
 function canStomp(e) { return !e.noStomp && !NO_STOMP[e.type] && !e.fly; }
-function leapStomp() {
+function leapStomp(kx, kz) {
   const p = g.p; let best = null, bd = 1e9;
   for (const e of g.enemies) {
     if (e.dead || e.spawnT > 0 || !canStomp(e)) continue;
@@ -4026,7 +4095,7 @@ function leapStomp() {
   }
   if (!best) return;
   p.iframe = Math.max(p.iframe, 0.2);
-  strike(best, 'stomp', TUNE.stompBase, p.dashDx * 3, p.dashDz * 3, 0.3, { fin: hasMast('boots'), still: takeStill() });
+  strike(best, 'stomp', TUNE.stompBase, (kx === undefined ? p.dashDx : kx) * 3, (kz === undefined ? p.dashDz : kz) * 3, 0.3, { fin: hasMast('boots'), still: takeStill() });
   burst(p.x, 0.15, p.z, 10, 0xffffff, 4, 0.12);
   g.hitstop = Math.max(g.hitstop, 0.05);
   sfx('stomp');
@@ -14263,6 +14332,7 @@ function stepPlayers(dt, c) {
       if (A && A.player) A.player(pl, dt, cc);
       else if (g.view === 'side') updateSidePlayer(dt, cc);
       else updatePlayer(dt, cc);
+      if (g.view === 'top') hopTick(dt, cc);
       netPost(pl, x0, z0, dt, netLocked(pl, A));
       if (g.props.length && g.view === 'top') { pushOutProps(pl, TUNE.pR); clampPlayer(); }
       netEnd(pl);
@@ -19779,7 +19849,7 @@ function updateHud() {
   if (g.trans > 0) fo = g.trans > 0.35 ? (0.7 - g.trans) / 0.35 : g.trans / 0.35;
   $('fade').style.opacity = clamp(fo, 0, 1).toFixed(2);
 }
-function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'result', 'practice', 'workshop', 'lobby'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'result', 'practice', 'workshop', 'lobby', 'settings'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function startGame(level) {
   showScreen(null);
   HTML.classList.add('ingame');
@@ -19849,7 +19919,7 @@ function endRun(win) {
 function releaseInputs() {
   for (const k in keys) keys[k] = false;
   for (const k in ptr) delete ptr[k];
-  press.attack = press.dash = press.shoot = false;
+  press.attack = press.dash = press.shoot = press.jump = false;
   stick.active = false; stick.id = null; stick.rx = stick.ry = 0; stick.sw = null;
   aimS.id = null; aimS.on = false; aimS.rel = null; aimS.atk = false; swQ.length = 0; atkH.id = null; atkH.fired = false;
   tb.attack = false; tb.shoot = false; tb.dash = false;
@@ -19858,10 +19928,9 @@ function releaseInputs() {
 }
 
 /* ================= INPUT ================= */
-const ATK = ['KeyJ', 'KeyZ', 'Space'], DASH = ['KeyK', 'KeyX', 'ShiftLeft', 'ShiftRight'], SHOOT = ['KeyL', 'KeyC'];
-const GAMEKEYS = ATK.concat(DASH, SHOOT, ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 document.addEventListener('keydown', e => {
   const c = e.code;
+  if (KBSET.wait) { e.preventDefault(); e.stopPropagation(); kbCapture(c); return; }
   if (g.mode === 'menu') { if (c === 'Enter') { ensureAudio(); startGame(1); } return; }
   if (g.mode === 'win' || g.mode === 'lose') { if (c === 'Enter') { ensureAudio(); startGame(g.level); } return; }
   if (c === 'Escape' || c === 'KeyP') {
@@ -19876,15 +19945,25 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (g.ui === 'shop') { if (c === 'Enter') leaveShop(); return; }
-  if (GAMEKEYS.indexOf(c) >= 0) e.preventDefault();
-  if (!e.repeat) {
-    if (ATK.indexOf(c) >= 0) { press.attack = true; if (atkH.id === null) { atkH.id = 'key'; atkH.t = performance.now(); atkH.fired = false; } }
-    if (DASH.indexOf(c) >= 0) press.dash = true;
-    if (SHOOT.indexOf(c) >= 0) press.shoot = true;
-  }
+  if (kbAny(c)) e.preventDefault();
+  if (!e.repeat) kbPress(c);
   keys[c] = true;
+}, true);
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+/* PC mouse buttons go through the same bindings (Mouse0 left, Mouse1 middle, Mouse2 right) */
+document.addEventListener('mousemove', e => { MOU.x = e.clientX; MOU.y = e.clientY; MOU.has = true; });
+document.addEventListener('mousedown', e => {
+  MOU.x = e.clientX; MOU.y = e.clientY; MOU.has = true;
+  const code = 'Mouse' + e.button;
+  if (KBSET.wait) { if (e.target && e.target.closest && e.target.closest('#kbList')) { e.preventDefault(); kbCapture(code); } return; }
+  if (HTML.classList.contains('touch') || g.mode !== 'play' || g.ui) return;
+  if (e.target && e.target.closest && e.target.closest('button, .screen, #pauseBtn, .ctl, a, input')) return;
+  if (near(LAY.pause, e.clientX, e.clientY, 1.35)) return;
+  e.preventDefault();
+  keys[code] = true;
+  kbPress(code);
 });
-document.addEventListener('keyup', e => { keys[e.code] = false; if (atkH.id === 'key' && !ATK.some(k => keys[k])) atkH.id = null; });
+document.addEventListener('mouseup', e => { keys['Mouse' + e.button] = false; });
 window.addEventListener('blur', releaseInputs);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
 const BTN_ID = { attack: 'bAttack', dash: 'bDash', shoot: 'bShoot' };
@@ -19892,6 +19971,7 @@ function near(b, x, y, k) { return b && Math.hypot(x - b.x, y - b.y) <= b.r * k;
 function markTouch() { if (!HTML.classList.contains('touch')) { HTML.classList.add('touch'); layout(); } }
 document.addEventListener('pointerdown', e => {
   if (g.mode !== 'play' || g.ui) return;
+  if (e.pointerType === 'mouse' && !HTML.classList.contains('touch')) { if (e.button === 0 && near(LAY.pause, e.clientX, e.clientY, 1.35)) { e.preventDefault(); pauseGame(); } return; }   /* PC mouse: see mousedown */
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (e.pointerType === 'touch') markTouch();
   const x = e.clientX, y = e.clientY, id = e.pointerId;
@@ -20075,6 +20155,46 @@ function buildPractice() {
 $('practiceBtn').addEventListener('click', () => { buildPractice(); showScreen('practice'); });
 $('practiceBack').addEventListener('click', () => showScreen('title'));
 $('workBtn').addEventListener('click', () => { renderWorkshop(); showScreen('workshop'); });
+/* ----- Settings: PC controls ----- */
+const KBSET = { wait: null, from: 'title', skipT: -1e9 };
+function kbLabel(k) {
+  if (!k) return 'None';
+  const M = { Mouse0: 'Left click', Mouse1: 'Middle click', Mouse2: 'Right click', Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift',
+    ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', ArrowUp: 'Up arrow', ArrowDown: 'Down arrow',
+    ArrowLeft: 'Left arrow', ArrowRight: 'Right arrow', Enter: 'Enter', Tab: 'Tab', CapsLock: 'Caps Lock' };
+  if (M[k]) return M[k];
+  if (/^Mouse\d$/.test(k)) return 'Mouse ' + (+k.slice(5) + 1);
+  if (/^Key[A-Z]$/.test(k)) return k.slice(3);
+  if (/^Digit\d$/.test(k)) return k.slice(5);
+  if (/^Numpad/.test(k)) return 'Num ' + k.slice(6);
+  return k;
+}
+function renderKeys() {
+  const box = $('kbList'); box.innerHTML = '';
+  for (const a in KB_DEF) {
+    const row = document.createElement('div'); row.className = 'kbrow';
+    const l = document.createElement('span'); l.className = 'lklbl'; l.textContent = KB_NAME[a]; row.appendChild(l);
+    for (let i = 0; i < 2; i++) {
+      const b = document.createElement('button'); b.className = 'kb' + (KBSET.wait && KBSET.wait.a === a && KBSET.wait.i === i ? ' wait' : '');
+      b.textContent = KBSET.wait && KBSET.wait.a === a && KBSET.wait.i === i ? 'Press a key...' : kbLabel(KB[a][i]);
+      b.addEventListener('click', ev => { ev.preventDefault(); if (KBSET.wait || performance.now() - KBSET.skipT < 1500) return; KBSET.wait = { a, i }; renderKeys(); });
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+  }
+}
+function kbCapture(code) {
+  const w = KBSET.wait; if (!w) return;
+  if (code === 'Escape') { KBSET.wait = null; renderKeys(); return; }
+  KB[w.a][w.i] = code === 'Backspace' || code === 'Delete' ? '' : code;
+  if (code === 'Mouse0') KBSET.skipT = performance.now();   /* the click that follows this press must not start another wait */
+  kbSave(); KBSET.wait = null; renderKeys();
+}
+function openSettings(from) { KBSET.from = from; KBSET.wait = null; renderKeys(); showScreen('settings'); }
+$('setBtn').addEventListener('click', () => openSettings('title'));
+$('setBtn2').addEventListener('click', () => openSettings('pause'));
+$('kbReset').addEventListener('click', () => { for (const a in KB_DEF) KB[a] = KB_DEF[a].slice(); kbSave(); KBSET.wait = null; renderKeys(); });
+$('setBack').addEventListener('click', () => { KBSET.wait = null; showScreen(KBSET.from); });
 $('workBack').addEventListener('click', () => { refreshMetaUi(); showScreen('title'); });
 $('sellBtn').addEventListener('click', sellSel);
 for (const b of $('shopTabs').children) b.addEventListener('click', () => shopTab(b.dataset.t));
@@ -20180,8 +20300,8 @@ function renderHero(p, now) {
     hero.body.position.y = p.grounded ? Math.abs(Math.sin(g.t * 12)) * Math.min(1, Math.abs(p.vx) / 5) * 0.08 : 0;
     hero.boots.visible = !p.grounded;
   } else {
-    const lp = p.dashT > 0 ? 1 - p.dashT / TUNE.dashTime : 0;   /* the leap arc */
-    hero.G.position.set(p.x, Math.sin(Math.PI * lp) * 0.6, p.z);
+    const lp = p.dashT > 0 ? 1 - p.dashT / TUNE.dashTime : 0, hp = p.hopT > 0 ? 1 - p.hopT / HOP_T : 0;   /* the leap arc, the hop */
+    hero.G.position.set(p.x, Math.max(Math.sin(Math.PI * lp) * 0.6, Math.sin(Math.PI * hp) * 1.0), p.z);
     hero.G.rotation.y = p.face;
     hero.sword.rotation.x = 0;
     if (p.swingT > 0) { const k = 1 - p.swingT / p.swingDur; hero.sword.rotation.y = p.swingDir * (-1.4 + 2.8 * Math.min(1, k * 2.2)); }
