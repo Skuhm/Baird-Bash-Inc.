@@ -1286,16 +1286,45 @@ const arenaG = new THREE.Group(); floorG.add(arenaG);
 const gates = [];
 const tileGeo = new THREE.BoxGeometry(0.97, 0.1, 0.97);
 /* build the floor, walls and the three north gates for a room w wide and d deep (half sizes) */
-function buildFloor(w, d) {
-  W = w; D = d;
-  while (arenaG.children.length) arenaG.remove(arenaG.children[0]);
+/* ----- carved rooms: a room's shape cuts the island itself. Solid shape cells away from the open floor are cut out (sky shows
+   through), a band next to the floor keeps a wall and a one-block lip, and the island's cliffs follow the cut. ----- */
+let floorCarve = null;
+function carvedAt(x, z, m, S) {
+  S = S || floorCarve;
+  if (!S) return false;
+  const nx = S.nx, nz = S.nz, i = Math.max(0, Math.min(nx - 1, Math.floor((x - S.x0) / S.cw))), j = Math.max(0, Math.min(nz - 1, Math.floor((z - S.z0) / S.cd)));
+  if (!S.s[i + j * nx] || (S.pil && S.pil[i + j * nx])) return false;
+  const r = Math.ceil(m / Math.min(S.cw, S.cd)) + 1;
+  for (let a = i - r; a <= i + r; a++) for (let b = j - r; b <= j + r; b++) {
+    if (a < 0 || b < 0 || a >= nx || b >= nz || S.s[a + b * nx]) continue;
+    const rx0 = S.x0 + a * S.cw, rz0 = S.z0 + b * S.cd;
+    if (Math.max(0, rx0 - x, x - rx0 - S.cw) <= m && Math.max(0, rz0 - z, z - rz0 - S.cd) <= m) return false;
+  }
+  return true;
+}
+/* which way the open floor lies from a wall column next to it: a wall in front of the floor (toward the camera) stays low */
+function carveFront(x, z, m, S) {
+  const nx = S.nx, nz = S.nz, i = Math.max(0, Math.min(nx - 1, Math.floor((x - S.x0) / S.cw))), j = Math.max(0, Math.min(nz - 1, Math.floor((z - S.z0) / S.cd)));
+  const r = Math.ceil(m / Math.min(S.cw, S.cd)) + 1;
+  for (let a = i - r; a <= i + r; a++) for (let b = j - r; b <= j + r; b++) {
+    if (a < 0 || b < 0 || a >= nx || b >= nz || S.s[a + b * nx]) continue;
+    const rx0 = S.x0 + a * S.cw, rz0 = S.z0 + b * S.cd, rx1 = rx0 + S.cw, rz1 = rz0 + S.cd;
+    if (Math.max(0, rx0 - x, x - rx1) > m || Math.max(0, rz0 - z, z - rz1) > m) continue;
+    if (x > rx1 - 1e-6 || z > rz1 - 1e-6) return true;
+  }
+  return false;
+}
+function buildFloor(w, d, carve) {
+  W = w; D = d; floorCarve = carve || null;
+  const S = floorCarve, cut = (x, z, m) => S ? carvedAt(x, z, m, S) : false;
+  while (arenaG.children.length) { const m = arenaG.children[0]; arenaG.remove(m); if (m.isInstancedMesh) m.dispose(); }
   const open = gates.map(G => G.open);
   gates.length = 0;
   /* a rounded-square slab: top blocks, a rim three blocks thick, and a few blocks hanging off the rim */
   const x0 = -Math.ceil((w + ZM.f) / BS), x1 = Math.ceil((w + ZM.n) / BS), z0 = -Math.ceil((d + ZM.f) / BS), z1 = Math.ceil((d + ZM.n) / BS), rc = 4, cells = [], has = new Set();
   for (let ix = x0; ix < x1; ix++) for (let iz = z0; iz < z1; iz++) {
     const cx = Math.max(0, x0 + rc - (ix + 0.5), ix + 0.5 - (x1 - rc)), cz = Math.max(0, z0 + rc - (iz + 0.5), iz + 0.5 - (z1 - rc));
-    if (cx * cx + cz * cz > rc * rc) continue;
+    if (cx * cx + cz * cz > rc * rc || cut((ix + 0.5) * BS, (iz + 0.5) * BS, 0.95)) continue;
     cells.push([ix, iz]); has.add(ix + ',' + iz);
   }
   const rim = [];
@@ -1322,14 +1351,29 @@ function buildFloor(w, d) {
   /* walls are blocks too: fill each wall's box with third-unit blocks, the top row a little lighter */
   const vwall = (cx, cz, sx, h, sz) => {
     const nx = Math.max(1, Math.round(sx / BS)), ny = Math.max(1, Math.round(h / BS)), nz = Math.max(1, Math.round(sz / BS));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++)
-      wb.push([cx - sx / 2 + (i + 0.5) * sx / nx, (j + 0.5) * h / ny, cz - sz / 2 + (k + 0.5) * sz / nz, sx / nx, h / ny, sz / nz, j === ny - 1]);
+    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+      const px = cx - sx / 2 + (i + 0.5) * sx / nx, pz = cz - sz / 2 + (k + 0.5) * sz / nz;
+      if (cut(px, pz, 0.6)) continue;
+      for (let j = 0; j < ny; j++) wb.push([px, (j + 0.5) * h / ny, pz, sx / nx, h / ny, sz / nz, j === ny - 1]);
+    }
   };
   vwall(0, d + 0.3, 2 * w + 1.2, 0.4, th);
   vwall(-w - 0.3, 0, th, wh, 2 * d + 1.2);
   vwall(w + 0.3, 0, th, 0.4, 2 * d + 1.2);
   const segs = [[-w - 0.6, -3 - GATE_HW], [-3 + GATE_HW, -GATE_HW], [GATE_HW, 3 - GATE_HW], [3 + GATE_HW, w + 0.6]];
   segs.forEach(s => vwall((s[0] + s[1]) / 2, -d - 0.3, s[1] - s[0], wh, th));
+  /* a carved room's inner walls: block columns in the band of each cut next to the open floor; low where the floor lies behind them */
+  if (S) {
+    const gx0 = Math.floor(S.x0 / BS), gx1 = Math.ceil((S.x0 + S.nx * S.cw) / BS), gz0 = Math.floor(S.z0 / BS), gz1 = Math.ceil((S.z0 + S.nz * S.cd) / BS);
+    for (let ix = gx0; ix < gx1; ix++) for (let iz = gz0; iz < gz1; iz++) {
+      const px = (ix + 0.5) * BS, pz = (iz + 0.5) * BS;
+      const i = Math.floor((px - S.x0) / S.cw), j = Math.floor((pz - S.z0) / S.cd);
+      const q = i + j * S.nx;
+      if (i < 0 || j < 0 || i >= S.nx || j >= S.nz || !S.s[q] || (!(S.pil && S.pil[q]) && cut(px, pz, 0.6))) continue;
+      const h = carveFront(px, pz, 0.6, S) ? 0.4 : 0.8, ny = Math.round(h / BS);
+      for (let k = 0; k < ny; k++) wb.push([px, (k + 0.5) * h / ny, pz, BS, h / ny, BS, k === ny - 1]);
+    }
+  }
   {
     const im = new THREE.InstancedMesh(geo.box, wallMat, wb.length), o = new THREE.Object3D(), c = new THREE.Color();
     wb.forEach((q, i) => { o.position.set(q[0], q[1], q[2]); o.scale.set(q[3], q[4], q[5]); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
@@ -1337,6 +1381,7 @@ function buildFloor(w, d) {
     im.frustumCulled = false; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; arenaG.add(im);
   }
   [[-w - 0.3, -d - 0.3], [w + 0.3, -d - 0.3], [-w - 0.3, d + 0.3], [w + 0.3, d + 0.3]].forEach(p => {
+    if (cut(p[0], p[1], 0.6)) return;
     add(arenaG, geo.cyl, trimMat, 0.38, 1.5, 0.38, p[0], 0.75, p[1]);
     add(arenaG, geo.sphere, M.yellow, 0.14, 0.14, 0.14, p[0], 1.62, p[1]);
   });
@@ -1993,7 +2038,7 @@ function zoneKey() {
   return g.scene === 'hub' || !g.scene ? 'hub' : 'crawl';
 }
 function dressZone() {
-  const k = zoneKey(), L = ZLOOK[k], room = g.roomN | 0, rsK = k === 'hub' ? 0 : ((g.rs >>> 5) % 9973), sig = k + '|' + W + '|' + D + '|' + (k === 'hub' ? 0 : room + '|' + rsK);
+  const k = zoneKey(), L = ZLOOK[k], room = g.roomN | 0, rsK = k === 'hub' ? 0 : ((g.rs >>> 5) % 9973), sig = k + '|' + W + '|' + D + '|' + (k === 'hub' ? 0 : room + '|' + rsK) + (floorCarve ? '|' + floorCarve.ck : '');
   const jit = 1 + (hash2(room, k.length) - 0.5) * 0.08;
   floorA.color.setHex(L.top).multiplyScalar(jit); floorB.color.setHex(L.side); wallMat.color.setHex(L.wall); slabTint();
   scene.background.setHex(L.bg);
@@ -2012,11 +2057,11 @@ function dressZone() {
     let x, z;
     if (left) { x = -W - 1.5; z = -D + 0.8 + t * (2 * D - 1.6); }
     else { x = -W + 1 + t * (2 * W - 2); z = -D - 1.5; if (gap(x)) x = x + (x < 0 ? -1 : 1) * (GATE_HW + 1.2); if (x > W - 0.6 || x < -W + 0.6) x = -W + 1; }
-    spots.push([x, z]);
+    if (!carvedAt(x, z, 0.6)) spots.push([x, z]);
   }
   const near = (x, z) => spots.some(p => Math.abs(p[0] - x) < 1 && Math.abs(p[1] - z) < 1);
   const place = (kind, x, z, rot) => {
-    if (near(x, z)) return;
+    if (near(x, z) || carvedAt(x, z, 0.6)) return;
     const it = propItems(kind, Math.floor(hash2(x * 3.1, z * 1.7 + seed) * 3)), c = Math.cos(rot), s = Math.sin(rot);
     for (const q of it) {
       const lx = q.x * VS, lz = q.z * VS;
@@ -2117,7 +2162,7 @@ const HUB_W = TUNE.W, HUB_D = TUNE.D;
 function setPaletteHex(a, b, wall) { floorA.color.setHex(a); floorB.color.setHex(b); wallMat.color.setHex(wall); slabTint(); }
 /* a top-down room of any size; the camera follows the player when the room is bigger than the screen */
 function arena(w, d, pal) {
-  if (Math.abs(w - W) > 1e-3 || Math.abs(d - D) > 1e-3) buildFloor(w, d);
+  if (Math.abs(w - W) > 1e-3 || Math.abs(d - D) > 1e-3 || floorCarve) buildFloor(w, d);
   floorG.visible = true; hubG.visible = false;
   if (pal) setPaletteHex(pal[0], pal[1], pal[2]);
   gates.forEach((G, i) => setGate(i, false));
@@ -2280,14 +2325,44 @@ function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (th
     for (let q = 0; q < s.length; q++) if (prot[q]) s[q] = 0;
     if (shapeOk(s, prot, nx, nz)) {
       let sol = 0; for (let q = 0; q < s.length; q++) sol += s[q];
-      if (!best || sol > best.sol) best = { s, sol };
-      if (sol >= s.length * 0.14) break;      // bold enough to read as a shaped room
+      const deep = shapeDeep(s, nx, nz), sc = sol + 3 * deep;
+      if (!best || sc > best.sc) best = { s, sol, sc };
+      if (sol >= s.length * 0.14 && deep >= 4) break;      // bold enough to read as a shaped room, and its outline is cut
     }
   }
   if (!best) return false;
-  g.shape = { nx, nz, cw, cd, x0: X0, z0: Z0, s: best.s, prot };
+  /* solid parts that touch the room's edge cut the island; parts standing alone inside stay as solid block pillars */
+  const pil = new Uint8Array(nx * nz), seen = new Uint8Array(nx * nz);
+  for (let q0 = 0; q0 < nx * nz; q0++) {
+    if (!best.s[q0] || seen[q0]) continue;
+    const comp = [], st = [q0]; seen[q0] = 1; let edge = false;
+    while (st.length) {
+      const q = st.pop(), i = q % nx, j = (q - i) / nx; comp.push(q);
+      if (i === 0 || j === 0 || i === nx - 1 || j === nz - 1) edge = true;
+      for (const o of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + o[0], b = j + o[1], k = a + b * nx; if (a >= 0 && b >= 0 && a < nx && b < nz && best.s[k] && !seen[k]) { seen[k] = 1; st.push(k); } }
+    }
+    if (!edge) for (const q of comp) pil[q] = 1;
+  }
+  g.shape = { nx, nz, cw, cd, x0: X0, z0: Z0, s: best.s, pil, prot, ck: nx + ':' + Array.prototype.join.call(best.s, '') };
   shapeBuild(best.s, nx, nz, cw, cd, X0, Z0);
+  buildFloor(W, D, g.shape);   // the island itself takes the shape
+  dressZone();
   return true;
+}
+/* how many solid cells joined to the room's edge have no open floor round them: the cells that cut the island's outline */
+function shapeDeep(s, nx, nz) {
+  const on = new Uint8Array(nx * nz), st = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if (s[i + j * nx] && (i === 0 || j === 0 || i === nx - 1 || j === nz - 1)) { on[i + j * nx] = 1; st.push(i + j * nx); }
+  while (st.length) { const q = st.pop(), i = q % nx, j = (q - i) / nx;
+    for (const o of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + o[0], b = j + o[1], k = a + b * nx; if (a >= 0 && b >= 0 && a < nx && b < nz && s[k] && !on[k]) { on[k] = 1; st.push(k); } } }
+  let n = 0;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    if (!on[i + j * nx]) continue;
+    let ok = true;
+    for (let a = i - 1; ok && a <= i + 1; a++) for (let b = j - 1; ok && b <= j + 1; b++) if (a >= 0 && b >= 0 && a < nx && b < nz && !s[a + b * nx]) ok = false;
+    if (ok) n++;
+  }
+  return n;
 }
 /* fill slivers too thin to walk, then check the open floor: enough of it, all in one piece, a path everywhere */
 function shapeOk(s, prot, nx, nz) {
@@ -2319,7 +2394,7 @@ function shapeOk(s, prot, nx, nz) {
 }
 /* the solid cells become block walls: merged into boxes, drawn in third-unit blocks like the room's own walls */
 function shapeBuild(s, nx, nz, cw, cd, X0, Z0) {
-  const used = new Uint8Array(s.length), o = new THREE.Object3D(), c = new THREE.Color();
+  const used = new Uint8Array(s.length);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     if (!s[i + j * nx] || used[i + j * nx]) continue;
     let i1 = i; while (i1 + 1 < nx && s[i1 + 1 + j * nx] && !used[i1 + 1 + j * nx]) i1++;
@@ -2330,19 +2405,7 @@ function shapeBuild(s, nx, nz, cw, cd, X0, Z0) {
     const back = (z0 + z1) / 2 < -D * 0.1 && i1 < nx - 1, h = back ? 0.8 : 0.45;
     const pr = { kind: 'wall', x: (x0 + x1) / 2, z: (z0 + z1) / 2, round: false, r: 0.45, w: (x1 - x0) / 2, d: (z1 - z0) / 2, hp: null, maxHp: 0, h,
       dead: false, flash: 0, onBreak: null, blocksShots: true, walk: false, data: null, shape: true, mat: wallMat };
-    /* drawn out to the room's walls where it touches them, so no gap shows */
-    const vx0 = i === 0 ? -W - 0.3 : x0, vx1 = i1 === nx - 1 ? W + 0.3 : x1, vz0 = j === 0 ? -D - 0.3 : z0, vz1 = j1 === nz - 1 ? D + 0.3 : z1;
-    const sx = vx1 - vx0, sz = vz1 - vz0, bx = Math.max(1, Math.round(sx / BS)), by = Math.max(1, Math.round(h / BS)), bz = Math.max(1, Math.round(sz / BS));
-    const G = new THREE.Group(); scene.add(G);
-    const im = new THREE.InstancedMesh(geo.box, wallMat, bx * by * bz);
-    let n = 0;
-    for (let a = 0; a < bx; a++) for (let b = 0; b < by; b++) for (let d = 0; d < bz; d++) {
-      const px = vx0 + (a + 0.5) * sx / bx, py = (b + 0.5) * h / by, pz = vz0 + (d + 0.5) * sz / bz;
-      o.position.set(px, py, pz); o.scale.set(sx / bx, h / by, sz / bz); o.updateMatrix(); im.setMatrixAt(n, o.matrix);
-      const v = (b === by - 1 ? 1.12 : 1) * (1 + (hash2(px * 3.1 + py * 7, pz * 2.3) - 0.5) * 0.14); im.setColorAt(n, c.setRGB(v, v, v)); n++;
-    }
-    im.frustumCulled = false; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    G.add(im); pr.mesh = G;
+    pr.mesh = new THREE.Group();   // drawn by the cut island (buildFloor)
     g.props.push(pr);
   }
 }
@@ -2356,6 +2419,7 @@ function shapeKeepNear(pts, m) {
 function shapeUndo() {
   for (let k = g.props.length - 1; k >= 0; k--) if (g.props[k].shape) { rm(g.props[k].mesh); g.props.splice(k, 1); }
   g.shape = null;
+  if (floorCarve) { buildFloor(W, D); dressZone(); }
 }
 function shapeHit(x, z, r) { if (!g.shape) return false; for (const pr of g.props) if ((pr.shape || pr.pit || pr.hop) && propOverlap(pr, x, z, r || 0)) return true; return false; }
 /* move a spot out of the shape walls to the nearest open floor with room round it (spawns) */
@@ -5786,7 +5850,7 @@ function enterCrawlMini() {
 function enterHub(first) {
   clearWorld();
   g.scene = 'hub'; g.kind = null; g.roomDone = false; g.exitOpen = false; g.mini = false;
-  setView('top'); if (Math.abs(W - HUB_W) > 1e-3 || Math.abs(D - HUB_D) > 1e-3) buildFloor(HUB_W, HUB_D);
+  setView('top'); if (Math.abs(W - HUB_W) > 1e-3 || Math.abs(D - HUB_D) > 1e-3 || floorCarve) buildFloor(HUB_W, HUB_D);
   setPalette('hub'); hubG.visible = true;
   placeTopAll();
   g.doors = g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
@@ -11072,7 +11136,8 @@ function bh_nextHint(ad) {
   function attachVis() {
     const V = buildVis(), G = areaGroup();
     [V.base, V.decor, V.fill, V.edge, V.flame, V.ring].forEach(im => G.add(im));
-    for (let i = 0; i < CR.N; i++) { _m4.makeScale(0.98, 1, 0.98); _m4.setPosition(tx(i), 0.004, tz(i)); V.base.setMatrixAt(i, _m4); }
+    CR.cut = new Uint8Array(CR.N);   // tiles over the island's cut-out parts are not drawn
+    for (let i = 0; i < CR.N; i++) { CR.cut[i] = carvedAt(tx(i), tz(i), 0.95) ? 1 : 0; const sc = CR.cut[i] ? 0 : 0.98; _m4.makeScale(sc, 1, sc); _m4.setPosition(tx(i), 0.004, tz(i)); V.base.setMatrixAt(i, _m4); }
     V.base.count = CR.N; V.base.instanceMatrix.needsUpdate = true;
     V.fill.count = V.edge.count = V.flame.count = V.ring.count = 0;
     CR.dirty = true;
@@ -11089,6 +11154,7 @@ function bh_nextHint(ad) {
     let k = 0;
     const deco = (x, y, z, sx, sy, sz, hex) => { _m4.makeScale(sx, sy, sz); _m4.setPosition(x, y, z); V.decor.setMatrixAt(k, _m4); V.decor.setColorAt(k, _col.setHex(hex)); k++; };
     for (let i = 0; i < CR.N && k < 2 * CAP - 2; i++) {
+      if (CR.cut && CR.cut[i]) continue;
       const m = CR.mat[i], x = tx(i), z = tz(i), h = CR.hash[i];
       if (m === METAL) { deco(x, 0.02, z - 0.22, 0.9, 0.03, 0.07, 0x3a4250); deco(x, 0.02, z + 0.22, 0.9, 0.03, 0.07, 0x3a4250); }
       else if (m === GRASS) deco(x + (h - 0.5) * 0.5, 0.06, z + (CR.hash[(i * 3) % CAP] - 0.5) * 0.5, 0.07, 0.12, 0.07, 0x5aa04a);
@@ -11127,6 +11193,7 @@ function bh_nextHint(ad) {
     let kf = 0, ke = 0, kl = 0;
     const blink = Math.floor(now * 14) % 2;
     for (let i = 0; i < CR.N; i++) {
+      if (CR.cut && CR.cut[i]) continue;
       const m = CR.mat[i], f = CR.fs[i];
       if (CR.jet[i] > 0) {
         putTile(V.fill, kf++, i, 0.01, 0.98, blink ? 0xffd070 : 0xff8a2a, 1);
@@ -14089,7 +14156,11 @@ const PL_BS = [[8, 7.5], [7.5, 8], [8.5, 7]];
 const PL_BIO = [{ top: 0x4c9f5c, side: 0x3f8a50 }, { top: 0xd6cbb0, side: 0xb3a68a }, { top: 0x4e4470, side: 0x3e365e }, { top: 0x3a7a9a, side: 0x2e6480 }];
 const PL_POOL = [['pl_wisp', 'pl_hop', 'pl_hop', 'pl_cling'], ['pl_skull', 'pl_skull', 'pl_hop', 'pl_cinder'], ['pl_murk', 'pl_wisp', 'pl_cinder', 'pl_skull']];
 const PL_NOSTOMP = { pl_cinder: 1, pl_murk: 1, pl_maw: 1 };
-function plTouch(e, n) { eachP(p => { if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + TUNE.pR * 0.75) hurtPlayer(n, e.x, e.z, false, p); }); }
+function plTouch(e, n) { eachP(p => {
+  if (e.sy !== undefined && p.sy !== undefined && (p.sy > shTop(e) - 0.05 || p.sy < e.sy - 1.1)) return;   /* in the shaft: only someone at its height */
+  if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + TUNE.pR * 0.75) hurtPlayer(n, e.x, e.z, false, p);
+}); }
+const shK = e => e.sy !== undefined ? 1.6 : 1;   /* foes in the shaft are quicker: you only meet them for a moment */
 function plSpot(minD) {
   for (let k = 0; k < 16; k++) {
     const x = rnd(-W + 0.8, W - 0.8), z = rnd(-D + 0.8, D - 0.8);
@@ -14108,7 +14179,7 @@ defFoe('pl_wisp', { hp: 16, r: 0.4, speed: 1.3, score: 50, gold: 1, kb: 0.6, bui
   if (e.big) { plWispBig(e, dt); return; }
   const p = nearestP(e.x, e.z); if (!p) return;
   const a = Math.atan2(p.x - e.x, p.z - e.z), o = Math.sin(e.life * 2.2 + e.bob) * 1.1;
-  stepToward(e, p.x + Math.cos(a) * o, p.z - Math.sin(a) * o, 1.3 * eSpd(), dt, 6);
+  stepToward(e, p.x + Math.cos(a) * o, p.z - Math.sin(a) * o, 1.3 * shK(e) * eSpd(), dt, 6);
   plTouch(e, 1);
 } });
 defFoe('pl_hop', { hp: 20, r: 0.4, speed: 3, score: 60, gold: 1, kb: 0.8, build: () => foeLook(0x3fae5a), ai(e, dt) {
@@ -14123,7 +14194,7 @@ defFoe('pl_hop', { hp: 20, r: 0.4, speed: 3, score: 60, gold: 1, kb: 0.8, build:
   if (e.cd <= 0) {
     const p = nearestP(e.x, e.z); if (!p) return;
     const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1, s = Math.min(2.2, d);
-    e.hx = dx / d * s; e.hz = dz / d * s; e.face = Math.atan2(dx, dz); e.hopT = 0.45; e.cd = rnd(0.9, 1.3) / eSpd();
+    e.hx = dx / d * s; e.hz = dz / d * s; e.face = Math.atan2(dx, dz); e.hopT = 0.45; e.cd = rnd(0.9, 1.3) / eSpd() / shK(e);
   } else plTouch(e, 1);
 } });
 defFoe('pl_cling', { hp: 14, r: 0.36, speed: 9, score: 60, gold: 2, kb: 0.4, build: () => foeLook(0x4b3a66), ai(e, dt) {
@@ -14147,11 +14218,11 @@ defFoe('pl_cling', { hp: 14, r: 0.36, speed: 9, score: 60, gold: 2, kb: 0.4, bui
 defFoe('pl_cinder', { hp: 26, r: 0.42, speed: 1.4, score: 90, gold: 3, kb: 0.5, build: () => foeLook(0xd2452a), ai(e, dt) {
   e.life += dt;
   const a = e.life * 0.6 + e.bob, rx = Math.max(1, W - 1.6), rz = Math.max(1, D - 1.6);
-  stepToward(e, Math.sin(a) * rx, Math.cos(a) * rz, 1.4 * eSpd(), dt, 5);
+  stepToward(e, Math.sin(a) * rx, Math.cos(a) * rz, 1.4 * shK(e) * eSpd(), dt, 5);
   e.cd -= dt;
   if (e.cd <= 0) {
-    const p = nearestP(e.x, e.z); e.cd = rnd(2.3, 2.9) / eSpd();
-    if (p) { addBullet(e.x, e.z, Math.atan2(p.x - e.x, p.z - e.z), 4.5 * eSpd(), false); sfx('spit'); }
+    const p = nearestP(e.x, e.z); e.cd = rnd(2.3, 2.9) / eSpd() / shK(e);
+    if (p) { addBullet(e.x, e.z, Math.atan2(p.x - e.x, p.z - e.z), (e.sy !== undefined ? 5.6 : 4.5) * eSpd(), false); sfx('spit'); }
   }
   plTouch(e, 1);
 } });
@@ -14159,14 +14230,14 @@ defFoe('pl_skull', { hp: 24, r: 0.38, speed: 1.2, score: 70, gold: 2, kb: 0.6, b
   e.life += dt;
   if (!e.mad && e.hp < e.maxHp) { e.mad = true; e.noStomp = true; pop('!', e.x, 1.6, e.z, 'word'); sfx('roar'); }
   const p = nearestP(e.x, e.z); if (!p) return;
-  stepToward(e, p.x, p.z, (e.mad ? 4.2 : 1.1) * eSpd(), dt, e.mad ? 10 : 4);
+  stepToward(e, p.x, p.z, (e.mad ? 4.2 : 1.1) * shK(e) * eSpd(), dt, e.mad ? 10 : 4);
   plTouch(e, 1);
 } });
 defFoe('pl_murk', { hp: 18, r: 0.38, speed: 1.6, score: 70, gold: 2, kb: 0, build: () => foeLook(0x3f7a5a), ai(e, dt) {
   e.life += dt;
   if (e.pax === undefined) { e.pax = e.x; e.paz = e.z; e.pbx = -e.x; e.pbz = rnd(-D + 1, D - 1); e.leg = 0; }
   const tx = e.leg ? e.pax : e.pbx, tz = e.leg ? e.paz : e.pbz;
-  if (stepToward(e, tx, tz, 1.6 * eSpd(), dt, 4) < 0.2) e.leg = 1 - e.leg;
+  if (stepToward(e, tx, tz, 1.6 * shK(e) * eSpd(), dt, 4) < 0.2) e.leg = 1 - e.leg;
   plTouch(e, 1);
 } });
 defFoe('pl_lamp', { hp: 1, r: 0.34, speed: 0, score: 10, gold: 0, kb: 0, build: () => foeLook(0xffd070), ai(e, dt) { e.life += dt; } });
@@ -14329,7 +14400,7 @@ function plMawAi(e, dt) {
 /* the mini boss: a giant wisp that can't be stomped; it drifts after you and fires fans */
 function plWispBig(e, dt) {
   const p = nearestP(e.x, e.z); if (!p) return;
-  stepToward(e, p.x, p.z, 0.9 * eSpd(), dt, 3);
+  stepToward(e, p.x, p.z, (e.sy !== undefined ? 1.6 : 0.9) * eSpd(), dt, 3);
   e.cd -= dt;
   if (e.cd <= 0) {
     e.cd = g.ad.mbRage ? 2.2 : 3.0;
@@ -14346,7 +14417,7 @@ function plWispBig(e, dt) {
    your feet can only be stomped or shot down at; the rest wait. Everything is drawn relative to your height, so the camera
    stays level and the shaft slides past you. ---- */
 const SH_DEP = [40, 48, 54], SH_G = 24, SH_MAXF = 10.5, SH_JUMP = 8.5, SH_BOUNCE = 8, SH_KICK = 2.4, SH_SIZE = [6, 4.5];
-const SH_WALK = [['pl_hop'], ['pl_skull', 'pl_hop', 'pl_skull', 'pl_cinder'], ['pl_skull', 'pl_cinder', 'pl_hop']];
+const SH_WALK = [['pl_hop', 'pl_hop', 'pl_cinder'], ['pl_skull', 'pl_hop', 'pl_cinder', 'pl_skull', 'pl_cinder'], ['pl_skull', 'pl_cinder', 'pl_hop', 'pl_cinder']];
 const SH_FLY = [['pl_wisp'], ['pl_wisp'], ['pl_murk', 'pl_wisp']];
 function shOver(L, x, z, m) { return Math.abs(x - L.x) <= L.w + (m || 0) && Math.abs(z - L.z) <= L.d + (m || 0); }
 function shTop(e) { return e.sy + (e.big ? 1.5 : 0.8); }
@@ -14357,14 +14428,14 @@ function shBelow(x, z, y) {
   return [best, li];
 }
 function shBuild() {
-  const A = g.ad, dep = SH_DEP[A.i] + (g.L === 2 ? 6 : 0);
+  const A = g.ad, dep = (g.mini ? 34 : SH_DEP[A.i]) + (g.L === 2 ? 6 : 0);
   arena(SH_SIZE[0], SH_SIZE[1]); plTint(A.bio);
   Object.assign(A, { shaft: true, fin: false, bot: -dep, L: [], dn: [], lamps: [], reds: [] });
   A.L.push({ x: 0, z: 0, w: 2.2, d: 1.6, y: 0 });   /* the top: everyone starts here */
   /* floors that fill the shaft with a few holes, like Downwell: you land, find a hole past the foes, drop to the next.
      A floor's holes never sit right under the last floor's holes, so you always have to move. */
   const C = 4, R = 3, cw = 2 * W / C, cz = 2 * D / R, wp = SH_WALK[A.bio], fp = SH_FLY[A.bio];
-  const nh = Math.max(1, [3, 2, 2][A.i] - (g.L === 2 ? 1 : 0));
+  const nh = Math.max(1, [3, 2, 2][Math.min(2, A.i)] - (g.L === 2 ? 1 : 0));
   let prev = [[1, 1], [2, 1]], y = -4, fl = 0;
   const cellX = c => -W + cw * (c + 0.5), cellZ = r => -D + cz * (r + 0.5);
   while (y > A.bot + 3) {
@@ -14387,19 +14458,24 @@ function shBuild() {
       }
     }
     /* walkers stand by a hole; fliers hang just under a hole, in the way of whoever drops through */
-    const nw = (fl === 0 ? 1 : rr() < 0.75 ? 1 : 0) + (g.L === 2 || A.i === 2 ? 1 : 0);
+    const nw = Math.min(3, 1 + (fl > 0 ? 1 : 0) + (rr() < 0.5 ? 1 : 0) + (g.L === 2 || A.i === 2 ? 1 : 0));
     for (let k = 0; k < nw && runs.length; k++) {
       const li = rpick(runs), L = A.L[li], h = holes[k % holes.length];
-      const t = fl === 0 ? (A.bio === 1 ? 'pl_skull' : 'pl_hop') : wp[(fl + k) % wp.length];
-      const e = plFoe(t, clamp(cellX(h[0]), L.x - L.w + 0.4, L.x + L.w - 0.4), clamp(cellZ(h[1]), L.z - L.d + 0.4, L.z + L.d - 0.4), { delay: 0 });
+      const t = fl === 0 && k === 0 ? (A.bio === 1 ? 'pl_skull' : 'pl_hop') : wp[(fl + k) % wp.length];
+      const bx = k < holes.length ? cellX(h[0]) : rnd(L.x - L.w, L.x + L.w), bz = k < holes.length ? cellZ(h[1]) : rnd(L.z - L.d, L.z + L.d);
+      const e = plFoe(t, clamp(bx, L.x - L.w + 0.4, L.x + L.w - 0.4), clamp(bz, L.z - L.d + 0.4, L.z + L.d - 0.4), { delay: 0 });
       e.sy = L.y; e.lg = li;
     }
-    if (fl > 0 && rr() < 0.65 + (g.L === 2 ? 0.2 : 0)) {
-      const h = rpick(holes), e = plFoe(rpick(fp), cellX(h[0]), cellZ(h[1]), { delay: 0 });
-      e.sy = y - rnd(1.2, 2.2); e.lg = -1; e.guard = [cellX(h[0]), cellZ(h[1])];
+    /* fliers hang under the holes, in the way of whoever drops through, and come up at you */
+    const nf = fl > 0 ? 1 + (rr() < 0.5 + (g.L === 2 ? 0.2 : 0) ? 1 : 0) : 0;
+    for (let k = 0; k < nf; k++) {
+      const h = holes[k % holes.length], e = plFoe(rpick(fp), cellX(h[0]) + rnd(-0.4, 0.4), cellZ(h[1]) + rnd(-0.4, 0.4), { delay: 0 });
+      e.sy = e.sy0 = y - rnd(1.2, 2.2); e.lg = -1; e.guard = [cellX(h[0]), cellZ(h[1])];
     }
-    /* now and then a small ledge in the gap under a floor, to land on or get in the way */
     const gap = rnd(4.4, 5.6);
+    /* a wisp loose in the gap, that drifts to your height */
+    if (fl > 0 && rr() < 0.6) { const e = plFoe('pl_wisp', rnd(-W + 0.8, W - 0.8), rnd(-D + 0.8, D - 0.8), { delay: 0 }); e.sy = y - gap * rnd(0.3, 0.7); e.lg = -1; }
+    /* now and then a small ledge in the gap under a floor, to land on or get in the way */
     if (rr() < 0.5 && y - gap > A.bot + 3) {
       const w = rnd(0.8, 1.3), d = rnd(0.7, 1.0), h = rpick(holes);
       A.L.push({ x: clamp(cellX(h[0]) + rnd(-0.6, 0.6), -W + w + 0.2, W - w - 0.2), z: clamp(cellZ(h[1]) + rnd(-0.5, 0.5), -D + d + 0.2, D - d - 0.2), w, d, y: y - gap * rnd(0.4, 0.6) });
@@ -14485,7 +14561,7 @@ function shLand(p, li) {
     pop('COMBO x' + n + ' +' + n + 'g', p.x, p.sy - PLV.cd + 2.2, p.z, 'gold'); sfx('coin');
   }
   p.sCombo = 0;
-  if (li === -1) shFinish();
+  if (li === -1 && !(g.mini && A.mb && !A.mb.dead)) shFinish();   /* the mini boss follows you to the floor */
 }
 /* someone reached the floor: the pool island at the bottom ends the room */
 function shFinish() {
@@ -14551,6 +14627,16 @@ function shAfter(dt) {
   /* enemy shots stay at the height they were fired at; once you are well past it, it is gone */
   const me = g.me && !g.me.dead ? g.me : leadP() || g.p;
   for (const b of g.bullets) { if (b.sy === undefined) b.sy = me ? me.sy : 0; if (!liveP().some(p => Math.abs(p.sy - b.sy) < 1.6)) b.dead = true; }
+  /* a foe that waits below someone falling toward it moves under them: walkers along their ledge, fliers rise to meet them */
+  for (const e of g.enemies) {
+    if (e.dead || !e.off || e.sy === undefined || e.spawnT > 0 || e.big || e.type === 'pl_lamp') continue;
+    let p = null, bd = 6;
+    for (const q of liveP()) { const d = q.sy - e.sy; if (d > 0 && d < bd) { bd = d; p = q; } }
+    if (!p) continue;
+    const v = (e.lg >= 0 ? 2.0 : 1.6) * eSpd() * dt;
+    e.x += clamp(p.x - e.x, -v, v); e.z += clamp(p.z - e.z, -v, v);
+    if (e.guard && e.sy0 !== undefined) e.sy = Math.min(e.sy0 + 1.2, e.sy + 1.3 * eSpd() * dt);
+  }
   /* walkers stay on their ledge; wisps drift to your height */
   for (const e of g.enemies) {
     if (e.dead || e.sy === undefined) continue;
@@ -14560,6 +14646,9 @@ function shAfter(dt) {
       e.x = clamp(e.x, L.x - L.w + 0.3, L.x + L.w - 0.3); e.z = clamp(e.z, L.z - L.d + 0.3, L.z + L.d - 0.3); e.sy = L.y;
     } else if (e.guard) {
       e.x = clamp(e.x, e.guard[0] - 1.2, e.guard[0] + 1.2); e.z = clamp(e.z, e.guard[1] - 1.2, e.guard[1] + 1.2);
+    } else if (e.big) {
+      const h = leadP() || g.p;
+      if (h && !h.dead) e.sy += clamp(h.sy - 0.3 - e.sy, -6 * dt, 6 * dt);
     } else if (e.type === 'pl_wisp' && !e.big) {
       let best = null, bd = 8;
       for (const p of liveP()) { const d = Math.abs(p.sy - e.sy); if (d < bd) { bd = d; best = p; } }
@@ -14649,12 +14738,16 @@ defArea({
     { name: 'Bone Falls', sub: 'Red ledges fire if you stand on them. A skull you hit turns red and charges, so stomp it first', rule: 'Red ledges fire after a short fill. Hit skulls turn red and can\'t be stomped.' },
     { name: 'Hollow Falls', sub: 'Purple ledges crumble under you. Landing no longer reloads: stomp foes or break the lamps. Murks drift on set paths', rule: 'Purple ledges crumble. Stomps give 2 shots, lamps refill. Murks can\'t be stomped.' }
   ],
-  mini: { name: 'The Spray Wisp', sub: 'A giant wisp that can\'t be stomped. Shoot it, dodge its fans, break lamps to reload.', size: [8, 7.5],
-    add() { const s = plSpot(2.5), t = rr() < 0.5 ? 'pl_lamp' : 'pl_wisp'; plFoe(t, s[0], s[1], t === 'pl_lamp' ? { delay: 0.7, hp: 1 } : { delay: 0.7 }); } },
+  mini: { name: 'The Spray Wisp', sub: 'A giant wisp follows you down the shaft. It can\'t be stomped: shoot down at it, dodge its fans, break lamps to reload.', size: [8, 7.5], noSlam: true,
+    add() {
+      const h = leadP() || g.p, A = g.ad;
+      if (A.shaft) { if (A.fin) return; const e = plFoe('pl_wisp', rnd(-W + 0.8, W - 0.8), rnd(-D + 0.8, D - 0.8), { delay: 0.7 }); e.sy = Math.max(A.bot + 0.5, (h ? h.sy : 0) - rnd(1, 3)); e.lg = -1; return; }
+      const s = plSpot(2.5), t = rr() < 0.5 ? 'pl_lamp' : 'pl_wisp'; plFoe(t, s[0], s[1], t === 'pl_lamp' ? { delay: 0.7, hp: 1 } : { delay: 0.7 });
+    } },
   boss: { name: 'Deep Maw', sub: 'Shoot its eye while it is open. Dodge the falling teeth. When it sinks, jump in after it', size: [8, 7.5] },
   enter(i) {
     const A = g.ad;
-    Object.assign(A, { i, isl: 0, n: i < 3 ? PL_N[i] : 1, sz0: (g.rs >>> 4) % PL_SZ.length, bio: i < 3 ? i : 0, fall: 0, mid: false, autoT: 0,
+    Object.assign(A, { i, isl: 0, n: i < 3 ? PL_N[i] : 1, sz0: (g.rs >>> 4) % PL_SZ.length, bio: i < 3 ? i : g.mini ? 2 : 0, fall: 0, mid: false, autoT: 0,
       islT: 0, brkT: 2.2, lamps: [], reds: [], pool: false, boss: i === 3 && !g.mini, phase: 1, mawId: 0, shaft: false });
     plVis();
     eachP(p => { p.sy = 0; p.svy = 0; p.sOn = -1; p.sCombo = 0; });
@@ -14664,14 +14757,18 @@ defArea({
         'Purple ledges crumble. Stomp foes or break lamps to reload.'][i]);
       return;
     }
-    plIsland(); placeTopAll();
     if (i === 3 && g.mini) {
-      const e = plFoe('pl_wisp', 0, -D + 2.2, { hp: foeHp(300) });
-      e.big = true; e.noStomp = true; e.noShove = true; e.cd = 2.5;
+      /* the mini boss: a hollow shaft (crumbling ledges, lamps reload) with the giant wisp coming down it with you */
+      placeTopAll(); shBuild();
+      const e = plFoe('pl_wisp', 0, -D + 1.2, { hp: foeHp(300), delay: 0 });
+      e.big = true; e.noStomp = true; e.noShove = true; e.cd = 2.5; e.sy = -2.6; e.lg = -1;
       miniMark(e, 2.0);
-      for (let k = 0; k < 2; k++) { const s = plSpot(2.5); plFoe('pl_lamp', s[0], s[1], { hp: 1 }); }
       sfx('roar');
-    } else if (i === 3) {
+      hint('The Spray Wisp follows you down. Shoot down at it while you fall. Break lamps to reload.');
+      return;
+    }
+    plIsland(); placeTopAll();
+    if (i === 3) {
       const e = plFoe('pl_maw', 0, -D + 1.8, { hp: foeHp(360) });
       e.boss = true; e.heavy = true; e.noStomp = true; e.noShove = true; e.phase = 1; e.st = 'intro'; e.t = 1.4; e.shield = true;
       e.tx = 0; e.txT = 0; e.toothT = 2.5; e.hp0 = e.hp;
@@ -14682,7 +14779,8 @@ defArea({
       'Keep moving: the ground breaks. Break lamps to reload.', 'Shoot the eye while it is open.'][i]);
   },
   update(dt) {
-    const A = g.ad; if (A.shaft) { shUpdate(dt); return; }
+    const A = g.ad;
+    if (A.shaft) { if (g.mini && A.mb && A.mb.dead && !A.fin) { shFinish(); return; } shUpdate(dt); return; }
     if (!A.hole) return;
     if (A.fall > 0) {
       A.fall -= dt;
@@ -15574,7 +15672,7 @@ function swRoll(i) {
 
 /* ================= THE AREA ================= */
 defArea({
-  haz: true,
+  haz: true, shapeLate: true,   // shaped once the room has its own size, before its props
   id: 'swarm', name: 'Mothlight Hollow', tag: 'Gems level up your run', color: 0xb39bff,
   pal: [0x2c332e, 0x272d29, 0x6b5a8a], size: [7.5, 10], view: 'top',
   rooms: [
@@ -15593,6 +15691,7 @@ defArea({
       sched: i < 3 ? swMix(i) : null, lay: V.lay, set: V.set, edge: V.edge, lane: V.lane, hoard: V.hoard });
     /* a new room shape: rebuild the floor and put the players back on the (always clear) start spot before any prop goes down */
     if (V.size && (Math.abs(V.size[0] - W) > 1e-3 || Math.abs(V.size[1] - D) > 1e-3)) { arena(V.size[0], V.size[1]); placeTopAll(); }
+    if (i < 3 && !g.mini) { roomShape(); roomHazards(); }
     SW_LAYS[V.lay](i);
     swDecor(i === 3 ? 10 : 16);
     for (let k = 0; k < (i === 3 ? 1 : 2); k++) { const s = swSpot(3.5); swLantern(s[0], s[1]); }
