@@ -1067,12 +1067,24 @@ function buildFloor(w, d) {
   });
   for (const im of [top, side]) { im.frustumCulled = false; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; arenaG.add(im); }
   slabTint();
-  const wh = 1.1, th = 0.6;
-  add(arenaG, geo.box, wallMat, 2 * w + 1.2, 0.4, th, 0, 0.2, d + 0.3);
-  add(arenaG, geo.box, wallMat, th, wh, 2 * d + 1.2, -w - 0.3, wh / 2, 0);
-  add(arenaG, geo.box, wallMat, th, 0.4, 2 * d + 1.2, w + 0.3, 0.2, 0);
+  const wh = 1.1, th = 0.6, wb = [];
+  /* walls are blocks too: fill each wall's box with third-unit blocks, the top row a little lighter */
+  const vwall = (cx, cz, sx, h, sz) => {
+    const nx = Math.max(1, Math.round(sx / BS)), ny = Math.max(1, Math.round(h / BS)), nz = Math.max(1, Math.round(sz / BS));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++)
+      wb.push([cx - sx / 2 + (i + 0.5) * sx / nx, (j + 0.5) * h / ny, cz - sz / 2 + (k + 0.5) * sz / nz, sx / nx, h / ny, sz / nz, j === ny - 1]);
+  };
+  vwall(0, d + 0.3, 2 * w + 1.2, 0.4, th);
+  vwall(-w - 0.3, 0, th, wh, 2 * d + 1.2);
+  vwall(w + 0.3, 0, th, 0.4, 2 * d + 1.2);
   const segs = [[-w - 0.6, -3 - GATE_HW], [-3 + GATE_HW, -GATE_HW], [GATE_HW, 3 - GATE_HW], [3 + GATE_HW, w + 0.6]];
-  segs.forEach(s => add(arenaG, geo.box, wallMat, s[1] - s[0], wh, th, (s[0] + s[1]) / 2, wh / 2, -d - 0.3));
+  segs.forEach(s => vwall((s[0] + s[1]) / 2, -d - 0.3, s[1] - s[0], wh, th));
+  {
+    const im = new THREE.InstancedMesh(geo.box, wallMat, wb.length), o = new THREE.Object3D(), c = new THREE.Color();
+    wb.forEach((q, i) => { o.position.set(q[0], q[1], q[2]); o.scale.set(q[3], q[4], q[5]); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+      const v = (q[6] ? 1.1 : 1) * (1 + (hash2(q[0] * 3.1 + q[1] * 7, q[2] * 2.3) - 0.5) * 0.14); im.setColorAt(i, c.setRGB(v, v, v)); });
+    im.frustumCulled = false; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; arenaG.add(im);
+  }
   [[-w - 0.3, -d - 0.3], [w + 0.3, -d - 0.3], [-w - 0.3, d + 0.3], [w + 0.3, d + 0.3]].forEach(p => {
     add(arenaG, geo.cyl, trimMat, 0.38, 1.5, 0.38, p[0], 0.75, p[1]);
     add(arenaG, geo.sphere, M.yellow, 0.14, 0.14, 0.14, p[0], 1.62, p[1]);
@@ -1104,16 +1116,7 @@ function setGate(i, open, color) {
 const hubG = new THREE.Group(); floorG.add(hubG);
 const STALL = { x: W - 1.9, z: 1.6, r: 0.75 };
 {
-  const wood = lam(0x7a5236), cloth1 = lam(0xb06bff), cloth2 = lam(0xffd166);
-  add(hubG, geo.box, wood, 0.9, 0.85, 2.2, W - 0.7, 0.43, STALL.z);
-  add(hubG, geo.box, lam(0x5a3a26), 1.0, 0.08, 2.3, W - 0.7, 0.88, STALL.z);
-  [-1, 1].forEach(s => add(hubG, geo.cyl, wood, 0.06, 1.9, 0.06, W - 1.12, 0.95, STALL.z + s * 1.05));
-  for (let i = 0; i < 4; i++) add(hubG, geo.box, i % 2 ? cloth2 : cloth1, 1.3, 0.1, 0.6, W - 0.75, 1.9, STALL.z - 0.9 + i * 0.6);
-  const bot = new THREE.Group(); bot.position.set(W - 0.55, 0.9, STALL.z); hubG.add(bot);
-  add(bot, geo.sphere, lam(0xffd166), 0.32, 0.3, 0.32, 0, 0.3, 0);
-  add(bot, geo.box, lam(0x2a1f3a), 0.36, 0.12, 0.2, -0.18, 0.35, 0);
-  add(bot, geo.box, basic(0xb06bff), 0.04, 0.05, 0.3, -0.29, 0.35, 0);
-  [[-0.4, 0.5], [-0.4, 0.95], [-0.4, 1.4]].forEach(o => add(hubG, geo.sphere, basic([0x3aa0ff, 0xff4d5e, 0xb06bff][Math.floor(o[1] * 2) % 3]), 0.1, 0.1, 0.1, W - 0.7 + o[0], 0.98, STALL.z - 0.7 + o[1]));
+  /* the stall itself is built from blocks in 2c-vc.js */
   add(hubG, geo.circle, basic(0xffd166, 0.35), STALL.r, 1, STALL.r, STALL.x, 0.02, STALL.z);
   add(hubG, geo.outline, basic(0xffd166, 0.8), STALL.r, 1, STALL.r, STALL.x, 0.025, STALL.z);
   [[-W + 0.9, 2.5], [-W + 0.9, -2.5], [W - 0.9, -2.5]].forEach(p => {
@@ -3011,6 +3014,19 @@ const SIDEV = (() => {
   return { ledge, pillar, shaft, theme, fx, tiles, strip };
 })();
 SIDEV.shaft(shaftScroll, SW);
+/* ----- the hub's charm stall in blocks: wood counter, striped awning, potions and the shop robot ----- */
+{
+  const B = [], b3 = 1 / 3, x0 = W - 1.15, z0 = STALL.z, hs = (x, z) => hash2(x * 5.3, z * 3.1);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 7; k++)
+    B.push([x0 + (i + 0.5) * 0.3, (j + 0.5) * 0.283, z0 - 1.05 + (k + 0.5) * 0.3, 0.3, 0.283, 0.3, j === 2 ? 0x5a3a26 : (hs(i + k, j) < 0.5 ? 0x7a5236 : 0x6a4630)]);
+  for (const s of [-1, 1]) for (let j = 0; j < 11; j++) B.push([W - 1.12, (j + 0.5) * 0.18, z0 + s * 1.05, 0.14, 0.18, 0.14, 0x6a4630]);
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 8; k++) B.push([W - 1.35 + (i + 0.5) * b3, 1.95 - i * 0.06, z0 - 1.2 + (k + 0.5) * 0.3, b3, 0.1, 0.3, (k >> 1) % 2 ? 0xffd166 : 0xb06bff]);
+  [[0x3aa0ff, -0.55], [0xff4d5e, 0], [0xb06bff, 0.55]].forEach(([c, dz], n) => { const bx = x0 + 0.25; B.push([bx, 0.95, z0 + dz, 0.14, 0.2, 0.14, c], [bx, 1.08, z0 + dz, 0.07, 0.06, 0.07, 0xc8a870]); });
+  const rx = W - 0.55;
+  B.push([rx, 1.15, z0, 0.42, 0.4, 0.42, 0xffd166], [rx - 0.21, 1.2, z0, 0.04, 0.12, 0.32, 0x2a1f3a], [rx - 0.23, 1.2, z0, 0.03, 0.04, 0.24, 0xb06bff],
+    [rx, 1.42, z0, 0.04, 0.14, 0.04, 0x9aa3c0], [rx, 1.52, z0, 0.08, 0.08, 0.08, 0xb06bff], [rx, 0.92, z0, 0.3, 0.08, 0.3, 0x8a6a30]);
+  const m = new THREE.Mesh(VC.geom(B), new THREE.MeshLambertMaterial({ vertexColors: true })); m.userData.nonet = true; hubG.add(m);
+}
 
 /* ================= GAME STATE ================= */
 const g = {
