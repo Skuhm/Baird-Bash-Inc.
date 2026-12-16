@@ -4084,7 +4084,7 @@ function addFire(x, z) {
   g.fires.push({ x, z, life: 1.6, tick: 0, mesh: m });
 }
 /* the dash is a leap: landing on a foe stomps it, so every stomp power works in every room */
-const NO_STOMP = { spiker: 1, bh_ringer: 1, cr_sparker: 1, pl_maw: 1, sw_bramble: 1, tv_slab: 1 };
+const NO_STOMP = { spiker: 1, bh_ringer: 1, cr_sparker: 1, pl_maw: 1, sw_bramble: 1 };   /* the Sarcophagus sets noStomp itself: it can be stomped only while stuck */
 function canStomp(e) { return !e.noStomp && !NO_STOMP[e.type] && !e.fly; }
 function leapStomp(kx, kz) {
   const p = g.p; let best = null, bd = 1e9;
