@@ -5835,7 +5835,14 @@ function mouseAimXZ(p) {
   if (!MOU.has) return null;
   const r = renderer.domElement.getBoundingClientRect(); if (!r.width || !r.height) return null;
   MV2.set((MOU.x - r.left) / r.width * 2 - 1, -((MOU.y - r.top) / r.height) * 2 + 1);
-  MRAY.setFromCamera(MV2, camera);
+  /* the camera is drawn with a flat (orthographic) lens, which setFromCamera treats as a perspective one and pulls the
+     point toward the middle of the screen; cast from the pointer's near point to its far point instead, right for both */
+  if (typeof pixProj === 'function') pixProj();
+  camera.updateMatrixWorld();
+  MRAY.ray.origin.set(MV2.x, MV2.y, -1).unproject(camera);
+  MRAY.ray.direction.set(MV2.x, MV2.y, 1).unproject(camera).sub(MRAY.ray.origin).normalize();
+  const inSh = g.scene === 'area' && g.area === 'plunge' && !!(g.ad && g.ad.shaft) && typeof PLV !== 'undefined';
+  MPL.constant = -((inSh ? (PLV.ry.get(p) || 0) : 0) + 0.8);   /* the pointer is read at the hero's own height (the Plunge shaft moves it) */
   if (!MRAY.ray.intersectPlane(MPL, MHIT)) return null;
   const dx = MHIT.x - p.x, dz = MHIT.z - p.z, d = Math.hypot(dx, dz);
   return d > 0.05 ? [dx / d, dz / d] : null;
@@ -6736,7 +6743,10 @@ function updatePlayer(dt, c) {
   } else {
     const sp = TUNE.pSpeed * speedMul() * (p.swingT > 0 ? 0.5 : 1), k = Math.min(1, dt * 16);
     p.vx += (c.mx * sp - p.vx) * k; p.vz += (c.mz * sp - p.vz) * k;
-    if (c.mag > 0.2 && p.swingT <= 0) p.face = turn(p.face, Math.atan2(c.mx, c.mz), 18 * dt);
+    if (p.swingT <= 0) {
+      if (c.aim && (c.ax || c.az)) p.face = Math.atan2(c.ax, c.az);   /* aiming (the mouse pointer on a computer): face it, so walking never turns the hero away */
+      else if (c.mag > 0.2) p.face = turn(p.face, Math.atan2(c.mx, c.mz), 18 * dt);
+    }
   }
   p.x += (p.vx + p.kvx) * dt; p.z += (p.vz + p.kvz) * dt;
   const kd = Math.exp(-9 * dt); p.kvx *= kd; p.kvz *= kd;
@@ -8294,6 +8304,7 @@ function bh_aimStep(p, c, dt) {
   if (c.aim || c.autoFire) B.aim = B.pre;                 // the aim stick, or auto-fire, aims every shot itself
   else if (c.shoot) { if (!(B.lockT > 0 && B.aim !== null)) B.aim = B.pre; }
   else if (held && B.aim === null) B.aim = B.pre;
+  B.mouse = !!c.mouseAim; B.held = held || (B.mouse && kbDown('aim'));   /* with a mouse the aim is always on, so the gun only comes out while shooting or holding aim */
   if (held) B.lockT = BH.LOCK;
   else if (B.lockT > 0) { B.lockT -= dt; if (B.lockT <= 0) { B.lockT = 0; B.aim = null; } }
   return held;
@@ -17815,12 +17826,22 @@ function lookApply(force) {
   if (hs) hs.forEach((o, i) => { if (o) o.visible = !CUST.b && i === lk.head; });
 }
 /* your own hero, built by the hero creator (2d-creator.js): it replaces the default body; the sword, the gun and the boots stay */
-const CUST = { b: null, hand: false, refH: 0, wt: 0, last: 0 };
+const CUST = { b: null, hand: false, handJ: null, refH: 0, wt: 0, last: 0 }, CUST_HV = new THREE.Vector3();
 function custApply(vc) {
   const B = hero.body;
-  if (CUST.b) { B.remove(CUST.b.root); try { CRT.disposeBody(CUST.b); } catch (e) {} CUST.b = null; CUST.hand = false; }
+  if (CUST.b) { B.remove(CUST.b.root); try { CRT.disposeBody(CUST.b); } catch (e) {} CUST.b = null; CUST.hand = false; CUST.handJ = null; }
   let b = null;
-  if (vc && CRT) { try { b = CRT.makeBody(vc); } catch (e) { b = null; } }
+  if (vc && CRT) {
+    try { b = CRT.makeBody(vc); } catch (e) { b = null; }
+    /* a hero made with empty hands still fights with a sword: build it holding one, so the blade sits in its own hand and swings with its arm */
+    if (b && !b.root.getObjectByName('handRP')) {
+      try {
+        const v2 = JSON.parse(JSON.stringify(vc)); v2.parts = Object.assign({}, v2.parts || {}, { main: 'sword' });
+        const b2 = CRT.makeBody(v2);
+        if (b2 && b2.root.getObjectByName('handRP')) { CRT.disposeBody(b); b = b2; } else if (b2) CRT.disposeBody(b2);
+      } catch (e) { /* keep the empty-handed body */ }
+    }
+  }
   const hs = LOOK.heads || [];
   for (const o of B.children) if (o !== hero.sword && o !== hero.boots && hs.indexOf(o) < 0) o.visible = !b;
   if (!b) return;
@@ -17830,7 +17851,7 @@ function custApply(vc) {
   b.root.scale.setScalar(h / Math.max(0.01, b.h));
   b.root.rotation.y = 0;
   B.add(b.root);
-  CUST.b = b; CUST.hand = !!b.root.getObjectByName('handRP');
+  CUST.b = b; CUST.hand = !!b.root.getObjectByName('handRP'); CUST.handJ = CUST.hand ? b.root.getObjectByName('handRP').parent : null;
   B._lg = null;
 }
 /* walk, attack and idle from the creator's own animations, driven by the hero's state */
@@ -19911,7 +19932,7 @@ const NET = (function () {
     } else {
       const k = Math.min(1, dt * 16), sp = TUNE.pSpeed * (G.swT > 0 ? 0.5 : 1);
       G.wvx += (mx * sp - G.wvx) * k; G.wvz += (mz * sp - G.wvz) * k;
-      if (mag > 0.2 && G.swT <= 0) G.face = turn(G.face, Math.atan2(mx, mz), 18 * dt);
+      if (G.swT <= 0) { if (c && c.aim && (c.ax || c.az)) G.face = Math.atan2(c.ax, c.az); else if (mag > 0.2) G.face = turn(G.face, Math.atan2(mx, mz), 18 * dt); }
     }
     G.px += (G.wvx + G.kvx) * dt; G.pz += (G.wvz + G.kvz) * dt;
     { const ex = (G.puX || 0) - (G.paX || 0), ez = (G.puZ || 0) - (G.paZ || 0);
@@ -23738,9 +23759,10 @@ function renderHero(p, now) {
     if (p.swingT > 0) { const k = 1 - p.swingT / p.swingDur; hero.sword.rotation.y = p.swingDir * (-1.4 + 2.8 * Math.min(1, k * 2.2)); }
     else hero.sword.rotation.y = 0.35 + Math.sin(now * 3) * 0.05;
     /* Barrage Hall: the sword turns into the gun while you shoot (and a moment after), pointed where you aim */
-    const BH_ = p.bh, gunOn = g.scene === 'area' && g.area === 'bullet' && !!BH_ && !g.roomDone && (BH_.aim !== null || (BH_.lastShot > 0 && g.t - BH_.lastShot < 1.5));
+    const BH_ = p.bh, gunOn = g.scene === 'area' && g.area === 'bullet' && !!BH_ && !g.roomDone && (BH_.held || (BH_.aim !== null && !BH_.mouse) || (BH_.lastShot > 0 && g.t - BH_.lastShot < 1.5));
     const gun = heroGun(hero.sword);
     if (gun.visible !== gunOn || hero.sword._cu !== CUST.hand) { gun.visible = gunOn; hero.sword._cu = CUST.hand; for (const o of hero.sword.children) if (o !== gun) o.visible = !gunOn && !CUST.hand; }   /* your own hero's weapon stands in for the sword */
+    if (CUST.handJ && CUST.handJ.children.length) for (const o of CUST.handJ.children) if (o.name === 'handRP' && o.visible === gunOn) o.visible = !gunOn;   /* your own hero's blade goes away while the gun is out */
     if (gunOn) { let r = (BH_.aim !== null ? BH_.aim : p.face) - p.face; r = Math.atan2(Math.sin(r), Math.cos(r)); hero.sword.rotation.set(0, r, 0); }
     hero.body.position.y = Math.abs(Math.sin(g.t * 12)) * Math.min(1, Math.hypot(p.vx, p.vz) / 5) * 0.08;
     hero.shadow.position.set(p.x, 0.012 + (inSh ? (PLV.rsh.get(p) || 0) : 0), p.z);
@@ -23755,7 +23777,11 @@ function renderHero(p, now) {
       if (lg[2]) lg[2].rotation.x = air ? -1.2 : -sw * 0.7;
     }
   }
-  if (CUST.b) custAnim(p, now);
+  if (CUST.b) {
+    custAnim(p, now);
+    /* the Barrage gun (and the sword's swing point) follows your own hero's hand, wherever its arm is */
+    if (CUST.handJ) { CUST.b.root.updateMatrixWorld(true); CUST.handJ.getWorldPosition(CUST_HV); hero.body.worldToLocal(CUST_HV); hero.sword.position.copy(CUST_HV); }
+  } else if (hero.sword.position.x !== 0.36) hero.sword.position.set(0.36, 0.5, 0.05);
   if (g.arc) {
     const a = g.arc;
     hero.arc.visible = true;
