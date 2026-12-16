@@ -494,7 +494,7 @@ const POWERS = [
   { id: 'dodge', fam: 'shade', name: 'Extra Dodge', hook: 'DASH', max: 1, lbl: 'Dash charges', val: l => String(1 + l),
     desc: 'Dash twice in a row. You can\'t be hit while dashing.' },
   { id: 'backstab', fam: 'shade', name: 'Backstab', hook: 'POSITION', max: 1, lbl: 'Hits from behind', val: l => l ? 'always crit' : 'normal',
-    desc: 'Hits on a foe\'s back always crit. In The Plunge, stomps count.' },
+    desc: 'Hits on a foe\'s back always crit, and so do stomps.' },
   { id: 'pressure', fam: 'shade', name: 'Pressure', hook: 'FINISHER', max: 3, req: ['adren'], lbl: 'Adrenaline per finisher', val: l => l ? '+' + V3([0, 1, 2, 3], l) + ' ' + (l === 1 ? 'stack' : 'stacks') : 'none',
     desc: 'Each finisher also gives Adrenaline stacks.' },
   { id: 'exec', fam: 'shade', name: 'Executioner', hook: 'FINISHER', max: 1, req: ['step', 'freeze'], lbl: 'Finisher on a marked or frozen foe', val: l => l ? 'always crits' : 'normal',
@@ -505,7 +505,7 @@ const POWERS = [
   { id: 'wire', fam: 'volt', name: 'Live Wire', hook: 'SWING', max: 3, lbl: 'Zap chance on a swing', val: l => l ? V3([0, 30, 45, 60], l) + '% for +' + V3([0, 6, 8, 10], l) + ' Volt damage' : 'none',
     desc: 'Swings can zap the foe for extra Volt damage, which shocks it.' },
   { id: 'tstomp', fam: 'volt', name: 'Thunder Stomp', hook: 'STOMP', max: 3, lbl: 'Shockwave on a stomp', val: l => l ? V3([0, 10, 15, 20], l) + ' Volt damage nearby' : 'none',
-    desc: 'In The Plunge, stomping a foe sends out a shockwave.' },
+    desc: 'Stomping a foe sends out a shockwave.' },
   { id: 'cap', fam: 'volt', name: 'Capacitor', hook: 'CHARGE', max: 3, lbl: 'Time to charge', val: l => l ? V3([0, 5, 4, 3], l) + 's' : 'none',
     desc: 'A meter fills while you fight. When full, your next hit gets +100% and arcs to 1 more foe for half its damage.' },
   { id: 'chain', fam: 'volt', name: 'Chain Lightning', hook: 'VOLT OR EMBER HITS', max: 3, req: VOLT_DMG.concat(EMBER_DMG), lbl: 'Arc to 2 nearby foes', val: l => l ? V3([0, 4, 6, 8], l) + ' Volt damage each' : 'none',
@@ -570,7 +570,7 @@ const MASTERIES = [
   { id: 'crusher', name: 'Guard Crusher', desc: '+50% damage to foes with a guard bar or shield.' },
   { id: 'momentum', name: 'Momentum', desc: 'Each kill gives back a dash charge.' },
   { id: 'clean', name: 'Clean Finish', desc: 'Your first hit after a dash counts as a finisher, so finisher powers trigger.' },
-  { id: 'boots', name: 'Heavy Boots', desc: 'Stomps count as finishers and give you 2 extra shots.' },
+  { id: 'boots', name: 'Heavy Boots', desc: 'Stomps count as finishers. In The Plunge they also give you 2 extra shots.' },
   { id: 'devotion', name: 'Devotion', desc: '+5% damage for each power you hold from your inspirations\' families.' },
   { id: 'iron', name: 'Iron Skin', desc: 'Take 15% less damage from everything.' },
   { id: 'thirst', name: 'Bloodthirst', desc: 'Heal 2 HP on every kill.' },
@@ -2989,7 +2989,7 @@ function emptySlots() { let n = 0; for (let i = 0; i < SLOTS; i++) if (!g.charms
 function newPlayer() {
   const L = g.L;
   return { x: 0, z: D - 1.3, y: 0, vx: 0, vz: 0, vy: 0, kvx: 0, kvz: 0, face: Math.PI, dir: 1, hp: TUNE.maxHp[L], maxHp: TUNE.maxHp[L],
-    iframe: 0, dashT: 0, dashI: 0, dashCd: 0, dashCharges: 1, dashMax: 1, dashDx: 0, dashDz: 1, flameT: 0, lastDash: -9,
+    iframe: 0, dashT: 0, dashI: 0, dashCd: 0, dashCharges: 1, dashMax: 1, dashDx: 0, dashDz: 1, landX: 0, landZ: 0, flameT: 0, lastDash: -9,
     swingT: 0, swingDur: 0.2, hitDone: true, combo: 2, comboT: 0, buffer: false, swingDir: 1, dead: false, capF: 0, cleanReady: false, lastAtk: -9, dashId: 0,
     grounded: false, ledge: null, dropT: 0, dropL: null, downPrev: false, ammo: TUNE.ammo, ammoMax: TUNE.ammo, shotCd: 0, dice: TUNE.startDice | 0 };
 }
@@ -3765,6 +3765,7 @@ function updatePlayer(dt, c) {
       p.face = Math.atan2(p.dashDx, p.dashDz);
       p.dashT = TUNE.dashTime; p.dashI = TUNE.dashIframes; p.swingT = 0; p.hitDone = true; p.comboT = 0; p.buffer = false; p.flameT = 0; p.lastDash = g.t;
       p.dashId++; p.cleanReady = true;
+      p.landX = p.x + p.dashDx * TUNE.dashSpeed * TUNE.dashTime; p.landZ = p.z + p.dashDz * TUNE.dashSpeed * TUNE.dashTime;
       burst(p.x, 0.2, p.z, 5, 0x9ffcff, 2, 0.1);
       sfx('dash');
     } else sfx('nope');
@@ -3775,6 +3776,7 @@ function updatePlayer(dt, c) {
     if (lv('trail') && g.scene !== 'hub') { p.flameT -= dt; if (p.flameT <= 0) { p.flameT = 0.03; addFire(p.x, p.z); } }
     if (g.scene !== 'hub') for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0 || e.shoveId === p.dashId || e.noShove) continue;
+      if (canStomp(e) && Math.hypot(e.x - p.landX, e.z - p.landZ) < e.r + TUNE.pR + 0.5) continue;   /* the foe you'll land on isn't kicked away */
       if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.2) { e.shoveId = p.dashId; shoveFoe(e, p.dashDx, p.dashDz, TUNE.shove); }
     }
     if (lv('step') && g.scene !== 'hub') for (const e of g.enemies) {
@@ -3785,7 +3787,7 @@ function updatePlayer(dt, c) {
       if (e.dead || e.spawnT > 0 || e.bdId === p.dashId) continue;
       if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.35) { e.bdId = p.dashId; strike(e, 'slash', TUNE.base[0], p.dashDx * TUNE.kb[0], p.dashDz * TUNE.kb[0], 0.22); }
     }
-    if (p.dashT <= 0) { p.vx *= 0.25; p.vz *= 0.25; dashEnd(); }
+    if (p.dashT <= 0) { p.vx *= 0.25; p.vz *= 0.25; if (g.scene !== 'hub') leapStomp(); dashEnd(); }
   } else {
     const sp = TUNE.pSpeed * speedMul() * (p.swingT > 0 ? 0.5 : 1), k = Math.min(1, dt * 16);
     p.vx += (c.mx * sp - p.vx) * k; p.vz += (c.mz * sp - p.vz) * k;
@@ -3865,6 +3867,23 @@ function swingHit() {
 function addFire(x, z) {
   const m = add(scene, geo.circle, M.fire, 0.45, 1, 0.45, x, 0.03, z);
   g.fires.push({ x, z, life: 1.6, tick: 0, mesh: m });
+}
+/* the dash is a leap: landing on a foe stomps it, so every stomp power works in every room */
+const NO_STOMP = { spiker: 1, bh_ringer: 1, cr_sparker: 1, pl_maw: 1, sw_bramble: 1, tv_slab: 1 };
+function canStomp(e) { return !e.noStomp && !NO_STOMP[e.type] && !e.fly; }
+function leapStomp() {
+  const p = g.p; let best = null, bd = 1e9;
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0 || !canStomp(e)) continue;
+    const d = Math.hypot(e.x - p.x, e.z - p.z);
+    if (d < e.r + TUNE.pR + 0.5 && d < bd) { bd = d; best = e; }
+  }
+  if (!best) return;
+  p.iframe = Math.max(p.iframe, 0.2);
+  strike(best, 'stomp', TUNE.stompBase, p.dashDx * 3, p.dashDz * 3, 0.3, { fin: hasMast('boots'), still: takeStill() });
+  burst(p.x, 0.15, p.z, 10, 0xffffff, 4, 0.12);
+  g.hitstop = Math.max(g.hitstop, 0.05);
+  sfx('stomp');
 }
 function dashEnd() {
   const p = g.p;
@@ -20803,7 +20822,8 @@ function renderHero(p, now) {
     hero.body.position.y = p.grounded ? Math.abs(Math.sin(g.t * 12)) * Math.min(1, Math.abs(p.vx) / 5) * 0.08 : 0;
     hero.boots.visible = !p.grounded;
   } else {
-    hero.G.position.set(p.x, 0, p.z);
+    const lp = p.dashT > 0 ? 1 - p.dashT / TUNE.dashTime : 0;   /* the leap arc */
+    hero.G.position.set(p.x, Math.sin(Math.PI * lp) * 0.6, p.z);
     hero.G.rotation.y = p.face;
     hero.sword.rotation.x = 0;
     if (p.swingT > 0) { const k = 1 - p.swingT / p.swingDur; hero.sword.rotation.y = p.swingDir * (-1.4 + 2.8 * Math.min(1, k * 2.2)); }
@@ -20815,7 +20835,7 @@ function renderHero(p, now) {
   { /* walk: legs and the free arm swing with speed; tucked in the air */
     const B = hero.body, lg = B._lg || (B._lg = [B.getObjectByName('legL'), B.getObjectByName('legR'), B.getObjectByName('armL')]);
     if (lg[0] && lg[1]) {
-      const air = side && !p.grounded, sp = side ? Math.min(1, Math.abs(p.vx) / 5) : Math.min(1, Math.hypot(p.vx, p.vz) / 5);
+      const air = side ? !p.grounded : p.dashT > 0, sp = side ? Math.min(1, Math.abs(p.vx) / 5) : Math.min(1, Math.hypot(p.vx, p.vz) / 5);
       const sw = air ? 0 : Math.sin(g.t * 12) * 0.8 * sp;
       lg[0].rotation.x = air ? -0.6 : sw; lg[1].rotation.x = air ? 0.4 : -sw;
       if (lg[2]) lg[2].rotation.x = air ? -1.2 : -sw * 0.7;
