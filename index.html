@@ -2330,7 +2330,7 @@ function teleStrike(t) {
     if (inTele(t, p.x, py, TUNE.pR * 0.7)) { t.hitIds.add(p); hurtPlayer(t.dmg, t.x, t.side ? t.y : t.z, !!t.shot, p); }
   });
   if (t.foes > 0) for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0 || e === t.owner || t.hitIds.has(e)) continue;
+    if (e.dead || e.spawnT > 0 || e.off || e === t.owner || t.hitIds.has(e)) continue;
     const ez = t.side ? sideCY(e) : e.z;
     if (inTele(t, e.x, ez, e.r * 0.8)) {
       t.hitIds.add(e);
@@ -2440,7 +2440,7 @@ function updateBolts(dt) {
     const pr = propAt(b.x, b.z, 0.08, true);
     if (pr) { hitProp(pr, b.base); b.dead = true; burst(b.x, 0.7, b.z, 3, 0xffe08a, 2, 0.07); continue; }
     for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0 || e.noBolt) continue;
+      if (e.dead || e.spawnT > 0 || e.off || e.noBolt) continue;
       if (Math.hypot(e.x - b.x, e.z - b.z) < e.r + 0.14) {
         const v = Math.hypot(b.vx, b.vz) || 1;
         withP(b.owner && !b.owner.dead ? b.owner : g.p, () => strike(e, 'shot', b.base, b.vx / v * 1.6, b.vz / v * 1.6, 0.06, { still: b.still }));
@@ -2474,7 +2474,7 @@ function shoveCheck(e) {
   if (Math.abs(e.x) > W - e.r - 0.04 || Math.abs(e.z) > D - e.r - 0.04) wall = true;
   if (!wall && g.props.length && propAt(e.x, e.z, e.r + 0.03)) wall = true;
   if (!wall) for (const o of g.enemies) {
-    if (o === e || o.dead || o.spawnT > 0) continue;
+    if (o === e || o.dead || o.spawnT > 0 || o.off) continue;
     if (Math.hypot(o.x - e.x, o.z - e.z) < o.r + e.r) { hit = o; break; }
   }
   if (!wall && !hit) return;
@@ -2493,6 +2493,7 @@ function tickFoe(e, DT) {
   if (e.dead) return false;
   if (e.flash > 0) e.flash -= DT;
   if (e.spawnT > 0) { e.spawnT -= DT; return false; }
+  if (e.off) return false;   /* the Plunge shaft: a foe on another level waits */
   if (e.broken > 0) e.broken -= DT;
   updateStatus(e, DT);
   if (e.dead) return false;
@@ -5746,7 +5747,7 @@ function takeStill() {
   return ok;
 }
 function strike(e, src, base, kx, kz, stagger, o) {
-  if (e.dead || e.spawnT > 0) return false;
+  if (e.dead || e.spawnT > 0 || e.off) return false;
   const p = g.p, f = o || {};
   let fin = !!f.fin, cap = false;
   if (src !== 'multi') {
@@ -5796,7 +5797,7 @@ function finisherFx(e) {
 }
 /* family damage: flat power damage that takes the shared % pool and applies the family's status */
 function famHit(e, fam, amt, o) {
-  if (!e || e.dead || e.spawnT > 0) return false;
+  if (!e || e.dead || e.spawnT > 0 || e.off) return false;
   const f = o || {};
   let d = f.raw ? amt : amt * (1 + sharedPool(e));
   if (fam === 'volt' && (e.shockT > 0 || e.markT > 0)) d *= 1 + V3([0, 30, 50, 70], lv('overload')) / 100;
@@ -5933,7 +5934,7 @@ function breakGuard(e) {
 
 /* ================= DAMAGE ================= */
 function damageEnemy(e, dmg, kx, kz, stagger, x) {
-  if (e.dead || e.spawnT > 0) return false;
+  if (e.dead || e.spawnT > 0 || e.off) return false;
   if (e.type === 'keeper' && (e.st === 'intro' || e.st === 'dead' || e.st === 'falling')) return false;
   if (x && e.guard > 0 && !e.shield) {
     e.guard = Math.max(0, e.guard - (e.markT > 0 ? 2 : 1));
@@ -6261,16 +6262,16 @@ function updatePlayer(dt, c) {
     p.vx = p.dashDx * TUNE.dashSpeed; p.vz = p.dashDz * TUNE.dashSpeed;
     if (lv('trail') && g.scene !== 'hub') { p.flameT -= dt; if (p.flameT <= 0) { p.flameT = 0.03; addFire(p.x, p.z); } }
     if (g.scene !== 'hub') for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0 || e.shoveId === p.dashId || e.noShove) continue;
+      if (e.dead || e.spawnT > 0 || e.off || e.shoveId === p.dashId || e.noShove) continue;
       if (canStomp(e) && Math.hypot(e.x - p.landX, e.z - p.landZ) < e.r + TUNE.pR + 0.5) continue;   /* the foe you'll land on isn't kicked away */
       if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.2) { e.shoveId = p.dashId; shoveFoe(e, p.dashDx, p.dashDz, TUNE.shove); }
     }
     if (lv('step') && g.scene !== 'hub') for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0 || e.stepId === p.dashId) continue;
+      if (e.dead || e.spawnT > 0 || e.off || e.stepId === p.dashId) continue;
       if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.35) { e.stepId = p.dashId; addStatus(e, 'shade'); burst(e.x, 0.8, e.z, 6, 0xc39bff, 3, 0.1); }
     }
     if (lv('bdash') && g.scene !== 'hub') for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0 || e.bdId === p.dashId) continue;
+      if (e.dead || e.spawnT > 0 || e.off || e.bdId === p.dashId) continue;
       if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.35) { e.bdId = p.dashId; strike(e, 'slash', TUNE.base[0], p.dashDx * TUNE.kb[0], p.dashDz * TUNE.kb[0], 0.22); }
     }
     if (p.dashT <= 0) { p.vx *= 0.25; p.vz *= 0.25; if (g.scene !== 'hub') leapStomp(); dashEnd(); }
@@ -6305,7 +6306,7 @@ function autoAim(c) {
   const p = g.p, moving = c.mag > 0.2, base = moving ? Math.atan2(c.mx, c.mz) : p.face;
   let best = null, bd = 1e9;
   for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0) continue;
+    if (e.dead || e.spawnT > 0 || e.off) continue;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) - e.r;
     if (d > TUNE.aimRange) continue;
     const a = Math.atan2(dx, dz);
@@ -6319,7 +6320,7 @@ function swingHit() {
   const still = takeStill();
   let hits = 0;
   for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0) continue;
+    if (e.dead || e.spawnT > 0 || e.off) continue;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 0.001;
     if (d - e.r > reach) continue;
     if (Math.abs(angDiff(Math.atan2(dx, dz), p.face)) > arcH() && d > e.r + 0.5) continue;
@@ -6360,7 +6361,7 @@ function canStomp(e) { return !e.noStomp && !NO_STOMP[e.type] && !e.fly; }
 function leapStomp(kx, kz) {
   const p = g.p; let best = null, bd = 1e9;
   for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0 || !canStomp(e)) continue;
+    if (e.dead || e.spawnT > 0 || e.off || !canStomp(e)) continue;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     if (d < e.r + TUNE.pR + 0.5 && d < bd) { bd = d; best = e; }
   }
@@ -6376,7 +6377,7 @@ function dashEnd() {
   if (!lv('undertow') || g.scene === 'hub') return;
   const amt = V3([0, 12, 18, 24], lv('undertow')), side = g.view === 'side';
   for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0) continue;
+    if (e.dead || e.spawnT > 0 || e.off) continue;
     const d = side ? Math.hypot(e.x - p.x, sideCY(e) - (p.y + 0.5)) : Math.hypot(e.x - p.x, e.z - p.z);
     if (d < 1.9 + e.r) famHit(e, 'tide', amt);
   }
@@ -6399,6 +6400,7 @@ function updateEnemies(DT) {
     p = nearestP(e.x, e.z);
     if (e.flash > 0) e.flash -= DT;
     if (e.spawnT > 0) { e.spawnT -= DT; continue; }
+    if (e.off) continue;   /* the Plunge shaft: a foe on another level waits */
     if (e.broken > 0) { e.broken -= DT; }
     updateStatus(e, DT);
     const dt = e.slowT > 0 ? DT * (1 - e.slow) : DT;
@@ -6506,9 +6508,9 @@ function updateEnemies(DT) {
   }
   const list = g.enemies;
   for (let i = 0; i < list.length; i++) {
-    const a = list[i]; if (a.dead || a.spawnT > 0) continue;
+    const a = list[i]; if (a.dead || a.spawnT > 0 || a.off) continue;
     for (let j = i + 1; j < list.length; j++) {
-      const b = list[j]; if (b.dead || b.spawnT > 0) continue;
+      const b = list[j]; if (b.dead || b.spawnT > 0 || b.off) continue;
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.001, o = a.r + b.r - d;
       if (o > 0) {
         const wa = a.type === 'keeper' ? 0 : (b.type === 'keeper' ? 1 : 0.5), wb = 1 - wa;
@@ -6739,7 +6741,7 @@ function boom(h) {
   for (const pr of g.props) if (!pr.dead && propOverlap(pr, h.x, h.z, h.r)) hitProp(pr, 30);
   if (h.dmgE > 0) {
     for (const e of g.enemies) {
-      if (e.dead || e === h.owner || e.spawnT > 0) continue;
+      if (e.dead || e === h.owner || e.spawnT > 0 || e.off) continue;
       const d = Math.hypot(e.x - h.x, e.z - h.z) || 0.001;
       if (d < h.r + e.r) eDmg(e, e.type === 'keeper' ? h.dmgE * 0.7 : h.dmgE, (e.x - h.x) / d * 10, (e.z - h.z) / d * 10, 0.5, null);
     }
@@ -13777,12 +13779,12 @@ function platCam(tgt, sh) {
 }
 /* is a point on screen (with a margin)? */
 function platOnScreen(x, y, m) { const c = g.ad.cam; if (!c || !c.hw) return true; m = m || 0; return Math.abs(x - c.x) < c.hw - m && Math.abs(y - c.y) < c.hh - m; }
-/* ================= THE PLUNGE (island view): drop down a waterfall, island by island, stomping as you land =================
-   Each room is a stack of floating islands down a waterfall. Clear an island, or wait a few seconds, and a waterfall hole opens.
-   Step in and everyone falls to the island below. Steer while you fall: land on a foe to stomp it. Landing reloads your magazine.
-   Room 1 is the root falls (soft foes), room 2 the bone falls (red tiles fire if you stand on them; a skull you hit turns red and
-   charges), room 3 the hollow (the ground breaks under you, landing doesn't reload, floating lamps do; murks drift on set paths).
-   Deep Maw waits in the pool at the bottom: shoot its eye while it is open. Twice it sinks and you drop after it. Prefix: pl_ */
+/* ================= THE PLUNGE (island view): fall down a waterfall shaft, stomping and shooting down =================
+   Rooms 1 to 3 are one tall shaft each (see THE SHAFT below): you keep falling, land on ledges, stomp foes (you bounce),
+   shoot straight down while in the air, and reach the pool at the bottom. Room 1 is the root falls (soft foes), room 2 the
+   bone falls (red ledges fire if you stand on them; a skull you hit turns red and charges), room 3 the hollow (purple
+   ledges crumble, landing doesn't reload, stomps give 2 shots and lamps refill; murks drift on set paths).
+   The mini boss and Deep Maw stay on islands: shoot its eye while it is open. Twice it sinks and you drop after it. Prefix: pl_ */
 SPEC.pl_wisp = SPEC.floater; SPEC.pl_hop = SPEC.hopper; SPEC.pl_cling = SPEC.clinger; SPEC.pl_cinder = SPEC.cinder;
 SPEC.pl_skull = SPEC.skull; SPEC.pl_murk = SPEC.murk;
 SPEC.pl_lamp = ['lantern', { m: 0x6a5a7a, d: 0x4a3e58, g: 0xffd070 }, {}];
@@ -13882,7 +13884,7 @@ defFoe('pl_maw', { hp: 1, r: 1.0, speed: 0, score: 2000, kb: 0, gold: 0, build()
   return { g: G, mats: [body, petal] };
 }, ai(e, dt) { plMawAi(e, dt); } });
 /* ---- the waterfall hole, red tiles and spray: looks only, kept outside the game state ---- */
-const PLV = { G: null, hole: null, rim: null, sp: [], reds: [] };
+const PLV = { G: null, hole: null, rim: null, sp: [], reds: [], S: null, cd: 0, ry: new Map(), rsh: new Map() };
 function plVis() {
   if (PLV.G) return PLV;
   const G = new THREE.Group(); G.userData.nonet = true; scene.add(G); PLV.G = G;
@@ -14042,13 +14044,298 @@ function plWispBig(e, dt) {
   }
   plTouch(e, 1);
 }
+/* ---- THE SHAFT (rooms 1 to 3): one tall shaft you keep falling down, no islands and no holes to wait for.
+   Ledges at every depth, foes on the ledges and in the air. Land on a foe to stomp it and bounce; red ones hurt instead.
+   Shoot while you fall and the shot goes straight down and slows your fall. Dash to hang in the air. Landing reloads.
+   Everyone has a height, sy (0 at the top, A.bot at the floor). Only a foe at your height can touch you or be hit; one below
+   your feet can only be stomped or shot down at; the rest wait. Everything is drawn relative to your height, so the camera
+   stays level and the shaft slides past you. ---- */
+const SH_DEP = [40, 48, 54], SH_G = 24, SH_MAXF = 10.5, SH_JUMP = 8.5, SH_BOUNCE = 8, SH_KICK = 2.4, SH_SIZE = [6, 4.5];
+const SH_WALK = [['pl_hop'], ['pl_skull', 'pl_hop', 'pl_skull', 'pl_cinder'], ['pl_skull', 'pl_cinder', 'pl_hop']];
+const SH_FLY = [['pl_wisp'], ['pl_wisp'], ['pl_murk', 'pl_wisp']];
+function shOver(L, x, z, m) { return Math.abs(x - L.x) <= L.w + (m || 0) && Math.abs(z - L.z) <= L.d + (m || 0); }
+function shTop(e) { return e.sy + (e.big ? 1.5 : 0.8); }
+/* the ledge (or the floor) under a spot, at or below height y: [its top, its index or -1 for the floor] */
+function shBelow(x, z, y) {
+  const A = g.ad; let best = A.bot, li = -1;
+  for (let i = 0; i < A.L.length; i++) { const L = A.L[i]; if (!L.gone && L.y <= y + 1e-4 && L.y > best && shOver(L, x, z, 0.12)) { best = L.y; li = i; } }
+  return [best, li];
+}
+function shBuild() {
+  const A = g.ad, dep = SH_DEP[A.i] + (g.L === 2 ? 6 : 0);
+  arena(SH_SIZE[0], SH_SIZE[1]); plTint(A.bio);
+  Object.assign(A, { shaft: true, fin: false, bot: -dep, L: [], dn: [], lamps: [], reds: [] });
+  A.L.push({ x: 0, z: 0, w: 2.2, d: 1.6, y: 0 });   /* the top: everyone starts here */
+  let y = -3.4;
+  while (y > A.bot + 3) {
+    const n = rr() < 0.45 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      const w = rnd(0.9, 2.0), d = rnd(0.7, 1.3);
+      const L = { x: rnd(-W + w + 0.2, W - w - 0.2), z: rnd(-D + d + 0.2, D - d - 0.2), w, d, y: y - k * rnd(0.8, 1.5) };
+      if (A.bio === 1 && rr() < 0.3) L.red = { f: 0, cd: 0 };
+      if (A.bio === 2 && rr() < 0.55) L.crum = 0;
+      A.L.push(L);
+    }
+    y -= rnd(3, 4.4);
+  }
+  /* foes: walkers on ledges (always one on the first ledge down), fliers in the open shaft */
+  const wp = SH_WALK[A.bio], fp = SH_FLY[A.bio], wk = 0.5 + (g.L === 2 ? 0.15 : 0);
+  for (let i = 1; i < A.L.length; i++) {
+    const L = A.L[i]; if (i > 1 && rr() > wk) continue;
+    const e = plFoe(i === 1 ? (A.bio === 1 ? 'pl_skull' : 'pl_hop') : wp[i % wp.length], L.x + rnd(-0.5, 0.5) * L.w, L.z + rnd(-0.5, 0.5) * L.d, { delay: 0 });
+    e.sy = L.y; e.lg = i;
+  }
+  const nf = Math.round(dep / 7) + (g.L === 2 ? 2 : 0);
+  for (let k = 0; k < nf; k++) {
+    const e = plFoe(fp[k % fp.length], rnd(-W + 1, W - 1), rnd(-D + 1, D - 1), { delay: 0 });
+    e.sy = A.bot + 4 + (k + rr()) * (dep - 10) / nf; e.lg = -1;
+  }
+  if (A.bio === 2) for (let k = 0; k < 4; k++) {
+    const e = plFoe('pl_lamp', rnd(-W + 1, W - 1), rnd(-D + 1, D - 1), { delay: 0, hp: 1 });
+    e.sy = -6 - (k + 0.5) * (dep - 10) / 4; e.lg = -1;
+  }
+  g.ps.forEach((p, i) => { p.x = (i - (g.ps.length - 1) / 2) * 0.8; p.z = 0.6; p.sy = 0; p.svy = 0; p.sOn = 0; p.sCombo = 0; p.iframe = Math.max(p.iframe || 0, 1); });
+  shVis();
+}
+/* before players and foes move: who is at whose height */
+function shUpdate(dt) {
+  const A = g.ad; if (A.fin) return;
+  const ps = liveP();
+  for (const e of g.enemies) {
+    if (e.dead || e.sy === undefined) continue;
+    const t = shTop(e);
+    e.off = !ps.some(p => p.sy < t - 0.05 && p.sy > e.sy - 1.1);
+  }
+  /* red ledges fill while someone stands on them, then fire; crumbling ledges give way */
+  for (let i = 0; i < A.L.length; i++) {
+    const L = A.L[i]; if (L.gone) continue;
+    const on = ps.some(p => p.sOn === i);
+    if (L.red) {
+      const R = L.red;
+      if (R.cd > 0) R.cd -= dt;
+      else {
+        R.f = on ? R.f + dt / 0.7 : Math.max(0, R.f - dt);
+        if (R.f >= 1) {
+          R.f = 0; R.cd = 2.5;
+          eachP(p => { if (p.sOn === i) hurtPlayer(1, L.x, L.z, false, p); });
+          burst(L.x, L.y - PLV.cd + 0.3, L.z, 14, 0xff4a3a, 5, 0.14); sfx('boom');
+        }
+      }
+    }
+    if (L.crum !== undefined && (on || L.crum > 0)) {
+      L.crum += dt;
+      if (L.crum >= 0.9) { L.gone = true; burst(L.x, L.y - PLV.cd, L.z, 14, 0x4e4470, 5, 0.14); sfx('brk'); }
+    }
+  }
+  /* lamps: one that is gone was broken, and refills every magazine */
+  if (A.lamps.length) {
+    const live = A.lamps.filter(id => g.enemies.some(e => e.id === id && !e.dead));
+    if (live.length < A.lamps.length) { for (const p of g.ps) p.ammo = p.ammoMax; sfx('clink'); }
+    A.lamps = live;
+  }
+  const h = leadP() || g.p;
+  g.meter = h ? clamp(h.sy / A.bot, 0, 1) : 0;
+}
+function shReload(p, n) { p.ammo = n ? Math.min(p.ammoMax, (p.ammo || 0) + n) : Math.max(p.ammo || 0, p.ammoMax); }
+/* falling onto a foe: a soft one is stomped and you bounce; a red one hurts and still throws you up */
+function shStomp(p, y0) {
+  const A = g.ad;
+  for (const e of g.enemies) {
+    if (e.dead || e.sy === undefined || e.spawnT > 0) continue;
+    const t = shTop(e);
+    if (y0 < t - 0.02 || p.sy > t) continue;
+    if (Math.hypot(e.x - p.x, e.z - p.z) > e.r + TUNE.pR * 0.8) continue;
+    p.sy = t; e.off = false;
+    if (canStomp(e) || e.type === 'pl_lamp') {
+      withP(p, () => strike(e, 'stomp', TUNE.stompBase * 1.5, 0, 0, 0.3, { fin: hasMast('boots'), still: takeStill() }));
+      p.svy = SH_BOUNCE; p.sCombo = (p.sCombo || 0) + 1;
+      pop(p.sCombo > 1 ? 'STOMP x' + p.sCombo : 'STOMP!', p.x, t - PLV.cd + 1.6, p.z, 'gold'); sfx('stomp');
+      g.hitstop = Math.max(g.hitstop, 0.05);
+      shReload(p, A.bio === 2 ? 2 : 0);
+      if (hasMast('boots')) p.ammo = Math.min(p.ammoMax + 2, (p.ammo || 0) + 2);
+    } else {
+      withP(p, () => hurtPlayer(1, e.x, e.z, false, p));
+      p.svy = SH_BOUNCE * 0.75;
+    }
+    return;
+  }
+}
+function shLand(p, li) {
+  const A = g.ad;
+  burst(p.x, p.sy - PLV.cd + 0.1, p.z, 6, 0xe8fbff, 3, 0.1); sfx('land');
+  if (A.bio !== 2) shReload(p);
+  if ((p.sCombo || 0) >= 3) {
+    const n = p.sCombo; g.gold += n; g.score += n * 50;
+    pop('COMBO x' + n + ' +' + n + 'g', p.x, p.sy - PLV.cd + 2.2, p.z, 'gold'); sfx('coin');
+  }
+  p.sCombo = 0;
+  if (li === -1) shFinish();
+}
+/* someone reached the floor: the pool island at the bottom ends the room */
+function shFinish() {
+  const A = g.ad; if (A.fin) return;
+  A.fin = true;
+  for (const e of g.enemies) if (!e.dead) kill(e, 'silent');
+  A.dn = []; A.lamps = [];
+  clearList(g.bullets); clearList(g.hazards); clearTeles();
+  arena(6, 6); plTint(3);
+  eachP(p => { p.sy = 0; p.svy = 0; p.sOn = -1; p.x = clamp(p.x, -W + 0.6, W - 0.6); p.z = clamp(p.z, -D + 0.6, D - 0.6); });
+  shake(0.25); burst(0, 0.3, 0, 30, 0x8ad8ff, 6, 0.16); sfx('splash');
+  areaRoomEnd(true);
+}
+/* after players and foes move: gravity, ledges, stomps, the shots that go down, foes kept on their ledges */
+function shAfter(dt) {
+  const A = g.ad; if (A.fin) return;
+  for (const p of g.ps) {
+    if (p.sy === undefined) { p.sy = 0; p.svy = 0; p.sOn = 0; }
+    if (p.dead) continue;
+    /* the hop button jumps off a ledge (no jump in the air: shoot down instead) */
+    if (p.hopT > 0) { if (p.sOn !== null && !p.down) { p.svy = SH_JUMP; p.sOn = null; sfx('dash'); } p.hopT = 0; }
+    if (p.sOn !== null) {
+      const L = p.sOn >= 0 ? A.L[p.sOn] : null;
+      if (L && (L.gone || !shOver(L, p.x, p.z, 0.18))) p.sOn = null;
+      else { p.sy = L ? L.y : A.bot; p.svy = 0; }
+    }
+    if (p.sOn === null) {
+      if (p.dashT > 0) p.svy = Math.max(0, p.svy) * 0.5;   /* the air dash: you hang while you dash */
+      else p.svy = Math.max(-SH_MAXF, p.svy - SH_G * dt);
+      const y0 = p.sy; p.sy += p.svy * dt;
+      if (p.svy < 0) shStomp(p, y0);
+      if (p.svy <= 0) {
+        const b = shBelow(p.x, p.z, y0);
+        if (p.sy <= b[0]) { p.sy = b[0]; p.svy = 0; p.sOn = b[1]; shLand(p, b[1]); if (A.fin) return; }
+      }
+    }
+  }
+  /* a shot fired in the air turns into a shot straight down, and slows your fall */
+  for (const b of g.bolts) {
+    if (b.dead || b.sy !== undefined) continue;
+    const o = b.owner || g.p; b.sy = o.sy || 0;
+    if (o.sOn === null) {
+      b.dead = true; if (b.mesh) b.mesh.visible = false;
+      const v = Math.hypot(b.vx, b.vz) || 1; o.kvx += b.vx / v * 0.4; o.kvz += b.vz / v * 0.4;
+      o.svy = Math.max(o.svy, SH_KICK);
+      A.dn.push({ x: o.x, z: o.z, sy: o.sy + 0.3, oi: Math.max(0, g.ps.indexOf(o)), base: b.base, still: b.still, life: 0.8 });
+    }
+  }
+  for (const s of A.dn) {
+    const y0 = s.sy; s.sy -= 18 * dt; s.life -= dt;
+    if (s.life <= 0) { s.dead = true; continue; }
+    for (const e of g.enemies) {
+      if (e.dead || e.sy === undefined || e.spawnT > 0) continue;
+      if (Math.hypot(e.x - s.x, e.z - s.z) > e.r + 0.22 || s.sy > shTop(e) || y0 < e.sy) continue;
+      e.off = false;
+      withP(g.ps[s.oi] || g.p, () => strike(e, 'shot', s.base, 0, 0, 0.06, { still: s.still }));
+      s.dead = true; burst(s.x, s.sy - PLV.cd, s.z, 4, 0xffe08a, 3, 0.08); break;
+    }
+    if (s.dead) continue;
+    if (s.sy <= shBelow(s.x, s.z, y0)[0]) { s.dead = true; burst(s.x, s.sy - PLV.cd, s.z, 3, 0xffe08a, 2, 0.07); }
+  }
+  A.dn = A.dn.filter(s => !s.dead);
+  /* enemy shots stay at the height they were fired at; once you are well past it, it is gone */
+  const me = g.me && !g.me.dead ? g.me : leadP() || g.p;
+  for (const b of g.bullets) { if (b.sy === undefined) b.sy = me ? me.sy : 0; if (!liveP().some(p => Math.abs(p.sy - b.sy) < 1.6)) b.dead = true; }
+  /* walkers stay on their ledge; wisps drift to your height */
+  for (const e of g.enemies) {
+    if (e.dead || e.sy === undefined) continue;
+    if (e.lg >= 0) {
+      const L = A.L[e.lg];
+      if (!L || L.gone) { kill(e, 'silent'); continue; }
+      e.x = clamp(e.x, L.x - L.w + 0.3, L.x + L.w - 0.3); e.z = clamp(e.z, L.z - L.d + 0.3, L.z + L.d - 0.3); e.sy = L.y;
+    } else if (e.type === 'pl_wisp' && !e.big) {
+      let best = null, bd = 8;
+      for (const p of liveP()) { const d = Math.abs(p.sy - e.sy); if (d < bd) { bd = d; best = p; } }
+      if (best) {
+        e.sy += clamp(best.sy + 0.1 - e.sy, -1, 1) * 1.4 * eSpd() * dt;
+        if (e.off) { e.x += clamp(best.x - e.x, -1, 1) * 0.7 * dt; e.z += clamp(best.z - e.z, -1, 1) * 0.7 * dt; }
+      }
+    }
+  }
+}
+/* ---- the shaft's look: ledges, two back walls with bands that slide past, falling water, the pool at the bottom ---- */
+function shVis() {
+  const V = PLV;
+  if (!V.S) { V.S = new THREE.Group(); V.S.userData.nonet = true; scene.add(V.S); V.ledges = []; V.walls = []; V.drops = []; V.dnm = [];
+    V.wA = lam(0x2a3448); V.wB = lam(0x323e56);
+    for (let s = 0; s < 4; s++) { const row = []; for (let k = 0; k < 15; k++) row.push(add(V.S, geo.box, V.wA, 1, 2, 0.5, 0, 0, 0)); V.walls.push(row); }
+    for (let k = 0; k < 8; k++) V.drops.push(add(V.S, geo.box, basic(0xbfefff, 0.55), 0.07, 1.1, 0.07, 0, 0, 0));
+    for (let k = 0; k < 10; k++) { const m = add(V.S, geo.box, M.shot, 0.13, 0.42, 0.13, 0, 0, 0); add(m, geo.sphere, M.shotGlow, 1.7, 0.9, 1.7, 0, 0, 0); V.dnm.push(m); }
+    V.pool = add(V.S, geo.box, lam(0x3a7a9a), 1, 0.6, 1, 0, 0, 0);
+    V.ring = add(V.S, geo.outline, basic(0xe8fbff, 0.9), 1, 1, 1, 0, 0, 0);
+  }
+  for (const m of V.ledges) { V.S.remove(m.G); }
+  V.ledges = [];
+  const A = g.ad, B = PL_BIO[A.bio];
+  const top = lam(B.top), side = lam(B.side), red = basic(0xff4a3a, 0.5);
+  for (const L of A.L) {
+    const G = new THREE.Group(); V.S.add(G);
+    add(G, geo.box, side, L.w * 2, 0.5, L.d * 2, 0, -0.25, 0);
+    add(G, geo.box, L.crum !== undefined ? lam(0x6a5e94) : top, L.w * 2 + 0.06, 0.12, L.d * 2 + 0.06, 0, -0.04, 0);
+    const o = { G, red: L.red ? add(G, geo.box, red.clone(), L.w * 2 + 0.08, 0.05, L.d * 2 + 0.08, 0, 0.02, 0) : null };
+    V.ledges.push(o);
+  }
+  V.pool.scale.set(W * 2, 0.6, D * 2); V.ring.scale.set(1.2, 1, 1.2);
+  V.S.visible = true;
+}
+function shRender(now) {
+  const A = g.ad, V = PLV;
+  if (A.fin) { if (V.S) V.S.visible = false; V.ry.clear(); V.rsh.clear(); return; }
+  if (!V.S) shVis();
+  V.S.visible = true; floorG.visible = false;
+  const me = g.me || g.p, cd = V.cd = me && me.sy !== undefined ? me.sy : 0;
+  V.ry.clear(); V.rsh.clear();
+  for (const p of g.ps) { const y = p.sy || 0; V.ry.set(p, y - cd); V.rsh.set(p, shBelow(p.x, p.z, y)[0] - cd); }
+  /* ledges */
+  A.L.forEach((L, i) => {
+    const o = V.ledges[i]; if (!o) return;
+    const ry = L.y - cd; o.G.visible = !L.gone && ry > -18 && ry < 10;
+    if (!o.G.visible) return;
+    const sh = L.crum > 0.35 ? Math.sin(now * 60) * 0.05 : 0;
+    o.G.position.set(L.x + sh, ry, L.z);
+    if (o.red) o.red.material.opacity = L.red.cd > 0 ? 0.12 : 0.3 + L.red.f * 0.6 + (L.red.f > 0 ? Math.sin(now * 30) * 0.1 : 0);
+  });
+  /* walls: hide the two nearest the camera so you see into the shaft */
+  const cx = ISO.ox, cz = ISO.oz;
+  const sides = [[-1, 0], [1, 0], [0, -1], [0, 1]], b0 = Math.floor((cd + 10) / 2) * 2;
+  sides.forEach((n, s) => {
+    const show = n[0] * cx + n[1] * cz <= 0, row = V.walls[s];
+    row.forEach((m, k) => {
+      m.visible = show; if (!show) return;
+      const wy = b0 - k * 2, along = n[0] ? D * 2 + 1 : W * 2 + 1;
+      m.material = ((wy / 2) & 1) ? V.wA : V.wB;
+      m.scale.set(n[0] ? 0.5 : along, 2, n[0] ? along : 0.5);
+      m.position.set(n[0] * (W + 0.25), wy - 1 - cd, n[1] * (D + 0.25));
+    });
+  });
+  /* falling water on the back walls */
+  const vis = [0, 1, 2, 3].filter(s => V.walls[s][0].visible);
+  V.drops.forEach((m, k) => {
+    const n = sides[vis.length ? vis[k % vis.length] : 2], u = ((k * 0.37) % 1) * 2 - 1, ph = (now * 7 + k * 2.3) % 18;
+    m.position.set(n[0] ? n[0] * (W - 0.02) : u * W, 8 - ph, n[0] ? u * D : n[1] * (D - 0.02));
+  });
+  /* the pool at the bottom */
+  const py = A.bot - cd; V.pool.visible = V.ring.visible = py > -18;
+  V.pool.position.set(0, py - 0.3, 0); V.ring.position.set(0, py + 0.02, 0); V.ring.material.opacity = 0.5 + Math.sin(now * 5) * 0.3;
+  /* shots going down */
+  V.dnm.forEach((m, k) => { const s = A.dn[k]; m.visible = !!s; if (s) m.position.set(s.x, s.sy - cd, s.z); });
+  for (const b of g.bolts) if (b.sy !== undefined && b.mesh) b.mesh.position.y = 0.7 + b.sy - cd;
+  /* foes at their height; far ones out of sight */
+  for (const e of g.enemies) {
+    if (e.dead || !e.mesh || e.sy === undefined) continue;
+    const ry = e.sy - cd, fl = e.lg < 0;
+    e.mesh.visible = ry > -18 && ry < 10;
+    e.mesh.position.y = ry + (fl ? 0.3 + Math.sin(now * 3 + e.bob) * 0.08 : 0) + (e.type === 'pl_hop' && e.hopT > 0 ? Math.sin(Math.PI * (1 - e.hopT / 0.45)) * 0.8 : 0);
+    if (e.shadow) { e.shadow.visible = e.mesh.visible; e.shadow.position.y = (fl ? shBelow(e.x, e.z, e.sy)[0] : e.sy) - cd + 0.012; }
+    if (e.mad) for (const mt of e.vis.mats) mt.emissive.setHex(Math.floor(now * 8) % 2 ? 0x881100 : 0x440000);
+  }
+}
 defArea({
-  id: 'plunge', name: 'The Plunge', tag: 'Drop down the waterfall island by island, stomping as you land', color: 0x59c8ff,
+  id: 'plunge', name: 'The Plunge', tag: 'Fall down the waterfall shaft: stomp foes, shoot straight down', color: 0x59c8ff,
   pal: [0x23314a, 0x283a55, 0x141c2c], size: [6.5, 7], view: 'top',
   rooms: [
-    { name: 'Root Falls', sub: 'Clear the island or wait, then step in the waterfall hole. Steer as you fall: land on a foe to stomp it. Landing reloads', rule: 'Red foes can\'t be stomped. The hole opens when the island is clear, or after 8s.' },
-    { name: 'Bone Falls', sub: 'Red tiles fire if you stand on them. A skull you hit turns red and charges, so stomp it first', rule: 'Red tiles fire after a short fill. Hit skulls turn red and charge.' },
-    { name: 'Hollow Falls', sub: 'The ground breaks under you. Landing no longer reloads: break the lamps. Murks drift on set paths', rule: 'Breaking ground follows you. Lamps are the only reload. Murks can\'t be stomped.' }
+    { name: 'Root Falls', sub: 'Fall down the shaft. Land on a foe to stomp it and bounce. Shoot while falling to fire straight down and slow your fall. Landing reloads', rule: 'Red foes can\'t be stomped. Dash to hang in the air. Reach the pool at the bottom.' },
+    { name: 'Bone Falls', sub: 'Red ledges fire if you stand on them. A skull you hit turns red and charges, so stomp it first', rule: 'Red ledges fire after a short fill. Hit skulls turn red and can\'t be stomped.' },
+    { name: 'Hollow Falls', sub: 'Purple ledges crumble under you. Landing no longer reloads: stomp foes or break the lamps. Murks drift on set paths', rule: 'Purple ledges crumble. Stomps give 2 shots, lamps refill. Murks can\'t be stomped.' }
   ],
   mini: { name: 'The Spray Wisp', sub: 'A giant wisp that can\'t be stomped. Shoot it, dodge its fans, break lamps to reload.', size: [8, 7.5],
     add() { const s = plSpot(2.5), t = rr() < 0.5 ? 'pl_lamp' : 'pl_wisp'; plFoe(t, s[0], s[1], t === 'pl_lamp' ? { delay: 0.7, hp: 1 } : { delay: 0.7 }); } },
@@ -14056,8 +14343,15 @@ defArea({
   enter(i) {
     const A = g.ad;
     Object.assign(A, { i, isl: 0, n: i < 3 ? PL_N[i] : 1, sz0: (g.rs >>> 4) % PL_SZ.length, bio: i < 3 ? i : 0, fall: 0, mid: false, autoT: 0,
-      islT: 0, brkT: 2.2, lamps: [], reds: [], pool: false, boss: i === 3 && !g.mini, phase: 1, mawId: 0 });
+      islT: 0, brkT: 2.2, lamps: [], reds: [], pool: false, boss: i === 3 && !g.mini, phase: 1, mawId: 0, shaft: false });
     plVis();
+    eachP(p => { p.sy = 0; p.svy = 0; p.sOn = -1; p.sCombo = 0; });
+    if (i < 3) {
+      placeTopAll(); shBuild();
+      hint(['Fall down the shaft. Land on foes to stomp them. Shoot in the air to fire down.', 'Stay off red ledges. Stomp skulls before you hit them.',
+        'Purple ledges crumble. Stomp foes or break lamps to reload.'][i]);
+      return;
+    }
     plIsland(); placeTopAll();
     if (i === 3 && g.mini) {
       const e = plFoe('pl_wisp', 0, -D + 2.2, { hp: foeHp(300) });
@@ -14076,7 +14370,8 @@ defArea({
       'Keep moving: the ground breaks. Break lamps to reload.', 'Shoot the eye while it is open.'][i]);
   },
   update(dt) {
-    const A = g.ad; if (!A.hole) return;
+    const A = g.ad; if (A.shaft) { shUpdate(dt); return; }
+    if (!A.hole) return;
     if (A.fall > 0) {
       A.fall -= dt;
       if (!A.mid && A.fall <= 0.45) plMid();
@@ -14123,8 +14418,12 @@ defArea({
     }
     if (!A.boss && !g.mini) g.meter = A.isl / A.n;
   },
+  after(dt) { if (g.ad && g.ad.shaft) shAfter(dt); },
   render(now) {
-    const A = g.ad, V = PLV; if (!A || !A.hole || !V.G) return;
+    const A = g.ad, V = PLV;
+    if (A && A.shaft) { if (V.G) V.G.visible = false; shRender(now); return; }
+    if (V.S) V.S.visible = false;
+    if (!A || !A.hole || !V.G) return;
     V.G.visible = true;
     const op = A.hole.open && !(A.fall > 0);
     V.hole.visible = V.rim.visible = op;
@@ -14159,13 +14458,19 @@ defArea({
     }
   },
   goal() {
-    const A = g.ad; if (!A || !A.hole) return null;
+    const A = g.ad;
+    if (A && A.shaft) {
+      if (A.fin || g.mini) return null;
+      const h = leadP() || g.p, d = Math.round(Math.max(0, -(h ? h.sy : 0)));
+      return { lbl: ['ROOT', 'BONE', 'HOLLOW'][A.i] + ' FALLS · DEPTH ' + d + ' / ' + Math.round(-A.bot), f: g.meter, boss: false };
+    }
+    if (!A || !A.hole) return null;
     if (A.boss) { const b = plMaw(); return { lbl: 'DEEP MAW · PHASE ' + (b ? b.phase : A.phase) + '/3', f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true }; }
     if (g.mini) return null;
     return { lbl: ['ROOT', 'BONE', 'HOLLOW'][A.i] + ' FALLS · ISLAND ' + Math.min(A.n, A.isl + 1) + '/' + A.n + (A.hole.open ? ' · DROP!' : ''), f: A.isl / A.n, boss: false };
   },
-  clear() { if (PLV.G) PLV.G.visible = false; },
-  leave() { if (PLV.G) PLV.G.visible = false; }
+  clear() { if (PLV.G) PLV.G.visible = false; if (PLV.S) PLV.S.visible = false; PLV.ry.clear(); PLV.rsh.clear(); },
+  leave() { if (PLV.G) PLV.G.visible = false; if (PLV.S) PLV.S.visible = false; PLV.ry.clear(); PLV.rsh.clear(); floorG.visible = true; }
 });
 /* ================= AREA: Mothlight Hollow (the swarm keeps growing; gems level up your run) =================
    Reference mechanics, rebuilt on the shared verbs (sword, SHOOT, dash): a spawn floor that refills from the edges and changes
@@ -22672,7 +22977,8 @@ function renderHero(p, now) {
     hero.boots.visible = !p.grounded;
   } else {
     const lp = p.dashT > 0 ? 1 - p.dashT / TUNE.dashTime : 0, hp = p.hopT > 0 ? 1 - p.hopT / HOP_T : 0;   /* the leap arc, the hop */
-    hero.G.position.set(p.x, Math.max(Math.sin(Math.PI * lp) * 0.6, Math.sin(Math.PI * hp) * 1.0), p.z);
+    const inSh = g.scene === 'area' && g.area === 'plunge' && !!(g.ad && g.ad.shaft), shy = inSh ? (PLV.ry.get(p) || 0) : 0;   /* the Plunge shaft: height relative to the camera */
+    hero.G.position.set(p.x, shy + Math.max(Math.sin(Math.PI * lp) * 0.6, Math.sin(Math.PI * hp) * 1.0), p.z);
     hero.G.rotation.y = p.face;
     hero.sword.rotation.x = 0;
     if (p.swingT > 0) { const k = 1 - p.swingT / p.swingDur; hero.sword.rotation.y = p.swingDir * (-1.4 + 2.8 * Math.min(1, k * 2.2)); }
@@ -22683,7 +22989,7 @@ function renderHero(p, now) {
     if (gun.visible !== gunOn || hero.sword._cu !== CUST.hand) { gun.visible = gunOn; hero.sword._cu = CUST.hand; for (const o of hero.sword.children) if (o !== gun) o.visible = !gunOn && !CUST.hand; }   /* your own hero's weapon stands in for the sword */
     if (gunOn) { let r = (BH_.aim !== null ? BH_.aim : p.face) - p.face; r = Math.atan2(Math.sin(r), Math.cos(r)); hero.sword.rotation.set(0, r, 0); }
     hero.body.position.y = Math.abs(Math.sin(g.t * 12)) * Math.min(1, Math.hypot(p.vx, p.vz) / 5) * 0.08;
-    hero.shadow.position.set(p.x, 0.012, p.z);
+    hero.shadow.position.set(p.x, 0.012 + (inSh ? (PLV.rsh.get(p) || 0) : 0), p.z);
     hero.boots.visible = false;
   }
   { /* walk: legs and the free arm swing with speed; tucked in the air */
