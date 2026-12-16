@@ -1418,23 +1418,16 @@ const hero = (function () {
   arc.visible = false;
   return { G, body, sword, shell, shadow, arc, boots };
 })();
-/* aim reticle: a thin line from the hero (the Barrage Hall sight line, shorter) and a red crosshair at its end
-   (drawing only, left out of saved game state) */
+/* aim reticle: a thin line from the hero and a red ring with four ticks on the ground at its end
+   (the one from before v56, a third bigger; drawing only, left out of saved game state) */
 const aimM = (function () {
-  const G = new THREE.Group(), lineM = basic(0xffe08a, 0.75, true), redM = basic(0xff2a2a), backM = basic(0x220000);
-  for (const m of [lineM, redM, backM]) { m.depthTest = false; m.depthWrite = false; m.transparent = true; }
-  const line = add(G, geo.plane, lineM, 0.09, 1, 1, 0, 0, 0); line.renderOrder = 6;
-  /* the crosshair floats at chest height and always faces the camera: a thick red ring, four ticks and a dot, on a dark backing */
+  const G = new THREE.Group(), lineM = basic(0xffe08a, 0.6, true), redM = basic(0xff3b3b, 0.95);
+  const line = add(G, geo.plane, lineM, 0.08, 1, 1, 0, 0, 0);
   const cross = new THREE.Group(); G.add(cross);
-  const ringG = new THREE.RingGeometry(0.6, 1, 32).rotateX(-Math.PI / 2), backG = new THREE.RingGeometry(0.48, 1.12, 32).rotateX(-Math.PI / 2);
-  const part = (gm, m, sx, sz, x, z, ro) => { const o = add(cross, gm, m, sx, 1, sz, x, 0, z); o.renderOrder = ro; return o; };
-  part(backG, backM, 0.36, 0.36, 0, 0, 7);
-  const ring = part(ringG, redM, 0.36, 0.36, 0, 0, 8);
-  const T = [[0, 0.56, 0.13, 0.32], [0, -0.56, 0.13, 0.32], [0.56, 0, 0.32, 0.13], [-0.56, 0, 0.32, 0.13]];
-  for (const t of T) part(geo.plane, backM, t[2] + 0.08, t[3] + 0.08, t[0], t[1], 7);
-  const ticks = T.map(t => part(geo.plane, redM, t[2], t[3], t[0], t[1], 8));
-  part(geo.plane, backM, 0.16, 0.16, 0, 0, 7); part(geo.plane, redM, 0.09, 0.09, 0, 0, 8);
-  G.visible = false; G.renderOrder = 6; scene.add(G);
+  const ring = add(cross, geo.outline, redM, 0.4, 1, 0.4, 0, 0, 0);
+  const ticks = [[0, 0.43, 0.07, 0.27], [0, -0.43, 0.07, 0.27], [0.43, 0, 0.27, 0.07], [-0.43, 0, 0.27, 0.07]]
+    .map(t => add(cross, geo.plane, redM, t[2], 1, t[3], t[0], 0, t[1]));
+  G.visible = false; G.renderOrder = 5; scene.add(G);
   return { G, line, cross, ring, ticks, lineM };
 })();
 
@@ -5608,7 +5601,8 @@ const aimS = { id: null, x: 0, y: 0, t: 0, on: false, ax: 0, ay: 0, fired: false
 /* ATTACK held (a finger or a key): past TUNE.holdShoot it shoots where you face; drag off the button to aim */
 const atkH = { id: null, t: 0, fired: false, fa: 0 };
 /* where this phone's own hero is aiming while ATTACK is held in the top view (drawing only, never part of the game) */
-const AIMV = { on: false, ax: 0, az: 1 };
+const AIMV = { on: false, ax: 0, az: 1, lock: false, lx: 0, lz: 0 };
+const LOCK_R = 5;   // auto-lock reach: a shot with no hand aim goes at the nearest foe this close
 /* quick swipes on the move stick, queued as one-tile steps (read by The Drum Vaults) */
 const swQ = [];
 /* player options kept on this device */
@@ -6416,9 +6410,10 @@ function readControls(dt) {
       else { aimS.fired = true; c.shoot = true; }
     }
   }
+  let handAim = aimS.id !== null && aimS.on;
   if (aimS.rel) {
     c.shoot = true;
-    if (aimS.rel.on) { c.aim = true; [c.ax, c.az] = aimXZ(aimS.rel.ax, aimS.rel.ay); }
+    if (aimS.rel.on) { c.aim = true; [c.ax, c.az] = aimXZ(aimS.rel.ax, aimS.rel.ay); handAim = true; }
     aimS.rel = null;
   }
   /* one button: tap ATTACK to swing; hold it to shoot the way you face (or where you drag off it).
@@ -6432,7 +6427,7 @@ function readControls(dt) {
       c.shootHeld = true; c.autoFire = false;
       if (g.view !== 'side') {
         c.aim = true;
-        if (aimS.id !== null && aimS.atk && aimS.on) { [c.ax, c.az] = aimXZ(aimS.ax, aimS.ay); }
+        if (aimS.id !== null && aimS.atk && aimS.on) { [c.ax, c.az] = aimXZ(aimS.ax, aimS.ay); handAim = true; }
         else { c.ax = Math.sin(atkH.fa); c.az = Math.cos(atkH.fa); }
       }
     }
@@ -6441,6 +6436,17 @@ function readControls(dt) {
   if (kbDown('aim') && !g.ui) {
     c.autoFire = false;
     if (g.view !== 'side' && !drum) { const me = g.me || g.p, d = me && mouseAimXZ(me); if (d) { c.aim = true; c.ax = d[0]; c.az = d[1]; } else if (me) { c.aim = true; c.ax = Math.sin(me.face); c.az = Math.cos(me.face); } }
+  }
+  /* auto-lock: shooting with no hand aim (no drag, no aim button) points at the nearest foe in reach with a clear line;
+     aim by hand for long shots. Worked out here, on this phone, so the aim travels with the input like a drag would. */
+  c.lock = false; AIMV.lock = false;
+  if ((c.shoot || c.shootHeld) && !handAim && !kbDown('aim') && g.view !== 'side' && !drum && !g.ui) {
+    const me = g.me || g.p, t = me && lockFoe(me);
+    if (t) {
+      const d = Math.hypot(t.x - me.x, t.z - me.z) || 1;
+      c.aim = true; c.ax = (t.x - me.x) / d; c.az = (t.z - me.z) / d; c.lock = true;
+      AIMV.lock = true; AIMV.lx = t.x; AIMV.lz = t.z;
+    }
   }
   /* the reticle: shown while ATTACK is held (or dragged off) in the top view, pointing where the shots will go */
   AIMV.on = false;
@@ -6453,6 +6459,18 @@ function readControls(dt) {
     }
   }
   return c;
+}
+function lockFoe(me) {
+  let best = null, bd = LOCK_R;
+  for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0 || e.off || e.noBolt) continue;
+    const dx = e.x - me.x, dz = e.z - me.z, d = Math.hypot(dx, dz);
+    if (d >= bd) continue;
+    let clear = true;   // nothing that stops shots on the line between
+    for (let k = 1, n = Math.ceil(d / 0.35); k < n && clear; k++) if (propAt(me.x + dx * k / n, me.z + dz * k / n, 0.05, true)) clear = false;
+    if (clear) { bd = d; best = e; }
+  }
+  return best;
 }
 function gateOpenAt(x) {
   for (let i = 0; i < 3; i++) if (gates[i].open && Math.abs(x - GATE_X[i]) < GATE_HW - TUNE.pR + 0.05) return i;
@@ -19518,7 +19536,7 @@ const NET = (function () {
     const held = live ? (c.atkHeld ? 1 : 0) + (c.shootHeld ? 2 : 0) + (jHeld ? 4 : 0) + (c.touchMv ? 8 : 0) + (c.autoFire ? 16 : 0) : 0;
     if (G.own && atkH.id !== null && atkH.fired && g.view !== 'side') {
       if (c.shoot) G.shootF = G.face;
-      if (!(aimS.id !== null && aimS.atk && aimS.on)) { c.aim = true; c.ax = Math.sin(G.shootF); c.az = Math.cos(G.shootF); }
+      if (!(aimS.id !== null && aimS.atk && aimS.on) && !c.lock) { c.aim = true; c.ax = Math.sin(G.shootF); c.az = Math.cos(G.shootF); }
     }
     const ax = live && c.aim ? Math.round(c.ax * 100) : 0, az = live && c.aim ? Math.round(c.az * 100) : 0;
     guestWalk(dt, c);
@@ -23581,10 +23599,11 @@ function drawAim() {
   aimM.G.visible = !!(on && P);
   if (!aimM.G.visible) return;
   const L = Math.hypot(AIMV.ax, AIMV.az) || 1, ux = AIMV.ax / L, uz = AIMV.az / L;
-  const L0 = 0.6, R = 4, len = R - 0.55 - L0, y = 0.8, a = Math.atan2(ux, uz);
+  /* locked on: the ring sits on the foe; otherwise it sits out ahead where long shots go */
+  const L0 = 0.6, R = AIMV.lock ? Math.max(1.4, Math.hypot(AIMV.lx - P.x, AIMV.lz - P.z)) : 4, len = Math.max(0.1, R - 0.5 - L0), y = 0.07, a = Math.atan2(ux, uz);
   aimM.line.position.set(P.x + ux * (L0 + len / 2), y, P.z + uz * (L0 + len / 2)); aimM.line.rotation.y = a; aimM.line.scale.z = len;
   aimM.cross.position.set(P.x + ux * R, y, P.z + uz * R);
-  aimM.cross.quaternion.copy(camera.quaternion); aimM.cross.rotateX(Math.PI / 2);
+  aimM.cross.rotation.y = AIMV.lock ? g.t * 2 : 0;
 }
 /* ================= LOOP ================= */
 let last = performance.now(), acc = 0, musN = 0;
