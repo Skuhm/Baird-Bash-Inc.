@@ -910,7 +910,7 @@ if (typeof THREE === 'undefined') { $('nogl').classList.remove('hidden'); $('tit
 /* ================= AUDIO ================= */
 const S = { on: true, ctx: null, master: null, nbuf: null, last: {} };
 function ensureAudio() {
-  if (!S.on) return;
+  if (!S.on || document.hidden) return;
   try {
     if (!S.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -22784,11 +22784,23 @@ function audioKick(e) {
   if (real) setTimeout(() => { if (S.on && S.ctx && S.ctx.state !== 'running' && S.ctx.state !== 'closed') audioStale = true; }, 500);
 }
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, audioKick, true);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { audioStale = true; if (S.ctx && S.ctx.state === 'running') { try { audioQuiet(S.ctx.suspend()); } catch (e) { /* fine */ } } }
-  else if (S.ctx && S.ctx.state !== 'running' && S.ctx.state !== 'closed') { try { audioQuiet(S.ctx.resume()); } catch (e) { /* needs a tap */ } }
-});
-window.addEventListener('pagehide', () => { audioStale = true; });
+/* leaving the page (home screen, app switcher, closing the browser): shut the sound off for good.
+   The playback audio session would otherwise let iOS keep the music going in the background.
+   The next tap after coming back builds the sound again. */
+function audioAway() {
+  audioStale = true;
+  try { if (S.master) S.master.gain.value = 0; } catch (e) { /* fine */ }
+  try { if (silentEl) silentEl.pause(); } catch (e) { /* fine */ }
+  audioUnlocked = false;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) { /* older phone */ }
+  const old = S.ctx;
+  S.ctx = null; S.master = null; S.nbuf = null;
+  MUS.bus = null; MUS.song = null; MUS.want = undefined; MUS.tok++;
+  if (old) { try { audioQuiet(old.close()); } catch (e) { /* already gone */ } }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) audioAway(); });
+window.addEventListener('pagehide', audioAway);
+document.addEventListener('freeze', audioAway);
 window.addEventListener('pageshow', e => { if (e.persisted) audioStale = true; });
 $('quitBtn').addEventListener('click', toMenu);
 $('againBtn').addEventListener('click', () => { ensureAudio(); startGame(g.level); });
