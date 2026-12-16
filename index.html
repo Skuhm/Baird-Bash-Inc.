@@ -925,7 +925,7 @@ const PIX = { bw: 292, bh: 633, ppu: 24, side: false, rt: null, mat: null, sc: n
 function pixSize(w, h) {
   const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(Math.min(w, h) * dpr / 280));
   PIX.bw = Math.max(64, Math.floor(w * dpr / k)); PIX.bh = Math.max(64, Math.floor(h * dpr / k));
-  PIX.ppu = Math.min(PIX.bw / 12, PIX.bh / 9);
+  PIX.ppu = Math.min(PIX.bw / 13, PIX.bh / 9);   /* about 7 px per block, as locked */
   renderer.setSize(PIX.bw, PIX.bh, false);
   const el = renderer.domElement; el.style.width = (PIX.bw * k / dpr) + 'px'; el.style.height = (PIX.bh * k / dpr) + 'px';
   if (typeof renderer.setRenderTarget !== 'function') return;   /* the test stub has no real renderer */
