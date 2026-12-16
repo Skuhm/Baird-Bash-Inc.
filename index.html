@@ -6630,7 +6630,7 @@ function readControls(dt) {
   /* PC mouse: sword swings and shots always go toward the pointer (no aim button needed); auto-lock is for touch only */
   const mouseOn = !HTML.classList.contains('touch') && MOU.has && g.mode === 'play' && g.view !== 'side' && !drum && !g.ui;
   if (mouseOn && !kbDown('aim')) { const me = g.me || g.p, d = me && mouseAimXZ(me); if (d) { c.aim = true; c.ax = d[0]; c.az = d[1]; handAim = true; c.mouseAim = true; } }
-  if (mouseOn !== MOU.cur) { MOU.cur = mouseOn; document.body.style.cursor = mouseOn ? 'none' : ''; }   // the red ring replaces the pointer
+  if (mouseOn !== MOU.cur) { MOU.cur = mouseOn; document.body.style.cursor = mouseOn ? 'crosshair' : ''; }   // the pointer stays; the red ring joins it while shooting
   /* auto-lock: shooting with no hand aim (no drag, no aim button) points at the nearest foe in reach with a clear line;
      aim by hand for long shots. Worked out here, on this phone, so the aim travels with the input like a drag would. */
   c.lock = false; AIMV.lock = false;
@@ -6646,7 +6646,7 @@ function readControls(dt) {
   AIMV.on = false; AIMV.mouse = false;
   if (g.view !== 'side' && !drum && !g.ui) {
     const held = atkH.id !== null && (performance.now() - atkH.t) / 1000 >= 0.1;
-    if (mouseOn) { AIMV.on = true; AIMV.mouse = true; AIMV.line = !!(c.shoot || c.shootHeld || kbDown('aim')); AIMV.ax = c.ax || 0; AIMV.az = c.az || 1; }   // with a mouse: the ring sits right on the pointer
+    if (mouseOn) { if (c.shoot || c.shootHeld || kbDown('aim')) { AIMV.on = true; AIMV.mouse = true; AIMV.line = true; AIMV.ax = c.ax || 0; AIMV.az = c.az || 1; } }   // with a mouse: only while shooting or aiming, right on the pointer
     else if (c.aim && (c.ax || c.az)) { AIMV.on = true; AIMV.ax = c.ax; AIMV.az = c.az; }
     else if (held || (aimS.id !== null && aimS.on)) {
       const me = g.me || g.p, a = aimS.id !== null && aimS.on ? Math.atan2(...aimXZ(aimS.ax, aimS.ay)) : atkH.fired ? atkH.fa : (me ? me.face : 0);
