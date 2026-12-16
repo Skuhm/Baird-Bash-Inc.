@@ -3034,7 +3034,7 @@ function spawnFoe(type, x, z, o) {
   twistFoe(e);
   if (!e.side) {
     e.shadow = add(scene, geo.circle, M.shadow, e.r * 1.15, 1, e.r * 1.15, x, 0.012, z);
-    e.hb = add(scene, geo.outline, basic(0xffffff, 0.22), e.r, 1, e.r, x, 0.016, z);
+    e.hb = add(scene, geo.outline, basic(0xffffff, 0.22), e.r, 1, e.r, x, 0.016, z); e.hb.visible = false;   // hidden until the foe warns of an attack
   }
   g.enemies.push(e);
   return e;
@@ -6527,7 +6527,7 @@ function spawnEnemy(type, x, z, delay) {
   e.mesh = v.g; e.vis = v; scene.add(e.mesh);
   e.mesh.position.set(x, 0, z);
   e.shadow = add(scene, geo.circle, M.shadow, e.r * 1.15, 1, e.r * 1.15, x, 0.012, z);
-  e.hb = add(scene, geo.outline, basic(0xffffff, 0.22), e.r, 1, e.r, x, 0.016, z);
+  e.hb = add(scene, geo.outline, basic(0xffffff, 0.22), e.r, 1, e.r, x, 0.016, z); e.hb.visible = false;   // hidden until the foe warns of an attack
   g.enemies.push(e);
   return e;
 }
@@ -14840,6 +14840,8 @@ function shRender(now) {
     e.mesh.visible = ry > -18 && ry < 1.8;
     e.mesh.position.y = ry + (fl ? 0.3 + Math.sin(now * 3 + e.bob) * 0.08 : 0) + (e.type === 'pl_hop' && e.hopT > 0 ? Math.sin(Math.PI * (1 - e.hopT / 0.45)) * 0.8 : 0);
     if (e.shadow) { e.shadow.visible = e.mesh.visible && !fl; e.shadow.position.y = e.sy - cd + 0.012; }   /* no shadows under fliers */
+    if (e.hb) { e.hb.position.y = e.sy - cd + 0.016; if (!e.mesh.visible || !(e.st === 'rush' || e.st === 'charge' || e.hbRed)) e.hb.visible = false; }   /* hit rings only while it warns of an attack */
+    if (e.sr) { e.sr.position.y = e.sy - cd + 0.03; e.sr.visible = e.mesh.visible; }
     if (e.mad) for (const mt of e.vis.mats) mt.emissive.setHex(Math.floor(now * 8) % 2 ? 0x881100 : 0x440000);
   }
 }
@@ -23640,13 +23642,13 @@ function renderEnemy(e, now) {
   if (m && e.msc && !e.dead) { m.scale.multiplyScalar(e.msc); m.userData.mscK = e.msc; }
 }
 function renderEnemyBase(e, now) {
-  const m = e.mesh; if (!m) return;
-  const side = e.side;
+  const m = e.mesh, side = e.side;
   if (e.hb) {
     const red = e.st === 'rush' || e.st === 'charge' || e.hbRed;
-    e.hb.visible = !e.dead && !side && red; e.hb.position.set(e.x, 0.016, e.z);   // only shown while it warns of an attack
+    e.hb.visible = !!(m && !e.dead && !side && red && m.visible !== false); e.hb.position.set(e.x, e.sy !== undefined && g.ad && g.ad.shaft ? e.hb.position.y : 0.016, e.z);   // only shown while it warns of an attack
     if (red !== !!e.hbWasRed) { e.hbWasRed = red; e.hb.material.color.setHex(red ? 0xff3b3b : 0xffffff); e.hb.material.opacity = red ? 0.75 : 0.22; }
   }
+  if (!m) return;
   if (false && side && !FOE[e.type] && !e.dead) {   // side hit boxes hidden: the look says what can be stomped
     const hx = sideHX(e), hy = sideHY(e), cy = sideCY(e), spiky = sideNoStomp(e);
     if (!e.shb) { e.shb = sideBox(scene, hx * 2, hy * 2, 0xff5a5a); e.stp = add(scene, geo.box, basic(0x7dff9a, 0.7), hx * 2, 0.06, 0.06, 0, 0, 0.35); }
