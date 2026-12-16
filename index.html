@@ -151,7 +151,7 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 #practiceList{display:flex;flex-direction:column;gap:8px;margin-top:8px;max-height:58vh;overflow-y:auto}
 .prow{border:2px solid #ffffff22;border-radius:12px;padding:8px 10px;text-align:left}
 .prow b{display:block;font-size:15px}.prow span{display:block;font-size:12px;color:var(--dim);margin:2px 0 6px}
-.prow .pb{display:flex;gap:6px}.prow .pb button{flex:1;padding:8px 4px;font-size:13px;margin:0}
+.prow .pb{display:flex;flex-wrap:wrap;gap:6px}.prow .pb button{flex:1 1 30%;min-width:0;padding:8px 6px;font-size:13px;margin:0;line-height:1.2}
 #workList{display:flex;flex-direction:column;gap:8px;margin-top:6px;max-height:58vh;overflow-y:auto}
 #workList .card{padding:10px 12px}
 #startInsp .card,#startCharm .card{padding:9px 12px}
@@ -258,6 +258,15 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #workshop .chrest .cards p.small{grid-column:1/-1}
 #workshop #workList{max-height:none;overflow:visible}
 #workshop #workBack{max-width:380px;margin:18px auto 0}
+}
+/* the Practice screen on a wide screen: zones in columns, every room button fits its name */
+@media (min-width:820px){
+#practice .panel{width:min(96vw,1240px)}
+#practice #practiceList{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px;max-height:none;overflow:visible;align-items:stretch}
+#practice .prow{padding:12px 14px}
+#practice .prow b{font-size:17px}#practice .prow span{font-size:13px}
+#practice .prow .pb button{flex:1 1 130px;padding:10px 8px;font-size:14px}
+#practice #practiceBack{max-width:380px;margin:18px auto 0}
 }
 /* ----- the hero creator screen (the voxel character creator, scoped under #vcRoot) ----- */
 #heroMaker{display:block;padding:0;background:#f5f5f5;overflow:hidden}
