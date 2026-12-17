@@ -482,7 +482,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <button class="btn" data-lv="1">Level 1 &middot; Easy</button>
     <button class="btn l2" data-lv="2">Level 2 &middot; Normal</button>
     <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
-    <button class="btn" onclick="openArena()">Local PvP</button><div id="metaLine" class="small"></div>
+    <button class="btn" id="versusBtn">Local PvP · The Crawl</button><div id="metaLine" class="small"></div>
     <div class="row2b"><button class="btn ghost" id="workBtn">Character</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
     <div class="row2b"><button class="btn ghost" id="coopBtn">Play together</button><button class="btn ghost" id="setBtn">Settings</button></div>
     <div class="row2b"><button class="btn ghost" id="soundBtn">Sound: On</button><button class="btn ghost" id="musicBtn">Music: On</button></div>
@@ -674,6 +674,17 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
   <div class="panel"><h2>Can't start</h2><p class="pitch">This page could not load its 3D engine. Check your connection and reload.</p><button class="btn" onclick="openArena()">Local PvP</button></div>
 </div>
 
+<dialog id="versusPanel" style="width:min(410px,92vw);background:#fff8e6;color:#1a1430;border:4px solid;border-radius:18px;padding:20px;font:700 16px system-ui;text-align:center">
+<h2 id="vsTitle">The Crawl · Local PvP</h2>
+<p>Last fighter or team standing wins.</p>
+<select id="vsMode" style="font:inherit;padding:8px"><option>Duel</option><option>3-way brawl</option><option>4-way brawl</option><option>2 vs 2</option><option>PvPvE · 4 fighters</option></select>
+<p><select id="vsSeat" style="font:inherit;padding:8px"><option>Fight bots</option><option>Second keyboard player</option><option>Watch bots fight</option></select></p>
+<select id="vsBuild" style="font:inherit;padding:8px"><option>Base kit</option><option>Long reach + quick attacks</option><option>Swift movement + fast dash recovery</option><option>Random shared kit</option></select>
+<p><label><input type="checkbox" id="vsMeta"> Workshop HP and damage for all</label></p>
+<p style="font-size:14px">P1 · Your regular controls<br>P2 · Arrows to move, Enter to swing, / to shoot, Right Shift to dash, . to hop. Extra seats use bots.</p>
+<button class="btn" id="vsGo">Fight</button><button class="btn ghost" id="vsExit">Back to title</button>
+<button class="btn ghost" id="vsLab">Experimental 2D rules sandbox</button></dialog>
+<div id="vsTags" style="position:fixed;inset:0;z-index:12;pointer-events:none"></div>
 <template id="arenaTemplate"><style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#253251,#0b1020 80%);color:#eff5ff;font:16px system-ui;min-height:100vh;display:grid;place-items:center}
 main{width:min(94vw,880px);padding:22px 0}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}
@@ -895,6 +906,7 @@ function openArena(){
 (function () {
 'use strict';
 
+var versus = null;
 /* ================= TUNING ================= */
 const TUNE = {
   W: 4.5, D: 6.5, areasPerRun: 0, runHpEnd: 22, runHpJump: 1.5, runDmg: 0.5, runBudget: 11,   /* 0 = a run goes through every zone */
@@ -1474,6 +1486,7 @@ function pixSize(w, h) {
 }
 /* the side views keep their framing; the top view uses a fixed pixel scale so blocks stay crisp */
 function pixHalf() {
+  if (versus) { const aspect=PIX.bw/PIX.bh, h=Math.max(6.5,7.4/aspect); return [h*aspect,h]; }
   if (PIX.side) { const hh = CAM.sd * Math.tan(camera.fov * Math.PI / 360); return [hh * PIX.bw / PIX.bh, hh]; }
   return [PIX.bw / 2 / PIX.ppu, PIX.bh / 2 / PIX.ppu];
 }
@@ -3582,6 +3595,11 @@ function updateBolts(dt) {
     if (b.life <= 0 || Math.abs(b.x) > W - 0.05 || Math.abs(b.z) > D - 0.05) { b.dead = true; burst(b.x, 0.7, b.z, 3, 0xffe08a, 2, 0.07); continue; }
     if (A && A.boltHit && A.boltHit(b)) { b.dead = true; continue; }
     const pr = propAt(b.x, b.z, 0.08, true);
+    if (versus && !pr && vsOpponents(b.owner).some(q=>
+      Math.hypot(q.x-b.x,q.z-b.z)<TUNE.pR+.14 &&
+      vsHit(b.owner,q,true,b.base,b.vx/TUNE.boltSpeed*1.6,b.vz/TUNE.boltSpeed*1.6,false))){
+      b.dead=true;continue;
+    }
     if (pr) { hitProp(pr, b.base); b.dead = true; burst(b.x, 0.7, b.z, 3, 0xffe08a, 2, 0.07); continue; }
     for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0 || e.off || e.noBolt) continue;
@@ -6829,6 +6847,7 @@ function newRun(level, practice) {
   if (typeof netStartRun === 'function') netStartRun();
   g.mode = 'play';
   if (practice) {
+    if (versus) { vsRoom(); return; }
     starterBuild();
     if (AREAS[practice.area]) { g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.areaStep = practice.room; enterArea(practice.area, practice.room); }
     else { const k = ['brawl', 'hold', 'storm', 'boss', 'mini'][practice.room]; if (k === 'boss') enterBoss(); else enterRoom({ kind: k, reward: null }); }
@@ -7410,6 +7429,7 @@ function loseHeart() {
   if (p.hp <= 0) knockOut();
 }
 function knockOut() {
+  if (versus) { g.p.hp=0; g.p.dead=true; return; }
   const p = g.p;
   if (g.windLeft > 0) {
     g.windLeft--; p.hp = Math.round(p.maxHp * 0.5); p.iframe = 2;
@@ -7691,7 +7711,7 @@ function autoAim(c) {
   if (c.aim && (c.ax || c.az)) { g.p.face = Math.atan2(c.ax, c.az); return; }   // aimed by hand (the mouse pointer or the aim stick): swing exactly there
   const p = g.p, moving = c.mag > 0.2, base = moving ? Math.atan2(c.mx, c.mz) : p.face;
   let best = null, bd = 1e9;
-  for (const e of g.enemies) {
+  for (const e of versus ? g.enemies.concat(vsOpponents(p)) : g.enemies) {
     if (e.dead || e.spawnT > 0 || e.off) continue;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) - e.r;
     if (d > TUNE.aimRange) continue;
@@ -7705,12 +7725,16 @@ function swingHit() {
   const reach = TUNE.reach * reachMul();
   const still = takeStill();
   let hits = 0;
-  for (const e of g.enemies) {
+  for (const e of versus ? g.enemies.concat(vsOpponents(p)) : g.enemies) {
     if (e.dead || e.spawnT > 0 || e.off) continue;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 0.001;
     if (d - e.r > reach) continue;
     if (Math.abs(angDiff(Math.atan2(dx, dz), p.face)) > arcH() && d > e.r + 0.5) continue;
     /* stagger 0: a sword hit pushes a foe but never freezes it or cancels its wind-up, so no stun-lock (V, Dec 17) */
+    if (versus && g.ps.includes(e)) {
+      if(vsHit(p,e,false,TUNE.base[c],dx/d*TUNE.kb[c],dz/d*TUNE.kb[c],c===2)){hits++;magHit(p);}
+      continue;
+    }
     if (strike(e, 'slash', TUNE.base[c], dx / d * TUNE.kb[c], dz / d * TUNE.kb[c], 0, { fin: c === 2, still })) {
       hits++; magHit(p);
       burst(e.x, 0.6, e.z, 5, 0xffffff, 4, 0.12);
@@ -7741,6 +7765,12 @@ const NO_STOMP = { spiker: 1, bh_ringer: 1, cr_sparker: 1, pl_maw: 1, sw_bramble
 function canStomp(e) { return !e.noStomp && !NO_STOMP[e.type] && !e.fly; }
 function leapStomp(kx, kz) {
   const p = g.p; let best = null, bd = 1e9;
+  if (versus) {
+    const target = vsOpponents(p).find(q => Math.hypot(q.x-p.x,q.z-p.z)<2*TUNE.pR+.5);
+    if(target && vsHit(p,target,false,TUNE.stompBase,3*p.dashDx,3*p.dashDz,false)){
+      sfx('stomp');p.iframe=Math.max(p.iframe,.2);return;
+    }
+  }
   for (const e of g.enemies) {
     if (e.dead || e.spawnT > 0 || e.off || !canStomp(e)) continue;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
@@ -18827,6 +18857,128 @@ function starterBuild() {
   g.gold = 30;
   const c = charmChoices(2, []); c.forEach((ch, i) => { g.charms[i] = ch.id; });
 }
+// Local versus uses the ordinary fixed-step simulation and guest models.
+
+const vsKeys = new Set();
+function vsKey(e) {
+  if (!versus || versus.seat !== 1 || g.mode !== 'play' ||
+      !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Slash','ShiftRight','Period'].includes(e.code)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.type === 'keydown') vsKeys.add(e.code); else vsKeys.delete(e.code);
+}
+window.addEventListener('keydown', vsKey, true);
+window.addEventListener('keyup', vsKey, true);
+window.addEventListener('blur', () => vsKeys.clear());
+function vsClear() {
+  versus = null; vsKeys.clear(); $('vsTags').replaceChildren();
+  if ($('versusPanel').open) $('versusPanel').close();
+}
+function vsMenu() {
+  if (versus) toMenu();
+  $('vsTitle').textContent = 'The Crawl · Local PvP';
+  $('vsGo').textContent = 'Fight';
+  $('versusPanel').showModal();
+}
+$('versusBtn').onclick = vsMenu;
+$('vsExit').onclick = () => { if (versus) toMenu(); else vsClear(); };
+$('versusPanel').oncancel = e => { e.preventDefault(); $('vsExit').click(); };
+$('vsLab').onclick = () => { $('vsExit').click(); openArena(); };
+$('vsGo').onclick = () => {
+  if (coopOn()) { $('vsTitle').textContent = 'Leave co-op before starting local PvP'; return; }
+  $('vsExit').click();
+  const mode = $('vsMode').selectedIndex, seat = $('vsSeat').selectedIndex;
+  const kit = $('vsBuild').selectedIndex;
+  versus = {mode, seat, kit: kit === 3 ? 1 + Math.floor(Math.random()*2) : kit, tags: [], done:false};
+  ensureAudio(); startPractice('crawl', 0);
+};
+function vsRoom() {
+  const v = versus, n = [2,3,4,4,4][v.mode];
+  g.scene='room'; g.kind='brawl'; g.roomT=0; g.roomDone=false; g.exitOpen=false;
+  g.roomN=1; g.countT=1.4; g.camInit=false; g.waves=[]; g.waveIdx=0;
+  g.metaDmg = $('vsMeta').checked ? mlv('edge')*.06 : 0;
+  g.windLeft=0; g.metaBoss=0; g.charms.fill(null);
+  if (v.kit === 1) Object.assign(g.bl,{long:1,quick:1});
+  if (v.kit === 2) Object.assign(g.bl,{swift:1,recover:1});
+  clearSigns(); setView('top'); arena(4.5,4.5); setPalette('brawl');
+  for (const side of [-1,1]) addProp('crate',side*2,0,{hp:24});
+  const spawns = [[0,3],[0,-3],[-3,1.6],[3,-1.6]];
+  for (let i=0;i<n;i++) {
+    const p=i ? newPlayer() : g.p;
+    if (i) g.ps.push(p);
+    p.vsId=i; p.team=v.mode===3 ? i%2 : i;
+    p.r=TUNE.pR; p.hp=p.maxHp=TUNE.maxHp[0]+($('vsMeta').checked ? 10*mlv('vigor') : 0);
+    [p.x,p.z]=spawns[i]; p.face=Math.atan2(-p.x,-p.z);
+    const tag=document.createElement('div');
+    tag.style.cssText='position:absolute;transform:translate(-50%,-100%);padding:3px 7px;background:#17122bea;border-radius:6px;font:bold 13px system-ui;white-space:nowrap';
+    tag.style.color=(v.mode===3?['#67ecff','#ff9484']:['#fff','#ffbb72','#9cff84','#ff96cb'])[p.team];
+    $('vsTags').append(tag); v.tags.push(tag);
+  }
+  if (v.mode===4) { g.waves=buildWaves(); g.waveT=2; }
+  banner('THE CRAWL',v.mode===3?'P1 + P3 vs P2 + P4':'Last fighter standing',0,1.4);
+}
+function vsOpponents(p) {
+  return g.ps.filter(q=>!q.dead && q.team!==p.team);
+}
+function vsHit(a,b,shot,base,kx,kz,fin) {
+  if (a.dead || b.dead || a.team===b.team || b.iframe>0 || b.dashI>0 || g.countT>0) return false;
+  const hit=withP(a,()=>calcHit(shot?'shot':'slash',b,base,{fin}));
+  const damage=Math.max(1,Math.round(hit.dmg));
+  b.hp=Math.max(0,b.hp-damage); b.iframe=shot ? .14 : .21;
+  b.kvx+=kx; b.kvz+=kz;
+  burst(b.x,.65,b.z,8,hit.crit?0xffdd44:0xff6756,4,.14);
+  pop('-'+damage,b.x,1.25,b.z,hit.crit?'crit':'hurt');
+  shake(fin ? .18 : .06); sfx(hit.crit?'crit':'hit');
+  if (!b.hp) b.dead=true;
+  return true;
+}
+function vsControl(p) {
+  if (p.vsId===1 && versus.seat===1) {
+    const key=k=>Number(vsKeys.has(k));
+    const [x,z]=isoXZ(key('ArrowRight')-key('ArrowLeft'),key('ArrowDown')-key('ArrowUp'));
+    const d=Math.hypot(x,z), dash=key('ShiftRight'), jump=key('Period');
+    const c={...NOCTL,mx:x/Math.max(1,d),mz:z/Math.max(1,d),mag:Math.min(1,d),
+      atkHeld:!!key('Enter'),shootHeld:!!key('Slash'),dash:dash&&!p.wasDash,jump:jump&&!p.wasJump,jumpHeld:!!jump};
+    p.wasDash=dash; p.wasJump=jump; return c;
+  }
+  const dist=q=>Math.hypot(q.x-p.x,q.z-p.z);
+  const target=vsOpponents(p).concat(g.enemies.filter(e=>!e.dead&&!e.off)).sort((a,b)=>dist(a)-dist(b))[0];
+  if (!target) return {...NOCTL};
+  const d=dist(target)||.001, ax=(target.x-p.x)/d, az=(target.z-p.z)/d;
+  const walk=d>1.22?1:d<.75?-.5:0, strafe=.35*Math.sin(g.roomT*3+p.vsId);
+  const mx=walk*ax-strafe*az,mz=walk*az+strafe*ax,len=Math.hypot(mx,mz);
+  return {...NOCTL,mx:mx/Math.max(1,len),mz:mz/Math.max(1,len),mag:Math.min(1,len),
+    aim:true,ax,az,atkHeld:d<1.75,shootHeld:d>2.4&&g.roomT%3<1.1,
+    dash:d>3&&p.dashCharges>0&&g.roomT>1&&Math.sin(g.roomT*4+p.vsId)>.95};
+}
+function vsStep(dt,c) {
+  if (versus.done) return;
+  if (g.countT>0) { g.countT-=dt; if(g.countT<=0)sfx('go'); return; }
+  g.roomT+=dt;
+  for(const q of g.ps) if(q!==g.me&&!q.dead) q.ctl=vsControl(q);
+  stepPlayers(dt,versus.seat===2?vsControl(g.me):c);
+  if(versus.mode===4 && (g.waveT-=dt)<=0 && !g.enemies.some(e=>!e.dead)) {
+    spawnWave(g.waves[g.waveIdx++%g.waves.length]); g.waveT=3;
+  }
+  updateEnemies(dt); updateWorld(dt); updateProps(dt); updateCoins(dt); updateTeles(dt);
+  const alive=liveP();
+  if(new Set(alive.map(p=>p.team)).size<=1){
+    versus.done=true; releaseInputs(); vsKeys.clear();
+    $('vsTitle').textContent=!alive.length?'Draw':(versus.mode===3?(alive[0].team?'Red':'Blue'):'P'+(alive[0].vsId+1))+' wins!';
+    $('vsGo').textContent='Rematch'; $('versusPanel').showModal();
+  }
+}
+function vsLabels(){
+  g.ps.forEach((p,i)=>{
+    const tag=versus.tags[i]; if(!tag)return;
+    tag.hidden=p.dead||g.mode!=='play'||versus.done;
+    if(tag.hidden)return;
+    project(p.x,1.7,p.z,scr);
+    tag.style.left=scr.x+'px';tag.style.top=scr.y+'px';
+    const label='P'+(i+1)+' · '+Math.ceil(p.hp)+' HP';
+    if(tag.textContent!==label)tag.textContent=label;
+  });
+}
+
 function startPractice(area, room) {
   showScreen(null);
   HTML.classList.add('ingame');
@@ -20013,6 +20165,8 @@ const NET = (function () {
     });
     const bi = hero.G.children.indexOf(hero.body), body = G2.children[bi];
     const sword = body.children[hero.body.children.indexOf(hero.sword)], boots = body.children[hero.body.children.indexOf(hero.boots)];
+    const clonedGun = sword.getObjectByName('heroGun');
+    if (clonedGun) sword.userData.gun = clonedGun;
     const shell = mats.get(hero.shell) || lam(C.shell);
     shell.color.setHex(C.shell); if (shell.emissive) shell.emissive.setHex(0);
     sword.visible = true; body.rotation.set(0, 0, 0); G2.rotation.set(0, 0, 0);
@@ -20140,6 +20294,18 @@ const NET = (function () {
     }
   }
   function renderOthersImpl(now) {
+    if (versus) {
+      for(let k=0;k<MAXG;k++){
+        const q=g.ps[k+1];
+        if(!q||q.dead){hideHk(k);continue}
+        const model=HS[k] || (HS[k]=buildH2(k)), saved={};
+        for(const name of Object.keys(model)) saved[name]=hero[name];
+        Object.assign(hero,model);
+        try {renderHero(q,now);} finally {Object.assign(hero,saved);}
+        model.shadow.visible=true;
+      }
+      return;
+    }
     const live = g.mode !== 'menu' && !!g.p;
     for (let k = 0; k < MAXG; k++) {
       const sl = S.gs[k], other = live && sl && sl.pl && g.ps.indexOf(sl.pl) >= 0 ? sl.pl : null, V2 = HS[k];
@@ -24314,6 +24480,7 @@ function update(dt) {
   if (g.ui) return;
   if (g.hitstop > 0) { g.hitstop -= dt; return; }
   const p = g.p;
+  if (versus) { vsStep(dt,readControls(dt)); return; }
   if (p.dead) { g.deadT -= dt; if (g.deadT <= 0) endRun(false); return; }
   if (g.winT > 0) {
     g.winT -= dt; const b = boss(); if (b) b.t -= dt;
@@ -24389,6 +24556,7 @@ function shake(s) { g.shake = Math.max(g.shake, s); }
 const hudCache = {};
 function setHud(id, key, fn) { if (hudCache[id] !== key) { hudCache[id] = key; fn($(id)); } }
 function goalInfo() {
+  if (versus) return {lbl:'THE CRAWL · '+liveP().length+' LEFT',f:liveP().length/g.ps.length,boss:false};
   const b = boss();
   if (g.mini && (g.scene === 'area' || g.scene === 'room')) return miniGoal();
   if (g.scene === 'area') { const A = curArea(); const gi = A && A.goal ? A.goal() : null; return gi || { lbl: A ? A.name.toUpperCase() : '', f: 0, boss: g.areaRoom === 3 }; }
@@ -24516,6 +24684,7 @@ function resetScene() {
   gates.forEach((G, i) => setGate(i, false));
 }
 function toMenu() {
+  if (versus) vsClear();
   g.mode = 'menu'; g.stars = 0; g.ui = null; g.trans = 0; g.p = null;
   HTML.classList.remove('ingame');
   $('hud').classList.add('hidden'); $('banner').classList.remove('show'); $('fade').style.opacity = 0; $('flash').style.opacity = 0;
@@ -25247,7 +25416,7 @@ function render() {
     camSide(tgt);
   } else {
     /* the tilted island camera follows your hero; the island floats in the dark around it */
-    const me = g.me || p;
+    const me = versus ? null : g.me || p;
     const wx = playing && me ? clamp(me.x, -W, W) : 0, wz = playing && me ? clamp(me.z, -D, D) : 0;
     if (!g.camInit || !playing) { g.camX = wx; g.camZ = wz; g.camInit = playing; }
     g.camX += (wx - g.camX) * 0.12; g.camZ += (wz - g.camZ) * 0.12;
@@ -25255,6 +25424,7 @@ function render() {
     camTop(tgt);
   }
   camera.updateMatrixWorld(); pixProj();
+  if (versus) vsLabels();
   const showSigns = playing && g.scene === 'hub' && g.trans <= 0;
   /* fit door signs to the space between doors on screen; on narrow screens drop the tagline */
   let signW = 0;
