@@ -58,7 +58,32 @@ html.ingame,html.ingame body{touch-action:none;-webkit-user-select:none;user-sel
 #ammo{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 22px);font-weight:800;font-size:14px;letter-spacing:2px;color:#ffe08a;text-shadow:0 2px 0 #000c;white-space:nowrap}
 #ammo .e{color:#ffffff30}
 #hud.goldPause #gold,#hud.hpMini #hpbar,#hud.ammoMini #ammo,#hud.scorePause #score,#hud.scorePause #stars,#hud.scorePause #readout{display:none!important}
-#pauseStats{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:13px;margin:0 0 8px}#pauseStats b{color:var(--gold)}#pauseStats .st{color:var(--gold);letter-spacing:1px}
+/* the pause screen: your Character screen (hero, stats, a card per pick) */
+#pause .panel{width:min(96vw,1240px);text-align:left}
+#pause h2{text-align:center}
+#pcWrap{display:grid;gap:14px;margin-bottom:12px}
+#pcLeft{display:flex;flex-direction:column;align-items:center;gap:6px}
+#pauseCv{width:min(56vw,220px);height:auto;aspect-ratio:1;border-radius:18px;background:#ffffff0d;image-rendering:pixelated}
+#pause #pauseGold{margin:2px 0 0}
+#pcStats{display:grid;grid-template-columns:1fr auto;gap:4px 14px;width:100%;max-width:360px;font-size:14px}
+#pcStats span{color:var(--dim)}#pcStats b{text-align:right;font-weight:700}
+.pcg h3{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--dim);margin:10px 0 6px}
+.pcg:first-child h3{margin-top:0}
+.pcl{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.pc{border:2px solid var(--c,#59f0ff);border-color:color-mix(in srgb,var(--c,#59f0ff) 60%,transparent);background:#ffffff0a;border-radius:12px;padding:9px 11px;font-size:13px;cursor:pointer}
+.pc b{font-size:15px}.pc i{float:right;font-style:normal;color:var(--gold);font-weight:700;margin-left:8px}
+.pc .v{display:block;color:var(--accent);margin-top:3px}
+.pc p{margin:4px 0 0;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pc.open p{display:block;-webkit-line-clamp:unset}
+.pcbtns .btn{max-width:420px;margin-left:auto;margin-right:auto}
+@media (min-width:820px){
+#pcWrap{grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:28px;align-items:start}
+#pcLeft{position:sticky;top:0}
+#pauseCv{width:100%;max-width:min(330px,44vh)}
+.pcbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.pcbtns .btn{flex:1 1 200px;max-width:260px;margin:0}
+.pc p{-webkit-line-clamp:3}
+}
 html.ingame .screen{touch-action:pan-y}
 #pauseGold{font-weight:800;font-size:18px;color:var(--gold);text-shadow:0 2px 0 #000a;margin:-4px 0 6px}
 #hpMini,#ammoMini{position:absolute;left:0;top:0;transform:translate(-50%,-50%);opacity:0;transition:opacity .25s;pointer-events:none}
@@ -458,12 +483,13 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 <div id="pause" class="screen hidden">
   <div class="panel">
     <h2>Paused</h2>
-    <div id="pauseGold"></div>
-    <div id="pauseStats"></div>
-    <div id="pauseBuild" class="small"></div>
-    <button class="btn" id="resumeBtn">Resume</button><button class="btn ghost" id="musicBtn2">Music: On</button>
+    <div id="pcWrap">
+      <div id="pcLeft"><canvas id="pauseCv" width="160" height="160"></canvas><div id="pauseGold"></div><div id="pcStats"></div></div>
+      <div id="pauseBuild"></div>
+    </div>
+    <div class="pcbtns"><button class="btn" id="resumeBtn">Resume</button><button class="btn ghost" id="musicBtn2">Music: On</button>
     <button class="btn ghost" id="setBtn2">Settings</button>
-    <button class="btn ghost" id="quitBtn">Quit to menu</button>
+    <button class="btn ghost" id="quitBtn">Quit to menu</button></div>
   </div>
 </div>
 
@@ -17869,9 +17895,12 @@ function custAnim(p, now) {
   } catch (e) {}
 }
 /* a small turning preview of your hero on the Character screen (its own little renderer) */
-const PREV = { r: null, sc: null, cam: null, m: null, raf: 0 };
-function lookPreview() {
-  const cv = $('lookCv'); if (!cv) return;
+const PREV = { r: null, sc: null, cam: null, m: null, raf: 0 }, PAUSEV = { r: null, sc: null, cam: null, m: null, raf: 0 };
+function lookPreview() { heroView(PREV, 'lookCv', 'workshop'); }
+function pausePortrait() { heroView(PAUSEV, 'pauseCv', 'pause'); }
+/* a spinning picture of your hero in a box (the Character screen and the pause screen each keep their own) */
+function heroView(PREV, cvId, scrId) {
+  const cv = $(cvId); if (!cv) return;
   try {
     if (!PREV.r) {
       PREV.r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: false }); PREV.r.setPixelRatio(1); PREV.r.setSize(84, 84, false);
@@ -17897,7 +17926,7 @@ function lookPreview() {
     }
     if (!PREV.raf) {
       const tick = () => {
-        if ($('workshop').classList.contains('hidden')) { PREV.raf = 0; return; }
+        if ($(scrId).classList.contains('hidden')) { PREV.raf = 0; return; }
         PREV.raf = requestAnimationFrame(tick);
         if (PREV.m) PREV.m.rotation.y = performance.now() / 1400;
         PREV.r.render(PREV.sc, PREV.cam);
@@ -22560,8 +22589,8 @@ const NET = (function () {
     if (RS.fin) return;
     if (RS.paused) { if (!document.hidden) resumeGame(); return; }
     RS.paused = true; _rbRI();
-    try { $('pauseBuild').textContent = withP(RS.lp || g.p, buildText); $('pauseGold').textContent = g.gold + ' gold'; pauseStats(); } catch (e) { /* ignore */ }
     _rbSS('pause');
+    try { withP(RS.lp || g.p, fillPause); } catch (e) { /* ignore */ }
   };
   resumeGame = function () {
     if (!rbV()) return _rbRG.apply(this, arguments);
@@ -23297,18 +23326,57 @@ function buildText() {
   return out.join(' · ') + '. Powers: ' + (pw.length ? pw.join(', ') : 'none') + '. Boosts: ' + (bo.length ? bo.join(', ') : 'none') +
     '. Charms, left to right: ' + (ch.length ? ch.join(', ') : 'none') + '.';
 }
-/* the pause menu's run numbers: score, stars, and the last and best hits with their crit */
+/* the pause screen is your Character screen, laid out like Splintered Fate's run details:
+   your hero and a stat panel on the left, a card for every pick of the run on the right */
+function pauseEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 function pauseStats() {
-  const el = $('pauseStats'); if (!el) return;
+  const el = $('pcStats'); if (!el) return;
+  const pc = n => Math.round(n * 100) + '%', p = g.p || {};
   const hit = x => x ? fmt(x.base) + ' ' + mx(x.mult) + ' = ' + fmt(x.dmg) + (x.crit ? ' CRIT' : '') : '-';
-  el.innerHTML = '<span><b>' + Math.round(g.score) + '</b> score</span><span class="st">' + '★'.repeat(g.stars) + '☆'.repeat(Math.max(0, 5 - g.stars)) + '</span>' +
-    '<span>Last hit <b>' + hit(g.last) + '</b></span><span>Best hit <b>' + hit(g.best) + '</b></span>';
+  const tr = f => { try { return f(); } catch (e) { return '-'; } };
+  const rows = [
+    ['HP', Math.max(0, Math.ceil(p.hp || 0)) + ' / ' + Math.round(p.maxHp || 0)],
+    ['Swing damage', TUNE.base.map(fmt).join(' / ')],
+    ['Swing crit chance', tr(() => pc(critChance('slash', null)))],
+    ['Shot crit chance', tr(() => pc(critChance('shot', null)))],
+    ['Crit damage', tr(() => '+' + pc(critBonus()))],
+    ['Multi-hit chance', tr(() => pc(multiChance(null)))],
+    ['Dash charges', String(lv('dodge') ? 2 : 1)],
+    ['Shots per magazine', tr(() => String(magSize()))],
+    ['Gold', String(g.gold)],
+    ['Score', String(Math.round(g.score))],
+    ['Stars', '★'.repeat(g.stars) + '☆'.repeat(Math.max(0, 5 - g.stars))],
+    ['Last hit', hit(g.last)],
+    ['Best hit', hit(g.best)],
+  ];
+  el.innerHTML = rows.map(r => '<span>' + r[0] + '</span><b>' + pauseEsc(r[1]) + '</b>').join('');
 }
+function buildCards() {
+  const E = pauseEsc, col = f => (f && FAM[f] ? FAM[f].col : '#59f0ff');
+  const card = (name, tag, val, desc, c) => '<div class="pc" style="--c:' + c + '"><b>' + E(name) + '</b>' + (tag ? '<i>' + E(tag) + '</i>' : '') +
+    (val ? '<span class="v">' + E(val) + '</span>' : '') + (desc ? '<p>' + E(desc) + '</p>' : '') + '</div>';
+  const vl = (P, l) => { try { return P.lbl ? P.lbl + ': ' + P.val(l) : ''; } catch (e) { return ''; } };
+  const groups = [];
+  const add = (title, list) => { if (list.length) groups.push('<div class="pcg"><h3>' + title + '</h3><div class="pcl">' + list.join('') + '</div></div>'); };
+  add('Inspiration', [g.insp].concat(g.insps || []).filter(Boolean).map(id => { const I = INSPS.find(x => x.id === id) || { name: id }; return card(I.name, '', '', I.desc, col(I.fam)); }));
+  add('Families', (g.fams || []).map(f => card(FAM[f].name, famCount(f) + ' powers', FAM[f].what ? 'Good at ' + FAM[f].what : '', FAM[f].status, col(f))));
+  add('Masteries', (g.masts || []).map(id => { const M = MASTERIES.find(x => x.id === id) || { name: id }; return card(M.name, '', '', M.desc, '#ffd166'); }));
+  add('Powers', POWERS.filter(P => lv(P.id)).map(P => card(P.name, 'Lv ' + lv(P.id) + (P.max > 1 ? '/' + P.max : ''), vl(P, lv(P.id)), P.desc, col(P.fam))));
+  add('Combos and evolutions', DUOS.concat(EVOS).filter(P => lv(P.id)).map(P => card(P.name, '', vl(P, lv(P.id)), P.desc, '#b06bff')));
+  add('Rule changers', RULES.filter(P => lv(P.id)).map(P => card(P.name, '', vl(P, lv(P.id)), P.desc, '#ff4d5e')));
+  add('Boosts', BOOSTS.filter(b => lv(b.id)).map(b => card(b.name, (b.max > 1 ? lv(b.id) + '/' + b.max : ''), vl(b, lv(b.id)), b.desc, '#7ee081')));
+  add('Charms, left to right', g.charms.filter(Boolean).map(id => { const C = CH[id]; return card(C.name, RAR[C.r] ? RAR[C.r].n : '', '', C.desc, C.r === 'r' ? '#ffd166' : C.r === 'u' ? '#b06bff' : '#3aa0ff'); }));
+  return groups.length ? groups.join('') : '<p class="small">No picks yet. Powers, boosts and charms you take show up here.</p>';
+}
+function fillPause() {
+  $('pauseBuild').innerHTML = buildCards(); $('pauseGold').textContent = g.gold + ' gold'; pauseStats();
+  try { pausePortrait(); } catch (e) { /* ignore */ }
+}
+$('pauseBuild').addEventListener('click', e => { const c = e.target.closest && e.target.closest('.pc'); if (c) c.classList.toggle('open'); });
 function pauseGame() {
   if (g.mode !== 'play') return;
   g.mode = 'pause'; releaseInputs();
-  $('pauseBuild').textContent = buildText(); $('pauseGold').textContent = g.gold + ' gold'; pauseStats();
-  showScreen('pause');
+  showScreen('pause'); fillPause();
 }
 function resumeGame() {
   if (g.mode !== 'pause') return;
