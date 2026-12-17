@@ -2349,7 +2349,8 @@ const SHAPE_STYLE = {
   trials:   { blob: 'box', nb: [2, 3], rb: [1.8, 3.2], hall: 'straight', hw: [2, 3], smooth: 0, rough: 0.03, mirror: true, drop: 0.3 },   // mirrored temple
   bullet:   { blob: 'box', nb: [2, 4], rb: [2.4, 4.2], hall: 'straight', hw: [3, 4], smooth: 0, rough: 0.08, drop: 0.3 },   // wide halls with bays
   crucible: { blob: 'jag', nb: [3, 5], rb: [2.2, 3.6], hall: 'line', hw: [2, 3], smooth: 1, rough: 0.18, drop: 0.5 },    // torn, jagged
-  drum:     { blob: 'diamond', nb: [3, 5], rb: [2.0, 3.4], hall: 'straight', hw: [2, 3], smooth: 0, rough: 0, drop: 0 }    // stepped diagonals
+  drum:     { blob: 'diamond', nb: [3, 5], rb: [2.0, 3.4], hall: 'straight', hw: [2, 3], smooth: 0, rough: 0, drop: 0 },   // stepped diagonals
+  plunge:   { blob: 'round', nb: [2, 4], rb: [1.4, 2.4], hall: 'wiggle', hw: [2, 3], smooth: 2, rough: 0.06, drop: 0 }     // the bottom pool: a soft cave, no open edges
 };
 const ROOM_GROW = 1.3;   /* a shaped room is this much bigger each way; the camera follows you round it */
 function shapeGrow(nx, nz, prot, st, extra) {
@@ -2481,7 +2482,7 @@ function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (th
     if ((Math.abs(x) < 2.4 && z > D - 3.4) || (z < -D + 2.6 && GATE_X.some(gx => Math.abs(x - gx) < 1.5))
       || (Math.abs(x) < 1.3 && Math.abs(z) < 1.3) || (keep && keep(x, z, cw, cd))) prot[i + j * nx] = 1;
   }
-  const st = SHAPE_STYLE[g.scene === 'room' ? 'crawl' : g.area] || SHAPE_STYLE.crawl, minF = g.roomGrow ? 0.48 : 0.6;
+  const st = SHAPE_STYLE[g.scene === 'area' ? g.area : 'crawl'] || SHAPE_STYLE.crawl, minF = g.roomGrow ? 0.48 : 0.6;
   let best = null;
   for (let tries = 0; tries < 24; tries++) {
     const s = shapeGrow(nx, nz, prot, st, tries >= 12 ? 2 : 0);
@@ -2589,6 +2590,30 @@ function shapeKeepNear(pts, m) {
   const props = g.props.filter(pr => !pr.dead && !pr.shape && !pr.hp);   // crates and barrels don't hold the shape back
   m = m == null ? 1.0 : m;
   return (x, z, cw, cd) => pts.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2]) || props.some(pr => propOverlap(pr, x, z, Math.max(cw, cd) / 2 + m));
+}
+/* boss and mini boss rooms grow their shape too: the middle stays wide open for charges, slams and circles, and so do the given spots [x, z, r] */
+function bossKeep(keep, pts) {
+  const rx = W * 0.62, rz = D * 0.58;
+  return (x, z, cw, cd) => (x * x) / (rx * rx) + (z * z) / (rz * rz) < 1
+    || (!!pts && pts.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2])) || (!!keep && keep(x, z, cw, cd));
+}
+/* the outline of the open tiles, walked tile by tile round the edge (a rail that runs round a grown room) */
+function traceRing(open, xa, xb, za, zb) {
+  let s = null;
+  for (let z = za; z <= zb && !s; z++) for (let x = xa; x <= xb; x++) if (open(x, z)) { s = [x, z]; break; }
+  if (!s) return [];
+  const N = [[-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1]];
+  const dirOf = (dx, dz) => N.findIndex(d => d[0] === dx && d[1] === dz), eq = (a, b) => a[0] === b[0] && a[1] === b[1];
+  const out = [s]; let c = s, b = [s[0] - 1, s[1]];   // nothing open to the west of the first tile the scan finds
+  for (let it = 0, lim = 4 * (xb - xa + 1) * (zb - za + 1); it < lim; it++) {
+    const st = dirOf(b[0] - c[0], b[1] - c[1]);
+    let nxt = null, prev = b;
+    for (let k = 1; k <= 8; k++) { const d = N[(st + k) % 8], q = [c[0] + d[0], c[1] + d[1]]; if (open(q[0], q[1])) { nxt = q; break; } prev = q; }
+    if (!nxt || (eq(c, s) && out.length > 1 && eq(nxt, out[1]))) break;
+    b = prev; c = nxt;
+    if (!eq(c, s)) out.push(c);
+  }
+  return out;
 }
 /* take the shape walls back out (a room whose own check fails with them) */
 function shapeUndo() {
@@ -6127,7 +6152,9 @@ function enterCrawlMini() {
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
   g.stars = 4;
-  setView('top'); arena(ROOM_W, ROOM_D); setPalette('brawl'); placeTopAll();
+  g.roomGrow = ROOM_GROW;
+  setView('top'); arena(ROOM_W * ROOM_GROW, ROOM_D * ROOM_GROW); setPalette('brawl'); placeTopAll();
+  roomShape(bossKeep(null, [[0, -2.6, 2.4]]));   // grows its own shape round an open middle, like every room
   coverLayout(4);
   CRAWL_MINI.spawn();
   banner('MINI BOSS · ' + CRAWL_MINI.name.toUpperCase(), CRAWL_MINI.sub, 4, 3);
@@ -6179,8 +6206,10 @@ function enterBoss() {
   g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
-  setView('top'); arena(ROOM_W, ROOM_D); setPalette('boss'); placeTopAll();
+  g.roomGrow = ROOM_GROW;
+  setView('top'); arena(ROOM_W * ROOM_GROW, ROOM_D * ROOM_GROW); setPalette('boss'); placeTopAll();
   [[-3.6, -4.2], [3.6, -4.2], [-3.6, 3.2], [3.6, 3.2]].forEach(q => addProp('pillar', q[0], q[1], { r: 0.55 }));
+  roomShape(bossKeep(shapeKeepNear([], 0.8), [[0, -2.6, 2.6]]));   // grows its own shape round an open middle and the pillars
   g.stars = 5;
   const e = spawnEnemy('keeper', 0, -2.6, 0);
   e.guardMax = e.guard = TUNE.bossGuard;
@@ -9357,7 +9386,7 @@ defArea({
     /* layout from the room generator (pool + random parts, checked doable); foes bought with the room's budget */
     const lay = bh_plan(i);
     bh_build(lay);
-    if (i < 3) roomShape(shapeKeepNear(lay.core ? [[lay.core[0], lay.core[1], 2.6]] : [], 0.45));
+    { const K = shapeKeepNear(lay.core ? [[lay.core[0], lay.core[1], 2.6]] : [], 0.45); roomShape(i < 3 ? K : bossKeep(K, [[0, -4.2, 2.2]])); }
     if (i === 0) {
       ad.wave = 1;
       /* wave 1 always has a Plinker that flips a table, to show the trick */
@@ -11343,7 +11372,6 @@ function bh_nextHint(ad) {
   /* ===== boss: the Smelter (unchanged; the arena may be mirrored) ===== */
   function roomBoss() {
     paintRect(-CR.NX, -CR.NZ, CR.NX, CR.NZ, STONE);
-    for (let iz = -CR.NZ; iz <= CR.NZ; iz++) for (let ix = -CR.NX; ix <= CR.NX; ix++) if (Math.abs(ix) === CR.NX || Math.abs(iz) === CR.NZ) paint(ix, iz, METAL);
     paintRect(-5, 5, -4, 6, GRASS); paintRect(4, 5, 5, 6, GRASS); paintRect(-5, -6, -4, -5, GRASS); paintRect(4, -6, 5, -5, GRASS);
     paintRect(-4, -2, -3, -1, PIT); paintRect(3, -2, 4, -1, PIT);
     paintRect(-5, 2, -3, 4, METAL); paintRect(3, 2, 5, 4, METAL);
@@ -11356,14 +11384,17 @@ function bh_nextHint(ad) {
     });
     pipe('oil', -6.4, -5, [[-5, -5], [2, -5]], 9, 4);
     pipe('oil', 6.4, 5, [[5, 5], [-2, 5]], 9, 8.5);
-    const ring = [];
-    for (let x = -CR.NX; x <= CR.NX; x++) ring.push([x, -CR.NZ]);
-    for (let z = -CR.NZ + 1; z <= CR.NZ; z++) ring.push([CR.NX, z]);
-    for (let x = CR.NX - 1; x >= -CR.NX; x--) ring.push([x, CR.NZ]);
-    for (let z = CR.NZ - 1; z > -CR.NZ; z--) ring.push([-CR.NX, z]);
-    g.ad.rail = rail(ring.map(([x, z]) => gi(x, z)), 7, 5, 26);
-    g.ad.regrow = true; g.ad.esc = 90; g.ad.addT = 8;
     if (rr() < 0.5) mirrorRoom();   // the boss spawns on the middle line, after the mirror
+    /* the room grows its own shape round an open middle (the tiles under its walls turn to stone); the rail spark runs round the shape's edge */
+    const cov = new Uint8Array(CR.N);
+    if (roomShape(bossKeep(shapeKeepCr(), [[0, -3.5, 2.4]]))) for (const pr of g.props) if (pr.shape) for (let iz = Math.ceil(pr.z - pr.d); iz <= Math.floor(pr.z + pr.d); iz++) for (let ix = Math.ceil(pr.x - pr.w); ix <= Math.floor(pr.x + pr.w); ix++) {
+      const j = gi(ix, iz); if (j < 0) continue;
+      paint(ix, iz, STONE); cov[j] = 1;
+    }
+    const ring = traceRing((x, z) => { const j = gi(x, z); return j >= 0 && !cov[j]; }, -CR.NX, CR.NX, -CR.NZ, CR.NZ);
+    for (const [x, z] of ring) paint(x, z, METAL);
+    g.ad.rail = rail(ring.map(([x, z]) => gi(x, z)), 7, 5, Math.min(26, ring.length - 2));
+    g.ad.regrow = true; g.ad.esc = 90; g.ad.addT = 8;
     if (g.mini) {
       const m = miniMark(spawnFoe('cr_ram', 0, -3.5, { delay: 1.0, hp: foeHp(360) }), 1.8);
       g.ad.boss = m;
@@ -13141,6 +13172,8 @@ function dr_room3() {
   dr_opt(P, 0.75, [dr_q('crate', -6, -6), dr_q('crate', 6, -6), dr_q('crate', -6, 6), dr_q('crate', 6, 6)]);
   P.push(dr_q('barrel', rpick([0, -3, 3]), -7));
   dr_props(P);
+  { const cw = dr_cw(), cd = dr_cd();   // block walls on whole tiles round an open middle, like the other rooms
+    roomShape(bossKeep(shapeKeepNear([[0, dr_startZ(), 3]], 0.6), [[0, -3, 2.6]]), { x0: -cw - 0.5, z0: -cd - 0.5, nx: 2 * cw + 1, nz: 2 * cd + 1, cw: 1, cd: 1 }); }
   if (g.mini) {
     const m = dr_spawn('dr_brute', 0, -3, { hp: foeHp(280), delay: 0.3 });
     m.shield = true; m.heavy = true; miniMark(m, 1.4);
@@ -14898,6 +14931,7 @@ function shFinish() {
   clearList(g.bullets); clearList(g.hazards); clearTeles();
   arena(6, 6); plTint(3);
   eachP(p => { p.sy = 0; p.svy = 0; p.sOn = -1; p.x = clamp(p.x, -W + 0.6, W - 0.6); p.z = clamp(p.z, -D + 0.6, D - 0.6); });
+  roomShape(bossKeep(null, g.ps.map(p => [p.x, p.z, 1.8])));   // the bottom pool grows its own shape round where you land
   shake(0.25); burst(0, 0.3, 0, 30, 0x8ad8ff, 6, 0.16); sfx('splash');
   areaRoomEnd(true);
 }
@@ -16031,7 +16065,8 @@ defArea({
       sched: i < 3 ? swMix(i) : null, lay: V.lay, set: V.set, edge: V.edge, lane: V.lane, hoard: V.hoard });
     /* a new room shape: rebuild the floor and put the players back on the (always clear) start spot before any prop goes down */
     { const k = g.roomGrow || 1; if (V.size && (Math.abs(V.size[0] * k - W) > 1e-3 || Math.abs(V.size[1] * k - D) > 1e-3)) { arena(V.size[0] * k, V.size[1] * k); placeTopAll(); } }
-    if (i < 3 && !g.mini) { roomShape(); roomHazards(); }
+    if (i < 3) { roomShape(); roomHazards(); }
+    else roomShape(bossKeep(null, [[0, -D + 2.6, 2.4]]));   // the boss and mini boss rooms grow a shape too, round an open middle
     SW_LAYS[V.lay](i);
     swDecor(i === 3 ? 10 : 16);
     for (let k = 0; k < (i === 3 ? 1 : 2); k++) { const s = swSpot(3.5); swLantern(s[0], s[1]); }
@@ -16997,6 +17032,7 @@ defArea({
     if (i < 2 || (i === 2 && !g.rvar)) trEndCurse();
     const L = trLayout(i);
     if (i < 3) { roomShape(trShapeKeep(L)); roomHazards(); }
+    else roomShape(bossKeep(shapeKeepNear([[0, -1.2, 4.9]], 1.0), [[0, -2.8, 2.4]]));   // the wardens' ring and the brute's spot stay open
     g.ad.pill = trPill();
     if (i === 0) trTroveEnter(L);
     else if (i === 1) trTrialEnter(L);
@@ -17706,14 +17742,17 @@ function enterArea(id, i) {
   } else {
     setView('top');
     const sz = (i < 3 ? A.rooms[i].size : A.boss.size) || A.size || [ROOM_W, ROOM_D];
-    g.roomGrow = i < 3 && !mini && !A.noShape ? (A.grow || ROOM_GROW) : 0;   // shaped rooms are bigger; the camera follows you
+    g.roomGrow = !A.noShape ? (A.grow || ROOM_GROW) : 0;   // shaped rooms (boss and mini boss rooms too) are bigger; the camera follows you
     arena(sz[0] * (g.roomGrow || 1), sz[1] * (g.roomGrow || 1), A.pal);
     placeTopAll();
   }
   const plan = g.areaPlan || [0, 1, 2], step = g.areaStep || 0;
   g.rvar = i < 3 ? plan.slice(0, step).filter(d => d === i).length : 0;
   g.stars = i < 3 ? 1 + Math.round(2 * stepFrac()) : mini ? 4 : 5;
-  if (A.view !== 'side' && i < 3 && !mini && !A.noShape && !A.shapeLate) { roomShape(A.shapeKeep); if (A.haz) roomHazards(); }
+  if (A.view !== 'side' && !A.noShape && !A.shapeLate) {
+    if (i < 3) { roomShape(A.shapeKeep); if (A.haz) roomHazards(); }
+    else roomShape(bossKeep(A.shapeKeep, [[0, -D + 2.6, 2.4]]));   // the boss stands at the back middle
+  }
   rollTwist(i < 3 ? step : 0, A.view === 'side');
   { const sub = twistLine() + (R.sub || '');
     if (g.twist || mini || i === 3 || !seen(sub)) banner((mini ? 'MINI BOSS · ' : '') + R.name.toUpperCase() + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), sub, 0, 2.4); }
