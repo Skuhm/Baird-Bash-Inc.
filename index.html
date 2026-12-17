@@ -2234,6 +2234,363 @@ function arena(w, d, pal) {
 }
 
 /* ----- props: cover that blocks movement and shots; some can be broken ----- */
+/* ===== the prop maker (V, Dec 17): every room prop is built from small blocks, like the hero and room makers.
+   One block is a quarter of a floor block. Seeded rolls give each prop its own chips, cracks, moss and trim, and
+   each zone has its own set (stone columns and brick walls in The Crawl, obelisks and urns in Trap Vault, basalt
+   with lava cracks in the Crucible, toadstools and crystals in the Swarm, shrine posts in the Trials, dock posts
+   and sandbags on the Bullet coast, logs in the Drum camp, office columns and boxes in the Boardroom).
+   The hit area stays exactly as the game had it, so fights play the same. Visual only: its own random numbers,
+   never R()/PR(). ===== */
+const PM = (() => {
+  const Q = BS / 4, GL = 0x1000000;
+  const KY = (x, y, z) => ((x + 256) * 512 + (y + 256)) * 512 + (z + 256);
+  function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function hsh(x, y, z, s) { let h = Math.imul(x * 73856093 ^ y * 19349663 ^ z * 83492791 ^ s, 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; return (h & 1023) / 1023; }
+  const sh = (c, k) => { const f = s => Math.max(0, Math.min(255, Math.round(((c >> s) & 255) * k))); return (f(16) << 16) | (f(8) << 8) | f(0); };
+  const mx = (a, b, t) => { const f = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return (f(16) << 16) | (f(8) << 8) | f(0); };
+  class Grid {
+    constructor(nx, ny, nz) { this.m = new Map(); this.nx = nx; this.ny = ny; this.nz = nz; }
+    set(x, y, z, c) { if (x < 0 || z < 0 || y < 0 || x >= this.nx || z >= this.nz || y >= this.ny) return; this.m.set(KY(x, y, z), [x, y, z, c]); }
+    get(x, y, z) { return this.m.get(KY(x, y, z)); }
+    has(x, y, z) { return this.m.has(KY(x, y, z)); }
+    del(x, y, z) { this.m.delete(KY(x, y, z)); }
+    paint(x, y, z, c) { const v = this.get(x, y, z); if (v) v[3] = c; }
+    open(v) { const [x, y, z] = v; let n = 0; if (!this.has(x + 1, y, z)) n++; if (!this.has(x - 1, y, z)) n++; if (!this.has(x, y + 1, z)) n++; if (!this.has(x, y - 1, z)) n++; if (!this.has(x, y, z + 1)) n++; if (!this.has(x, y, z - 1)) n++; return n; }
+    list() { return [...this.m.values()]; }
+  }
+  /* shapes: c is a colour or (x, y, z) => colour */
+  const cf = (c, x, y, z) => typeof c === 'function' ? c(x, y, z) : c;
+  function box(G, x0, y0, z0, x1, y1, z1, c) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) G.set(x, y, z, cf(c, x, y, z)); }
+  function disc(G, cx, cz, rad, y0, y1, c) {
+    for (let x = Math.floor(cx - rad); x <= Math.ceil(cx + rad); x++) for (let z = Math.floor(cz - rad); z <= Math.ceil(cz + rad); z++) {
+      const dx = x + 0.5 - cx, dz = z + 0.5 - cz; if (dx * dx + dz * dz > rad * rad) continue;
+      for (let y = y0; y <= y1; y++) G.set(x, y, z, cf(c, x, y, z));
+    }
+  }
+  /* wear: knock off corner blocks, mostly up top */
+  function chip(G, r, amt) { for (const v of G.list()) { const o = G.open(v); if (o >= 3 && r() < amt * (v[1] > G.ny * 0.6 ? 1.4 : 0.6)) G.del(v[0], v[1], v[2]); } }
+  /* moss or sand on top faces, dripping down the sides */
+  function moss(G, r, a, b, amt, drip) {
+    for (const v of G.list()) {
+      if (G.has(v[0], v[1] + 1, v[2]) || r() > amt) continue;
+      v[3] = r() < 0.5 ? a : b;
+      for (let k = 1, n = Math.floor(r() * (drip || 0)); k <= n; k++) { const u = G.get(v[0], v[1] - k, v[2]); if (u && G.open(u) > 0) u[3] = r() < 0.5 ? a : b; }
+    }
+  }
+  /* cracks: short walks over the outside, darker */
+  function crack(G, r, k, n, len) {
+    const surf = G.list().filter(v => G.open(v) > 0); if (!surf.length) return;
+    for (let i = 0; i < n; i++) {
+      let v = surf[Math.floor(r() * surf.length)];
+      for (let s = 0; s < (len || 5) && v; s++) {
+        v[3] = typeof k === 'number' && k < 2 ? sh(v[3] & 0xffffff, k) | (v[3] & GL) : k;
+        const d = [[0, -1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]][Math.floor(r() * 7)];
+        const u = G.get(v[0] + d[0], v[1] + d[1], v[2] + d[2]); v = u && G.open(u) > 0 ? u : null;
+      }
+    }
+  }
+  /* dots on the outside (nails, barnacles, spots, carvings) */
+  function dots(G, r, c, n, y0, y1) {
+    const surf = G.list().filter(v => G.open(v) > 0 && v[1] >= (y0 || 0) && v[1] <= (y1 === undefined ? 999 : y1)); if (!surf.length) return;
+    for (let i = 0; i < n; i++) surf[Math.floor(r() * surf.length)][3] = cf(c, 0, 0, 0);
+  }
+
+  /* ----- zone palettes (used when the room gives no colours of its own) ----- */
+  const PAL = {
+    crawl:    { a: 0x8a8f96, b: 0x6e737b, m: 0x5f646c, moss: [0x4c9f5c, 0x3f8a4f], wood: 0x9c7146, wd: 0x5a3a22, iron: 0x4a4e58 },
+    plunge:   { a: 0x6b7077, b: 0x5a5f66, m: 0x464a51, moss: [0x3f8a50, 0x356f41], wood: 0x8a6440, wd: 0x4a2f19, iron: 0x3e424b },
+    vault:    { a: 0xd2a868, b: 0xbf9658, m: 0x8a6a44, moss: [0xe0c080, 0xcdb07a], wood: 0x9a6a3e, wd: 0x6a4a2a, iron: 0x6a4a2a, gold: 0xd2a63e, teal: 0x3f949f, clay: 0xb8683a },
+    crucible: { a: 0x403b46, b: 0x34303a, m: 0x2a2630, moss: [0x5e5863, 0x4a4450], wood: 0x6c4628, wd: 0x3a2618, iron: 0x56687e, lava: 0xff6a1f, lava2: 0xffb030 },
+    swarm:    { a: 0xd8cfc0, b: 0xc2b8a6, m: 0x3a2e40, moss: [0x3f6b46, 0x355c3c], wood: 0x4a3a52, wd: 0x2e2436, iron: 0x3a3048, cap: 0x9b7bff, gem: 0x8fe3ff },
+    trials:   { stone: 0x8e8a80, a: 0xc03c2a, b: 0xa83222, m: 0x2a282e, moss: [0x5aa564, 0x4e9658], wood: 0x8a5a33, wd: 0x2a282e, iron: 0x2a282e, gold: 0xd2a63e, stone: 0xa3a098, plaster: 0xebe6da, tile: 0x445e7c },
+    bullet:   { a: 0x9c7146, b: 0x7a5a36, m: 0x5a3a22, moss: [0xcdb07a, 0xbb9c68], wood: 0xa87c4c, wd: 0x5a3a22, iron: 0x34383f, rope: 0xd6c08a, bag: 0xcdb07a, bag2: 0xb89c68, red: 0xa8322a },
+    drum:     { a: 0x5a3a22, b: 0x4a2f19, m: 0x3a2414, moss: [0x3f7f4b, 0x356f41], wood: 0xc49a64, wd: 0x5a3a22, iron: 0x3a3a40, ring: 0x9c7146, canvas: 0xcd6934 },
+    final:    { a: 0xe6e6ea, b: 0xc9cbd4, m: 0x8a93a3, moss: [0xd9dbe2, 0xc9cbd4], wood: 0xb8915a, wd: 0x8a6a40, iron: 0x8a93a3, fabric: 0x5a6a8a, tape: 0xd9c08a, water: 0x7fc6ff, plant: 0x4e9e46, pot: 0xa85a3a }
+  };
+  PAL.hub = PAL.crawl;
+
+  /* ----- recipes: (G, r, P, o) fill the grid; o = { n: footprint across (round), nx, nz, ny, main, acc, special } ----- */
+  const R_ = {};
+  /* a round column: plinth, shaft, cap, in the zone's own dress */
+  R_.pillar = (G, r, P, o, z) => {
+    const n = o.n, c = n / 2, ny = o.ny, rad = n / 2, sr = Math.max(1.4, rad - 1);
+    const main = o.main, acc = o.acc;
+    if (z === 'vault') {           /* an obelisk: square, tapering, carved, a gold tip */
+      const hw0 = Math.max(1, Math.floor(rad * 0.72)), hw1 = Math.max(1, Math.floor(rad * 0.45));
+      box(G, Math.floor(c - rad * 0.7), 0, Math.floor(c - rad * 0.7), Math.ceil(c + rad * 0.7) - 1, 1, Math.ceil(c + rad * 0.7) - 1, P.b);
+      for (let y = 2; y < ny; y++) { const t = (y - 2) / Math.max(1, ny - 3), hw = Math.round(hw0 + (hw1 - hw0) * t); box(G, Math.floor(c) - hw, y, Math.floor(c) - hw, Math.floor(c) + hw - 1, y, Math.floor(c) + hw - 1, (x, yy, zz) => (yy % 5 === 0 ? sh(main, 0.88) : main)); }
+      const ty = ny - 1; for (let x = 0; x < n; x++) for (let zz = 0; zz < n; zz++) if (G.has(x, ty, zz)) G.paint(x, ty, zz, P.gold);
+      dots(G, r, P.m, Math.floor(ny * 0.9), 3, ny - 3); if (r() < 0.6) dots(G, r, P.teal, 3, Math.floor(ny * 0.4), Math.floor(ny * 0.6));
+      moss(G, r, P.moss[0], P.moss[1], 0.25, 0); chip(G, r, 0.18); return;
+    }
+    if (z === 'swarm') {
+      if (o.special === 'crystal' || (!o.given && r() < 0.3)) {      /* a crystal spire */
+        const gem = P.gem; for (let i = 0; i < 3 + Math.floor(r() * 3); i++) {
+          const a = r() * 6.28, d = i ? rad * 0.45 * r() : 0, hh = i ? Math.floor(ny * (0.35 + r() * 0.35)) : ny - 1, w = i ? 1 : Math.max(1, Math.floor(rad * 0.55));
+          const cx = c + Math.cos(a) * d, cz = c + Math.sin(a) * d;
+          for (let y = 0; y <= hh; y++) { const ww = Math.max(0.6, w * (1 - y / (hh + 1)) + 0.5); disc(G, cx, cz, ww, y, y, y > hh - 2 ? gem | GL : (y % 3 ? gem : sh(gem, 0.8))); }
+        }
+        disc(G, c, c, rad, 0, 0, P.m); disc(G, c, c, rad * 0.8, 1, 1, P.m); disc(G, c, c, rad * 0.55, 2, 2, P.m); return;
+      }
+      /* a toadstool: pale stem, wide spotted cap, darker gills */
+      const capH = Math.max(3, Math.round(ny * 0.28)), stemTop = ny - capH, bend = (r() - 0.5) * 1.2;
+      for (let y = 0; y < stemTop; y++) disc(G, c + bend * y / ny, c, Math.max(1.2, sr * 0.7 + (y < 2 ? 0.6 : 0)), y, y, y % 4 ? main : sh(main, 0.92));
+      for (let k = 0; k < capH; k++) { const y = stemTop + k, rr = rad * (1 - (k / capH) * (k / capH) * 0.75); disc(G, c, c, rr, y, y, k === 0 ? sh(acc, 0.6) : acc); }
+      dots(G, r, 0xf4eee0, Math.floor(n * 1.2), stemTop + 1, ny); return;
+    }
+    if (z === 'drum') {            /* a tree trunk with roots and a cut top */
+      for (let y = 0; y < ny; y++) disc(G, c, c, sr, y, y, (x, yy, zz) => (hsh(x, 0, zz, 3) < 0.3 ? P.b : P.a));
+      for (let i = 0, nR = 4 + Math.floor(r() * 3); i < nR; i++) { const a = i / nR * 6.28 + r(), x = Math.round(c - 0.5 + Math.cos(a) * (rad - 0.6)), zz = Math.round(c - 0.5 + Math.sin(a) * (rad - 0.6)); G.set(x, 0, zz, P.b); G.set(x, 1, zz, P.b); }
+      disc(G, c, c, sr, ny - 1, ny - 1, (x, yy, zz) => { const d = Math.hypot(x + 0.5 - c, zz + 0.5 - c); return d > sr - 1 ? P.a : (Math.floor(d) % 2 ? P.wood : P.ring); });
+      moss(G, r, P.moss[0], P.moss[1], 0.12, 2); return;
+    }
+    if (z === 'bullet') {          /* a dock post: wood grain, rope coils, an iron cap, barnacles */
+      for (let y = 0; y < ny; y++) disc(G, c, c, sr, y, y, (x, yy, zz) => (hsh(x, 0, zz, 5) < 0.35 ? sh(main, 0.85) : main));
+      const ry = Math.floor(ny * (0.45 + r() * 0.2)); disc(G, c, c, Math.min(rad, sr + 1), ry, ry + 1 + Math.floor(r() * 2), P.rope);
+      disc(G, c, c, Math.min(rad, sr + 0.6), ny - 1, ny - 1, P.iron);
+      dots(G, r, 0xe8e2d2, Math.floor(n * 1.5), 0, 3); chip(G, r, 0.1); return;
+    }
+    /* the column family: crawl, plunge, hub stone; crucible basalt; trials shrine post; boardroom office column */
+    const lacq = z === 'trials', basalt = z === 'crucible', office = z === 'final';
+    const base = lacq ? (o.given ? sh(main, 0.7) : P.stone) : office ? P.m : sh(main, 0.9), cap = lacq ? (o.given ? acc : P.m) : office ? P.m : acc;
+    const pl = Math.max(1, Math.round(ny * 0.1));
+    disc(G, c, c, rad, 0, pl - 1, base);
+    for (let y = pl; y < ny - pl; y++) disc(G, c, c, sr, y, y, (x, yy, zz) => {
+      if (office) { const a = Math.atan2(zz + 0.5 - c, x + 0.5 - c); return Math.floor((a + 3.2) * 2.6) % 2 ? main : P.b; }
+      if (lacq) return (yy === ny - pl - 3 || yy === pl + 2) ? P.gold || 0xd2a63e : main;
+      return yy % 4 === 0 ? sh(main, 0.84) : main;
+    });
+    disc(G, c, c, rad, ny - pl, ny - 1, cap);
+    if (basalt) { crack(G, r, (P.lava || 0xff6a1f) | GL, 2 + Math.floor(r() * 3), 6); crack(G, r, 0.8, 3, 4); }
+    else if (!office && !lacq) { crack(G, r, 0.78, 2 + Math.floor(r() * 3), 5); moss(G, r, P.moss[0], P.moss[1], z === 'plunge' ? 0.35 : 0.22, 3); }
+    if (r() < 0.25 && !office) for (let x = 0; x < n; x++) for (let zz = 0; zz < n; zz++) { const top = ny - 1 - Math.floor(r() * 3); for (let y = top + 1; y < ny; y++) G.del(x, y, zz); }   /* a broken top */
+    chip(G, r, office ? 0.02 : 0.12);
+  };
+  /* a low solid wall: courses of blocks in the zone's own material */
+  R_.wall = (G, r, P, o, z) => {
+    const { nx, ny, nz } = o, alongX = nx >= nz, L = alongX ? nx : nz, T = alongX ? nz : nx;
+    const at = (u, y, t) => alongX ? [u, y, t] : [t, y, u];
+    const put = (u, y, t, c) => { const p = at(u, y, t); G.set(p[0], p[1], p[2], c); };
+    const main = o.main, acc = o.acc;
+    if (z === 'bullet') {           /* sandbags */
+      for (let row = 0, y = 0; y < ny; row++, y += 3) {
+        let u = row % 2 ? -3 : 0;
+        while (u < L) { const len = 5 + Math.floor(r() * 2), col = r() < 0.5 ? P.bag : P.bag2;
+          for (let k = 0; k < len; k++) for (let yy = y; yy < Math.min(ny, y + 3); yy++) for (let t = 0; t < T; t++) {
+            const edge = (k === 0 || k === len - 1) && (yy === y + 2 || t === 0 || t === T - 1); if (edge && (k === 0 || k === len - 1) && yy === y + 2) continue;
+            if (u + k >= 0 && u + k < L) put(u + k, yy, t, k === Math.floor(len / 2) && yy === y + 1 ? P.rope : col);
+          }
+          u += len; }
+      }
+      return;
+    }
+    if (z === 'drum') {             /* stacked logs, ends showing rings */
+      for (let y = 0; y < ny; y++) for (let u = 0; u < L; u++) for (let t = 0; t < T; t++) {
+        const endU = u === 0 || u === L - 1, ly = y % 3;
+        put(u, y, t, endU ? (ly === 1 && t > 0 && t < T - 1 ? P.ring : P.wood) : (ly === 2 ? P.b : (hsh(u, y, t, 7) < 0.25 ? P.b : P.a)));
+      }
+      moss(G, r, P.moss[0], P.moss[1], 0.15, 1); chip(G, r, 0.08); return;
+    }
+    if (z === 'swarm' && !o.given) { /* a bramble wall: dark wood tangle, thorns and leaves */
+      for (let y = 0; y < ny; y++) for (let u = 0; u < L; u++) for (let t = 0; t < T; t++) if (y < ny - 2 || r() < 0.55) put(u, y, t, hsh(u, y, t, 11) < 0.5 ? P.wood : P.wd);
+      dots(G, r, P.moss[0], Math.floor(L * 2), 0, ny); dots(G, r, 0xd8cfc0, Math.floor(L * 0.8), 1, ny); return;
+    }
+    if (z === 'final') {            /* an office partition: fabric panel in a steel frame */
+      for (let y = 0; y < ny; y++) for (let u = 0; u < L; u++) for (let t = 0; t < T; t++) put(u, y, t, (y === 0 || y >= ny - 1 || u === 0 || u === L - 1) ? P.iron : P.fabric);
+      if (r() < 0.6) { const u = 1 + Math.floor(r() * Math.max(1, L - 3)), y = Math.floor(ny * 0.6); put(u, y, 0, 0xffe066); put(u, y, T - 1, 0xffe066); }
+      return;
+    }
+    if (z === 'trials' && !o.given) { /* plaster wall, stone foot, tiled cap, a beam */
+      for (let y = 0; y < ny; y++) for (let u = 0; u < L; u++) for (let t = 0; t < T; t++) put(u, y, t, y < 2 ? P.stone : y >= ny - 2 ? P.tile : (y === Math.floor(ny * 0.55) ? P.wood : P.plaster));
+      chip(G, r, 0.05); return;
+    }
+    /* block courses: stone (crawl, plunge, hub), sandstone (vault), basalt or the room's own colours (crucible, trials) */
+    const bh = z === 'vault' ? 4 : 3, mortar = z === 'crucible' ? (o.given ? sh(main, 0.7) : P.m) : sh(main, 0.72);
+    for (let y = 0; y < ny; y++) {
+      const row = Math.floor(y / bh), off = (row % 2) * 3 + Math.floor(hsh(row, 0, 0, o.seed) * 2);
+      for (let u = 0; u < L; u++) for (let t = 0; t < T; t++) {
+        const seam = y % bh === bh - 1 || (u + off) % (z === 'vault' ? 7 : 5) === 0;
+        put(u, y, t, seam ? mortar : (y >= ny - 1 ? acc : main));
+      }
+    }
+    if (z === 'crucible' && !o.given) for (let u = 2; u < L; u += 6) for (let y = 0; y < ny; y++) { put(u, y, 0, P.iron); put(u, y, T - 1, P.iron); }
+    if (z === 'vault') dots(G, r, P.m, Math.floor(L * 0.8), 1, ny - 2);
+    crack(G, r, 0.8, 1 + Math.floor(r() * 3), 5);
+    if (z !== 'crucible') moss(G, r, P.moss[0], P.moss[1], z === 'vault' ? 0.3 : 0.2, 2);
+    chip(G, r, 0.12);
+  };
+  /* a crate: planks in a frame, or the zone's own box */
+  R_.crate = (G, r, P, o, z) => {
+    const { nx, ny, nz } = o, main = o.main, acc = o.acc;
+    const edge = (x, y, zz) => { let e = 0; if (x === 0 || x === nx - 1) e++; if (y === 0 || y === ny - 1) e++; if (zz === 0 || zz === nz - 1) e++; return e >= 2; };
+    if (z === 'final' && !o.given) {   /* a cardboard box with tape */
+      box(G, 0, 0, 0, nx - 1, ny - 1, nz - 1, (x, y, zz) => (y === ny - 1 && Math.abs(x - (nx - 1) / 2) < 1 ? P.tape : (y === ny - 1 && zz === Math.floor(nz / 2) ? sh(P.wood, 0.85) : P.wood)));
+      chip(G, r, 0.04); return;
+    }
+    if (z === 'vault' && !o.given) {   /* a stone coffer with a gold-trimmed lid */
+      box(G, 0, 0, 0, nx - 1, ny - 1, nz - 1, (x, y, zz) => (y >= ny - 2 ? (edge(x, y, zz) ? P.gold : P.b) : (edge(x, y, zz) ? P.m : main)));
+      dots(G, r, P.m, Math.floor(nx * 1.2), 1, ny - 3); dots(G, r, P.teal, 2, 2, ny - 3); chip(G, r, 0.1); moss(G, r, P.moss[0], P.moss[1], 0.2, 0); return;
+    }
+    if (z === 'trials' && !o.given) {  /* a lacquered offering box */
+      box(G, 0, 0, 0, nx - 1, ny - 1, nz - 1, (x, y, zz) => (edge(x, y, zz) ? P.gold : (y === Math.floor(ny / 2) ? P.a : P.m)));
+      return;
+    }
+    /* planks: wood (most zones), with a frame, nails, a brace; ore glows in the Crucible, mushrooms in the Swarm */
+    const plank = o.given ? main : (z === 'bullet' ? P.wood : P.wood || main), frame = o.given ? sh(main, 0.62) : (P.wd || sh(plank, 0.6));
+    const banded = r() < 0.35;
+    box(G, 0, 0, 0, nx - 1, ny - 1, nz - 1, (x, y, zz) => {
+      if (edge(x, y, zz)) return banded && z !== 'bullet' ? (P.iron || frame) : frame;
+      if (y === ny - 1) return (x + zz) % 3 === 0 ? sh(plank, 0.85) : sh(plank, 1.05);
+      if ((x === 0 || x === nx - 1) && (y === zz || y === nz - 1 - zz)) return frame;   /* the diagonal brace */
+      return Math.floor(y / 2) % 2 ? plank : sh(plank, 0.9);
+    });
+    if (z === 'bullet' && !o.given) { const cy = Math.floor(ny * 0.45); for (let x = 2; x < nx - 2; x++) { G.paint(x, cy, 0, 0x34383f); G.paint(x, cy, nz - 1, 0x34383f); } for (let x = 0; x < nx; x++) G.paint(x, ny - 1, Math.floor(nz / 2), P.rope); }
+    dots(G, r, P.iron || 0x4a4e58, 6, 1, ny - 2);
+    if (z === 'crucible') { for (let i = 0; i < 3; i++) G.set(1 + Math.floor(r() * (nx - 2)), ny - 1, 1 + Math.floor(r() * (nz - 2)), (r() < 0.5 ? P.lava : P.lava2) | GL); }
+    if (z === 'swarm') dots(G, r, P.cap || 0x9b7bff, 3, ny - 1, ny - 1);
+    if (z === 'crawl' || z === 'plunge' || z === 'drum' || z === 'swarm') moss(G, r, P.moss[0], P.moss[1], 0.12, 1);
+    chip(G, r, 0.06);
+  };
+  /* a barrel: staves and hoops; an urn in Trap Vault; a lantern or spore pod in the Swarm; a water cooler in the Boardroom */
+  R_.barrel = (G, r, P, o, z) => {
+    const n = o.n, c = n / 2, ny = o.ny, rad = n / 2, main = o.main, acc = o.acc;
+    if (o.special === 'lantern') {     /* a hanging-style lantern on a post: dark frame, glowing core */
+      const core = acc | GL;
+      for (let y = 0; y < ny; y++) {
+        const t = y / ny;
+        if (t < 0.15 || t > 0.85) disc(G, c, c, rad * 0.8, y, y, main);
+        else { disc(G, c, c, rad * 0.62, y, y, core); for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) G.set(Math.floor(c + dx * rad * 0.55), y, Math.floor(c + dz * rad * 0.55), main); }
+      }
+      return;
+    }
+    if (z === 'vault' && !o.given) {   /* a clay urn: round belly, neck, lip, a painted band */
+      for (let y = 0; y < ny; y++) { const t = y / (ny - 1), rr = t < 0.72 ? rad * (0.55 + 0.45 * Math.sin(Math.PI * (t / 0.72) * 0.9 + 0.25)) : (t < 0.9 ? rad * 0.42 : rad * 0.58); disc(G, c, c, Math.max(1, rr), y, y, Math.abs(t - 0.45) < 0.07 ? (y % 2 ? P.teal : 0x2a1c12) : P.clay); }
+      chip(G, r, 0.08); return;
+    }
+    if (z === 'final' && !o.given) {   /* a water cooler: white body, blue jug */
+      const bodyTop = Math.floor(ny * 0.58);
+      box(G, Math.floor(c - rad * 0.65), 0, Math.floor(c - rad * 0.65), Math.ceil(c + rad * 0.65) - 1, bodyTop, Math.ceil(c + rad * 0.65) - 1, P.a);
+      for (let y = bodyTop + 1; y < ny; y++) disc(G, c, c, Math.max(1, rad * (y === ny - 1 ? 0.35 : 0.6)), y, y, P.water);
+      G.set(Math.floor(c), Math.floor(bodyTop * 0.6), Math.floor(c - rad * 0.65) - 1 + 1, 0x3a5a8a); return;
+    }
+    if (z === 'swarm' && !o.given) {   /* a spore pod: round bulb, glowing spots */
+      for (let y = 0; y < ny; y++) { const t = (y + 0.5) / ny, rr = rad * Math.sqrt(Math.max(0.05, 1 - (2 * t - 1) * (2 * t - 1))); disc(G, c, c, Math.max(0.8, rr), y, y, y < 2 ? P.m : P.cap); }
+      dots(G, r, P.gem | GL, Math.floor(n * 1.2), 2, ny - 1); return;
+    }
+    /* staves: wood, or the room's own colours (powder keg, iron drum) */
+    const wood = o.given ? main : (z === 'bullet' ? P.b : P.wood || main), hoop = o.given ? (acc === undefined ? 0x34383f : sh(main, 0.45)) : (P.iron || 0x34383f);
+    const hoops = [1, Math.floor(ny * 0.3), Math.floor(ny * 0.7), ny - 2];
+    for (let y = 0; y < ny; y++) {
+      const t = y / (ny - 1), rr = rad * (0.86 + 0.14 * Math.sin(Math.PI * t));
+      disc(G, c, c, rr, y, y, (x, yy, zz) => {
+        if (hoops.includes(yy)) return hoop;
+        if (yy === ny - 1) return Math.hypot(x + 0.5 - c, zz + 0.5 - c) < rr - 1 ? sh(wood, 0.8) : wood;
+        const a = Math.atan2(zz + 0.5 - c, x + 0.5 - c); return Math.floor((a + 3.2) * 2.2) % 2 ? wood : sh(wood, 0.86);
+      });
+    }
+    if (o.given && acc !== undefined) disc(G, c, c, Math.max(1, rad * 0.4), ny - 1, ny - 1, acc);   /* the room's own mark on the lid */
+    if (z === 'bullet' && !o.given) { G.set(Math.floor(c), ny, Math.floor(c), P.rope); }
+    if (z === 'trials' && !o.given) { const y = Math.floor(ny * 0.5); disc(G, c, c, rad * 0.95, y, y + 1, P.plaster); dots(G, r, P.a, 2, y, y + 1); }
+    if (z === 'crawl' || z === 'plunge' || z === 'drum') moss(G, r, P.moss[0], P.moss[1], 0.08, 1);
+    chip(G, r, 0.04);
+  };
+  /* a rock: a lumpy boulder; crystals in the Swarm, lava veins in the Crucible, a potted plant in the Boardroom */
+  R_.rock = (G, r, P, o, z) => {
+    const n = o.n, c = n / 2, ny = o.ny, rad = n / 2, main = o.main;
+    if (z === 'final' && !o.given) {   /* a potted plant */
+      const potTop = Math.floor(ny * 0.4);
+      for (let y = 0; y <= potTop; y++) disc(G, c, c, rad * (0.72 + 0.22 * y / potTop), y, y, y === potTop ? sh(P.pot, 0.8) : P.pot);
+      for (let i = 0; i < 13; i++) { const a = r() * 6.28, d = r() * rad * 0.85, h = potTop + 1 + Math.floor(r() * (ny - potTop - 1)); disc(G, c + Math.cos(a) * d, c + Math.sin(a) * d, 1 + r() * 1.2, potTop + 1, h, (x, y, zz) => (hsh(x, y, zz, 9) < 0.3 ? sh(P.plant, 0.8) : P.plant)); }
+      return;
+    }
+    if (z === 'swarm' && !o.given) {   /* a crystal cluster: a dark lumpy stone that fills its spot, crystals out of its top */
+      const s1 = o.seed, by = Math.max(2, Math.floor(ny * 0.5));
+      for (let x = 0; x < n; x++) for (let zz = 0; zz < n; zz++) for (let y = 0; y < by; y++) {
+        const dx = (x + 0.5 - c) / rad, dz = (zz + 0.5 - c) / rad, dy = (y + 0.5) / by, bump = 0.8 + 0.3 * hsh(x >> 1, y >> 1, zz >> 1, s1);
+        if (dx * dx + dz * dz + dy * dy * 0.85 < bump && dx * dx + dz * dz < 1) G.set(x, y, zz, hsh(x, y, zz, s1 + 3) < 0.3 ? sh(P.m, 1.25) : P.m);
+      }
+      moss(G, r, P.moss[0], P.moss[1], 0.25, 0);
+      for (let i = 0; i < 5; i++) { const a = r() * 6.28, d = i ? r() * rad * 0.55 : 0, h = Math.floor(ny * (i ? 0.55 + r() * 0.35 : 1)) - 1;
+        for (let y = by - 1; y <= h; y++) { const w0 = i ? 0.9 : 1.6, ww = Math.max(0.55, w0 * (1 - (y - by) / (h - by + 2)) + 0.3); disc(G, c + Math.cos(a) * d, c + Math.sin(a) * d, ww, y, y, y > h - 2 ? P.gem | GL : (y % 3 ? P.gem : sh(P.gem, 0.8))); } }
+      return;
+    }
+    const s0 = o.seed;
+    for (let x = 0; x < n; x++) for (let zz = 0; zz < n; zz++) for (let y = 0; y < ny; y++) {
+      const dx = (x + 0.5 - c) / rad, dz = (zz + 0.5 - c) / rad, dy = (y + 0.5) / ny;
+      const bump = 0.82 + 0.3 * hsh(Math.floor(x / 2), Math.floor(y / 2), Math.floor(zz / 2), s0);
+      if (dx * dx + dz * dz + dy * dy * 0.9 < bump && dx * dx + dz * dz < 1) G.set(x, y, zz, hsh(x, y, zz, s0 + 1) < 0.3 ? sh(main, 0.88) : main);
+    }
+    if (z === 'crucible') crack(G, r, (P.lava || 0xff6a1f) | GL, 2 + Math.floor(r() * 2), 5);
+    else if (z === 'bullet') dots(G, r, 0xe8e2d2, Math.floor(n * 1.5), 0, 3);
+    else moss(G, r, P.moss[0], P.moss[1], z === 'vault' ? 0.45 : 0.35, 1);
+    crack(G, r, 0.82, 1 + Math.floor(r() * 2), 4);
+  };
+  /* a Barrage Hall table: a slab top on four legs */
+  R_.table = (G, r, P, o) => {
+    const { nx, ny, nz } = o, top = o.main, leg = o.acc;
+    box(G, 0, ny - 2, 0, nx - 1, ny - 1, nz - 1, (x, y, zz) => (y === ny - 1 ? ((x + (zz >> 1)) % 4 === 0 ? sh(top, 0.86) : top) : sh(top, 0.8)));
+    for (const [x, zz] of [[1, 1], [nx - 2, 1], [1, nz - 2], [nx - 2, nz - 2]]) box(G, x - 0, 0, zz, x, ny - 3, zz, leg);
+    chip(G, r, 0.05);
+  };
+
+  /* ----- the mesher: one geometry per shape, inside faces dropped, each block its own small shade ----- */
+  const FACES = [
+    { n: [1, 0, 0], v: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] }, { n: [-1, 0, 0], v: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
+    { n: [0, 1, 0], v: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] }, { n: [0, -1, 0], v: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
+    { n: [0, 0, 1], v: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] }, { n: [0, 0, -1], v: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] }];
+  for (const f of FACES) { const [a, b, c] = f.v, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const cr = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; if (cr[0] * f.n[0] + cr[1] * f.n[1] + cr[2] * f.n[2] < 0) f.v.reverse(); }
+  function mesh(G, salt, sx, sz) {
+    const out = [{ P: [], N: [], C: [], I: [] }, { P: [], N: [], C: [], I: [] }], ox = G.nx / 2, oz = G.nz / 2;
+    for (const [x, y, z, c0] of G.m.values()) {
+      const gl = c0 & GL ? 1 : 0, c = c0 & 0xffffff, k = gl ? 1 : 1 + (hsh(x, y, z, salt) - 0.5) * 0.09, A = out[gl];
+      const cr = Math.min(1, ((c >> 16) & 255) / 255 * k), cg = Math.min(1, ((c >> 8) & 255) / 255 * k), cb = Math.min(1, (c & 255) / 255 * k);
+      for (const f of FACES) {
+        if (G.has(x + f.n[0], y + f.n[1], z + f.n[2])) continue;
+        const i = A.P.length / 3;
+        for (const q of f.v) { A.P.push((x + q[0] - ox) * sx, (y + q[1]) * Q, (z + q[2] - oz) * sz); A.N.push(f.n[0], f.n[1], f.n[2]); A.C.push(cr, cg, cb); }
+        A.I.push(i, i + 1, i + 2, i, i + 2, i + 3);
+      }
+    }
+    return out.map(A => {
+      if (!A.I.length) return null;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(A.P, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(A.N, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(A.C, 3));
+      geo.setIndex(A.P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(A.I, 1) : new THREE.Uint16BufferAttribute(A.I, 1));
+      geo.computeBoundingSphere(); return geo;
+    });
+  }
+  const cache = new Map();
+  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  /* build(kind, opts): opts = { zone, round, r, w, d, h, col, top, seed, special } -> { group, mat, pal } */
+  function build(kind, op) {
+    const z = PAL[op.zone] ? op.zone : 'crawl', P = PAL[z], given = op.col !== undefined;
+    const rec = R_[kind] ? kind : (op.round ? 'pillar' : 'wall');
+    const n = Math.max(3, Math.round(op.r * 2 / Q)), nx = op.round ? n : Math.max(2, Math.round(op.w * 2 / Q)), nz = op.round ? n : Math.max(2, Math.round(op.d * 2 / Q));
+    const ny = Math.max(2, Math.round(op.h / Q));
+    const main = given ? op.col : (rec === 'pillar' ? P.a : rec === 'wall' ? P.a : rec === 'rock' ? (P.stone || P.a) : rec === 'table' ? 0xb07a45 : P.wood);
+    const acc = op.top !== undefined ? op.top : (rec === 'pillar' && z === 'swarm' ? P.cap : rec === 'table' ? 0x5a3a22 : P.b);
+    const v = op.seed % 6, sk = op.round ? (+op.r).toFixed(2) : (+op.w).toFixed(2) + 'x' + (+op.d).toFixed(2), key = [z, rec, op.special || '', nx, ny, nz, sk, op.round ? 1 : 0, main, acc, v].join('|');
+    let geos = cache.get(key);
+    if (!geos) {
+      const G = new Grid(nx, ny + 1, nz), r = rng(v * 7919 + rec.length * 131 + nx * 31 + nz * 17 + ny);
+      try { R_[rec](G, r, P, { n, nx, ny, nz, main, acc, given, special: op.special, seed: v * 13 + 5 }, z); } catch (e) { G.m.clear(); }
+      if (!G.m.size) box(G, 0, 0, 0, nx - 1, ny - 1, nz - 1, main);
+      const sx = op.round ? (op.r * 2) / n : (op.w * 2) / nx, sz = op.round ? (op.r * 2) / n : (op.d * 2) / nz;   /* stretch to the exact hit size */
+      geos = mesh(G, v * 977 + 3, sx, sz);
+      if (cache.size > 360) { const k0 = cache.keys().next().value; cache.delete(k0); }
+      cache.set(key, geos);
+    }
+    const group = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    if (geos[0]) group.add(new THREE.Mesh(geos[0], mat));
+    if (geos[1]) group.add(new THREE.Mesh(geos[1], glowMat));
+    return { group, mat, pal: [main, acc, (P.moss || [main])[0]] };
+  }
+  return { build, PAL, Q };
+})();
+
 const PROP_KIND = {
   pillar: { solid: true, col: 0x8f86a8, top: 0xb7aed0, h: 1.6, round: true },
   wall:   { solid: true, col: 0x7a7290, top: 0x9d95b5, h: 1.0 },
@@ -2251,16 +2608,11 @@ function addProp(kind, x, z, o) {
     blocksShots: o.blocksShots !== false, walk: !!o.walk, data: o.data || null };
   pr.maxHp = pr.hp || 0;
   const G = new THREE.Group(); G.position.set(x, 0, z); scene.add(G);
-  const col = o.col !== undefined ? o.col : K.col, top = o.top !== undefined ? o.top : K.top;
-  pr.mat = lam(col);
-  if (round) {
-    add(G, geo.cyl, pr.mat, pr.r, pr.h, pr.r, 0, pr.h / 2, 0);
-    add(G, geo.cyl, lam(top), pr.r * 1.04, 0.08, pr.r * 1.04, 0, pr.h, 0);
-  } else {
-    add(G, geo.box, pr.mat, pr.w * 2, pr.h, pr.d * 2, 0, pr.h / 2, 0);
-    add(G, geo.box, lam(top), pr.w * 2 + 0.04, 0.08, pr.d * 2 + 0.04, 0, pr.h, 0);
-    if (pr.hp) { add(G, geo.box, lam(0x5a3a22), pr.w * 2 + 0.02, 0.08, 0.08, 0, pr.h * 0.5, pr.d); add(G, geo.box, lam(0x5a3a22), pr.w * 2 + 0.02, 0.08, 0.08, 0, pr.h * 0.5, -pr.d); }
-  }
+  /* the look comes from the prop maker; the room's own colours, when it gives some, dress it */
+  const seed = (Math.imul((g.rs | 0) ^ Math.round(x * 10) * 7919 ^ Math.round(z * 10) * 104729, 2654435761) ^ kind.length * 977) >>> 0;
+  const B = PM.build(kind, { zone: zoneKey(), round, r: pr.r, w: pr.w, d: pr.d, h: pr.h, col: o.col, top: o.top, seed,
+    special: o.data && o.data.swL ? 'lantern' : null });
+  G.add(B.group); pr.mat = B.mat; pr.pal = B.pal;
   if (pr.hp) add(G, round ? geo.outline : dynGeo('frame', 0.08, 0.08), basic(0xffd166, 0.55), round ? pr.r * 1.15 : pr.w * 2 + 0.25, 1, round ? pr.r * 1.15 : pr.d * 2 + 0.25, 0, 0.02, 0);
   pr.mesh = G;
   g.props.push(pr);
@@ -2297,14 +2649,15 @@ function clearShot(x1, z1, x2, z2) {
 function hitProp(pr, dmg) {
   if (!pr || pr.dead || !pr.hp) { if (pr && !pr.dead) { burst(pr.x, 0.6, pr.z, 2, 0xcfc8e0, 2, 0.07); } return false; }
   pr.hp -= dmg; pr.flash = 0.1;
-  burst(pr.x, 0.5, pr.z, 3, 0xc58d55, 3, 0.09);
+  burst(pr.x, 0.5, pr.z, 3, pr.pal ? pr.pal[0] : 0xc58d55, 3, 0.09);
   if (pr.hp <= 0) breakProp(pr);
   return true;
 }
 function breakProp(pr) {
   if (pr.dead) return;
   pr.dead = true; rm(pr.mesh);
-  burst(pr.x, 0.5, pr.z, 14, PROP_KIND[pr.kind] ? PROP_KIND[pr.kind].top : 0xc58d55, 5, 0.14);
+  if (pr.pal) { burst(pr.x, 0.5, pr.z, 8, pr.pal[0], 5, 0.14); burst(pr.x, 0.6, pr.z, 5, pr.pal[1], 4, 0.11); burst(pr.x, 0.3, pr.z, 3, pr.pal[2], 3, 0.09); }   /* it breaks into its own blocks */
+  else burst(pr.x, 0.5, pr.z, 14, PROP_KIND[pr.kind] ? PROP_KIND[pr.kind].top : 0xc58d55, 5, 0.14);
   sfx('brk');
   if (pr.onBreak) pr.onBreak(pr);
   else if (PR() < 0.25) { if (PR() < 0.5) dropHeart(pr.x, pr.z); else dropGold(pr.x, pr.z, 1); }
@@ -6844,6 +7197,8 @@ function readControls(dt) {
       AIMV.on = true; AIMV.ax = Math.sin(a); AIMV.az = Math.cos(a);
     }
   }
+  /* the gun comes out the moment Aim is held (right click, or the aim stick on a phone) and goes away when you let go (V, Dec 17) */
+  { const me = g.me || g.p; if (me) me.aimHeld = !g.ui && (kbDown('aim') || (aimS.id !== null && aimS.on)); }
   return c;
 }
 function lockFoe(me) {
@@ -8388,12 +8743,10 @@ function bh_table(x, z, horiz) {
   const data = { table: true, flipped: false, side: null, slides: 0, flipAt: -9, claimed: false, rx: 0, rz: 0 };
   const pr = addProp('crate', x, z, { w, d, hp: BH.TABLE_HP, blocksShots: false, data, onBreak: bh_tableBreak });
   const G = pr.mesh; while (G.children.length) G.remove(G.children[0]);
-  const top = lam(0xb07a45);
   const hinge = new THREE.Group(); G.add(hinge);
   const body = new THREE.Group(); hinge.add(body);
-  add(body, geo.box, top, w * 2, 0.1, d * 2, 0, 0.5, 0);
-  add(body, geo.box, lam(0x8a5a30), w * 2 - 0.16, 0.02, d * 2 - 0.16, 0, 0.56, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(body, geo.box, BH_M.wood, 0.09, 0.46, 0.09, sx * (w - 0.1), 0.23, sz * (d - 0.1));
+  const TB = PM.build('table', { zone: 'bullet', round: false, w, d, h: 0.56, seed: (Math.round(x * 10) * 31 + Math.round(z * 10) * 17) >>> 0 });
+  body.add(TB.group); const top = TB.mat; pr.pal = TB.pal;
   data.frame = add(G, dynGeo('frame', 0.05, 0.05), basic(0xffd166, 0.4), w * 2 + 0.25, 1, d * 2 + 0.25, 0, 0.02, 0);
   data.edge = add(G, geo.plane, basic(0xffffff, 0.8), 1, 1, 1, 0, 0.62, 0); data.edge.visible = false;
   data.hinge = hinge; data.body = body; data.w0 = w; data.d0 = d;
@@ -9875,7 +10228,7 @@ function bh_nextHint(ad) {
     if (d.blasts <= 0) { pop('BROKEN!', pr.x, 1.8, pr.z, 'word'); breakProp(pr); return; }
     pop('CRACKED', pr.x, 1.8, pr.z, 'word'); sfx('brk');
     if (d.pips && d.pips.length) rm(d.pips.pop());
-    pr.mat.color.setHex(0x8c7a62);
+    pr.mat.color.setHex(0xb8a48a);   /* the blocks dull and warm as it cracks */
   }
   function spill(pr) {
     if (pr.dead) return;
@@ -24061,9 +24414,12 @@ function heroGun(sw) {
 function heroWeapons(p) {
   if (p.swingT > 0) p.swV = g.t;
   const BH_ = g.scene === 'area' && g.area === 'bullet' ? p.bh : null;
-  const swordOn = g.t - (p.swV === undefined ? -9 : p.swV) < 0.12;
-  const gunOn = !swordOn && !g.roomDone && (g.t - (p.lastBolt === undefined ? -9 : p.lastBolt) < 0.5 || g.t - (p.lastShotS === undefined ? -9 : p.lastShotS) < 0.5
-    || (!!BH_ && (BH_.held || (BH_.lastShot > 0 && g.t - BH_.lastShot < 0.5))));
+  /* the sword stays out a third of a second after a swing (about 65% longer than before), unless you raise the gun;
+     the gun shows while Aim is held and for a moment after a shot (V, Dec 17) */
+  const aimH = !!p.aimHeld && !g.ui, since = t => g.t - (t === undefined ? -9 : t);
+  const swordOn = p.swingT > 0 || (!aimH && since(p.swV) < 0.33);
+  const gunOn = !swordOn && !g.roomDone && (aimH || since(p.lastBolt) < 0.3 || since(p.lastShotS) < 0.3
+    || (!!BH_ && (BH_.held || (BH_.lastShot > 0 && g.t - BH_.lastShot < 0.3))));
   return { swordOn, gunOn, BH_ };
 }
 function renderHero(p, now) {
