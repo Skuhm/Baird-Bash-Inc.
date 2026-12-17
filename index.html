@@ -125,6 +125,8 @@ html.touch .ctl{display:flex}
 #pops .pop.tide{color:#5ad1ff}
 #pops .pop.shade{color:#c39bff}
 #pops .pop.volt{color:#ffe14d}
+#pops .pop.shot{color:#d8f0ff}
+#pops .pop.num{color:#fff}
 #buffs{position:absolute;top:calc(env(safe-area-inset-top) + 150px);left:calc(env(safe-area-inset-left) + 10px);right:calc(env(safe-area-inset-right) + 10px);display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}
 #buffs i{font-style:normal;font-weight:800;font-size:10px;letter-spacing:.5px;padding:2px 6px;border-radius:6px;background:#000a;text-shadow:0 1px 0 #000}
 #buffs .tide{color:#5ad1ff}#buffs .shade{color:#c39bff}#buffs .volt{color:#ffe14d}#buffs .heal{color:#7dffa8}#buffs .gold{color:var(--gold)}
@@ -410,6 +412,13 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #mret b{position:absolute;background:#ff3b3b;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
 #mret .t,#mret .b{left:13.75px;width:2.5px;height:6px}#mret .t{top:0}#mret .b{bottom:0}
 #mret .l,#mret .r{top:13.75px;height:2.5px;width:6px}#mret .l{left:0}#mret .r{right:0}
+/* v86 Settings > Screen switches (kept last so nothing later overrides them) */
+html.hoNoCharms #charms{display:none!important}
+html.hoNoBuffs #buffs{display:none!important}
+html.hoNoTips #hint{display:none!important}
+html.hoNoTitles #banner{display:none!important}
+html.hoTitleName #bs,html.hoTitleName #bk{display:none!important}
+html.hoNoGoalTxt #goalLbl{display:none!important}
 </style>
 </head>
 <body>
@@ -1753,7 +1762,7 @@ function setBand(m, r0, r1) {
   m.geometry.attributes.position.needsUpdate = true;
 }
 const POPS = [];
-for (let i = 0; i < 16; i++) { const d = document.createElement('div'); d.className = 'pop'; $('pops').appendChild(d); POPS.push({ d, life: 0, x: 0, y: 0, z: 0, cls: '' }); }
+for (let i = 0; i < 40; i++) { const d = document.createElement('div'); d.className = 'pop'; $('pops').appendChild(d); POPS.push({ d, life: 0, x: 0, y: 0, z: 0, cls: '' }); }
 let popI = 0;
 /* lean text: no plain damage, heal or gold numbers (bars, coins and flashes show them); crits and countdowns keep theirs.
    Words for things you can see happen stay off */
@@ -1761,8 +1770,14 @@ const POP_OFF = new Set(['SHOVE', 'STILL WATER', 'DISCHARGE', 'SNUFFED', 'FROZEN
   'PING', 'ANGRY', 'RELOAD', 'HEAVY', 'SKIP', 'BLOCKED', 'ARMOR', 'CATCHES', 'TIPPED', 'CRACKED', 'OPEN', 'RELIC', 'DROPPED', 'FLOATERS',
   'CLOSED', 'TRAPS', 'SNACK +1 HP', 'GUARDS!', 'LEAKS OIL', 'ARMOUR', 'BURNING', 'BARREL', 'SIZZLE', 'HISS', 'STEAM', 'SPARK', 'ZAP',
   'ROLL', 'SUNK', 'FELL', 'DAZED', 'ADDS', 'SLIDE', 'FLIP', 'SHUT', 'EMPTY']);
+/* v86: damage numbers always show over foes, coloured by type (Splintered Fate style); gold, heal and your own HP loss stay on bars and coins.
+   Settings > Screen > Pop-up words can turn the word pops off (countdown numbers stay) */
+var POP_WORDS_OFF = false;
+const POP_DMG = new Set(['', 'crit', 'multi', 'num', 'ember', 'tide', 'volt', 'shade', 'burn', 'shot']);
 function popOk(s, cls) {
-  if (cls !== 'crit' && cls !== 'word' && /^[-+]?\d/.test(s)) return false;
+  const num = /^[-+]?\d/.test(s);
+  if (num && !(cls === 'word' || (POP_DMG.has(cls || '') && /^\d/.test(s)))) return false;
+  if (!num && POP_WORDS_OFF) return false;
   if (POP_OFF.has(s) || /^(COMBO|OVERHEAL|CHAIN) /.test(s)) return false;
   return true;
 }
@@ -6226,7 +6241,7 @@ function strike(e, src, base, kx, kz, stagger, o) {
   if (!g.best || x.dmg > g.best.dmg) g.best = { base: x.base, mult: x.mult, dmg: x.dmg, crit: !!x.crit };
   for (const i of x.trig) flashSlot(i);
   const P = popAt(e);
-  pop(fmt(x.dmg), P[0], P[1], P[2], x.crit ? 'crit' : (src === 'multi' ? 'multi' : ''));
+  pop(fmt(x.dmg), P[0], P[1], P[2], x.crit ? 'crit' : (src === 'multi' ? 'multi' : (/shot|bolt|gun/.test(String(src)) ? 'shot' : '')));
   if (x.crit) sfx('crit');
   if (x.crit && lv('wildfire')) addStatus(e, 'ember');
   if (src === 'multi') {
@@ -23199,9 +23214,15 @@ function goalInfo() {
 }
 /* Settings > Screen: 0 = clear (gold in the pause menu and shops, small HP and Shots by the hero while they change), 1 = the old spots */
 const HUDO = (() => { let v = null; try { v = JSON.parse(localStorage.getItem('bbi_hud') || 'null'); } catch (e) { /* storage blocked */ }
-  v = v && typeof v === 'object' ? v : {}; return { gold: v.gold === 1 ? 1 : 0, hp: v.hp === 1 ? 1 : 0, shots: v.shots === 1 ? 1 : 0, score: v.score === 1 ? 1 : 0 }; })();
+  v = v && typeof v === 'object' ? v : {}; const b = k => v[k] === 1 ? 1 : 0;
+  return { gold: b('gold'), hp: b('hp'), shots: b('shots'), score: b('score'), charms: b('charms'), buffs: b('buffs'), words: b('words'), tips: b('tips'),
+    titles: v.titles === 1 || v.titles === 2 ? v.titles : 0, goaltxt: b('goaltxt') }; })();
 function hudoSave() { try { localStorage.setItem('bbi_hud', JSON.stringify(HUDO)); } catch (e) { /* storage blocked */ } }
-function hudoApply() { const h = $('hud'); h.classList.toggle('goldPause', !HUDO.gold); h.classList.toggle('hpMini', !HUDO.hp); h.classList.toggle('ammoMini', !HUDO.shots); h.classList.toggle('scorePause', !HUDO.score); }
+function hudoApply() { const h = $('hud'); h.classList.toggle('goldPause', !HUDO.gold); h.classList.toggle('hpMini', !HUDO.hp); h.classList.toggle('ammoMini', !HUDO.shots); h.classList.toggle('scorePause', !HUDO.score);
+  const r = document.documentElement.classList;
+  r.toggle('hoNoCharms', !HUDO.charms); r.toggle('hoNoBuffs', !HUDO.buffs); r.toggle('hoNoTips', HUDO.tips === 1);
+  r.toggle('hoTitleName', HUDO.titles === 1); r.toggle('hoNoTitles', HUDO.titles === 2); r.toggle('hoNoGoalTxt', HUDO.goaltxt === 1);
+  POP_WORDS_OFF = HUDO.words === 1; }
 const MINI = { hp: null, am: null, hpT: 0, amT: 0, last: 0, hpEl: null, amEl: null, fill: null };
 function miniHud(p) {
   if (!MINI.hpEl) {
@@ -23228,6 +23249,15 @@ function miniHud(p) {
   const oh = showH ? Math.min(1, MINI.hpT / 0.3) : 0, oa = showA ? Math.min(1, MINI.amT / 0.3) : 0;
   if (MINI.hpEl.style.opacity !== String(oh)) MINI.hpEl.style.opacity = oh;
   if (MINI.amEl.style.opacity !== String(oa)) MINI.amEl.style.opacity = oa;
+}
+function buffList(p) {
+  const bf = []; p = p || {};
+  if (g.soak) bf.push(['tide', 'SOAK ' + g.soak]);
+  if (g.adren) bf.push(['shade', 'ADRENALINE ' + g.adren]);
+  if (p.capF >= 1) bf.push(['volt', 'CHARGED']);
+  if (g.overheal) bf.push(['heal', 'OVERHEAL ' + g.overheal + '/4']);
+  if (g.rushT > 0) bf.push(['gold', 'GOLD RUSH']);
+  return bf;
 }
 function updateHud() {
   const p = g.p; if (!p) return;
@@ -23261,13 +23291,7 @@ function updateHud() {
     $('rt').textContent = x ? '= ' + fmt(x.dmg) : '';
     $('rcrit').textContent = x && x.crit ? 'CRIT' : '';
   });
-  const bf = [];
-  if (g.soak) bf.push('<i class="tide">SOAK ' + g.soak + '</i>');
-  if (g.adren) bf.push('<i class="shade">ADRENALINE ' + g.adren + '</i>');
-  if (p.capF >= 1) bf.push('<i class="volt">CHARGED</i>');
-  if (g.overheal) bf.push('<i class="heal">OVERHEAL ' + g.overheal + '/4</i>');
-  if (g.rushT > 0) bf.push('<i class="gold">GOLD RUSH</i>');
-  const bk = g.scene === 'hub' ? '' : bf.join('');
+  const bk = g.scene === 'hub' ? '' : buffList(p).map(b => '<i class="' + b[0] + '">' + b[1] + '</i>').join('');
   setHud('buffs', bk, el => { el.innerHTML = bk; });
   const gi = goalInfo();
   setHud('goalLbl', gi.lbl, el => { el.textContent = gi.lbl; });
@@ -23348,6 +23372,7 @@ function pauseStats() {
     ['Stars', '★'.repeat(g.stars) + '☆'.repeat(Math.max(0, 5 - g.stars))],
     ['Last hit', hit(g.last)],
     ['Best hit', hit(g.best)],
+    ['Active now', tr(() => { const b = buffList(p).map(x => x[1].charAt(0) + x[1].slice(1).toLowerCase()); return b.length ? b.join(', ') : 'none'; })],
   ];
   el.innerHTML = rows.map(r => '<span>' + r[0] + '</span><b>' + pauseEsc(r[1]) + '</b>').join('');
 }
@@ -23705,7 +23730,9 @@ function renderView() {
 }
 function renderHudOpts() {
   const box = $('hudList'); box.innerHTML = '';
-  for (const [key, name, opts] of [['gold', 'Gold', ['Pause and shops', 'Always']], ['hp', 'HP bar', ['By hero', 'Top left']], ['shots', 'Shots', ['By hero', 'Bottom']], ['score', 'Score, stars, hits', ['Pause menu', 'Top right']]]) {
+  for (const [key, name, opts] of [['gold', 'Gold', ['Pause and shops', 'Always']], ['hp', 'HP bar', ['By hero', 'Top left']], ['shots', 'Shots', ['By hero', 'Bottom']], ['score', 'Score, stars, hits', ['Pause menu', 'Top right']],
+    ['charms', 'Charm tags', ['Character screen', 'Top left']], ['buffs', 'Buffs', ['Character screen', 'On screen']], ['words', 'Pop-up words', ['On', 'Off']],
+    ['tips', 'Tips', ['First time', 'Off']], ['titles', 'Room titles', ['Full', 'Name only', 'Off']], ['goaltxt', 'Goal bar text', ['Bar and text', 'Bar only']]]) {
     const row = document.createElement('div'); row.className = 'kbrow';
     const l = document.createElement('span'); l.className = 'lklbl'; l.textContent = name; row.appendChild(l);
     opts.forEach((t, i) => {
@@ -24097,6 +24124,7 @@ requestAnimationFrame(frame);
 /* ================= TEST HOOK ================= */
 window.__T = {
   g, input, keys, TUNE, CH, PW, GATE_X, STALL, LAY,
+  ui: { pop, POPS, renderHudOpts, fillPause, hudoApply, wordsOff: () => POP_WORDS_OFF },
   start(level) { startGame(level || 1); },
   practice(area, room) { startPractice(area, room || 0); },
   AREAS, AREA_LIST, META, enterArea, areaRoomEnd, tele, addProp, nearestP, eachP, openShop, shopTab, buyHeal, buy, placeCharm, gainPower, hasMast, enterCrossroads, renderEnemyBase,
