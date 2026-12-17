@@ -2420,6 +2420,22 @@ const PM = (() => {
     chip(G, r, 0.12);
   };
   /* a crate: planks in a frame, or the zone's own box */
+  /* a ledge you can stand on (V, Dec 17): solid courses in the zone's stone, a flat top a shade lighter for each level up (CrossCode
+     marks its heights the same way), a darker rim so the edge reads, no chips on the top so it reads as floor */
+  R_.ledge = (G, r, P, o, z) => {
+    const { nx, ny, nz } = o, lv = o.special === 'lv2' ? 2 : 1;
+    const side = z === 'bullet' || z === 'drum' ? P.wood : z === 'final' ? P.b : z === 'trials' ? (P.stone || P.a) : z === 'swarm' ? P.b : P.a;
+    const top = sh(side, lv === 2 ? 1.34 : 1.17), rim = sh(top, 0.84), seam = sh(side, 0.74), foot = sh(side, 0.82), bh = 3;
+    for (let x = 0; x < nx; x++) for (let y = 0; y < ny; y++) for (let k = 0; k < nz; k++) {
+      const edge = x === 0 || k === 0 || x === nx - 1 || k === nz - 1;
+      if (y === ny - 1) { G.set(x, y, k, edge ? rim : (hsh(x, y, k, o.seed) < 0.12 ? sh(top, 0.95) : top)); continue; }
+      if (!edge) { G.set(x, y, k, side); continue; }
+      const row = Math.floor(y / bh), u = x + k + (row % 2) * 3;
+      G.set(x, y, k, y === 0 ? foot : (y % bh === bh - 1 || u % 5 === 0) ? seam : side);
+    }
+    if (z === 'crucible') dots(G, r, P.lava | GL, Math.max(1, Math.floor((nx + nz) / 6)), 0, ny - 2);
+    if (z === 'crawl' || z === 'plunge') for (const v of G.list()) if (v[1] > 0 && v[1] < ny - 1 && G.open(v) > 0 && hsh(v[0], v[1], v[2], o.seed + 3) < 0.06) v[3] = P.moss[0];
+  };
   R_.crate = (G, r, P, o, z) => {
     const { nx, ny, nz } = o, main = o.main, acc = o.acc;
     const edge = (x, y, zz) => { let e = 0; if (x === 0 || x === nx - 1) e++; if (y === 0 || y === ny - 1) e++; if (zz === 0 || zz === nz - 1) e++; return e >= 2; };
@@ -2618,7 +2634,7 @@ function addProp(kind, x, z, o) {
   g.props.push(pr);
   return pr;
 }
-function clearProps() { for (const pr of g.props) rm(pr.mesh); g.props.length = 0; }
+function clearProps() { for (const pr of g.props) rm(pr.mesh); g.props.length = 0; g.ledN = 0; }
 /* does a circle at (x, z) with radius r overlap the prop? */
 function propOverlap(pr, x, z, r) {
   if (pr.dead) return false;
@@ -2630,7 +2646,10 @@ function propAt(x, z, r, shots) { for (const pr of g.props) if (!pr.dead && (!sh
 function pushOutProps(o, r) {
   for (const pr of g.props) {
     if (pr.dead || pr.walk) continue;
-    if (pr.hop && (o.dashT > 0 || o.hopT > 0 || (o.type && hazFly(o)))) continue;
+    if (pr.stand) {   // a ledge: no wall to anything already at or above its top, or hopping over a one-block step
+      if (o.type && hazFly(o)) continue;
+      if (pr.h <= (o.gy || 0) + ((o.dashT > 0 || o.hopT > 0) ? STEP_UP : 0.05)) continue;
+    } else if (pr.hop && (o.dashT > 0 || o.hopT > 0 || (o.type && hazFly(o)))) continue;
     if (pr.round) {
       const dx = o.x - pr.x, dz = o.z - pr.z, d = Math.hypot(dx, dz), m = pr.r + r;
       if (d < m) { const k = d > 1e-4 ? 1 / d : 0; o.x = pr.x + (k ? dx * k : 1) * m; o.z = pr.z + (k ? dz * k : 0) * m; }
@@ -2873,7 +2892,65 @@ function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (th
   shapeBuild(best.s, nx, nz, cw, cd, X0, Z0, drop);
   buildFloor(W, D, g.shape);   // the island itself takes the shape
   dressZone();
+  if (!Gd && !(g.scene === 'area' && g.area === 'plunge')) roomLedges();
   return true;
+}
+/* raised ledges (V, Dec 17): one or two blocks up, as banks, steps and platforms grown into the open floor.
+   One-block ledges take a hop; a two-block core needs the one-block ledge round it as a step. They keep the floor in one
+   piece and stay off doors, the middle, drops and crates. */
+function roomLedges() {
+  const S = g.shape; if (!S) return 0;
+  const { nx, nz, cw, cd, s, prot } = S, drop = S.drop || new Uint8Array(nx * nz), N = nx * nz;
+  const led = S.led = new Uint8Array(N), busy = new Uint8Array(N);
+  const cx = i => S.x0 + (i + 0.5) * cw, cz = j => S.z0 + (j + 0.5) * cd, hr = Math.max(cw, cd) / 2 + 0.3;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const q = i + j * nx;
+    if (s[q] || prot[q] || drop[q] || (g.haz && g.haz.h && g.haz.h[q])) { busy[q] = 1; continue; }
+    for (const pr of g.props) if (!pr.dead && !pr.shape && propOverlap(pr, cx(i), cz(j), hr)) { busy[q] = 1; break; }
+  }
+  const want = N < 200 ? rri(1, 2) : N < 340 ? rri(2, 3) : rri(2, 4);
+  let placed = 0;
+  for (let k = 0; k < 90 && placed < want; k++) {
+    const w = rri(2, 3), d = rri(2, 3), i0 = rri(1, Math.max(1, nx - 1 - w)), j0 = rri(1, Math.max(1, nz - 1 - d)), cells = [];
+    for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) cells.push([i0 + a, j0 + b]);
+    if (rr() < 0.35) {   // an L: an arm of two more cells off one side
+      const side = rri(0, 3);
+      for (let t = 0; t < 2; t++) cells.push(side === 0 ? [i0 + w + t, j0] : side === 1 ? [i0 - 1 - t, j0 + d - 1] : side === 2 ? [i0, j0 + d + t] : [i0 + w - 1, j0 - 1 - t]);
+    }
+    const inb = c => c[0] >= 0 && c[1] >= 0 && c[0] < nx && c[1] < nz;
+    if (cells.some(c => !inb(c) || busy[c[0] + c[1] * nx] || led[c[0] + c[1] * nx])) continue;
+    /* a cell of floor between ledges, so each reads as its own block and paths stay open */
+    if (cells.some(c => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const x = c[0] + a, y = c[1] + b; if (x >= 0 && y >= 0 && x < nx && y < nz && led[x + y * nx]) return true; } return false; })) continue;
+    const t = s.slice(); for (let q = 0; q < N; q++) if (led[q] || (g.haz && g.haz.h && g.haz.h[q])) t[q] = 1;
+    for (const c of cells) t[c[0] + c[1] * nx] = 1;
+    if (!shapeOk(t, prot, nx, nz, (S.minF || 0.6) - 0.1)) continue;
+    for (const c of cells) led[c[0] + c[1] * nx] = 1;
+    if (cells.length >= 6 && rr() < 0.6) {   // a two-block core: one or two cells in a corner of the rectangle, with one-block ledge beside them
+      const ci = rr() < 0.5 ? i0 : i0 + w - 1, cj = rr() < 0.5 ? j0 : j0 + d - 1;
+      led[ci + cj * nx] = 2;
+      if (w === 3 && d === 3 && rr() < 0.5) led[(ci === i0 ? ci + 1 : ci - 1) + cj * nx] = 2;
+    }
+    placed++;
+  }
+  /* each run of same-height cells becomes one ledge prop, merged into rectangles */
+  const used = new Uint8Array(N), z = zoneKey();
+  let made = 0;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const L = led[i + j * nx]; if (!L || used[i + j * nx]) continue;
+    let a = i; while (a + 1 < nx && led[a + 1 + j * nx] === L && !used[a + 1 + j * nx]) a++;
+    let b = j;
+    for (;;) { const nb = b + 1; if (nb >= nz) break; let ok = true; for (let x = i; x <= a; x++) if (led[x + nb * nx] !== L || used[x + nb * nx]) { ok = false; break; } if (!ok) break; b = nb; }
+    for (let x = i; x <= a; x++) for (let y = j; y <= b; y++) used[x + y * nx] = 1;
+    const w = (a - i + 1) * cw / 2, d = (b - j + 1) * cd / 2, x = S.x0 + (i + a + 1) * cw / 2, zz = S.z0 + (j + b + 1) * cd / 2, h = L * BS;
+    const seed = (Math.round(x * 10) * 31 + Math.round(zz * 10) * 17 + L) >>> 0;
+    const B = PM.build('ledge', { zone: z, round: false, r: 0.45, w, d, h, seed, special: 'lv' + L });
+    const G = B.group; G.position.set(x, 0, zz); scene.add(G);
+    g.props.push({ kind: 'ledge', x, z: zz, round: false, r: 0.45, w, d, hp: null, maxHp: 0, h, dead: false, flash: 0, onBreak: null,
+      blocksShots: false, walk: false, data: null, stand: true, lv: L, hop: L === 1, shape: true, mat: B.mat, pal: B.pal, mesh: G });
+    made++;
+  }
+  g.ledN = (g.ledN || 0) + made;
+  return made;
 }
 /* how many solid cells joined to the room's edge have no open floor round them: the cells that cut the island's outline */
 function shapeDeep(s, nx, nz) {
@@ -3004,7 +3081,7 @@ function roomHazards(nP, nH) {
       for (let k = 0; k < 40; k++) {
         const hor = rr() < 0.5, i0 = rri(0, nx - 1), j0 = rri(0, nz - 1), cells = [];
         for (let q = 0; q < len; q++) cells.push(hor ? [i0 + q, j0] : [i0, j0 + q]);
-        if (cells.some(c => c[0] >= nx || c[1] >= nz || s[c[0] + c[1] * nx] || prot[c[0] + c[1] * nx] || h[c[0] + c[1] * nx])) continue;
+        if (cells.some(c => c[0] >= nx || c[1] >= nz || s[c[0] + c[1] * nx] || prot[c[0] + c[1] * nx] || h[c[0] + c[1] * nx] || (S.led && S.led[c[0] + c[1] * nx]))) continue;
         /* keep a strip off other strips, and most of them hugging a wall, so they squeeze the paths */
         if (cells.some(c => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(o => { const a = c[0] + o[0], b = c[1] + o[1]; return a >= 0 && b >= 0 && a < nx && b < nz && h[a + b * nx]; }))) continue;
         if (k < 25 && !cells.some(c => near(c[0], c[1]))) continue;
@@ -3016,15 +3093,16 @@ function roomHazards(nP, nH) {
     for (let n = 0; n < nP; n++) strip(1, rri(2, 3));
     for (let n = 0; n < nH; n++) strip(2, rri(3, 4));
     /* foes on foot still reach every part of the room */
-    const t = s.slice(); for (let q = 0; q < t.length; q++) if (h[q]) t[q] = 1;
-    if (!shapeOk(t, prot, nx, nz, (S.minF || 0.6) - 0.06)) continue;
+    const t = s.slice(); for (let q = 0; q < t.length; q++) if (h[q] || (S.led && S.led[q])) t[q] = 1;
+    if (!shapeOk(t, prot, nx, nz, (S.minF || 0.6) - 0.12)) continue;
     g.haz = { h };
     const o = new THREE.Object3D(), c = new THREE.Color();
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const k = h[i + j * nx]; if (!k) continue;
       const x = S.x0 + (i + 0.5) * cw, z = S.z0 + (j + 0.5) * cd, G = new THREE.Group(); G.position.set(x, 0, z); scene.add(G);
       const pr = { kind: k === 1 ? 'pit' : 'wall', x, z, round: false, r: 0.45, w: cw / 2, d: cd / 2, hp: null, maxHp: 0, h: k === 1 ? 0 : BS,
-        dead: false, flash: 0, onBreak: null, blocksShots: false, walk: k === 1, data: null, pit: k === 1, hop: k === 2, mat: wallMat, mesh: G };
+        dead: false, flash: 0, onBreak: null, blocksShots: false, walk: k === 1, data: null, pit: k === 1, hop: k === 2, stand: k === 2, mat: wallMat, mesh: G };
+      if (k === 2) g.ledN = (g.ledN || 0) + 1;
       if (k === 1) {
         add(G, geo.box, HAZ_MAT.hole, cw, 0.06, cd, 0, 0.01, 0);
         add(G, geo.box, HAZ_MAT.deep, cw * 0.8, 0.07, cd * 0.8, 0, 0.02, 0);
@@ -3246,7 +3324,7 @@ function updateCoins(dt) {
       if (d < 2.2) { c.x += dx / d * 8 * dt; c.z += dz / d * 8 * dt; }
       if (d < 0.5) { c.dead = true; g.gold += c.n; pop('+' + c.n + 'g', c.x, 1.2, c.z, 'gold'); sfx('coin'); }
     }
-    c.mesh.position.set(c.x, 0.3 + Math.sin(g.t * 6 + c.x) * 0.06, c.z); c.mesh.rotation.y = g.t * 4;
+    c.mesh.position.set(c.x, 0.3 + standTop(c.x, c.z) + Math.sin(g.t * 6 + c.x) * 0.06, c.z); c.mesh.rotation.y = g.t * 4;
     if (c.life <= 0) c.dead = true;
   }
   if (g.coins.some(c => c.dead)) { const keep = []; for (const c of g.coins) { if (c.dead) rm(c.mesh); else keep.push(c); } g.coins = keep; }
@@ -3319,7 +3397,7 @@ function shoveCheck(e) {
   if (sp < 3.5) { if (e.shoveT <= 0) e.shoveBy = null; return; }
   let hit = null, wall = false;
   if (Math.abs(e.x) > W - e.r - 0.04 || Math.abs(e.z) > D - e.r - 0.04) wall = true;
-  if (!wall && g.props.length && propAt(e.x, e.z, e.r + 0.03)) wall = true;
+  if (!wall && g.props.length) for (const pr of g.props) if (!pr.dead && propOverlap(pr, e.x, e.z, e.r + 0.03) && !(pr.stand && pr.h <= (e.gy || 0) + 0.05)) { wall = true; break; }
   if (!wall) for (const o of g.enemies) {
     if (o === e || o.dead || o.spawnT > 0 || o.off) continue;
     if (Math.hypot(o.x - e.x, o.z - e.z) < o.r + e.r) { hit = o; break; }
@@ -3350,6 +3428,7 @@ function tickFoe(e, DT) {
     shoveCheck(e);
     const kd = Math.exp(-8 * DT); e.kvx *= kd; e.kvz *= kd;
     pushOutProps(e, e.r); clampEnt(e);
+    if (g.ledN) climbTick(e, DT);
   }
   if (e.frozen > 0) { e.stag = Math.max(e.stag, e.frozen); return false; }
   if (e.stag > 0) { e.stag -= e.dt; return false; }
@@ -6384,6 +6463,85 @@ function hopTick(dt, c) {
     if (p.hopT <= 0) { p.hopT = 0; if (g.scene !== 'hub') { const m = Math.hypot(p.vx, p.vz); leapStomp(m > 0.5 ? p.vx / m : Math.sin(p.face), m > 0.5 ? p.vz / m : Math.cos(p.face)); } }
   }
 }
+/* ----- standing on blocks (V, Dec 17): ledges and low walls have a top you can land on. Hop or dash onto one a block up,
+   walk off its edge to drop. A spot two blocks up needs a one-block step first (CrossCode keeps jumps to one level).
+   Foes on foot follow you up after a short warning; flyers and bosses ignore heights. Shots and touch stay flat.
+   In Trap Vault a raised spot crumbles soon after you land, so it is never a safe perch. ----- */
+const STEP_UP = 0.4;
+function standTop(x, z) { let h = 0; if (g.ledN) for (const pr of g.props) if (pr.stand && !pr.dead && pr.h > h && Math.abs(x - pr.x) <= pr.w && Math.abs(z - pr.z) <= pr.d) h = pr.h; return h; }   // the top of whatever ledge is at a spot
+function standOn(o, lim) {   // the highest ledge whose top is at most lim, under a body's middle
+  let best = null;
+  for (const pr of g.props) {
+    if (!pr.stand || pr.dead || pr.h > lim + 1e-3 || (best && pr.h <= best.h)) continue;
+    if (Math.abs(o.x - pr.x) <= pr.w && Math.abs(o.z - pr.z) <= pr.d) best = pr;
+  }
+  return best;
+}
+function heightTick(o, dt, air) {
+  const gy = o.gy || 0;
+  if (air) {
+    o.wasAir = true;
+    const L = standOn(o, gy + STEP_UP), to = L ? L.h : 0;   // the body's base drifts toward where it would land; the arc hides it
+    o.gyR = (o.gyR === undefined ? gy : o.gyR) + (Math.max(to, Math.min(gy, to)) - (o.gyR === undefined ? gy : o.gyR)) * Math.min(1, dt * 9);
+    return null;
+  }
+  const L = standOn(o, gy + (o.wasAir ? STEP_UP : 0.02)), to = L ? L.h : 0;
+  const landed = !!o.wasAir; o.wasAir = false;
+  o.gy = to;
+  if (o.gyR === undefined || o.gyR < to) o.gyR = to;
+  else if (o.gyR > to) { o.gyV = (o.gyV || 0) + 22 * dt; o.gyR = Math.max(to, o.gyR - o.gyV * dt); }
+  if (o.gyR <= to) o.gyV = 0;
+  if (L && landed && to > gy + 0.05 && o === g.p) burst(o.x, to + 0.05, o.z, 5, 0xe8e0d0, 2, 0.08);
+  return landed ? L : null;
+}
+/* a player's height each frame (top view); Trap Vault ledges start to crumble under you */
+function playerHeight(p, dt) {
+  const air = p.dashT > 0 || p.hopT > 0;
+  const L = heightTick(p, dt, air);
+  if (L && g.scene === 'area' && g.area === 'vault' && !(L.crumbleT > 0)) { L.crumbleT = 0.55; sfx('brk'); }
+}
+/* raised spots that crumble: shake, then drop away */
+function ledgeTick(dt) {
+  for (const pr of g.props) {
+    if (!pr.stand || pr.dead || !(pr.crumbleT > 0)) continue;
+    pr.crumbleT -= dt;
+    if (pr.mesh) { const k = 0.03 * (1 - pr.crumbleT / 0.55); pr.mesh.position.x = pr.x + (Math.random() - 0.5) * k; pr.mesh.position.z = pr.z + (Math.random() - 0.5) * k; }
+    if (pr.crumbleT <= 0) {
+      pr.dead = true; rm(pr.mesh);
+      const pal = pr.pal || [0xb8a080, 0x8a7458, 0x6a5a44];
+      burst(pr.x, pr.h * 0.6, pr.z, 12, pal[0], 4, 0.13); burst(pr.x, 0.15, pr.z, 6, pal[1], 3, 0.1); sfx('thud');
+      const S = g.shape; if (S && S.led) for (let i = 0; i < S.nx; i++) for (let j = 0; j < S.nz; j++) {
+        const x = S.x0 + (i + 0.5) * S.cw, z = S.z0 + (j + 0.5) * S.cd;
+        if (Math.abs(x - pr.x) < pr.w && Math.abs(z - pr.z) < pr.d) S.led[i + j * S.nx] = 0;
+      }
+    }
+  }
+}
+/* foes on foot: pressed against a ledge one step up while their target stands higher, they crouch, then hop up */
+function climbTick(e, dt) {
+  if (e.side || e.dead) return;
+  if (e.boss || e.mini || e.type === 'keeper') {   // bosses are big enough to step straight up onto a ledge they walk over
+    const r0 = e.gyR || 0; e.wasAir = true; heightTick(e, dt, false);
+    if (e.gyR > r0) e.gyR = r0 + Math.min(e.gyR - r0, dt * 2.5);
+    return;
+  }
+  if (hazFly(e)) return;
+  heightTick(e, dt, false);
+  const gy = e.gy || 0, T = nearestP(e.x, e.z), tg = T ? (T.gy || 0) : 0;
+  if (tg <= gy + 0.1) { e.climbT = 0; return; }
+  let L = null;
+  for (const pr of g.props) {
+    if (!pr.stand || pr.dead || pr.h <= gy + 0.05 || pr.h > gy + STEP_UP) continue;
+    if (Math.abs(e.x - pr.x) <= pr.w + e.r + 0.08 && Math.abs(e.z - pr.z) <= pr.d + e.r + 0.08) { L = pr; break; }
+  }
+  if (!L) { e.climbT = 0; return; }
+  if (!(e.climbT > 0)) pop('!', e.x, gy + 1.5, e.z, 'word');
+  e.climbT = (e.climbT || 0) + dt;
+  if (e.climbT < 0.55) return;
+  e.climbT = 0; e.gy = L.h; e.gyR = Math.max(e.gyR || 0, gy);
+  e.x = clamp(e.x, L.x - L.w + 0.06, L.x + L.w - 0.06); e.z = clamp(e.z, L.z - L.d + 0.06, L.z + L.d - 0.06);
+  burst(e.x, L.h + 0.05, e.z, 5, 0xe8e0d0, 2, 0.08);
+}
 function saveOpt() { try { localStorage.setItem('cc_autofire', OPT.autofire ? '1' : '0'); localStorage.setItem('bbi_music', OPT.music ? '1' : '0'); } catch (e) { /* storage blocked */ } }
 const tb = { attack: false, shoot: false, dash: false };
 const ptr = {};
@@ -6395,6 +6553,7 @@ function clearWorld() {
   clearList(g.pwaves); clearList(g.fires); clearList(g.hearts); clearList(g.fx);
   clearList(g.shots); clearList(g.bolts); clearList(g.orbs); clearList(g.ledges); g.echoes.length = 0;
   clearTeles(); clearProps(); g.shape = null; g.haz = null; clearList(g.coins); clearAreaGroup();
+  g.ledN = 0; for (const p of g.ps) { p.gy = p.gyR = p.gyV = 0; p.wasAir = false; }
   { const A = g.area ? AREAS[g.area] : null; if (A && A.clear) A.clear(); }
   for (const p of PARTS) { p.life = 0; p.m.visible = false; }
   for (const L of LINES) { L.life = 0; L.l.visible = false; }
@@ -7502,6 +7661,7 @@ function updateEnemies(DT) {
         shake(0.2); burst(e.x, 0.4, e.z, 8, 0xd9c7a0, 4, 0.12); sfx('thud');
       } else if (e.type === 'keeper' && e.st === 'charge') bossWall(e);
     }
+    if (g.ledN) climbTick(e, dt);
   }
   const list = g.enemies;
   for (let i = 0; i < list.length; i++) {
@@ -17643,7 +17803,7 @@ function tvOpen(x, z) {
   if (Math.abs(x) > W - 0.05 || Math.abs(z) > D - 0.05) return false;
   const S = g.shape; if (!S) return true;
   const i = Math.floor((x - S.x0) / S.cw), j = Math.floor((z - S.z0) / S.cd);
-  return i >= 0 && j >= 0 && i < S.nx && j < S.nz && !S.s[i + j * S.nx];
+  return i >= 0 && j >= 0 && i < S.nx && j < S.nz && !S.s[i + j * S.nx] && !(S.led && S.led[i + j * S.nx]);
 }
 /* a dart from the wall along a row or a column through (x, z) (a pressure plate's line); a click and a glint first */
 function tvDart(A, x, z, wait, rowPick) {
@@ -18216,6 +18376,7 @@ const NOCTL = { mx: 0, mz: 0, mag: 0, atkHeld: false, atkEdge: false, dash: fals
 /* run every player's controls for one frame (the area can supply its own player step) */
 function stepPlayers(dt, c) {
   const A = g.scene === 'area' ? curArea() : null;
+  if (g.view === 'top') ledgeTick(dt);
   for (const pl of g.ps) {
     if (pl.dead || pl.pup) continue;
     const cc = pl === g.me ? c : (pl.ctl || NOCTL);
@@ -18226,7 +18387,7 @@ function stepPlayers(dt, c) {
       if (A && A.player) A.player(pl, dt, cc);
       else if (g.view === 'side') updateSidePlayer(dt, cc);
       else updatePlayer(dt, cc);
-      if (g.view === 'top') hopTick(dt, cc);
+      if (g.view === 'top') { hopTick(dt, cc); playerHeight(pl, dt); }
       netPost(pl, x0, z0, dt, netLocked(pl, A));
       if (g.props.length && g.view === 'top') { pushOutProps(pl, TUNE.pR); clampPlayer(); }
       if (g.haz && g.view === 'top') hazPlayer(pl);
@@ -24441,14 +24602,14 @@ function renderHero(p, now) {
   } else {
     const lp = p.dashT > 0 ? 1 - p.dashT / TUNE.dashTime : 0, hp = p.hopT > 0 ? 1 - p.hopT / HOP_T : 0;   /* the leap arc, the hop */
     const inSh = g.scene === 'area' && g.area === 'plunge' && !!(g.ad && g.ad.shaft), shy = inSh ? (PLV.ry.get(p) || 0) : 0;   /* the Plunge shaft: height relative to the camera */
-    hero.G.position.set(p.x, shy + Math.max(Math.sin(Math.PI * lp) * 0.6, Math.sin(Math.PI * hp) * 1.0), p.z);
+    hero.G.position.set(p.x, shy + (p.gyR || 0) + Math.max(Math.sin(Math.PI * lp) * 0.6, Math.sin(Math.PI * hp) * 1.0), p.z);
     hero.G.rotation.y = p.face;
     hero.sword.rotation.x = 0;
     if (p.swingT > 0) { const k = 1 - p.swingT / p.swingDur; hero.sword.rotation.y = p.swingDir * (-1.4 + 2.8 * Math.min(1, k * 2.2)); }
     else hero.sword.rotation.y = 0.35 + Math.sin(now * 3) * 0.05;
     if (WPN.gunOn) { const BH_ = WPN.BH_; let r = (BH_ && BH_.aim !== null ? BH_.aim : p.face) - p.face; r = Math.atan2(Math.sin(r), Math.cos(r)); hero.sword.rotation.set(0, r, 0); }
     hero.body.position.y = Math.abs(Math.sin(g.t * 12)) * Math.min(1, Math.hypot(p.vx, p.vz) / 5) * 0.08;
-    hero.shadow.position.set(p.x, 0.012 + (inSh ? (PLV.rsh.get(p) || 0) : 0), p.z);
+    hero.shadow.position.set(p.x, 0.012 + (p.gyR || 0) + (inSh ? (PLV.rsh.get(p) || 0) : 0), p.z);
     hero.boots.visible = false;
   }
   { /* the default blade, the gun, and your own hero's held items: shown only while used */
@@ -24481,7 +24642,7 @@ function renderHero(p, now) {
       hero.arc.rotation.set(Math.PI / 2, 0, 0);
       hero.arc.scale.set(a.reach * a.dir, 1, a.reach);
     } else {
-      hero.arc.position.set(p.x, 0.35, p.z);
+      hero.arc.position.set(p.x, 0.35 + (p.gyR || 0), p.z);
       hero.arc.rotation.set(0, a.face - Math.PI / 2, 0);
       hero.arc.scale.set(a.reach, 1, a.reach);
     }
@@ -24498,7 +24659,7 @@ function renderEnemyBase(e, now) {
   const m = e.mesh, side = e.side;
   if (e.hb) {
     const red = e.st === 'rush' || e.st === 'charge' || e.hbRed;
-    e.hb.visible = !!(m && !e.dead && !side && red && m.visible !== false); e.hb.position.set(e.x, e.sy !== undefined && g.ad && g.ad.shaft ? e.hb.position.y : 0.016, e.z);   // only shown while it warns of an attack
+    e.hb.visible = !!(m && !e.dead && !side && red && m.visible !== false); e.hb.position.set(e.x, e.sy !== undefined && g.ad && g.ad.shaft ? e.hb.position.y : 0.016 + (e.gyR || 0), e.z);   // only shown while it warns of an attack
     if (red !== !!e.hbWasRed) { e.hbWasRed = red; e.hb.material.color.setHex(red ? 0xff3b3b : 0xffffff); e.hb.material.opacity = red ? 0.75 : 0.22; }
   }
   if (!m) return;
@@ -24515,8 +24676,8 @@ function renderEnemyBase(e, now) {
     m.position.set(e.x, e.y + (e.type === 'floater' || e.type === 'cinder' ? Math.sin(e.bob) * 0.08 : 0), 0);
     m.rotation.y = e.type === 'keeper' ? 0 : (e.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
   } else {
-    m.position.set(e.x, 0, e.z); m.rotation.y = e.face;
-    if (e.shadow) e.shadow.position.set(e.x, 0.012, e.z);
+    m.position.set(e.x, e.gyR || 0, e.z); m.rotation.y = e.face;
+    if (e.shadow) e.shadow.position.set(e.x, 0.012 + (e.gyR || 0), e.z);
   }
   if (!side && e.type === 'keeper') m.position.y = e.st === 'swind' ? (e.hop || 0) : 0;
   let em = 0x000000;
@@ -24604,7 +24765,7 @@ function render() {
     }
     for (const r of g.rings) { setBand(r.mesh, Math.max(0, r.r - 0.32), r.r + 0.32); r.mesh.material.opacity = 0.85 * (1 - r.r / r.maxR) + 0.15; }
     for (const f of g.fires) { const s = 0.45 * Math.min(1, f.life * 1.5); f.mesh.scale.set(s, 1, s); }
-    for (const h of g.hearts) { h.mesh.position.set(h.x, 0.55 + Math.sin(now * 4) * 0.08, h.z); h.mesh.rotation.y = now * 2.5; h.mesh.visible = h.life > 3 || Math.floor(now * 8) % 2 === 0; }
+    for (const h of g.hearts) { h.mesh.position.set(h.x, 0.55 + standTop(h.x, h.z) + Math.sin(now * 4) * 0.08, h.z); h.mesh.rotation.y = now * 2.5; h.mesh.visible = h.life > 3 || Math.floor(now * 8) % 2 === 0; }
     gates.forEach(G => { G.y += ((G.open ? -1.4 : 0) - G.y) * 0.2; G.g.position.y = G.y; });
   } else {
     for (const s of g.shots) s.mesh.position.set(s.x, s.y, 0.25);
