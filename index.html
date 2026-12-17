@@ -17103,7 +17103,7 @@ defArea({
    Traps stay hidden until they go off: spikes that shoot up after a click, plates that fire a dart from a wall along their row or
    column, false floor that cracks and falls, fire vents that blast a plus shape, and loose ceiling that drops rocks on a 3 x 3 patch.
    Spikes come in clusters and set each other off. Most traps sit in the middle lanes, where people walk. Once found they show. Gaps cut across the rooms with one narrow bridge that hides a
-   trap: hop or dash over. Stones roll in from any wall after a rumble, with no marker. Traps hurt foes too.
+   trap: hop or dash over. Wall launchers and stone chutes are built into the room's walls by the generator: each fires down its own line on its own rhythm, after a glow or a rumble, and never aims. Traps hurt foes too.
    Room 1 Dart Hall: plates, spikes, stray darts, a gap; lifting the relic sets the stones rolling.
    Room 2 Slide Gallery: false floor, two gaps, stones. Room 3 Skull Shaft: every trap, faster; lifting the relic wakes the wraith.
    The Sarcophagus slams down on you: dodge, then hit it (or stomp it) while it is stuck. Prefix: tv_ */
@@ -17270,20 +17270,85 @@ function tvGap(A, z) {
   for (const x of xs) if (x !== br && !shapeHit(x, z, 0.3)) A.pit.push({ x, z });
   if (rr() < 0.5) A.spk.push({ x: br, z, st: 0, t: 0, seen: false }); else A.crm.push({ x: br, z, st: 0, t: 0, seen: false });
 }
-/* a dart from one wall, along a row or a column through (x, z); a click and a glint first */
+/* the room's own walls (the grown shape) and open floor: darts and stones come out of a wall and stop at the next one */
+function tvWall(x, z) {
+  if (Math.abs(x) > W || Math.abs(z) > D) return true;
+  const S = g.shape; if (!S) return false;
+  const i = Math.floor((x - S.x0) / S.cw), j = Math.floor((z - S.z0) / S.cd);
+  if (i < 0 || j < 0 || i >= S.nx || j >= S.nz) return true;
+  const q = i + j * S.nx; return !!S.s[q] && !(S.drop && S.drop[q]);
+}
+function tvOpen(x, z) {
+  if (Math.abs(x) > W - 0.05 || Math.abs(z) > D - 0.05) return false;
+  const S = g.shape; if (!S) return true;
+  const i = Math.floor((x - S.x0) / S.cw), j = Math.floor((z - S.z0) / S.cd);
+  return i >= 0 && j >= 0 && i < S.nx && j < S.nz && !S.s[i + j * S.nx];
+}
+/* a dart from the wall along a row or a column through (x, z) (a pressure plate's line); a click and a glint first */
 function tvDart(A, x, z, wait, rowPick) {
   const side = rr() < 0.5 ? -1 : 1, row = rowPick === undefined ? rr() < 0.5 : rowPick, sp = 9;
-  const d = row ? { x: side * (W - 0.2), z, vx: -side * sp, vz: 0 } : { x, z: side * (D - 0.2), vx: 0, vz: -side * sp };
+  let sx = x, sz = z;   // walk back from the plate to the wall it fires from
+  for (let k = 0; k < 120; k++) { const nx = row ? sx + side * 0.2 : sx, nz = row ? sz : sz + side * 0.2; if (tvWall(nx, nz)) break; sx = nx; sz = nz; }
+  const d = row ? { x: sx, z, vx: -side * sp, vz: 0 } : { x, z: sz, vx: 0, vz: -side * sp };
   d.life = 2.2; d.wait = wait; d.dead = false; A.darts.push(d);
   sfx('clink'); burst(d.x, 0.5, d.z, 3, 0xffe08a, 1.5, 0.06);
 }
-function tvStone() {
-  const A = g.ad, ps = liveP(); if (!ps.length) return;
-  const p = rpick(ps), k = Math.floor(rr() * 4);   // from any of the four walls
-  const st = k === 0 ? { x: -W, z: clamp(p.z, -D + 0.6, D - 0.6) } : k === 1 ? { x: W, z: clamp(p.z, -D + 0.6, D - 0.6) } : k === 2 ? { x: clamp(p.x, -W + 0.6, W - 0.6), z: -D } : { x: clamp(p.x, -W + 0.6, W - 0.6), z: D };
-  const vx = k === 0 ? 1 : k === 1 ? -1 : 0, vz = k === 2 ? 1 : k === 3 ? -1 : 0, wait = wu(0.7);
-  A.stones.push({ x: st.x, z: st.z, vx: vx * 5.5 * eSpd(), vz: vz * 5.5 * eSpd(), wait, rot: 0, dead: false });
-  sfx('thud'); burst(st.x, 0.3, st.z, 6, 0xc49a5c, 2, 0.1);   // a rumble and dust at the wall, no marker
+/* wall launchers (darts) and stone chutes: the generator builds them into the room's own walls, each on its own line and rhythm.
+   They never aim: a launcher fires down its line every few seconds, after a glowing slit; stepping into its line wakes it early.
+   Lines stay off the door you come in by and the relic's stand. */
+function tvLaunchers(A, nd, ns) {
+  A.ln = [];
+  const sz0 = D - 1.3, used = [], step = 0.2;
+  const one = kind => {
+    for (let k = 0; k < 80; k++) {
+      const side = Math.floor(rr() * 4), row = side < 2, dir = side === 0 || side === 2 ? 1 : -1, lim = row ? W : D;
+      const lane = row ? rnd(-D + 1.4, D - 1.4) : rnd(-W + 1.0, W - 1.0);
+      if (row ? Math.abs(lane - sz0) < 1.5 || Math.abs(lane - A.standZ) < 1.0 : Math.abs(lane) < 1.5) continue;
+      if (used.some(u => u.row === row && Math.abs(u.lane - lane) < 1.7)) continue;
+      const P = t => row ? [t, lane] : [lane, t];
+      let t0 = null;
+      for (let t = -dir * lim; Math.abs(t) <= lim; t += dir * step) { const q = P(t); if (tvOpen(q[0], q[1])) { t0 = t; break; } }
+      if (t0 === null) continue;
+      const w = P(t0 - dir * 0.3); if (!tvWall(w[0], w[1])) continue;   // it sits in a wall, not over an open drop
+      let run = 0; for (let t = t0; Math.abs(t) <= lim && run < 3.5; t += dir * step) { const q = P(t); if (!tvOpen(q[0], q[1])) break; run += step; }
+      if (run < 3.5) continue;
+      used.push({ row, lane });
+      const st = P(t0), wx = row ? t0 - dir * 0.25 : lane, wz = row ? lane : t0 - dir * 0.25;
+      const per = kind === 'dart' ? rnd(2.6, 3.6) : rnd(4.4, 5.8);
+      A.ln.push({ kind, row, dir, lane, x: st[0], z: st[1], wx, wz, per, t: 2 + rnd(0, per), tell: 0, last: -9, on: false });
+      return true;
+    }
+    return false;
+  };
+  for (let k = 0; k < nd; k++) one('dart');
+  for (let k = 0; k < ns; k++) one('stone');
+}
+function tvFire(A, L) {
+  const F = A.fast;
+  if (L.kind === 'dart') {
+    const sp = 9, d = { x: L.x, z: L.z, vx: L.row ? L.dir * sp : 0, vz: L.row ? 0 : L.dir * sp, life: 2.4, wait: 0, dead: false };
+    A.darts.push(d); sfx('clink'); burst(L.x, 0.5, L.z, 4, 0xffe08a, 1.5, 0.06);
+  } else {
+    const v = 5.5 * eSpd();
+    A.stones.push({ x: L.x, z: L.z, vx: L.row ? L.dir * v : 0, vz: L.row ? 0 : L.dir * v, wait: 0, rot: 0, dead: false });
+    sfx('thud'); burst(L.x, 0.3, L.z, 6, 0xc49a5c, 2, 0.1);
+  }
+  L.last = A.clock; L.tell = 0;
+  L.t = L.per * (F ? 0.75 : 1) / (1 + 0.1 * g.L);
+}
+function tvLaunch(A, dt) {
+  const F = A.fast;
+  for (const L of A.ln || []) {
+    L.on = L.kind === 'dart' ? !!A.dartOn : !!A.stoneOn;
+    if (!L.on) continue;
+    const tellT = L.kind === 'dart' ? (F ? 0.45 : 0.55) : (F ? 0.6 : 0.75);
+    /* someone steps into a dart line: it wakes early (still after its glow) */
+    if (L.kind === 'dart' && L.t > tellT && A.clock - L.last > 1.4 && liveP().some(p => (L.row ? Math.abs(p.z - L.lane) < 0.45 && (p.x - L.x) * L.dir > 0 && (p.x - L.x) * L.dir < 7
+      : Math.abs(p.x - L.lane) < 0.45 && (p.z - L.z) * L.dir > 0 && (p.z - L.z) * L.dir < 7))) L.t = tellT;
+    L.t -= dt;
+    if (L.t <= tellT && !L.tell) { L.tell = 1; if (L.kind === 'dart') sfx('clink'); else { sfx('thud'); burst(L.wx, 0.6, L.wz, 5, 0xc49a5c, 1.5, 0.08); } }
+    if (L.t <= 0) tvFire(A, L);
+  }
 }
 function tvTraps(dt) {
   const A = g.ad, F = A.fast;
@@ -17325,13 +17390,14 @@ function tvTraps(dt) {
     if (c.cd > 0) { c.cd -= dt; continue; }
     if (liveP().some(p => !tvAir(p) && tvOn(c, p.x, p.z))) { c.seen = true; c.cd = 1.1; tvDart(A, c.x, c.z, F ? 0.25 : 0.35, true); tvDart(A, c.x, c.z, F ? 0.3 : 0.45, false); if (F) tvDart(A, c.x, c.z, 0.6); }
   }
-  /* stray darts from the walls now and then, aimed through someone's spot */
-  if (A.dartOn) { A.dartT -= dt; if (A.dartT <= 0) { const p = rpick(liveP()); if (p) tvDart(A, p.x, p.z, F ? 0.35 : 0.45); A.dartT = (F ? 1.7 : 2.3) / (1 + 0.1 * g.L); } }
+  /* the wall launchers and stone chutes, each on its own line and rhythm */
+  tvLaunch(A, dt);
   for (const d of A.darts) {
     if (d.dead) continue;
     if (d.wait > 0) { d.wait -= dt; continue; }
     d.x += d.vx * dt; d.z += d.vz * dt; d.life -= dt;
     if (d.life <= 0 || Math.abs(d.x) > W + 0.5 || Math.abs(d.z) > D + 0.5) { d.dead = true; continue; }
+    if (tvWall(d.x, d.z)) { d.dead = true; burst(d.x - d.vx * 0.02, 0.5, d.z - d.vz * 0.02, 3, 0xe8d8a0, 1.2, 0.05); continue; }   // it sticks in the far wall
     for (const p of liveP()) if (!(p.hopT > 0) && Math.abs(p.x - d.x) < 0.35 && Math.abs(p.z - d.z) < 0.35) { hurtPlayer(1, d.x - d.vx, d.z - d.vz, true, p); d.dead = true; break; }
     if (d.dead) continue;
     for (const e of g.enemies) if (!e.dead && !e.fly && e.spawnT <= 0 && Math.abs(e.x - d.x) < e.r + 0.15 && Math.abs(e.z - d.z) < e.r + 0.15) { eDmg(e, 25, d.vx * 0.3, d.vz * 0.3, 0.3); d.dead = true; break; }
@@ -17354,12 +17420,13 @@ function tvTraps(dt) {
       burst(p.x, 0.3, p.z, 10, 0xffffff, 4, 0.12); sfx('nope');
     } else if (!tvAir(p) && !A.pit.some(c => tvOn(c, p.x, p.z, 0.75)) && !A.crm.some(c => c.st > 0 && tvOn(c, p.x, p.z, 0.6))) { p.tvSX = p.x; p.tvSZ = p.z; }
   }
-  /* rolling stones: from any wall, after a rumble */
-  if (A.stoneOn) { A.stoneT -= dt; if (A.stoneT <= 0) { tvStone(); A.stoneT = (F ? 2.0 : 2.7) / (1 + 0.1 * g.L); } }
+  /* rolling stones (from the chutes): they break on the far wall or roll off an open edge */
   for (const s of A.stones) {
     if (s.wait > 0) { s.wait -= dt; continue; }
     s.x += s.vx * dt; s.z += s.vz * dt; s.rot += dt * 9;
     if (Math.abs(s.x) > W + 0.8 || Math.abs(s.z) > D + 0.8) { s.dead = true; continue; }
+    if (tvWall(s.x + Math.sign(s.vx) * 0.4, s.z + Math.sign(s.vz) * 0.4)) { s.dead = true; sfx('thud'); burst(s.x, 0.4, s.z, 10, 0x9a8a70, 3, 0.12); continue; }
+    if (!tvOpen(s.x, s.z) && !tvWall(s.x, s.z)) { s.dead = true; burst(s.x, 0.2, s.z, 6, 0x9a8a70, 2, 0.1); continue; }
     eachP(p => { if (!(p.hopT > 0) && Math.hypot(p.x - s.x, p.z - s.z) < 0.5 + TUNE.pR && hurtPlayer(1, s.x, s.z, false, p)) { p.kvx += Math.sign(s.vx) * 6; p.kvz += Math.sign(s.vz) * 6; } });
     for (const e of g.enemies) if (!e.dead && !e.boss && e.spawnT <= 0 && Math.hypot(e.x - s.x, e.z - s.z) < 0.5 + e.r && !(e.stoneHit > g.t - 0.5)) { e.stoneHit = g.t; eDmg(e, 40, s.vx * 0.5, s.vz * 0.5, 0.5); }
   }
@@ -17372,8 +17439,8 @@ function tvVis() {
   const G = new THREE.Group(); G.userData.nonet = true; scene.add(G); TVV.G = G;
   TVV.mats = { plate: lam(0x8a6a44), spike: lam(0xd8d0c0), crack: lam(0xc49a5c), hole: basic(0x1a120a, 0.95), slit: lam(0x3a2a18), eye: basic(0xff4a3a), stone: lam(0x9a8a70), dart: basic(0xe8d8a0), gold: lam(0xf2c14e), stand: lam(0x8a6a44), door: basic(0x59f0ff, 0.6) };
   TVV.mats.gold.emissive.setHex(0x664400);
-  for (let i = 0; i < 6; i++) { const s = new THREE.Group(); add(s, geo.box, TVV.mats.stone, 0.9, 0.9, 0.9, 0, 0, 0); add(s, geo.box, TVV.mats.stone, 0.7, 1.05, 0.7, 0, 0, 0); s.visible = false; G.add(s); TVV.stones.push(s); }
-  for (let i = 0; i < 8; i++) { const d = add(G, geo.box, TVV.mats.dart, 0.4, 0.06, 0.06, 0, 0.5, 0); d.visible = false; TVV.darts.push(d); }
+  for (let i = 0; i < 9; i++) { const s = new THREE.Group(); add(s, geo.box, TVV.mats.stone, 0.9, 0.9, 0.9, 0, 0, 0); add(s, geo.box, TVV.mats.stone, 0.7, 1.05, 0.7, 0, 0, 0); s.visible = false; G.add(s); TVV.stones.push(s); }
+  for (let i = 0; i < 16; i++) { const d = add(G, geo.box, TVV.mats.dart, 0.4, 0.06, 0.06, 0, 0.5, 0); d.visible = false; TVV.darts.push(d); }
   TVV.stand = add(G, geo.box, TVV.mats.stand, 0.7, 0.5, 0.7, 0, 0.25, 0);
   TVV.relic = new THREE.Group(); add(TVV.relic, geo.box, TVV.mats.gold, 0.32, 0.32, 0.32, 0, 0, 0); add(TVV.relic, geo.box, TVV.mats.gold, 0.12, 0.5, 0.12, 0, 0, 0); G.add(TVV.relic);
   TVV.door = add(G, geo.outline, TVV.mats.door, 0.9, 1, 0.9, 0, 0.04, 0);
@@ -17407,6 +17474,21 @@ function tvBuildVis() {
     for (let k = 0; k < 7; k++) { const a = k * 2.4, r = k ? 0.6 + (k % 3) * 0.3 : 0; add(rk, geo.box, V.rock, 0.42, 0.36, 0.42, Math.cos(a) * r, 0.18, Math.sin(a) * r); }
     return { m, mk, rk };
   });
+  /* launchers and chutes, set in the wall they fire from, facing down their line */
+  if (!V.lnM) { V.lnM = lam(0x3a2c1e); V.lnDark = basic(0x120c06, 0.95); }
+  V.ln = (A.ln || []).map(L => {
+    const m = new THREE.Group(); m.position.set(L.wx, 0, L.wz); m.rotation.y = L.row ? (L.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (L.dir > 0 ? 0 : Math.PI); V.G.add(m); V.cells.push(m);
+    let eye, fr;
+    if (L.kind === 'dart') {
+      fr = add(m, geo.box, V.lnM, 0.56, 0.42, 0.3, 0, 0.5, -0.02);
+      eye = add(m, geo.box, V.mats.slit, 0.36, 0.08, 0.06, 0, 0.5, 0.15);
+    } else {
+      fr = new THREE.Group(); m.add(fr);
+      add(fr, geo.box, V.rock, 0.22, 0.95, 0.32, -0.5, 0.47, 0); add(fr, geo.box, V.rock, 0.22, 0.95, 0.32, 0.5, 0.47, 0); add(fr, geo.box, V.rock, 1.22, 0.24, 0.32, 0, 1.0, 0);
+      eye = add(m, geo.box, V.lnDark, 0.78, 0.82, 0.08, 0, 0.42, 0.1);
+    }
+    return { m, eye, fr };
+  });
 }
 function tvRender(now) {
   const A = g.ad, V = TVV; if (!V.G || !A || !A.spk) return;
@@ -17429,8 +17511,14 @@ function tvRender(now) {
     o.mk.visible = c.seen && c.st !== 2; o.rk.visible = c.st === 1 || c.st === 2;
     o.rk.position.y = c.st === 1 ? 5 * Math.max(0, c.t) / 0.7 : 0;
   });
+  (A.ln || []).forEach((L, i) => {   // a launcher's slit glows red, a chute shakes, just before they fire
+    const o = V.ln && V.ln[i]; if (!o) return;
+    const hot = L.on && L.tell;
+    if (L.kind === 'dart') o.eye.material = hot ? (Math.floor(now * 18) % 2 ? V.mats.eye : V.mats.slit) : V.mats.slit;
+    else o.fr.position.x = hot ? Math.sin(now * 60) * 0.04 : 0;
+  });
   V.stones.forEach((s, i) => { const t = A.stones[i]; s.visible = !!t && !(t.wait > 0); if (s.visible) { s.position.set(t.x, 0.45, t.z); s.rotation.set(t.vz ? t.rot : 0, 0, t.vx ? -t.rot * Math.sign(t.vx) : 0); } });
-  V.darts.forEach((d, i) => { const t = A.darts[i]; d.visible = !!t; if (t) d.position.set(t.x, 0.5, t.z); });
+  V.darts.forEach((d, i) => { const t = A.darts[i]; d.visible = !!t && !(t.wait > 0); if (t) { d.position.set(t.x, 0.5, t.z); d.rotation.y = t.vz ? Math.PI / 2 : 0; } });
   const R = A.relic, show = A.i < 3 && R;
   V.stand.visible = !!show; V.door.visible = !!show; V.relic.visible = !!show && R.st !== 2;
   if (show) {
@@ -17458,8 +17546,8 @@ defArea({
   id: 'vault', name: 'Trap Vault', tag: 'Grab the relic and get out past traps that hurt foes too', color: 0xd8b04a,
   pal: [0x4a3c2c, 0x54442f, 0x2a2118], view: 'top',
   rooms: [
-    { name: 'Dart Hall', sub: 'Carry the relic from its stand to the glowing door. Hidden plates fire darts, spikes wait in the floor, vents blast fire and the ceiling drops rocks. Gaps cut the hall', rule: 'Traps hurt foes too. Lifting the relic sets stones rolling from any side.', size: [6.5, 8] },
-    { name: 'Slide Gallery', sub: 'Some floor gives way under you, and gaps cut across the hall: hop or dash over them. Stones roll in from any side', rule: 'A fall costs a heart and sends you back. Lifting the relic speeds every trap.', size: [7, 7.5] },
+    { name: 'Dart Hall', sub: 'Carry the relic from its stand to the glowing door. Wall launchers and hidden plates fire darts, spikes wait in the floor, vents blast fire and the ceiling drops rocks. Gaps cut the hall', rule: 'Traps hurt foes too. Lifting the relic sets stones rolling from any side.', size: [6.5, 8] },
+    { name: 'Slide Gallery', sub: 'Some floor gives way under you, and gaps cut across the hall: hop or dash over them. Stone chutes in the walls roll stones down their lines', rule: 'A fall costs a heart and sends you back. Lifting the relic speeds every trap.', size: [7, 7.5] },
     { name: 'Skull Shaft', sub: 'Every hidden trap, faster. Lifting the relic wakes the wraith at once', rule: 'Spikes, darts, false floor, gaps and stones, all faster. The wraith never stops.', size: [6.5, 8.5] }
   ],
   mini: { name: 'The Tomb Brute', sub: 'A giant brute that rushes along a red lane. Dodge it, then hit it while it stands dazed.', size: [7.5, 7.5],
@@ -17467,7 +17555,7 @@ defArea({
   boss: { name: 'The Sarcophagus', sub: 'It hovers after you and slams down. Dodge the red circle, then hit or stomp it while it is stuck', size: [8, 8] },
   enter(i) {
     const A = g.ad;
-    Object.assign(A, { i, clock: 0, spk: [], crm: [], pl: [], pit: [], fv: [], cv: [], darts: [], stones: [], dartOn: false, dartT: 3, stoneOn: false, stoneT: 3, fast: i === 2, wraith: false,
+    Object.assign(A, { i, clock: 0, spk: [], crm: [], pl: [], pit: [], fv: [], cv: [], darts: [], stones: [], ln: [], dartOn: false, dartT: 3, stoneOn: false, stoneT: 3, fast: i === 2, wraith: false,
       relic: null, standX: 0, standZ: -D + 1.2, trickT: 9 });
     /* more traps in bigger rooms, and most of them on the walking line from the door to the relic */
     const big = i < 3 ? clamp(W * D / (TV_BASE[i][0] * TV_BASE[i][1]), 1, 2.2) : 1;
@@ -17478,6 +17566,8 @@ defArea({
     else if (i === 1) { gaps(3); tvFalse(A, n(16)); tvSpikes(A, n(10)); tvPlates(A, n(4)); tvVents(A, n(5)); tvCeil(A, n(4)); A.stoneOn = true; A.dartOn = true; }
     else if (i === 2) { gaps(3); tvPlates(A, n(8)); tvSpikes(A, n(14)); tvFalse(A, n(10)); tvVents(A, n(7)); tvCeil(A, n(5)); A.dartOn = true; A.stoneOn = true; }
     else if (g.mini) { tvSpikes(A, n(8)); tvPlates(A, n(4)); tvVents(A, n(3)); }
+    if (i < 3) { const b = Math.sqrt(big); tvLaunchers(A, Math.round([3, 2, 4][i] * b), Math.round([2, 3, 3][i] * b)); }
+    else if (!g.mini) tvLaunchers(A, 0, 3);   // the Sarcophagus's chutes wake in its last phase
     if (i < 3) A.relic = { x: A.standX, z: A.standZ, st: 0, k: -1 };
     tvBuildVis();
     eachP(p => { p.tvSX = p.x; p.tvSZ = p.z; });
@@ -23320,12 +23410,12 @@ function goalInfo() {
 const HUDO = (() => { let v = null; try { v = JSON.parse(localStorage.getItem('bbi_hud') || 'null'); } catch (e) { /* storage blocked */ }
   v = v && typeof v === 'object' ? v : {}; const b = k => v[k] === 1 ? 1 : 0;
   return { gold: b('gold'), hp: b('hp'), shots: b('shots'), score: b('score'), charms: b('charms'), buffs: b('buffs'), words: b('words'), tips: b('tips'),
-    titles: v.titles === 1 || v.titles === 2 ? v.titles : 0, goaltxt: b('goaltxt') }; })();
+    titles: v.titles === 1 || v.titles === 2 ? v.titles : 0, gtxt: b('gtxt') }; })();   // gtxt: 0 = the bar alone (words gone in every zone), 1 = bar and words
 function hudoSave() { try { localStorage.setItem('bbi_hud', JSON.stringify(HUDO)); } catch (e) { /* storage blocked */ } }
 function hudoApply() { const h = $('hud'); h.classList.toggle('goldPause', !HUDO.gold); h.classList.toggle('hpMini', !HUDO.hp); h.classList.toggle('ammoMini', !HUDO.shots); h.classList.toggle('scorePause', !HUDO.score);
   const r = document.documentElement.classList;
   r.toggle('hoNoCharms', !HUDO.charms); r.toggle('hoNoBuffs', !HUDO.buffs); r.toggle('hoNoTips', HUDO.tips === 1);
-  r.toggle('hoTitleName', HUDO.titles === 1); r.toggle('hoNoTitles', HUDO.titles === 2); r.toggle('hoNoGoalTxt', HUDO.goaltxt === 1);
+  r.toggle('hoTitleName', HUDO.titles === 1); r.toggle('hoNoTitles', HUDO.titles === 2); r.toggle('hoNoGoalTxt', HUDO.gtxt !== 1);
   POP_WORDS_OFF = HUDO.words === 1; }
 const MINI = { hp: null, am: null, hpT: 0, amT: 0, last: 0, hpEl: null, amEl: null, fill: null };
 function miniHud(p) {
@@ -23463,6 +23553,13 @@ function pauseStats() {
   const hit = x => x ? fmt(x.base) + ' ' + mx(x.mult) + ' = ' + fmt(x.dmg) + (x.crit ? ' CRIT' : '') : '-';
   const tr = f => { try { return f(); } catch (e) { return '-'; } };
   const rows = [
+    ['Progress', tr(() => {   // what the goal bar's words used to say: areas done, and where you are in this one
+      const ar = (g.areasDone ? g.areasDone.length : 0) + ' of ' + runLen() + ' areas';
+      if (g.scene === 'area' && g.area === 'final') return ar + ' · final boss';
+      if (g.scene === 'area') { const A = curArea(); return ar + ' · ' + (A ? A.name : '') + ', ' + (g.mini ? 'mini boss' : g.areaRoom === 3 ? 'boss' : 'room ' + ((g.areaStep || 0) + 1) + ' of ' + (g.areaLen || 3)); }
+      if (g.stage !== 'cross') return 'The Crawl, ' + (g.scene === 'boss' || g.step >= g.crawlLen ? 'boss' : g.mini ? 'mini boss' : 'room ' + (g.step + 1) + ' of ' + g.crawlLen);
+      return ar;
+    })],
     ['HP', Math.max(0, Math.ceil(p.hp || 0)) + ' / ' + Math.round(p.maxHp || 0)],
     ['Swing damage', TUNE.base.map(fmt).join(' / ')],
     ['Swing crit chance', tr(() => pc(critChance('slash', null)))],
@@ -23836,7 +23933,7 @@ function renderHudOpts() {
   const box = $('hudList'); box.innerHTML = '';
   for (const [key, name, opts] of [['gold', 'Gold', ['Pause and shops', 'Always']], ['hp', 'HP bar', ['By hero', 'Top left']], ['shots', 'Shots', ['By hero', 'Bottom']], ['score', 'Score, stars, hits', ['Pause menu', 'Top right']],
     ['charms', 'Charm tags', ['Character screen', 'Top left']], ['buffs', 'Buffs', ['Character screen', 'On screen']], ['words', 'Pop-up words', ['On', 'Off']],
-    ['tips', 'Tips', ['First time', 'Off']], ['titles', 'Room titles', ['Full', 'Name only', 'Off']], ['goaltxt', 'Goal bar text', ['Bar and text', 'Bar only']]]) {
+    ['tips', 'Tips', ['First time', 'Off']], ['titles', 'Room titles', ['Full', 'Name only', 'Off']], ['gtxt', 'Goal bar text', ['Bar only', 'Bar and text']]]) {
     const row = document.createElement('div'); row.className = 'kbrow';
     const l = document.createElement('span'); l.className = 'lklbl'; l.textContent = name; row.appendChild(l);
     opts.forEach((t, i) => {
