@@ -851,8 +851,8 @@ const EVOS = [
     desc: 'Riptide evolves: Soak can stack up to 8.' },
   { id: 'deathmark', base: 'step', charm: 'hunt', name: 'Death Mark', lbl: 'Marks', val: l => l ? 'last twice as long and jump on a kill' : 'normal',
     desc: 'Shadow Step evolves: marks last twice as long, and when a marked foe dies the mark jumps to the nearest foe.' },
-  { id: 'thunderfall', base: 'tstomp', charm: 'sky', name: 'Thunderfall', lbl: 'Stomp shockwave', val: l => l ? '1.5x wider, 2 shock stacks' : 'normal',
-    desc: 'Thunder Stomp evolves: the shockwave is 1.5x wider and adds 2 shock stacks.' }
+  { id: 'thunderfall', base: 'tstomp', charm: 'sky', name: 'Thunderfall', lbl: 'Stomp shockwave', val: l => l ? '50% wider, 2 shock stacks' : 'normal',
+    desc: 'Thunder Stomp evolves: the shockwave is 50% wider and adds 2 shock stacks.' }
 ];
 EVOS.forEach(E => { E.max = 1; E.evo = true; });
 const PW = {}; POWERS.concat(DUOS, RULES, EVOS).forEach(P => { PW[P.id] = P; });
