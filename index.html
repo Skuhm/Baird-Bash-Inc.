@@ -6914,7 +6914,7 @@ function updatePlayer(dt, c) {
     }
     if (lv('bdash') && g.scene !== 'hub') for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0 || e.off || e.bdId === p.dashId) continue;
-      if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.35) { e.bdId = p.dashId; strike(e, 'slash', TUNE.base[0], p.dashDx * TUNE.kb[0], p.dashDz * TUNE.kb[0], 0.22); }
+      if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.35) { e.bdId = p.dashId; strike(e, 'slash', TUNE.base[0], p.dashDx * TUNE.kb[0], p.dashDz * TUNE.kb[0], 0); }
     }
     if (p.dashT <= 0) { p.vx *= 0.25; p.vz *= 0.25; if (g.scene !== 'hub') leapStomp(); dashEnd(); }
   } else {
@@ -6970,18 +6970,13 @@ function swingHit() {
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 0.001;
     if (d - e.r > reach) continue;
     if (Math.abs(angDiff(Math.atan2(dx, dz), p.face)) > arcH() && d > e.r + 0.5) continue;
-    if (strike(e, 'slash', TUNE.base[c], dx / d * TUNE.kb[c], dz / d * TUNE.kb[c], c === 2 ? 0.55 : 0.22, { fin: c === 2, still })) {
+    /* stagger 0: a sword hit pushes a foe but never freezes it or cancels its wind-up, so no stun-lock (V, Dec 17) */
+    if (strike(e, 'slash', TUNE.base[c], dx / d * TUNE.kb[c], dz / d * TUNE.kb[c], 0, { fin: c === 2, still })) {
       hits++; magHit(p);
       burst(e.x, 0.6, e.z, 5, 0xffffff, 4, 0.12);
     }
   }
-  for (const b of g.bullets) {
-    if (b.dead) continue;
-    const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
-    if (d < reach + 0.35 && (d < 0.8 || Math.abs(angDiff(Math.atan2(dx, dz), p.face)) <= arcH() + 0.3)) {
-      b.dead = true; burst(b.x, 0.5, b.z, 6, 0xff9ff3, 3, 0.1); hits += 0.5;
-    }
-  }
+  /* the sword passes through enemy shots: dodge or block them (V, Dec 17) */
   if (g.view === 'top' && g.props.length) for (const pr of g.props) {
     if (pr.dead || !pr.hp) continue;
     const rr = pr.round ? pr.r : Math.max(pr.w, pr.d);
@@ -7807,11 +7802,6 @@ function sideSlash() {
     if (Math.abs(cy - py) > 0.8 + sideHY(e) * 0.7) continue;
     if (strike(e, 'side', TUNE.sideBase, 0, 0, 0, { still })) { hits++; burst(e.x, cy, 0.3, 5, 0xffffff, 4, 0.12); }
   }
-  for (const o of g.orbs) {
-    if (o.dead) continue;
-    const dx = (o.x - p.x) * p.dir;
-    if (dx > -0.4 && dx < reach + 0.3 && Math.abs(o.y - py) < 1.0) { o.dead = true; burst(o.x, o.y, 0.3, 5, 0xff9ff3, 3, 0.1); hits += 0.5; }
-  }
   g.arc = { t: 0.13, reach, side: true, dir: p.dir, big: false };
   if (hits > 0) { g.hitstop = Math.max(g.hitstop, TUNE.hitStop); sfx('hit'); }
 }
@@ -8588,7 +8578,7 @@ function bh_blank(p) {
   burst(p.x, 0.8, p.z, 24, 0xffffff, 7, 0.14);
 }
 /* the sword swing: the run's own swingHit (build, combo, hits speed up the reload); the closed core shrugs it off;
-   the blade also cuts this area's shots out of the air, as it does everywhere else in the run */
+   the blade passes through shots, as it does everywhere else in the run (blanks still clear them) */
 function bh_swing(p) {
   const C = g.ad.core, shut = C && !C.dead && !C.open;
   if (shut) C.spawnT = 1;
@@ -8602,12 +8592,6 @@ function bh_swing(p) {
       C.ping = 0.12; burst(C.x, 0.9, C.z, 6, 0xdfe6ff, 3.5, 0.08); sfx('clink');
       if (g.t - (g.ad.pingPop || -9) > 0.8) { g.ad.pingPop = g.t; pop('ARMOR', C.x, 2.3, C.z, ''); }
     }
-  }
-  const reach = TUNE.reach * reachMul();
-  for (const b of (g.ad.eb || [])) {
-    if (b.dead) continue;
-    const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
-    if (d < reach + 0.35 && (d < 0.8 || Math.abs(angDiff(Math.atan2(dx, dz), p.face)) <= arcH() + 0.3)) bh_killB(b, false);
   }
 }
 function bh_player(p, dt, c) {
@@ -9470,7 +9454,7 @@ defArea({
       hero.body.rotation.x = me.dashT > 0 ? k * Math.PI * 2 : 0;
       if (me.dashT > 0) hero.body.position.y = k < safe ? Math.sin(k / safe * Math.PI) * 0.45 : 0;
     }
-    /* each player: an aim line (bright while locked), a ring that glows white while the roll
+    /* each player: a ring that glows white while the roll
        is safe (orange in its tail), and a magazine bar */
     g.ps.forEach((p, i) => {
       let v = ad.vis[i];
@@ -9487,15 +9471,8 @@ defArea({
       const B = p.bh;
       const a = B ? (B.aim !== null ? B.aim : B.pre) : p.face;
       v.gun.visible = show; v.gun.position.set(p.x, 0, p.z); v.gun.rotation.y = B && B.aim !== null ? B.aim : p.face;
-      const aimOn = show && !!B && p.dashT <= 0 && !g.roomDone;
-      v.aim.visible = v.aimTip.visible = aimOn;
-      if (aimOn) {
-        const L0 = 0.55, len = 2.2, cx = p.x + Math.sin(a) * (L0 + len / 2), cz = p.z + Math.cos(a) * (L0 + len / 2);
-        v.aim.position.set(cx, 0.07, cz); v.aim.rotation.y = a;
-        v.aimTip.position.set(p.x + Math.sin(a) * (L0 + len), 0.07, p.z + Math.cos(a) * (L0 + len));
-        v.aimM.opacity = B.aim !== null ? 0.75 : 0.22;
-        v.aimM.color.setHex(p.ammo > 0 && B.rel <= 0 ? 0xffe08a : 0xff6b6b);
-      }
+      /* no aim line here: the run's reticle is enough to aim with (V, Dec 17) */
+      v.aim.visible = v.aimTip.visible = false;
       v.aura.visible = show && p.dashT > 0;
       if (v.aura.visible) { v.aura.position.set(p.x, 0.03, p.z); v.auraM.color.setHex(p.dashI > 0 ? 0xffffff : 0xff8a2a); v.auraM.opacity = p.dashI > 0 ? 0.55 : 0.35; }
       const bar = show && B && (B.rel > 0 || p.ammo < p.ammoMax);
@@ -14089,7 +14066,7 @@ function platRespawn(pl) {
   sfx('zap');
 }
 
-/* ----- the side-view sword: hits foes in front through strike(), knocks shots away; each foe hit speeds up the reload ----- */
+/* ----- the side-view sword: hits foes in front through strike(); it passes through shots; each foe hit speeds up the reload ----- */
 function platSlash(pl, big) {
   const reach = 1.45 * reachMul() * (big ? 1.15 : 1), py = pl.y + 0.5, still = takeStill();
   let hits = 0;
@@ -14103,11 +14080,6 @@ function platSlash(pl, big) {
       if (!e.heavy) e.kx = pl.dir * (big ? 7 : 4);
       magHit(pl);
     }
-  }
-  for (const s of g.ad.shots || []) {
-    if (s.dead || s.noParry) continue;
-    const dx = (s.x - pl.x) * pl.dir;
-    if (dx > -0.4 && dx < reach + 0.3 && Math.abs(s.y - py) < 1.0) { s.dead = true; burst(s.x, s.y, 0.3, 5, 0xffffff, 3, 0.1); hits += 0.5; }
   }
   const po = g.ad.po; if (po && po.onSlash) hits += po.onSlash(pl, reach, big) || 0;
   g.arc = { t: 0.13, reach, side: true, dir: pl.dir, big };
