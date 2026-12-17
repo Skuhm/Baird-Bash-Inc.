@@ -1305,6 +1305,7 @@ function add(parent, gm, mat, sx, sy, sz, x, y, z) {
 function rm(m) {
   if (!m) return;
   if (m.parent) m.parent.remove(m);
+  if (m.userData && m.userData.gen) { try { CRT.disposeBody(m.userData.gen); } catch (e) {} m.userData.gen = null; }   /* v88: a generator-built foe frees its parts */
   if (m.userData && m.userData.ownGeo) m.geometry.dispose();
 }
 const M = {
@@ -3471,15 +3472,110 @@ const VC = (() => {
     v.vc = { __rbView: true, root: R, parts: M.parts, fly: M.fly, base: R.position.y, ph: 0, lx: null, lz: null };
     return v;
   }
+  /* v88: The Crawl's foes are built with the character generator (CRT), one fixed recipe each, in their zone colours.
+     The old look's pieces stay as hidden handles (arms, top, spark), so the game moves them as before. */
+  const GEN = {
+    grub: { plan: 'serpent', kind: 'grub' },
+    crawler: { plan: 'insect', kind: 'beetle' },
+    charger: { plan: 'beast', kind: 'boar' },
+    spitter: { plan: 'lizard', kind: 'frog' },
+    bomber: { plan: 'orb', kind: 'bomb' },
+    bulwark: { plan: 'human', kind: 'brute', parts: { hat: 'helm', main: 'spear', off: 'shield' }, shield: 1 },
+    spiker: { plan: 'beast', kind: 'mole', traits: { spikes: 'spiky' } },
+    floater: { plan: 'orb', kind: 'ghost', hold: 'lantern' },
+    keeper: { plan: 'golem', kind: 'keeper', tier: 'boss', arms: 1 }
+  };
+  const GSZ = {}, hex6 = n => '#' + ((n >>> 0) & 0xffffff).toString(16).padStart(6, '0');
+  /* spec colours (m main, d dark, a accent, s skin, h hat or horn, g glow) onto the generator's six colour slots */
+  function genSettings(type, c) {
+    const r = GEN[type], hu = r.plan === 'human', or = (...a) => { for (const x of a) if (x != null) return x; return 0x808080; };
+    const col = { main: or(c.m), second: or(c.d, c.m), skin: or(c.s, c.d, c.m),
+      trim: hu ? or(c.h, c.a, c.m) : or(c.a, c.m), hair: hu ? or(c.d, c.m) : or(c.h, c.d, c.m) };
+    if (c.g != null) col.eye = c.g;
+    for (const k in col) col[k] = hex6(col[k]);
+    return { plan: r.plan, kind: r.kind, tier: r.tier || 'normal', parts: Object.assign({}, r.parts || {}), traits: Object.assign({}, r.traits || {}), colors: col };
+  }
+  /* the game lights a foe up by setting an emissive colour; the generator's shader takes a flash amount and colour instead */
+  function genMat(b) {
+    const u = b.mat.uniforms; let last = -1;
+    const set = h => {
+      if (h === last) return; last = h;
+      const r = (h >> 16 & 255) / 255, gg = (h >> 8 & 255) / 255, bl = (h & 255) / 255, m = Math.max(r, gg, bl);
+      u.uFlash.value = m * 0.75; if (m) u.uFlashC.value.setRGB(r / m, gg / m, bl / m);
+    };
+    return { __rbView: true, isGenMat: true, emissive: { setHex: set }, color: { setHex() {} } };
+  }
+  function genSkin(type, v, spec) {
+    if (typeof CRT === 'undefined' || !CRT || !CRT.makeBody) return false;
+    const r = GEN[type];
+    const vi = BOSSY[type] ? 0 : ((g.enemies ? g.enemies.length : 0) + ((g.rs >>> 3) % 7)) % 3;
+    const sp = vi ? vary(type, spec, vi) : spec;
+    const b = CRT.makeBody(CRT.normSettings(genSettings(type, sp[1])));
+    if (r.hold && CRT.hold) { try { CRT.hold(b, r.hold, b.rx + 0.5, b.lo + (b.h - b.lo) * 0.42, 1); } catch (err) { /* no lantern */ } }
+    const keep = new Set();
+    const mark = o => { if (o && o.isObject3D) o.traverse(x => keep.add(x)); };
+    for (const k of KEEP) { if (k === 'shield' && r.shield) continue; const x = v[k]; if (Array.isArray(x)) x.forEach(mark); else mark(x); }
+    v.g.updateMatrixWorld(true);
+    const hide = [];
+    v.g.traverse(o => { if (o.isMesh && !keep.has(o) && !(o.material && o.material.transparent)) hide.push(o); });
+    let sz = GSZ[type];
+    if (!sz) {
+      B3.makeEmpty();
+      for (const m of hide) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); B4.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); B3.union(B4); }
+      if (B3.isEmpty()) B3.set(V3.set(-0.4, 0, -0.4), new T.Vector3(0.4, 0.9, 0.4));
+      sz = GSZ[type] = { h: B3.max.y - B3.min.y, w: Math.max(B3.max.x - B3.min.x, B3.max.z - B3.min.z), y: B3.min.y };
+    }
+    /* measure the body standing in its idle pose (a serpent lays out its length only once it poses) */
+    try { CRT.animateBody(b, 'idle', 0); } catch (err) { /* rest pose */ }
+    b.root.updateMatrixWorld(true);
+    const bb = new T.Box3().setFromObject(b.rig), bs = bb.getSize(new T.Vector3()), lo = bb.min.y;
+    const bh = Math.max(0.5, bs.y), bw = Math.max(0.5, bs.x, bs.z);
+    const ss = Math.min(sz.h / bh, 1.15 * sz.w / bw) * (spec[3] || 1) * (vi === 1 ? 1.06 : vi === 2 ? 0.95 : 1);
+    for (const m of hide) m.material = HID;
+    if (b.shadow) b.shadow.visible = false;
+    let host = v.g;
+    for (const k of WRAP) if (v[k] && v[k].isObject3D) { host = v[k]; break; }
+    const R = b.root;
+    R.scale.setScalar(ss);
+    R.position.set(0, sz.y - lo * ss - (host === v.g ? 0 : host.position.y), 0);
+    host.add(R);
+    if (r.shield) { const sh = b.p.handLP || R.getObjectByName('handLP'); if (sh) v.shield = sh; }
+    v.mats = (v.mats || []).concat([genMat(b)]);
+    v.g.userData.gen = b;
+    v.vc = { __rbView: true, gen: b, root: R, parts: {}, fly: !!(b.hover || b.gait === 'flyer'), base: R.position.y, ph: 0, lx: null, lz: null,
+      lt: 0, mv: 0, wt: 0, at: -1, ht: 9, fl: 0, arms: r.arms ? [b.j.shL, b.j.shR] : null };
+    return true;
+  }
+  /* walk, idle, wind-up and strike, and a flinch on each hit, from the generator's own moves */
+  function genAnim(e, vc, now) {
+    const b = vc.gen, px = e.x, pz = e.side ? e.y : e.z, D = CRT.DUR;
+    const dt = vc.lt ? Math.min(0.1, Math.max(0, now - vc.lt)) : 0; vc.lt = now;
+    const d = vc.lx === null ? 0 : Math.hypot(px - vc.lx, pz - vc.lz);
+    vc.lx = px; vc.lz = pz;
+    const spd = dt > 0 ? d / dt : 0;
+    vc.mv = vc.mv * 0.85 + Math.min(1, spd / 1.2) * 0.15;
+    if (e.flash > 0 && !(vc.fl > 0)) vc.ht = 0;
+    vc.fl = e.flash; vc.ht += dt;
+    try {
+      if (WIND[e.st]) { const k = e.tt > 0 ? clamp(1 - e.t / e.tt, 0, 1) : 0.5; CRT.animateBody(b, 'attack', k * 0.42 * D.attack); vc.at = 0.42 * D.attack; }
+      else if (vc.at >= 0) { vc.at += dt; CRT.animateBody(b, 'attack', Math.min(vc.at, D.attack)); if (vc.at >= D.attack) vc.at = -1; }
+      else if (vc.ht < D.hurt) CRT.animateBody(b, 'hurt', vc.ht);
+      else if (vc.mv > 0.12) { vc.wt += dt * (0.55 + Math.min(1.1, spd / 3)); CRT.animateBody(b, 'walk', vc.wt); }
+      else CRT.animateBody(b, 'idle', now + (e.bob || 0));
+      if (vc.arms && e.vis.armL && e.vis.armR) { if (vc.arms[0]) vc.arms[0].rotation.x += e.vis.armL.rotation.x; if (vc.arms[1]) vc.arms[1].rotation.x += e.vis.armR.rotation.x; }
+    } catch (err) { /* a pose failed: hold the last one */ }
+  }
   function build(type, v) {
     const spec = SPEC[type];
     if (!spec || !v || !v.g) return v;
+    if (GEN[type]) { try { if (genSkin(type, v, spec)) return v; } catch (err) { /* fall back to the voxel look */ } }
     try { skin(type, v, spec); } catch (err) { /* keep the old look */ }
     return v;
   }
   /* walk, flap, wag and bob: visual only, driven by how far the foe moved and the clock */
   function anim(e, now) {
     const vc = e.vis && e.vis.vc; if (!vc) return;
+    if (vc.gen) { genAnim(e, vc, now); return; }
     const px = e.x, pz = e.side ? e.y : e.z;
     const d = vc.lx === null ? 0 : Math.hypot(px - vc.lx, pz - vc.lz);
     vc.lx = px; vc.lz = pz;
@@ -5806,6 +5902,14 @@ return {load:(s,lab)=>build(s,lab),get cur(){return cur;},layout:()=>{layout();i
 }
 return {
   makeBody, animateBody, normSettings, disposeBody, DUR, PLANS,
+  /* v88: hang a held item (a lantern) on a body that has no hands, at a spot in body units */
+  hold(b, type, x, y, z) {
+    const c = {}; for (const key in b.s.colors) c[key] = hx(b.s.colors[key]);
+    b.root.updateMatrixWorld(true);
+    const at = b.core.worldToLocal(b.root.localToWorld(new T.Vector3(x, y, z)));
+    const h = J(b, b.core, at.x, at.y, at.z, 'heldX');
+    return PART(b, h, itemVox(type, c), [0.5, 0.5, 0.5], 'heldXP');
+  },
   open(init) { OPEN.on = true; if (!UI) UI = uiStart(init || null); else if (init) UI.load(init, { name: 'Your hero', meta: 'Custom' }); UI.layout(); UI.start(); },
   close() { OPEN.on = false; },
   cur() { return UI ? UI.cur : null; }
@@ -21390,7 +21494,7 @@ const NET = (function () {
     if (!d || !BUILD[ty] || !e.area) return false;
     try {
       const v = vbuild(ty);
-      if (e.mesh) scene.remove(e.mesh);
+      if (e.mesh) rm(e.mesh);
       e.type = ty; e.r = d.r; e.mesh = v.g; e.vis = v; scene.add(e.mesh);
       e.mesh.position.set(e.x, e.side ? e.y : 0, e.side ? 0 : e.z);
       if (e.hb) e.hb.scale.set(e.r, 1, e.r);
