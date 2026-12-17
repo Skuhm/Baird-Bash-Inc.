@@ -2717,7 +2717,8 @@ function coverLayout(n, opts) {
 const SHAPE_STYLE = {
   crawl:    { blob: 'round', nb: [3, 5], rb: [1.8, 3.2], hall: 'wiggle', hw: [2, 3], smooth: 1, rough: 0.1, drop: 0.35 },
   swarm:    { blob: 'round', nb: [4, 6], rb: [2.0, 3.6], hall: 'wiggle', hw: [2, 4], smooth: 3, rough: 0.04, drop: 0.45 },   // caves
-  vault:    { blob: 'box', nb: [4, 6], rb: [1.4, 2.6], hall: 'straight', hw: [2, 2], smooth: 0, rough: 0, drop: 0.4 },      // sharp rooms, tight halls
+  vault:    { blob: 'box', nb: [4, 6], rb: [1.4, 2.6], hall: 'straight', hw: [2, 2], smooth: 0, rough: 0, drop: 0.4,      // sharp rooms, tight halls
+              maze: (nx, nz, prot, cx, cz, minF) => tvMaze(nx, nz, prot, cx, cz, minF) },   // its own winding tomb layout (tvMaze)
   trials:   { blob: 'box', nb: [2, 3], rb: [1.8, 3.2], hall: 'straight', hw: [2, 3], smooth: 0, rough: 0.03, mirror: true, drop: 0.3 },   // mirrored temple
   bullet:   { blob: 'box', nb: [2, 4], rb: [2.4, 4.2], hall: 'straight', hw: [3, 4], smooth: 0, rough: 0.08, drop: 0.3 },   // wide halls with bays
   crucible: { blob: 'jag', nb: [3, 5], rb: [2.2, 3.6], hall: 'line', hw: [2, 3], smooth: 1, rough: 0.18, drop: 0.5 },    // torn, jagged
@@ -2844,7 +2845,7 @@ function shapeDrops(S, st) {
   return drop;
 }
 function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (the Drum Vaults' whole tiles)
-  g.shape = null;
+  g.shape = null; g.tvPlan = null;
   const nx = Gd ? Gd.nx : Math.max(8, Math.round(2 * W)), nz = Gd ? Gd.nz : Math.max(8, Math.round(2 * D));
   const cw = Gd ? Gd.cw : 2 * W / nx, cd = Gd ? Gd.cd : 2 * D / nz, X0 = Gd ? Gd.x0 : -W, Z0 = Gd ? Gd.z0 : -D;
   const cx = i => X0 + (i + 0.5) * cw, cz = j => Z0 + (j + 0.5) * cd;
@@ -2857,15 +2858,16 @@ function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (th
   const st = SHAPE_STYLE[g.scene === 'area' ? g.area : 'crawl'] || SHAPE_STYLE.crawl, minF = g.roomGrow ? 0.48 : 0.6;
   let best = null;
   for (let tries = 0; tries < 24; tries++) {
-    const s = shapeGrow(nx, nz, prot, st, tries >= 12 ? 2 : 0);
+    const s = st.maze && !Gd ? st.maze(nx, nz, prot, cx, cz, minF) : shapeGrow(nx, nz, prot, st, tries >= 12 ? 2 : 0);
     if (shapeOk(s, prot, nx, nz, minF)) {
       let sol = 0; for (let q = 0; q < s.length; q++) sol += s[q];
       const deep = shapeDeep(s, nx, nz), sc = deep - Math.abs(sol / s.length - 0.36) * 40;
+      if (st.maze && !Gd) { best = { s, sol, sc }; break; }   // the tomb layout and its plan (g.tvPlan) belong together: keep the first that works
       if (!best || sc > best.sc) best = { s, sol, sc };
       if (sol >= s.length * 0.2 && deep >= 4) break;      // bold enough to read as its own shape, and its outline is cut
     }
   }
-  if (!best) { g.shapeFail = (g.shapeFail | 0) + 1; return false; }
+  if (!best) { g.tvPlan = null; g.shapeFail = (g.shapeFail | 0) + 1; return false; }
   /* solid parts that touch the room's edge cut the island; parts standing alone inside stay as solid block pillars */
   const pil = new Uint8Array(nx * nz), seen = new Uint8Array(nx * nz);
   for (let q0 = 0; q0 < nx * nz; q0++) {
@@ -2879,7 +2881,7 @@ function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (th
     if (!edge) for (const q of comp) pil[q] = 1;
   }
   g.shape = { nx, nz, cw, cd, x0: X0, z0: Z0, s: best.s, pil, prot, minF, ck: nx + ':' + Array.prototype.join.call(best.s, '') };
-  const drop = g.shape.drop = shapeDrops(g.shape, st);
+  const drop = g.shape.drop = g.tvPlan && g.tvPlan.noDrop ? new Uint8Array(nx * nz) : shapeDrops(g.shape, st);   // no open drops in the tomb's walls (no hopping through them)
   let nd = 0; for (let q = 0; q < drop.length; q++) nd += drop[q];
   g.shape.nDrop = nd;
   if (nd && !g.haz) g.haz = { h: new Uint8Array(nx * nz) };   // the open edges work like pits
@@ -2908,6 +2910,7 @@ function roomLedges() {
     if (s[q] || prot[q] || drop[q] || (g.haz && g.haz.h && g.haz.h[q])) { busy[q] = 1; continue; }
     for (const pr of g.props) if (!pr.dead && !pr.shape && propOverlap(pr, cx(i), cz(j), hr)) { busy[q] = 1; break; }
   }
+  { const TP = g.tvPlan; if (TP) for (const c of (TP.stand ? [TP.stand] : []).concat(TP.cut, TP.hot)) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const u = c[0] + a, w = c[1] + b; if (u >= 0 && w >= 0 && u < nx && w < nz) busy[u + w * nx] = 1; } }
   const want = N < 200 ? rri(1, 2) : N < 340 ? rri(2, 3) : rri(2, 4);
   let placed = 0;
   for (let k = 0; k < 90 && placed < want; k++) {
@@ -7065,11 +7068,13 @@ function damageEnemy(e, dmg, kx, kz, stagger, x) {
     if (e.guard <= 0) breakGuard(e); else { dmg *= TUNE.guardTake; burst(e.x, 1.0, e.z, 2, 0x9aa3c0, 3, 0.08); sfx('clink'); }
   } else if (!x && e.guard > 0) dmg *= TUNE.guardTake;
   if (e.shield) dmg *= 0.1;
+  if (e.armorF && !envN) { const f = e.armorF(e, kx, kz, x); dmg *= f; if (x && typeof x === 'object') x.dmg *= f; }   // the shown number is what it took
   if (e.broken > 0) dmg *= TUNE.brokenTake;
   else if (e.st === 'stun' && e.type !== 'keeper') dmg *= 1.2;
   if (e.type === 'keeper') dmg = Math.min(dmg, e.maxHp * TUNE.bossHitCap);
   if (e.hitCap) dmg = Math.min(dmg, e.maxHp * e.hitCap);
   e.hp -= dmg; e.flash = 0.09;
+  if (e.onHurt && !envN) e.onHurt(e, kx, kz, x);
   if (e.hpFloor > 0) e.hp = Math.max(e.hp, e.hpFloor);
   if (e.type === 'keeper' && e.phase < 3) e.hp = Math.max(e.hp, e.maxHp * (e.phase === 1 ? 0.655 : 0.325));
   if (e.side) {
@@ -7400,6 +7405,11 @@ function tickDash(dt) {
 }
 function updatePlayer(dt, c) {
   const p = g.p;
+  if (p.tvStun > 0) {   // knocked silly: no walking, dashing or swinging for a moment
+    p.tvStun -= dt; p.buffer = false;
+    c = Object.assign({}, c, { dash: false, mx: 0, mz: 0, mag: 0, atkEdge: false, atkHeld: false });
+    if (rr() < dt * 10) burst(p.x + rnd(-0.3, 0.3), 1.9 + (p.gyR || 0), p.z + rnd(-0.3, 0.3), 1, 0xffe08a, 0.6, 0.07);
+  }
   tickDash(dt);
   if (c.dash) {
     if (p.dashCharges > 0 && p.dashT <= 0) {
@@ -17633,11 +17643,13 @@ const TV_BASE = [[6.5, 8], [7, 7.5], [6.5, 8.5]];   // room sizes before they gr
 const TV_FOES = [['tv_snake', 'tv_bat', 'tv_snake'], ['tv_spider', 'tv_snake', 'tv_bat'], ['tv_float', 'tv_drone', 'tv_bat']];
 function tvTouch(e, n) { eachP(p => { if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + TUNE.pR * 0.75) hurtPlayer(n, e.x, e.z, false, p); }); }
 function tvSpot(minD) {
-  for (let k = 0; k < 16; k++) {
-    const x = rnd(-W + 0.8, W - 0.8), z = rnd(-D + 1.5, D - 2.5);
+  const pits = (g.ad && g.ad.pit) || [];
+  for (let k = 0; k < 30; k++) {
+    const x = rnd(-W + 0.8, W - 0.8), z = rnd(-D + 1.0, D - 2.5);
+    if (shapeHit(x, z, 0.5) || pits.some(c => tvOn(c, x, z, 0.8))) continue;
     if (!g.ps.some(p => Math.hypot(p.x - x, p.z - z) < minD)) return [x, z];
   }
-  return [rnd(-W + 0.8, W - 0.8), -D + 1.5];
+  return shapeSpot(rnd(-W + 0.8, W - 0.8), -D + 1.5, 0.5);
 }
 defFoe('tv_snake', { hp: 18, r: 0.36, speed: 2.6, score: 50, gold: 1, kb: 1, build: () => foeLook(0xc0a050), ai(e, dt) {
   e.life += dt;
@@ -17686,42 +17698,95 @@ defFoe('tv_wraith', { hp: 80, r: 0.45, speed: 1.6, score: 150, gold: 3, kb: 0.2,
   tvTouch(e, 1);
 } });
 /* the mini boss: a giant brute that rushes along a red lane, then stands dazed */
+/* The Tomb Brute (V, Dec 17: no more stand-and-spam). Its front shrugs off hits. It charges along a red lane until it hits
+   something: a wall, a pillar or a trap stuns it, and only then is it open from every side. Three quick hits make it spin and throw you back. */
 defFoe('tv_brute', { hp: 100, r: 0.55, speed: 1.2, score: 400, gold: 4, kb: 0.1, build: () => foeLook(0xd8ccb0, { box: true }), ai(e, dt) {
   e.life += dt; e.noStomp = e.st !== 'daze';
   const p = nearestP(e.x, e.z); if (!p) return;
-  if (e.st === 'rush') {
-    e.x += Math.sin(e.ra) * 8 * dt; e.z += Math.cos(e.ra) * 8 * dt; e.t -= dt; tvTouch(e, 1);
-    if (e.t <= 0 || Math.abs(e.x) > W - 0.6 || Math.abs(e.z) > D - 0.6) { e.st = 'daze'; e.t = 1.1; shake(0.3); sfx('thud'); }
+  if (e.st === 'spin') {
+    e.t -= dt; e.face += dt * 16;
+    if (!e.spun && e.t <= 0.45) {
+      e.spun = true; shake(0.3); sfx('stomp'); burst(e.x, 0.6, e.z, 18, 0xd8ccb0, 6, 0.14);
+      eachP(q => { const dx = q.x - e.x, dz = q.z - e.z, d = Math.hypot(dx, dz) || 0.01; if (d < 2.4 + TUNE.pR) { hurtPlayer(1, e.x, e.z, false, q); q.kvx += dx / d * 11; q.kvz += dz / d * 11; } });
+    }
+    if (e.t <= 0) { e.st = 'idle'; e.cd = Math.min(e.cd, 1.0); e.hits = []; }
     return;
   }
-  if (e.st === 'tell') { e.t -= dt; if (e.t <= 0) { e.st = 'rush'; e.t = 0.75; sfx('dash'); } return; }
-  if (e.st === 'daze') { e.t -= dt; if (e.t <= 0) { e.st = 'idle'; e.cd = g.ad.mbRage ? 1.8 : 2.6; } return; }
+  if (e.st === 'rush') {
+    const sx = Math.sin(e.ra), sz = Math.cos(e.ra), A = g.ad;
+    /* it hit something if last frame's step got stopped (a wall, a block, the room's edge) */
+    const blocked = e.rdt > 0 && Math.hypot(e.x - e.rx, e.z - e.rz) < e.rdt * 8 * 0.35;
+    e.stall = blocked ? (e.stall | 0) + 1 : 0; e.rx = e.x; e.rz = e.z; e.rdt = dt;
+    e.x += sx * 8 * dt; e.z += sz * 8 * dt; e.t -= dt; tvTouch(e, 1);
+    const wall = e.stall >= 2 || shapeHit(e.x + sx * (e.r + 0.12), e.z + sz * (e.r + 0.12), 0.12);
+    const on = c => tvOn(c, e.x, e.z, 0.5);
+    const trap = !!A.spk && (A.spk.some(c => c.st < 2 && on(c)) || A.fv.some(c => c.st < 2 && on(c)) || A.crm.some(c => c.st < 2 && on(c)) || A.pit.some(c => tvOn(c, e.x, e.z, 0.5 + e.r * 0.5)));
+    if (wall || trap) {
+      if (wall) { e.x -= sx * 0.25; e.z -= sz * 0.25; }
+      e.st = 'daze'; e.t = 2.3; e.hits = []; shake(0.45); sfx('thud'); burst(e.x, 1.0, e.z, 16, 0xd8ccb0, 4, 0.14);
+      pop('STUNNED', e.x, 2.6, e.z, 'word');
+    } else if (e.t <= 0) { e.st = 'idle'; e.cd = g.ad.mbRage ? 1.3 : 1.9; }   // it ran out of steam without hitting anything: no opening
+    return;
+  }
+  if (e.st === 'tell') { e.t -= dt; if (e.t <= 0) { e.st = 'rush'; e.t = 1.5; e.rdt = 0; e.stall = 0; sfx('dash'); } return; }
+  if (e.st === 'daze') { e.t -= dt; if (rr() < dt * 8) burst(e.x + rnd(-0.4, 0.4), 2.1, e.z + rnd(-0.4, 0.4), 1, 0xffe08a, 0.6, 0.07); if (e.t <= 0) { e.st = 'idle'; e.cd = g.ad.mbRage ? 1.6 : 2.3; } return; }
   stepToward(e, p.x, p.z, 1.2 * eSpd(), dt, 5);
   tvTouch(e, 1);
   e.cd -= dt;
   if (e.cd <= 0) {
     e.ra = Math.atan2(p.x - e.x, p.z - e.z); e.face = e.ra; e.st = 'tell'; e.t = wu(0.7);
-    tele({ shape: 'rect', x: e.x, z: e.z, face: e.ra, len: 6, w: 1.2, time: e.t, dmg: 0, owner: e });
+    tele({ shape: 'rect', x: e.x, z: e.z, face: e.ra, len: 9, w: 1.2, time: e.t, dmg: 0, owner: e });
   }
+} });
+/* hits from in front of it (the way it faces) take a fifth; stunned, it takes the full hit from anywhere */
+function tvBruteArmor(e, kx, kz) {
+  if (e.st === 'daze') return 1;
+  const k = Math.hypot(kx, kz); if (k < 0.01) return 1;
+  if (-(kx * Math.sin(e.face) + kz * Math.cos(e.face)) / k < 0.35) return 1;   // from the side or behind
+  if (g.t - (e.clinkT || 0) > 0.2) { e.clinkT = g.t; sfx('clink'); burst(e.x + Math.sin(e.face) * e.r, 1.0, e.z + Math.cos(e.face) * e.r, 4, 0xfff2c0, 2.5, 0.06); }
+  return 0.2;
+}
+function tvBruteHurt(e) {
+  if (e.st === 'daze' || e.st === 'spin' || e.st === 'rush') return;
+  const t = g.t; e.hits = (e.hits || []).filter(h => t - h < 1.4); e.hits.push(t);
+  if (e.hits.length >= 3) {
+    e.hits = []; e.st = 'spin'; e.t = 0.85; e.spun = false; sfx('roar');
+    tele({ shape: 'circle', x: e.x, z: e.z, r: 2.4, time: 0.4, dmg: 0, owner: e });
+  }
+}
+/* mummies climb out of the Sarcophagus's tomb in its second phase: slow, then a lunge */
+defFoe('tv_mummy', { hp: 45, r: 0.42, speed: 1.2, score: 90, gold: 2, kb: 0.5, build: () => foeLook(0xe6dcc0), ai(e, dt) {
+  e.life += dt;
+  const p = nearestP(e.x, e.z); if (!p) return;
+  if (e.st === 'lunge') { e.t -= dt; tvTouch(e, 1); if (e.t <= 0) { e.st = 'walk'; e.cd = 2.4; } return; }
+  const d = stepToward(e, p.x, p.z, 1.15 * eSpd(), dt, 5);
+  tvTouch(e, 1);
+  e.cd = (e.cd === undefined ? 1.6 : e.cd) - dt;
+  if (e.cd <= 0 && d < 2.4) { const a = Math.atan2(p.x - e.x, p.z - e.z); e.face = a; e.kvx += Math.sin(a) * 7; e.kvz += Math.cos(a) * 7; e.st = 'lunge'; e.t = 0.45; sfx('dash'); }
 } });
 /* the boss: The Sarcophagus hovers after you, slams down, and is only open to hits while stuck in the floor */
 defFoe('tv_slab', { hp: 1, r: 1.0, speed: 1, score: 2500, gold: 0, kb: 0, build: () => foeLook(0xd0a040, { box: true, sx: 0.8, sy: 0.6 }), ai(e, dt) { tvSlabAi(e, dt); } });
 function tvSlabAi(e, dt) {
   const A = g.ad, L = g.L;
   e.life += dt;
+  if (!e.onHurt) e.onHurt = tvSlabHurt;
   const f = e.hp / e.maxHp;
-  if (e.phase === 1 && f <= 0.66) { e.phase = 2; banner('THE LID OPENS', 'It fires darts as it hovers. Hidden spikes wake in the floor.', 5, 1.8); sfx('roar'); tvSpikes(A, 5); tvBuildVis(); }
-  if (e.phase === 2 && f <= 0.33) { e.phase = 3; banner('THE TOMB SHAKES', 'Stones roll and the wraith wakes.', 5, 1.8); sfx('roar'); A.stoneOn = true; A.stoneT = 2; tvFoe('tv_wraith', 0, -D + 1.2, 0.8); }
+  if (e.phase === 1 && f <= 0.66) { e.phase = 2; banner('THE LID OPENS', 'Mummies climb out. Wall darts wake.', 5, 1.8); sfx('roar'); A.dartOn = true; A.mumT = 0; tvSpikes(A, 4); tvBuildVis(); }
+  if (e.phase === 2 && f <= 0.33) { e.phase = 3; banner('THE TOMB SHAKES', 'It slams twice. Stones roll and the wraith wakes.', 5, 1.8); sfx('roar'); A.stoneOn = true; A.stoneT = 2; tvFoe('tv_wraith', 0, -D + 1.2, 0.8); }
+  if (e.phase >= 2) {   // mummies: two at a time, more every few seconds
+    A.mumT -= dt;
+    if (A.mumT <= 0) { A.mumT = e.phase === 3 ? 7 : 9; if (g.enemies.filter(o => !o.dead && o.type === 'tv_mummy').length < 2) for (let k = 0; k < 2; k++) { const sp = tvSpot(3); tvFoe('tv_mummy', sp[0], sp[1], 0.8 + k * 0.2); } }
+  }
   e.shield = e.st !== 'stuck'; e.noStomp = e.st !== 'stuck';
   const p = nearestP(e.x, e.z); if (!p) return;
   switch (e.st) {
     case 'hover':
       e.t -= dt; stepToward(e, p.x, p.z, (1.3 + 0.2 * L) * eSpd(), dt, 4);
       if (e.phase >= 2) { e.cd -= dt; if (e.cd <= 0) { e.cd = 1.5; for (let k = 0; k < 4; k++) addBullet(e.x, e.z, e.life + k * Math.PI / 2, 4 * eSpd(), true); sfx('shot'); } }
-      if (e.t <= 0) { e.st = 'tell'; e.tx = p.x; e.tz = p.z; e.t = wu(0.9); tele({ shape: 'circle', x: p.x, z: p.z, r: 1.5, time: e.t, dmg: 1, owner: e }); }
+      if (e.t <= 0) { e.st = 'tell'; e.tx = p.x; e.tz = p.z; e.t = wu(e.again ? 0.6 : 0.9); tele({ shape: 'circle', x: p.x, z: p.z, r: 1.5, time: e.t, dmg: 1, owner: e }); }
       break;
-    case 'tell': e.t -= dt; stepToward(e, e.tx, e.tz, 6, dt, 8); if (e.t <= 0) { e.x = e.tx; e.z = e.tz; e.st = 'stuck'; e.t = 2.0; addRing(e.x, e.z, 4.5, 4, 1); shake(0.5); sfx('boom'); burst(e.x, 0.3, e.z, 20, 0xd8b878, 6, 0.16); } break;
-    case 'stuck': e.t -= dt; if (e.t <= 0) { e.st = 'hover'; e.t = e.phase === 3 && !e.again ? 0.4 : rnd(2.0, 2.8) / (1 + 0.1 * L); e.again = e.phase === 3 && !e.again; } break;
+    case 'tell': e.t -= dt; stepToward(e, e.tx, e.tz, 6, dt, 8); if (e.t <= 0) { e.x = e.tx; e.z = e.tz; e.st = 'stuck'; e.t = e.phase === 3 ? 1.1 : 1.4; addRing(e.x, e.z, 4.5, 4, 1); shake(0.5); sfx('boom'); burst(e.x, 0.3, e.z, 20, 0xd8b878, 6, 0.16); tvSlamWake(A, e.x, e.z); } break;
+    case 'stuck': e.t -= dt; if (e.t <= 0) { e.st = 'hover'; e.again = e.phase === 3 && !e.again; e.t = e.again ? 0.4 : rnd(2.0, 2.8) / (1 + 0.1 * L); } break;   // phase 3: a second slam right after the first
     default: e.st = 'hover'; e.t = 2;
   }
   if (e.st !== 'stuck') {
@@ -17729,40 +17794,206 @@ function tvSlabAi(e, dt) {
     if (!dn) tvTouch(e, 1);
   }
 }
+/* hitting the closed lid with a sword throws you back and leaves you dazed */
+function tvSlabHurt(e, kx, kz, x) {
+  if (e.st === 'stuck' || !x || typeof x !== 'object' || x.src !== 'slash') return;
+  const p = g.p; if (!p || g.t - (p.tvLidT || -9) < 0.8) return;
+  p.tvLidT = g.t;
+  const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 0.01;
+  p.kvx += dx / d * 12; p.kvz += dz / d * 12; p.tvStun = 0.6;
+  sfx('clink'); burst(e.x + dx / d * e.r, 1.0, e.z + dz / d * e.r, 8, 0xfff2c0, 4, 0.08);
+  pop('STUNNED', p.x, 2.3 + (p.gyR || 0), p.z, 'word');
+}
+/* each slam wakes the hidden traps round where it lands */
+function tvSlamWake(A, x, z) {
+  const R = 3.2;
+  for (const c of A.spk) if (c.st === 0 && Math.hypot(c.x - x, c.z - z) < R) { c.st = 1; c.t = 0.25 + Math.hypot(c.x - x, c.z - z) * 0.06; c.seen = true; }
+  for (const c of A.fv) if (c.st === 0 && Math.hypot(c.x - x, c.z - z) < R) { c.st = 1; c.t = 0.35; c.seen = true; }
+  for (const c of A.crm) if (c.st === 0 && Math.hypot(c.x - x, c.z - z) < R) { c.st = 1; c.t = 0.5; c.seen = true; }
+  for (const c of A.pl) if (!(c.cd > 0) && Math.hypot(c.x - x, c.z - z) < R) { c.seen = true; c.cd = 1.1; tvDart(A, c.x, c.z, 0.35, true); tvDart(A, c.x, c.z, 0.45, false); }
+}
 function tvFoe(type, x, z, delay) { return spawnFoe(type, x, z, { delay: delay === undefined ? 0.7 : delay }); }
 /* ---- traps: hidden until they go off (spikes, dart plates, false floor); gaps are open and must be hopped ---- */
+/* The tomb's own layout (V, Dec 17: no more straight line from the door to the relic). Walls cross the room with an opening
+   at alternate sides, so the way in turns two or three times. Side rooms open off the end chambers, a few shortcut holes in
+   the walls are gaps to hop, and the relic sits far from the door, often in a side room. Mini and boss rooms are open halls
+   with cut corners, pillars and notches. The plan (g.tvPlan) tells enter() where the stand, holes and busy spots are. */
+function tvMaze(nx, nz, prot, cx, cz, minF) {
+  const s = new Uint8Array(nx * nz), Q = (i, j) => i + j * nx, hall = g.areaRoom === 3;
+  const P = g.tvPlan = { mode: hall ? 'hall' : 'rooms', baf: [], ch: [], pk: [], cut: [], hot: [], stand: null, noDrop: !hall };
+  const inb = (i, j) => i >= 0 && j >= 0 && i < nx && j < nz;
+  const solid = (i, j) => { if (inb(i, j) && !prot[Q(i, j)]) s[Q(i, j)] = 1; };
+  const protIn = (i0, i1, j0, j1) => { for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (!inb(i, j) || prot[Q(i, j)]) return true; return false; };
+  const solidNear = (i0, i1, j0, j1) => { for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (inb(i, j) && s[Q(i, j)]) return true; return false; };
+  const shuffle = a => { for (let k = a.length - 1; k > 0; k--) { const r = Math.floor(rr() * (k + 1)), t = a[k]; a[k] = a[r]; a[r] = t; } return a; };
+  const pillars = (n, j0, j1) => {
+    for (let k = 0, put = 0; k < 50 && put < n; k++) {
+      const i = rri(2, nx - 4), j = rri(Math.max(2, j0), Math.min(nz - 4, j1 - 1));
+      if (j + 1 > j1 || protIn(i - 1, i + 2, j - 1, j + 2) || solidNear(i - 2, i + 3, j - 2, j + 3)) continue;
+      solid(i, j); solid(i + 1, j); solid(i, j + 1); solid(i + 1, j + 1); put++;
+    }
+  };
+  if (hall) {
+    const corners = shuffle([[0, 0], [1, 0], [0, 1], [1, 1]]), nc = rri(1, 2);
+    for (let k = 0; k < nc; k++) {
+      const w = rri(3, 5), d = rri(3, 5), a = corners[k][0], b = corners[k][1], i0 = a ? nx - w : 0, j0 = b ? nz - d : 0;
+      for (let i = i0; i < i0 + w; i++) for (let j = j0; j < j0 + d; j++) if (!(i === (a ? i0 : i0 + w - 1) && j === (b ? j0 : j0 + d - 1))) solid(i, j);
+    }
+    pillars(rri(4, 6), 2, nz - 3);
+    for (let k = 0, put = 0, nn = rri(1, 3); k < 40 && put < nn; k++) {   // notches cut into the side walls
+      const side = rri(0, 1), len = rri(2, 4), dep = rri(1, 2), j0 = rri(2, nz - 2 - len), i0 = side ? nx - dep : 0;
+      if (protIn(i0, i0 + dep - 1, j0, j0 + len - 1)) continue;
+      for (let i = i0; i < i0 + dep; i++) for (let j = j0; j < j0 + len; j++) solid(i, j);
+      put++;
+    }
+    return s;
+  }
+  /* rooms: walls across the room (baffles), each with one opening, alternating sides going up from the door */
+  let jd = nz - 1; for (let j = 0; j < nz; j++) if (cz(j) > D - 3.4) { jd = j; break; }
+  const rowOk = j => { for (let i = 0; i < nx; i++) if (prot[Q(i, j)]) return false; return true; };
+  const cand = []; for (let j = 3; j < jd; j++) if (rowOk(j)) cand.push(j);
+  let rows = null;
+  for (let nb = nz >= 19 ? 3 : nz >= 12 ? 2 : 1; nb > 0 && !rows; nb--) for (let t = 0; t < 30 && !rows; t++) {
+    const pick = []; for (const j of shuffle(cand.slice())) if (pick.every(r => Math.abs(r - j) >= 4) && j >= 3) pick.push(j);
+    if (pick.length >= nb) rows = pick.slice(0, nb).sort((a, b) => a - b);
+  }
+  if (!rows || !rows.length) { g.tvPlan = null; return shapeGrow(nx, nz, prot, SHAPE_STYLE.vault, 0); }
+  const ow = nx >= 15 ? 3 : 2, nb = rows.length, b0 = rri(0, 1), op = [];
+  for (let k = nb - 1; k >= 0; k--) {
+    const side = (b0 + (nb - 1 - k)) % 2, off = rri(0, 2), a = side ? nx - off - ow : off, b = a + ow - 1;
+    op[k] = { side, a, b };
+    for (let i = 0; i < nx; i++) if (i < a || i > b) solid(i, rows[k]);
+    P.baf.push({ j: rows[k], a, b, side });
+  }
+  /* shortcut holes: two cells in the far half of a wall, away from its opening; they turn into gaps to hop */
+  if (nx >= 13) for (const k of shuffle(rows.map((r, k) => k))) {
+    if (P.cut.length >= 4 || rr() >= 0.45) continue;
+    const o = op[k], lo = o.side ? 2 : Math.max(o.b + 5, Math.ceil(nx / 2)), hi = o.side ? Math.min(o.a - 6, Math.floor(nx / 2) - 2) : nx - 4;
+    if (hi < lo) continue;
+    const h = rri(lo, hi); s[Q(h, rows[k])] = 0; s[Q(h + 1, rows[k])] = 0; P.cut.push([h, rows[k]], [h + 1, rows[k]]);
+  }
+  /* chambers between the walls; the top one holds the end of the route, the bottom one the door */
+  P.ch.push({ j0: 0, j1: rows[0] - 1, inO: op[0], outO: null, top: true });
+  for (let k = 1; k < nb; k++) P.ch.push({ j0: rows[k - 1] + 1, j1: rows[k] - 1, inO: op[k], outO: op[k - 1] });
+  P.ch.push({ j0: rows[nb - 1] + 1, j1: nz - 1, inO: null, outO: op[nb - 1], door: true });
+  /* side rooms: a wall column a few cells in from the side, open at one end */
+  const pocket = (c, side, entTop) => {
+    const h = c.j1 - c.j0 + 1; if (h < 4) return;
+    const pw = rri(2, 3), wc = side ? nx - 1 - pw : pw, wr0 = entTop ? c.j0 + 2 : c.j0, wr1 = entTop ? c.j1 : c.j1 - 2;
+    if (protIn(wc, wc, wr0, wr1)) return;
+    for (let j = wr0; j <= wr1; j++) solid(wc, j);
+    P.pk.push({ i0: side ? nx - pw : 0, i1: side ? nx - 1 : pw - 1, r0: c.j0, r1: c.j1, ex: wc, ey: entTop ? [c.j0, c.j0 + 1] : [c.j1 - 1, c.j1] });
+  };
+  pocket(P.ch[0], 1 - op[0].side, false);
+  if (rr() < 0.4) pocket(P.ch[P.ch.length - 1], 1 - op[nb - 1].side, true);
+  for (const c of P.ch) if (!c.door && c.j1 - c.j0 + 1 >= 5) pillars(rri(0, 2), c.j0, c.j1);
+  if (!shapeOk(s, prot, nx, nz, minF)) return s;   // roomShape tries again
+  P.cut = P.cut.filter(c => !s[Q(c[0], c[1])]);   // a hole the 2 x 2 rule filled back in is no hole
+  /* walking distance from the door, the long way (shortcut holes count as walls) */
+  const isCut = q => P.cut.some(c => Q(c[0], c[1]) === q), dist = new Int32Array(nx * nz).fill(-1);
+  const st = Q(Math.min(nx - 1, Math.floor(nx / 2)), nz - 2), qu = [st]; dist[st] = 0; let mx = 0;
+  for (let h = 0; h < qu.length; h++) {
+    const q = qu[h], i = q % nx, j = (q - i) / nx;
+    for (const o of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + o[0], b = j + o[1], k = Q(a, b); if (inb(a, b) && !s[k] && !isCut(k) && dist[k] < 0) { dist[k] = dist[q] + 1; mx = Math.max(mx, dist[k]); qu.push(k); } }
+  }
+  const inPk = (i, j) => P.pk.some(k => i >= k.i0 && i <= k.i1 && j >= k.r0 && j <= k.r1);
+  const bafRow = j => rows.includes(j);
+  let best = null, bs = -1;
+  for (let q = 0; q < nx * nz; q++) {
+    const i = q % nx, j = (q - i) / nx;
+    if (s[q] || dist[q] < mx * 0.72 || Math.abs(cx(i)) < 1.8 || bafRow(j)) continue;
+    let on = 0; for (const o of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + o[0], b = j + o[1]; if (inb(a, b) && !s[Q(a, b)]) on++; }
+    if (on < 2) continue;
+    const sc = (inPk(i, j) ? 4 : 0) + (on === 2 ? 1.5 : 0) + rr() * 9;   // a side room, a dead end or a far corner, a different one each time
+    if (sc > bs) { bs = sc; best = [i, j]; }
+  }
+  P.stand = best;
+  /* busy spots, where most traps go: the openings, the holes, the side room doors and round the stand */
+  const hot = new Set(), addH = (i0, i1, j0, j1) => { for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = Q(i, j); if (inb(i, j) && !s[k] && !isCut(k) && !bafRow(j)) hot.add(k); } };
+  for (const b of P.baf) addH(b.a - 1, b.b + 1, b.j - 2, b.j + 2);
+  for (const c of P.cut) addH(c[0] - 1, c[0] + 1, c[1] - 2, c[1] + 2);
+  for (const k of P.pk) addH(k.ex - 1, k.ex + 1, k.ey[0], k.ey[1]);
+  if (best) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (Math.max(Math.abs(a), Math.abs(b)) === 2) addH(best[0] + a, best[0] + a, best[1] + b, best[1] + b);
+  P.hot = [...hot].map(k => [k % nx, (k - k % nx) / nx]);
+  return s;
+}
+function tvGX(i) { const S = g.shape; return S.x0 + (i + 0.5) * S.cw; }
+function tvGZ(j) { const S = g.shape; return S.z0 + (j + 0.5) * S.cd; }
+/* the trap grid is the room shape's own grid, so traps and holes line up with its walls */
+function tvSnapXZ(x, z) {
+  const S = g.shape; if (!S) return [tvSnap(x), tvSnap(z)];
+  const i = clamp(Math.floor((x - S.x0) / S.cw), 0, S.nx - 1), j = clamp(Math.floor((z - S.z0) / S.cd), 0, S.nz - 1);
+  return [tvGX(i), tvGZ(j)];
+}
+function tvLedAt(x, z) {
+  const S = g.shape; if (!S || !S.led) return false;
+  const i = Math.floor((x - S.x0) / S.cw), j = Math.floor((z - S.z0) / S.cd);
+  return i >= 0 && j >= 0 && i < S.nx && j < S.nz && !!S.led[i + j * S.nx];
+}
+/* a gap down one chamber of the tomb with one narrow bridge, between the way in and the way out; the bridge hides a trap */
+function tvGapIn(A, c) {
+  const S = g.shape, P = g.tvPlan, nx = S.nx, cols = [];
+  const mid = o => o ? (o.a + o.b) / 2 : null;
+  const ein = c.inO ? mid(c.inO) : null, eout = c.outO ? mid(c.outO) : (A.standX - S.x0) / S.cw - 0.5;
+  const lo = Math.min(ein === null ? eout : ein, eout), hi = Math.max(ein === null ? eout : ein, eout);
+  for (let i = 1; i < nx - 1; i++) {
+    if ((c.inO && i >= c.inO.a - 1 && i <= c.inO.b + 1) || (c.outO && i >= c.outO.a - 1 && i <= c.outO.b + 1)) continue;
+    if (P.pk.some(k => i >= Math.min(k.i0, k.ex) - 1 && i <= Math.max(k.i1, k.ex) + 1 && c.j0 <= k.r1 && c.j1 >= k.r0)) continue;
+    if (Math.abs(tvGX(i) - A.standX) < 2.2 && A.standZ > tvGZ(c.j0) - 1 && A.standZ < tvGZ(c.j1) + 1) continue;
+    const open = []; let bad = false;
+    for (let j = c.j0; j <= c.j1; j++) { const q = i + j * nx; if (S.led && S.led[q]) { bad = true; break; } if (!S.s[q]) open.push(j); }
+    if (bad || open.length < 2) continue;
+    cols.push({ i, open, inside: i > lo + 1 && i < hi - 1 });
+  }
+  const pool = cols.some(o => o.inside) ? cols.filter(o => o.inside) : cols;
+  if (!pool.length) return false;
+  const o = pool[Math.floor(rr() * pool.length)], x = tvGX(o.i);
+  const walk = q => q >= 0 && q < S.s.length && !S.s[q] && !(S.led && S.led[q]);
+  const brs = o.open.filter(j => walk(o.i - 1 + j * nx) && walk(o.i + 1 + j * nx)), br = (brs.length ? brs : o.open)[Math.floor(rr() * (brs.length || o.open.length))];
+  for (const j of o.open) if (j !== br) A.pit.push({ x, z: tvGZ(j), v: true });
+  if (rr() < 0.5) A.spk.push({ x, z: tvGZ(br), st: 0, t: 0, seen: false }); else A.crm.push({ x, z: tvGZ(br), st: 0, t: 0, seen: false });
+  return true;
+}
 function tvOn(c, x, z, r) { return Math.abs(x - c.x) < (r || 0.5) && Math.abs(z - c.z) < (r || 0.5); }
 function tvAir(p) { return p.dashT > 0 || p.hopT > 0; }
 function tvCellFree(A, x, z) {
-  if (Math.abs(x) < 1.3 && (z > D - 2.6 || z < -D + 2.4)) return false;   // the door lane and the relic stand stay clear
-  if (shapeHit(x, z, 0.45)) return false;
-  return ![A.spk, A.crm, A.pl, A.pit, A.fv || [], A.cv || []].some(L => L.some(c => c.x === x && c.z === z));
+  if ((Math.abs(x) < 1.3 && z > D - 2.6) || Math.hypot(x, z - (D - 1.3)) < 2.0) return false;   // the door lane and where you come in
+  if (Math.hypot(x - A.standX, z - A.standZ) < (A.clearR || 1.2)) return false;   // round the relic stand (or the boss's spot)
+  if (shapeHit(x, z, 0.45) || tvLedAt(x, z)) return false;
+  return ![A.spk, A.crm, A.pl, A.pit, A.fv || [], A.cv || []].some(L => L.some(c => Math.abs(c.x - x) < 0.7 && Math.abs(c.z - z) < 0.7));
 }
 function tvSnap(v) { return Math.floor(v) + 0.5; }
 /* the walking line from the door to the relic stand, round the room's walls: most traps sit on it or next to it */
 function tvPath(A) {
-  const xs = [], zs = []; for (let x = -Math.floor(W) + 0.5; x < W - 0.4; x++) xs.push(x); for (let z = -Math.floor(D) + 0.5; z < D - 0.4; z++) zs.push(z);
-  const nx = xs.length, nz = zs.length, ok = new Uint8Array(nx * nz), from = new Int32Array(nx * nz).fill(-1);
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) ok[i + j * nx] = shapeHit(xs[i], zs[j], 0.3) ? 0 : 1;
-  const near = (x, z) => { let b = -1, bd = 1e9; for (let q = 0; q < nx * nz; q++) if (ok[q]) { const d = Math.hypot(xs[q % nx] - x, zs[Math.floor(q / nx)] - z); if (d < bd) { bd = d; b = q; } } return b; };
-  const s = near(0, D - 1.3), t = near(A.standX, A.standZ); A.path = [];
-  if (s < 0 || t < 0) return;
-  const q = [s]; from[s] = s;
+  const S = g.shape; A.path = []; if (!S) return;
+  const nx = S.nx, nz = S.nz, N = nx * nz, ok = new Uint8Array(N), from = new Int32Array(N).fill(-1);
+  for (let q = 0; q < N; q++) { const x = tvGX(q % nx), z = tvGZ((q - q % nx) / nx); ok[q] = !S.s[q] && !(S.drop && S.drop[q]) && !(S.led && S.led[q]) && !A.pit.some(c => tvOn(c, x, z, 0.45)) ? 1 : 0; }
+  const near = (x, z) => { let b = -1, bd = 1e9; for (let q = 0; q < N; q++) if (ok[q]) { const d = Math.hypot(tvGX(q % nx) - x, tvGZ((q - q % nx) / nx) - z); if (d < bd) { bd = d; b = q; } } return b; };
+  const s0 = near(0, D - 1.3), t = near(A.standX, A.standZ);
+  if (s0 < 0 || t < 0) return;
+  const bfs = () => {
+  from.fill(-1);
+  const q = [s0]; from[s0] = s0;
   for (let h = 0; h < q.length && from[t] < 0; h++) {
-    const c = q[h], ci = c % nx, cj = Math.floor(c / nx), N = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    for (let k = 3; k > 0; k--) { const r = Math.floor(rr() * (k + 1)), tmp = N[k]; N[k] = N[r]; N[r] = tmp; }   // a different line each room
-    for (const [a, b] of N) { const i = ci + a, j = cj + b; if (i < 0 || j < 0 || i >= nx || j >= nz) continue; const n = i + j * nx; if (ok[n] && from[n] < 0) { from[n] = c; q.push(n); } }
+    const c = q[h], ci = c % nx, cj = (c - ci) / nx, Nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let k = 3; k > 0; k--) { const r = Math.floor(rr() * (k + 1)), tmp = Nb[k]; Nb[k] = Nb[r]; Nb[r] = tmp; }   // a different line each room
+    for (const [a, b] of Nb) { const i = ci + a, j = cj + b; if (i < 0 || j < 0 || i >= nx || j >= nz) continue; const n = i + j * nx; if (ok[n] && from[n] < 0) { from[n] = c; q.push(n); } }
   }
+  };
+  bfs();
+  if (from[t] < 0 && S.led) { for (let q = 0; q < N; q++) if (S.led[q] && !S.s[q]) ok[q] = 1; bfs(); }
   if (from[t] < 0) return;
-  for (let c = t; ; c = from[c]) { A.path.push([xs[c % nx], zs[Math.floor(c / nx)]]); if (c === s) break; }
+  for (let c = t; ; c = from[c]) { A.path.push([tvGX(c % nx), tvGZ((c - c % nx) / nx)]); if (c === s0) break; }
 }
 function tvCell(A, onPath) {
-  const P = A.path || [], pk = onPath === undefined ? 0.65 : onPath;
-  for (let k = 0; k < 30; k++) {
+  const P = A.path || [], H = A.hot || [], pk = onPath === undefined ? 0.65 : onPath, S = g.shape, cw = S ? S.cw : 1, cd = S ? S.cd : 1;
+  for (let k = 0; k < 40; k++) {
     let x, z;
-    if (P.length && rr() < pk) { const c = P[Math.floor(rr() * P.length)]; x = c[0] + Math.round(rnd(-1.4, 1.4)); z = c[1] + Math.round(rnd(-1, 1)); }
-    else { const mid = rr() < 0.6; x = tvSnap(rnd(-W + 0.5, W - 0.5) * (mid ? 0.55 : 1)); z = tvSnap(rnd(-D + 2, D - 3)); }
-    if (x < W - 0.4 && x > -W && z > -D + 1.5 && z < D - 2.5 && tvCellFree(A, x, z)) return [x, z];
+    if (H.length && rr() < 0.4) { const c = H[Math.floor(rr() * H.length)]; x = c[0] + Math.round(rnd(-1, 1)) * cw; z = c[1] + Math.round(rnd(-1, 1)) * cd; }   // the busy spots: openings, holes, side room doors, the stand
+    else if (P.length && rr() < pk) { const c = P[Math.floor(rr() * P.length)]; x = c[0] + Math.round(rnd(-1.4, 1.4)) * cw; z = c[1] + Math.round(rnd(-1, 1)) * cd; }
+    else { x = rnd(-W + 0.5, W - 0.5); z = rnd(-D + 0.6, D - 1); }   // anywhere else in the room
+    const c = tvSnapXZ(x, z); x = c[0]; z = c[1];
+    if (Math.abs(x) < W - 0.4 && Math.abs(z) < D - 0.4 && tvCellFree(A, x, z)) return [x, z];
   }
   return null;
 }
@@ -17771,8 +18002,8 @@ function tvSpikes(A, n) {
     const c = tvCell(A); if (!c) continue;
     A.spk.push({ x: c[0], z: c[1], st: 0, t: 0, seen: false });
     if (rr() < 0.45 && k + 1 < n) {   /* a second one next to it */
-      const d = rpick([[1, 0], [-1, 0], [0, 1], [0, -1]]), x = c[0] + d[0], z = c[1] + d[1];
-      if (Math.abs(x) < W - 0.4 && z > -D + 1.5 && z < D - 2.5 && tvCellFree(A, x, z)) { A.spk.push({ x, z, st: 0, t: 0, seen: false }); k++; }
+      const d = rpick([[1, 0], [-1, 0], [0, 1], [0, -1]]), S = g.shape, x = c[0] + d[0] * (S ? S.cw : 1), z = c[1] + d[1] * (S ? S.cd : 1);
+      if (Math.abs(x) < W - 0.4 && Math.abs(z) < D - 0.4 && tvCellFree(A, x, z)) { A.spk.push({ x, z, st: 0, t: 0, seen: false }); k++; }
     }
   }
 }
@@ -17824,7 +18055,7 @@ function tvLaunchers(A, nd, ns) {
     for (let k = 0; k < 80; k++) {
       const side = Math.floor(rr() * 4), row = side < 2, dir = side === 0 || side === 2 ? 1 : -1, lim = row ? W : D;
       const lane = row ? rnd(-D + 1.4, D - 1.4) : rnd(-W + 1.0, W - 1.0);
-      if (row ? Math.abs(lane - sz0) < 1.5 || Math.abs(lane - A.standZ) < 1.0 : Math.abs(lane) < 1.5) continue;
+      if (row ? Math.abs(lane - sz0) < 1.5 || Math.abs(lane - A.standZ) < 1.0 : Math.abs(lane) < 1.5 || Math.abs(lane - A.standX) < 0.9) continue;
       if (used.some(u => u.row === row && Math.abs(u.lane - lane) < 1.7)) continue;
       const P = t => row ? [t, lane] : [lane, t];
       let t0 = null;
@@ -17932,7 +18163,7 @@ function tvTraps(dt) {
     if (c.st === 2) for (const e of g.enemies) if (!e.dead && !e.fly && !e.boss && !e.mini && e.spawnT <= 0 && tvOn(c, e.x, e.z, 0.45)) eKill(e);
   }
   /* gaps: walkers step back from the edge */
-  for (const e of g.enemies) if (!e.dead && !e.fly && e.spawnT <= 0) for (const c of A.pit) if (tvOn(c, e.x, e.z, 0.5 + e.r * 0.5)) { e.z = c.z + (e.z >= c.z ? 1 : -1) * (0.52 + e.r * 0.5); }
+  for (const e of g.enemies) if (!e.dead && !e.fly && e.spawnT <= 0) for (const c of A.pit) if (tvOn(c, e.x, e.z, 0.5 + e.r * 0.5)) { if (c.v) e.x = c.x + (e.x >= c.x ? 1 : -1) * (0.52 + e.r * 0.5); else e.z = c.z + (e.z >= c.z ? 1 : -1) * (0.52 + e.r * 0.5); }
   for (const p of liveP()) {
     const hole = !tvAir(p) && (A.pit.some(c => tvOn(c, p.x, p.z, 0.42)) || A.crm.some(c => c.st === 2 && tvOn(c, p.x, p.z, 0.45)));
     if (hole) {
@@ -18059,7 +18290,7 @@ function tvLift() {
   pop('RELIC!', A.relic.x, 2, A.relic.z, 'gold'); sfx('pick');
   if (i === 0 || i === 2) { A.stoneOn = true; A.stoneT = 1.2; }
   if (i === 1) A.fast = true;
-  if (i === 2 && !A.wraith) { A.wraith = true; tvFoe('tv_wraith', A.standX, A.standZ - 0.4, 0.5); banner('THE WRAITH WAKES', 'Run.', 0, 1.4); sfx('roar'); }
+  if (i === 2 && !A.wraith) { A.wraith = true; tvFoe('tv_wraith', A.standX, A.standZ, 0.5); banner('THE WRAITH WAKES', 'Run.', 0, 1.4); sfx('roar'); }
   const pool = TV_FOES[i];
   for (let k = 0; k < 2; k++) { const s = tvSpot(2.5); tvFoe(pool[k % pool.length], s[0], s[1], 0.6); }
 }
@@ -18071,41 +18302,57 @@ defArea({
     { name: 'Slide Gallery', sub: 'Some floor gives way under you, and gaps cut across the hall: hop or dash over them. Stone chutes in the walls roll stones down their lines', rule: 'A fall costs a heart and sends you back. Lifting the relic speeds every trap.', size: [7, 7.5] },
     { name: 'Skull Shaft', sub: 'Every hidden trap, faster. Lifting the relic wakes the wraith at once', rule: 'Spikes, darts, false floor, gaps and stones, all faster. The wraith never stops.', size: [6.5, 8.5] }
   ],
-  mini: { name: 'The Tomb Brute', sub: 'A giant brute that rushes along a red lane. Dodge it, then hit it while it stands dazed.', size: [7.5, 7.5],
+  mini: { name: 'The Tomb Brute', sub: 'Its front shrugs off hits. Make it charge into a wall or a trap, then hit it while it is stunned.', size: [7.5, 7.5],
     add() { const s = tvSpot(3); tvFoe(rr() < 0.5 ? 'tv_snake' : 'tv_bat', s[0], s[1], 0.7); } },
-  boss: { name: 'The Sarcophagus', sub: 'It hovers after you and slams down. Dodge the red circle, then hit or stomp it while it is stuck', size: [8, 8] },
+  boss: { name: 'The Sarcophagus', sub: 'Its closed lid throws you back. Dodge the slam, then hit it while it is stuck.', size: [8, 8] },
   enter(i) {
-    const A = g.ad;
+    const A = g.ad, S = g.shape, P = S ? g.tvPlan : null;
+    let sx = 0, sz = -D + 1.2, clr = 1.2;
+    if (i < 3 && P && P.stand) { sx = tvGX(P.stand[0]); sz = tvGZ(P.stand[1]); }
+    else if (i === 3) { sz = -D + 2.2; clr = 2.4; }   // the boss's own spot stays clear of traps
     Object.assign(A, { i, clock: 0, spk: [], crm: [], pl: [], pit: [], fv: [], cv: [], darts: [], stones: [], ln: [], dartOn: false, dartT: 3, stoneOn: false, stoneT: 3, fast: i === 2, wraith: false,
-      relic: null, standX: 0, standZ: -D + 1.2, trickT: 9 });
-    /* more traps in bigger rooms, and most of them on the walking line from the door to the relic */
+      relic: null, standX: sx, standZ: sz, clearR: clr, hot: [], trickT: 9 });
+    if (P) {
+      A.hot = P.hot.map(c => [tvGX(c[0]), tvGZ(c[1])]);
+      for (const c of P.cut) A.pit.push({ x: tvGX(c[0]), z: tvGZ(c[1]) });   // the shortcut holes in the tomb's walls: hop them, or go the long way
+    }
+    /* more traps in bigger rooms, spread over the whole room and thickest at the turns, holes and the stand */
     const big = i < 3 ? clamp(W * D / (TV_BASE[i][0] * TV_BASE[i][1]), 1, 2.2) : 1;
     const m = (1 + (g.L === 2 ? 0.25 : 0)) * big * (i < 3 ? 1.2 : 1), n = v => Math.round(v * m);
-    if (i < 3) tvPath(A);
-    const gaps = k => { for (let q = 0; q < k; q++) tvGap(A, -D + 3.2 + (2 * D - 7) * (q + 0.5) / k + rnd(-0.6, 0.6)); };
-    if (i === 0) { gaps(2); tvPlates(A, n(9)); tvSpikes(A, n(14)); tvVents(A, n(5)); tvCeil(A, n(3)); tvFalse(A, n(4)); A.dartOn = true; }
-    else if (i === 1) { gaps(3); tvFalse(A, n(16)); tvSpikes(A, n(10)); tvPlates(A, n(4)); tvVents(A, n(5)); tvCeil(A, n(4)); A.stoneOn = true; A.dartOn = true; }
-    else if (i === 2) { gaps(3); tvPlates(A, n(8)); tvSpikes(A, n(14)); tvFalse(A, n(10)); tvVents(A, n(7)); tvCeil(A, n(5)); A.dartOn = true; A.stoneOn = true; }
-    else if (g.mini) { tvSpikes(A, n(8)); tvPlates(A, n(4)); tvVents(A, n(3)); }
+    if (i < 3) {
+      const want = [2, 3, 3][i];
+      if (P && P.mode === 'rooms') {
+        const ch = P.ch.filter(c => !c.door);
+        for (let k = ch.length - 1; k > 0; k--) { const r = Math.floor(rr() * (k + 1)), t = ch[k]; ch[k] = ch[r]; ch[r] = t; }
+        for (let k = 0, put = 0; k < ch.length && put < want; k++) if (tvGapIn(A, ch[k])) put++;
+      } else for (let q = 0; q < want; q++) tvGap(A, -D + 3.2 + (2 * D - 7) * (q + 0.5) / want + rnd(-0.6, 0.6));
+      tvPath(A);
+    }
+    if (i === 0) { tvPlates(A, n(9)); tvSpikes(A, n(14)); tvVents(A, n(5)); tvCeil(A, n(3)); tvFalse(A, n(4)); A.dartOn = true; }
+    else if (i === 1) { tvFalse(A, n(16)); tvSpikes(A, n(10)); tvPlates(A, n(4)); tvVents(A, n(5)); tvCeil(A, n(4)); A.stoneOn = true; A.dartOn = true; }
+    else if (i === 2) { tvPlates(A, n(8)); tvSpikes(A, n(14)); tvFalse(A, n(10)); tvVents(A, n(7)); tvCeil(A, n(5)); A.dartOn = true; A.stoneOn = true; }
+    else if (g.mini) { tvSpikes(A, n(10)); tvPlates(A, 5); tvVents(A, 4); tvCeil(A, 3); tvFalse(A, 4); A.dartOn = true; A.stoneOn = true; }   // the brute stuns itself on these
+    else { tvSpikes(A, n(8)); tvPlates(A, 4); tvVents(A, 3); tvCeil(A, 2); tvFalse(A, 3); }   // its slams wake them
     if (i < 3) { const b = Math.sqrt(big); tvLaunchers(A, Math.round([3, 2, 4][i] * b), Math.round([2, 3, 3][i] * b)); }
-    else if (!g.mini) tvLaunchers(A, 0, 3);   // the Sarcophagus's chutes wake in its last phase
+    else if (g.mini) tvLaunchers(A, 2, 1);
+    else tvLaunchers(A, 2, 3);   // the Sarcophagus's darts wake in its second phase, its stones in its last
     if (i < 3) A.relic = { x: A.standX, z: A.standZ, st: 0, k: -1 };
     tvBuildVis();
     eachP(p => { p.tvSX = p.x; p.tvSZ = p.z; });
     if (i === 3 && g.mini) {
       const e = miniMark(tvFoe('tv_brute', 0, -D + 2.2, 0.8), 1.8);
-      e.hp = e.maxHp = foeHp(320); e.cd = 2.5; e.noShove = true;
+      e.hp = e.maxHp = foeHp(320); e.cd = 2.5; e.noShove = true; e.armorF = tvBruteArmor; e.onHurt = tvBruteHurt; e.face = 0;
       sfx('roar');
     } else if (i === 3) {
       const e = tvFoe('tv_slab', 0, -D + 2, 1.0);
-      e.hp = e.maxHp = foeHp(420); e.boss = true; e.heavy = true; e.noShove = true; e.noStomp = true; e.phase = 1; e.st = 'hover'; e.t = 2.2; e.cd = 1.5;
+      e.hp = e.maxHp = foeHp(420); e.boss = true; e.heavy = true; e.noShove = true; e.noStomp = true; e.phase = 1; e.st = 'hover'; e.t = 2.2; e.cd = 1.5; e.onHurt = tvSlabHurt;
       A.slabId = e.id;
       sfx('roar');
     } else {
       const pool = TV_FOES[i], n = 3 + Math.round(stepFrac() * 2) + (g.L === 2 ? 1 : 0);
       for (let k = 0; k < n; k++) { const s = tvSpot(3); tvFoe(pool[k % pool.length], s[0], s[1], 0.6 + k * 0.1); }
     }
-    hint(['Take the relic to the door. The floor hides traps.', 'Hop or dash over gaps. Some floor gives way.', 'Grab it and run.', 'Dodge the slam, then hit it.'][i]);
+    hint(i === 3 && g.mini ? 'Bait its charge into a wall or a trap.' : ['Take the relic to the door. The floor hides traps.', 'Hop or dash over gaps. Some floor gives way.', 'Grab it and run.', 'Dodge the slam, then hit it.'][i]);
   },
   update(dt) {
     const A = g.ad; if (!A.spk) return;
