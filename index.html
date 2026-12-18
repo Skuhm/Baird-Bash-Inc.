@@ -7442,11 +7442,12 @@ function updatePlayer(dt, c) {
     }
     if (p.dashT <= 0) { p.vx *= 0.25; p.vz *= 0.25; if (g.scene !== 'hub') leapStomp(); dashEnd(); }
   } else {
-    const sp = TUNE.pSpeed * speedMul() * (p.swingT > 0 ? 0.5 : 1), k = Math.min(1, dt * 16);
+    const slick = p.crOil > 0 ? 0.22 : 1;   // oiled (the Crucible): you slide and turn slowly
+    const sp = TUNE.pSpeed * speedMul() * (p.swingT > 0 ? 0.5 : 1), k = Math.min(1, dt * 16 * slick);
     p.vx += (c.mx * sp - p.vx) * k; p.vz += (c.mz * sp - p.vz) * k;
     if (p.swingT <= 0) {
       if (c.aim && (c.ax || c.az)) p.face = Math.atan2(c.ax, c.az);   /* aiming (the mouse pointer on a computer): face it, so walking never turns the hero away */
-      else if (c.mag > 0.2) p.face = turn(p.face, Math.atan2(c.mx, c.mz), 18 * dt);
+      else if (c.mag > 0.2) p.face = turn(p.face, Math.atan2(c.mx, c.mz), 18 * dt * (slick < 1 ? 0.35 : 1));
     }
   }
   p.x += (p.vx + p.kvx) * dt; p.z += (p.vz + p.kvz) * dt;
@@ -10104,10 +10105,10 @@ function bh_nextHint(ad) {
     volt:  { [WATER]: 'shock', [METAL]: 'shock' }
   };
   const NUM = {
-    tick: 0.1, grace: 0.5, burnCap: 120, contact: 0.3, fireContact: 0.25, wet: 4, oiled: 4, burnSt: 3,
+    tick: 0.1, grace: 0.5, burnCap: 120, contact: 0.3, fireContact: 0.25, wet: 6.5, oiled: 6.5, burnSt: 3,
     crackOwn: 0.25, crackRoom: 0.45, live: 0.5, reshock: 1.2, flood: 40, foeStun: 0.6, pStun: 0.2,
     fuse: 1.0, chain: 0.3, blastR: 2, blastFoe: 45, steam: 1.5, propSmolder: 1.0, propBurn: 4,
-    pBurn: 0.04, pShock: 0.1, own: 0.5, foeBurn: 5, foeShock: 16, pylon: 3.5,
+    pBurn: 0.16, pShock: 0.2, own: 0.5, foeBurn: 10, foeShock: 32, pylon: 3.5, pCatch: 0.06, foeCatch: 8,
     regrow: 12, pFall: 0.12, crumble: 2.5,
     roll: 9, rollK: 2.6, rollArm: 3, rollFuse: 0.6,
     jet: 1.1, jetDmg: 0.6, jetFoe: 10,
@@ -10366,7 +10367,7 @@ function bh_nextHint(ad) {
     for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0) continue;
       const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 0.01;
-      if (d < R + e.r * 0.8) { envHit(e, foeHp(NUM.blastFoe), dx / d * 10, dz / d * 10, 0.5, ''); if (!e.dead && !heavy(e)) e.crThrowT = 0.45; }
+      if (d < R + e.r * 0.8) { envHit(e, foeHp(NUM.blastFoe), dx / d * 10, dz / d * 10, 0.5, 'ember'); if (!e.dead && !heavy(e)) e.crThrowT = 0.45; }
     }
     eachP(p => {
       const d = Math.hypot(p.x - x, p.z - z);
@@ -10538,6 +10539,7 @@ function bh_nextHint(ad) {
   /* ----- units (players and foes) on the floor ----- */
   function envHit(e, dmg, kx, kz, stag, cls) {
     if (!e || e.dead || e.spawnT > 0) return false;
+    if (cls === 'ember' && e.crOil > 0) dmg *= 1.5;   // oiled: fire and blasts hurt more
     CR.env = true;
     let ok = false;
     try { ok = eDmg(e, dmg, kx || 0, kz || 0, stag || 0, null); } finally { CR.env = false; }
@@ -10564,6 +10566,7 @@ function bh_nextHint(ad) {
     if (!pl || pl.dead || pl.down || g.winT > 0 || g.trans > 0 || g.roomDone) return false;
     const tick = kind === 'burn', force = kind === 'fall';
     if (!tick && !force && (pl.iframe > 0 || pl.dashI > 0)) return false;
+    if (pl.crOil > 0 && (kind === 'burn' || kind === 'blast')) n *= 1.5;   // oiled: fire and blasts hurt more
     const dmg = Math.max(1, Math.round(n * TAKE));
     if (pl.hp - dmg <= 0 && !pl.crSaved) {
       pl.crSaved = true; pl.hp = 1; pl.iframe = Math.max(pl.iframe, 1); pl.crBurn = 0; pl.crStun = 0;
@@ -10571,7 +10574,7 @@ function bh_nextHint(ad) {
       return true;
     }
     pl.hp -= dmg;
-    pop('-' + dmg, pl.x, 1.6, pl.z, 'hurt');
+    pop('-' + dmg, pl.x, 1.6, pl.z, kind === 'burn' || kind === 'blast' ? 'ember' : kind === 'shock' ? 'volt' : 'hurt');
     if (!tick) {
       pl.iframe = dmg >= pl.maxHp * 0.1 ? 0.9 : 0.3;
       withP(pl, gotHit);
@@ -10584,18 +10587,24 @@ function bh_nextHint(ad) {
     return true;
   }
   function catchFire(u, isP, own) {
-    if (u.crWet > 0) { u.crWet = Math.max(0, u.crWet - 1); pop('SIZZLE', u.x, 1.6, u.z, 'tide'); return; }
+    if (u.crWet > 0) {   // wet: you can't catch fire
+      if (g.t - (u.crSzT || -9) > 0.6) { u.crSzT = g.t; pop('SIZZLE', u.x, 1.6, u.z, 'tide'); burst(u.x, 0.8, u.z, 5, 0xdfe8f0, 2, 0.1); }
+      return;
+    }
     if (u.type === 'cr_smelter' && !(u.crOil > 0)) return;
     if (u.type === 'cr_leaker') return;
     const dur = u.crOil > 0 ? NUM.burnSt * 2 : NUM.burnSt;
     if (!(u.crBurn > 0)) {
       pop('BURNING', u.x, 1.9, u.z, 'ember'); u.crBT = 0.5;
+      if (isP) hurtP(u, u.maxHp * NUM.pCatch * (own ? NUM.own : 1), 'burn');
+      else envHit(u, foeHp(NUM.foeCatch), 0, 0, 0, 'ember');
       if (!isP && u.type !== 'cr_smelter') u.crPanic = 1.5;
     }
     u.crBurn = Math.max(u.crBurn || 0, dur); u.crBOwn = own ? 1 : 0;
   }
   function shockUnit(u, isP, own) {
     const wet = u.crWet > 0 ? 1.5 : 1;
+    u.crShT = 0.4;
     if (isP) {
       if (u.dashI > 0) return;
       if (hurtP(u, u.maxHp * NUM.pShock * (own ? NUM.own : 1) * wet, 'shock', u.x, u.z + 0.01)) { u.crStun = NUM.pStun; pop('ZAP', u.x, 2.0, u.z, 'volt'); }
@@ -10615,6 +10624,7 @@ function bh_nextHint(ad) {
   function unitEnv(u, isP, dt) {
     if (u.crWet > 0) u.crWet -= dt;
     if (u.crOil > 0) u.crOil -= dt;
+    if (u.crShT > 0) u.crShT -= dt;
     if (u.crShCd > 0) u.crShCd -= dt;
     if (u.crPanic > 0) u.crPanic -= dt;
     if (u.crThrowT > 0) u.crThrowT -= dt;
@@ -10687,6 +10697,7 @@ function bh_nextHint(ad) {
       return false;
     }
     if (fam === 'volt' && e.crWet > 0) amt *= 1.5;
+    if (fam === 'ember' && e.crOil > 0) amt *= 1.5;
     const ok = famHit0(e, fam, amt, o);
     if (ok) famToRoom(e, fam);
     return ok;
@@ -11048,6 +11059,11 @@ function bh_nextHint(ad) {
           let best = null, bd = 2.6;
           for (const pr of g.props) if (isBarrel(pr) && !pr.data.armed) { const q = Math.hypot(pr.x - p.x, pr.z - p.z); if (q < bd && Math.hypot(pr.x - e.x, pr.z - e.z) < 8) { bd = q; best = pr; } }
           if (best) { lx = best.x; lz = best.z; }
+          else {   /* oil close to you is the next best target */
+            let bo = -1, bq = 2.3;
+            around(p.x, p.z, 2, j => { if (CR.mat[j] === OIL && CR.fs[j] !== 2) { const q = Math.hypot(tx(j) - p.x, tz(j) - p.z); if (q < bq && q > 0.6) { bq = q; bo = j; } } });
+            if (bo >= 0 && rr() < 0.7) { lx = tx(bo); lz = tz(bo); }
+          }
           e.atk = lob(e, lx, lz, 1.0, wu(1.0), 0.8, foeHp(8), torchHit);
         }
       } else if (e.st === 'wind') waitAtk(e, 2.0, 2.8);
@@ -11172,7 +11188,11 @@ function bh_nextHint(ad) {
       e.cd -= dt;
       if (e.cd <= 0 && d < 4.5) {
         e.st = 'wind';
-        e.atk = lob(e, clamp(p.x, -W + 0.6, W - 0.6), clamp(p.z, -D + 0.6, D - 0.6), 1.1, wu(1.1), 0.9, foeHp(14), (x, z) => { burst(x, 0.4, z, 14, 0xb07cff, 5, 0.12); sfx('boom'); shake(0.15); });
+        e.atk = lob(e, clamp(p.x, -W + 0.6, W - 0.6), clamp(p.z, -D + 0.6, D - 0.6), 1.1, wu(1.1), 0.9, foeHp(14), (x, z) => {
+          burst(x, 0.4, z, 14, 0xb07cff, 5, 0.12); sfx('boom'); shake(0.15);
+          around(x, z, 1, (j, dx, dz) => { if (dx * dx + dz * dz <= 1 && CR.mat[j] !== WATER) setOil(j); });   // its glob is oil: it coats you and the floor
+          eachP(q => { if (Math.hypot(q.x - x, q.z - z) < 1.3 && !(q.dashI > 0) && !(q.crWet > 0)) q.crOil = Math.max(q.crOil || 0, NUM.oiled); });
+        });
       }
     } });
 
@@ -11358,6 +11378,21 @@ function bh_nextHint(ad) {
     } });
 
   /* ----- props for the rooms ----- */
+  /* a water barrel: one hit breaks it, it floods the tiles round it and soaks everyone close (puts their fire out) */
+  function splash(x, z) {
+    if (!on()) return;
+    around(x, z, 1, (j, dx, dz) => { if (dx * dx + dz * dz <= 2) addWater(j, 1); });
+    burst(x, 0.6, z, 18, 0x6ab8ff, 4, 0.12); sfx('splash'); pop('SPLASH', x, 1.5, z, 'tide');
+    const soak = u => { u.crWet = Math.max(u.crWet || 0, NUM.wet); u.crBurn = 0; u.crOil = 0; };
+    for (const e of g.enemies) if (!e.dead && e.spawnT <= 0 && Math.hypot(e.x - x, e.z - z) < 2.2) { soak(e); if (e.burn) { e.burn = 0; e.burnT = 0; } }
+    eachP(p => { if (Math.hypot(p.x - x, p.z - z) < 2.2) soak(p); });
+  }
+  function waterBarrel(x, z) {
+    const pr = addProp('barrel', x, z, { r: 0.36, h: 0.85, hp: 10, col: 0x2a5a8a, top: 0x8ad8ff, onBreak: q => splash(q.x, q.z), data: { cr: 'waterbarrel' } });
+    add(pr.mesh, geo.cyl, lam(0xcfe8ff), 0.375, 0.08, 0.375, 0, 0.5, 0);
+    add(pr.mesh, geo.outline, basic(0x8ad8ff, 0.55), 0.45, 1, 0.45, 0, 0.02, 0);
+    return pr;
+  }
   function barrel(x, z, oil) {
     const pr = addProp('barrel', x, z, { r: 0.36, h: 0.85, hp: null, col: oil ? 0x3a2a52 : 0xa8302a, top: oil ? 0xb07cff : 0xffd34d, onBreak: noop, data: { cr: oil ? 'oilbarrel' : 'barrel', rvx: 0, rvz: 0 } });
     add(pr.mesh, geo.cyl, lam(oil ? 0xffb347 : 0x1c1c1c), 0.375, 0.12, 0.375, 0, 0.5, 0);
@@ -11557,6 +11592,32 @@ function bh_nextHint(ad) {
       const x = Math.round(rnd(-W + 1, W - 1) * 2) / 2, z = Math.round(rnd(zMin === undefined ? -D + 1.5 : zMin, D - 2.5) * 2) / 2;
       if (!freeSpot(x, z, 0.45)) continue;
       place(x, z); k++;
+    }
+  }
+  /* every room gets more to break and burn: extra powder, oil and water barrels, crates, and small oil and grass patches */
+  function crMore(check, boss) {
+    const clear = (x, z) => !boss || Math.hypot(x, z + 3.5) > 2.6;   // keep the boss's own spot clear
+    const keep = check || (() => allReached(reachMap(false)));       // each piece stays only if the room's own check still passes
+    const putOne = make => {
+      for (let tries = 0; tries < 30; tries++) {
+        const x = Math.round(rnd(-W + 1, W - 1) * 2) / 2, z = Math.round(rnd(-D + 1.5, D - 2.5) * 2) / 2;
+        if (!freeSpot(x, z, 0.45) || !clear(x, z)) continue;
+        const n0 = g.props.length;
+        make(x, z);
+        if (keep()) return;
+        while (g.props.length > n0) rm(g.props.pop().mesh);
+      }
+    };
+    for (let n = rri(1, 2); n > 0; n--) putOne((x, z) => barrel(x, z, rr() < 0.3));
+    for (let n = rri(1, 2); n > 0; n--) putOne(waterBarrel);
+    for (let n = rri(1, 2); n > 0; n--) putOne((x, z) => burnBox(x, z, 'crate'));
+    for (let n = rri(2, 3), t = 0; n > 0 && t < 40; t++) {
+      const ix = rri(-CR.NX + 1, CR.NX - 1), iz = rri(-CR.NZ + 2, CR.NZ - 4), i = gi(ix, iz);
+      if (i < 0 || CR.mat[i] !== STONE || Math.hypot(ix, iz - (D - 1.3)) < 3.5 || !clear(ix, iz) || propAt(ix, iz, 0.5)) continue;
+      const m = rr() < 0.55 ? OIL : GRASS, was = [];
+      around(ix, iz, 1, (j, dx, dz) => { if (Math.abs(dx) + Math.abs(dz) <= 1 && CR.mat[j] === STONE) { was.push([j, CR.mat[j], CR.base[j], CR.dep[j]]); paint(ix + dx, iz + dz, m); } });
+      if (keep()) { n--; continue; }
+      for (const w of was) { CR.mat[w[0]] = w[1]; CR.base[w[0]] = w[2]; CR.dep[w[0]] = w[3]; }
     }
   }
   function coverPiece(x, z) {
@@ -11878,6 +11939,7 @@ function bh_nextHint(ad) {
     });
     pipe('oil', -6.4, -5, [[-5, -5], [2, -5]], 9, 4);
     pipe('oil', 6.4, 5, [[5, 5], [-2, 5]], 9, 8.5);
+    crMore(null, true);
     if (rr() < 0.5) mirrorRoom();   // the boss spawns on the middle line, after the mirror
     /* the room grows its own shape round an open middle (the tiles under its walls turn to stone); the rail spark runs round the shape's edge */
     const cov = new Uint8Array(CR.N);
@@ -11913,9 +11975,11 @@ function bh_nextHint(ad) {
     let tip = LAYOUTS[i][k]();
     startPad();
     EXTRAS[i]();
+    if (CHECKS[i]()) crMore(CHECKS[i]);
     if (!CHECKS[i]()) {
       wipeRoom(); plain = true;
       tip = LAYOUTS[i][0](); startPad();
+      crMore(CHECKS[i]);
       HIST[i][HIST[i].length - 1] = 0;
       plain = false;
     }
@@ -12055,11 +12119,9 @@ function bh_nextHint(ad) {
     for (const u of g.ps) if (!u.dead && !u.down) {
       kl = u.crBurn > 0 ? flameAt(V, kl, u.x, u.z, 0.2, 0.6 + 0.2 * Math.sin(now * 15), 0xff8a2a) : kl;
     }
-    let kr = 0;
-    for (const u of g.ps) if (!u.dead && !u.down) kr = unitRing(V, kr, u, TUNE.pR, now);
+    const kr = 0;   // statuses show on the whole body (statusTint), not as rings
     for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0) continue;
-      kr = unitRing(V, kr, e, e.r, now);
       if (e.crBurn > 0) kl = flameAt(V, kl, e.x, e.z, e.r * 0.6, e.r * 1.6 + 0.2 * Math.sin(now * 15 + e.id), Math.floor(now * 12 + e.id) % 2 ? 0xff8a2a : 0xffc040);
     }
     V.fill.count = kf; V.edge.count = ke; V.flame.count = kl; V.ring.count = kr;
@@ -12184,7 +12246,7 @@ function bh_nextHint(ad) {
       CR.on = true;
       gridReset(W, D);
       initMachines();
-      for (const pl of g.ps) { pl.crSaved = false; pl.crBurn = 0; pl.crWet = 0; pl.crOil = 0; pl.crStun = 0; pl.crWT = pl.crOT = pl.crFT = 0; pl.crShCd = 0; }
+      for (const pl of g.ps) { pl.crSaved = false; pl.crBurn = 0; pl.crWet = 0; pl.crOil = 0; pl.crStun = 0; pl.crShT = 0; pl.crWT = pl.crOT = pl.crFT = 0; pl.crShCd = 0; }
       buildRoom(i);
       attachVis();
     },
@@ -24912,6 +24974,7 @@ function renderHero(p, now) {
   hero.body.visible = !(p.iframe > 0 && Math.floor(g.t * 16) % 2 === 0);
   const P = poseOf(p), B = hero.body;
   B.scale.set(1, 1, 1); B.rotation.set(0, 0, 0);
+  heroTint(p, now);
   let legs = 'walk', lift = 0;
   if (side) {
     hero.G.position.set(p.x, p.y, 0);
@@ -24973,6 +25036,29 @@ function renderEnemy(e, now) {
   renderEnemyBase(e, now); const F = FOE[e.type]; if (F && F.render && !F.customDraw) F.render(e, now);
   if (m && e.msc && !e.dead) { m.scale.multiplyScalar(e.msc); m.userData.mscK = e.msc; }
 }
+/* statuses colour the whole body (no icons or rings): burning flickers orange, shocked flashes yellow,
+   wet glows blue, oiled shimmers purple and green like an oil slick. -1 when nothing shows. */
+function statusTint(u, now) {
+  if (u.crBurn > 0 || u.burn > 0) return Math.floor(now * 10 + (u.id || 0)) % 2 ? 0x8a3300 : 0x4a1a00;
+  if (u.crStun > 0 || u.crShT > 0) return Math.floor(now * 24) % 2 ? 0x9a8a10 : 0x2a2400;
+  if (u.crWet > 0) { const k = 0.5 + 0.5 * Math.sin(now * 3 + (u.id || 0)); return (0x08 << 16) | (Math.round(0x30 + 0x18 * k) << 8) | Math.round(0x70 + 0x28 * k); }
+  if (u.crOil > 0) { const k = 0.5 + 0.5 * Math.sin(now * 2.4 + (u.id || 0)); return (Math.round(0x30 * (1 - k) + 0x0a * k) << 16) | (Math.round(0x10 * (1 - k) + 0x2e * k) << 8) | Math.round(0x4a * (1 - k) + 0x24 * k); }
+  return -1;
+}
+/* the same colour over a hero's whole body; each material's own glow comes back when the status ends */
+function heroTint(p, now) {
+  const P = poseOf(p), t = statusTint(p, now);
+  if (t < 0 && !P.tinted) return;
+  hero.body.traverse(o => {
+    const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of ms) {
+      if (!m.emissive) continue;
+      if (m.userData.em0 === undefined) m.userData.em0 = m.emissive.getHex();
+      m.emissive.setHex(t < 0 ? m.userData.em0 : t);
+    }
+  });
+  P.tinted = t >= 0;
+}
 function renderEnemyBase(e, now) {
   const m = e.mesh, side = e.side;
   if (e.hb) {
@@ -25003,7 +25089,7 @@ function renderEnemyBase(e, now) {
   else if (WIND[e.st]) em = Math.floor(now * 10) % 2 ? 0x772211 : 0x330000;
   else if (e.st === 'fuse') em = Math.floor(now * (6 + 14 * (1 - (e.fuse ? e.fuse.t / e.fuse.tt : 0)))) % 2 ? 0xaa1100 : 0x000000;
   else if (e.broken > 0 || e.st === 'stun') em = Math.floor(now * 6) % 2 ? 0x334477 : 0x222244;
-  else if (e.burn > 0) em = Math.floor(now * 8) % 2 ? 0x662200 : 0x331100;
+  else { const t = statusTint(e, now); if (t >= 0) em = t; }
   for (const mt of e.vis.mats) mt.emissive.setHex(em);
   if (!side && e.spawnT > 0) {
     const k = clamp(1 - e.spawnT / 0.7, 0.05, 1); m.scale.set(k, k, k);
