@@ -273,10 +273,14 @@ e.st='walk';const z=e.z;updateEnemies(.1);if(e.z<=z)return false;
       const ok=hp-e.hp===7.5&&other.B.syn.battery===51&&!g.syn.battery&&!lv('hot')&&other.B.bl.hot===1&&hasCharm('tag');
       g.ps.pop();g.curB=null;delete leader.B;return !!ok`);
     await campaign('All family charms can drop and starter indices stay stable',`
-      if(CAMPAIGN_CHARMS.length!==39||new Set(CAMPAIGN_CHARMS.map(c=>c.id)).size!==39)return false;
+      if(CAMPAIGN_CHARMS.length!==51||new Set(CAMPAIGN_CHARMS.map(c=>c.id)).size!==51)return false;
+      /* an empty build finds every charm but the ten synergy charms that wait for a working trigger */
       const found=new Set();
       for(let n=0;n<800;n++)for(const c of charmChoices(3,[]))found.add(c.id);
-      if(found.size!==39||CAMPAIGN_CHARMS[0].id!=='whet'||CAMPAIGN_CHARMS[22].id!=='apex')return false;
+      if(found.size!==41||CAMPAIGN_CHARMS[0].id!=='whet'||CAMPAIGN_CHARMS[22].id!=='apex'||CAMPAIGN_CHARMS[39].id!=='wick')return false;
+      g.bl={flare:1,riptide:1,step:1,wire:1,chill:1,cap:1};found.clear();
+      for(let n=0;n<800;n++)for(const c of charmChoices(3,[]))found.add(c.id);
+      if(found.size!==51)return false;g.bl={};
       META.ups={charm:1,_insp:1,_charm:24};newRun(1);
       return g.charms[0]==='tinder'&&FAMILY_CHARMS.every(c=>FAM[c.fam]&&c.cost>0)`);
     await campaign('Rollback restores pending trade, gold and trigger counters',`
