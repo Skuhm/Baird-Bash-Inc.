@@ -300,7 +300,7 @@ return true })()`;
        showPick('bless',[PW.steam,PW.hot,PW.riptide]);choose(1);if(META.wk.bp.includes('twins')||META.wk.rec.includes('steam'))return 'seen counted';
        showPick('bless',[PW.steam,PW.hot,PW.riptide]);choose(0);return META.wk.bp.includes('twins')&&META.wk.rec.includes('steam')`);
     await test("A Mothlight Hollow fusion credits Twin Lessons and the Recipe Book",
-      `WT.reset('fresh');WT.run(65);startArea('swarm',3);enterArea('swarm',0);g.bl={hot:3,riptide:1};g.fams=['ember','tide'];
+      `WT.reset('fresh');WT.run(65);startArea('swarm',3);enterArea('swarm',0);g.bl={flare:3,riptide:1};   /* a fusion needs a Duo with a working trigger: Flare Finisher sets off Steam */g.fams=['ember','tide'];
        const f=swFuse();if(!f)return 'no fusion';const t=swChestItem(true);return /FUSION/.test(t)&&META.wk.bp.includes('twins')&&META.wk.rec.includes(f.d.id)`);
     await test("Recipe Book: evolutions too, shown in Character with 4 + 6 progress",
       `WT.reset('fresh');WT.run(66);g.bl={hot:3};g.fams=['ember'];g.charms[0]='blaze';gainPower('wildfire');renderWorkshop();
