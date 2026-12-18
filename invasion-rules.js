@@ -30,6 +30,24 @@ const InvasionRules = (() => {
     if(s.over) return [];
     return [...new Set(s.players.filter(atHome).map(p=>p.home))];
   }
+  // A rescue requires three mutually hostile sides. Never sell an unusable ticket.
+  function available(s,ticket) {
+    if(!s.enabled || s.over || !Object.hasOwn(tickets,ticket)) return false;
+    return ticket!=='eviction' ||
+      new Set(s.players.filter(p=>p.alive).map(p=>p.team)).size>=3;
+  }
+  // Host passes the current shop context. Bag contents and valid targets remain
+  // visible outside the shop. Entry rechecks eligibility before spending a pass.
+  function inventory(s,id,shopOpen=false) {
+    if(!living(s,id)||s.over||!s.enabled)return [];
+    const p=s.players[id];
+    return Object.entries(tickets).filter(([key])=>available(s,key)||p.bag[key]>0)
+      .map(([key,t])=>({
+        key,...t,owned:p.bag[key]||0,
+        canBuy:shopOpen===true&&atHome(p)&&available(s,key)&&p.gold>=t.cost,
+        destinations:s.players.filter(q=>eligible(s,id,q.id,key)).map(q=>q.id)
+      }));
+  }
   function eligible(s,id,target,ticket) {
     if(!s.enabled||s.over||!living(s,id)||!living(s,target)||!Object.hasOwn(tickets,ticket))return false;
     const a=s.players[id],b=s.players[target];
@@ -75,7 +93,7 @@ const InvasionRules = (() => {
     if(event.type!=='deaths')check(living(s,actor),'Unknown or eliminated fighter');
     switch(event.type) {
       case 'buy': {
-        check(s.enabled&&atHome(p)&&event.shopOpen===true&&Object.hasOwn(tickets,ticket),'Invalid purchase');
+        check(available(s,ticket)&&atHome(p)&&event.shopOpen===true,'Invalid purchase');
         const price=tickets[ticket].cost;
         check(p.gold>=price,'Insufficient gold');
         p.gold-=price;
@@ -125,6 +143,6 @@ const InvasionRules = (() => {
     }
     return {state:s,effects};
   }
-  return {tickets,start,apply,eligible,canHit,enemyTargets,runningHomes,world};
+  return {tickets,inventory,start,apply,eligible,canHit,enemyTargets,runningHomes,world};
 })();
 if(typeof module!=='undefined')module.exports=InvasionRules;
