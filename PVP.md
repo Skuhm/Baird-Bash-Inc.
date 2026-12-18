@@ -28,7 +28,15 @@ A normal first pass does not repeat an unchanged zone. A repeat must be a transf
 
 Choose eligible final bosses from route history, player actions, build, items and achievements. The Chairman is a peer among final bosses. After victory allow ending the run, looping at increased difficulty and taking any earned secret continuation.
 
-The intended time-pressure model needs verification. In ChatGPT branch index.html blob d4f5a1a, runProg uses zone and room progress, runHpMul and runDmgMul read that progress, and eSpd uses rooms won. The run clock alone does not establish elapsed-time scaling. Before changing tuning, compare identical encounters with different elapsed times. Check whether exploration, reading and shopping should count. Avoid stacking a second curve by accident.
+### Room deadlines
+
+The core time pressure is local to the room. Present a clear objective and a readable limit, then fail the room if the objective is incomplete at expiry. Survival objectives succeed when their required duration is reached alive. Keep the run's elapsed-time display separate. Do not add a global difficulty clock on the strength of this requirement.
+
+The current branch already uses objective deadlines in several encounters. Crawl Brawl uses a 45-second limit. The usual failure path charges 20 base HP and forfeits the room reward, with play continuing if the player survives. Audit coverage before changing room code. Check every objective, the last possible frame for success, and whether special encounters communicate their own limits clearly.
+
+### Node scope
+
+Drop Forge and Laboratory from the proposed roster. Use Shrine for cursed bargains through the existing pact system. A chance-based Treasure encounter can offer a gamble without a separate Casino. Keep one Merchant. Rarity, discounts or an unusual payment alone do not justify a separate Black Market. Keep this a constraint on future design, not a commitment to build every example.
 
 ### Multiplayer routing
 
@@ -36,7 +44,7 @@ Co-op players move their pieces to destinations to cast votes. Resolve by majori
 
 ### Example for review, not a new feature
 
-A player with little gold and a nearly empty magazine sees three routes in the same zone. Breakable cover around a close-range fight lets sword hits help reload. An exposed lane makes the player decide whether to spend their remaining shots or dash between threats. A merchant lets them spend their savings before the next fight. Label the risks and reward types. All three paths use existing systems. Test whether changing ammo, health or gold changes the preferred path. If ammo refills before the choice matters, remove ammo as the justification for the fork.
+Give a wounded player a choice between a Merchant, a Shrine pact and a chance-based Treasure. The player can spend gold on health and reduce future interest, keep the gold but take a known handicap for power, or gamble on a better reward. Compare choices at full health or just above an interest threshold. Use the existing shop, pact and reward systems. Keep ammo decisions inside combat because idle reloading can erase an ammo shortage between encounters.
 
 ## Rules common to competitive modes
 
