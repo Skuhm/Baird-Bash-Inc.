@@ -1,0 +1,231 @@
+// Shared helpers for the campaign match tests (duel.cjs, matches.cjs): page helpers, the pilot that plays a hero through the
+// game's own input, a recorder that reads the same settled step on every client, and the medic test aid.
+"use strict";
+const { setLink, makePage, sleep, until } = require("./net-lab.cjs");
+const VERBOSE = !!process.env.VERBOSE;
+
+const lobbyBtns = (P) => [...P.w.document.querySelectorAll("#lobbyBody button")];
+const lobbyBtn = (P, re) => {
+  const b = lobbyBtns(P).find((x) => re.test(x.textContent.trim()));
+  if (!b) throw Error(P.label + ": no button " + re + " in " + P.w.document.getElementById("lobbyBody").textContent.slice(0, 300));
+  b.click();
+};
+const rs = (P, e) => P.ev("(()=>{const RS=window.__RS, MW=RS.T.mw;return " + e + "})()");
+const J = (P, e) => JSON.parse(P.ev("JSON.stringify((()=>{const RS=window.__RS, MW=RS.T.mw;return " + e + "})())"));
+const hud = (P) => (P.w.document.getElementById("mwHud") || { textContent: "" }).textContent;
+const hudBtn = (P, c) => P.w.document.querySelector('#mwHud button[data-c="' + c + '"]');
+const log = (...a) => { if (VERBOSE) console.log(new Date().toISOString().slice(14, 19), ...a); };
+
+/* ---------- the pilot: plays one hero through the game's own input ---------- */
+const LOOK = `(() => {
+  const RS = window.__RS, me = RS.lp;
+  if (!RS.on || !RS.mw || !me || RS.fin) return null;
+  const live = q => !q.dead && !q.mwOut && !q.down;
+  return { ui: g.ui, scene: g.scene, mode: g.mode, x: me.x, z: me.z, hp: me.hp, out: me.mwOut || (me.dead ? 'dead' : null), home: me.mwH === g.mwW,
+    w: g.mwW, gold: g.gold, exit: !!g.exitOpen, W, D, trans: g.trans || 0, count: g.countT || 0, view: g.view, area: g.area || null,
+    doors: g.scene === 'hub' ? (g.doors || []).map(d => [d.x, d.kind === 'area' ? d.area : d.kind]) : [],
+    en: g.enemies.filter(e => !e.dead && !e.off && !(e.spawnT > 0)).map(e => [e.x, e.z]),
+    rivals: g.ps.filter(q => q !== me && q.seat >= 0 && q.team !== me.team && live(q)).map(q => [q.x, q.z, q.seat]),
+    bag: (me.mwBag || []).slice(), nch: (g.choices || []).length, max: me.maxHp || 100, step: g.step | 0, areas: (g.areasDone || []).length,
+    rdoors: g.exitOpen && g.rdoors ? g.rdoors.map(d => [d.x, d.z, d.kind, d.reward || '']) : [],
+    hearts: (g.hearts || []).map(h => [h.x, h.z]), coins: (g.coins || []).filter(c => !c.dead).map(c => [c.x, c.z]) };
+})()`;
+/* a path finder for the pilot that only reads the room (props, pits, room shape): a breadth-first search on a 0.3 grid that returns
+   the next point to walk to. It changes nothing in the game. */
+const NAV = `window.__nav = window.__nav || function (sx, sz, tx, tz) {
+  const step = 0.3, r = TUNE.pR + 0.05, nx = Math.ceil(2 * W / step) + 1, nz = Math.ceil((2 * D + 3) / step) + 1;
+  const X = (i) => -W + i * step, Z = (j) => -D - 2 + j * step;
+  const free = (x, z) => { if (x < -W + r || x > W - r || z > D - r) return false; if (z < -D + r && !(Math.abs(x - tx) < 1.2 && tz < -D)) return false;
+    for (const pr of g.props) { if (pr.dead || pr.walk) continue; if (pr.stand && pr.h <= ((g.p && g.p.gy) || 0) + 0.05) continue; if (propOverlap(pr, x, z, r)) return false; }
+    return !(typeof shapeHit === 'function' && shapeHit(x, z, r)); };
+  const ci = (x) => Math.max(0, Math.min(nx - 1, Math.round((x + W) / step))), cj = (z) => Math.max(0, Math.min(nz - 1, Math.round((z + D + 2) / step)));
+  const s0 = ci(sx) + cj(sz) * nx, t0 = ci(tx) + cj(tz) * nx;
+  const prev = new Int32Array(nx * nz).fill(-1), q = [s0]; prev[s0] = s0;
+  const ok = new Int8Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) ok[i + j * nx] = free(X(i), Z(j)) ? 1 : 0;
+  ok[t0] = 1; ok[s0] = 1;
+  const nb = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  let found = false;
+  for (let h = 0; h < q.length; h++) { const c = q[h]; if (c === t0) { found = true; break; } const i = c % nx, j = (c - i) / nx;
+    for (const [a, b] of nb) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue; const n = ii + jj * nx;
+      if (prev[n] >= 0 || !ok[n]) continue; if (a && b && (!ok[i + a + j * nx] || !ok[i + (j + b) * nx])) continue; prev[n] = c; q.push(n); } }
+  if (!found) return null;
+  const path = []; for (let c = t0; c !== s0; c = prev[c]) path.push(c); path.reverse();
+  const k = path[Math.min(path.length - 1, 3)]; const i = k % nx;
+  return [X(i), Z((k - i) / nx)];
+};`;
+/* what the pilot wants in its bag: plan.want (a count per ticket) or one of plan.buy */
+const wantOf = (plan) => plan.want || (plan.buy >= 0 ? [0, 1, 2, 3].map((i) => (i === plan.buy ? 1 : 0)) : null);
+function pilot(P, plan) {
+  let on = true, t = 0, side = 1, hubKey = "", visited = false, dashT = 0, matT = 0, offT = 0;
+  const hist = [];
+  const st = { last: null, ticks: 0, picks: 0, shops: 0, buys: 0, uis: {} };
+  const I = () => P.w.__T.input;
+  let detour = null, nstuck = 0, wp = null, wpT = 0;
+  try { P.ev(NAV); } catch (e) { /* page not ready */ }
+  const go = (s, tx, tz, attack, shoot) => {
+    if (detour && detour.t > 0) { detour.t--; if (Math.hypot(detour.x - s.x, detour.z - s.z) < 0.3) detour.t = 0; else if (!attack) { tx = detour.x; tz = detour.z; } }
+    else if (!attack && s.view === 'top' && Math.hypot(tx - s.x, tz - s.z) > 1.0) {
+      /* walk the found path: ask again every few ticks or when the waypoint is reached */
+      if (!wp || --wpT <= 0 || Math.hypot(wp[0] - s.x, wp[1] - s.z) < 0.2 || wp[2] !== tx || wp[3] !== tz) {
+        let n = null; try { n = JSON.parse(P.ev("JSON.stringify(window.__nav ? window.__nav(" + [s.x, s.z, tx, tz].join(",") + ") : null)")); } catch (e) { n = null; }
+        wp = n ? [n[0], n[1], tx, tz] : null; wpT = 5;
+      }
+      if (wp) { tx = wp[0]; tz = wp[1]; }
+    }
+    let dx = tx - s.x, dz = tz - s.z;
+    const d = Math.hypot(dx, dz) || 1;
+    dx /= d; dz /= d;
+    const k = d < 0.25 ? 0 : 1;
+    Object.assign(I(), { moveX: dx * k, moveY: dz * k, attack: !!attack, shoot: !!shoot });
+  };
+  const stop = () => Object.assign(I(), { moveX: 0, moveY: 0, attack: false, shoot: false, dash: false, jump: false });
+  const loop = async () => {
+    while (on) {
+      t++;
+      let s = null;
+      try { s = JSON.parse(P.ev("JSON.stringify(" + LOOK + ")")); } catch (e) { s = null; }
+      st.last = s; st.ticks++;
+      if (s) { const k = [s.scene, s.step, s.ui, s.area].join("/"); if (k !== st.lastK) { st.lastK = k; (st.trail = st.trail || []).push(k + " g" + s.gold + " t" + t); if (st.trail.length > 30) st.trail.shift(); } }
+      if (!s || s.out) { stop(); await sleep(70); continue; }
+      if (plan.hold && !s.ui) { stop(); await sleep(70); continue; }
+      if (s.ui) {
+        stop();
+        st.uis[s.ui] = (st.uis[s.ui] || 0) + 1;
+        try {
+          if (s.ui === "pick") { if (t % 3 === 0) { P.ev("choose(" + Math.min(plan.pick | 0, Math.max(0, s.nch - 1)) + ")"); st.picks++; } }
+          else if (s.ui === "shop") {
+            const want = wantOf(plan);
+            if (want && !plan.bought) {
+              let bag = J(P, "RS.lp && RS.lp.mwBag || []");
+              for (let k = 0; k < 4; k++) {
+                if ((bag[k] | 0) >= want[k]) continue;
+                const b = hudBtn(P, "T," + k + ",0");
+                if (b && !b.disabled) { b.click(); st.buys++; await sleep(350); bag = J(P, "RS.lp && RS.lp.mwBag || []"); }
+              }
+              if (want.every((n, k) => (bag[k] | 0) >= n)) { plan.bought = true; if (plan.holdAfterBuy) plan.hold = true; }
+            }
+            if (t % 4 === 0) { P.ev("leaveShop()"); st.shops++; }
+          } else if (t % 5 === 0) P.ev("(g.choices && g.choices.length ? choose(0) : 0, 0)");
+        } catch (e) { /* between screens */ }
+        await sleep(70);
+        continue;
+      }
+      if (s.trans > 0 || s.count > 0) { stop(); await sleep(70); continue; }
+      /* stuck against a wall or cover: slide sideways for a moment */
+      hist.push([s.x, s.z]); if (hist.length > 14) hist.shift();
+      if (hist.length === 14 && Math.hypot(hist[0][0] - s.x, hist[0][1] - s.z) < 0.35 && Math.hypot(I().moveX, I().moveY) > 0.5 && !(detour && detour.t > 0)) {
+        /* stuck on a wall or cover: step aside and a little back, to alternating sides and farther each time */
+        nstuck++; side = nstuck % 2 ? 1 : -1;
+        if (s.view === 'top' && wp && nstuck % 4) wpT = 0;   /* on a found path: ask for a new one first, blind side steps only now and then */
+        else {
+          const mx = I().moveX, mz = I().moveY, far = 1.6 + Math.min(3, nstuck * 0.5);
+          detour = { x: s.x - mz * side * far - mx * 0.9, z: s.z + mx * side * far - mz * 0.9, t: 24 };
+        }
+        hist.length = 0;
+      }
+      if (hist.length === 14 && Math.hypot(hist[0][0] - s.x, hist[0][1] - s.z) > 2) nstuck = 0;
+      const near = (list) => list.map((q) => [Math.hypot(q[0] - s.x, q[1] - s.z), q]).sort((a, b) => a[0] - b[0])[0];
+      const low = s.hp < s.max * 0.45;
+      if (dashT > 0) { dashT--; I().dash = false; }
+      if (plan.hunt && s.rivals.length) {
+        const [d, q] = near(s.rivals);
+        if (d < 1.0) go(s, q[0] + (q[1] - s.z) * 0.6, q[1] - (q[0] - s.x) * 0.6, true, false);
+        else go(s, q[0], q[1], d < 1.8, d > 2.2 && t % 6 < 3);
+      } else if (s.scene === "hub") {
+        const key = s.w + ":" + s.step + ":" + s.areas;
+        if (key !== hubKey) { hubKey = key; visited = false; }
+        const wantBuy = !!wantOf(plan) && !plan.bought && s.gold >= (plan.price | 0) && s.home;
+        if ((wantBuy || !visited) && !plan.stay) {
+          /* the shop opens on stepping onto the mat, so someone already standing on it steps off and back */
+          const onMat = Math.hypot(s.x - (s.W - 1.9), s.z - 1.6) < 0.5;
+          matT = onMat ? matT + 1 : 0;
+          if (offT > 0) { offT--; go(s, s.W - 1.9, 3.4, false, false); }
+          else go(s, s.W - 1.9, 1.6, false, false);
+          if (onMat) visited = true;
+          if (matT > 12) { offT = 12; matT = 0; }
+        } else if (plan.stay) stop();
+        else {
+          const pref = s.doors.find((d) => d[1] === plan.route) || s.doors.find((d) => d[1] === "crawl") || s.doors[0];
+          if (pref) go(s, pref[0], -s.D - 1.5, false, false); else stop();
+        }
+      } else if (low && s.hearts.length) { const [, h] = near(s.hearts); go(s, h[0], h[1], false, false); }
+      else if (plan.stay && !s.en.length) stop();
+      else if (s.en.length) {
+        const [d, q] = near(s.en);
+        const crowd = s.en.filter((e) => Math.hypot(e[0] - s.x, e[1] - s.z) < 2.2).length;
+        if ((crowd >= 3 || (low && d < 1.3)) && dashT <= 0) { go(s, s.x - (q[0] - s.x), s.z - (q[1] - s.z), false, false); I().dash = true; dashT = 8; }
+        else if (d < 0.95) go(s, q[0] + (q[1] - s.z) * 0.8, q[1] - (q[0] - s.x) * 0.8, true, false);
+        else if (d < 2.2) go(s, q[0], q[1], true, false);
+        else go(s, q[0], q[1], false, t % 7 < 4);
+      } else if (s.exit && s.rdoors.length) {
+        const pref = plan.rewards || [];
+        const d = s.rdoors.slice().sort((a, b) => (pref.indexOf(a[3]) < 0 ? 99 : pref.indexOf(a[3])) - (pref.indexOf(b[3]) < 0 ? 99 : pref.indexOf(b[3])))[0];
+        go(s, d[0], d[1], false, false);
+      } else if (s.exit) go(s, 0, -s.D - 1.5, false, false);
+      else if (s.coins.length) { const [, c] = near(s.coins); go(s, c[0], c[1], false, false); }
+      else go(s, Math.sin(t / 9) * 2, Math.cos(t / 13) * 2, false, false);
+      await sleep(70 + (plan.lag | 0));
+    }
+    stop();
+  };
+  const run = loop();
+  return { plan, st, async end() { on = false; await run; } };
+}
+
+/* the same record on every client at one settled step, in the run with the given number (or every run) */
+async function at(pages, world, expr, tag) {
+  const now = Math.max(...pages.map((P) => rs(P, "RS.f")));
+  const F = Math.ceil((now + 60) / 4) * 4;
+  const key = "__rec" + F + "_" + (world === null ? "all" : world);
+  for (const P of pages) P.ev(`(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); if (${world === null ? "true" : "g.mwW === " + world}) { (window.${key} = window.${key} || {})[g.mwW] = JSON.stringify(${expr}); } }; })()`);
+  await until(() => pages.every((P) => rs(P, "Math.min(RS.f, MW.ok)") > F + 4), 40000, tag + " settle");
+  const recs = pages.map((P) => P.ev(`JSON.stringify(window.${key} || null)`));
+  return { F, same: recs.every((r) => r === recs[0]), recs: recs.map((r) => JSON.parse(r)) };
+}
+/* test aid, the same on every client at the same steps: a hero of these seats below half health in their own run is healed every
+   4 s, so the simple pilot survives long enough to reach the shop. It changes no rule of the game and is off for anyone who is
+   meant to fall. A later call sets the seats from its own step on. */
+async function medic(pages, seats) {
+  const now = Math.max(...pages.map((P) => rs(P, "RS.f")));
+  const F = Math.ceil((now + 120) / 240) * 240;
+  for (const P of pages) P.ev(`(() => { const M = window.__med = window.__med || [];
+    M.push([${F}, ${JSON.stringify(seats)}]);
+    if (M.length > 1) return;
+    const A = window.__RB.atF = window.__RB.atF || {};
+    const heal = (fr) => { let S = []; for (const m of window.__med) if (m[0] <= fr) S = m[1];
+      for (const q of g.ps) if (S.indexOf(q.seat) >= 0 && q.mwH === g.mwW && !q.dead && !q.mwOut && !q.down && q.hp < q.maxHp * 0.5) q.hp = q.maxHp; };
+    for (let f = ${F}; f < ${F} + 240 * 2000; f += 240) { const prev = A[f], fr = f; A[f] = () => { if (prev) prev(); heal(fr); }; }
+  })()`);
+  return F;
+}
+const WORLD = `({ scene: g.scene, area: g.area || null, room: g.areaRoom === undefined ? null : g.areaRoom, kind: g.kind, roomN: g.roomN, step: g.step, objective: g.kind && typeof KINDS !== 'undefined' && KINDS[g.kind] ? KINDS[g.kind].sub : null,
+  gold: g.gold, insp: g.insp, fams: (g.fams || []).slice(), charms: (g.charms || []).map(c => c && (c.id || c)),
+  en: g.enemies.filter(e => !e.dead).map(e => [e.id, e.type, Math.round(e.hp * 10) / 10, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100]).slice(0, 12),
+  hz: (g.hazards || []).length, pvp: g.mwPvp | 0,
+  heroes: g.ps.filter(q => q.seat >= 0).map(q => [q.seat, q.mwH, Math.round(q.hp * 10) / 10, q.mwOut || (q.dead ? 'dead' : ''), (q.mwBag || []).join('')]) })`;
+
+/* regression watch (MULTIPLAYER.md): counts every start of practice and of the old wave battle on this page */
+const WATCH = `(() => { if (window.__watch) return; window.__watch = { practice: 0, battle: 0 };
+  const sp = startPractice; startPractice = function () { window.__watch.practice++; return sp.apply(this, arguments); };
+  const bc = Battle.create; Battle.create = function () { window.__watch.battle++; return bc.apply(this, arguments); }; })()`;
+async function host(file, label) {
+  const P = await makePage(file, label);
+  P.ev(WATCH);
+  P.ev("document.getElementById('onlineBtn').click()");
+  lobbyBtn(P, /^Host a game$/);
+  await until(() => P.ev("window.__NET.S.st") === "host" && P.ev("window.__NET.S.code"), 30000, label + " room code");
+  return P;
+}
+async function join(file, label, code) {
+  const P = await makePage(file, label);
+  P.ev(WATCH);
+  P.ev("document.getElementById('onlineBtn').click()");
+  lobbyBtn(P, /^Join with a code$/);
+  P.w.document.querySelector("#lobbyBody input").value = code;
+  lobbyBtn(P, /^Join$/);
+  await until(() => P.ev("window.__NET.S.accepted"), 30000, label + " accepted");
+  return P;
+}
+
+
+module.exports = { NAV, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, WORLD, host, join };

@@ -736,7 +736,8 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 <h2 style="margin:0 0 10px">Play with Friends!</h2>
 <div class="fwRow"><button class="btn" id="coopBtn">Co-op run · online</button><p>Up to 4 players on phones or computers clear a run together. One hosts and shares a code. The host can fill empty seats with bots.</p></div>
 <div class="fwRow"><button class="btn" id="coopBotBtn">Co-op run · bots</button><p>You and up to 3 bot teammates clear a run together on this computer. No internet needed.</p></div>
-<div class="fwRow"><button class="btn" id="onlineBtn">PvP · online</button><p>Up to 4 players over the internet: duel, 3-way, free-for-all, 2 vs 2, PvPvE and Arena, with invasion items. The host can fill empty seats with bots to play alone.</p></div>
+<div class="fwRow"><button class="btn" id="onlineBtn">PvP campaign · online</button><p>2 to 4 players, each in their own real campaign run from the same start: Duel, 3-way, free-for-all, Teams or PvPvE. Buy invasion items in your run's shop and use them to enter a rival's run.</p></div>
+<div class="fwRow"><button class="btn ghost" id="arenaOnlineBtn">Arena · online</button><p>The older quick PvP arena with six modes and bots. It does not use the campaign yet.</p></div>
 <div class="fwRow"><button class="btn" id="versusBtn">PvP · this computer</button><p>Fight bots, watch bots fight, or add a second player on the same keyboard.</p></div>
 <button class="btn ghost" id="friendsBack">Back</button>
 </dialog>
@@ -3630,7 +3631,7 @@ function leadP() { if (g.ps && g.ps.length > 1) for (const q of g.ps) if (q.nid 
 function nearestP(x, z) {
   let best = null, bd = 1e9;
   for (const p of g.ps) {
-    if (p.dead || p.down) continue;
+    if (p.dead || p.down || p.mpIg) continue;
     const d = g.view === 'side' ? Math.hypot(p.x - x, p.y - z) : Math.hypot(p.x - x, p.z - z);
     if (d < bd) { bd = d; best = p; }
   }
@@ -3646,7 +3647,7 @@ function updateCoins(dt) {
   for (const c of g.coins) {
     c.life -= dt;
     const p = nearestP(c.x, c.z);
-    if (p) {
+    if (p && !(g.pvp && p.mwH !== g.mwW)) {   /* a visitor never picks up another player's gold */
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || 0.001;
       if (d < 2.2) { c.x += dx / d * 8 * dt; c.z += dz / d * 8 * dt; }
       if (d < 0.5) { c.dead = true; g.gold += c.n; pop('+' + c.n + 'g', c.x, 1.2, c.z, 'gold'); sfx('coin'); }
@@ -3690,7 +3691,7 @@ function updateBolts(dt) {
     if (b.life <= 0 || Math.abs(b.x) > W - 0.05 || Math.abs(b.z) > D - 0.05) { b.dead = true; burst(b.x, 0.7, b.z, 3, 0xffe08a, 2, 0.07); continue; }
     if (A && A.boltHit && A.boltHit(b)) { b.dead = true; continue; }
     const pr = propAt(b.x, b.z, 0.08, true);
-    if (versus && !pr && vsOpponents(b.owner).some(q=>
+    if ((versus || g.pvp) && !pr && b.owner && vsOpponents(b.owner).some(q=>
       Math.hypot(q.x-b.x,q.z-b.z)<TUNE.pR+.14 &&
       vsHit(b.owner,q,true,b.base,b.vx/TUNE.boltSpeed*1.6,b.vz/TUNE.boltSpeed*1.6,false))){
       b.dead=true;continue;
@@ -7726,6 +7727,7 @@ function kill(e, quiet) {
   if (hasMast('midas')) { g.midasN = (g.midasN || 0) + 1; if (g.midasN >= 2) { g.midasN = 0; gold++; } }
   g.frzN = (g.frzN || 0) + 1;
   { const hk = (hasMast('thirst') ? 2 : 0) + lv('leech'); if (hk && g.p) smallHeal(g.p, hk); }
+  if (g.pvp && g.p && g.p.mwH !== g.mwW) gold = 0;   /* campaign PvP: a visitor's kills pay nothing into the run they visit */
   g.gold += gold;
   if (gold) { pop('+' + gold + 'g', ex, ey + 0.9, ez, 'gold'); sfx('coin'); if (g.view === 'side') rushGold(gold); }
   sfx('kill');
@@ -7795,13 +7797,13 @@ function loseHeart() {
 function knockOut() {
   if (versus) { g.p.hp=0; g.p.dead=true; return; }
   const p = g.p;
-  if (g.windLeft > 0) {
+  if (g.windLeft > 0 && !(g.pvp && p.mwH !== g.mwW)) {
     g.windLeft--; p.hp = Math.round(p.maxHp * 0.5); p.iframe = 2;
     burst(p.x, g.view === 'side' ? p.y + 0.5 : 0.6, g.view === 'side' ? 0.3 : p.z, 26, 0xffd166, 6, 0.16);
     banner('SECOND WIND', 'Back up with 50% HP', 0, 1.6); sfx('clear');
     return;
   }
-  if (g.ps.length > 1 && typeof coopDown === 'function' && coopDown(p)) return;
+  if ((g.ps.length > 1 || g.pvp) && typeof coopDown === 'function' && coopDown(p)) return;
   p.hp = 0; p.dead = true; g.deadT = 1.4;
   burst(p.x, g.view === 'side' ? p.y + 0.5 : 0.6, g.view === 'side' ? 0.3 : p.z, 26, 0xeef2ff, 6, 0.16);
   banner('KNOCKED OUT', '', 0, 2);
@@ -8086,7 +8088,7 @@ function autoAim(c) {
   if (c.aim && (c.ax || c.az)) { g.p.face = Math.atan2(c.ax, c.az); return; }   // aimed by hand (the mouse pointer or the aim stick): swing exactly there
   const p = g.p, moving = c.mag > 0.2, base = moving ? Math.atan2(c.mx, c.mz) : p.face;
   let best = null, bd = 1e9;
-  for (const e of versus ? g.enemies.concat(vsOpponents(p)) : g.enemies) {
+  for (const e of (versus || g.pvp) ? g.enemies.concat(vsOpponents(p)) : g.enemies) {
     if (e.dead || e.spawnT > 0 || e.off) continue;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) - e.r;
     if (d > TUNE.aimRange) continue;
@@ -8100,13 +8102,13 @@ function swingHit() {
   const reach = TUNE.reach * reachMul();
   const still = takeStill();
   let hits = 0;
-  for (const e of versus ? g.enemies.concat(vsOpponents(p)) : g.enemies) {
+  for (const e of (versus || g.pvp) ? g.enemies.concat(vsOpponents(p)) : g.enemies) {
     if (e.dead || e.spawnT > 0 || e.off) continue;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 0.001;
     if (d - e.r > reach) continue;
     if (Math.abs(angDiff(Math.atan2(dx, dz), p.face)) > arcH() && d > e.r + 0.5) continue;
     /* stagger 0: a sword hit pushes a foe but never freezes it or cancels its wind-up, so no stun-lock (V, Dec 17) */
-    if (versus && g.ps.includes(e)) {
+    if ((versus || g.pvp) && g.ps.includes(e)) {
       if(vsHit(p,e,false,TUNE.base[c],dx/d*TUNE.kb[c],dz/d*TUNE.kb[c],c===2)){hits++;magHit(p);}
       continue;
     }
@@ -8140,7 +8142,7 @@ const NO_STOMP = { spiker: 1, bh_ringer: 1, cr_sparker: 1, pl_maw: 1, sw_bramble
 function canStomp(e) { return !e.noStomp && !NO_STOMP[e.type] && !e.fly; }
 function leapStomp(kx, kz) {
   const p = g.p; let best = null, bd = 1e9;
-  if (versus) {
+  if (versus || g.pvp) {
     const target = vsOpponents(p).find(q => Math.hypot(q.x-p.x,q.z-p.z)<2*TUNE.pR+.5);
     if(target && vsHit(p,target,false,TUNE.stompBase,3*p.dashDx,3*p.dashDz,false)){
       sfx('stomp');p.iframe=Math.max(p.iframe,.2);return;
@@ -15290,6 +15292,11 @@ function platSlash(pl, big) {
       magHit(pl);
     }
   }
+  if (g.pvp) for (const q of vsOpponents(pl)) {
+    const dx = (q.x - pl.x) * pl.dir;
+    if (dx < -0.5 || dx > reach + PLAT.hw || Math.abs(q.y + 0.5 - py) > 1.1) continue;
+    if (vsHit(pl, q, false, big ? TUNE.base[2] : TUNE.sideBase, pl.dir * (big ? 7 : 4), 0, big)) { hits++; magHit(pl); }
+  }
   const po = g.ad.po; if (po && po.onSlash) hits += po.onSlash(pl, reach, big) || 0;
   g.arc = { t: 0.13, reach, side: true, dir: pl.dir, big };
   if (hits > 0) { g.hitstop = Math.max(g.hitstop, TUNE.hitStop * (big ? 1.6 : 1)); sfx('hit'); if (big) shake(0.15); }
@@ -15348,6 +15355,9 @@ function platBolts(dt) {
         if (!e.heavy && !e.dead) e.kx = (e.kx || 0) + Math.sign(b.vx) * 1.6;
         b.dead = true; burst(b.x, b.y, 0.3, 4, 0xffe08a, 3, 0.08);
         break;
+      }
+      if (!b.dead && g.pvp && b.owner) for (const q of vsOpponents(b.owner)) {
+        if (Math.abs(q.x - b.x) < PLAT.hw + 0.14 && b.y > q.y - 0.1 && b.y < q.y + 1.2 && vsHit(b.owner, q, true, b.base, Math.sign(b.vx) * 1.6, 0, false)) { b.dead = true; break; }
       }
       if (!b.dead && platPtSolid(lev, b.x, b.y)) { b.dead = true; burst(b.x, b.y, 0.3, 3, 0xffe08a, 2, 0.07); }
     }
@@ -19334,7 +19344,7 @@ $('versusBtn').onclick = vsMenu;
 /* one way in to every co-op and PvP mode (V, Dec 18). Each button keeps its own handler; the hub closes first */
 $('friendsBtn').onclick = () => $('friendsPanel').showModal();
 $('friendsBack').onclick = () => $('friendsPanel').close();
-$('friendsPanel').addEventListener('click', e => { if (e.target.closest && e.target.closest('#coopBtn,#coopBotBtn,#onlineBtn,#versusBtn')) $('friendsPanel').close(); }, true);
+$('friendsPanel').addEventListener('click', e => { if (e.target.closest && e.target.closest('#coopBtn,#coopBotBtn,#onlineBtn,#arenaOnlineBtn,#versusBtn')) $('friendsPanel').close(); }, true);
 $('vsExit').onclick = () => { if (versus) toMenu(); else vsClear(); };
 $('versusPanel').oncancel = e => { e.preventDefault(); $('vsExit').click(); };
 $('vsLab').onclick = () => { $('vsExit').click(); openArena(); };
@@ -19377,19 +19387,33 @@ function vsRoom() {
   if (v.mode===4) { g.waves=buildWaves(); g.waveT=2; }
   banner('THE CRAWL',v.mode===3?'P1 + P3 vs P2 + P4':'Last fighter standing',0,1.4);
 }
+/* campaign PvP (MULTIPLAYER.md, Dec 18): who may hit whom inside one run. Everyone who lives in the run may hit any rival
+   there; a visitor's ticket says whom they may hit and be hit by (any rival, only their mark, or only other invaders) */
+const MP_TG = ['rivals', 'mark', 'rivals', 'invaders'];
+function mpAllows(a, b) {
+  if (a.mwH === g.mwW || !(a.mwT >= 0)) return true;
+  const t = MP_TG[a.mwT];
+  return t === 'mark' ? b.seat === a.mwG : t === 'invaders' ? b.mwH !== g.mwW && b.mwT >= 0 : true;
+}
+function mpCanHit(a, b) {
+  return a !== b && a.team !== b.team && !a.dead && !b.dead && !a.down && !b.down && !a.mwOut && !b.mwOut && b.seat >= 0 && mpAllows(a, b) && mpAllows(b, a);
+}
 function vsOpponents(p) {
+  if (g.pvp) return g.ps.filter(q => mpCanHit(p, q));
   return g.ps.filter(q=>!q.dead && q.team!==p.team);
 }
 function vsHit(a,b,shot,base,kx,kz,fin) {
-  if (a.dead || b.dead || a.team===b.team || b.iframe>0 || b.dashI>0 || g.countT>0) return false;
+  if (g.pvp ? !mpCanHit(a, b) || b.iframe > 0 || b.dashI > 0 : (a.dead || b.dead || a.team===b.team || b.iframe>0 || b.dashI>0 || g.countT>0)) return false;
   const hit=withP(a,()=>calcHit(shot?'shot':'slash',b,base,{fin}));
   const damage=Math.max(1,Math.round(hit.dmg));
   b.hp=Math.max(0,b.hp-damage); b.iframe=shot ? .14 : .21;
+  if (g.pvp) g.mwPvp = (g.mwPvp | 0) + damage;   /* hero-on-hero damage in this run (campaign PvP) */
   b.kvx+=kx; b.kvz+=kz;
-  burst(b.x,.65,b.z,8,hit.crit?0xffdd44:0xff6756,4,.14);
-  pop('-'+damage,b.x,1.25,b.z,hit.crit?'crit':'hurt');
+  const sv = g.view === 'side';
+  burst(b.x,sv?b.y+.6:.65,sv?.3:b.z,8,hit.crit?0xffdd44:0xff6756,4,.14);
+  pop('-'+damage,b.x,sv?b.y+1.25:1.25,sv?.5:b.z,hit.crit?'crit':'hurt');
   shake(fin ? .18 : .06); sfx(hit.crit?'crit':'hit');
-  if (!b.hp) b.dead=true;
+  if (!b.hp) { if (g.pvp) withP(b, knockOut); else b.dead=true; }
   return true;
 }
 function vsControl(p) {
@@ -20688,18 +20712,19 @@ const NET = (function () {
       g.curB = null;
     }
     if (S.gWait && !guestPls().some(q => q.nx && q.nx.gpick)) { S.gWait = false; _hint(''); }
-    if (h && h.down && !g.ps.some(q => q !== h && !q.dead && !q.down)) { h.down = false; h.hp = Math.max(1, Math.round(h.maxHp * 0.3)); h.iframe = 1.5; }
+    if (h && h.down && !h.mwOut && !g.ps.some(q => q !== h && !q.dead && !q.down)) { h.down = false; h.hp = Math.max(1, Math.round(h.maxHp * 0.3)); h.iframe = 1.5; }
   }
   function dropAll() { for (const sl of S.gs) if (sl) dropGuest(sl); }
   function reviveAll() {
     for (const q of g.ps) {
-      if (!q.down || q.dead) continue;
+      if (!q.down || q.dead || q.mwOut) continue;
       q.down = false; q.hp = Math.max(1, Math.round(q.maxHp * 0.3)); q.iframe = 1.5;
       _pop('BACK UP', q.x, (g.view === 'side' ? q.y : 0) + 1.8, g.view === 'side' ? 0.5 : q.z, 'heal');
     }
   }
   function down(p) {
     if (!p) return false;
+    if (g.pvp) return mwDown(p);
     let up = false;
     for (const q of g.ps) if (q !== p && !q.dead && !q.down) up = true;
     if (up) {
@@ -23803,7 +23828,11 @@ const NET = (function () {
     simV: { p: null, ui: null, camY: 0 }, lcamY: 0, ups: {}, st: null, f: 0, known: [], inp: [], used: [], dropF: [], snaps: new Map(), loadF: -1, rbTo: Infinity,
     acc: 0, lastT: 0, endF: -1, fin: false, finAt: 0, paused: false, cq: [], dropQ: [], myH: new Map(), finH: new Map(), remH: new Map(), badH: new Set(),
     skew: [], skewE: 0, speed: 1, ackFrom: [], acked: [], lagSince: [], byeFrom: [], uiKey: '', hide: null, cc: null, msgAt: 0, sentAt: 0, emits: [], urgent: false,
-    desync: 0, leadShell: null, stall: 0, stallAt: 0, tagAt: 0, beginAt: 0, hostRb: false, credited: false, sv: null, rolls: 0, reFrames: 0 };
+    desync: 0, leadShell: null, stall: 0, stallAt: 0, tagAt: 0, beginAt: 0, hostRb: false, credited: false, sv: null, rolls: 0, reFrames: 0,
+    own: 0, wid: 0, mw: null };
+  /* the hero of seat p in the game being stepped: the world's own hero (g.p) or a friend or visitor */
+  function rbHero(p) { if (g.p && g.p.seat === p) return g.p; for (const q of g.ps) if (q.seat === p) return q; return null; }
+  const rbLead = () => RS.me === RS.own;
   /* state that lives outside g: the vault's seen list, the co-op slots the run uses, the hub's doors */
   RB_EXTRA.push(TV_SEEN, RS.gs, gates);
   RB_XLETS.push([() => TRS.curse, v => { TRS.curse = v; }], [() => TRS.ord, v => { TRS.ord = v; }], [() => TRS.pactLast, v => { TRS.pactLast = v; }],
@@ -24045,7 +24074,7 @@ const NET = (function () {
   const rbV0 = r => (typeof r === 'number' ? r : r.v) >>> 0;
   function rbSanC(c) {
     if (!Array.isArray(c) || c.length < 3) return null;
-    const t = str(c[0], 1); if (!t || 'qkbswrhxd'.indexOf(t) < 0) return null;
+    const t = str(c[0], 1); if (!t || 'qkbswrhxdVRTGF'.indexOf(t) < 0) return null;
     return [t, int(c[1], -1, 999), typeof c[2] === 'string' ? str(c[2], 40) : int(c[2], -1, 1e6)];
   }
   function rbSanR(r) {
@@ -24072,7 +24101,7 @@ const NET = (function () {
   /* ---------- the game is shared; a few things stay this phone's own (who you are, your screen, your camera) ---------- */
   function rbRoomKey() { return g.scene + '|' + g.area + '|' + g.areaRoom + '|' + g.step + '|' + g.roomsWon + '|' + g.roomsLost + '|' + g.view; }
   function rbLocalUi() {
-    if (RS.me === 0) return RS.simV.ui;
+    if (rbLead()) return RS.simV.ui;
     const lp = RS.lp; if (!lp || lp.dead || g.ps.indexOf(lp) < 0 || !lp.nx) return null;
     const nx = lp.nx;
     return nx.gpick ? 'pick' : (nx.shop && !nx.left ? 'shop' : null);
@@ -24080,7 +24109,7 @@ const NET = (function () {
   function rbEnter() {
     RS.lcamY = g.camY; RS.lsel = g.sel; RS.ltab = g.shopTab; RS.camKey = rbRoomKey();
     const v = RS.simV;
-    g.p = v.p; g.ui = v.ui; g.camY = v.camY; g.me = RS.pls[0] || v.p;
+    g.p = v.p; g.ui = v.ui; g.camY = v.camY; g.me = RS.mw ? v.p : (RS.pls[0] || v.p);
     RS.sv = [S.role, S.mirror, S.gs, S.phase, META.ups, S.cap];
     S.role = 'host'; S.mirror = false; S.gs = RS.gs; S.phase = 'rb'; META.ups = RS.ups; S.cap = null;
     RS.sim = true;
@@ -24089,6 +24118,7 @@ const NET = (function () {
     RS.simV = { p: g.p, ui: g.ui, camY: g.camY };
     const sv = RS.sv; S.role = sv[0]; S.mirror = sv[1]; S.gs = sv[2]; S.phase = sv[3]; META.ups = sv[4]; S.cap = sv[5];
     RS.sim = false;
+    if (RS.mw) RS.lp = rbHero(RS.me);
     g.me = RS.lp || g.p;
     g.ui = rbLocalUi();
     g.camY = RS.camKey === rbRoomKey() ? RS.lcamY : RS.simV.camY;
@@ -24128,7 +24158,7 @@ const NET = (function () {
   function rbPut(p, fr, r) {
     if (p === RS.me || p < 0 || p >= RS.n || fr !== RS.known[p]) return false;
     RS.inp[p].set(fr, r); RS.known[p]++; RS.lastV[p] = rbV0(r);
-    if (fr < RS.f && fr < RS.dropF[p]) { const u = RS.used[p].get(fr); if (u === undefined || !rbEqR(u, r)) RS.rbTo = Math.min(RS.rbTo, fr); }
+    if (fr < RS.f && fr < RS.dropF[p]) { const u = RS.used[p].get(fr); if (u !== null && (u === undefined || !rbEqR(u, r))) RS.rbTo = Math.min(RS.rbTo, fr); }
     if (p === 0 && typeof r === 'object') for (const c of r.c) {
       if (c[0] !== 'q') continue;
       const x = RS.slotIdx[c[1]];
@@ -24142,7 +24172,11 @@ const NET = (function () {
   /* ---------- one game step, the same on every phone ---------- */
   function rbCmd(p, c) {
     const t = c[0], a = c[1], b = c[2];
-    if (p === 0) {
+    if (RS.mw) {
+      if (t === 'q') { if (p === 0) mwDrop(RS.slotIdx[a]); return; }
+      if ('VRTGF'.indexOf(t) >= 0) { mwCmd(p, c); return; }
+    }
+    if (p === RS.own && (!RS.mw || (g.p && g.p.seat === p && !g.p.mwOut))) {
       if (t === 'q') {
         const sl = RS.gs[a]; if (!sl) return;
         dropGuest(sl); RS.gs[a] = null;
@@ -24161,8 +24195,8 @@ const NET = (function () {
       else if (t === 'x') leaveShop();
       return;
     }
-    const pl = RS.pls[p];
-    if (!pl || pl.dead || g.ps.indexOf(pl) < 0) return;
+    const pl = RS.mw ? rbHero(p) : RS.pls[p];
+    if (!pl || pl.dead || g.ps.indexOf(pl) < 0 || (RS.mw && (pl.mwOut || !pl.nx))) return;
     if (t === 'k') guestChoose(pl, a, b);
     else if (t === 'd') guestDice(pl, b);
     else if ('bswrhx'.indexOf(t) >= 0) guestShopCmd(pl, t, a, b);
@@ -24233,13 +24267,19 @@ const NET = (function () {
   }
   function rbSim(fr) {
     if (fr % RB_K === 0 && fr !== RS.loadF && fr >= Math.floor(RS.c0 / RB_K) * RB_K) RS.snaps.set(fr, rbSave());
-    if (fr % RS.hashEvery === 0) { RS.myH.set(fr, rbHash(false)); if (RS.dbg && fr <= RS.dbg) RS.dumps.set(fr, rbDumpAll()); }
+    /* campaign PvP: a run with nobody in it waits (it changes not at all) until someone arrives */
+    if (RS.mw && g.mwFz && !mwHasArr(fr)) { for (let p = 0; p < RS.n; p++) RS.used[p].set(fr, null); return; }
+    if (fr % RS.hashEvery === 0) { RS.myH.set(RS.mw ? fr * 8 + RS.wid : fr, rbHash(false)); if (RS.dbg && fr <= RS.dbg) RS.dumps.set(fr, rbDumpAll()); }
     if (RB.atF && RB.atF[fr]) RB.atF[fr]();   // tests only: run the same game event on every phone at the same step
     const recs = [];
-    for (let p = 0; p < RS.n; p++) { const r = rbRec(p, fr); RS.used[p].set(fr, r); recs.push(r); }
-    for (let p = 0; p < RS.n; p++) { const r = recs[p]; if (typeof r === 'object') for (const c of r.c) rbCmd(p, c); }
-    RS.cc = rbDec(rbV0(recs[0]));
-    for (let p = 1; p < RS.n; p++) { const pl = RS.pls[p]; if (pl && !pl.dead) pl.ctl = rbDec(rbV0(recs[p])); }
+    for (let p = 0; p < RS.n; p++) recs.push(rbRec(p, fr));
+    if (RS.mw) mwArrive(fr);
+    for (let p = 0; p < RS.n; p++) RS.used[p].set(fr, RS.mw && !rbHero(p) ? null : recs[p]);
+    for (let p = 0; p < RS.n; p++) { const r = recs[p]; if (typeof r === 'object') for (const c of r.c) if (!RS.mw || c[0] === 'q' || rbHero(p)) rbCmd(p, c); }
+    const ow = g.p;
+    RS.cc = rbDec(rbV0(RS.mw && (!ow || ow.mwOut || ow.dead || ow.seat !== RS.own) ? RB_NEUTRAL : recs[RS.own]));
+    if (RS.mw) { for (const pl of g.ps) if (pl !== g.p && pl.seat >= 0 && pl.seat < RS.n && !pl.dead) pl.ctl = rbDec(rbV0(recs[pl.seat])); }
+    else for (let p = 1; p < RS.n; p++) { const pl = RS.pls[p]; if (pl && !pl.dead) pl.ctl = rbDec(rbV0(recs[p])); }
     for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
     DRB.lastW = 0;
     if (g.mode === 'play') {
@@ -24248,14 +24288,19 @@ const NET = (function () {
       if (g.view === 'side' && g.mode === 'play' && g.p) { const look = g.p.y - (g.scene === 'boss' ? 2.6 : 2.0); g.camY += (look - g.camY) * 0.18; }
     }
     if (g.curB) bSave(g.curB);
-    if (g.mode !== 'play' && RS.endF < 0) RS.endF = fr;
+    if (RS.mw) mwPost(fr);
+    else if (g.mode !== 'play' && RS.endF < 0) RS.endF = fr;
   }
   function rbRollback() {
     let s = Math.floor(RS.rbTo / RB_K) * RB_K;
+    const to0 = RS.rbTo;
     while (s >= 0 && !RS.snaps.has(s)) s -= RB_K;
+    /* campaign PvP: right after moving to another run, the first save is the step you arrived on, which need not be a multiple of RB_K */
+    if (s < 0 && RS.mw && RS.c0 <= RS.rbTo && RS.snaps.has(RS.c0)) s = RS.c0;
     RS.rbTo = Infinity;
-    if (s < 0) { RS.err = 'no save to go back to'; RS.desync++; return; }
+    if (s < 0) { RS.err = 'no save to go back to'; RS.errAt = { to: to0, f: RS.f, c0: RS.c0, wid: RS.wid, keys: [...RS.snaps.keys()].slice(-6) }; RS.desync++; return; }
     rbLoad(RS.snaps.get(s));
+    if (RS.mw) mwForget(RS.wid, s);
     RS.loadF = s;
     if (RS.endF >= s) RS.endF = -1;
     RS.re = true; RS.rolls++;
@@ -24282,12 +24327,13 @@ const NET = (function () {
     RS.acc -= n * STEP; if (RS.acc < 0) RS.acc = 0; if (RS.acc > 4 * STEP) RS.acc = 4 * STEP;
     for (let i = 0; i < n; i++) rbSample();
     if (RS.rbTo >= RS.f) RS.rbTo = Infinity;
-    if (n > 0 || RS.rbTo < RS.f) {
+    if (n > 0 || RS.rbTo < RS.f || (RS.mw && !MW.res)) {
       rbEnter();
       try {
-        RS.c0 = rbConf();
+        RS.c0 = RS.mw ? Math.min(rbConf(), MW.lo) : rbConf();
         if (RS.rbTo < RS.f) rbRollback();
         for (let i = 0; i < n; i++) { rbSim(RS.f); RS.f++; }
+        if (RS.mw && !MW.res) mwAfterSim();
       } catch (e) { RS.err = String((e && e.stack) || e).slice(0, 500); try { console.error(e); } catch (e2) { /* ignore */ } }
       finally { rbExit(); }
     }
@@ -24301,27 +24347,30 @@ const NET = (function () {
   }
   function rbAfter(now) {
     const conf = rbConf();
-    if (RS.rbTo === Infinity) for (const [fr, h] of RS.myH) {
-      if (fr > conf || fr >= RS.f) continue;
-      RS.myH.delete(fr);
-      if (RS.finH.has(fr)) continue;
-      RS.finH.set(fr, h);
-      const a = RS.remH.get(fr); if (a) { for (const x of a) if (x !== h) rbBad(fr); RS.remH.delete(fr); }
+    /* campaign PvP: a check number is kept per run (step * 8 + run) and is final once every run has played that step for good */
+    const hf = k => RS.mw ? Math.floor(k / 8) : k;
+    if (RS.rbTo === Infinity) for (const [k, h] of RS.myH) {
+      const fr = hf(k);
+      if (fr > conf || fr >= RS.f || (RS.mw && fr > MW.ok)) continue;
+      RS.myH.delete(k);
+      if (RS.finH.has(k)) continue;
+      RS.finH.set(k, h);
+      const a = RS.remH.get(k); if (a) { for (const x of a) if (x !== h) rbBad(k); RS.remH.delete(k); }
     }
     if (now - RS.pruneAt > 500) {
       RS.pruneAt = now;
       for (let p = 0; p < RS.n; p++) {
-        let lo = Math.min(conf, RS.known[p]);
+        let lo = Math.min(conf, RS.known[p], RS.mw ? MW.lo : Infinity);
         if (RS.me === 0) { for (let q = 1; q < RS.n; q++) if (q !== p && rbLive(q)) lo = Math.min(lo, RS.ackFrom[q][p]); }
         else if (p === RS.me) lo = Math.min(lo, RS.ackFrom[0][p]);
         lo -= 60;
         for (const fr of RS.inp[p].keys()) if (fr < lo) RS.inp[p].delete(fr);
         for (const fr of RS.used[p].keys()) if (fr < conf - 10) RS.used[p].delete(fr);
       }
-      const sk = Math.floor(Math.min(conf, RS.f) / RB_K) * RB_K;
+      const sk = Math.floor(Math.min(conf, RS.f, RS.mw ? MW.lo : Infinity) / RB_K) * RB_K;
       for (const fr of RS.snaps.keys()) if (fr < sk) RS.snaps.delete(fr);
-      for (const fr of RS.finH.keys()) if (fr < conf - 1200) RS.finH.delete(fr);
-      for (const fr of RS.remH.keys()) if (fr < conf - 1200) RS.remH.delete(fr);
+      for (const k of RS.finH.keys()) if (hf(k) < conf - 1200) RS.finH.delete(k);
+      for (const k of RS.remH.keys()) if (hf(k) < conf - 1200) RS.remH.delete(k);
     }
     /* keep the phones' step counts together: a phone that is ahead runs a little slower until the others catch up */
     let sk = 0;
@@ -24334,6 +24383,7 @@ const NET = (function () {
     if (!RS.on) return;
     rbSend(now, false);
     rbUi(now);
+    if (RS.mw) mwHud(now);
     if (now - RS.tagAt > 250) { RS.tagAt = now; try { netTag(); } catch (e) { /* ignore */ } }
   }
 
@@ -24374,7 +24424,7 @@ const NET = (function () {
       }
       const d = { v: V, k: S.code, rb: 3, sid: RS.sid, fr: me, f: RS.f, A: RS.known.slice(), I,
         ad: host ? RS.advE.map(x => Math.round((x || 0) * 10) / 10) : Math.round((RS.advE[0] || 0) * 10) / 10,
-        H: Array.from(RS.finH).slice(-3) };
+        H: Array.from(RS.finH).slice(RS.mw ? -8 : -3) };
       if (host && RS.st && RS.acked.some((a, q) => q > 0 && !a && rbLive(q))) d.st = RS.st;
       if (extra) Object.assign(d, extra);
       return d;
@@ -24417,7 +24467,7 @@ const NET = (function () {
     const e = RS.f - int(d.f, 0, 1e9);
     RS.advE[q] = RS.advE[q] === null ? e : RS.advE[q] * 0.85 + e * 0.15;
     RS.tadv[q] = host ? num(d.ad, -1e5, 1e5) : (Array.isArray(d.ad) ? num(d.ad[me], -1e5, 1e5) : 0);
-    if (Array.isArray(d.H)) for (const x of d.H.slice(0, 4)) if (Array.isArray(x)) rbRemH(int(x[0], 0, 1e9), int(x[1], 0, 4294967295));
+    if (Array.isArray(d.H)) for (const x of d.H.slice(0, 8)) if (Array.isArray(x)) rbRemH(int(x[0], 0, 1e9), int(x[1], 0, 4294967295));
   }
   function rbSanSt(s) {
     if (!s || typeof s !== 'object') return null;
@@ -24431,7 +24481,9 @@ const NET = (function () {
     for (const x of s.sl) { const k = int(x, -1, MAXG - 1); if (k < 0 || sl.indexOf(k) >= 0) return null; sl.push(k); }
     const bots = [];
     if (Array.isArray(s.bots)) for (const x of s.bots.slice(0, MAXG)) { const k = int(x, -1, MAXG - 1); if (k >= 0 && sl.indexOf(k) < 0 && bots.indexOf(k) < 0) bots.push(k); }
-    return { sid, seed, lv, pr, ups, sl, bots };
+    const mw = s.mw ? mwSanSt(s.mw) : null;
+    if (s.mw && !mw) return null;
+    return { sid, seed, lv, pr, ups, sl, bots: mw ? [] : bots, mw };
   }
   function rbOnMsg(msg) {
     try {
@@ -24475,8 +24527,10 @@ const NET = (function () {
 
   /* ---------- starting, ending and leaving a run ---------- */
   function rbHostBegin(lv, pr) {
-    const sl = rbLiveSlots(), bots = RS.cbOn ? [0, 1, 2].filter(k => sl.indexOf(k) < 0) : [];
-    const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: pr || null, ups: Object.assign({}, META.ups), sl, bots };
+    const mwm = mwPickM(), sl = rbLiveSlots(), bots = RS.cbOn && !mwm ? [0, 1, 2].filter(k => sl.indexOf(k) < 0) : [];
+    const tseed = window.__RB && window.__RB.seed;   /* tests only: a fixed start */
+    const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: tseed != null ? tseed >>> 0 : (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: mwm ? null : pr || null, ups: Object.assign({}, META.ups), sl, bots };
+    if (mwm) st.mw = { m: mwm, inv: RS.mwInv ? 1 : 0, sh: RS.mwSh ? 1 : 0, pr: [20, 10, 12, 8] };
     const peers = sl.map(k => S.gs[k].peer);
     rbBegin(st);
     if (!RS.on) return;
@@ -24519,18 +24573,26 @@ const NET = (function () {
     RS.ups = Object.assign({}, st.ups);
     RS.simV = { p: g.p, ui: g.ui, camY: g.camY };
     RS.pls = []; RS.lp = null;
+    RS.mw = null; RS.own = 0; RS.wid = 0;
     rbEnter();
     try {
-      rbLoad(RS.base || rbSave());
+      const base = RS.base || rbSave();
+      if (st.mw) {
+        RS.mw = mwCfg(st.mw, st, pk.length);
+        mwBuild(st, base, me);
+      } else {
+      rbLoad(base);
       for (let k = 0; k < RS.gs.length; k++) RS.gs[k] = null;
       for (const k of st.sl) RS.gs[k] = newSlot(k, null);
       for (const k of bots) { RS.gs[k] = newSlot(k, null); RS.gs[k].bot = true; }
       RW.s = st.seed >>> 0; RP.s = hash2(st.seed, 1) >>> 0;
       newRun(st.lv, st.pr ? { area: st.pr.area, room: st.pr.room } : undefined);
+      g.pvp = false;
       RS.pls = [g.p].concat(st.sl.map(k => RS.gs[k] && RS.gs[k].pl));
       RS.lp = RS.pls[me] || null;
       for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
       if (g.curB) bSave(g.curB);
+      }
     } finally { rbExit(); }
     g.camY = RS.simV.camY;
     const N = RS.n, now = performance.now();
@@ -24545,7 +24607,8 @@ const NET = (function () {
     RS.desync = 0; RS.speed = 1; RS.skewE = 0; RS.uiKey = ''; RS.hide = null; RS.urgent = true; RS.stallAt = 0; RS.beginAt = now; RS.hostAt = now;
     RS.credited = false; RS.selfDropped = false; RS.rolls = 0; RS.reFrames = 0; RS.err = ''; RS.sendLog = []; RS.emits = []; RS.sentAt = 0;
     RS.pruneAt = now; RS.tagAt = 0; RS.lobbyMsg = ''; RS.c0 = 0;
-    RS.view = !host; RS.local = !!st.local; RS.bots = bots.length; RS.on = true;
+    RS.view = !host; RS.local = !!st.local; RS.bots = RS.mw ? 0 : bots.length; RS.on = true;
+    if (RS.mw) { RS.credited = true; MW.hudKey = ''; RS.lp = rbHero(me); try { mwRecolor(); } catch (e) { /* looks only */ } }   /* PvP awards no shards */
   }
   function rbButtons(guest) {
     const a = $('againBtn'), m = $('menuBtn');
@@ -24560,6 +24623,7 @@ const NET = (function () {
     g.me = g.p;
     RS.inp = []; RS.used = []; RS.snaps = new Map(); RS.myH = new Map(); RS.remH = new Map(); RS.cq = []; RS.qcmd = []; RS.dropQ = [];
     RS.paused = false; RS.cc = null;
+    mwReset();
     rbButtons(false);
   }
   function rbCredit() {
@@ -24606,7 +24670,7 @@ const NET = (function () {
   /* ---------- this phone's screens: picks and the shop come from the shared game, for your own hero ---------- */
   function rbShopKey() {
     const lp = RS.lp; if (!lp) return '';
-    if (RS.me === 0) return JSON.stringify([g.gold, (g.stock || []).map(it => it && it.id), g.charms, lp.hp | 0, lp.maxHp, g.shopMsg, g.rerolls, g.healBuys, g.sel, g.shopTab, SLOTS, lp.dice | 0]);
+    if (rbLead()) return JSON.stringify([g.gold, (g.stock || []).map(it => it && it.id), g.charms, lp.hp | 0, lp.maxHp, g.shopMsg, g.rerolls, g.healBuys, g.sel, g.shopTab, SLOTS, lp.dice | 0]);
     const nx = lp.nx || {}, B = lp.B || {};
     return JSON.stringify([g.gold, (nx.stock || []).map(it => it && it.id), B.charms, lp.hp | 0, lp.maxHp, nx.msg, nx.rr, g.healBuys, g.sel, g.shopTab, B.slots, lp.dice | 0]);
   }
@@ -24624,7 +24688,7 @@ const NET = (function () {
   }
   function rbUi(now) {
     if (RS.paused || RS.fin) return;
-    const ui = g.ui, lp = RS.lp, leader = RS.me === 0;
+    const ui = g.ui, lp = RS.lp, leader = rbLead();
     let key = '';
     if (ui === 'pick') key = leader ? 'P0:' + (g.pickSer | 0) : 'PG:' + (lp && lp.nx && lp.nx.gpick ? lp.nx.gpick.n : -1);
     else if (ui === 'shop') key = 'S:' + rbShopKey();
@@ -24663,7 +24727,8 @@ const NET = (function () {
   /* the other heroes on this phone */
   function rbRenderOthers(now) {
     const used = new Set(), who = [];
-    for (let i = 0; i < RS.n; i++) if (i !== RS.me) who.push([RS.pls[i], i === 0 ? RS.leadShell : HS[RS.pk[i]]]);
+    if (RS.mw) { for (const q of g.ps) if (q !== RS.lp && q.seat >= 0 && q.mwOut !== 'away') who.push([q, mwShell(q)]); }
+    else for (let i = 0; i < RS.n; i++) if (i !== RS.me) who.push([RS.pls[i], i === 0 ? RS.leadShell : HS[RS.pk[i]]]);
     if (RS.bots) for (const q of g.ps) if (q.bot) who.push([q, HS[q.slot]]);
     for (const [pl, V2] of who) {
       if (!V2 || !pl || g.mode === 'menu' || g.ps.indexOf(pl) < 0) continue;
@@ -24677,6 +24742,514 @@ const NET = (function () {
     const hideV = V2 => { if (V2 && !used.has(V2)) { V2.G.visible = false; V2.shadow.visible = false; V2.arc.visible = false; } };
     for (let k = 0; k < MAXG; k++) hideV(HS[k]);
     hideV(RS.leadShell);
+  }
+
+  /* ---------- campaign PvP (MULTIPLAYER.md, Dec 18): each side plays its own real run, and every phone steps every run ----------
+     The run you are in steps ahead on guessed presses and goes back when a late press proves a guess wrong, the same as co-op.
+     The other runs step only on presses every phone has, a few steps at a time, so they never go back. A hero moves between
+     runs only through a note that one run writes at a step (who, where to, and the hero's build, health, wallet and bag) and
+     the other run reads at the next step. The same notes in the same order on every phone give the same runs everywhere. */
+  const MW_TK = ['visitor', 'bounty', 'overtime', 'eviction'];
+  const MW = { ws: [], pend: [], ev: [], res: null, ok: 0, lo: 0, base: null, fin: null, finF: -1, dU: [], dS: new Map(), curIn: '', f0: 0, bgOn: false, hudAt: 0, hudKey: '' };
+  const mwTk = k => k >= 0 && k < 4 ? InvasionRules.tickets[MW_TK[k]] : null;
+  const mwPrice = k => { const c = RS.mw && RS.mw.pr; return c && c[k] >= 0 ? c[k] : mwTk(k).cost; };
+  const mwJ = o => JSON.parse(JSON.stringify(o));
+  function mwMark(pl, seat, home, team) { pl.r = TUNE.pR; pl.seat = seat; pl.mwH = home; pl.team = team; pl.mwT = -1; pl.mwG = -1; pl.mpIg = false; pl.mwBag = [0, 0, 0, 0]; pl.mwOut = null; pl.mwX = 0; }
+  function mwEv(f, t, s, w) { MW.ev.push({ f, w: w === undefined ? RS.wid : w, t, s }); }
+  /* a run went back to step s: what it wrote from s on is written again */
+  function mwForget(w, s) {
+    MW.pend = MW.pend.filter(e => e.from !== w || e.f < s);
+    MW.ev = MW.ev.filter(e => e.w !== w || e.f < s);
+  }
+  const mwHasArr = fr => MW.pend.some(e => e.to === RS.wid && e.f === fr - 1);
+  /* the hero as a note: build, health, cooldowns, wallet and bag. Where they stand and what they were doing stay behind */
+  const MW_SKIP = new Set(['B', 'nx', 'ctl', 'slot', 'pk', 'pup', 'x', 'z', 'y', 'vx', 'vz', 'vy', 'kvx', 'kvz', 'ledge', 'net', 'down', 'dead', 'mwOut', 'mwH', 'seat', 'team', 'mwT', 'mwG',
+    'mpIg', 'rbLag', 'bot', 'mwBag', 'mwX', 'face', 'dir', 'grounded', 'swingT', 'dashT', 'iframe', 'dropL', 'dropT', 'buffer', 'hitDone', 'capF', 'cbX', 'cbZ', 'cbT', 'cbS', 'cbU', 'cbJ', 'cbN', 'cbSd']);
+  function mwBlob(pl) {
+    const st = {};
+    for (const k in pl) {
+      if (!hasO.call(pl, k) || MW_SKIP.has(k)) continue;
+      const v = pl[k];
+      if (v === null || (typeof v !== 'object' && typeof v !== 'function')) st[k] = v;
+      else if (Array.isArray(v)) { if (v.every(x => x === null || typeof x !== 'object')) st[k] = v.slice(); }
+      else if (!rbView(v) && Object.getPrototypeOf(v) === Object.prototype) { try { st[k] = mwJ(v); } catch (e) { /* not plain */ } }
+    }
+    let B;
+    if (pl === g.p) { B = {}; bSave(B); } else B = pl.B || freshB();
+    return { st, B: mwJ(B), bag: (pl.mwBag || [0, 0, 0, 0]).slice(), gold: pl === g.p ? g.gold | 0 : 0, seat: pl.seat, home: pl.mwH, team: pl.team };
+  }
+  function mwPut(pl, b, keepGold) {
+    for (const k in b.st) { const v = b.st[k]; pl[k] = v && typeof v === 'object' ? mwJ(v) : v; }
+    pl.mwBag = b.bag.slice(); pl.seat = b.seat; pl.mwH = b.home; pl.team = b.team; pl.dead = false; pl.down = false; pl.mwOut = null; pl.mwX = 0;
+    if (pl === g.p) {
+      const B2 = mwJ(b.B);
+      bLoad(B2);
+      if (g.ps.some(q => q !== g.p && q.B && !q.dead)) { g.p.B = B2; g.curB = B2; } else { delete g.p.B; g.curB = null; }
+      if (!keepGold) g.gold = b.gold;   /* a hero coming home finds their wallet where they left it */
+    } else pl.B = mwJ(b.B);
+  }
+  /* a hero arrives as a friend of this run: their own slot, their own build */
+  function mwSpawn(b, near) {
+    let k = -1; for (let j = 0; j < MAXG; j++) if (!RS.gs[j]) { k = j; break; }
+    if (k < 0) return null;
+    const sl = newSlot(k, null); RS.gs[k] = sl;
+    if (g.curB && g.p && !g.p.B) g.p.B = g.curB;
+    addGuest(sl);
+    const pl = sl.pl; if (!pl) { RS.gs[k] = null; return null; }
+    mwPut(pl, b);
+    if (pl.nx) { pl.nx.gq.length = 0; pl.nx.gpick = null; }
+    const h = near || g.p, side = g.view === 'side';
+    pl.x = h.x + (side ? 1.2 : 1.6) * (k === 1 ? -1 : 1); pl.z = side ? h.z : h.z + (k === 2 ? 1.2 : 0); pl.y = h.y; pl.vx = pl.vz = pl.vy = pl.kvx = pl.kvz = 0;
+    pl.iframe = 1.5; pl.r = TUNE.pR;
+    if (side && g.ad && g.ad.lev) withP(pl, () => platInit(pl, pl.x, h.y));
+    return pl;
+  }
+  function mwUnslot(pl) {
+    for (let k = 0; k < RS.gs.length; k++) if (RS.gs[k] && RS.gs[k].pl === pl) { dropGuest(RS.gs[k]); RS.gs[k] = null; return; }
+    const i = g.ps.indexOf(pl); if (i >= 0 && pl !== g.p) g.ps.splice(i, 1);
+  }
+  /* the hero leaves this run at step f for run `to` */
+  function mwSend(f, pl, to, kind, tk, tg) {
+    const b = mwBlob(pl);
+    MW.pend.push({ f, from: RS.wid, to, seat: pl.seat, k: kind, tk: tk === undefined ? -1 : tk, tg: tg === undefined ? -1 : tg, b });
+    if (pl === g.p) { pl.down = true; pl.mwOut = 'away'; pl.vx = pl.vz = pl.kvx = pl.kvz = 0; }
+    else mwUnslot(pl);
+  }
+  const mwRes = W => g.ps.filter(q => q.mwH === W && !q.dead && !q.mwOut);
+  const mwVis = W => g.ps.filter(q => q.mwH !== W && q.seat >= 0 && !q.dead && !q.mwOut);
+  function mwUnder(W) { return g.ps.some(q => q.mwH !== W && q.seat >= 0 && !q.dead && !q.mwOut); }
+  /* ---------- a step's commands for the match: buy a ticket, invade, retreat ---------- */
+  function mwCmd(p, c) {
+    const t = c[0], a = c[1], b = c[2], W = RS.wid, pl = rbHero(p);
+    if (!pl || pl.dead || pl.down || pl.mwOut || g.mode !== 'play' || !RS.mw.inv || g.mwFinal) return;
+    const home = pl.mwH === W;
+    if (t === 'T') {                       /* buy a ticket in your own run's shop, with that run's gold */
+      if (!home || !(a >= 0 && a <= 3) || pl !== g.p || g.ui !== 'shop' || !mwOpen(a)) return;
+      const cost = mwPrice(a); if (g.gold < cost) return;
+      g.gold -= cost; pl.mwBag[a]++; g.mwNote = mwTk(a).name + ' bought for ' + cost + 'g.';
+      return;
+    }
+    if (t === 'V') {                       /* use a ticket: leave for a rival's run */
+      if (!home || !(a >= 0 && a < MW.ws.length) || a === W || !(b >= 0 && b <= 3)) return;
+      const T = MW.ws[a]; if (!T || T.team === pl.team || T.fin) return;
+      let src = pl.mwBag[b] > 0 ? pl : (pl !== g.p && g.p && g.p.team === pl.team && g.p.mwBag && g.p.mwBag[b] > 0 ? g.p : null);
+      if (!src) return;
+      if (mwUnder(W)) { g.mwNote = 'You cannot leave while your run is under attack.'; return; }
+      if (pl === g.p && (g.ui || g.trans > 0)) return;
+      if (pl !== g.p && pl.nx && (pl.nx.gpick || (pl.nx.shop && !pl.nx.left))) return;
+      if (pl === g.p && g.ps.some(q => q !== g.p && q.mwH === W && !q.dead && !q.mwOut)) { g.mwNote = 'Your teammate holds this run while you are here.'; return; }
+      if (src !== pl) { src.mwBag[b]--; pl.mwBag[b]++; }
+      mwSend(MW.f0, pl, a, 'v', b);
+      return;
+    }
+    if (t === 'R') {                       /* retreat home */
+      if (home) return;
+      const tk = mwTk(pl.mwT);
+      if (tk && tk.exit === 'locked' && mwRes(W).length) { g.mwNote = 'An Overtime Contract holds you here until the defenders fall.'; return; }
+      mwSend(MW.f0, pl, pl.mwH, 'h');
+    }
+  }
+  /* can this ticket be sold now? (an Eviction Order needs three sides still standing) */
+  function mwOpen(k) {
+    if (!RS.mw || !RS.mw.inv) return false;
+    if (MW_TK[k] !== 'eviction') return true;
+    const st = mwState(); return new Set(st.alive.map(s => RS.mw.team[s])).size >= 3;
+  }
+  /* ---------- at the start of a step: heroes written down at the last step by another run arrive here ---------- */
+  function mwArrive(fr) {
+    const W = RS.wid; MW.f0 = fr;
+    const list = MW.pend.filter(e => e.to === W && e.f === fr - 1).sort((x, y) => x.from - y.from || x.seat - y.seat);
+    for (const e of list) {
+      const b = mwJ(e.b);
+      if (RS.dropF[e.seat] <= fr) { mwEv(fr, 'x', e.seat); continue; }
+      if (e.k === 'v') {
+        const res = mwRes(W), tk = mwTk(e.tk), lead = res[0];
+        let ok = g.mode === 'play' && !g.mwFz && !g.mwFinal && !!lead && !rbHero(e.seat) && RS.gs.some(s => !s);
+        if (ok && tk.targets === 'invaders') ok = g.ps.some(q => q.mwH !== W && q.mwT >= 0 && !q.dead && !q.mwOut && q.team !== b.team && q.team !== lead.team && mwTk(q.mwT).targets === 'rivals');
+        if (ok && res.some(q => q.team === b.team)) ok = false;
+        if (!ok) { MW.pend.push({ f: fr, from: W, to: e.from, seat: e.seat, k: 'b', tk: -1, tg: -1, b }); continue; }
+        b.bag[e.tk] = Math.max(0, (b.bag[e.tk] | 0) - 1);
+        const pl = mwSpawn(b, lead);
+        if (!pl) { b.bag[e.tk]++; MW.pend.push({ f: fr, from: W, to: e.from, seat: e.seat, k: 'b', tk: -1, tg: -1, b }); continue; }
+        pl.mwT = e.tk; pl.mwG = tk.targets === 'mark' ? lead.seat : -1; pl.mpIg = !tk.mobs;
+        mwEv(fr, 'a', e.seat);
+        g.mwWarn = { s: e.seat, k: e.tk, t: 3 };
+        banner(mwCol(e.seat).n.toUpperCase() + ' INVADES!', tk.name + (tk.mobs ? ' · the monsters fight them too' : ' · the monsters ignore them') + (tk.exit === 'locked' ? ' · they stay until you fall' : ''), 0, 2.6);
+        continue;
+      }
+      /* home again (a retreat, a visit turned away, or a run that ended under them) */
+      if (g.mwEnd === 'lose' || (g.p && g.p.seat === e.seat && g.p.dead)) { mwEv(fr, 'x', e.seat); continue; }
+      let pl;
+      if (g.p && g.p.seat === e.seat) { pl = g.p; mwPut(pl, b, true); pl.iframe = 1; pl.vx = pl.vz = pl.vy = pl.kvx = pl.kvz = 0; }
+      else { pl = mwSpawn(b, mwRes(W)[0] || g.p); if (!pl) { mwEv(fr, 'x', e.seat); continue; } }
+      pl.mwT = -1; pl.mwG = -1; pl.mpIg = false;
+      if (g.mode === 'play') g.mwFz = false;
+      if (e.k === 'b' && pl === g.p) g.mwNote = 'That run turned you away. Your ticket is safe.';
+      mwEv(fr, 'a', e.seat);
+      if (g.mwEnd === 'win') mwEv(fr, 'd', e.seat);
+    }
+  }
+  /* ---------- at the end of a step: deaths, a run that ended, visitors sent home, a run left empty ---------- */
+  function mwPost(fr) {
+    const W = RS.wid;
+    for (const pl of g.ps.slice()) {
+      if (!(pl.seat >= 0)) continue;
+      const vis = pl.mwH !== W;
+      if (vis && pl.nx) { pl.nx.gq.length = 0; pl.nx.gpick = null; pl.nx.shop = false; }   /* a visitor takes no rewards in someone else's run */
+      if ((pl.dead || pl.mwOut === 'dead') && !pl.mwX) { pl.mwX = 1; mwEv(fr, 'x', pl.seat); }
+      if (vis && pl.dead) mwUnslot(pl);
+    }
+    if (g.mode !== 'play' && !g.mwEnd) {
+      g.mwEnd = g.mode;
+      if (g.mode === 'win') for (const q of mwRes(W)) mwEv(fr, 'd', q.seat);
+      else for (const q of g.ps) if (q.mwH === W && !q.mwX && !q.mwOut) { q.dead = true; q.mwX = 1; mwEv(fr, 'x', q.seat); }
+      for (const q of mwVis(W)) mwSend(fr, q, q.mwH, 'h');
+    } else if (g.mode === 'play') {
+      const anyRes = mwRes(W).length > 0;
+      for (const q of mwVis(W)) {
+        const tk = mwTk(q.mwT);
+        if (!anyRes) mwSend(fr, q, q.mwH, 'h');
+        else if (tk && tk.targets === 'invaders' && !g.ps.some(r => r !== q && r.mwT >= 0 && !r.dead && !r.mwOut && r.team !== q.team && mwTk(r.mwT).targets === 'rivals')) mwSend(fr, q, q.mwH, 'h');
+        else if (tk && tk.targets === 'mark' && !g.ps.some(r => r.seat === q.mwG && !r.dead && !r.mwOut && !r.down)) mwSend(fr, q, q.mwH, 'h');
+      }
+    }
+    if (g.mwWarn && g.mwWarn.t > 0) g.mwWarn.t -= STEP;
+    g.mwFz = g.mode !== 'play' || !g.ps.some(q => q.mwH === W && !q.dead && !q.mwOut);
+  }
+  /* who is still in, who finished, and whether the match is decided; only from steps every phone has settled */
+  function mwState() {
+    const out = new Map(), done = new Set();
+    for (const e of MW.ev) { if (e.f >= MW.ok) continue; if (e.t === 'x' && (!out.has(e.s) || out.get(e.s) > e.f)) out.set(e.s, e.f); if (e.t === 'd') done.add(e.s); }
+    const alive = []; for (let s = 0; s < RS.n; s++) if (!out.has(s)) alive.push(s);
+    return { out, done, alive };
+  }
+  function mwEval() {
+    if (MW.res || !RS.mw) return;
+    const M = RS.mw, st = mwState(), teams = new Set(st.alive.map(s => M.team[s]));
+    if (teams.size <= 1) {
+      let at = 0; for (const f of st.out.values()) at = Math.max(at, f);
+      MW.res = { win: teams.size ? [...teams][0] : null, at, out: st.out };
+      mwFinish();
+      return;
+    }
+    if (!MW.fin && st.alive.every(s => st.done.has(s))) {
+      let fc = 0; for (const e of MW.ev) if (e.f < MW.ok && (e.t === 'd' || e.t === 'x')) fc = Math.max(fc, e.f);
+      const ff = Math.ceil((fc + 1) / RB_K) * RB_K + RB_K;
+      if (MW.ok >= ff) mwFinal(ff, st.alive);
+    }
+  }
+  /* ---------- stepping the runs you are not in, on settled presses ---------- */
+  const MW_RSF = ['snaps', 'loadF', 'rbTo', 'used', 'own', 'wid', 'c0', 're'];
+  function mwUse(W) { RS.wid = W.i; RS.own = W.own; RS.snaps = MW.dS; RS.loadF = -1; RS.rbTo = Infinity; RS.used = MW.dU; RS.c0 = Infinity; RS.re = true; }
+  function mwStep1(W, fr) { rbLoad(W.live); g.me = g.p; rbSim(fr); W.live = rbSave(); W.lf = fr + 1; W.fz = !!g.mwFz; }
+  function mwStepTo(W, to) {
+    if (W.lf >= to) return;
+    const arrive = MW.pend.some(e => e.to === W.i && e.f + 1 >= W.lf && e.f + 1 < to);
+    if (W.fz && !arrive) { W.lf = to; return; }
+    rbLoad(W.live); g.me = g.p;
+    for (let fr = W.lf; fr < to; fr++) rbSim(fr);
+    W.lf = to; W.live = rbSave(); W.fz = !!g.mwFz;
+    MW.dS.clear(); for (const m of MW.dU) m.clear();
+  }
+  const mwKey = e => e.f + '|' + e.from + '|' + e.to + '|' + e.seat + '|' + e.k + '|' + e.tk + '|' + JSON.stringify(e.b);
+  function mwSig(test) { const a = []; for (const e of MW.pend) if (test(e)) a.push(mwKey(e)); a.sort(); return a.join('\n'); }
+  const mwFok = () => Math.floor(Math.min(rbConf(), RS.f) / RB_K) * RB_K;
+  function mwBg(force) {
+    const Fok = mwFok(), L0 = MW.lo;
+    const cur = MW.ws[RS.wid], bg = MW.ws.filter(W => W !== cur && W.live);
+    if (!(Fok > L0) || !(force || Fok - L0 >= 8)) { MW.ok = Math.min(L0, Fok); return; }
+    const ids = new Set(bg.map(W => W.i)), st0 = bg.map(W => [W.live, W.lf, W.fz]);
+    const outSig = () => mwSig(e => e.from === RS.wid && e.f >= L0 - 1 && e.f < Fok);
+    const inSig = () => mwSig(e => e.to === RS.wid && e.from !== RS.wid && e.f >= L0 - 1);
+    let lock = false, out0 = outSig();
+    for (let pass = 0; pass < 6; pass++) {
+      const keep = {}; for (const k of MW_RSF) keep[k] = RS[k];
+      const me = g.me, live = rbSave();
+      MW.bgOn = true;
+      try {
+        bg.forEach((W, j) => { W.live = st0[j][0]; W.lf = st0[j][1]; W.fz = st0[j][2]; mwForget(W.i, L0); });
+        if (!lock) for (const W of bg) { mwUse(W); mwStepTo(W, Fok); }
+        else for (let fr = L0; fr < Fok; fr++) for (const W of bg) {
+          if (W.lf > fr) continue;
+          const arr = MW.pend.some(e => e.to === W.i && e.f === fr - 1);
+          if (W.fz && !arr) { W.lf = fr + 1; continue; }
+          mwUse(W); mwStep1(W, fr);
+        }
+        MW.dS.clear(); for (const m of MW.dU) m.clear();
+      } finally { MW.bgOn = false; for (const k of MW_RSF) RS[k] = keep[k]; rbLoad(live); g.me = me; }
+      if (!lock && MW.pend.some(e => ids.has(e.from) && ids.has(e.to) && e.f >= L0 - 1)) { lock = true; continue; }
+      /* heroes written into the run you are in, at steps it already played: play it again from there */
+      const inNow = inSig();
+      if (inNow !== MW.curIn) {
+        const a = new Set(MW.curIn ? MW.curIn.split('\n') : []), b = new Set(inNow ? inNow.split('\n') : []);
+        let m = Infinity;
+        for (const k of a) if (!b.has(k)) m = Math.min(m, +k.split('|')[0]);
+        for (const k of b) if (!a.has(k)) m = Math.min(m, +k.split('|')[0]);
+        MW.curIn = inNow;
+        if (m + 1 < RS.f) RS.rbTo = Math.min(RS.rbTo, Math.max(0, m + 1));
+      }
+      if (RS.rbTo < RS.f) rbRollback();
+      const out1 = outSig();
+      if (out1 === out0) break;
+      out0 = out1; lock = true;
+    }
+    for (const W of bg) W.lf = Math.max(W.lf, Fok);
+    MW.lo = Fok; MW.ok = Fok;
+    for (let i = MW.pend.length - 1; i >= 0; i--) if (MW.pend[i].f < MW.lo - 600) MW.pend.splice(i, 1);
+  }
+  /* ---------- moving this phone into another run: the run you leave settles at the settled step, the new one catches up ---------- */
+  function mwSwitch(to) {
+    const A = MW.ws[RS.wid], B = MW.ws[to], ok = MW.lo;
+    if (!B || B === A || !B.live) return;
+    if (A) {
+      if (ok < RS.f) {
+        let s = Math.floor(ok / RB_K) * RB_K; while (s >= 0 && !RS.snaps.has(s)) s -= RB_K;
+        if (s < 0 && RS.c0 <= ok && RS.snaps.has(RS.c0)) s = RS.c0;
+        if (s < 0) { RS.err = 'switch: no save'; RS.desync++; return; }
+        rbLoad(RS.snaps.get(s)); mwForget(A.i, s);
+        RS.loadF = s; RS.re = true;
+        try { for (let fr = s; fr < ok; fr++) rbSim(fr); } finally { RS.re = false; RS.loadF = -1; }
+      }
+      A.live = rbSave(); A.lf = ok; A.fz = !!g.mwFz;
+      for (const k of Array.from(RS.myH.keys())) if (k % 8 === A.i && Math.floor(k / 8) >= ok) RS.myH.delete(k);
+    }
+    RS.wid = B.i; RS.own = B.own;
+    RS.snaps = new Map(); RS.used = []; for (let p = 0; p < RS.n; p++) RS.used.push(new Map());
+    rbLoad(B.live); B.live = null; g.me = g.p;
+    RS.snaps.set(ok, rbSave());
+    RS.loadF = -1; RS.c0 = ok; RS.rbTo = Infinity; RS.re = true;
+    try { for (let fr = ok; fr < RS.f; fr++) rbSim(fr); } finally { RS.re = false; }
+    MW.curIn = mwSig(e => e.to === RS.wid && e.from !== RS.wid && e.f >= ok - 1);
+    RS.lp = rbHero(RS.me);
+    RS.uiKey = ''; RS.camKey = '';
+    try { mwRecolor(); } catch (e) { /* looks only */ }
+  }
+  /* which run should this phone show: where your hero last arrived (settled), or the final confrontation */
+  function mwWhere() {
+    if (MW.fin && MW.fin.seats.indexOf(RS.me) >= 0 && MW.finF < MW.ok) return MW.fin.i;
+    let best = -1, bf = -1;
+    for (const e of MW.ev) if (e.t === 'a' && e.s === RS.me && e.f < MW.ok && e.f >= bf) { bf = e.f; best = e.w; }
+    return best;
+  }
+  function mwHere() { const q = rbHero(RS.me); return !!(q && !q.mwOut); }
+  /* inside the step loop, after the run you are in has stepped */
+  function mwAfterSim() {
+    mwBg(!mwHere() || !!MW.fin);
+    mwEval();
+    if (MW.res) return;
+    const w = mwWhere();
+    if (w >= 0 && w !== RS.wid && (!mwHere() || (MW.fin && w === MW.fin.i)) && MW.lo === mwFok()) mwSwitch(w);
+    RS.lp = rbHero(RS.me);
+  }
+  /* ---------- the final confrontation: every side still standing brings its build to one last room ---------- */
+  function mwFinal(ff, seats) {
+    const keep = {}; for (const k of MW_RSF) keep[k] = RS[k];
+    const live = rbSave(), me = g.me, blobs = [];
+    MW.bgOn = true; RS.re = true;
+    try {
+      for (const s of seats) {
+        const W = MW.ws.find(x => x.res.indexOf(s) >= 0);
+        const snap = W === MW.ws[RS.wid] ? live : W && W.live;
+        if (!snap) continue;
+        rbLoad(snap); const pl = rbHero(s); if (pl) blobs.push(mwBlob(pl));
+      }
+      const i = MW.ws.length;
+      rbLoad(MW.base);
+      for (let k = 0; k < RS.gs.length; k++) RS.gs[k] = null;
+      RW.s = (RS.mw.seed ^ (0x9e3779b9 * (i + 1))) >>> 0; RP.s = (RS.mw.seed ^ 0x85ebca6b) >>> 0;
+      newRun(RS.mw.lv || 1);
+      g.ui = null; g.choices = null;
+      g.pvp = true; g.mwW = i; g.mwFinal = true; g.mwFz = false; g.mwEnd = ''; g.mwNote = '';
+      const b0 = blobs[0];
+      if (b0) { mwMark(g.p, b0.seat, i, b0.team); mwPut(g.p, Object.assign({}, b0, { home: i })); }
+      for (let j = 1; j < blobs.length; j++) { const pl = mwSpawn(Object.assign({}, blobs[j], { home: i }), g.p); if (pl) { pl.mwH = i; pl.iframe = 2; } }
+      if (g.p) g.p.iframe = 2;
+      for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
+      if (g.curB) bSave(g.curB);
+      banner('FINAL CONFRONTATION', 'Every build that survived. Last side standing wins.', 0, 3);
+      const W = { i, own: b0 ? b0.seat : 0, team: -1, res: seats.slice(), live: rbSave(), lf: ff, fz: false, fin: true };
+      MW.ws.push(W); MW.fin = { i, seats: seats.slice() }; MW.finF = ff;
+      for (const s of seats) mwEv(ff, 'a', s, i);
+      mwUse(W); mwStepTo(W, MW.lo);
+    } finally { MW.bgOn = false; for (const k of MW_RSF) RS[k] = keep[k]; rbLoad(live); g.me = me; }
+  }
+  /* ---------- the match is decided ---------- */
+  function mwFinish() {
+    RS.fin = true; RS.finAt = performance.now();
+    const M = RS.mw, R = MW.res, me = RS.me, myT = M.team[me];
+    const name = t => M.m === 'teams' ? (t === 0 ? 'Team 1 (P1 + P3)' : 'Team 2 (P2 + P4)') : mwCol(M.tseat[t]).n;
+    const won = R.win !== null && R.win === myT;
+    HTML.classList.remove('ingame'); _rbRI();
+    $('rTitle').textContent = R.win === null ? 'Draw!' : won ? 'You win the ' + mwLabel() + '!' : name(R.win) + ' wins the ' + mwLabel();
+    const lines = [];
+    for (let s = 0; s < RS.n; s++) {
+      const o = R.out.get(s);
+      lines.push('<b style="color:#' + mwCol(s).css + '">' + mwCol(s).n + '</b>' + (s === me ? ' (you)' : '') + ': ' + (o === undefined ? 'standing at the end' : 'out after ' + Math.round(o / 60) + 's'));
+    }
+    $('rLines').innerHTML = lines.join('<br>') + '<div class="small">PvP awards no shards or campaign milestones.</div>';
+    _rbSS('result'); _rbSfx(won ? 'win' : 'lose');
+    rbButtons(RS.me > 0);
+    mwHud(performance.now(), true);
+  }
+  function mwLabel() { const m = RS.mw && RS.mw.m; return m === 'duel' ? 'duel' : m === 'teams' ? 'team match' : m === 'pvpve' ? 'PvPvE match' : 'free-for-all'; }
+  /* seat colours: the host keeps the hero's own colours; friends take the co-op colours */
+  function mwCol(s) {
+    if (!(s > 0)) return { n: 'Blue', css: '59f0ff' };
+    const C = GCOL[RS.pk[s]] || GCOL[0];
+    return { n: C.n.charAt(0).toUpperCase() + C.n.slice(1), css: (C.shell >>> 0).toString(16).padStart(6, '0') };
+  }
+  function mwRecolor() { if (RS.me > 0) { TW.slot = RS.pk[RS.me]; twRecolorOwn(true); } }
+  /* the copies drawn for heroes that are not yours, by seat */
+  function mwShell(q) { if (q.seat === 0) return RS.leadShell; return q.seat > 0 ? HS[RS.pk[q.seat]] : HS[q.slot]; }
+  /* ---------- the match screen: tickets, invasions, retreat and where everyone is ---------- */
+  function mwHud(now, force) {
+    let el = $('mwHud');
+    if (!RS.on || !RS.mw || RS.fin) { if (el) el.style.display = 'none'; return; }
+    if (!force && now - MW.hudAt < 200) return;
+    MW.hudAt = now;
+    if (!el) {
+      el = document.createElement('div'); el.id = 'mwHud';
+      el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:58px;z-index:9999;max-width:min(440px,94vw);background:rgba(12,16,32,.8);color:#eef;border-radius:12px;padding:6px 10px;font:600 12px system-ui;text-align:center;pointer-events:none';
+      el.addEventListener('click', ev => {
+        const bt = ev.target.closest && ev.target.closest('button[data-c]'); if (!bt) return;
+        ev.preventDefault(); ev.stopPropagation();
+        const c = bt.getAttribute('data-c').split(',');
+        rbCmdQ([c[0], +c[1], +c[2]]); _rbSfx('pick');
+      });
+      document.body.appendChild(el);
+    }
+    el.style.display = '';
+    const M = RS.mw, me = RS.me, lp = RS.lp, W = MW.ws[RS.wid], st = mwState();
+    const parts = [];
+    const tag = s => '<b style="color:#' + mwCol(s).css + '">' + mwCol(s).n + (s === me ? ' (you)' : '') + '</b>';
+    parts.push('<div>' + ({ duel: 'Duel', ffa: RS.n > 3 ? 'Free-for-all' : '3-way', teams: 'Teams · ' + (M.sh ? 'shared runs' : 'separate runs'), pvpve: 'PvPvE · one shared run' })[M.m] + (M.inv ? ' · invasions on' : ' · invasions off') + ' · final fight when every side finishes</div>');
+    const where = [];
+    for (let s = 0; s < RS.n; s++) {
+      if (s === me) continue;
+      const out = st.out.has(s), done = st.done.has(s);
+      where.push(tag(s) + (out ? ' out' : done ? ' finished' : ''));
+    }
+    parts.push('<div class="small">' + where.join(' · ') + '</div>');
+    if (st.out.has(me) && !RS.fin) parts.push('<div class="small" style="color:#ff8a7a">You are out of the match. You can watch until it ends.</div>');
+    const btn = (c, txt, off) => '<button class="btn ghost" style="font-size:12px;padding:4px 8px;margin:2px;pointer-events:auto" ' + (off ? 'disabled' : 'data-c="' + c + '"') + '>' + txt + '</button>';
+    if (lp && !lp.mwOut && !lp.dead && g.mode === 'play' && !g.mwFinal) {
+      const home = lp.mwH === g.mwW;
+      const bag = lp.mwBag || [0, 0, 0, 0];
+      if (M.inv) parts.push('<div class="small">Your bag: ' + MW_TK.map((k, i) => mwTk(i).name + ' ×' + (bag[i] | 0)).join(' · ') + '</div>');
+      if (home && M.inv) {
+        if (lp === g.p && g.ui === 'shop') {
+          const row = [];
+          for (let i = 0; i < 4; i++) { const ok = mwOpen(i); row.push(btn('T,' + i + ',0', 'Buy ' + mwTk(i).name + ' · ' + mwPrice(i) + 'g', !ok || g.gold < mwPrice(i))); }
+          parts.push('<div class="small">Invasion items in this shop, paid from your run gold:</div><div>' + row.join('') + '</div>');
+        } else if (!bag.some(Boolean)) parts.push('<div class="small">Buy invasion items at your crossroads shop, at the start and after each zone you clear.</div>');
+        if (bag.some(Boolean) || (lp !== g.p && g.p && g.p.mwBag && g.p.mwBag.some(Boolean))) {
+          const row = [], under = mwUnder(g.mwW);
+          for (const T of MW.ws) {
+            if (T.i === g.mwW || T.team === lp.team || T.fin) continue;
+            const owner = T.own, open = !st.out.has(owner) && !st.done.has(owner);
+            for (let i = 0; i < 4; i++) {
+              if (!((bag[i] | 0) || (lp !== g.p && g.p.mwBag && g.p.mwBag[i]))) continue;
+              row.push(btn('V,' + T.i + ',' + i, 'Invade ' + mwCol(owner).n + "'s run · " + mwTk(i).name, !open || under || !!g.ui));
+            }
+          }
+          if (row.length) parts.push('<div>' + row.join('') + '</div>' + (under ? '<div class="small">You cannot leave while your run is under attack.</div>' : ''));
+        }
+      } else if (!home) {
+        const tk = mwTk(lp.mwT), locked = tk && tk.exit === 'locked' && mwRes(g.mwW).length;
+        parts.push('<div class="small">You are in ' + tag(W ? W.own : 0) + "'s run on a " + (tk ? tk.name : 'visit') + (tk && tk.targets === 'mark' ? ' · only your mark counts' : '') + '.</div>');
+        parts.push('<div>' + btn('R,0,0', locked ? 'Retreat (locked until the defenders fall)' : 'Retreat home', locked) + '</div>');
+      }
+    } else if (lp && lp.mwOut === 'away') parts.push('<div class="small">On your way…</div>');
+    if (g.mwEnd === 'win' && !MW.fin) parts.push('<div class="small">You cleared your run. You wait here until the other sides finish or fall.</div>');
+    if (g.mwWarn && g.mwWarn.t > 0) parts.push('<div style="color:#ff8a7a">' + tag(g.mwWarn.s) + ' invaded with a ' + mwTk(g.mwWarn.k).name + '!</div>');
+    if (g.mwNote) parts.push('<div class="small" style="color:#ffd166">' + g.mwNote + '</div>');
+    const html = parts.join('');
+    if (html !== MW.hudKey) { MW.hudKey = html; el.innerHTML = html; }
+  }
+  /* ---------- the match settings the room host picks (lobby), and what every phone works out from them ---------- */
+  function mwCfg(c, st, n) {
+    const m = ['duel', 'ffa', 'teams', 'pvpve'].indexOf(c.m) >= 0 ? c.m : 'duel';
+    const team = [], worlds = [];
+    for (let s = 0; s < n; s++) team.push(m === 'teams' ? s % 2 : s);
+    if (m === 'pvpve') { const res = []; for (let s = 0; s < n; s++) res.push(s); worlds.push({ own: 0, res, team: -1 }); }
+    else if (m === 'teams' && c.sh) for (const t of [0, 1]) { const res = []; for (let s = 0; s < n; s++) if (team[s] === t) res.push(s); if (res.length) worlds.push({ own: res[0], res, team: t }); }
+    else for (let s = 0; s < n; s++) worlds.push({ own: s, res: [s], team: team[s] });
+    const tseat = []; for (let s = 0; s < n; s++) if (tseat[team[s]] === undefined) tseat[team[s]] = s;
+    const pr = Array.isArray(c.pr) && c.pr.length === 4 ? c.pr.slice() : [20, 10, 12, 8];
+    return { m, inv: m === 'pvpve' ? 0 : c.inv ? 1 : 0, sh: c.sh ? 1 : 0, pr, team, worlds, tseat, seed: st.seed >>> 0, lv: st.lv | 0 || 1 };
+  }
+  function mwSanSt(s) {
+    if (!s || typeof s !== 'object') return null;
+    const m = ['duel', 'ffa', 'teams', 'pvpve'].indexOf(s.m) >= 0 ? s.m : null; if (!m) return null;
+    const pr = Array.isArray(s.pr) && s.pr.length === 4 ? s.pr.map(x => int(x, 0, 999)) : [20, 10, 12, 8];
+    return { m, inv: s.inv ? 1 : 0, sh: s.sh ? 1 : 0, pr };
+  }
+  /* every run starts from the same saved game: the normal campaign opening, one per side */
+  function mwBuild(st, base, me) {
+    const M = RS.mw;
+    MW.ws = []; MW.pend = []; MW.ev = []; MW.res = null; MW.ok = 0; MW.lo = 0; MW.base = base; MW.fin = null; MW.finF = -1; MW.curIn = ''; MW.hudKey = '';
+    MW.dU = []; for (let p = 0; p < RS.n; p++) MW.dU.push(new Map());
+    MW.dS = new Map();
+    M.worlds.forEach((w, i) => {
+      rbLoad(base);
+      for (let k = 0; k < RS.gs.length; k++) RS.gs[k] = null;
+      w.res.slice(1).forEach((s, j) => { RS.gs[j] = newSlot(j, null); });
+      RW.s = st.seed >>> 0; RP.s = hash2(st.seed, 1) >>> 0;
+      newRun(st.lv);
+      g.pvp = true; g.mwW = i; g.mwFz = false; g.mwEnd = ''; g.mwFinal = false; g.mwNote = ''; g.mwWarn = null;
+      mwMark(g.p, w.own, i, M.team[w.own]);
+      w.res.slice(1).forEach((s, j) => { const pl = RS.gs[j] && RS.gs[j].pl; if (pl) mwMark(pl, s, i, M.team[s]); });
+      for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
+      if (g.curB) bSave(g.curB);
+      MW.ws.push({ i, own: w.own, team: w.team, res: w.res.slice(), live: rbSave(), lf: 0, fz: false, fin: false });
+    });
+    let cur = MW.ws.findIndex(W => W.res.indexOf(me) >= 0); if (cur < 0) cur = 0;
+    RS.wid = cur; RS.own = MW.ws[cur].own;
+    rbLoad(MW.ws[cur].live); MW.ws[cur].live = null;
+    RS.pls = []; RS.lp = rbHero(me);
+  }
+  function mwReset() {
+    if (RS.mw && g) { g.pvp = false; g.mwFz = false; g.mwFinal = false; g.mwEnd = ''; g.mwNote = ''; g.mwWarn = null; }
+    RS.mw = null; RS.own = 0; RS.wid = 0;
+    MW.ws = []; MW.pend = []; MW.ev = []; MW.res = null; MW.fin = null; MW.base = null; MW.dU = []; MW.dS = new Map(); MW.hudKey = '';
+    const el = $('mwHud'); if (el) el.style.display = 'none';
+  }
+  /* the banner of a run this phone is only following stays off this screen */
+  const _mwBan = banner;
+  banner = function () {
+    if (!(RS.mw && MW.bgOn)) return _mwBan.apply(this, arguments);
+    const bt = $('bt'), bs = $('bs'), bn = $('banner'), a = bt.textContent, b = bs.textContent, sh = bn.classList.contains('show');
+    try { return _mwBan.apply(this, arguments); } finally { bt.textContent = a; bs.textContent = b; bn.classList.toggle('show', sh); }
+  };
+  /* the room host let a seat go (their phone stopped answering): their hero is out of the match in every run */
+  function mwDrop(s) {
+    if (!(s > 0)) return;
+    const pl = rbHero(s); if (!pl) return;
+    if (pl === g.p) { if (!pl.mwOut && !pl.dead) { pl.down = true; pl.hp = 0; pl.mwOut = 'dead'; } return; }
+    if (!pl.mwX) { pl.mwX = 1; mwEv(MW.f0, 'x', s); }
+    mwUnslot(pl);
+  }
+  /* a hero going down in campaign PvP: a visitor's death is final; a resident with a standing teammate waits to be revived;
+     a resident with rivals still standing in the same run is out but the run goes on; otherwise the run is lost */
+  function mwDown(p) {
+    const W = g.mwW;
+    if (p.mwH !== W) { p.dead = true; p.down = false; p.hp = 0; burst(p.x, 0.6, p.z, 26, 0xeef2ff, 6, 0.16); return true; }
+    const ally = g.ps.some(q => q !== p && q.mwH === W && q.team === p.team && !q.dead && !q.down && !q.mwOut);
+    if (ally) {
+      p.down = true; p.hp = 0; p.vx = p.vz = p.kvx = p.kvz = 0; p.dashT = 0; p.swingT = 0; p.iframe = 0;
+      pop('DOWN! Back up when the room ends', p.x, (g.view === 'side' ? p.y : 0) + 1.8, g.view === 'side' ? 0.5 : p.z, 'word');
+      return true;
+    }
+    const rivals = g.ps.some(q => q !== p && q.mwH === W && q.team !== p.team && !q.dead && !q.mwOut);
+    if (rivals) {
+      for (const q of g.ps) if (q.mwH === W && q.team === p.team && !q.dead && !q.mwOut) { q.down = true; q.hp = 0; q.mwOut = 'dead'; }
+      p.down = true; p.hp = 0; p.mwOut = 'dead'; p.vx = p.vz = p.kvx = p.kvz = 0;
+      pop('OUT', p.x, (g.view === 'side' ? p.y : 0) + 1.8, g.view === 'side' ? 0.5 : p.z, 'word');
+      return true;
+    }
+    for (const q of g.ps) if (q !== p && q.mwH === W && !q.mwOut) { q.down = false; q.dead = true; }
+    if (p !== g.p && g.p && !g.p.mwOut) { g.p.down = false; g.p.dead = true; g.p.hp = 0; g.deadT = 1.4; }
+    return false;
   }
 
   /* ---------- hooks: while the shared game steps, it reads the step's presses instead of this phone's buttons ---------- */
@@ -24742,7 +25315,7 @@ const NET = (function () {
     if (RS.fin || RS.paused) return;
     const lp = RS.lp;
     if (!lp || (!(lp.dice | 0) && !freePowerRoll(lp, g.pickKind))) { _rbSfx('nope'); return; }
-    if (RS.me === 0) { if (RS.simV.ui !== 'pick' || DICE_KINDS.indexOf(g.pickKind) < 0) return; rbCmdQ(['d', -1, g.pickSer | 0]); }
+    if (rbLead()) { if (RS.simV.ui !== 'pick' || DICE_KINDS.indexOf(g.pickKind) < 0) return; rbCmdQ(['d', -1, g.pickSer | 0]); }
     else { const P = lp.nx && lp.nx.gpick; if (!P || DICE_KINDS.indexOf(P.k) < 0) return; rbCmdQ(['d', -1, P.n]); }
     _rbSfx('pick');
     RS.hide = { key: RS.uiKey, at: performance.now() }; _rbSS(null);
@@ -24750,7 +25323,7 @@ const NET = (function () {
   choose = function (i) {
     if (!rbV()) return _rbCh.apply(this, arguments);
     if (RS.fin || RS.paused) return;
-    if (RS.me === 0) {
+    if (rbLead()) {
       if (RS.simV.ui !== 'pick' || !g.choices || !g.choices[i]) return;
       rbCmdQ(['k', i, g.pickSer | 0]);
     } else {
@@ -24763,26 +25336,26 @@ const NET = (function () {
   buy = function (i) {
     if (!rbV()) return _rbBuy.apply(this, arguments);
     if (!rbShopOn()) return false;
-    const lp = RS.lp, stock = RS.me === 0 ? g.stock : (lp.nx && lp.nx.stock);
+    const lp = RS.lp, stock = rbLead() ? g.stock : (lp.nx && lp.nx.stock);
     const it = stock && stock[i]; if (!it) return false;
     const cost = withP(lp, () => itemCost(it));
     if (g.gold < cost) { _rbSfx('nope'); return false; }
-    rbCmdQ(['b', i, it.id]); if (RS.me > 0) _rbSfx('buy');
+    rbCmdQ(['b', i, it.id]); if (!rbLead()) _rbSfx('buy');
     return true;
   };
   sellSel = function () {
     if (!rbV()) return _rbSell.apply(this, arguments);
     if (!rbShopOn() || g.sel < 0) return;
-    const lp = RS.lp, ch = RS.me === 0 ? g.charms : (lp.B && lp.B.charms);
+    const lp = RS.lp, ch = rbLead() ? g.charms : (lp.B && lp.B.charms);
     const id = ch && ch[g.sel]; if (!id) return;
     rbCmdQ(['s', g.sel, id]); g.sel = -1; RS.uiKey = '#';
-    if (RS.me > 0) _rbSfx('coin');
+    if (!rbLead()) _rbSfx('coin');
   };
   tapSlot = function (i) {
     if (!rbV()) return _rbTap.apply(this, arguments);
     if (!rbShopOn()) return;
-    const lp = RS.lp, ch = RS.me === 0 ? g.charms : (lp.B && lp.B.charms);
-    const slots = RS.me === 0 ? SLOTS : ((lp.B && lp.B.slots) || SLOTS);
+    const lp = RS.lp, ch = rbLead() ? g.charms : (lp.B && lp.B.charms);
+    const slots = rbLead() ? SLOTS : ((lp.B && lp.B.slots) || SLOTS);
     if (!ch || i < 0 || i >= slots) return;
     const s = g.sel;
     if (s < 0) { if (ch[i]) g.sel = i; }
@@ -24793,15 +25366,15 @@ const NET = (function () {
   reroll = function () {
     if (!rbV()) return _rbRer.apply(this, arguments);
     if (!rbShopOn()) return;
-    const rr = RS.me === 0 ? g.rerolls : ((RS.lp.nx && RS.lp.nx.rr) || 0);
+    const rr = rbLead() ? g.rerolls : ((RS.lp.nx && RS.lp.nx.rr) || 0);
     if (g.gold < rerollCost(rr)) { _rbSfx('nope'); return; }
-    rbCmdQ(['r', -1, -1]); if (RS.me > 0) _rbSfx('buy');
+    rbCmdQ(['r', -1, -1]); if (!rbLead()) _rbSfx('buy');
   };
   buyHeal = function (j) {
     if (!rbV()) return _rbHeal.apply(this, arguments);
     const h = HEALS[j]; if (!rbShopOn() || !h) return false;
     if (g.gold < healCost(h)) { _rbSfx('nope'); return false; }
-    rbCmdQ(['h', j, -1]); if (RS.me > 0) _rbSfx('buy');
+    rbCmdQ(['h', j, -1]); if (!rbLead()) _rbSfx('buy');
     return true;
   };
   leaveShop = function () {
@@ -24831,6 +25404,13 @@ const NET = (function () {
     try { last = performance.now(); } catch (e) { /* ignore */ }
   };
   startGame = function (level) {
+    if (RB_WANT && S.role === 'host' && S.rm && mwPickM()) {
+      const why = mwNeed(mwPickM(), rbLiveSlots().length + 1);
+      if (why) { RS.mwMsg = why; try { renderLobby(); showScreen('lobby'); } catch (e) { /* ignore */ } return; }
+      RS.mwMsg = '';
+      if (RS.on) { if (!RS.fin) rbCredit(); rbHalt(false); }
+      rbHostBegin(level || 1, null); return;
+    }
     if (RS.cbLocal && !S.role) {
       if (RS.on) { if (!RS.fin) rbCredit(); rbHalt(false); }
       rbLocalBegin(level || 1, null); return;
@@ -24871,14 +25451,19 @@ const NET = (function () {
     if (!S.rm) return;
     const gp = gpList();
     S.sentPhase = S.phase; S.sentGp = gp.join(',');
-    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp, tw: TW.want ? 1 : 0, rb: RB_WANT ? 1 : 0 } }).catch(noop);
+    const mwm = mwPickM();
+    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp, tw: TW.want ? 1 : 0, rb: RB_WANT ? 1 : 0, mw: mwm ? [mwm, RS.mwInv ? 1 : 0, RS.mwSh ? 1 : 0] : 0 } }).catch(noop);
   };
   guestPeers = function (ps) {
     try {
       for (const p of ps) {
         if (p.sameTab || p.kind !== 'viewer') continue;
         const c = p.presence && p.presence.cc;
-        if (c && typeof c === 'object' && c.r === 'h' && c.k === S.code && c.v === V) { RS.hostRb = c.rb === 1; break; }
+        if (c && typeof c === 'object' && c.r === 'h' && c.k === S.code && c.v === V) {
+          RS.hostRb = c.rb === 1;
+          RS.hostMw = Array.isArray(c.mw) && MW_PICKS.some(x => x[0] === c.mw[0] && x[0] !== 'coop') ? [c.mw[0], c.mw[1] ? 1 : 0, c.mw[2] ? 1 : 0] : null;
+          break;
+        }
       }
     } catch (e) { /* ignore */ }
     return _rbGP.apply(this, arguments);
@@ -24914,15 +25499,19 @@ const NET = (function () {
     let el = $('netTag');
     if (!el) { el = document.createElement('div'); el.id = 'netTag'; $('hud').appendChild(el); }
     const nm = i => { const s = i === 0 ? 'host' : (GCOL[RS.pk[i]] || GCOL[0]).n; return s.charAt(0).toUpperCase() + s.slice(1); };
-    const parts = RS.local ? ['Co-op with bots'] : ['Co-op ' + (S.code || ''), 'you are ' + (RS.me === 0 ? 'host' : (GCOL[RS.pk[RS.me]] || GCOL[0]).n)];
+    const parts = RS.local ? ['Co-op with bots'] : RS.mw ? ['PvP ' + (S.code || ''), 'you are ' + mwCol(RS.me).n] : ['Co-op ' + (S.code || ''), 'you are ' + (RS.me === 0 ? 'host' : (GCOL[RS.pk[RS.me]] || GCOL[0]).n)];
     const hpOf = pl => Math.max(0, Math.round(pl.hp)) + '/' + pl.maxHp + ' HP' + (pl.down ? ' (down)' : '');
-    for (let i = 0; i < RS.n; i++) {
+    if (RS.mw) {
+      const W = MW.ws[RS.wid];
+      if (W) parts.push(W.fin ? 'final fight' : W.own === RS.me ? 'your run' : 'in ' + mwCol(W.own).n + "'s run");
+      for (const q of g.ps) if (q !== RS.lp && q.seat >= 0 && !q.mwOut) parts.push(mwCol(q.seat).n + ' ' + hpOf(q));
+    } else for (let i = 0; i < RS.n; i++) {
       if (i === RS.me) continue;
       const pl = RS.pls[i], gone = !pl || pl.dead || g.ps.indexOf(pl) < 0 || RS.dropF[i] < Infinity;
       parts.push(nm(i) + ' ' + (gone ? 'left' : hpOf(pl)));
     }
     if (RS.bots) for (const q of g.ps) if (q.bot) { const s2 = (GCOL[q.slot] || GCOL[0]).n; parts.push(s2.charAt(0).toUpperCase() + s2.slice(1) + ' bot ' + (q.dead ? 'out' : hpOf(q))); }
-    if (RS.lp && RS.lp.down) parts.push('you are down until the room ends');
+    if (RS.lp && RS.lp.down && !RS.lp.mwOut) parts.push('you are down until the room ends');
     if (RS.local) {
       let t0 = parts.join(' · ');
       if (RS.err) t0 += ' · error';
@@ -24949,6 +25538,27 @@ const NET = (function () {
     box.appendChild(mkBtn('Start Level 3 · Hard', 'l3', () => { ensureAudio(); rbLocalBegin(3, null); }));
   }
   RS.cbN = MAXG; RS.cbOn = false;
+  /* ---------- the match the room host picks: a co-op run, or a campaign PvP match (MULTIPLAYER.md) ---------- */
+  const MW_PICKS = [['coop', 'Co-op run'], ['duel', 'Duel (2 players)'], ['ffa', '3-way or free-for-all (3 to 4 players)'], ['teams', 'Teams (3 to 4 players)'], ['pvpve', 'PvPvE, one shared run (2 to 4 players)']];
+  RS.mwPick = 'coop'; RS.mwInv = true; RS.mwSh = false; RS.mwMsg = ''; RS.hostMw = null;
+  function mwPickM() { return RS.mwPick && RS.mwPick !== 'coop' ? RS.mwPick : null; }
+  function mwNeed(m, n) {
+    if (m === 'duel') return n === 2 ? '' : 'A duel needs exactly 2 players. ' + (n < 2 ? 'Share the room code first.' : 'Pick 3-way or free-for-all for more.');
+    if (m === 'ffa' || m === 'teams') return n >= 3 ? '' : 'This match needs 3 or 4 players.';
+    return n >= 2 ? '' : 'This match needs at least 2 players. Share the room code first.';
+  }
+  function mwRules(m, inv, sh) {
+    const t = [];
+    if (m === 'pvpve') t.push('Everyone plays one shared campaign run and fights the monsters and each other. Invasions are off. The last player standing wins.');
+    else {
+      t.push(m === 'teams' ? 'P1 and P3 play against P2 and P4. ' + (sh ? 'Each team shares one campaign run.' : 'Each player plays their own campaign run; a teammate\'s run keeps going while you visit.')
+        : 'Each player plays their own full campaign run from the same start, with their own build, gold and picks.');
+      t.push(inv ? 'Invasion items are sold at your own crossroads shop (at the start and after each zone you clear) for run gold: Visitor Pass 20g (fight anyone there), Bounty 10g (only the owner, the monsters fight you too), Overtime 12g (no retreat until the defenders fall), Eviction 8g (only invaders, needs 3 sides). A visitor who dies is out of the match.' : 'Invasions are off.');
+      t.push('Finish your run and you wait for the final fight, where every surviving build meets. If your run ends, you are out. The last ' + (m === 'teams' ? 'team' : 'player') + ' standing wins.');
+    }
+    t.push('PvP awards no shards.');
+    return t.join(' ');
+  }
   renderLobby = function () {
     const head = document.querySelector('#lobby h2');
     if (RS.cbUi && !S.role) { if (head) head.textContent = 'Co-op with bots'; rbBotLobby(); return; }
@@ -24959,10 +25569,23 @@ const NET = (function () {
       if (RB_WANT && S.role === 'host') {
         const first = [...box.querySelectorAll('button')].find(b => b.textContent.indexOf('Start Level 1') === 0);
         if (first) {
-          const sw = mkBtn(RS.cbOn ? 'Bots fill empty seats: on' : 'Bots fill empty seats: off', 'ghost', () => { RS.cbOn = !RS.cbOn; renderLobby(); });
-          sw.id = 'coopBotsSw';
-          box.insertBefore(sw, first);
-          if (RS.cbOn) box.insertBefore(mk('p', 'small', 'Bots play any seat nobody has taken when the run starts, so you can start alone.'), first);
+          const m = mwPickM(), cur = MW_PICKS.find(x => x[0] === (RS.mwPick || 'coop')) || MW_PICKS[0];
+          const pk2 = mkBtn('Match: ' + cur[1], 'ghost', () => {
+            const i = MW_PICKS.findIndex(x => x[0] === (RS.mwPick || 'coop'));
+            RS.mwPick = MW_PICKS[(i + 1) % MW_PICKS.length][0]; RS.mwMsg = ''; hostPresence(); renderLobby();
+          });
+          pk2.id = 'mwPickBtn'; box.insertBefore(pk2, first);
+          if (m) {
+            if (m !== 'pvpve') { const iv = mkBtn('Invasions: ' + (RS.mwInv ? 'on' : 'off'), 'ghost', () => { RS.mwInv = !RS.mwInv; hostPresence(); renderLobby(); }); iv.id = 'mwInvBtn'; box.insertBefore(iv, first); }
+            if (m === 'teams') { const sh = mkBtn('Teams share a run: ' + (RS.mwSh ? 'on' : 'off'), 'ghost', () => { RS.mwSh = !RS.mwSh; hostPresence(); renderLobby(); }); sh.id = 'mwShBtn'; box.insertBefore(sh, first); }
+            box.insertBefore(mk('p', 'small', mwRules(m, RS.mwInv, RS.mwSh)), first);
+            if (RS.mwMsg) { const w = mk('p', 'small', RS.mwMsg); w.style.color = '#c0392b'; box.insertBefore(w, first); }
+          } else {
+            const sw = mkBtn(RS.cbOn ? 'Bots fill empty seats: on' : 'Bots fill empty seats: off', 'ghost', () => { RS.cbOn = !RS.cbOn; renderLobby(); });
+            sw.id = 'coopBotsSw';
+            box.insertBefore(sw, first);
+            if (RS.cbOn) box.insertBefore(mk('p', 'small', 'Bots play any seat nobody has taken when the run starts, so you can start alone.'), first);
+          }
         }
       }
       for (const p of box.querySelectorAll('p')) {
@@ -24971,9 +25594,20 @@ const NET = (function () {
         else if (S.role === 'guest' && RS.hostRb && S.hostPh === 'play' && !RS.on && t.indexOf('Joined.') === 0) p.textContent = 'Your host is in a run. You join at the next run.';
       }
       if (RS.lobbyMsg && S.role === 'guest') box.insertBefore(mk('p', 'small', RS.lobbyMsg), box.firstChild);
+      if (S.role === 'guest' && RS.hostMw) box.insertBefore(mk('p', 'small', 'Your host picked a PvP match. ' + mwRules(RS.hostMw[0], RS.hostMw[1], RS.hostMw[2])), box.firstChild);
     } catch (e) { /* ignore */ }
     return r;
   };
+  /* the PvP campaign button opens the same room lobby with a match picked; the co-op button picks co-op */
+  $('friendsPanel').addEventListener('click', e => { if (e.target.closest && e.target.closest('#coopBtn')) RS.mwPick = 'coop'; }, true);
+  $('onlineBtn').addEventListener('click', () => {
+    RS.cbUi = false; if (!mwPickM()) RS.mwPick = 'duel'; RS.mwMsg = '';
+    const n = $('netNote'); if (n) n.textContent = '';
+    if (!S.role && S.st !== 'connecting' && S.st !== 'msg' && S.st !== 'join') S.st = 'idle';
+    if (S.role === 'host') hostPresence();
+    renderLobby(); showScreen('lobby');
+    if (hasRuntime()) getRoom().catch(noop); else if (canP2P()) loadPeerJS().catch(noop);
+  });
   /* the co-op-with-bots button: the lobby screen without a room. The online co-op button always opens the room lobby */
   $('friendsPanel').addEventListener('click', e => { if (e.target.closest && e.target.closest('#coopBtn')) RS.cbUi = false; }, true);
   $('coopBotBtn').addEventListener('click', () => {
@@ -24983,7 +25617,7 @@ const NET = (function () {
     renderLobby(); showScreen('lobby');
   });
   $('lobbyBack').addEventListener('click', () => { RS.cbUi = false; });
-  RS.T = { render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots };   /* tests only */
+  RS.T = { mw: MW, mwState: () => mwState(), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
     if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');
@@ -25477,9 +26111,9 @@ function update(dt) {
     stepPlayers(dt, c);
     for (const h of g.hearts) h.life = 99;
     const dm = Math.hypot(p.x - STALL.x, p.z - STALL.z);
-    if (dm < STALL.r) { if (!g.onMat) { g.onMat = true; openShop(); } }
+    if (dm < STALL.r && !g.mwFinal) { if (!g.onMat) { g.onMat = true; openShop(); } }
     else if (dm > STALL.r + 0.25) g.onMat = false;
-    if (p.z < -D - 0.6) {
+    if (p.z < -D - 0.6 && !g.mwFinal) {
       let gi = -1;
       for (let i = 0; i < 3; i++) if (gates[i].open && Math.abs(p.x - GATE_X[i]) < GATE_HW) gi = i;
       const door = gi >= 0 ? g.doors.find(d => d.x === GATE_X[gi]) : null;
@@ -27400,7 +28034,7 @@ const Online = (() => {
     }
   }
   $("netMode").onchange = setup;
-  $("onlineBtn").onclick = () => {
+  $("arenaOnlineBtn").onclick = () => {
     setup();
     $("netSetup").hidden = false;
     $("netWaiting").hidden = true;
@@ -27705,7 +28339,7 @@ const Online = (() => {
     for (let k = ids.length; k < n; k++) ids.push("bot:" + k + ":" + c.code);
     c.ids = ids;
     $("netBots").hidden = true;
-    c.state = B.create(c.cfg);
+    c.state = B.create(c.cfg); c.doneShown = false; c.resendAt = 0;
     c.frame = 0;
     startSeats(c);
     sendSlow(c);
@@ -28246,10 +28880,12 @@ const Online = (() => {
         c.acc -= TICK;
         if (++ticks % SEND_IN === 0 || c.acc < TICK) send(c, now);
       }
-    } else if (now >= c.next) {
-      c.next = now + 750;
+    } else if (now >= (c.resendAt || 0)) {
+      /* the finished match is sent again on its own clock, so the result screen below is never held back by it */
+      c.resendAt = now + 750;
       send(c, now, true);
     }
+    if (s.done && !c.doneShown) { c.doneShown = true; c.next = now; }   /* show the result on the host at once */
     if (now - (c.saved || 0) > 1000 && !s.done) {
       c.saved = now;
       store.set("bbi-pvp-host", {
