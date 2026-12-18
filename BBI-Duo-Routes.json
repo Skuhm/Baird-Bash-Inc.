@@ -1,0 +1,955 @@
+{
+  "formatVersion": 1,
+  "sourceCommit": "7c8c47c248f439f62d8293e8642e55e5b15ef325",
+  "scope": "Campaign design fixtures. Do not load into the game. New records are proposals. Steps assume the listed cards appear.",
+  "slots": 5,
+  "permanentLoadout": false,
+  "duoRanks": 1,
+  "pairs": [
+    {
+      "pair": "ET",
+      "families": [
+        "ember",
+        "tide"
+      ],
+      "decision": "Cluster for overlapping blasts or invest in the value of a single echo.",
+      "ceiling": "Three shots rotating targets can trigger three blasts. A stacked echo can instead splash two neighbors at full strength.",
+      "current": {
+        "id": "steam",
+        "name": "Steam",
+        "effect": "Ember and Tide hits repeat once at 30% base damage as the other family. Only Chill supplies the slow.",
+        "proposedEligibility": "One reachable Ember or Tide family hit. A bare burn from Tinder is insufficient."
+      },
+      "addition": {
+        "id": "boilover",
+        "name": "Boilover",
+        "card": "Echo a burning enemy to spend one burn stack and splash the echo into two nearby foes.",
+        "requires": "Burn and a way to earn an echo.",
+        "resolve": "On a successful echo, after Wick and before damage, reserve one of the attacker's burn stacks on the target. Calculate the echo with that stack still present. Spend the stack on contact. At zero clear the burn timer. A lethal echo still splashes from its contact point. Copy the echo’s calculated damage before target defenses to the two nearest other enemies within 3 units. Resolve each copy against that recipient’s defenses. Copies are secondary damage. They cannot crit again or apply family effects.",
+        "tension": "The first splash can kill the intended target of the next echo. Keep applying burn for a sustained fight or spend it all on the crowd.",
+        "acceptance": "A 40-point echo into a marked burning target with two unguarded neighbors deals 40 to each. Four neighbors still yield only two copies. With no neighbor the stack is still spent.",
+        "cue": "One coal flies to each splash target. A burn pip disappears."
+      },
+      "charms": [
+        {
+          "id": "wick",
+          "name": "Wick",
+          "rarity": "u",
+          "requires": "Echo source",
+          "card": "Your first echo on each foe adds burn just before impact.",
+          "behavior": "Once per owner and destination, before Boilover checks its fuel. Rebound uses the final destination."
+        },
+        {
+          "id": "backdraft",
+          "name": "Backdraft",
+          "rarity": "r",
+          "requires": "Burn + stomps",
+          "card": "Stomp a burning foe to spend the burn in a blast.",
+          "behavior": "Spend the owner’s remaining burn ticks in Flare range. See the full trigger order in section 7."
+        }
+      ],
+      "builds": [
+        {
+          "id": "ET1",
+          "title": "Fireworks",
+          "openingPowers": [
+            "flare",
+            "downpour"
+          ],
+          "openingCharms": [
+            "ripple"
+          ],
+          "picks": [
+            "steam",
+            "chill",
+            "echofin"
+          ],
+          "row": [
+            "ripple",
+            "mirror",
+            "coal",
+            "mixed",
+            "blaze"
+          ],
+          "optionalEvolution": {
+            "id": "wildfire",
+            "base": "hot",
+            "rank": 3,
+            "steps": [
+              "hot",
+              "hot",
+              "hot"
+            ],
+            "requiredCharm": "blaze",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Group three enemies. Shoot a different one each time so Ripple produces three Downpours. Echo Finish turns them into three Flare blasts. Steam adds the other element, and Chill keeps the pack in range.",
+          "pivot": "Leave one target untouched for a second wave. Against one enemy, switch to the sword after the first echo. Without Echo Finish, use the natural combo blast."
+        },
+        {
+          "id": "ET2",
+          "title": "Boiler room",
+          "openingPowers": [
+            "hot",
+            "riptide"
+          ],
+          "openingCharms": [
+            "wick"
+          ],
+          "picks": [
+            "boilover",
+            "flare"
+          ],
+          "row": [
+            "wick",
+            "mirror",
+            "chamber",
+            "blaze",
+            "eye"
+          ],
+          "optionalEvolution": {
+            "id": "wildfire",
+            "base": "hot",
+            "rank": 3,
+            "steps": [
+              "hot",
+              "hot"
+            ],
+            "requiredCharm": "blaze",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Use a sword finisher to build Soak. Wick lights the first echo on each foe. A crit with Wildfire supplies fuel for another splash. Attack the durable enemy in the center and let copies kill the two fragile ones.",
+          "pivot": "When the carrier dies too early the next echo can vanish. Trade Echo Chamber for Tinder if fire runs out before you can replace it. Without Wick, draft Flare first."
+        },
+        {
+          "id": "ET3",
+          "title": "Dive bomber",
+          "openingPowers": [
+            "trail",
+            "undertow"
+          ],
+          "openingCharms": [
+            "backdraft"
+          ],
+          "picks": [
+            "steam",
+            "chill"
+          ],
+          "row": [
+            "coal",
+            "slowburn",
+            "backdraft",
+            "kiln",
+            "blaze"
+          ],
+          "optionalEvolution": {
+            "id": "wildfire",
+            "base": "hot",
+            "rank": 3,
+            "steps": [
+              "hot",
+              "hot",
+              "hot"
+            ],
+            "requiredCharm": "blaze",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Lead a pack through your fire trail, land Undertow to slow it with Chill and stomp the freshest three-stack burn. Three fresh Slow Burn stacks can deliver 72 damage to every foe in the blast before Kiln or defenses. Reapply fire before the next dive.",
+          "pivot": "Against one enemy keep burn for Hot Coal and Blaze Heart. A premature stomp trades both bonuses for a weak blast. Where stomps are unavailable, take Bellows instead."
+        }
+      ]
+    },
+    {
+      "pair": "ES",
+      "families": [
+        "ember",
+        "shade"
+      ],
+      "decision": "Choose the victim that sets up your next kill, or risk staying hurt to charge a dash.",
+      "ceiling": "One weakened enemy can seed marks across the pack. A low-health finisher can store most of a health bar as fire.",
+      "current": {
+        "id": "snuff",
+        "name": "Snuff Out",
+        "effect": "A strike that leaves an eligible enemy below 15% HP finishes it. The Keeper is excluded. Respect protected boss phases.",
+        "proposedEligibility": "Direct attacks or echoes. Always available in ordinary combat."
+      },
+      "addition": {
+        "id": "redline",
+        "name": "Redline",
+        "card": "A finisher on a marked enemy stores your missing HP. Dash through an enemy to release it as fire.",
+        "requires": "A way to mark. The target may survive the finisher.",
+        "resolve": "On a direct finisher against a target already marked at contact, store the player’s missing HP at that instant for 4 seconds. Any direct hit that counts as a finisher qualifies, including Clean Finish and Still Water. Store before healing from kills. The larger of the old and new amount survives until its original expiry unless replaced by a strictly larger value. On the next dash’s first enemy contact, clear the bank and deal one Ember family hit for the stored amount. Missing with that dash wastes it. Resolve after movement marks and before Blade Dash. A new bank earned during this dash waits for the next one.",
+        "tension": "Healing after banking is safe. Holding low HP allows a second huge payout, at the risk of losing the run. At full health the finisher stores nothing.",
+        "acceptance": "At 22/100 HP bank 78. Heal to 60. The next qualifying dash still releases 78 base. A second enemy crossed gets nothing. An echo finisher stores zero.",
+        "cue": "A red fill on the dash icon shows the bank and fades over four seconds."
+      },
+      "charms": [
+        {
+          "id": "ashbrand",
+          "name": "Ash Brand",
+          "rarity": "u",
+          "requires": "Burn",
+          "card": "First time a foe reaches three burn stacks, mark it.",
+          "behavior": "Once per owner and foe. Use normal mark strength and Grudge’s replacement rule."
+        },
+        {
+          "id": "pall",
+          "name": "Pallbearer",
+          "rarity": "r",
+          "requires": "Mark",
+          "card": "A marked kill puts two burn stacks on nearby enemies.",
+          "behavior": "Only on your credited kill of your mark. Apply within 2.5 units after Contagion, before any new attack. No instant damage."
+        }
+      ],
+      "builds": [
+        {
+          "id": "ES1",
+          "title": "Headsman",
+          "openingPowers": [
+            "step",
+            "flare"
+          ],
+          "openingCharms": [
+            "hunt"
+          ],
+          "picks": [
+            "snuff",
+            "exec"
+          ],
+          "row": [
+            "bully",
+            "cutthroat",
+            "hunt",
+            "eye",
+            "after"
+          ],
+          "optionalEvolution": {
+            "id": "deathmark",
+            "base": "step",
+            "rank": 3,
+            "steps": [
+              "step",
+              "step"
+            ],
+            "requiredCharm": "hunt",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Drive a marked elite just above the execution line. Aim the next finisher so it clips a weaker guard too. Snuff Out finishes eligible enemies below 15% after the strike. Follow the jumping mark to keep Cutthroat growing.",
+          "pivot": "Save a direct hit for the threshold. A burn tick alone cannot execute. On the Keeper, trade Bully for Crowbar and play for guaranteed finisher crits."
+        },
+        {
+          "id": "ES2",
+          "title": "Plague",
+          "openingPowers": [
+            "trail",
+            "adren"
+          ],
+          "openingCharms": [
+            "ashbrand"
+          ],
+          "picks": [
+            "snuff",
+            "flare",
+            "contag"
+          ],
+          "row": [
+            "ashbrand",
+            "pall",
+            "kiln",
+            "coal",
+            "blaze"
+          ],
+          "optionalEvolution": {
+            "id": "wildfire",
+            "base": "hot",
+            "rank": 3,
+            "steps": [
+              "hot",
+              "hot",
+              "hot"
+            ],
+            "requiredCharm": "blaze",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Keep a pack in fire until the first enemy carries three stacks and a mark. Finish that enemy in the middle. Contagion carries its statuses and Pallbearer adds two burn stacks. Fresh three-stack marks prime the next kill.",
+          "pivot": "Hold the last hit until the pack closes. With no Contagion, use Fire Trail to supply the missing burn stack. Grudge would collapse multiple marks into one."
+        },
+        {
+          "id": "ES3",
+          "title": "Bloodlust",
+          "openingPowers": [
+            "fury",
+            "step"
+          ],
+          "openingCharms": [
+            "stand"
+          ],
+          "picks": [
+            "redline",
+            "exec",
+            "first"
+          ],
+          "row": [
+            "stand",
+            "grudge",
+            "hunt",
+            "after",
+            "eye"
+          ],
+          "optionalEvolution": {
+            "id": "deathmark",
+            "base": "step",
+            "rank": 3,
+            "steps": [
+              "step",
+              "step"
+            ],
+            "requiredCharm": "hunt",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Mark a target, complete a three-hit combo at low health and bank the missing HP. Heal if possible, then cross the next target to unload it. Fury and First Strike can amplify the Ember hit at release if you are still below 35% HP and inside the dash window. Repeat against a lone boss during safe openings.",
+          "pivot": "A dash used to flee spends the bank. With reliable healing, favor storing a large hit once and recovering. Staying wounded maximizes damage and risks the run."
+        }
+      ]
+    },
+    {
+      "pair": "EV",
+      "families": [
+        "ember",
+        "volt"
+      ],
+      "decision": "Decide when to welcome crits and when to delay them.",
+      "ceiling": "A packed room can max the crit bonus in two finishers. Five stacks can burn the whole pack in one critical hit.",
+      "current": {
+        "id": "overheat",
+        "name": "Overheat",
+        "effect": "Each successful Volt family hit adds 3 percentage points of crit chance for the room, up to 30.",
+        "proposedEligibility": "A reachable Volt family hit. Applying shock by itself cannot raise the counter."
+      },
+      "addition": {
+        "id": "ignition",
+        "name": "Ignition",
+        "card": "Crit a shocked foe to burn the whole pack. More shock means a bigger blast.",
+        "requires": "A repeatable source of shock. Ordinary crits count.",
+        "resolve": "Snapshot the attacker’s existing shock on a direct critical hit. Consume all those stacks after calculating that hit and before adding new statuses. Deal one Ember family hit per victim for 12 times the spent stacks in a 2.5-unit radius, including the original target if alive. A lethal crit still centers the blast. Shock applied by the triggering hit or its children belongs to the next cycle. Consumption skips expiry effects.",
+        "tension": "An early crit may spoil the five-stack explosion. Stack with low-crit shots, then force a crit with a stomp and Backstab or a well-timed Veil Step. Keeping shock instead feeds Battery and Feedback.",
+        "acceptance": "Five stacks, three living victims, no bonuses gives 60 each, 180 total. There is one blast, no Feedback, and no second Ignition when Chain Lightning shocks the pack again.",
+        "cue": "Shock pips collapse into one orange ring. Its size stays fixed and its brightness shows stacks."
+      },
+      "charms": [
+        {
+          "id": "hotwire",
+          "name": "Hot Wire",
+          "rarity": "u",
+          "requires": "Burn + sword",
+          "card": "Your third sword swing adds 8 Volt damage against burning foes.",
+          "behavior": "Test pre-hit burn. One Volt family hit per enemy contacted on the natural third swing. Clean Finish and Echo Finish do not substitute."
+        },
+        {
+          "id": "pilot",
+          "name": "Pilot Light",
+          "rarity": "u",
+          "requires": "Shock",
+          "card": "The first shock on a foe also applies two burn stacks.",
+          "behavior": "Once per owner and target. Raw burn only. No Steam or Chain Lightning from the burn application."
+        }
+      ],
+      "builds": [
+        {
+          "id": "EV1",
+          "title": "Live furnace",
+          "openingPowers": [
+            "flare",
+            "chain"
+          ],
+          "openingCharms": [
+            "eye"
+          ],
+          "picks": [
+            "overheat",
+            "searing"
+          ],
+          "row": [
+            "tally",
+            "hotwire",
+            "eye",
+            "blaze",
+            "prism"
+          ],
+          "optionalEvolution": {
+            "id": "wildfire",
+            "base": "hot",
+            "rank": 3,
+            "steps": [
+              "hot",
+              "hot",
+              "hot"
+            ],
+            "requiredCharm": "blaze",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Hit three enemies with a Flare finisher. Chain Lightning sends Volt hits between them. Two such blasts can cap Overheat in the room. Turn the accumulated crit chance on the strongest remaining enemy. Hot Wire keeps the engine running between packs.",
+          "pivot": "Use the crowd before killing it. On a lone boss, landing Hot Wire builds crit chance more slowly. Replace Tally with Crowbar if streaks are unreliable."
+        },
+        {
+          "id": "EV2",
+          "title": "Demolition",
+          "openingPowers": [
+            "flash",
+            "tstomp"
+          ],
+          "openingCharms": [
+            "overcharge"
+          ],
+          "picks": [
+            "ignition",
+            "overload",
+            "wire"
+          ],
+          "row": [
+            "rounds",
+            "overcharge",
+            "pilot",
+            "coal",
+            "sky"
+          ],
+          "optionalEvolution": {
+            "id": "thunderfall",
+            "base": "tstomp",
+            "rank": 3,
+            "steps": [
+              "tstomp",
+              "tstomp"
+            ],
+            "requiredCharm": "sky",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Use Thunder Stomp on the edge of a crowd, then stack shock with shots or Live Wire. Move the charged target next to the pack. Veil Step can force the next crit on command. Five stacks turn into 60 base per victim. Thunderfall sets up two stacks on neighbors for the next cycle.",
+          "pivot": "With no Veil Step, add Hot Streak for frequent smaller bursts. Avoid using every crit as soon as possible. Overcharge gives only two seconds to refresh the stacks."
+        },
+        {
+          "id": "EV3",
+          "title": "Delayed reaction",
+          "openingPowers": [
+            "trail",
+            "cap"
+          ],
+          "openingCharms": [
+            "feedback"
+          ],
+          "picks": [
+            "overheat",
+            "chain",
+            "overload"
+          ],
+          "row": [
+            "feedback",
+            "battery",
+            "pilot",
+            "bellows",
+            "hotwire"
+          ],
+          "optionalEvolution": {
+            "id": "wildfire",
+            "base": "hot",
+            "rank": 3,
+            "steps": [
+              "hot",
+              "hot",
+              "hot"
+            ],
+            "requiredCharm": "blaze",
+            "slotInsteadOf": "battery"
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Set a fire lane. Let Chain Lightning shock a pack, then stop refreshing those targets. Fight another group while Battery counts ticks and Feedback collects the expiry hit. Return with higher crit chance and a charged Capacitor.",
+          "pivot": "Pull enemies out of the flames before waiting. Repeated contact refreshes the very timer you want to expire. Leave Ignition on the table for this route. Hot Streak strengthens later swings, but a crit-heavy path with Wildfire can restart burn while you wait."
+        }
+      ]
+    },
+    {
+      "pair": "TS",
+      "families": [
+        "tide",
+        "shade"
+      ],
+      "decision": "Commit to one mark, sacrifice nearby enemies or move the fight every swing.",
+      "ceiling": "Three lethal shots at escorts can send three critical finishers into the elite. A precise dash and swing sequence can keep refunding movement.",
+      "current": {
+        "id": "dance",
+        "name": "Riptide Dance",
+        "effect": "Gain 15 percentage points of multi-hit chance against marked enemies and 3 per Adrenaline stack, within the existing cap.",
+        "proposedEligibility": "A mark source or Adrenaline. Riptide is optional."
+      },
+      "addition": {
+        "id": "lowtide",
+        "name": "Low Tide",
+        "card": "Land a finisher on a chilled foe to spend its chill and regain a dash.",
+        "requires": "A way to chill a target and access to dash. A base sword combo supplies the finisher.",
+        "resolve": "On the first qualifying direct finisher per physical attack, consume one already chilled target’s slow and restore one missing dash charge. Resolve before that contact’s new family hits. Skip if charges are full. Never spend freeze or the once-per-enemy freeze flag. Echoes cannot refund. For a simultaneous sweep use the closest eligible target to the player, then spawn order. Keep normal dash duration, recovery and charge cap.",
+        "tension": "A player can dash, hit a chilled enemy with Clean Finish, get a charge back and use Splash plus Chill to prepare the next attack. A miss, early dash, spent opener or lost target breaks the rhythm.",
+        "acceptance": "Two chilled foes hit by one sweep restore one charge and consume one slow. A fresh Splash may chill again. At full charges neither slow is consumed.",
+        "cue": "A blue streak returns from the consumed slow to the existing dash meter."
+      },
+      "charms": [
+        {
+          "id": "coldread",
+          "name": "Cold Read",
+          "rarity": "u",
+          "requires": "Chill + dash",
+          "card": "Dash through a chilled enemy to mark it.",
+          "behavior": "Apply the normal rank-one mark or use Shadow Step’s higher rank. Merge duplicate mark applications on that crossing."
+        },
+        {
+          "id": "rebound",
+          "name": "Rebound",
+          "rarity": "r",
+          "requires": "Echo source + mark",
+          "card": "When an echo loses its target, it jumps to your nearest mark.",
+          "behavior": "Use the Rebound rules in section 7. Search inside 4.5 units of the death position. Preserve lethal Ripple. Each echo moves once."
+        }
+      ],
+      "builds": [
+        {
+          "id": "TS1",
+          "title": "Duelist",
+          "openingPowers": [
+            "step",
+            "riptide"
+          ],
+          "openingCharms": [
+            "grudge"
+          ],
+          "picks": [
+            "dance",
+            "exec",
+            "first",
+            "echofin"
+          ],
+          "row": [
+            "mirror",
+            "grudge",
+            "hunt",
+            "after",
+            "eye"
+          ],
+          "optionalEvolution": {
+            "id": "deathmark",
+            "base": "step",
+            "rank": 3,
+            "steps": [
+              "step",
+              "step"
+            ],
+            "requiredCharm": "hunt",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Cross the elite and land all three swings before First Strike fades. Clean Finish makes the first strike a finisher. Grudge holds one mark at double strength. Marked finishers and Echo Finish crit through Executioner, and each finisher builds Soak.",
+          "pivot": "Do not dash between the second and third swings in Crawl. Without Clean Finish, start with the normal three-hit combo. Against crowds sell Grudge to spread marks."
+        },
+        {
+          "id": "TS2",
+          "title": "Bank shot",
+          "openingPowers": [
+            "step",
+            "downpour"
+          ],
+          "openingCharms": [
+            "ripple",
+            "rebound"
+          ],
+          "picks": [
+            "dance",
+            "exec",
+            "echofin",
+            "riptide"
+          ],
+          "row": [
+            "ripple",
+            "mirror",
+            "rebound",
+            "hunt",
+            "eye"
+          ],
+          "optionalEvolution": {
+            "id": "deathmark",
+            "base": "step",
+            "rank": 3,
+            "steps": [
+              "step",
+              "step"
+            ],
+            "requiredCharm": "hunt",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Mark the elite. Kill three escorts with three shots. Each lethal Ripple redirects to the elite, Downpour adds Tide and Echo Finish turns those echoes into guaranteed critical finishers. Add Riptide to stack Soak on each echo. Riptide Dance helps the subsequent sword phase.",
+          "pivot": "Keep escorts alive until the mark is placed. With no weak targets, replace Rebound with Whetted. A mark transfer before impact can redirect your plan."
+        },
+        {
+          "id": "TS3",
+          "title": "Skater",
+          "openingPowers": [
+            "splash",
+            "chill",
+            "first"
+          ],
+          "openingCharms": [
+            "coldread"
+          ],
+          "picks": [
+            "lowtide",
+            "exec"
+          ],
+          "row": [
+            "slip",
+            "coldread",
+            "hunt",
+            "after",
+            "eye"
+          ],
+          "optionalEvolution": {
+            "id": "maelstrom",
+            "base": "riptide",
+            "rank": 3,
+            "steps": [
+              "riptide",
+              "riptide",
+              "riptide"
+            ],
+            "requiredCharm": "mirror",
+            "slotInsteadOf": "slip"
+          },
+          "proposedPrerequisites": [
+            "exec via Cold Read"
+          ],
+          "sequence": "Chill a line with Splash. Cross one to mark it. With Clean Finish, your next swing spends its existing slow, refunds the dash and Splash reapplies chill. Switch targets or repeat on the same survivor while your timing holds.",
+          "pivot": "Without Clean Finish use natural third swings. Cold Read supplies the proposed Executioner prerequisite. If the room resists slow, trade it for Tag and finish off a marked target instead. Pursue Maelstrom only if you can replace Slipstream with Deep Water after evolving. Extra Soak above five needs the higher cap at rank III."
+        }
+      ]
+    },
+    {
+      "pair": "TV",
+      "families": [
+        "tide",
+        "volt"
+      ],
+      "decision": "Break an enemy immediately or leave it alive to carry a charge.",
+      "ceiling": "A single guarded enemy can burst on freeze and again on break. One stomp can discharge every surviving target in a room.",
+      "current": {
+        "id": "shatter",
+        "name": "Shatter",
+        "effect": "The first successful Flash Freeze or a guard break deals 30 base damage. Freeze ends immediately. Guard mitigation or vulnerability still applies.",
+        "proposedEligibility": "Flash Freeze with usable Chill, or a guaranteed guard encounter before the next power choice. Give priority to repeatable sources."
+      },
+      "addition": {
+        "id": "reservoir",
+        "name": "Reservoir",
+        "card": "Shoot chilled enemies to plant charges. Stomp any foe to discharge them all.",
+        "requires": "A way to chill, plus campaign access to both shots and stomps.",
+        "resolve": "Each connected direct shot against an already chilled survivor plants one pin, up to three per owner per enemy. Further shots at cap do nothing. Pins last until death, room exit or release, even after chill ends. The owner’s next connected stomp snapshots and clears all their pins before its family effects. Each living host takes one Volt family hit worth 10 per pin, in stable spawn order. Include the stomped enemy if alive. A miss spends nothing. Pins on dead enemies are lost.",
+        "tension": "Shoot the back row while a safe front target is available to stomp. Killing that last landing target can strand the entire setup. A single large target can hold three pins.",
+        "acceptance": "Pin three enemies twice each. Stomping a fourth enemy delivers three 20-base Volt hits. Only the fourth takes the stomp itself. A second stomp cannot repeat the discharge.",
+        "cue": "Show up to three tiny blue bolts over each host. They flash together at release."
+      },
+      "charms": [
+        {
+          "id": "ballast",
+          "name": "Ballast",
+          "rarity": "u",
+          "requires": "Stomp",
+          "card": "Stomps chill nearby enemies for three seconds.",
+          "behavior": "Within 1.6 units plus victim radius, apply at least rank-one Chill. Respect stronger slows, current boss resistance and once-only freeze. No Tide damage."
+        },
+        {
+          "id": "hailstone",
+          "name": "Hailstone",
+          "rarity": "u",
+          "requires": "Chill + shots",
+          "card": "Your first shot on each chilled foe adds 8 Volt damage.",
+          "behavior": "Once per owner and target when already chilled at contact. A shot fired before chill does not consume the chance."
+        }
+      ],
+      "builds": [
+        {
+          "id": "TV1",
+          "title": "Icebreaker",
+          "openingPowers": [
+            "wire",
+            "chill"
+          ],
+          "openingCharms": [
+            "rounds"
+          ],
+          "picks": [
+            "freeze",
+            "shatter",
+            "splash"
+          ],
+          "row": [
+            "rounds",
+            "crow",
+            "mixed",
+            "hailstone",
+            "eye"
+          ],
+          "optionalEvolution": {
+            "id": "thunderfall",
+            "base": "tstomp",
+            "rank": 3,
+            "steps": [
+              "tstomp",
+              "tstomp",
+              "tstomp"
+            ],
+            "requiredCharm": "sky",
+            "slotInsteadOf": "crow"
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Prime two connected shots on an ordinary enemy. Land the third on a fresh guarded foe so Live Rounds shocks it, Chill tries to freeze it and Shatter bursts. Break the guard separately for a second burst. Hailstone pays off on the next shot.",
+          "pivot": "Never expect a long stun after Shatter. Against a freeze-immune target save the sword combo for a guard break. Take Feedback instead of Hailstone if shooting is awkward."
+        },
+        {
+          "id": "TV2",
+          "title": "Firing squad",
+          "openingPowers": [
+            "tstomp",
+            "undertow"
+          ],
+          "openingCharms": [
+            "ballast"
+          ],
+          "picks": [
+            "reservoir",
+            "overload"
+          ],
+          "row": [
+            "ballast",
+            "hailstone",
+            "rounds",
+            "sky",
+            "overcharge"
+          ],
+          "optionalEvolution": {
+            "id": "thunderfall",
+            "base": "tstomp",
+            "rank": 3,
+            "steps": [
+              "tstomp",
+              "tstomp"
+            ],
+            "requiredCharm": "sky",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Use Undertow to soften the front. Stomp the edge of the formation to chill the back line. Tag the survivors with shots and keep one safe enemy in front. Stomp it to release every pin. Hailstone shocks hosts before discharge so Overload can lift the whole volley.",
+          "pivot": "Pin several targets lightly before committing three to one. If a host dies its pins die too. Without Ballast, add Chill after Thunder Stomp."
+        },
+        {
+          "id": "TV3",
+          "title": "Storm front",
+          "openingPowers": [
+            "undertow",
+            "tstomp"
+          ],
+          "openingCharms": [
+            "mixed"
+          ],
+          "picks": [
+            "chill",
+            "reservoir",
+            "overload"
+          ],
+          "row": [
+            "mixed",
+            "battery",
+            "sky",
+            "overcharge",
+            "feedback"
+          ],
+          "optionalEvolution": {
+            "id": "thunderfall",
+            "base": "tstomp",
+            "rank": 3,
+            "steps": [
+              "tstomp",
+              "tstomp"
+            ],
+            "requiredCharm": "sky",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "In a room with one durable target, open with Undertow to chill it and a stomp to shock it. Stick three pins with shots while the shock ticks feed Battery. Wait for Feedback to fire, then stomp again to release the stored volley and start the next cycle. Thunderfall speeds up restacking.",
+          "pivot": "Time the landing just after expiry to collect Feedback. Release slightly earlier for Overload on the pinned host instead. Overcharge shortens the wait and cuts Battery growth. This route trades the crowd payoff for a repeatable boss rhythm."
+        }
+      ]
+    },
+    {
+      "pair": "SV",
+      "families": [
+        "shade",
+        "volt"
+      ],
+      "decision": "Cross the priority target, line up a shared discharge or carry shock across the room.",
+      "ceiling": "Charge a crowd with one shot, or turn a pack of shocked guards into a single landing blast.",
+      "current": {
+        "id": "sstep",
+        "name": "Static Step",
+        "effect": "Direct strikes during the first second after a dash add a Volt hit for 1% of target max HP, minimum 2. No echoes. Overload still applies.",
+        "proposedEligibility": "A dash and a direct attack."
+      },
+      "addition": {
+        "id": "switchboard",
+        "name": "Switchboard",
+        "card": "A charged Capacitor hit also arcs to every other nearby enemy you marked. Alone with your mark, it arcs back.",
+        "requires": "Capacitor and a way to mark.",
+        "resolve": "Replace only Capacitor’s target selection. Preserve its nearest other eligible enemy inside 4.5 units. Add every other enemy in range carrying the shooter’s mark at impact and deduplicate by target ID. With no other eligible enemy in range, a surviving marked primary receives one returning arc. Snapshot marks before on-hit applications and kill transfers. Keep the regular half-strength Capacitor arc and its Overload check. Use the existing arc flags, without a second discharge or Chain Lightning from the arcs.",
+        "tension": "Sweep several enemies with Shadow Step and save the charge for the center. Grudge works well for a lone target but blocks the wide setup. Blade Dash can spend the charge too soon.",
+        "acceptance": "A 100-point charged hit with three other marked enemies and the nearest among them makes three 50-point arcs before Overload. Against a lone marked survivor it makes one 50-point return.",
+        "cue": "Mark rings pulse while Capacitor is full. Each destination draws exactly one arc."
+      },
+      "charms": [
+        {
+          "id": "tracer",
+          "name": "Tracer",
+          "rarity": "u",
+          "requires": "Shots",
+          "card": "Your first shot on each foe marks it after damage.",
+          "behavior": "Use the normal mark rule on a surviving target. Its first shot cannot benefit from its new mark. Rebound and later attacks can."
+        },
+        {
+          "id": "groundwire",
+          "name": "Ground Wire",
+          "rarity": "r",
+          "requires": "Shock + dash",
+          "card": "Carry shock through a dash. Release it where you land.",
+          "behavior": "Spend your stacks from each enemy crossed once. On landing strike nearby foes with Volt damage. See the full trigger order in section 7."
+        }
+      ],
+      "builds": [
+        {
+          "id": "SV1",
+          "title": "Assassin",
+          "openingPowers": [
+            "step",
+            "cap"
+          ],
+          "openingCharms": [
+            "after"
+          ],
+          "picks": [
+            "sstep",
+            "first",
+            "overload",
+            "exec"
+          ],
+          "row": [
+            "slip",
+            "grudge",
+            "hunt",
+            "after",
+            "eye"
+          ],
+          "optionalEvolution": {
+            "id": "deathmark",
+            "base": "step",
+            "rank": 3,
+            "steps": [
+              "step",
+              "step"
+            ],
+            "requiredCharm": "hunt",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Sweep through the highest-HP target. Land fast direct attacks inside one second. Each Static Step hit adds Volt based on max HP, and a mark makes Overload work immediately. Save the charged hit for the end of the approach. Clean Finish and Executioner guarantee a critical opener.",
+          "pivot": "Keep Blade Dash off the route if it spends the charge on the wrong enemy. Echoes deal their normal damage but cannot repeat Static Step."
+        },
+        {
+          "id": "SV2",
+          "title": "Switchyard",
+          "openingPowers": [
+            "cap",
+            "step"
+          ],
+          "openingCharms": [
+            "hunt"
+          ],
+          "picks": [
+            "switchboard",
+            "overload",
+            "first"
+          ],
+          "row": [
+            "fresh",
+            "slip",
+            "hunt",
+            "eye",
+            "after"
+          ],
+          "optionalEvolution": {
+            "id": "deathmark",
+            "base": "step",
+            "rank": 3,
+            "steps": [
+              "step",
+              "step"
+            ],
+            "requiredCharm": "hunt",
+            "slotInsteadOf": null
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Dash through several enemies without hitting them. Fire the charged shot into a fresh target in the middle. The normal arc and every distinct marked neighbor share the discharge. Against an isolated marked survivor the arc returns to it.",
+          "pivot": "Grudge removes the wide payoff. For a gun-led alternative take Tracer, paint the pack while Capacitor is filling, then return before the marks fade."
+        },
+        {
+          "id": "SV3",
+          "title": "Lightning courier",
+          "openingPowers": [
+            "wire",
+            "first"
+          ],
+          "openingCharms": [
+            "groundwire"
+          ],
+          "picks": [
+            "sstep",
+            "step",
+            "overload"
+          ],
+          "row": [
+            "rounds",
+            "groundwire",
+            "overcharge",
+            "tracer",
+            "after"
+          ],
+          "optionalEvolution": {
+            "id": "thunderfall",
+            "base": "tstomp",
+            "rank": 3,
+            "steps": [
+              "tstomp",
+              "tstomp",
+              "tstomp"
+            ],
+            "requiredCharm": "sky",
+            "slotInsteadOf": "tracer"
+          },
+          "proposedPrerequisites": [],
+          "sequence": "Build shock on the guards. Cross each of them on one dash and land beside the priority target. Ground Wire spends nine carried stacks for a 54-base landing hit. Mark the destination for Overload and use the remaining dash window to strike.",
+          "pivot": "Tracer marks the first shot. When Shadow Step arrives, swap Tracer to Skydiver if pursuing Thunderfall. Landing short sacrifices every carried stack. In sparse rooms replace Ground Wire with Feedback and allow shock to expire."
+        }
+      ]
+    }
+  ]
+}
