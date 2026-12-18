@@ -20944,9 +20944,16 @@ function wkAddCard(ch) {
   if (!pool.length) return ch;
   return ch.concat([sideRoll(0x57D3, () => pool[Math.floor(PR() * pool.length)])]);
 }
+/* Task 7: the zone a Workshop benefit counts by. The crossroads run counts zones finished (one per zone boss). A map run (Task 6)
+   visits zones as stretches and meets bosses as stops of their own, so there each stretch is a zone: 0 in the first, 1 in the second */
+function wkZoneIdx() {
+  if (!routeOn()) return g.areasDone.length;
+  let n = 0; for (const L of g.route.log) if (L.t === 'stretch') n++;
+  return n;
+}
 function wkWiden(ch, n, re) {
   const p = g.p; if (!g.wk || !g.wk.wider || !p || !ch.length) return ch;
-  const W = pwk(p), z = g.areasDone.length;
+  const W = pwk(p), z = wkZoneIdx();
   if (re) return W.wideNow && ch.length === 3 ? wkAddCard(ch) : ch;
   W.wideNow = 0;
   if (W.wideZ === z || g.wkRoomPick !== (g.roomN | 0) || n > 3 || ch.length >= 4) return ch;
@@ -20970,12 +20977,14 @@ function wkBonusStock(reg, keep) {
     for (let i = W.passed.length - 1; i >= 0 && !id; i--) for (const c of W.passed[i]) if (CH[c] && !have(c)) { id = c; break; }
     if (id) { keep.push({ t: 'charm', id, b: 'lost' }); W.passed = []; }
   }
-  const ad = g.areasDone;
-  if (g.wk.beat && !W.beatShop && ad.length && ad[ad.length - 1] === 'drum' && !have('beat')) { keep.push({ t: 'charm', id: 'beat', b: 'beat' }); W.beatShop = 1; }
+  /* Backbeat: the first shop opened after the Drum Vaults. A map run's Drum Vaults is any stop there (stretch, mini or boss), and a
+     merchant you skip or never shop at leaves the listing for the next shop you open */
+  const ad = g.areasDone, drum = routeOn() ? g.route.log.some(L => L.z === 'drum') : ad.length && ad[ad.length - 1] === 'drum';
+  if (g.wk.beat && !W.beatShop && drum && !have('beat')) { keep.push({ t: 'charm', id: 'beat', b: 'beat' }); W.beatShop = 1; }
 }
-/* Bounty Doors: the first fork in zones 2 and 5 marks one door. Side-view zones have no fork, so no bounty there */
+/* Bounty Doors: the first fork in zones 2 and 5 marks one door (a map run: its 2nd and 5th stretch). Side-view zones have no fork, so no bounty there */
 function wkBountyDoor() {
-  const nd = g.nextDoors, z = g.areasDone.length;
+  const nd = g.nextDoors, z = wkZoneIdx();
   if (!g.wk || !g.wk.bounty || g.practice || versus || !nd || nd.length < 2 || g.view === 'side' || (z !== 1 && z !== 4) || g.bountyZ === z) return;
   g.bountyZ = z;
   nd[sideRoll(0xB0B7 + z, () => Math.floor(R() * nd.length))].bounty = 1;
