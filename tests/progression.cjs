@@ -49,14 +49,14 @@ const { chromium } = require("playwright"),
     await test(
       "Persistence",
       `if(META.shards!==2||META.runs)return false;
-startPractice('crawl',0);g.roomT=TUNE.clearTime;updateBrawl();if(g.roomWon||g.queue.length||g.p.hp!==80||g.runShards)return false;
-startPractice('crawl',0);roomEnd(true);roomEnd(true);if(g.runShards!==2)return false;
-startPractice('crawl',4);roomEnd(true);if(g.runShards!==4)return false;
+startPractice('crawl',0);g.roomT=TUNE.clearTime;updateBrawl();if(g.roomWon||g.queue.length||g.p.hp!==80||META.shards!==2)return false;
+startPractice('crawl',0);roomEnd(true);roomEnd(true);if(META.shards!==4)return false;
+startPractice('crawl',4);roomEnd(true);if(META.shards!==8)return false;
 startPractice('crawl',3);bossDie(boss());g.winT=.01;update(.02);return META.shards===13 && !META.runs && !META.wins`,
     );
     await test(
       "Workshop",
-      `if(!buyWork('charm')||buyWork('charm')||META.shards!==5)return false;setStart('_redraw',1);return true`,
+      `META.shards+=120;META.total+=120;if(!buyWork('charm')||buyWork('charm')||META.shards!==13)return false;setStart('_redraw',1);return true`,
     );
     await p.reload();
     await test(
@@ -69,9 +69,9 @@ setStart('_charm',1);newRun(1);return !g.p.firstRoll && g.charms[0]==='whet'`,
     );
     await test(
       "All ranks",
-      `META.ups={};META.shards=241;META.total=241;
+      `META.ups={};META.wk=wkBlank();META.wk.bp=['lost','bounty','beat','twins'];META.shards=19000;META.total=19000;
 for(const w of WORK){for(let i=0;i<w.max;i++)if(!buyWork(w.id))return false;if(buyWork(w.id))return false}
-return META.shards===0 && $('workShards').textContent.includes('23/23')`,
+return META.shards===0 && $('workShards').textContent.includes('31/31')`,
     );
     await p.reload();
     const profiles = await ev(`(()=>{
@@ -103,8 +103,8 @@ swHeal(g.p,15);if(g.p.hp!==82)return false;g.p.hp=100;smallHeal(g.p,1);return !g
       "Trap Vault",
       `META.ups={};startPractice('vault',1);const A=curArea();
 g.roomT=149;A.update(.01);if(g.roomDone||!A.goal().lbl.startsWith('1s'))return false;
-g.roomT=150;A.update(.01);if(!g.roomDone||g.roomWon||g.runShards||g.p.hp!==80)return false;
-startPractice('vault',0);g.ad.relic.st=1;g.ad.relic.k=0;g.p.x=0;g.p.z=D-.9;A.update(.01);return g.roomWon&&g.runShards===2`,
+const s0=META.shards;g.roomT=150;A.update(.01);if(!g.roomDone||g.roomWon||META.shards!==s0||g.p.hp!==80)return false;
+startPractice('vault',0);g.ad.relic.st=1;g.ad.relic.k=0;g.p.x=0;g.p.z=D-.9;A.update(.01);return g.roomWon&&META.shards===s0+2`,
     );
     await test(
       "Barrage",
@@ -152,7 +152,7 @@ startPractice('trials',2);trPactAccept({P:TR_PACTS.find(p=>p.id==='haste'),x:0,z
     );
     await test(
       "Area awards",
-      `for(const room of [4,3]){startPractice('vault',room);areaRoomEnd(true);areaRoomEnd(true);if(g.runShards!==(room===4?4:6))return false}return true`,
+      `for(const room of [4,3]){const s0=META.shards;startPractice('vault',room);areaRoomEnd(true);areaRoomEnd(true);if(META.shards-s0!==(room===4?4:6))return false}return true`,
     );
     await test(
       "First offer",
@@ -160,7 +160,7 @@ startPractice('trials',2);trPactAccept({P:TR_PACTS.find(p=>p.id==='haste'),x:0,z
     );
     await test(
       "Survival timeout",
-      `startPractice('swarm',0);g.roomT=swRooms[0].len;curArea().update(.01);return g.roomWon && g.runShards===2`,
+      `const s0=META.shards;startPractice('swarm',0);g.roomT=swRooms[0].len;curArea().update(.01);return g.roomWon && META.shards===s0+2`,
     );
     await test(
       "Blade Dash and Deadeye",
@@ -273,10 +273,14 @@ e.st='walk';const z=e.z;updateEnemies(.1);if(e.z<=z)return false;
       const ok=hp-e.hp===7.5&&other.B.syn.battery===51&&!g.syn.battery&&!lv('hot')&&other.B.bl.hot===1&&hasCharm('tag');
       g.ps.pop();g.curB=null;delete leader.B;return !!ok`);
     await campaign('All family charms can drop and starter indices stay stable',`
-      if(CAMPAIGN_CHARMS.length!==39||new Set(CAMPAIGN_CHARMS.map(c=>c.id)).size!==39)return false;
+      if(CAMPAIGN_CHARMS.length!==51||new Set(CAMPAIGN_CHARMS.map(c=>c.id)).size!==51)return false;
+      /* an empty build finds every charm but the ten synergy charms that wait for a working trigger */
       const found=new Set();
       for(let n=0;n<800;n++)for(const c of charmChoices(3,[]))found.add(c.id);
-      if(found.size!==39||CAMPAIGN_CHARMS[0].id!=='whet'||CAMPAIGN_CHARMS[22].id!=='apex')return false;
+      if(found.size!==41||CAMPAIGN_CHARMS[0].id!=='whet'||CAMPAIGN_CHARMS[22].id!=='apex'||CAMPAIGN_CHARMS[39].id!=='wick')return false;
+      g.bl={flare:1,riptide:1,step:1,wire:1,chill:1,cap:1};found.clear();
+      for(let n=0;n<800;n++)for(const c of charmChoices(3,[]))found.add(c.id);
+      if(found.size!==51)return false;g.bl={};
       META.ups={charm:1,_insp:1,_charm:24};newRun(1);
       return g.charms[0]==='tinder'&&FAMILY_CHARMS.every(c=>FAM[c.fam]&&c.cost>0)`);
     await campaign('Rollback restores pending trade, gold and trigger counters',`
@@ -366,8 +370,8 @@ e.st='walk';const z=e.z;updateEnemies(.1);if(e.z<=z)return false;
     await test(
       "Crawl door signs and one reward",
       `META.ups={_insp:1};newRun(1);g.stage='floor';g.crawlLen=4;
-      enterRoom({kind:'brawl',reward:'bless'});roomEnd(true);
-      if(g.runShards!==2||g.queue.length!==1||!openNextPick())return false;
+      enterRoom({kind:'brawl',reward:'bless'});const s0=META.shards,f=META.wk.first;roomEnd(true);
+      if(META.shards-s0!==4+(g.roomHits?0:1)+(f?0:16)||g.queue.length!==1||!openNextPick())return false;
       choose(0);openExit();render();
       if(g.rdoors.length!==3||g.signs.length!==3||g.signs.some(s=>s.el.style.display==='none'))return false;
       const d=g.rdoors.find(d=>d.reward==='charm');takeDoor(d);
@@ -393,7 +397,7 @@ for(let s=1;s<=24;s++)for(const profile of ['fresh','survival','max','draw']){
 const full=Object.fromEntries(WORK.map(w=>[w.id,w.max]));
 META.ups=profile==='fresh'?{}:profile==='survival'?{vigor:5,mend:3,wind:1}:{...full,_charm:1,_redraw:+(profile==='draw')};
 META.ups._insp=1;
-newRun(1);g.stage='floor';RW.s=RP.s=s;enterRoom({kind:'brawl',reward:null});
+newRun(1);g.stage='floor';RW.s=RP.s=s;enterRoom({kind:'brawl',reward:null});const s0=META.shards;
 const p=g.p,waves=JSON.stringify(g.waves);let frames=0;
 while(!g.roomDone&&!p.dead&&frames<5400){
  const d=e=>Math.hypot(e.x-p.x,e.z-p.z);
@@ -403,7 +407,7 @@ while(!g.roomDone&&!p.dead&&frames<5400){
  input.attack=k<1.9&&frames%12===0;input.shoot=k>=1.9;input.dash=k>2&&frames%100===0;
  update(1/60);frames++
 }
-out.push({s,profile,win:g.roomWon,dead:p.dead,hits:g.hitsTaken,t:g.roomT,sh:g.runShards,gold:g.gold,waves});
+out.push({s,profile,win:g.roomWon,dead:p.dead,hits:g.hitsTaken,t:g.roomT,sh:META.shards-s0,gold:g.gold,waves});
 if(g.roomWon){
   const row=out[out.length-1];openNextPick();
   row.first=g.choices.map(x=>x.id);
@@ -421,7 +425,7 @@ return out})()`);
         for (const r of a) {
           time += r.t;
           earned += r.sh;
-          if (earned >= 3) break;
+          if (earned >= 20) break;
         }
         console.log("Room seconds to afford Old Purse from zero", time);
         if (name === "draw")
