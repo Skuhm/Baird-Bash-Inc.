@@ -1,0 +1,29 @@
+// The pilots' path finder (page code), shared by the jsdom match tests (mw-lab.cjs) and the browser ones (browser-pilot.cjs).
+"use strict";
+/* a path finder for the pilot that only reads the room (props, pits, room shape): a breadth-first search on a 0.3 grid that returns
+   the next point to walk to. It changes nothing in the game. */
+const NAV = `window.__free = window.__free || function (x, z) { const r = TUNE.pR + 0.05; if (x < -W + r || x > W - r || z > D - r || z < -D + r) return false;
+    for (const pr of g.props) { if (pr.dead || pr.walk) continue; if (pr.stand && pr.h <= ((g.p && g.p.gy) || 0) + 0.05) continue; if (propOverlap(pr, x, z, r)) return false; }
+    return !(typeof shapeHit === 'function' && shapeHit(x, z, r)); };
+window.__nav = window.__nav || function (sx, sz, tx, tz) {
+  const step = 0.3, r = TUNE.pR + 0.05, nx = Math.ceil(2 * W / step) + 1, nz = Math.ceil((2 * D + 3) / step) + 1;
+  const X = (i) => -W + i * step, Z = (j) => -D - 2 + j * step;
+  const free = (x, z) => { if (x < -W + r || x > W - r || z > D - r) return false; if (z < -D + r && !(Math.abs(x - tx) < 1.2 && tz < -D)) return false;
+    for (const pr of g.props) { if (pr.dead || pr.walk) continue; if (pr.stand && pr.h <= ((g.p && g.p.gy) || 0) + 0.05) continue; if (propOverlap(pr, x, z, r)) return false; }
+    return !(typeof shapeHit === 'function' && shapeHit(x, z, r)); };
+  const ci = (x) => Math.max(0, Math.min(nx - 1, Math.round((x + W) / step))), cj = (z) => Math.max(0, Math.min(nz - 1, Math.round((z + D + 2) / step)));
+  const s0 = ci(sx) + cj(sz) * nx, t0 = ci(tx) + cj(tz) * nx;
+  const prev = new Int32Array(nx * nz).fill(-1), q = [s0]; prev[s0] = s0;
+  const ok = new Int8Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) ok[i + j * nx] = free(X(i), Z(j)) ? 1 : 0;
+  ok[t0] = 1; ok[s0] = 1;
+  const nb = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  let found = false;
+  for (let h = 0; h < q.length; h++) { const c = q[h]; if (c === t0) { found = true; break; } const i = c % nx, j = (c - i) / nx;
+    for (const [a, b] of nb) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue; const n = ii + jj * nx;
+      if (prev[n] >= 0 || !ok[n]) continue; if (a && b && (!ok[i + a + j * nx] || !ok[i + (j + b) * nx])) continue; prev[n] = c; q.push(n); } }
+  if (!found) return null;
+  const path = []; for (let c = t0; c !== s0; c = prev[c]) path.push(c); path.reverse();
+  const k = path[Math.min(path.length - 1, 3)]; const i = k % nx;
+  return [X(i), Z((k - i) / nx)];
+};`;
+module.exports = { NAV };

@@ -1,5 +1,7 @@
 # Online PvP
 
+> **Duel moved to the campaign (Dec 18, Network build 3).** Play with Friends! → **PvP campaign · online** starts a Duel as two real campaign runs with the run's own shop, wallet, builds and invasion items (see [MULTIPLAYER.md](MULTIPLAYER.md)). The quick fights below are what remains under **Arena · online**: Arena, plus the older 3-way, free-for-all, 2 vs 2 and PvPvE quick fights until their campaign versions replace them. The old quick Duel is no longer offered.
+
 Open the same build on each device. On the title screen choose **Online PvP**. The host selects the mode and chooses **Create room**. Friends enter the eight-character code and choose **Join**. The host starts when all seats are filled. Keep the host tab open and active throughout the match. There is no matchmaking.
 
 The game uses its existing PeerJS signaling and data connections with MQTT relay fallback. A room code is a way to find friends. It does not provide a private server. The host runs combat, resolves hits and owns each player's match inventory. A guest who leaves forfeits. Loss of guest input for 15 seconds eliminates that fighter. The host leaving ends the session. An eliminated player can watch the remaining fight.
@@ -8,7 +10,7 @@ The game uses its existing PeerJS signaling and data connections with MQTT relay
 
 | Mode | How it plays |
 | --- | --- |
-| Duel, 3-way brawl, 4-way free-for-all | Each player starts a separate three-encounter combat run. Two waves and a boss lead to a shared showdown. |
+| 3-way brawl, 4-way free-for-all | Each player starts a separate three-encounter combat run. Two waves and a boss lead to a shared showdown. (The quick Duel used the same sequence; it is no longer offered.) |
 | 2 vs 2 | P1 and P3 are blue. P2 and P4 are red. The host can put teammates in a shared home. Allies cannot hurt each other. |
 | PvPvE | All four players start on one battlefield with enemy waves and immediate PvP. |
 | Arena | Four sectors on a single map surround a contested center. Fight in the center immediately or clear the outer encounter, inner encounter and mini-boss for upgrades. Defeat the central hybrid boss or both central bosses to open all sectors. The last boss kill earns a pick. |

@@ -95,8 +95,9 @@ const until = async (p, expr) => {
     const group = pages.slice(0, n),
       [h, g] = group;
     await h.click("#friendsBtn");
-    await h.click("#onlineBtn");
-    await h.selectOption("#netMode", mode);
+    await h.click("#arenaOnlineBtn");
+    // the old quick duel is hidden from players (Duel is the campaign match); the network test still sets it directly
+    await h.evaluate((m) => { const el = document.getElementById("netMode"); el.value = m; el.onchange && el.onchange(); }, mode);
     await h.click("#netHost");
     await until(h, "c.room");
     const code = await h.innerText("#netCode");
@@ -105,7 +106,7 @@ const until = async (p, expr) => {
       group.slice(1).map(async (p, j) => {
         await p.waitForTimeout(j * 400);
         await p.click("#friendsBtn");
-        await p.click("#onlineBtn");
+        await p.click("#arenaOnlineBtn");
         await p.fill("#netPin", code);
         await p.click("#netJoin");
         await until(p, "c.ids?.length>1");
