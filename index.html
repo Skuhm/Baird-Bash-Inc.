@@ -22206,7 +22206,7 @@ const NET = (function () {
     try { const t = JSON.parse(localStorage.getItem('bbi-turn') || '[]'); if (Array.isArray(t)) extra = t.filter(s => s && s.urls); } catch (e) { /* ignore */ }
     return extra.concat(ICE, [PVP_TURN_TCP]);
   }
-  const PVP_QUIET = 4000, PVP_PART = 5000;
+  const PVP_QUIET = 4000, PVP_PART = 5000, PVP_NO_BROKER = 8000; /* ms to wait for the link server before playing over the relay */
   function pvpJoin(code, role, tok) {
     return new Promise((resolve, reject) => {
       const isHost = role === 'host', hostId = 'bbi-pvp-v2-' + code, RB = 'bbi/pvp/v2/' + code;
@@ -22222,13 +22222,13 @@ const NET = (function () {
         peers() { return [...links.values()].map(L => ({ tok: L.tok, on: live(L), path: pathOf(L), rtt: Math.round(L.rtt) })); },
         info() {
           const L = isHost ? null : links.get('host');
-          return { linked: isHost ? [...links.values()].some(live) : !!L && live(L), path: L ? pathOf(L) : '', rtt: L ? Math.round(L.rtt) : 0, relay: !!L && !!L.rel && !!L.rel.relay, why: lastWhy, broker: opened && !peer.disconnected && !peer.destroyed };
+          return { linked: isHost ? [...links.values()].some(live) : !!L && live(L), path: L ? pathOf(L) : '', rtt: L ? Math.round(L.rtt) : 0, relay: !!L && !!L.rel && !!L.rel.relay, why: lastWhy, broker: up && !peer.disconnected && !peer.destroyed };
         },
         drop(t) { const L = links.get(t); if (L) { put(L, { k: '_no', d: 'left' }); cut(L, 'dropped'); links.delete(t); fire(); } },
         leave() {
           for (const L of links.values()) { put(L, { k: '_bye' }); cut(L, 'left'); }
           stop(); links.clear();
-          setTimeout(() => { try { peer.destroy(); } catch (e) { /* ignore */ } }, 120);
+          setTimeout(() => { try { if (peer) peer.destroy(); } catch (e) { /* ignore */ } }, 120);
           return Promise.resolve();
         }
       };
@@ -22331,8 +22331,8 @@ const NET = (function () {
         if (dead || gone || pend) return;
         const L = link('host');
         if (live(L) && !L.rel.relay) return;
-        if (peer.destroyed) return;
-        if (peer.disconnected) { try { peer.reconnect(); } catch (e) { /* ignore */ } dialT = setTimeout(dial, 1500); return; }
+        if (!up || !peer || peer.destroyed) return;
+        if (peer.disconnected) { relayStart(); try { peer.reconnect(); } catch (e) { /* ignore */ } dialT = setTimeout(dial, 1500); return; }
         dialAt = now(); tries++;
         const c = peer.connect(hostId, { serialization: 'json', reliable: true, label: 'bbi-rel' });
         let ok = false;
@@ -22404,7 +22404,7 @@ const NET = (function () {
         }
       }
       function relayStart() {
-        if (R.on || dead || !peer.id) return;
+        if (R.on || dead) return;
         R.on = true; R.since = now();
         loadMqtt().then(ok => {
           if (!ok || dead) return;
@@ -22443,30 +22443,50 @@ const NET = (function () {
           if (live(L) && L.rel.relay && t - directAt > 15000 && t - dialAt > 6000) { directAt = t; dial(); }
         }
       }, 250);
-      const alive = setInterval(() => { if (!dead && opened && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (e) { /* ignore */ } }, 4000);
+      const alive = setInterval(() => { if (!dead && up && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (e) { /* ignore */ } }, 4000);
       function stop() {
-        dead = true; clearTimeout(dialT); clearInterval(beat); clearInterval(alive);
+        dead = true; clearTimeout(dialT); clearTimeout(retryT); clearInterval(beat); clearInterval(alive);
         for (const cl of R.cls) try { cl.end(true); } catch (e) { /* ignore */ }
         R.cls.length = 0;
       }
-      let peer;
+      let peer = null, up = false, retryT = null;
+      /* the link server (0.peerjs.com) only introduces devices. When it cannot be reached, play over the backup
+         relay instead of failing, and keep trying it in the background so a direct link can still come up. */
+      function viaRelay(why, retry) {
+        if (dead) return;
+        if (!opened) {
+          opened = true; lastWhy = why;
+          R.since = now() - 4000; /* guests: say hello on the relay at once, there is no direct dial to wait for */
+          relayStart(); resolve(api);
+        }
+        if (retry) { clearTimeout(retryT); retryT = setTimeout(() => { if (!dead && !up) open(); }, 15000); }
+      }
       /* a host coming back after a reload may find its old id still held for a few seconds: try again */
       function open() {
-        peer = isHost ? new Peer(hostId, { debug: 0, config: { iceServers: pvpIce() } }) : new Peer({ debug: 0, config: { iceServers: pvpIce() } });
-        const openT = setTimeout(() => { if (!opened) { try { peer.destroy(); } catch (e) { /* ignore */ } stop(); reject({ code: 'timeout' }); } }, 20000);
-        peer.on('open', () => {
-          if (opened) return;
-          opened = true; clearTimeout(openT);
-          if (isHost) relayStart(); else dial();
-          resolve(api);
+        const p = isHost ? new Peer(hostId, { debug: 0, config: { iceServers: pvpIce() } }) : new Peer({ debug: 0, config: { iceServers: pvpIce() } });
+        peer = p;
+        let settled = false;
+        const settle = () => { settled = true; clearTimeout(softT); clearTimeout(hardT); };
+        const fail = why => { if (settled) return; settle(); try { p.destroy(); } catch (x) { /* ignore */ } viaRelay(why, true); };
+        /* slow, not failed: play over the relay now, and let this try run on */
+        const softT = setTimeout(() => { if (!settled && !opened) viaRelay('link server slow', false); }, PVP_NO_BROKER);
+        const hardT = setTimeout(() => fail('link server unreachable'), 25000);
+        p.on('open', () => {
+          if (settled || dead || peer !== p) { if (peer !== p) try { p.destroy(); } catch (x) { /* ignore */ } return; }
+          settle(); up = true;
+          if (!opened) { opened = true; if (isHost) relayStart(); else dial(); resolve(api); }
+          else if (!isHost) { directAt = now(); dial(); } /* was on the relay only: try for a direct link now */
         });
-        peer.on('connection', c => { if (!isHost || dead) { try { c.close(); } catch (e) { /* ignore */ } return; } hostConn(c); });
-        peer.on('disconnected', () => { setTimeout(() => { if (!dead && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (e) { /* ignore */ } }, 500); });
-        peer.on('error', e => {
+        p.on('connection', c => { if (!isHost || dead || peer !== p) { try { c.close(); } catch (e) { /* ignore */ } return; } hostConn(c); });
+        p.on('disconnected', () => { setTimeout(() => { if (!dead && peer === p && !p.destroyed && p.disconnected) try { p.reconnect(); } catch (e) { /* ignore */ } }, 500); });
+        p.on('error', e => {
           const t = e && e.type;
           if (t === 'peer-unavailable') { if (!isHost) { pend = null; lastWhy = 'host not found'; redial(1500); } return; }
-          if (t === 'unavailable-id' && !opened && isHost && ++tries < 8) { clearTimeout(openT); try { peer.destroy(); } catch (x) { /* ignore */ } setTimeout(open, 1500); return; }
-          if (!opened) { clearTimeout(openT); try { peer.destroy(); } catch (x) { /* ignore */ } stop(); reject({ code: t || 'error' }); }
+          if (settled) return;
+          if (t === 'unavailable-id' && isHost && ++tries < 8) { settle(); try { p.destroy(); } catch (x) { /* ignore */ } setTimeout(() => { if (!dead) open(); }, 1500); return; }
+          /* someone else really holds this code */
+          if (t === 'unavailable-id' && !opened) { settle(); try { p.destroy(); } catch (x) { /* ignore */ } stop(); reject({ code: t }); return; }
+          fail('link server unreachable');
         });
       }
       open();

@@ -6,7 +6,7 @@
 // Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/net-stress.cjs [scenario ...]
 "use strict";
 const path = require("path");
-const { NET, setLink, makePage, startMatch, sleep, until, click, tabStore } = require("./net-lab.cjs");
+const { NET, setLink, makePage, startMatch, sleep, until, click, tabStore, signalOff } = require("./net-lab.cjs");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const sess = (P) => P.ev("Online.session");
 
@@ -68,6 +68,7 @@ function resetNet(base) {
   NET.links.clear();
   NET.blockDirect = false;
   NET.turn = false;
+  NET.signal = { all: false, down: new Set(), hang: false };
   for (const k of Object.keys(NET.stats)) if (typeof NET.stats[k] === "object") Object.assign(NET.stats[k], { n: 0, bytes: 0, max: 0 });
   NET.stats.tooBig = NET.stats.lost = 0;
 }
@@ -81,6 +82,7 @@ async function play(name, mode, base, ms, opts = {}) {
   resetNet(base);
   if (opts.blockDirect) NET.blockDirect = true;
   if (opts.turn) NET.turn = true;
+  if (opts.signal) Object.assign(NET.signal, opts.signal);
   const t0 = Date.now();
   const { pages, code } = await startMatch(file, mode, opts.match || {});
   const H = pages[0];
@@ -240,6 +242,37 @@ const scenarios = {
       },
     }),
   // Starts on the backup relay; once WebRTC works again the guests should move over to it.
+  // The free link server that introduces devices cannot be reached at all: play over the backup relay.
+  "no-link-server": () => play("link server down", "shared", { lat: 80, jitter: 20, loss: 0 }, 10000, { signal: { all: true } }),
+  // The link server never answers (no error either): after a wait, play over the backup relay.
+  "link-server-hangs": () => play("link server never answers", "ffa", { lat: 80, jitter: 20, loss: 0 }, 8000, { signal: { all: true, hang: true } }),
+  // Down at the start, back later: everyone moves from the relay to a direct link.
+  "link-server-back": () =>
+    play("link server comes back", "shared", { lat: 70, jitter: 15, loss: 0 }, 0, {
+      signal: { all: true },
+      during: async (pages, notes) => {
+        await sleep(3000);
+        notes.push("before: " + pages.slice(1).map((G) => G.ev("Online.session.room.info().path")).join(" "));
+        NET.signal.all = false;
+        await until(() => pages.slice(1).every((G) => G.ev("Online.session.room.info().path") === "direct"), 40000, "move to direct links");
+        notes.push("after: direct");
+        await sleep(3000);
+      },
+    }),
+  // Mid-match the link server goes away and every connection drops for 5 s: guests come back over the relay.
+  "link-server-dies": () =>
+    play("link server dies mid-match", "shared", ordinary, 0, {
+      during: async (pages, notes) => {
+        await sleep(3000);
+        signalOff(["host", "g1", "g2", "g3"]);
+        for (const g of ["g1", "g2", "g3"]) setLink("host", g, { down: true });
+        await sleep(5000);
+        for (const g of ["g1", "g2", "g3"]) setLink("host", g, { down: false });
+        await until(() => pages.slice(1).every((G) => G.ev("Online.session.room.info().linked")), 20000, "everyone back");
+        notes.push("back on: " + pages.slice(1).map((G) => G.ev("Online.session.room.info().path")).join(" "));
+        await sleep(4000);
+      },
+    }),
   "relay-upgrade": () =>
     play("relay, then WebRTC comes back", "duel", { lat: 70, jitter: 15, loss: 0 }, 0, {
       blockDirect: true,

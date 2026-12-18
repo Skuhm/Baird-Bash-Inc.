@@ -30,7 +30,19 @@ const NET = {
   base: { lat: 40, jitter: 8, loss: 0 },
   stats: { rel: { n: 0, bytes: 0, max: 0 }, fast: { n: 0, bytes: 0, max: 0 }, tooBig: 0, lost: 0 },
   blockDirect: false,
+  // the link server (0.peerjs.com): all = nobody reaches it, down = labels that cannot, hang = it never answers instead of failing
+  signal: { all: false, down: new Set(), hang: false },
 };
+const sigDown = (l) => NET.signal.all || NET.signal.down.has(l);
+// the link server goes away for these labels in the middle of things: their peers drop off it and cannot get back on
+function signalOff(labels) {
+  for (const l of labels) NET.signal.down.add(l);
+  for (const p of NET.peers.values())
+    if (labels.includes(p.label) && !p.destroyed && !p.disconnected) {
+      p.disconnected = true;
+      p._emit("disconnected", p.id);
+    }
+}
 const key = (a, b) => [a, b].sort().join("|");
 function link(a, b) {
   return NET.links.get(key(a, b)) || NET.base;
@@ -214,6 +226,12 @@ function makePeerClass(w, label) {
       this.h = {};
       this.conns = [];
       setTimeout(() => {
+        if (sigDown(label)) {
+          if (NET.signal.hang) return; // the socket never opens and never fails
+          this.destroyed = true; // PeerJS gives up on a peer that never reached the server
+          this._emit("error", { type: "network" });
+          return;
+        }
         if (NET.peers.has(id)) {
           this._emit("error", { type: "unavailable-id" });
           return;
@@ -234,11 +252,16 @@ function makePeerClass(w, label) {
         }
     }
     connect(remoteId, o) {
+      if (this.disconnected || this.destroyed) {
+        // as PeerJS does: no connection object at all
+        setTimeout(() => this._emit("error", { type: "disconnected" }), 0);
+        return undefined;
+      }
       const a = new MockConn(this, remoteId, o);
       this.conns.push(a);
       setTimeout(() => {
         const host = NET.peers.get(remoteId);
-        if (!host || host.destroyed) {
+        if (!host || host.destroyed || host.disconnected) {
           this._emit("error", { type: "peer-unavailable" });
           return;
         }
@@ -267,7 +290,13 @@ function makePeerClass(w, label) {
       return a;
     }
     reconnect() {
+      if (this.destroyed || !this.disconnected) return;
+      if (sigDown(this.label)) {
+        setTimeout(() => this._emit("error", { type: "network" }), 300);
+        return;
+      }
       this.disconnected = false;
+      setTimeout(() => this._emit("open", this.id), 20);
     }
     destroy() {
       this.destroyed = true;
@@ -443,7 +472,7 @@ async function startMatch(file, mode, opts = {}) {
   if (opts.tickets === false) $(H, "netTickets").checked = false;
   click(H.w, "onlineBtn");
   click(H.w, "netHost");
-  await until(() => /^[A-Z2-9]{8}$/.test($(H, "netCode").textContent), 8000, "room code");
+  await until(() => /^[A-Z2-9]{8}$/.test($(H, "netCode").textContent), 15000, "room code");
   const code = $(H, "netCode").textContent;
   for (const G of pages.slice(1)) {
     click(G.w, "onlineBtn");
@@ -456,4 +485,4 @@ async function startMatch(file, mode, opts = {}) {
   for (const G of pages.slice(1)) await until(() => G.ev("Online.session.state"), 10000, G.label + " in match");
   return { pages, code };
 }
-module.exports = { NET, MB, setLink, link, makePage, startMatch, seats, sleep, until, click, tabStore };
+module.exports = { NET, MB, setLink, link, makePage, startMatch, seats, sleep, until, click, tabStore, signalOff };
