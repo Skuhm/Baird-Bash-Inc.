@@ -24,7 +24,24 @@ Host options
 
 ### Invasions across independent runs
 
-In Duel, Teams and FFA a player can enter a rival's active run before a scheduled battle. This should accelerate matches. Exclude teammates, self and eliminated players. The rules helper accepts a host-issued access list. Unlock timing, invasion death stakes, return conditions and simultaneous invaders still need decisions. No Arena boss gate applies here.
+Duel, Teams and FFA allow invasions between scheduled fights. Buy consumable items at a shop. A successful entry consumes one item and immediately alerts the residents. No advance warning. Reject invalid entries without spending the item. Multiple players can invade one world. An invader's death permanently eliminates that player even if the death came from a monster. Surviving players may withdraw by default. No refund.
+
+### Item tuning for playtests
+
+| Item | Gold | Combat | Enemy targeting | Exit |
+| --- | ---: | --- | --- | --- |
+| Visitor Pass | 20 | Any rival in the destination | Ignored | Voluntary |
+| Bounty Notice | 10 | Only the marked defender and the invader can hit each other in their pairing. Other visitors cannot hit the bounty hunter. | Hostile | Voluntary or mark eliminated |
+| Overtime Contract | 12 | Any rival in the destination | Ignored | Locked until no defending resident remains |
+| Eviction Order | 8 | Hunt hostile Visitor Pass or Overtime invaders in another run. Residents and hunter cannot harm each other. | Hostile | Voluntary or hostiles gone |
+
+Costs, item effects and restrictions are proposed starting values. Environmental hazards remain dangerous regardless of monster targeting. In Teams, seats 0 and 2 oppose 1 and 3. Friendly fire is off. Freeze an absent fighter's home simulation. For shared team runs, keep the world running while a teammate remains there. A defender cannot start another invasion while under attack. A visitor cannot be targeted in their empty home.
+
+### Integration
+
+Use invasion-rules.js in the competitive host only. The host verifies shop access and produces ordered events. Use a single match wallet per player. Combat resolves lethal hits in one batch before honoring withdrawals. Send only actual eliminations to deaths. A defender's recoverable PvE knockout is not an elimination. Keep home world state separate from traveling fighter state, and use runningHomes to determine which worlds advance. On return, resume the original location with the surviving fighter's current resources. Stop all worlds on match end. Independent invasion items never gate the continuous Arena map.
+
+The module supplies rules, permissions and effects only. Shop UI, snapshots, live travel, combat hooks and network replication remain to be wired. Run node --test invasion-rules.test.cjs.
 
 ## Shared runs
 
