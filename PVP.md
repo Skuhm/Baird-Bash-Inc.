@@ -1,6 +1,42 @@
-# Competitive runs in Baird Brawl Inc.
+# Baird Brawl Inc. — Run design and competitive play
 
-Design decisions, December 17, 2026. This describes the target game. The current local combat room only tests combat.
+Design decisions, December 17, 2026. These are target behaviors. The live local combat room only tests combat.
+
+## Branching progression
+
+### First test for every addition
+
+A node earns its place by deepening something the player already does. Identify the existing verb or resource, the decision it changes, how that decision matters later, and why an existing room, reward or shop cannot already do the job. If the last question has no good answer, change the existing encounter instead of adding a node type. Reject cosmetic duplicates and isolated economies.
+
+Melee and shooting set the precedent. Both travel with the player. Barrage Hall and the Plunge give shooting a different purpose. A route should give a player a reason to reconsider their build, movement, timing, targeting or spending. Keep each zone's distinctive rules local except in deliberate hybrids.
+
+### One run loop
+
+Explore the board, choose a whole zone, navigate its smaller branching room map, carry the resulting build and consequences back to the board, then choose again. Aim for four to six full zones in a standard run. Let successive runs reveal the story through repeated situations with different outcomes. Keep the same core loop across runs. Sprint, extended and marathon presets remain ideas until they can preserve that rhythm.
+
+A normal first pass does not repeat an unchanged zone. A repeat must be a transformed, corrupted or elite version. Endless loops may revisit zones. Routes can bypass zones and bosses. Some shortcuts are open strategic choices. Others depend on discoveries, items, abilities or sacrifices. Backtracking needs an enabling effect or a resource payment. Choices have consequences within the current run. Revealing story over multiple runs does not automatically carry gameplay consequences into the next one.
+
+### Navigation contract
+
+- At every forward route choice, on both maps, present **two to five distinct, immediately traversable paths**. A path can lead to a different approach to the same destination if the playable encounter differs. A locked gate, undiscovered secret, paid return trip or duplicate destination with identical stakes does not count toward the minimum.
+- Count revealed optional paths toward the maximum. Reserve capacity before revealing one. Validate every reachable choice after routing, unlocks, collapses, shortcuts, sabotage and backtracking. Reject changes that would strand a player or leave a forced route. A player already fighting a boss is not making a route choice. At the last fork, offer different approaches or eligible bosses even if the ending converges.
+- Show the next three layers. Telegraph reward category, risk and rarity. Keep exact drops concealed. Preserve secrets behind scenery, powers or items, in-run feats and sacrifices.
+- Populate handcrafted layouts procedurally with guaranteed encounter distributions. Validate complete journeys as well as individual forks. Only explicit events and player decisions reshape a generated map.
+- Use an illustrated tabletop board with miniature voxel locations and controllable character pieces. Let players investigate scenery and discover hidden interactions. The corporate setting, story and broader visual identity remain open.
+
+### Finale and difficulty
+
+Choose eligible final bosses from route history, player actions, build, items and achievements. The Chairman is a peer among final bosses. After victory allow ending the run, looping at increased difficulty and taking any earned secret continuation.
+
+The intended time-pressure model needs verification. In ChatGPT branch index.html blob d4f5a1a, runProg uses zone and room progress, runHpMul and runDmgMul read that progress, and eSpd uses rooms won. The run clock alone does not establish elapsed-time scaling. Before changing tuning, compare identical encounters with different elapsed times. Check whether exploration, reading and shopping should count. Avoid stacking a second curve by accident.
+
+### Multiplayer routing
+
+Co-op players move their pieces to destinations to cast votes. Resolve by majority. A tie or split without a majority still needs a rule. Independent competitive runners see approximate opponent progress. Let them intentionally intersect for spontaneous encounters outside scheduled fights or invasions. Only purchased sabotage items may alter a rival's map. Recheck the path count on the affected player's board before consuming the item. Arena keeps its continuous physical layout.
+
+### Example for review, not a new feature
+
+A player with little gold and a nearly empty magazine sees three routes in the same zone. Breakable cover around a close-range fight lets sword hits help reload. An exposed lane makes the player decide whether to spend their remaining shots or dash between threats. A merchant lets them spend their savings before the next fight. Label the risks and reward types. All three paths use existing systems. Test whether changing ammo, health or gold changes the preferred path. If ammo refills before the choice matters, remove ammo as the justification for the fork.
 
 ## Rules common to competitive modes
 
@@ -20,7 +56,7 @@ Host options
 - PvE death — elimination, respawn with a penalty or limited lives.
 - Early arrival — spectate or trigger a countdown. No extra farming while waiting.
 - Finale — replace the final boss, fight after each run's boss or fight alongside the boss.
-- Allow sabotage across runs. Specific effects and costs need tuning.
+- Rival map manipulation requires purchased sabotage items. Specific effects and costs need tuning.
 
 ### Invasions across independent runs
 
