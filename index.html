@@ -20466,7 +20466,9 @@ function mpAllows(a, b) {
   return t === 'mark' ? b.seat === a.mwG : t === 'invaders' ? b.mwH !== g.mwW && b.mwT >= 0 : true;
 }
 function mpCanHit(a, b) {
-  return a !== b && a.team !== b.team && !a.dead && !b.dead && !a.down && !b.down && !a.mwOut && !b.mwOut && b.seat >= 0 && mpAllows(a, b) && mpAllows(b, a);
+  /* both must still be in this run: a shot fired by a visitor who has since gone home lands on nobody (no stale attacks) */
+  return a !== b && a.team !== b.team && !a.dead && !b.dead && !a.down && !b.down && !a.mwOut && !b.mwOut && b.seat >= 0 && a.seat >= 0 &&
+    g.ps.indexOf(a) >= 0 && g.ps.indexOf(b) >= 0 && mpAllows(a, b) && mpAllows(b, a);
 }
 function vsOpponents(p) {
   if (g.pvp) return g.ps.filter(q => mpCanHit(p, q));
@@ -24351,7 +24353,7 @@ const NET = (function () {
       if (S.phase !== S.sentPhase || gpList().join(',') !== S.sentGp) hostPresence();
       for (let k = 0; k < MAXG; k++) {
         const sl = S.gs[k];
-        if (!sl || !sl.goneAt || now - sl.goneAt <= 8000) continue;
+        if (!sl || !sl.goneAt || now - sl.goneAt <= rbHold(8000)) continue;
         dropGuest(sl); S.gs[k] = null; hostPresence(); renderLobby();
         if (g.mode !== 'menu' && g.p) { _banner('FRIEND LEFT', (anyGuest() ? 'The ' + GCOL[k].n + ' player left.' : 'You carry on alone.') + ' They can join again with code ' + S.code + '.', 0, 2.6); }
       }
@@ -26019,18 +26021,22 @@ const NET = (function () {
       }
     } catch (e) { RS.err = 'msg: ' + String((e && e.stack) || e).slice(0, 400); }
   }
+  /* campaign PvP holds a seat longer (MULTIPLAYER.md: reconnect during a visit). Dropping a seat there knocks that hero out of the
+     match, so a phone that loses its link for a moment, or a player who switches apps, gets 20 seconds to come back. Every phone
+     waits meanwhile, and the runs carry on from exactly where they stopped */
+  function rbHold(ms) { return RS.on && RS.mw ? Math.max(ms, MW_HOLD) : ms; }
   /* who has gone: the host drops a friend whose phone stopped answering; a friend leaves when the host stops answering */
   function rbWatch(now) {
-    if (!RS.on || RS.fin) return;
+    if (!RS.on || RS.fin || RS.lab) return;
     if (RS.me === 0) {
       for (let q = 1; q < RS.n; q++) {
         if (!rbLive(q)) continue;
         const sl = S.gs[RS.pk[q]];
-        const gone = !sl || sl.peer !== RS.peerOf[q] || (sl.goneAt && now - sl.goneAt > 5000) || RS.byeFrom[q] ||
-          (!RS.acked[q] && now - RS.beginAt > 6000) || (RS.acked[q] && now - RS.lastMsg[q] > 8000);
+        const gone = !sl || sl.peer !== RS.peerOf[q] || (sl.goneAt && now - sl.goneAt > rbHold(5000)) || RS.byeFrom[q] ||
+          (!RS.acked[q] && now - RS.beginAt > 6000) || (RS.acked[q] && now - RS.lastMsg[q] > rbHold(8000));
         if (gone) RS.dropQ.push(q);
       }
-    } else if (now - Math.max(RS.hostAt, RS.beginAt) > 10000) {
+    } else if (now - Math.max(RS.hostAt, RS.beginAt) > rbHold(10000) + (RS.mw ? 2000 : 0)) {
       rbCredit(); rbHalt(false); try { _toMenu(); } catch (e) { /* ignore */ } hostLeft();
     }
   }
@@ -26261,12 +26267,14 @@ const NET = (function () {
      runs only through a note that one run writes at a step (who, where to, and the hero's build, health, wallet and bag) and
      the other run reads at the next step. The same notes in the same order on every phone give the same runs everywhere. */
   const MW_TK = ['visitor', 'bounty', 'overtime', 'eviction'];
+  const MW_HOLD = 20000;   /* how long a silent phone keeps its seat in campaign PvP */
   const MW = { ws: [], pend: [], ev: [], res: null, ok: 0, lo: 0, base: null, fin: null, finF: -1, dU: [], dS: new Map(), curIn: '', f0: 0, bgOn: false, hudAt: 0, hudKey: '' };
   const mwTk = k => k >= 0 && k < 4 ? InvasionRules.tickets[MW_TK[k]] : null;
   const mwPrice = k => { const c = RS.mw && RS.mw.pr; return c && c[k] >= 0 ? c[k] : mwTk(k).cost; };
   const mwJ = o => JSON.parse(JSON.stringify(o));
   function mwMark(pl, seat, home, team) { pl.r = TUNE.pR; pl.seat = seat; pl.mwH = home; pl.team = team; pl.mwT = -1; pl.mwG = -1; pl.mpIg = false; pl.mwBag = [0, 0, 0, 0]; pl.mwOut = null; pl.mwX = 0; }
-  function mwEv(f, t, s, w) { MW.ev.push({ f, w: w === undefined ? RS.wid : w, t, s }); }
+  /* a match event: 'a' a hero arrived in run w (k = the ticket they came on, -1 at home), 'x' out, 'd' finished their run */
+  function mwEv(f, t, s, w, k) { MW.ev.push({ f, w: w === undefined ? RS.wid : w, t, s, k: k === undefined ? -1 : k }); }
   /* a run went back to step s: what it wrote from s on is written again */
   function mwForget(w, s) {
     MW.pend = MW.pend.filter(e => e.from !== w || e.f < s);
@@ -26323,6 +26331,10 @@ const NET = (function () {
   function mwSend(f, pl, to, kind, tk, tg) {
     const b = mwBlob(pl);
     MW.pend.push({ f, from: RS.wid, to, seat: pl.seat, k: kind, tk: tk === undefined ? -1 : tk, tg: tg === undefined ? -1 : tg, b });
+    /* a resident setting out on a visit is remembered by their home, so a teammate who falls there meanwhile does not end the run under them */
+    if (kind === 'v' && pl.mwH === RS.wid) { const A = g.mwAway || (g.mwAway = []); if (A.indexOf(pl.seat) < 0) A.push(pl.seat); }
+    /* shots still flying go with them: nothing they fired lands after they have left (no stale attacks) */
+    for (const L of [g.bolts, g.ad && g.ad.bolts]) if (L) for (const s of L) if (s.owner === pl && !s.dead) s.dead = true;
     if (pl === g.p) { pl.down = true; pl.mwOut = 'away'; pl.vx = pl.vz = pl.kvx = pl.kvz = 0; }
     else mwUnslot(pl);
   }
@@ -26331,7 +26343,8 @@ const NET = (function () {
   function mwUnder(W) { return g.ps.some(q => q.mwH !== W && q.seat >= 0 && !q.dead && !q.mwOut); }
   /* ---------- a step's commands for the match: buy a ticket, invade, retreat ---------- */
   function mwCmd(p, c) {
-    const t = c[0], a = c[1], b = c[2], W = RS.wid, pl = rbHero(p);
+    const t = c[0], a = c[1], W = RS.wid, pl = rbHero(p);
+    let b = c[2];
     if (!pl || pl.dead || pl.down || pl.mwOut || g.mode !== 'play' || !RS.mw.inv || g.mwFinal) return;
     const home = pl.mwH === W;
     if (t === 'T') {                       /* buy a ticket in your own run's shop, with that run's gold */
@@ -26340,17 +26353,20 @@ const NET = (function () {
       g.gold -= cost; pl.mwBag[a]++; g.mwNote = mwTk(a).name + ' bought for ' + cost + 'g.';
       return;
     }
-    if (t === 'V') {                       /* use a ticket: leave for a rival's run */
-      if (!home || !(a >= 0 && a < MW.ws.length) || a === W || !(b >= 0 && b <= 3)) return;
+    if (t === 'V') {                       /* use a ticket: leave for a rival's run. b = ticket + 4 * (marked seat + 1) for a Bounty Notice */
+      if (!home || !(a >= 0 && a < MW.ws.length) || a === W || !(b >= 0 && b < 4 * (RS.n + 1))) return;
+      const mark = (b >> 2) - 1; b &= 3;
       const T = MW.ws[a]; if (!T || T.team === pl.team || T.fin) return;
-      let src = pl.mwBag[b] > 0 ? pl : (pl !== g.p && g.p && g.p.team === pl.team && g.p.mwBag && g.p.mwBag[b] > 0 ? g.p : null);
+      if (MW_TK[b] === 'bounty' ? !(mark >= 0 && T.res.indexOf(mark) >= 0) : mark >= 0) return;   /* a bounty names one defender of that run; nothing else names anyone */
+      /* a teammate's ticket can be used only while that teammate is here: the bag of a hero who is away travels with them */
+      let src = pl.mwBag[b] > 0 ? pl : (pl !== g.p && g.p && !g.p.mwOut && !g.p.dead && g.p.team === pl.team && g.p.mwBag && g.p.mwBag[b] > 0 ? g.p : null);
       if (!src) return;
       if (mwUnder(W)) { g.mwNote = 'You cannot leave while your run is under attack.'; return; }
       if (pl === g.p && (g.ui || g.trans > 0)) return;
       if (pl !== g.p && pl.nx && (pl.nx.gpick || (pl.nx.shop && !pl.nx.left))) return;
       if (pl === g.p && g.ps.some(q => q !== g.p && q.mwH === W && !q.dead && !q.mwOut)) { g.mwNote = 'Your teammate holds this run while you are here.'; return; }
       if (src !== pl) { src.mwBag[b]--; pl.mwBag[b]++; }
-      mwSend(MW.f0, pl, a, 'v', b);
+      mwSend(MW.f0, pl, a, 'v', b, mark);
       return;
     }
     if (t === 'R') {                       /* retreat home */
@@ -26375,15 +26391,17 @@ const NET = (function () {
       if (RS.dropF[e.seat] <= fr) { mwEv(fr, 'x', e.seat); continue; }
       if (e.k === 'v') {
         const res = mwRes(W), tk = mwTk(e.tk), lead = res[0];
+        const mk = tk.targets === 'mark' ? (e.tg >= 0 ? res.find(q => q.seat === e.tg) : lead) : null;
         let ok = g.mode === 'play' && !g.mwFz && !g.mwFinal && !!lead && !rbHero(e.seat) && RS.gs.some(s => !s);
+        if (ok && tk.targets === 'mark' && (!mk || mk.down)) ok = false;   /* the marked defender has gone (away, out or down): the notice keeps */
         if (ok && tk.targets === 'invaders') ok = g.ps.some(q => q.mwH !== W && q.mwT >= 0 && !q.dead && !q.mwOut && q.team !== b.team && q.team !== lead.team && mwTk(q.mwT).targets === 'rivals');
         if (ok && res.some(q => q.team === b.team)) ok = false;
         if (!ok) { MW.pend.push({ f: fr, from: W, to: e.from, seat: e.seat, k: 'b', tk: -1, tg: -1, b }); continue; }
         b.bag[e.tk] = Math.max(0, (b.bag[e.tk] | 0) - 1);
-        const pl = mwSpawn(b, lead);
+        const pl = mwSpawn(b, mk || lead);
         if (!pl) { b.bag[e.tk]++; MW.pend.push({ f: fr, from: W, to: e.from, seat: e.seat, k: 'b', tk: -1, tg: -1, b }); continue; }
-        pl.mwT = e.tk; pl.mwG = tk.targets === 'mark' ? lead.seat : -1; pl.mpIg = !tk.mobs;
-        mwEv(fr, 'a', e.seat);
+        pl.mwT = e.tk; pl.mwG = mk ? mk.seat : -1; pl.mpIg = !tk.mobs;
+        mwEv(fr, 'a', e.seat, W, e.tk);
         g.mwWarn = { s: e.seat, k: e.tk, t: 3 };
         banner(mwCol(e.seat).n.toUpperCase() + ' INVADES!', tk.name + (tk.mobs ? ' · the monsters fight them too' : ' · the monsters ignore them') + (tk.exit === 'locked' ? ' · they stay until you fall' : ''), 0, 2.6);
         continue;
@@ -26394,6 +26412,7 @@ const NET = (function () {
       if (g.p && g.p.seat === e.seat) { pl = g.p; mwPut(pl, b, true); pl.iframe = 1; pl.vx = pl.vz = pl.vy = pl.kvx = pl.kvz = 0; }
       else { pl = mwSpawn(b, mwRes(W)[0] || g.p); if (!pl) { mwEv(fr, 'x', e.seat); continue; } }
       pl.mwT = -1; pl.mwG = -1; pl.mpIg = false;
+      if (g.mwAway) { const j = g.mwAway.indexOf(e.seat); if (j >= 0) g.mwAway.splice(j, 1); }
       if (g.mode === 'play') g.mwFz = false;
       if (e.k === 'b' && pl === g.p) g.mwNote = 'That run turned you away. Your ticket is safe.';
       mwEv(fr, 'a', e.seat);
@@ -26433,6 +26452,30 @@ const NET = (function () {
     for (const e of MW.ev) { if (e.f >= MW.ok) continue; if (e.t === 'x' && (!out.has(e.s) || out.get(e.s) > e.f)) out.set(e.s, e.f); if (e.t === 'd') done.add(e.s); }
     const alive = []; for (let s = 0; s < RS.n; s++) if (!out.has(s)) alive.push(s);
     return { out, done, alive };
+  }
+  /* where every hero is, from settled steps only: the run they last arrived in and the ticket they came on (-1 at home) */
+  function mwWho() {
+    const M = RS.mw, at = [];
+    for (let s = 0; s < RS.n; s++) at.push({ w: M.worlds.findIndex(x => x.res.indexOf(s) >= 0), k: -1, f: -1 });
+    for (const e of MW.ev) if (e.t === 'a' && e.f < MW.ok && at[e.s] && e.f >= at[e.s].f) at[e.s] = { w: e.w, k: e.k === undefined ? -1 : e.k, f: e.f };
+    return at;
+  }
+  /* why a ticket cannot be used on run T right now ('' when it can). The run itself checks again on arrival and turns a stale visit away,
+     ticket kept: this only keeps the buttons honest about valid targets */
+  function mwWhyNot(T, i, st, who, myT) {
+    const M = RS.mw;
+    if (T.fin || T.team === myT) return 'not a rival';
+    const ends = T.res.every(s => st.out.has(s) || st.done.has(s));
+    if (ends) return T.res.some(s => st.done.has(s)) ? 'finished their run' : 'out';
+    const home = T.res.filter(s => !st.out.has(s) && who[s].w === T.i);
+    if (!home.length) return 'nobody home';
+    if (MW_TK[i] === 'eviction') {
+      const rt = M.team[T.own];
+      const hostile = who.some((x, s) => x.w === T.i && T.res.indexOf(s) < 0 && !st.out.has(s) && (x.k === 0 || x.k === 2) && M.team[s] !== myT && M.team[s] !== rt);
+      if (!hostile) return 'no invader to evict';
+      if (!mwOpen(i)) return 'needs three sides';
+    }
+    return '';
   }
   function mwEval() {
     if (MW.res || !RS.mw) return;
@@ -26571,7 +26614,7 @@ const NET = (function () {
       RW.s = (RS.mw.seed ^ (0x9e3779b9 * (i + 1))) >>> 0; RP.s = (RS.mw.seed ^ 0x85ebca6b) >>> 0;
       newRun(RS.mw.lv || 1);
       g.ui = null; g.choices = null;
-      g.pvp = true; g.runId = ""; g.wkEv = []; g.mwW = i; g.mwFinal = true; g.mwFz = false; g.mwEnd = ''; g.mwNote = '';
+      g.pvp = true; g.runId = ""; g.wkEv = []; g.mwW = i; g.mwFinal = true; g.mwFz = false; g.mwEnd = ''; g.mwNote = ''; g.mwAway = [];
       const b0 = blobs[0];
       if (b0) { mwMark(g.p, b0.seat, i, b0.team); mwPut(g.p, Object.assign({}, b0, { home: i })); }
       for (let j = 1; j < blobs.length; j++) { const pl = mwSpawn(Object.assign({}, blobs[j], { home: i }), g.p); if (pl) { pl.mwH = i; pl.iframe = 2; } }
@@ -26651,15 +26694,22 @@ const NET = (function () {
     let shopHtml = '';
     const tag = s => '<b style="color:#' + mwCol(s).css + '">' + mwCol(s).n + (s === me ? ' (you)' : '') + '</b>';
     parts.push('<div>' + ({ duel: 'Duel', ffa: RS.n > 3 ? 'Free-for-all' : '3-way', teams: 'Teams · ' + (M.sh ? 'shared runs' : 'separate runs'), pvpve: 'PvPvE · one shared run' })[M.m] + (M.inv ? ' · invasions on' : ' · invasions off') + ' · final fight when every side finishes</div>');
-    const where = [];
+    const where = [], who = mwWho();
     for (let s = 0; s < RS.n; s++) {
       if (s === me) continue;
-      const out = st.out.has(s), done = st.done.has(s);
-      where.push(tag(s) + (out ? ' out' : done ? ' finished' : ''));
+      const out = st.out.has(s), done = st.done.has(s), Wh = MW.ws[who[s].w], away = Wh && Wh.res.indexOf(s) < 0 && !Wh.fin;
+      where.push(tag(s) + (out ? ' out' : done ? ' finished' : away ? ' in ' + (Wh.own === me ? 'your' : mwCol(Wh.own).n + "'s") + ' run' : ''));
     }
     parts.push('<div class="small">' + where.join(' · ') + '</div>');
     if (st.out.has(me) && !RS.fin) parts.push('<div class="small" style="color:#ff8a7a">You are out of the match. You can watch until it ends.</div>');
-    const btn = (c, txt, off) => '<button class="btn ghost" style="font-size:12px;padding:4px 8px;margin:2px;pointer-events:auto" ' + (off ? 'disabled' : 'data-c="' + c + '"') + '>' + txt + '</button>';
+    /* a phone went quiet: every run waits for it, for up to MW_HOLD, then that hero is out */
+    if (RS.stallAt && now - RS.stallAt > 600) {
+      const late = []; if (me === 0) for (let q = 1; q < RS.n; q++) if (rbLive(q) && RS.acked[q] && now - RS.lastMsg[q] > 1000) late.push(q);
+      const left = s0 => Math.max(0, Math.ceil((MW_HOLD - s0) / 1000));
+      parts.push('<div style="color:#ffd166">' + (late.length ? 'Waiting for ' + late.map(q => tag(q)).join(' and ') + ' to reconnect · ' + left(now - Math.min(...late.map(q => RS.lastMsg[q]))) + 's'
+        : 'Waiting for the connection · ' + left(now - (me === 0 ? RS.stallAt : Math.max(RS.hostAt, RS.beginAt))) + 's') + '</div>');
+    }
+    const btn = (c, txt, off) => '<button class="btn ghost" style="font-size:12px;padding:4px 8px;margin:2px;pointer-events:auto" ' + 'data-c="' + c + '"' + (off ? ' disabled' : '') + '>' + txt + '</button>';
     if (lp && !lp.mwOut && !lp.dead && g.mode === 'play' && !g.mwFinal) {
       const home = lp.mwH === g.mwW;
       const bag = lp.mwBag || [0, 0, 0, 0];
@@ -26667,7 +26717,7 @@ const NET = (function () {
       if (home && M.inv) {
         if (lp === g.p && g.ui === 'shop') {
           const row = [];
-          for (let i = 0; i < 4; i++) { const ok = mwOpen(i); row.push(btn('T,' + i + ',0', 'Buy ' + mwTk(i).name + ' · ' + mwPrice(i) + 'g', !ok || g.gold < mwPrice(i))); }
+          for (let i = 0; i < 4; i++) { const ok = mwOpen(i); row.push(btn('T,' + i + ',0', 'Buy ' + mwTk(i).name + ' · ' + mwPrice(i) + 'g' + (ok ? '' : ' (needs three sides)'), !ok || g.gold < mwPrice(i))); }
           shopHtml = '<div class="small">INVASION ITEMS · paid from your run gold · ' + (g.gold | 0) + ' gold</div><div>' + row.join('') + '</div><div class="small">Your bag: ' +
             MW_TK.map((k, i) => mwTk(i).name + ' ×' + (bag[i] | 0)).join(' · ') + '</div>';
         } else if (!bag.some(Boolean)) parts.push('<div class="small">Buy invasion items at your crossroads shop, at the start and after each zone you clear.</div>');
@@ -26675,17 +26725,21 @@ const NET = (function () {
           const row = [], under = mwUnder(g.mwW);
           for (const T of MW.ws) {
             if (T.i === g.mwW || T.team === lp.team || T.fin) continue;
-            const owner = T.own, open = !st.out.has(owner) && !st.done.has(owner);
+            const owner = T.own;
             for (let i = 0; i < 4; i++) {
-              if (!((bag[i] | 0) || (lp !== g.p && g.p.mwBag && g.p.mwBag[i]))) continue;
-              row.push(btn('V,' + T.i + ',' + i, 'Invade ' + mwCol(owner).n + "'s run · " + mwTk(i).name, !open || under || !!g.ui));
+              if (!((bag[i] | 0) || (lp !== g.p && g.p && !g.p.mwOut && g.p.mwBag && g.p.mwBag[i]))) continue;
+              const why = mwWhyNot(T, i, st, who, lp.team), off = !!why || under || !!g.ui;
+              if (MW_TK[i] === 'bounty' && !why) {
+                /* a Bounty Notice names its mark: one button per defender standing in that run */
+                for (const d of T.res) if (!st.out.has(d) && who[d].w === T.i) row.push(btn('V,' + T.i + ',' + (i + 4 * (d + 1)), 'Bounty on ' + mwCol(d).n + (T.res.length > 1 ? ' in ' + mwCol(owner).n + "'s run" : ''), off));
+              } else row.push(btn('V,' + T.i + ',' + (MW_TK[i] === 'bounty' ? i + 4 * (owner + 1) : i), (MW_TK[i] === 'eviction' ? 'Rescue ' : 'Invade ') + mwCol(owner).n + "'s run · " + mwTk(i).name + (why ? ' (' + why + ')' : ''), off));
             }
           }
           if (row.length) parts.push('<div>' + row.join('') + '</div>' + (under ? '<div class="small">You cannot leave while your run is under attack.</div>' : ''));
         }
       } else if (!home) {
         const tk = mwTk(lp.mwT), locked = tk && tk.exit === 'locked' && mwRes(g.mwW).length;
-        parts.push('<div class="small">You are in ' + tag(W ? W.own : 0) + "'s run on a " + (tk ? tk.name : 'visit') + (tk && tk.targets === 'mark' ? ' · only your mark counts' : '') + '.</div>');
+        parts.push('<div class="small">You are in ' + tag(W ? W.own : 0) + "'s run on a " + (tk ? tk.name : 'visit') + (tk && tk.targets === 'mark' ? ' · only your mark, ' + mwCol(lp.mwG).n + ', counts' : tk && tk.targets === 'invaders' ? ' · only the invaders count' : '') + '.</div>');
         parts.push('<div>' + btn('R,0,0', locked ? 'Retreat (locked until the defenders fall)' : 'Retreat home', locked) + '</div>');
       }
     } else if (lp && lp.mwOut === 'away') parts.push('<div class="small">On your way…</div>');
@@ -26731,7 +26785,7 @@ const NET = (function () {
       w.res.slice(1).forEach((s, j) => { RS.gs[j] = newSlot(j, null); });
       RW.s = st.seed >>> 0; RP.s = hash2(st.seed, 1) >>> 0;
       newRun(st.lv);
-      g.pvp = true; g.runId = ""; g.wkEv = []; g.mwW = i;   /* PvP pays no shards: no Workshop events */ g.mwFz = false; g.mwEnd = ''; g.mwFinal = false; g.mwNote = ''; g.mwWarn = null;
+      g.pvp = true; g.runId = ""; g.wkEv = []; g.mwW = i;   /* PvP pays no shards: no Workshop events */ g.mwFz = false; g.mwEnd = ''; g.mwFinal = false; g.mwNote = ''; g.mwWarn = null; g.mwAway = [];
       mwMark(g.p, w.own, i, M.team[w.own]);
       w.res.slice(1).forEach((s, j) => { const pl = RS.gs[j] && RS.gs[j].pl; if (pl) mwMark(pl, s, i, M.team[s]); });
       for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
@@ -26788,6 +26842,12 @@ const NET = (function () {
     const rivals = g.ps.some(q => q !== p && q.mwH === W && q.team !== p.team && !q.dead && !q.mwOut);
     if (rivals) {
       for (const q of g.ps) if (q.mwH === W && q.team === p.team && !q.dead && !q.mwOut) { q.down = true; q.hp = 0; q.mwOut = 'dead'; mwNoPicks(q); }
+      p.down = true; p.hp = 0; p.mwOut = 'dead'; p.vx = p.vz = p.kvx = p.kvz = 0; mwNoPicks(p);
+      pop('OUT', p.x, (g.view === 'side' ? p.y : 0) + 1.8, g.view === 'side' ? 0.5 : p.z, 'word');
+      return true;
+    }
+    /* a teammate who lives here is away on a visit: this hero is out, and the run waits (frozen) for the teammate to come home to it */
+    if ((g.mwAway || []).some(s => s !== p.seat && RS.mw.team[s] === p.team)) {
       p.down = true; p.hp = 0; p.mwOut = 'dead'; p.vx = p.vz = p.kvx = p.kvz = 0; mwNoPicks(p);
       pop('OUT', p.x, (g.view === 'side' ? p.y : 0) + 1.8, g.view === 'side' ? 0.5 : p.z, 'word');
       return true;
@@ -27016,7 +27076,7 @@ const NET = (function () {
       const now = performance.now();
       for (let k = 0; k < S.gs.length; k++) {
         const sl = S.gs[k];
-        if (sl && sl.goneAt && now - sl.goneAt > 8000) { S.gs[k] = null; hostPresence(); try { renderLobby(); } catch (e) { /* ignore */ } }
+        if (sl && sl.goneAt && now - sl.goneAt > rbHold(8000)) { S.gs[k] = null; hostPresence(); try { renderLobby(); } catch (e) { /* ignore */ } }
       }
     }
     return _rbSF.apply(this, arguments);
@@ -27161,7 +27221,26 @@ const NET = (function () {
     renderLobby(); showScreen('lobby');
   });
   $('lobbyBack').addEventListener('click', () => { RS.cbUi = false; });
-  RS.T = { mw: MW, mwState: () => mwState(), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad };   /* tests only */
+  /* tests only (tests/invasions.cjs): a campaign match on this one page. The other seats are played by the test, which feeds
+     their presses and commands step by step, so nothing goes online and nothing waits on a link */
+  function rbLab(m, n, o) {
+    o = o || {};
+    const st = { sid: 7, seed: (o.seed >>> 0) || 20261218, lv: 1, pr: null, ups: Object.assign({}, META.ups), sl: [0, 1, 2].slice(0, n - 1), bots: [], local: 1,
+      mw: { m, inv: o.inv === 0 ? 0 : 1, sh: o.sh ? 1 : 0, pr: [20, 10, 12, 8] } };
+    rbBegin(st);
+    RS.lab = true; RS.st = st; RS.peerOf = [null];
+  }
+  function rbFeed(p, ctl, cmds) {
+    const v = ctl ? rbEnc(Object.assign(cbCtl(), ctl)) : RB_NEUTRAL;
+    return rbPut(p, RS.known[p], cmds && cmds.length ? rbSanR({ v, c: cmds }) : v);
+  }
+  /* read or change run i between steps (the run this page is in is live; the others are saved) */
+  function rbPeek(i, fn, write) {
+    if (i === RS.wid) return fn();
+    const W = MW.ws[i], cur = rbSave(), me = g.me, p0 = g.p;
+    try { rbLoad(W.live); g.me = g.p; const r = fn(); if (write) W.live = rbSave(); return r; } finally { rbLoad(cur); g.me = me; g.p = p0; }
+  }
+  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
     if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');
