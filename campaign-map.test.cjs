@@ -364,3 +364,109 @@ test('victories count once: duplicates, defeats, practice and mid-run bosses do 
   for (let i = 0; i < 100; i++) L = M.credit(L, Object.assign({}, won, { runId: 'many' + i })).ledger;
   assert.equal(L.wins, 100); assert.equal(L.runs.length, 64); assert.equal(L.runs[63], 'many99');
 });
+
+// The game's stop list. When index.html carries the CAMPAIGN STOPS code (Task 5), its own routeCheck and stopNextOf judge the
+// converted route; until then only the shape is checked here.
+function gameStops() {
+  const fs = require('fs'), src = fs.readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  const grab = (re) => { const m = src.match(re); return m ? m[0] : null; };
+  const zones = grab(/const STOP_ZONES = \[[^\]]*\];/), types = grab(/const STOP_T = \{[^}]*\};/);
+  const fn = name => { const i = src.indexOf('function ' + name + '('); if (i < 0) return null; let d = 0, j = src.indexOf('{', i); for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) return src.slice(i, k + 1); } return null; };
+  const chk = fn('routeCheck'), nx = fn('stopNextOf');
+  if (!zones || !types || !chk || !nx) return null;
+  return new Function(zones + types + chk + nx + 'return { routeCheck, stopNextOf, STOP_ZONES };')();
+}
+test('the map converts to the game stop list, and the game walks the same paths', () => {
+  const G = gameStops();
+  if (!G) console.log('# index.html has no CAMPAIGN STOPS yet: shape checks only');
+  for (const w of BRACKET_WINS) for (const seed of SEEDS.slice(0, 100)) {
+    const map = M.generate({ seed, wins: w }), R = M.toRoute(map), B = map.bracket;
+    assert.equal(R.len, B.stretches + B.fights);
+    assert.equal(R.first.length, 3);
+    assert.equal(R.stops[R.stops.length - 1].t, 'chair');
+    R.stops.forEach((s, i) => {
+      assert.equal(M.nodeOfStop(R, i), s.id);
+      if (s.next) { assert.ok(s.next.length >= 1 && s.next.length <= 3); assert.ok(s.next.every(j => j > i)); assert.deepEqual(s.next.map(j => R.stops[j].id), map.nodes[s.id].next); }
+    });
+    if (G) {
+      assert.equal(G.routeCheck(R), '', 'game refuses the route: wins ' + w + ' seed ' + seed);
+      assert.ok(R.stops.filter(s => s.z).every(s => G.STOP_ZONES.includes(s.z)));
+      // every way through, by the game's own next-stop rule: the same counts as the map, ending at the Chairman
+      const memo = new Map();
+      const walk = i => {   // the set of [stretch, mini, boss, non-merchant] counts from stop i to the end
+        if (memo.has(i)) return memo.get(i);
+        const s = i < 0 ? null : R.stops[i], nx = G.stopNextOf(R, i), own = s ? [s.t === 'stretch', s.t === 'mini', s.t === 'boss', s.t !== 'merchant'].map(Number) : [0, 0, 0, 0];
+        const out = new Set();
+        if (!nx.length) { assert.equal(s.t, 'chair'); out.add(own.join(',')); }
+        for (const j of nx) for (const v of walk(j)) out.add(v.split(',').map((x, k) => +x + own[k]).join(','));
+        memo.set(i, out); return out;
+      };
+      assert.deepEqual([...walk(-1)], [[B.stretches, B.minis, B.mains, R.len].join(',')]);
+    }
+  }
+  // fixtures never convert: an unresolved stop cannot reach the game
+  assert.throws(() => M.toRoute(M.generate({ seed: 1, wins: 0, catalog: FX, filler: FX_STOP })), /no stop/);
+});
+
+test('game side: a run through the stop list, stop by stop, with repeats and refusals', () => {
+  for (const w of BRACKET_WINS) for (let k = 0; k < 30; k++) {
+    const R = M.forGame({ runId: 'g' + w + '.' + k, wins: w }), B = R.cm.map.bracket;
+    assert.equal(B.index, M.bracketFor(w).index);
+    assert.deepEqual(M.forGame({ runId: 'g' + w + '.' + k, wins: w }).cm.map.sig, R.cm.map.sig, 'same run id, same map');
+    let cm = R.cm, at = -1, seen = [];
+    const r = M.rng(k + 1);
+    for (;;) {
+      const nx = at < 0 ? R.first : R.stops[at].next || [];
+      if (!nx.length) break;
+      // a stop that is not on offer is refused, the state is untouched
+      const wrong = R.stops.findIndex((s, i) => i > at && !nx.includes(i));
+      if (wrong >= 0) assert.throws(() => M.enterStop(cm, R, wrong));
+      const i = nx[Math.floor(r() * nx.length)];
+      cm = M.enterStop(cm, R, i);
+      assert.throws(() => M.enterStop(cm, R, i), 'entering twice');
+      const once = M.settleStop(cm, R, i, true);
+      assert.deepEqual(M.settleStop(once, R, i, true), once, 'a repeated finish changes nothing');
+      cm = once; at = i; seen.push(R.stops[i].t);
+    }
+    assert.equal(cm.run.end, 'win');
+    assert.equal(seen.filter(t => t === 'stretch').length, B.stretches);
+    assert.equal(seen.filter(t => t === 'mini').length, B.minis);
+    assert.equal(seen.filter(t => t === 'boss').length, B.mains);
+    assert.equal(seen.filter(t => t === 'chair').length, 1);
+    assert.equal(seen[seen.length - 1], 'chair');
+  }
+});
+
+test('game save: a result counts once per run, wins climb the brackets every two', () => {
+  let save = { runs: 0, wins: 0 };   // an old save with no list of finished runs
+  const brackets = [];
+  for (let i = 0; i < 12; i++) {
+    const id = 'r' + i;
+    brackets.push(M.forGame({ runId: id, wins: save.wins }).cm.map.bracket.index);
+    save = M.recordEnd(save, { runId: 'lost' + i, end: 'lose' }).save;           // a defeat: a run, no win
+    assert.equal(M.recordEnd(save, { runId: 'p' + i, end: 'win', practice: true }).counted, false);
+    const a = M.recordEnd(save, { runId: id, end: 'win' });
+    assert.ok(a.counted && a.won);
+    const b = M.recordEnd(a.save, { runId: id, end: 'win' });                    // the result reported again
+    assert.equal(b.counted, false);
+    const c = M.recordEnd(JSON.parse(JSON.stringify(b.save)), { runId: id, end: 'lose' }); // after a reload, a late knock-out
+    assert.equal(c.counted, false);
+    save = c.save;
+    assert.equal(save.wins, i + 1); assert.equal(save.runs, 2 * (i + 1));
+  }
+  assert.deepEqual(brackets, [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+  assert.equal(M.recordEnd({ runs: 1, wins: 1, ended: ['x'] }, null).counted, false);
+  assert.equal(M.recordEnd({ runs: 'bad', wins: -4, ended: 'nope' }, { runId: 'y', end: 'win' }).save.wins, 1);
+});
+
+test('drawing: every node drawn once, current stop and choices marked, nothing from a fixture', () => {
+  const { map, run } = M.start({ seed: 9, wins: 10, runId: 'draw' });
+  let r = M.choose(map, run, map.nodes[map.start].next[2], 0);
+  r = M.finish(map, r, r.cur, { won: true });
+  const s = M.svg(map, r, n => ({ color: '#abcdef', name: 'n <' + n.id + '>' }));
+  assert.equal((s.match(/class="cmn"/g) || []).length, Object.keys(map.nodes).length);
+  assert.ok(s.includes('stroke-width="4"'), 'choices outlined');
+  assert.ok(!s.includes('<n'), 'labels are escaped');
+  for (const id of map.nodes[r.at].next) assert.ok(s.includes('data-id="' + id + '"'));
+  assert.ok(M.svgY(map, map.end) < M.svgY(map, map.start));
+});
