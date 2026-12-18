@@ -80,3 +80,29 @@ test('independent teams freeze only the absent seat and eliminated attackers sta
   assert.throws(()=>R.start('coop',[40,40]));
   assert.throws(()=>buy(R.start('duel',[40,40],{enabled:false}),0));
 });
+
+test('shop offers only viable contracts and respects the current wallet',()=>{
+  for(const s of [R.start('duel',[12,20]),R.start('teams',[12,20,20,20])]){
+    const offers=R.inventory(s,0,true);
+    assert.deepEqual(offers.map(x=>x.key),['visitor','bounty','overtime']);
+    assert.deepEqual(offers.map(x=>x.canBuy),[false,true,true]);
+    assert.throws(()=>buy(s,0,'eviction'));
+    assert.ok(R.inventory(s,0).every(x=>!x.canBuy));
+  }
+  assert.equal(R.inventory(ffa(),0,true).length,4);
+});
+test('bag stacks; stale destinations cost nothing; valid arrival consumes one',()=>{
+  let s=buy(buy(buy(ffa(),0,'eviction'),0,'eviction'),1);
+  const row=()=>R.inventory(s,0).find(x=>x.key==='eviction');
+  assert.equal(row().owned,2);
+  assert.deepEqual(row().destinations,[]);
+  s=enter(s,1,2).state;
+  assert.deepEqual(row().destinations,[2]);
+  const stale=leave(s,1).state;
+  assert.throws(()=>enter(stale,0,2,'eviction'));
+  assert.equal(stale.players[0].bag.eviction,2);
+  s=enter(s,0,2,'eviction').state;
+  assert.equal(row().owned,1);
+  assert.ok(R.inventory(s,0,true).every(x=>!x.canBuy&&!x.destinations.length));
+  assert.deepEqual(R.inventory(deaths(s,0),0,true),[]);
+});
