@@ -1256,9 +1256,15 @@ function makeArtDetail(level) {
    const open=faces.map(f=>!grid.has(x+f.n[0],y+f.n[1],z+f.n[2]));
    if(!open.some(Boolean))continue;
    if(surface)surface(x,y,z,color);
-   const glow=!!(color&0x1000000),h=hash(x,y,z,s);
+   const glow=!!(color&0x1000000),h=hash(x,y,z,s),face=grid.artFace;
    const cut=(i,j,l)=>{
     if(glow||j===0)return false;
+    // Sculpt only bare skin at the perimeter of the actual human head; hats, hair, masks and equipment stay untouched.
+    if(face && color===face.skin && y>=0 && y<face.size && x>=0 && x<face.size && z>=0 && z<face.size){
+      const a=(x===0&&i===0&&open[1])||(x===face.size-1&&i===hi&&open[0]);
+      const b=(z===0&&l===0&&open[5])||(z===face.size-1&&l===hi&&open[4]);
+      if(a&&b&&y<face.size-1)return true;
+    }
     if((mode==='armor'||mode==='stone')&&open[2]&&j===hi&&((i===0&&open[1])||(i===hi&&open[0]))&&((l===0&&open[5])||(l===hi&&open[4])))return true;
     if((mode==='wood'||mode==='stone')&&h<.28){
      if(j===mid&&l===mid&&((i===0&&open[1])||(i===hi&&open[0])))return true;
@@ -1273,9 +1279,21 @@ function makeArtDetail(level) {
     const tone=glow?1:1+(hash(X,Y,Z,s+13)-.5)*(mode==='head'?.035:.045)+(hash(Math.floor(X/2),mode==='wood'?Math.floor(Y/(k*3)):Math.floor(Y/2),Math.floor(Z/2),s+29)-.5)*(mode==='wood'?.14:mode==='stone'?.12:mode==='cloth'?.09:.045);
     for(const f of faces){
      if(occupied(i+f.n[0],j+f.n[1],l+f.n[2]))continue;
-     emit(f.v.map(v=>[x+(i+v[0])/k,y+(j+v[1])/k,z+(l+v[2])/k]),f.n,color,tone);
+     let ink=color,light=tone;
+     if(face && f.n[2]===1 && z===face.front && (x===face.xl||x===face.xr) && y===face.ey && color===face.eye && !glow && face.eye!==face.skin){
+       // The eye shape uses the finer grid: an eyelid at the top and small skin corners, without changing the original eye placement.
+       if(j===hi&&(i===0||i===hi))ink=face.skin;
+       else if(k>=5&&i===hi-1&&j===hi-1){ink=0xe8d8c6;light=1;}
+     }
+     emit(f.v.map(v=>[x+(i+v[0])/k,y+(j+v[1])/k,z+(l+v[2])/k]),f.n,ink,light);
     }
    }
+  }
+  const f=grid.artFace;
+  if(f&&f.nose){
+    const y=f.ey-0.32, z=f.front+1, cx=f.size/2, w=.26, h=.55, depth=.24;
+    const emitBox=(x0,y0,z0,x1,y1,z1,col,skip)=>{for(const face of faces){if(skip&&skip(face.n))continue;emit(face.v.map(v=>[v[0]?x1:x0,v[1]?y1:y0,v[2]?z1:z0]),face.n,col,1);}};
+    emitBox(cx-w,y-h/2,z,cx+w,y+h/2,z+depth,f.skin,n=>n[2]<0);
   }
  }
  function block(T,size,mode){
@@ -2154,14 +2172,42 @@ function extraProp(kind, b) {
   }
   return false;
 }
+function detailedSetItems(items,kind,seed) {
+  if(!ART_DETAIL.enabled)return items;
+  const organic=/pine|tree|blossom|bush|cactus|shroom|flower|tuft|crops|fern|palm|leaf|vine/i.test(kind);
+  const mineral=/stone|rock|pillar|wall|ruin|obelisk|tomb|brick|cliff|mesa|castle/i.test(kind);
+  const timber=/wood|log|fence|bench|barrel|bridge|crate|dock|stump/i.test(kind);
+  if(!organic&&!mineral&&!timber)return items;
+  const out=items.slice(),f=VXP.VX.FINE;
+  const hash=(x,y,z)=>{let h=Math.imul(Math.round(x*8192)^Math.imul(Math.round(y*8192),19349663)^Math.imul(Math.round(z*8192),83492791)^seed,2654435761);h^=h>>>16;return(h>>>0)/4294967296;};
+  // Surface candidates at integer fine coordinates: preserve all existing primitives and material palettes.
+  const keys=new Set(items.filter(q=>Math.abs(q.sx-f)<1e-6&&Math.abs(q.sy-f)<1e-6&&Math.abs(q.sz-f)<1e-6).map(q=>[Math.round(q.x/f*2),Math.round(q.y/f*2),Math.round(q.z/f*2)].join(',')));
+  for(const q of items){
+   if(q.tag==='glow'||!q.c||Math.abs(q.sx-f)>1e-6||Math.abs(q.sy-f)>1e-6||Math.abs(q.sz-f)>1e-6)continue;
+   const x=Math.round(q.x/f*2),y=Math.round(q.y/f*2),z=Math.round(q.z/f*2);
+   const h=hash(x,y,z),green=q.c[1]>q.c[0]*1.08&&q.c[1]>q.c[2]*1.05,leaf=organic&&(green||/blossom|shroom|flower/.test(kind));
+   if(leaf&&!keys.has([x,y+2,z].join(','))&&h<.47){
+    // Individual little voxel leaves / cap freckles, attached to the surface, not separate rounded blobs.
+    const a=f/3,dx=(Math.floor(h*37)%3-1)*a,dz=(Math.floor(h*79)%3-1)*a;
+    const c=q.c.map((v,i)=>Math.min(1,v*(i===1?1.13:1.05)));
+    out.push({x:q.x+dx,y:q.y+f/2+a/2,z:q.z+dz,sx:a,sy:a,sz:a,c});
+    if(h<.18)out.push({x:q.x+dx+a,y:q.y+f/2+a/2,z:q.z+dz,sx:a,sy:a,sz:a,c:q.c.map(v=>v*.88)});
+   }else if((mineral||timber)&&!keys.has([x,y,z+2].join(','))&&h<.35){
+    const a=f/5,c=q.c.map(v=>v*(timber?.7:.82));
+    // Fine masonry / wood relief, only on exposed faces.
+    out.push({x:q.x,y:q.y-f*.24,z:q.z+f/2+a/4,sx:f*.8,sy:a,sz:a/2,c});
+   }
+  }
+  return out;
+ }
 function propItems(kind, v) {
-  const key = kind + v;
+  const key = ART_DETAIL.level+'|'+kind+'|'+v;
   if (propCache.has(key)) return propCache.get(key);
   const b = new VXP.PBuild(17 + v * 131 + kind.length * 7);
   let out = [];
   try {
     if (!extraProp(kind, b)) { const P = VXP.PF[kind]; if (P) P.make(b, Object.assign({}, P.def)); }
-    out = b.items();
+    out = detailedSetItems(b.items(),kind,17+v*131+kind.length*7);
   } catch (e) { out = []; }
   propCache.set(key, out); return out;
 }
@@ -2218,7 +2264,7 @@ function dressZone() {
   const O = new THREE.Object3D(), TC = new THREE.Color();
   for (const [list, mat] of [[solid, dressMat], [glow, glowMat]]) {
     if (!list.length) continue;
-    const m = new THREE.InstancedMesh(ART_DETAIL.enabled && mat === dressMat ? ART_DETAIL.block(THREE, 1, 'stone') : geo.box, mat, list.length); m.frustumCulled = false; m.userData.nonet = true;
+    const m = new THREE.InstancedMesh(geo.box, mat, list.length); m.frustumCulled = false; m.userData.nonet = true;
     list.forEach((q, i) => { O.position.set(q.x, q.y, q.z); O.rotation.set(0, q.ry, 0); O.scale.set(q.sx, q.sy, q.sz); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, TC.setRGB(q.c[0], q.c[1], q.c[2])); });
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
     dressG.add(m);
@@ -4984,6 +5030,13 @@ function buildHuman(b,s,c,k){
  earsOn(v,{...h,ey:ey,ez:Math.floor(Hs/2)},tr(s,k,'ears'),skin);
  if(tr(s,k,'horns')!=='none'&&hat!=='horned'&&hat!=='knight')hornsOn(v,{...h,top:Hs-1,hz:Math.floor(Hs/2)},tr(s,k,'horns'));
  headgearOn(v,{...h,top:v.bounds().y1>Hs?Hs-1:v.bounds().y1},hat,c);
+ if(ART_DETAIL.enabled&&!skel&&!k.snout){
+   const faceType=P.face,eyeStyle=trE(s,k);
+   const visible=!['helm','knight','horned','mining','hood'].includes(hat)&&(!faceType||faceType==='none'||faceType==='scar')&&['auto','two','normal','default'].includes(eyeStyle);
+   const skinAt=(x,y,z)=>{const q=v.get(x,y,z);return q&&q[3]===hx(skin);};
+   const nose=visible&&Hs>=5&&ey>=1&&skinAt(Math.floor((Hs-1)/2),ey-1,f)&&skinAt(Math.ceil((Hs-1)/2),ey-1,f)&&!v.has(Math.floor((Hs-1)/2),ey-1,f+1)&&!v.has(Math.ceil((Hs-1)/2),ey-1,f+1);
+   v.artFace={size:Hs,front:f,ey,xl,xr,skin:hx(skin),eye:hx(c.eye),nose};
+ }
  PART(b,neck,v,[Hs/2,0,Hs/2],'head');
  /* back, tail, wings, spikes */
  if(P.back==='cape'){const cj=J(b,spine,0,Ht-.5,-Dt/2-.5,'cape');PART(b,cj,backVox('cape',c,Wt,Ht+Lg-2),[0.5,0.5,0.5],'capeP');b.capeJ=cj;}
@@ -6254,14 +6307,15 @@ function layout(){
   p=Math.min(p,(h-pt-pb)/needH,w/needW);}
  {const dpr=Math.min(3,window.devicePixelRatio||1);px.resize(w,h,ART_DETAIL.enabled?Math.max(1/dpr,Math.floor(p*dpr/3)/dpr):Math.min(12,Math.max(1,Math.floor(p*dpr))/dpr));}
  const c=px.size.cssPx;pads.t=pt/c;pads.b=pb/c;
- const {w:lw,h:lh}=px.size,hw=lw/(2*PPU),hh=lh/(2*PPU);
+ const {w:lw,h:lh}=px.size,hw=lw/(2*PPU*detailScale()),hh=lh/(2*PPU*detailScale());
  cam.left=-hw;cam.right=hw;cam.top=hh;cam.bottom=-hh;cam.updateProjectionMatrix();
 }
 if(window.ResizeObserver)new ResizeObserver(()=>{layout();if(body)fit(true,1);}).observe(card);
+function detailScale(){return ART_DETAIL.enabled?3:1;}
 function fit(snap,dt){
- const tt=body.h/2-(pads.b-pads.t)/(2*PPU*CE);
+ const tt=body.h/2-(pads.b-pads.t)/(2*PPU*CE*detailScale());
  ty=snap?tt:lerp(ty,tt,Math.min(1,dt*6));
- const y=Math.round(ty*PPU*CE)/(PPU*CE);
+ const y=Math.round(ty*PPU*CE*detailScale())/(PPU*CE*detailScale());
  cam.position.copy(camDir).multiplyScalar(120);cam.position.y+=y;cam.lookAt(0,y,0);
 }
 function build(s,lab){
@@ -25227,11 +25281,12 @@ function runGeneratorLab(){
  let tab=['characters','environment','props'].includes(q.get('tab'))?q.get('tab'):'characters';
  const requested=q.get('detail'), detail=requested!==null&&['0','1','2'].includes(requested)?Number(requested):1;
  const state={tab:'',freeze:true,fit:true,room:{zone:'crawl',room:0,seed:42},prop:{family:'gameplay',kind:'pillar',zone:'crawl',seed:42,w:1,d:1,h:1.6,round:true},hero:null,angle:.7,elev:.48,zoom:1,renderProp:null};
- ART_LAB=state;
+ ART_LAB=state;VIEW.px=2;pixSize(window.innerWidth,window.innerHeight);
  const zones=[['crawl','The Crawl'],['bullet','Barrage Hall'],['drum','Drum Vaults'],['crucible','The Crucible'],['plunge','The Plunge'],['swarm','Mothlight Hollow'],['trials','Trial Halls'],['vault','Trap Vault']];
  const allZones=[...zones,['hub','Hub'],['final','Boardroom']];
  const pmKinds=['pillar','wall','ledge','crate','barrel','rock','table'];
  const setKinds=[...new Set([...Object.keys(VXP.PF),'lava','campfire'])].sort();
+ const setValues={};
  const propsScene=new THREE.Scene();propsScene.background=new THREE.Color(0x28333c);
  const pc=new THREE.OrthographicCamera(-2,2,2,-2,.01,100);
  propsScene.add(new THREE.HemisphereLight(0xfff3dc,0x394a61,1.15));
@@ -25276,8 +25331,35 @@ function runGeneratorLab(){
   $('al-export').onclick=()=>saveRecipe({generator:'room',...state.room,...state.roomResult},'baird-room');
   roomBuild();
  }
+ function setParams(kind){
+  const spec=VXP.PF[kind];if(!spec)return {};
+  const o=Object.assign({},spec.def,setValues[kind]||{});
+  for(const [key,type,label,lo,hi] of spec.params||[]){
+    const e=$('al-param-'+key);if(!e||e.dataset.kind!==kind)continue;
+    if(type==='b')o[key]=e.checked?1:0;
+    else if(type==='c')o[key]=parseInt(e.value.slice(1),16);
+    else if(type==='e')o[key]=Math.max(0,Math.min(lo.length-1,Number(e.value)|0));
+    else if(type==='n'){const n=Number(e.value);if(Number.isFinite(n))o[key]=Math.max(lo,Math.min(hi,n));}
+  }
+  setValues[kind]=o;return o;
+ }
+ function paramControls(kind){
+  const spec=VXP.PF[kind];if(!spec)return '';
+  const o=Object.assign({},spec.def,setValues[kind]||{});
+  return (spec.params||[]).map(([key,type,label,lo,hi,step])=>{
+    const id='al-param-'+key, v=o[key], extra=' data-kind="'+kind+'"';
+    let field='';
+    if(type==='b')field='<input id="'+id+'"'+extra+' type="checkbox" '+(v?'checked':'')+'>';
+    else if(type==='c')field='<input id="'+id+'"'+extra+' type="color" value="#'+(v>>>0).toString(16).padStart(6,'0').slice(-6)+'">';
+    else if(type==='e')field='<select id="'+id+'"'+extra+'>'+optionList(lo.map((x,i)=>[i,x]),v)+'</select>';
+    else if(type==='n')field='<input id="'+id+'"'+extra+' type="number" min="'+lo+'" max="'+hi+'" step="'+(step||1)+'" value="'+v+'">';
+    return row(label,field);
+  }).join('');
+ }
  function readProp(){
+  const prev=state.prop;if(prev.family==='set')setParams(prev.kind);
   state.prop={family:val('al-family'),kind:val('al-kind'),zone:val('al-pzone'),seed:number('al-pseed',0,4294967295,42)>>>0,w:number('al-w',.25,3,1),d:number('al-d',.25,3,1),h:number('al-h',.25,4,1.6),round:$('al-round').checked};
+  if(state.prop.family==='set')state.prop.params=setParams(state.prop.kind);
  }
  function propBuild(){
   readProp();clearProp();const p=state.prop;info('Generating original prop…');
@@ -25287,14 +25369,14 @@ function runGeneratorLab(){
     model=b.group;owned.push(b.mat);
    }else{
     const b=new VXP.PBuild(p.seed);
-    if(!extraProp(p.kind,b)){const spec=VXP.PF[p.kind];if(!spec)throw Error('Missing recipe');spec.make(b,Object.assign({},spec.def));}
-    const list=b.items(),solid=list.filter(x=>x.tag!=='glow'),glow=list.filter(x=>x.tag==='glow');
+    if(!extraProp(p.kind,b)){const spec=VXP.PF[p.kind];if(!spec)throw Error('Missing recipe');spec.make(b,Object.assign({},spec.def,p.params||{}));}
+    const list=detailedSetItems(b.items(),p.kind,p.seed),solid=list.filter(x=>x.tag!=='glow'),glow=list.filter(x=>x.tag==='glow');
     model=new THREE.Group();const ob=new THREE.Object3D(),col=new THREE.Color();
     const material=new THREE.MeshLambertMaterial({vertexColors:false}),em=new THREE.MeshBasicMaterial({vertexColors:false});
     owned.push(material,em);
     for(const [items,mat,lit] of [[solid,material,true],[glow,em,false]]){
      if(!items.length)continue;
-     const geo=ART_DETAIL.enabled&&lit?ART_DETAIL.block(THREE,1,'stone'):new THREE.BoxGeometry(1,1,1);if(!ART_DETAIL.enabled||!lit)owned.push(geo);
+     const mode=/stone|rock|pillar|wall|ruin|obelisk|tomb|brick|cliff|mesa|castle/i.test(p.kind)?'stone':/wood|log|fence|bench|barrel|bridge|crate|dock|stump/i.test(p.kind)?'wood':'organic';const geo=ART_DETAIL.enabled&&lit&&mode!=='organic'?ART_DETAIL.block(THREE,1,mode):new THREE.BoxGeometry(1,1,1);if(!ART_DETAIL.enabled||!lit||mode==='organic')owned.push(geo);
      const m=new THREE.InstancedMesh(geo,mat,items.length);
      items.forEach((x,i)=>{ob.position.set(x.x*VS,(x.y+.5)*VS,x.z*VS);ob.rotation.set(0,x.ry||0,0);ob.scale.set((x.sx||.5)*VS,(x.sy||.5)*VS,(x.sz||.5)*VS);ob.updateMatrix();m.setMatrixAt(i,ob.matrix);m.setColorAt(i,col.setRGB(...x.c));});
      m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;model.add(m);
@@ -25302,7 +25384,9 @@ function runGeneratorLab(){
     // Set-design recipes retain their native dimensions, colors and composition.
    }
    propsScene.add(model);model.updateMatrixWorld(true);
-   const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
+   const box=new THREE.Box3(),tmpBox=new THREE.Box3(),mx=new THREE.Matrix4();
+   model.traverse(o=>{if(!o.geometry)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();if(o.isInstancedMesh){for(let i=0;i<o.count;i++){o.getMatrixAt(i,mx);mx.premultiply(o.matrixWorld);tmpBox.copy(o.geometry.boundingBox).applyMatrix4(mx);box.union(tmpBox);}}else{tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);box.union(tmpBox);}});
+   const size=box.getSize(new THREE.Vector3());
    box.getCenter(target);if(!Number.isFinite(size.x)||box.isEmpty()){target.set(0,.5,0);radius=1;}else{radius=Math.max(size.x,size.y,size.z,.35)*.95;floor.position.y=box.min.y-.025;}
    state.zoom=1;let tris=0;model.traverse(m=>{if(m.geometry){const ix=m.geometry.index,n=ix?ix.count:m.geometry.attributes.position.count;tris+=n/3*(m.isInstancedMesh?m.count:1);}});
    info(p.kind+' · seed '+p.seed+' · '+Math.round(tris).toLocaleString()+' triangles. Drag to rotate; scroll to zoom.');
@@ -25311,10 +25395,10 @@ function runGeneratorLab(){
  function propControls(){
   const p=state.prop,types=p.family==='gameplay'?pmKinds:setKinds;
   if(!types.includes(p.kind))p.kind=types[0];
-  panel.innerHTML='<h2>Prop / set-design generator</h2><p>Uses the actual collision-prop maker (PM) and original environment set-dressing library (VXP). Set dressing retains its recipe dimensions.</p>'+row('Library',sel('al-family',[['gameplay','Gameplay props'],['set','Set dressing']],p.family))+row('Recipe',sel('al-kind',types,p.kind))+row('Zone palette',sel('al-pzone',allZones,p.zone))+row('Seed',num('al-pseed',p.seed,0,4294967295,1))+row('Width',num('al-w',p.w,.25,3,.05))+row('Depth',num('al-d',p.d,.25,3,.05))+row('Height',num('al-h',p.h,.25,4,.05))+row('Round footprint','<input id="al-round" type="checkbox" '+(p.round?'checked':'')+'>')+'<div class="row"><button id="al-build">Generate</button><button id="al-random">New seed</button></div><div class="row"><button id="al-export">Export recipe</button></div><p id="artlab-info" aria-live="polite"></p>';
+  panel.innerHTML='<h2>Prop / set-design generator</h2><p>Uses the actual collision-prop maker (PM) and original environment set-dressing library (VXP). Set dressing retains its recipe dimensions.</p>'+row('Library',sel('al-family',[['gameplay','Gameplay props'],['set','Set dressing']],p.family))+row('Recipe',sel('al-kind',p.family==='set'?types.map(k=>[k,VXP.PF[k]?.name||k]):types,p.kind))+row('Zone palette',sel('al-pzone',allZones,p.zone))+row('Seed',num('al-pseed',p.seed,0,4294967295,1))+row('Width',num('al-w',p.w,.25,3,.05))+row('Depth',num('al-d',p.d,.25,3,.05))+row('Height',num('al-h',p.h,.25,4,.05))+row('Round footprint','<input id="al-round" type="checkbox" '+(p.round?'checked':'')+'>')+(p.family==='set'?paramControls(p.kind):'')+'<div class="row"><button id="al-build">Generate</button><button id="al-random">New seed</button></div><div class="row"><button id="al-export">Export recipe</button></div><p id="artlab-info" aria-live="polite"></p>';
   for(const id of ['al-w','al-d','al-h','al-round','al-pzone'])$(id).disabled=p.family==='set';
   $('al-family').onchange=()=>{readProp();propControls();};
-  $('al-kind').onchange=()=>{if(state.prop.family==='gameplay')$('al-round').checked=['pillar','barrel','rock'].includes(val('al-kind'));propBuild();};
+  $('al-kind').onchange=()=>{if(state.prop.family==='gameplay'){$('al-round').checked=['pillar','barrel','rock'].includes(val('al-kind'));propBuild();}else{readProp();propControls();}};
   $('al-pzone').onchange=propBuild;$('al-build').onclick=propBuild;$('al-random').onclick=()=>{$('al-pseed').value=newSeed();propBuild();};
   $('al-export').onclick=()=>saveRecipe({generator:'prop',...state.prop,detail:ART_DETAIL.level},'baird-prop');
   propBuild();
