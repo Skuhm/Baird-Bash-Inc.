@@ -62,3 +62,10 @@ Keep copying and slot-free charms parked. Review event order and loop protection
 ## Art checks
 
 Compare silhouettes in motion at real gameplay size. Review large dragon wings for clipping, spider feet for contact and the Keeper for attack readability. The Crawl uses nine generator recipes. Other zones also use separate models. Validate those separately before describing the whole roster as updated.
+
+Run `node tests/poses.cjs` with the same browser dependencies as the progression suite. It writes two sheets using the current rigs. Open the Crawl sheet at 100% to see the internal render resolution before display scaling.
+
+- [Crawl at default zoom](docs/crawl.png) uses the campaign builder for all nine enemies. The Keeper raises a gold fist above its crown during wind-up and swings out on the strike. The poses read distinctly in isolation. Check visibility in a crowd before changing timing.
+- [Motion samples](docs/motion.png) frame each rig separately. The nearer dragon wing overlaps the back at strike. Five sampled poses cannot rule out mesh intersections between frames. The spider's dark legs are hard to see against the navy background. Across 60 walk samples over one second, its lowest leg vertex stayed 0.29 to 0.49 rig units above the idle minimum. Check for floating against a floor before approving foot contact.
+
+These checks cover the generator poses and isolated campaign appearances. They exclude combat effects, terrain and the separate models in other zones.
