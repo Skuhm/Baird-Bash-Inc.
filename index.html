@@ -3883,6 +3883,7 @@ function visitFrac() { return g.areaRoom === 3 ? 1 : Math.min(1, (g.areaStep || 
    last one ended, so the danger climbs all run long and never resets. Practice keeps the one-visit climb. */
 function runProg() {
   if (g.practice) return visitFrac();
+  if (typeof routeOn === 'function' && routeOn()) return routeProg();   // Task 5: progress through the route's stops
   const N = Math.max(1, typeof runLen === 'function' ? runLen() : 8);
   let k, local;
   if (g.area) { k = g.areaN || 0; local = g.areaRoom === 3 && !g.mini ? 1 : (g.areaStep || 0) / Math.max(1, g.areaLen || 3); }   // v99: a mini boss sits where it is in the zone, not at its end
@@ -7097,8 +7098,9 @@ function newPlayer() {
     swingT: 0, swingDur: 0.2, hitDone: true, combo: 2, comboT: 0, buffer: false, swingDir: 1, dead: false, capF: 0, cleanReady: false, lastAtk: -9, dashId: 0,
     grounded: false, ledge: null, dropT: 0, dropL: null, downPrev: false, ammo: TUNE.ammo, ammoMax: TUNE.ammo, shotCd: 0, dice: TUNE.startDice | 0 };
 }
-function newRun(level, practice) {
+function newRun(level, practice, route) {
   if (g.area && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
+  g.route = null; g.stopNew = false; g.stopPrimer = '';
   clearWorld();
   g.level = level; g.L = level - 1;
   g.pickUp = null; g.bl = {}; SLOTS = 5; g.charms = new Array(SLOTS).fill(null); g.gold = TUNE.startGold; g.syn = {};
@@ -7123,8 +7125,8 @@ function newRun(level, practice) {
     else { const k = ['brawl', 'hold', 'storm', 'boss', 'mini'][practice.room]; if (k === 'boss') enterBoss(); else enterRoom({ kind: k, reward: null }); }
     return;
   }
-  g.stage = 'cross';
-  enterHub(true);
+  if (route) routeStart(route);   // Task 5: a route (the map's, or a test's) in place of the crossroads
+  else { g.stage = 'cross'; enterHub(true); }
   const I0 = INSPS[mlv('_insp') - 1];   /* chosen on the Character screen; otherwise pick from 3 */
   if (I0) { g.insp = I0.id; g.stock = null; } else showPick('insp', shuffle(INSPS.slice()).slice(0, 3));
 }
@@ -7183,18 +7185,20 @@ function enterCrawlMini() {
   rollNextDoors();
 }
 function enterHub(first) {
+  stopLeave();
   clearWorld();
   g.scene = 'hub'; g.kind = null; g.roomDone = false; g.exitOpen = false; g.mini = false;
   setView('top'); if (Math.abs(W - HUB_W) > 1e-3 || Math.abs(D - HUB_D) > 1e-3 || floorCarve) buildFloor(HUB_W, HUB_D);
   setPalette('hub'); hubG.visible = true;
   placeTopAll();
-  g.doors = g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
+  g.doors = g.stage === 'merchant' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
   gates.forEach((G, i) => setGate(i, false));
-  g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); setGate(i, true, d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' || d.kind === 'final' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
+  g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); setGate(i, true, d.kind === 'stop' ? stopColor(g.route.stops[d.stop]) : d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' || d.kind === 'final' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
   restock();
   g.onMat = false; g.shopHealed = false;
   buildSigns();
-  if (g.stage === 'cross' && finalDue()) banner('FINAL BOSS', 'All ' + runLen() + ' zones beaten. Gear up at the stall, then take the gold door to the Chairman.', 0, 3.4);
+  if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? 'THE RUN STARTS' : 'MERCHANT', 'Shop on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
+  else if (g.stage === 'cross' && finalDue()) banner('FINAL BOSS', 'All ' + runLen() + ' zones beaten. Gear up at the stall, then take the gold door to the Chairman.', 0, 3.4);
   else if (g.stage === 'cross' && !g.areasDone.length) banner('FIRST AREA', (g.doors.length > 1 ? 'Pick where this run starts.' : 'Your run starts here.') + ' Shop on the right.', 0, 3.2);
   else if (crawlMiniDue()) banner('MINI BOSS', CRAWL_MINI.name + ' blocks the way. Shop first, then take the red door.', g.stars, 2.8);
   else if (first) banner('THE CRAWL', g.crawlLen + ' rooms, then the Belfry Keeper. Pick a door; each shows its rule and reward. Shop on the right.', 0, 3.2);
@@ -7202,6 +7206,7 @@ function enterHub(first) {
   hint('');
 }
 function enterRoom(door) {
+  stopLeave();
   if (door.kind === 'mini') { enterCrawlMini(); return; }
   clearWorld();
   const kind = door.kind; g.mini = false;
@@ -7223,6 +7228,7 @@ function enterRoom(door) {
   rollNextDoors();
 }
 function enterBoss() {
+  stopLeave();
   clearWorld();
   g.scene = 'boss'; g.kind = 'brawl'; g.roomT = 0; g.roomDone = false; g.exitOpen = false; g.twist = null; g.mini = false;
   g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
@@ -7296,7 +7302,7 @@ const doorG = new THREE.Group(); scene.add(doorG);
 const DOOR_COL = { bless: 0x9ffcff, level: 0x7dffa8, charm: 0xe2c8ff, gold: 0xffd166, heart: 0xff8a9a, mastery: 0xffb86b, gift: 0xff6b6b, boss: 0xffd166 };
 const DOOR_MAT = {}, DOOR_STONE = lam(0x6a6478);
 function doorMat(c) { return DOOR_MAT[c] || (DOOR_MAT[c] = { cap: lam(c), glow: basic(c, 0.3, true), pad: basic(c, 0.45, true) }); }
-function doorColor(d) { return DOOR_COL[d.kind === 'boss' ? 'boss' : d.reward] || 0x9ffcff; }
+function doorColor(d) { return d.kind === 'stop' ? stopColor(g.route && g.route.stops[d.stop]) : DOOR_COL[d.kind === 'boss' ? 'boss' : d.reward] || 0x9ffcff; }
 /* a new power is always on offer; the rest differ door to door */
 function doorRewards(n, stepN) {
   const rw = ['bless'].concat(shuffle(['level', 'charm', 'gold', 'heart']).slice(0, Math.max(0, n - 1)));
@@ -7309,9 +7315,9 @@ function rollNextDoors() {
   if (g.practice) return;
   if (g.scene === 'area') {
     const A = curArea();
-    if (!A || g.area === 'final' || (g.areaRoom === 3 && !g.mini)) return;
+    if (!A || g.area === 'final' || (g.areaRoom === 3 && (!g.mini || routeOn()))) return;   // route: stopClear opens the way on after a mini boss
     const plan = g.areaPlan || [0, 1, 2], s = (g.areaStep || 0) + 1, L = plan.length;
-    if (s >= L) { g.nextDoors = [{ kind: 'boss', name: A.boss.name.toUpperCase(), rule: 'Zone boss', reward: null }]; return; }
+    if (s >= L) { if (!routeOn()) g.nextDoors = [{ kind: 'boss', name: A.boss.name.toUpperCase(), rule: 'Zone boss', reward: null }]; return; }
     if (plan[s] === 4) { g.nextDoors = [{ kind: 'mini', name: A.mini.name.toUpperCase(), rule: 'Mini boss', reward: 'gift' }]; return; }
     let prev = -1; for (let k = s - 1; k >= 0; k--) if (plan[k] !== 4) { prev = plan[k]; break; }
     /* never the same room twice in a row; the last room before the boss stays the zone's finale (design 2) unless you took it early */
@@ -7323,6 +7329,7 @@ function rollNextDoors() {
     return;
   }
   if (g.scene === 'room' && g.stage !== 'cross') {
+    if (routeOn() && (g.mini || g.step + 1 >= g.crawlLen)) return;   // Task 5: the stop ends with this room; stopClear opens the way on
     const ns = g.step + (g.mini ? 0 : 1), half = Math.ceil(g.crawlLen / 2);
     if (ns === half && !g.miniDone && !g.mini) { g.nextDoors = [{ kind: 'mini', name: 'MINI BOSS', rule: CRAWL_MINI.name, reward: 'gift' }]; return; }
     if (ns >= g.crawlLen) { g.nextDoors = [{ kind: 'boss', name: 'THE BELFRY KEEPER', rule: 'Guard, then light, then a storm', reward: null }]; return; }
@@ -7384,7 +7391,7 @@ function roomDoorSigns() {
   for (const d of g.rdoors) {
     const c = '#' + doorColor(d).toString(16).padStart(6, '0'), el = document.createElement('div');
     el.className = 'sign rdoor'; el.style.borderColor = c;
-    const rw = d.kind === 'boss' ? '<i style="color:#ffd166">+ boss spoils</i>' : d.reward && REWARDS[d.reward] ? '<i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>' : '';
+    const rw = d.kind === 'boss' ? '<i style="color:#ffd166">+ boss spoils</i>' : d.line ? '<i style="color:' + c + '">' + d.line + '</i>' : d.reward && REWARDS[d.reward] ? '<i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>' : '';
     el.innerHTML = '<b style="color:' + c + '">' + d.name + '</b><span class="tg">' + d.rule + '</span>' + rw + (d.bounty ? '<i style="color:#7ef2c0">No damage &bull; +1 die</i>' : '');
     box.appendChild(el);
     g.signs.push({ el, x: d.x, y: 1.9, z: d.z });
@@ -7419,6 +7426,7 @@ function tickDoors() {
 function takeDoor(d) {
   if (g.doorTaken || g.trans > 0) return;
   g.doorTaken = true; sfx('door');
+  if (d.kind === 'stop') { startTrans(() => enterStop(d.stop)); return; }   // Task 5: on to the next route stop
   if (g.scene === 'area') {
     const plan = g.areaPlan || (g.areaPlan = [0, 1, 2]), s = (g.areaStep || 0) + 1;
     if (d.kind === 'room' && s < plan.length) plan[s] = d.design;
@@ -7432,6 +7440,7 @@ function closeDoors() {
 function openExit() {
   g.exitOpen = true;
   if (g.practice) { startTrans(() => endRun(true)); return; }
+  if (routeOn() && (g.mini || g.step + 1 >= g.crawlLen)) { stopClear(g.roomWon); return; }   // Task 5: the last Crawl room of a stretch, or its mini boss
   if (g.nextDoors && openRoomDoors()) return;   // v98: doors in the room, no shop between rooms
   if (g.view === 'side') { startTrans(() => { g.step++; enterHub(false); }); return; }
   setGate(1, true, 0x9ffcff);
@@ -19442,7 +19451,8 @@ function placeTopAll(x, z) {
 }
 /* co-op: the run facts every phone needs to build the same room (not anyone's own build, gold or screens) */
 const FLOW = ['level', 'L', 'step', 'stars', 'stage', 'area', 'areaRoom', 'areaN', 'areasDone', 'practice', 'crawlLen', 'areaStep', 'areaLen', 'areaPlan',
-  'rvar', 'twist', 'eliteDone', 'roomsWon', 'roomsLost', 'biome', 'afterBoss', 'doors', 'reward', 'kind', 'scene', 'shaftBoss', 'mini', 'miniDone', 'nextDoors'];
+  'rvar', 'twist', 'eliteDone', 'roomsWon', 'roomsLost', 'biome', 'afterBoss', 'doors', 'reward', 'kind', 'scene', 'shaftBoss', 'mini', 'miniDone', 'nextDoors',
+  'route', 'stopNew', 'stopPrimer'];   // Task 5: a route's stops, and the two flags a new stop's first room reads
 function flowSnap() { const o = {}; for (const k of FLOW) { const v = g[k]; o[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; } return o; }
 function flowLoad(o) { if (!o) return; for (const k of FLOW) if (k in o) g[k] = o[k] && typeof o[k] === 'object' ? JSON.parse(JSON.stringify(o[k])) : o[k]; }
 /* co-op: start a room build from a seed. The old area closes first, so its clean-up never eats the new room's numbers */
@@ -19497,7 +19507,8 @@ function enterArea(id, i) {
   const A = AREAS[id];
   const mini = i === 4; if (mini) i = 3;
   g.mini = mini;
-  if (g.area && g.area !== id && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
+  if (g.area && (g.area !== id || g.stopNew) && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();   // a new route stop starts clean, even in the same zone
+  g.stopNew = false;
   clearWorld(); clearSigns();
   g.area = id; g.areaRoom = i;
   g.scene = 'area'; g.kind = 'area'; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
@@ -19523,8 +19534,9 @@ function enterArea(id, i) {
     else roomShape(bossKeep(A.shapeKeep, [[0, -D + 2.6, 2.4]]));   // the boss stands at the back middle
   }
   rollTwist(i < 3 ? step : 0, A.view === 'side');
-  { const sub = twistLine() + (R.sub || '');
-    if (g.twist || mini || i === 3 || !seen(sub)) banner((mini ? 'MINI BOSS · ' : '') + R.name.toUpperCase() + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), sub, 0, 2.4); }
+  { const sub = twistLine() + (R.sub || ''), pr = i === 3 && g.stopPrimer ? g.stopPrimer + ' ' : '';   // Task 5: the zone's controls, the first time a route meets it at its boss
+    if (g.twist || mini || i === 3 || !seen(sub)) banner((mini ? 'MINI BOSS · ' : '') + R.name.toUpperCase() + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), pr + sub, 0, pr ? 4 : 2.4); }
+  g.stopPrimer = '';
   hint('');
   sfx('beat');
   syncMag(true);
@@ -19578,7 +19590,17 @@ function areaNext() {
   g.exitOpen = true;
   const A = curArea();
   if (g.mini && g.practice) { g.mini = false; if (A && A.leave) A.leave(); startTrans(() => endRun(true)); return; }
-  if (g.area === 'final') { if (A && A.leave) A.leave(); startTrans(() => endRun(true)); return; }
+  if (g.area === 'final') { if (A && A.leave) A.leave(); if (routeOn()) stopSettle(g.roomWon); startTrans(() => endRun(true)); return; }
+  if (routeOn()) {   // Task 5: a stretch goes room to room; its last room, a mini boss and a boss end the stop
+    const S = curStop(), plan = g.areaPlan || [0, 1, 2], s = (g.areaStep || 0) + 1;
+    if (S && S.t === 'stretch' && g.areaRoom < 3 && s < plan.length) {
+      if (g.nextDoors && openRoomDoors()) return;
+      startTrans(() => { g.areaStep = s; enterArea(g.area, plan[s]); });
+      return;
+    }
+    stopClear(g.roomWon);
+    return;
+  }
   if ((g.areaRoom < 3 || g.mini) && g.nextDoors && !g.practice && openRoomDoors()) return;   // v98: doors in the room
   if (g.areaRoom < 3 || g.mini) {
     g.mini = false;
@@ -19633,6 +19655,7 @@ function startArea(id, n) {
 }
 function startCrawl(n) { g.stage = 'floor'; g.step = 0; g.stars = 0; g.area = null; g.crawlLen = n || rollLen(); g.miniDone = false; g.mini = false; enterRoom({ kind: 'brawl', reward: 'bless' }); }   // v98: straight into the first room
 function crawlDone() {
+  if (routeOn()) { stopClear(true); return; }   // Task 5: the Belfry Keeper as a stop
   g.areasDone.push(CRAWL);
   startTrans(() => enterCrossroads());
 }
@@ -19643,6 +19666,164 @@ function enterCrossroads() {
   enterHub(false);
 }
 function areaDoorColor(id) { return AREAS[id] ? AREAS[id].color : 0xffffff; }
+/* ================= CAMPAIGN STOPS (Task 5 of BBI-Claude-Tasks.md) =================
+   The run as separate stops, for the branching map (BBI-World-Map-Plan.md). Until that map ships, the default campaign is the
+   zone-by-zone run above (crossroads, 3 to 5 rooms, mini boss half way, zone boss). Only a route handed to routeStart (by the
+   map or a test) takes this path; nothing here runs without g.route. A stop is plain JSON, saved and sent to co-op twins as it is:
+     { t: 'stretch', z, n }   n (3 to 5) ordinary rooms of zone z, with its doors, rules, twists and room variants. No shop, no mini, no boss
+     { t: 'merchant' }        the stall (the hub and its shop) on its own, then the way on
+     { t: 'mini', z }         zone z's mini boss in its own arena, with its controls, tells and payout, whatever came before it
+     { t: 'boss', z }         zone z's main boss, the same
+     { t: 'chair' }           the Chairman; beating him ends the run
+   z is one of STOP_ZONES. Any stop may carry id (a stable name) and next (the indices of the stops it leads to, at most 3, each later
+   in the list); without next a stop leads to the one after it. The route itself may carry first (the stops the opening hub offers;
+   default [0]) and len (how many non-merchant stops every path holds; default: all of them, which fits a straight route).
+   g.route (in FLOW) = { v: 1, stops, first, len, at, done, log, seen, hub }
+     at:   the stop being played (-1: the opening hub)        done: stops settled, each once        seen: zones entered this run
+     log:  one entry per settled stop { i, t, z, won }         hub:  true when the opening hub shows its shop
+   For later tasks (the map, invasions, group modes):
+     routeCheck(R)        '' or the first thing wrong with a route
+     routeStart(R)        begin the run's route (newRun calls it when given one); shows the opening hub, or enters first[0] when hub is false
+     enterStop(i)         load stop i, closing whatever the last stop left (its zone, view, timers, foes, shots, hazards, doors)
+     routeNext()          the stops you may take next from here
+     stopDoor(i)          the door for stop i: { kind: 'stop', stop, name, rule, line }
+     stopSettle()         record the current stop as done, once (main bosses also go into g.areasDone, which the Workshop reads)
+     stopClear()          settle, then open one door per routeNext() stop (in the room, or straight on when none fits) */
+const STOP_ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
+const STOP_T = { stretch: 1, merchant: 1, mini: 1, boss: 1, chair: 1 };
+/* what a player who has never been in the zone needs before its mini boss or boss (its controls), from the zone's own first-room hints */
+const STOP_PRIMER = {
+  bullet: 'Hold ATTACK to shoot the way you face. DASH rolls through fire. DASH + ATTACK: blank.',
+  drum: 'One step per beat: move on the beat, and move into foes to hit them.',
+  plunge: 'Fall down the shaft: land on foes to stomp them, shoot in the air to fire down.',
+  crucible: 'The floor fights back: shove foes into fire, pits, live water and blasts.',
+  vault: 'Hop or dash over gaps. The traps hurt foes too.',
+  trials: 'Break armor to stun.',
+  swarm: 'Grab the gems. Stay out of the red.'
+};
+function routeOn() { return !!(g.route && !g.practice && !versus); }
+function curStop() { const R = g.route; return R && R.at >= 0 ? R.stops[R.at] || null : null; }
+function stopNextOf(R, i) {
+  if (i < 0) return (R.first || [0]).slice(0, 3);
+  const S = R.stops[i];
+  if (!S || S.t === 'chair') return [];
+  return (Array.isArray(S.next) ? S.next : i + 1 < R.stops.length ? [i + 1] : []).slice(0, 3);
+}
+function routeNext() { return routeOn() ? stopNextOf(g.route, g.route.at) : []; }
+function routeCheck(R) {
+  if (!R || !Array.isArray(R.stops) || !R.stops.length || R.stops.length > 96) return 'stops: 1 to 96';
+  const n = R.stops.length, okI = (v, lo) => Number.isInteger(v) && v > lo && v < n;
+  if (R.first !== undefined && (!Array.isArray(R.first) || !R.first.length || R.first.length > 3 || !R.first.every(v => okI(v, -1)))) return 'first';
+  for (let i = 0; i < n; i++) {
+    const S = R.stops[i];
+    if (!S || !STOP_T[S.t]) return 'stop ' + i + ': type';
+    if ((S.t === 'stretch' || S.t === 'mini' || S.t === 'boss') && STOP_ZONES.indexOf(S.z) < 0) return 'stop ' + i + ': zone';
+    if (S.t === 'stretch' && !(Number.isInteger(S.n) && S.n >= 3 && S.n <= 5)) return 'stop ' + i + ': 3 to 5 rooms';
+    if (S.next !== undefined && (S.t === 'chair' || !Array.isArray(S.next) || !S.next.length || S.next.length > 3 || !S.next.every(v => okI(v, i)))) return 'stop ' + i + ': next';
+    if (S.t === 'merchant' && !stopNextOf(R, i).length) return 'stop ' + i + ': a merchant needs a way on';
+  }
+  return '';
+}
+function stopZoneName(z) { return z === CRAWL ? 'The Crawl' : AREAS[z] ? AREAS[z].name : z; }
+function stopMiniName(z) { return z === CRAWL ? CRAWL_MINI.name : AREAS[z] && AREAS[z].mini ? AREAS[z].mini.name : 'Mini boss'; }
+function stopBossName(z) { return z === CRAWL ? 'The Belfry Keeper' : AREAS[z] && AREAS[z].boss ? AREAS[z].boss.name : 'Boss'; }
+function stopName(S) {
+  return S.t === 'merchant' ? 'MERCHANT' : S.t === 'chair' ? 'THE CHAIRMAN' : (S.t === 'mini' ? stopMiniName(S.z) : S.t === 'boss' ? stopBossName(S.z) : stopZoneName(S.z)).toUpperCase();
+}
+function stopColor(S) {
+  if (!S) return 0x9ffcff;
+  if (S.t === 'chair' || S.t === 'boss') return 0xffd166;
+  if (S.t === 'mini') return 0xff6b6b;
+  if (S.t === 'merchant') return 0x7ef2c0;
+  return S.z === CRAWL ? 0xffb84d : areaDoorColor(S.z);
+}
+function stopDoor(i) {
+  const S = g.route.stops[i];
+  const rule = S.t === 'stretch' ? S.n + ' rooms · ' + (S.z === CRAWL ? 'Brawl, Hold and Storm' : AREAS[S.z].tag)
+    : S.t === 'merchant' ? 'Shop, then go on' : S.t === 'mini' ? 'Mini boss · ' + stopZoneName(S.z) : S.t === 'boss' ? 'Zone boss · ' + stopZoneName(S.z) : 'Final boss: every zone at once';
+  const line = S.t === 'boss' ? '+ boss spoils' : S.t === 'mini' ? '+ mastery or inspiration' : S.t === 'chair' ? '4 phases' : '';
+  return { kind: 'stop', stop: i, name: stopName(S), rule, line, reward: null };
+}
+/* the opening hub and a merchant: the stall, and one gate per stop on offer */
+function routeHubDoors() {
+  const nx = routeNext(), xs = nx.length === 1 ? [GATE_X[1]] : nx.length === 2 ? [GATE_X[0], GATE_X[2]] : GATE_X;
+  return nx.map((i, k) => ({ x: xs[k], kind: 'stop', stop: i, reward: null }));
+}
+function routeStart(R) {
+  const err = routeCheck(R);
+  if (err) throw new Error('route: ' + err);
+  const n = R.stops.filter(S => S.t !== 'merchant').length;
+  g.route = { v: 1, stops: JSON.parse(JSON.stringify(R.stops)), first: (R.first || [0]).slice(0, 3), len: Number.isInteger(R.len) && R.len > 0 ? R.len : n,
+    at: -1, done: [], log: [], seen: [], hub: R.hub !== false };
+  g.stopNew = true;
+  if (g.route.hub) { g.stage = 'merchant'; enterHub(true); } else enterStop(g.route.first[0]);
+}
+/* load stop i. Every run-wide field a zone visit uses starts over here; the enter functions close the last zone (g.stopNew, below) */
+function enterStop(i) {
+  const R = g.route, S = R && R.stops[i];
+  if (!S) return false;
+  R.at = i;
+  if (S.z && R.seen.indexOf(S.z) < 0) { g.stopPrimer = S.t === 'mini' || S.t === 'boss' ? STOP_PRIMER[S.z] || '' : ''; R.seen.push(S.z); } else g.stopPrimer = '';
+  g.stopNew = true;
+  g.mini = false; g.miniDone = false; g.afterBoss = false; g.winT = 0; g.queue = []; g.reward = null; g.bounty = false; g.doorTaken = false;
+  g.twist = null; g.eliteDone = false; g.step = 0; g.areaStep = 0; g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.rvar = 0; g.crawlLen = 3; g.areaRoom = 0;   // areaRoom 3 left over would add boss health to Crawl foes
+  g.areaN = g.areasDone.length;
+  g.stage = S.t === 'merchant' ? 'merchant' : 'route';
+  if (S.t === 'merchant') { enterHub(false); return true; }
+  if (S.t === 'chair') { enterFinal(); return true; }
+  if (S.z === CRAWL) {
+    g.miniDone = true;   // the Crawl's own mini door never opens inside a stop
+    if (S.t === 'stretch') { g.crawlLen = S.n; enterRoom({ kind: 'brawl', reward: 'bless' }); }
+    else if (S.t === 'mini') { g.crawlLen = 1; enterRoom({ kind: 'mini', reward: 'gift' }); }
+    else { g.crawlLen = 1; enterBoss(); }
+    return true;
+  }
+  if (S.t === 'stretch') { g.reward = 'bless'; g.areaPlan = areaPlan(S.n); }
+  else g.areaPlan = [S.t === 'mini' ? 4 : 3];
+  g.areaLen = g.areaPlan.length;
+  enterArea(S.z, g.areaPlan[0]);
+  return true;
+}
+/* close the last stop's zone when a new stop starts in the Crawl or a hub (enterArea does its own, below) */
+function stopLeave() {
+  if (!g.stopNew) return;
+  g.stopNew = false;
+  if (g.area && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
+  g.area = null;
+}
+function stopSettle(won) {
+  const R = g.route, i = R ? R.at : -1, S = curStop();
+  if (!S || R.done.indexOf(i) >= 0) return false;
+  R.done.push(i);
+  R.log.push({ i, t: S.t, z: S.z || null, won: won !== false });
+  if (S.t === 'boss') g.areasDone.push(S.z);   // the count of main bosses behind you: shard payouts, the danger jump, refund marks read it
+  return true;
+}
+function stopClear(won) {
+  if (!routeOn()) return false;
+  stopSettle(won);
+  const nx = routeNext();
+  if (!nx.length) { startTrans(() => endRun(true)); return true; }
+  g.nextDoors = nx.map(stopDoor);
+  if (g.scene !== 'hub' && openRoomDoors()) return true;
+  startTrans(() => enterStop(nx[0]));
+  return true;
+}
+/* how far along the route: the non-merchant stops behind you, plus the share of the current stretch played; 1 at the Chairman */
+function routeProg() {
+  const R = g.route, S = curStop();
+  let done = 0; for (const i of R.done) if (R.stops[i] && R.stops[i].t !== 'merchant') done++;
+  let local = 0;
+  if (S && S.t === 'stretch') local = S.z === CRAWL ? (g.step || 0) / Math.max(1, g.crawlLen || 3) : (g.areaStep || 0) / Math.max(1, g.areaLen || 3);
+  return clamp((done + local) / Math.max(1, (R.len || 1) - 1), 0, 1);
+}
+function routeLine() {
+  const R = g.route, S = curStop();
+  const n = R.done.filter(i => R.stops[i] && R.stops[i].t !== 'merchant').length;
+  const where = !S ? 'start' : S.t === 'merchant' ? 'merchant' : S.t === 'chair' ? 'final boss' : S.t === 'mini' ? stopMiniName(S.z) + ', mini boss' : S.t === 'boss' ? stopBossName(S.z) + ', zone boss'
+    : stopZoneName(S.z) + ', room ' + ((S.z === CRAWL ? g.step : g.areaStep) + 1) + ' of ' + S.n;
+  return n + ' of ' + R.len + ' stops · ' + where;
+}
 /* practice: jump straight into any room of any area with a starter build */
 function starterBuild() {
   const I = pickOne(INSPS);
@@ -25275,7 +25456,7 @@ const NET = (function () {
     withP(lp, () => {
       HTML.classList.remove('ingame'); _rbRI();
       const mm = Math.floor(g.time / 60), ss = Math.floor(g.time % 60);
-      $('rTitle').textContent = win ? (g.practice ? 'Practice done!' : g.areasDone.length ? 'You cleared the run!' : 'You beat the Belfry Keeper!') : 'Knocked out';
+      $('rTitle').textContent = win ? (g.practice ? 'Practice done!' : g.areasDone.length || g.route ? 'You cleared the run!' : 'You beat the Belfry Keeper!') : 'Knocked out';
       if (typeof metaRunEnd === 'function') metaRunEnd(win);
       const lines = [
         'Level <b>' + g.level + '</b> &middot; rooms won <b>' + g.roomsWon + '</b>, lost <b>' + g.roomsLost + '</b>',
@@ -26170,6 +26351,7 @@ function buildSigns() {
     if (d.kind === 'boss') el.innerHTML = '<b>THE BELFRY KEEPER</b>Guard, then light, then a storm';
     else if (d.kind === 'final') { el.style.borderColor = '#ffd166'; el.innerHTML = '<b style="color:#ffd166">THE CHAIRMAN</b><span class="tg">Final boss: every zone at once</span><i>4 phases</i>'; }
     else if (d.kind === 'mini') { el.style.borderColor = '#ff6b6b'; el.innerHTML = '<b style="color:#ff6b6b">MINI BOSS</b><span class="tg">' + CRAWL_MINI.name + ': beat it to go on</span><i class="r-charm">+ mastery or inspiration</i>'; }
+    else if (d.kind === 'stop') { const D2 = stopDoor(d.stop), c = '#' + stopColor(g.route.stops[d.stop]).toString(16).padStart(6, '0'); el.style.borderColor = c; el.innerHTML = '<b style="color:' + c + '">' + D2.name + '</b><span class="tg">' + D2.rule + '</span>' + (D2.line ? '<i>' + D2.line + '</i>' : ''); }
     else if (d.kind === 'crawl') { el.style.borderColor = '#ffb84d'; el.innerHTML = '<b style="color:#ffb84d">THE CRAWL</b><span class="tg">Pick doors room by room, then beat the Belfry Keeper</span><i>' + (d.len || '3 to 5') + ' rooms + the Belfry Keeper</i>'; }
     else if (d.kind === 'area') { const A = AREAS[d.area]; el.style.borderColor = '#' + A.color.toString(16).padStart(6, '0'); el.innerHTML = '<b style="color:#' + A.color.toString(16).padStart(6, '0') + '">' + A.name.toUpperCase() + '</b><span class="tg">' + A.tag + '</span><i>' + (d.len || '3 to 5') + ' rooms + ' + A.boss.name + '</i>'; }
     else el.innerHTML = '<b>' + KINDS[d.kind].name + '</b><span class="tg">' + KINDS[d.kind].rule + '</span><i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>';
@@ -26232,7 +26414,7 @@ function update(dt) {
       let gi = -1;
       for (let i = 0; i < 3; i++) if (gates[i].open && Math.abs(p.x - GATE_X[i]) < GATE_HW) gi = i;
       const door = gi >= 0 ? g.doors.find(d => d.x === GATE_X[gi]) : null;
-      if (door) startTrans(() => { if (door.kind === 'boss') enterBoss(); else if (door.kind === 'final') enterFinal(); else if (door.kind === 'crawl') startCrawl(door.len); else if (door.kind === 'area') { startArea(door.area, door.len); } else enterRoom(door); });
+      if (door) startTrans(() => { if (door.kind === 'stop') { stopSettle(); enterStop(door.stop); } else if (door.kind === 'boss') enterBoss(); else if (door.kind === 'final') enterFinal(); else if (door.kind === 'crawl') startCrawl(door.len); else if (door.kind === 'area') { startArea(door.area, door.len); } else enterRoom(door); });
     }
     return;
   }
@@ -26264,7 +26446,7 @@ function update(dt) {
     if (g.outT > 0) g.outT -= dt;
     else if (!openNextPick()) openExit();
   }
-  if (g.scene === 'room' && g.exitOpen && g.rdoors) tickDoors();
+  if ((g.scene === 'room' || g.scene === 'boss') && g.exitOpen && g.rdoors) tickDoors();   // Task 5: the Keeper's arena opens route doors too
   else if (g.scene === 'room' && g.exitOpen && g.view === 'top' && p.z < -D - 0.6) startTrans(() => { if (!g.mini) g.step++; enterHub(false); });
 }
 
@@ -26285,6 +26467,7 @@ function goalInfo() {
   const b = boss();
   if (g.mini && (g.scene === 'area' || g.scene === 'room')) return miniGoal();
   if (g.scene === 'area') { const A = curArea(); const gi = A && A.goal ? A.goal() : null; return gi || { lbl: A ? A.name.toUpperCase() : '', f: 0, boss: g.areaRoom === 3 }; }
+  if (g.scene === 'hub' && g.stage === 'merchant') return { lbl: (g.route && g.route.at < 0 ? 'START' : 'MERCHANT') + ' · ' + routeLine().toUpperCase(), f: routeProg(), boss: false };
   if (g.scene === 'hub' && g.stage === 'cross') return { lbl: 'CROSSROADS · ' + g.areasDone.length + ' OF ' + runLen() + ' AREAS', f: g.areasDone.length / runLen(), boss: false };
   if (g.scene === 'hub') return { lbl: g.step < g.crawlLen ? 'THE CRAWL · ROOM ' + (g.step + 1) + ' OF ' + g.crawlLen : 'BOSS NEXT', f: g.step / g.crawlLen, boss: false };
   if (g.scene === 'boss') return { lbl: 'THE BELFRY KEEPER', f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true };
@@ -26403,6 +26586,15 @@ function startGame(level) {
   Object.keys(hudCache).forEach(k => delete hudCache[k]);
   newRun(level);
 }
+/* Task 5: start a run on a route (the branching map will call this; until then only tests do) */
+function routeRun(level, route) {
+  showScreen(null);
+  HTML.classList.add('ingame');
+  $('hud').classList.remove('hidden');
+  releaseInputs();
+  Object.keys(hudCache).forEach(k => delete hudCache[k]);
+  newRun(level || 1, null, route);
+}
 function resetScene() {
   clearWorld(); clearSigns();
   setView('top'); setPalette('hub'); hubG.visible = true;
@@ -26441,6 +26633,7 @@ function pauseStats() {
   const tr = f => { try { return f(); } catch (e) { return '-'; } };
   const rows = [
     ['Progress', tr(() => {   // what the goal bar's words used to say: areas done, and where you are in this one
+      if (routeOn()) return routeLine();
       const ar = (g.areasDone ? g.areasDone.length : 0) + ' of ' + runLen() + ' areas';
       if (g.scene === 'area' && g.area === 'final') return ar + ' · final boss';
       if (g.scene === 'area') { const A = curArea(); return ar + ' · ' + (A ? A.name : '') + ', ' + (g.mini ? 'mini boss' : g.areaRoom === 3 ? 'boss' : 'room ' + ((g.areaStep || 0) + 1) + ' of ' + (g.areaLen || 3)); }
@@ -26503,7 +26696,7 @@ function endRun(win) {
   HTML.classList.remove('ingame');
   releaseInputs();
   const mm = Math.floor(g.time / 60), ss = Math.floor(g.time % 60);
-  $('rTitle').textContent = win ? (g.practice ? 'Practice done!' : g.areasDone.length ? 'You cleared the run!' : 'You beat the Belfry Keeper!') : 'Knocked out';
+  $('rTitle').textContent = win ? (g.practice ? 'Practice done!' : g.areasDone.length || g.route ? 'You cleared the run!' : 'You beat the Belfry Keeper!') : 'Knocked out';
   if (typeof metaRunEnd === 'function') metaRunEnd(win);
   const lines = [
     'Level <b>' + g.level + '</b> &middot; rooms won <b>' + g.roomsWon + '</b>, lost <b>' + g.roomsLost + '</b>',
@@ -29474,6 +29667,8 @@ window.__T = {
   ui: { pop, POPS, renderHudOpts, fillPause, hudoApply, wordsOff: () => POP_WORDS_OFF },
   start(level) { startGame(level || 1); },
   practice(area, room) { startPractice(area, room || 0); },
+  route(R, level) { routeRun(level || 1, R); }, enterStop, routeCheck, routeNext, stopClear, STOP_ZONES,
+  stopInfo() { const R = g.route; return R ? JSON.parse(JSON.stringify({ at: R.at, done: R.done, log: R.log, seen: R.seen, next: routeNext(), stage: g.stage, prog: +routeProg().toFixed(3), areasDone: g.areasDone })) : null; },
   AREAS, AREA_LIST, META, enterArea, areaRoomEnd, tele, addProp, nearestP, eachP, openShop, shopTab, buyHeal, buy, placeCharm, gainPower, hasMast, enterCrossroads, renderEnemyBase,
   step(dt) { if (g.mode === 'play') update(dt || STEP); },
   ev(code) { return eval(code); },   // tests only: run code inside the game
