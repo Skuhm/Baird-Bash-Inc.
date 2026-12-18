@@ -1228,10 +1228,57 @@ const PIX = { bw: 292, bh: 633, ppu: 24, side: false, rt: null, mat: null, sc: n
    zoom sets how many blocks fit across (width, height); the first of each is the old look */
 const VIEW_PX = [280, 380, 480], VIEW_ZM = [[13, 9], [11, 7.6], [9.5, 6.6]];
 const VIEW = (() => { let v = null; try { v = JSON.parse(localStorage.getItem('bbi_view') || 'null'); } catch (e) { /* storage blocked */ }
-  const ok = x => x === 0 || x === 1 || x === 2; return { px: v && ok(v.px) ? v.px : 1, zoom: v && ok(v.zoom) ? v.zoom : 1 }; })();
+  const ok = x => x === 0 || x === 1 || x === 2; return { px: v && ok(v.px) ? v.px : 1, zoom: v && ok(v.zoom) ? v.zoom : 1, detail: v && ok(v.detail) ? v.detail : 1 }; })();
+/* ChatGPT art experiment: detail mode is read once at boot. */
+function makeArtDetail(level) {
+ const enabled=level>0, cache=new Map();
+ const faces=[
+ {n:[1,0,0],v:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]},{n:[-1,0,0],v:[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]},
+ {n:[0,1,0],v:[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]},{n:[0,-1,0],v:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]},
+ {n:[0,0,1],v:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]},{n:[0,0,-1],v:[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]}];
+ function hash(x,y,z,s=0){let h=Math.imul((Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(z,83492791)^s)|0,2654435761);h^=h>>>15;h=Math.imul(h,2246822519);h^=h>>>13;return(h>>>0)/4294967296;}
+ function density(count){return level===2&&count<=850?5:3;}
+ // Refine the existing recipes without touching their random stream, pivots or collision data.
+ function each(grid,mode,emit,surface,s=0,force){
+  const k=force||density(grid.m.size),mid=k>>1,hi=k-1;
+  for(const [x,y,z,color] of grid.m.values()){
+   const open=faces.map(f=>!grid.has(x+f.n[0],y+f.n[1],z+f.n[2]));
+   if(!open.some(Boolean))continue;
+   if(surface)surface(x,y,z,color);
+   const glow=!!(color&0x1000000),h=hash(x,y,z,s);
+   const cut=(i,j,l)=>{
+    if(glow||j===0)return false;
+    if((mode==='armor'||mode==='stone')&&open[2]&&j===hi&&((i===0&&open[1])||(i===hi&&open[0]))&&((l===0&&open[5])||(l===hi&&open[4])))return true;
+    if((mode==='wood'||mode==='stone')&&h<.28){
+     if(j===mid&&l===mid&&((i===0&&open[1])||(i===hi&&open[0])))return true;
+     if(j===mid&&i===mid&&((l===0&&open[5])||(l===hi&&open[4])))return true;
+    }
+    return false;
+   };
+   function occupied(i,j,l){return i>=0&&i<k&&j>=0&&j<k&&l>=0&&l<k?!cut(i,j,l):grid.has(x+Math.floor(i/k),y+Math.floor(j/k),z+Math.floor(l/k));}
+   for(let i=0;i<k;i++)for(let j=0;j<k;j++)for(let l=0;l<k;l++){
+    if(cut(i,j,l))continue;
+    const X=x*k+i,Y=y*k+j,Z=z*k+l;
+    const tone=glow?1:1+(hash(X,Y,Z,s+13)-.5)*(mode==='head'?.035:.045)+(hash(Math.floor(X/2),mode==='wood'?Math.floor(Y/(k*3)):Math.floor(Y/2),Math.floor(Z/2),s+29)-.5)*(mode==='wood'?.14:mode==='stone'?.12:mode==='cloth'?.09:.045);
+    for(const f of faces){
+     if(occupied(i+f.n[0],j+f.n[1],l+f.n[2]))continue;
+     emit(f.v.map(v=>[x+(i+v[0])/k,y+(j+v[1])/k,z+(l+v[2])/k]),f.n,color,tone);
+    }
+   }
+  }
+ }
+ function block(T,size,mode){
+  const key=size+'|'+mode;if(cache.has(key))return cache.get(key);
+  const p=[],n=[],idx=[],g={m:new Map([[0,[0,0,0,0xffffff]]]),has:(x,y,z)=>x===0&&y===0&&z===0};
+  each(g,mode,(v,no)=>{const off=p.length/3;for(const q of v){p.push((q[0]-.5)*size,(q[1]-.5)*size,(q[2]-.5)*size);n.push(...no);}idx.push(off,off+1,off+2,off,off+2,off+3);},null,37,3);
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('normal',new T.Float32BufferAttribute(n,3));geo.setIndex(idx);geo.computeBoundingSphere();cache.set(key,geo);return geo;
+ }
+ return {enabled,level,each,block,density};
+}
+const ART_DETAIL = makeArtDetail(VIEW.detail);
 function viewSave() { try { localStorage.setItem('bbi_view', JSON.stringify(VIEW)); } catch (e) { /* storage blocked */ } }
 function pixSize(w, h) {
-  const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(Math.min(w, h) * dpr / VIEW_PX[VIEW.px]));
+  const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(Math.min(w, h) * dpr / (ART_DETAIL.enabled && VIEW.px === 2 ? 720 : VIEW_PX[VIEW.px])));
   PIX.bw = Math.max(64, Math.floor(w * dpr / k)); PIX.bh = Math.max(64, Math.floor(h * dpr / k));
   PIX.ppu = Math.min(PIX.bw / VIEW_ZM[VIEW.zoom][0], PIX.bh / VIEW_ZM[VIEW.zoom][1]);
   renderer.setSize(PIX.bw, PIX.bh, false);
@@ -1393,12 +1440,20 @@ function buildFloor(w, d, carve) {
     for (let k = 1; k <= deep; k++) rim.push([ix, iz, k]);
   }
   const dm = new THREE.Object3D(), col = new THREE.Color();
-  const top = new THREE.InstancedMesh(blockGeo, floorA, cells.length);
-  cells.forEach((c, i) => {
-    dm.position.set((c[0] + 0.5) * BS, -BS / 2, (c[1] + 0.5) * BS); dm.updateMatrix(); top.setMatrixAt(i, dm.matrix);
-    const v = 1 + (hash2(c[0], c[1]) - 0.5) * 0.09; top.setColorAt(i, col.setRGB(v, v, v));
+  const fd = ART_DETAIL.enabled && cells.length < 6500 ? 2 : 1;
+  const top = new THREE.InstancedMesh(blockGeo, floorA, cells.length * fd * fd);
+  let ti = 0;
+  cells.forEach(c => {
+    const v = 1 + (hash2(c[0], c[1]) - 0.5) * 0.09;
+    for (let a = 0; a < fd; a++) for (let b = 0; b < fd; b++) {
+      dm.position.set((c[0] + (a + 0.5) / fd) * BS, -BS / 2, (c[1] + (b + 0.5) / fd) * BS);
+      dm.scale.set(1 / fd, 1, 1 / fd); dm.updateMatrix(); top.setMatrixAt(ti, dm.matrix);
+      const m = fd === 1 ? v : v * (1 + (hash2(c[0] * fd + a + 17, c[1] * fd + b - 9) - 0.5) * 0.085);
+      top.setColorAt(ti++, col.setRGB(m, m, m));
+    }
   });
-  const side = new THREE.InstancedMesh(blockGeo, slabMat, rim.length);
+  dm.scale.set(1, 1, 1);
+  const side = new THREE.InstancedMesh(ART_DETAIL.enabled ? ART_DETAIL.block(THREE, BS, 'stone') : blockGeo, slabMat, rim.length);
   rim.forEach((c, i) => {
     dm.position.set((c[0] + 0.5) * BS, -BS / 2 - c[2] * BS, (c[1] + 0.5) * BS); dm.updateMatrix(); side.setMatrixAt(i, dm.matrix);
     const v = (1 + (hash2(c[0] * 3 + c[2], c[1]) - 0.5) * 0.09) * (1 - c[2] * 0.06); side.setColorAt(i, col.setRGB(v, v, v));
@@ -1433,7 +1488,7 @@ function buildFloor(w, d, carve) {
     }
   }
   {
-    const im = new THREE.InstancedMesh(geo.box, wallMat, wb.length), o = new THREE.Object3D(), c = new THREE.Color();
+    const im = new THREE.InstancedMesh(ART_DETAIL.enabled ? ART_DETAIL.block(THREE, 1, 'stone') : geo.box, wallMat, wb.length), o = new THREE.Object3D(), c = new THREE.Color();
     wb.forEach((q, i) => { o.position.set(q[0], q[1], q[2]); o.scale.set(q[3], q[4], q[5]); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
       const v = (q[6] ? 1.1 : 1) * (1 + (hash2(q[0] * 3.1 + q[1] * 7, q[2] * 2.3) - 0.5) * 0.14); im.setColorAt(i, c.setRGB(v, v, v)); });
     im.frustumCulled = false; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; arenaG.add(im);
@@ -2556,9 +2611,15 @@ const PM = (() => {
     { n: [0, 0, 1], v: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] }, { n: [0, 0, -1], v: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] }];
   for (const f of FACES) { const [a, b, c] = f.v, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const cr = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; if (cr[0] * f.n[0] + cr[1] * f.n[1] + cr[2] * f.n[2] < 0) f.v.reverse(); }
-  function mesh(G, salt, sx, sz) {
+  function mesh(G, salt, sx, sz, mode) {
     const out = [{ P: [], N: [], C: [], I: [] }, { P: [], N: [], C: [], I: [] }], ox = G.nx / 2, oz = G.nz / 2;
-    for (const [x, y, z, c0] of G.m.values()) {
+    if (ART_DETAIL.enabled) ART_DETAIL.each(G, mode, (verts, norm, c0, k) => {
+      const gl = c0 & GL ? 1 : 0, c = c0 & 0xffffff, A = out[gl], i = A.P.length / 3;
+      const cr = Math.min(1, ((c >> 16)&255)/255*k), cg = Math.min(1, ((c >> 8)&255)/255*k), cb = Math.min(1, (c&255)/255*k);
+      for (const q of verts) { A.P.push((q[0]-ox)*sx,q[1]*Q,(q[2]-oz)*sz); A.N.push(...norm); A.C.push(cr,cg,cb); }
+      A.I.push(i,i+1,i+2,i,i+2,i+3);
+    }, null, salt);
+    else for (const [x, y, z, c0] of G.m.values()) {
       const gl = c0 & GL ? 1 : 0, c = c0 & 0xffffff, k = gl ? 1 : 1 + (hsh(x, y, z, salt) - 0.5) * 0.09, A = out[gl];
       const cr = Math.min(1, ((c >> 16) & 255) / 255 * k), cg = Math.min(1, ((c >> 8) & 255) / 255 * k), cb = Math.min(1, (c & 255) / 255 * k);
       for (const f of FACES) {
@@ -2595,7 +2656,7 @@ const PM = (() => {
       try { R_[rec](G, r, P, { n, nx, ny, nz, main, acc, given, special: op.special, seed: v * 13 + 5 }, z); } catch (e) { G.m.clear(); }
       if (!G.m.size) box(G, 0, 0, 0, nx - 1, ny - 1, nz - 1, main);
       const sx = op.round ? (op.r * 2) / n : (op.w * 2) / nx, sz = op.round ? (op.r * 2) / n : (op.d * 2) / nz;   /* stretch to the exact hit size */
-      geos = mesh(G, v * 977 + 3, sx, sz);
+      geos = mesh(G, v * 977 + 3, sx, sz, rec === 'crate' || rec === 'barrel' || rec === 'table' || z === 'drum' || z === 'bullet' ? 'wood' : z === 'swarm' && rec === 'pillar' ? 'organic' : 'stone');
       if (cache.size > 360) { const k0 = cache.keys().next().value; cache.delete(k0); }
       cache.set(key, geos);
     }
@@ -4365,9 +4426,15 @@ for(const f of FACES){const [a,b,c]=f.v,u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],w=[c[0
  const cr=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];if(cr[0]*f.n[0]+cr[1]*f.n[1]+cr[2]*f.n[2]<0)f.v.reverse();}
 /* each cube gets its own small shade (+-4.5%, like the island blocks), fixed by its position */
 function jit(x,y,z,salt){let h=Math.imul(x*73856093^y*19349663^z*83492791^salt,2654435761)>>>0;h^=h>>>15;h=Math.imul(h,2246822519)>>>0;h^=h>>>13;return 1+((h&1023)/1023-.5)*.09;}
-function voxelGeometry(vox,pivot,salt){
+function voxelGeometry(vox,pivot,salt,mode){
  const P=[],N=[],C=[],G=[],I=[],surf=[],[px,py,pz]=pivot;salt=salt|0;
- for(const [x,y,z,c0] of vox.m.values()){
+ if(ART_DETAIL.enabled)ART_DETAIL.each(vox,mode,(verts,n,c0,k)=>{
+  const gl=c0&GLOWBIT?1:0,c=c0&0xffffff,i=P.length/3;
+  const r=Math.min(1,((c>>16)&255)/255*k),g=Math.min(1,((c>>8)&255)/255*k),bb=Math.min(1,(c&255)/255*k);
+  for(const q of verts){P.push(q[0]-px,q[1]-py,q[2]-pz);N.push(...n);C.push(r,g,bb);G.push(gl);}
+  I.push(i,i+1,i+2,i,i+2,i+3);
+ },(x,y,z,c)=>surf.push([x+.5-px,y+.5-py,z+.5-pz,c&0xffffff]),salt);
+ else for(const [x,y,z,c0] of vox.m.values()){
   const gl=c0&GLOWBIT?1:0,c=c0&0xffffff,k=gl?1:jit(x,y,z,salt);
   const r=Math.min(1,((c>>16)&255)/255*k),g=Math.min(1,((c>>8)&255)/255*k),bb=Math.min(1,(c&255)/255*k);let open=false;
   for(const f of FACES){
@@ -4469,7 +4536,7 @@ gl_FragColor=vec4(l<2.?uC:(l<3.?uC2:uC3),.4);}`});
 /* ---------- rig building blocks ---------- */
 function J(b,parent,x,y,z,name){const j=new T.Object3D();j.position.set(x,y,z);j.userData.j=1;parent.add(j);if(name)b.j[name]=j;return j;}
 let partSalt=1;
-function PART(b,j,vox,pivot,name){if(!vox.m.size)return null;const {geo,surf}=voxelGeometry(vox,pivot,partSalt++);const m=new T.Mesh(geo,b.mat);m.userData.j=1;m.userData.surf=surf;m.name=name||'part';j.add(m);b.parts.push(m);if(name)b.p[name]=m;return m;}
+function PART(b,j,vox,pivot,name){if(!vox.m.size)return null;const outfit=b.s&&b.s.parts&&b.s.parts.outfit, mode=b.plan==='slime'||name==='head'?'head':name==='pad'||(outfit==='armor'&&/^(torso|arm|leg)/.test(name||''))?'armor':/^(torso|arm|leg|cape|coat)/.test(name||'')?'cloth':'organic';const {geo,surf}=voxelGeometry(vox,pivot,partSalt++,mode);const m=new T.Mesh(geo,b.mat);m.userData.j=1;m.userData.surf=surf;m.name=name||'part';j.add(m);b.parts.push(m);if(name)b.p[name]=m;return m;}
 /* ================= part library: faces, heads, hair, headwear, tails, wings, items ================= */
 /* A head "info" tells the decorators where things go: top row, side columns, the face plane (f),
    eye row (ey), eye columns (xl, xr), mouth row (my) and mouth front (mz). */
@@ -24695,12 +24762,12 @@ function kbCapture(code) {
 }
 function renderView() {
   const box = $('viewList'); box.innerHTML = '';
-  for (const [key, name, opts] of [['px', 'Pixel size', ['Big', 'Medium', 'Small']], ['zoom', 'Zoom', ['Far', 'Normal', 'Close']]]) {
+  for (const [key, name, opts] of [['px', 'Pixel size', ['Big', 'Medium', 'Small']], ['zoom', 'Zoom', ['Far', 'Normal', 'Close']], ['detail', 'Art detail (reload)', ['Original', '3×', '5×*']]]) {
     const row = document.createElement('div'); row.className = 'kbrow';
     const l = document.createElement('span'); l.className = 'lklbl'; l.textContent = name; row.appendChild(l);
     opts.forEach((t, i) => {
       const b = document.createElement('button'); b.className = 'kb' + (VIEW[key] === i ? ' on' : ''); b.textContent = t;
-      b.addEventListener('click', ev => { ev.preventDefault(); VIEW[key] = i; viewSave(); layout(); renderView(); });
+      b.addEventListener('click', ev => { ev.preventDefault(); VIEW[key] = i; viewSave(); if (key !== 'detail') layout(); renderView(); });
       row.appendChild(b);
     });
     box.appendChild(row);
