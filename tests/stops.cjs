@@ -244,6 +244,27 @@ const HELP = `window.ST = (() => {
   check("opening hub: three doors from the route's start, the middle one starts the Drum Vaults stretch", start.scene === "hub" && start.stage === "merchant" && start.at === -1 &&
     start.doors.length === 3 && start.then.at === 1 && start.then.area === "drum" && start.then.n === 4, start);
 
+  /* 8. the play-test address: ?route=boss.drum gives a stretch of another zone, then the Bonfire Drummer; it pays like practice and is no campaign win */
+  const url = J(`const o = {};
+    for (const q of ['boss.drum', 'mini.vault', 'chair', 'sample', 'boss.moon']) {
+      history.replaceState(null, '', '?route=' + q); startGame(1); ST.settleUi();
+      const R = g.route; o[q] = R ? { test: R.test, stops: R.stops.map(S => S.t + (S.z ? ':' + S.z : '') + (S.n ? 'x' + S.n : '')), err: routeCheck(R), stage: g.stage } : null;
+    }
+    history.replaceState(null, '', '?'); startGame(1); ST.settleUi(); o.plain = { route: g.route, stage: g.stage };
+    history.replaceState(null, '', '?route=boss.drum'); startGame(1); ST.settleUi();
+    const wins = META.wins, runs = META.runs; stopSettle(); enterStop(1); ST.waitRoom(); ST.kinds.length = 0;
+    const ev0 = (g.wkEv || []).length; areaRoomEnd(true); ST.drive(10);
+    o.pr = (g.wkEv || []).slice(ev0).map(e => e.t + ':' + e.pr);
+    endRun(true); o.meta = { wins: META.wins - wins, runs: META.runs - runs };
+    history.replaceState(null, '', '?');
+    return o;`);
+  const st = (q) => url[q] && url[q].stops;
+  check("play-test address: boss, mini, Chairman and sample routes, nothing without it, practice pay and no campaign win",
+    url["boss.drum"].test && st("boss.drum")[1] === "boss:drum" && !st("boss.drum")[0].startsWith("stretch:drum") && st("mini.vault")[1] === "mini:vault" &&
+      !st("mini.vault")[0].startsWith("stretch:vault") && st("chair").slice(-1)[0] === "chair" && st("sample").length === 10 && url.sample.err === "" &&
+      url["boss.moon"] === null && url.plain.route === null && url.plain.stage === "cross" && url.pr.join() === "boss:1" && url.meta.wins === 0 && url.meta.runs === 0,
+    url);
+
   await sleep(100);
   const errs = p.errors.map((e) => String(e).split("\n").slice(0, 3).join(" | "));
   check("no page errors", errs.length === 0, errs.slice(0, 5));

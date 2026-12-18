@@ -7197,7 +7197,7 @@ function enterHub(first) {
   restock();
   g.onMat = false; g.shopHealed = false;
   buildSigns();
-  if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? 'THE RUN STARTS' : 'MERCHANT', 'Shop on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
+  if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? (g.route.test ? 'TEST ROUTE' : 'THE RUN STARTS') : 'MERCHANT', 'Shop on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'cross' && finalDue()) banner('FINAL BOSS', 'All ' + runLen() + ' zones beaten. Gear up at the stall, then take the gold door to the Chairman.', 0, 3.4);
   else if (g.stage === 'cross' && !g.areasDone.length) banner('FIRST AREA', (g.doors.length > 1 ? 'Pick where this run starts.' : 'Your run starts here.') + ' Shop on the right.', 0, 3.2);
   else if (crawlMiniDue()) banner('MINI BOSS', CRAWL_MINI.name + ' blocks the way. Shop first, then take the red door.', g.stars, 2.8);
@@ -19754,7 +19754,7 @@ function routeStart(R) {
   if (err) throw new Error('route: ' + err);
   const n = R.stops.filter(S => S.t !== 'merchant').length;
   g.route = { v: 1, stops: JSON.parse(JSON.stringify(R.stops)), first: (R.first || [0]).slice(0, 3), len: Number.isInteger(R.len) && R.len > 0 ? R.len : n,
-    at: -1, done: [], log: [], seen: [], hub: R.hub !== false };
+    at: -1, done: [], log: [], seen: [], hub: R.hub !== false, test: !!R.test };
   g.stopNew = true;
   if (g.route.hub) { g.stage = 'merchant'; enterHub(true); } else enterStop(g.route.first[0]);
 }
@@ -20222,7 +20222,7 @@ function wkCampaign() { return !versus && !g.practice; }
 function wkEvent(t, o, who) {
   if (versus || !g.runId) return;
   const ps = (who || g.ps).map(p => typeof p === 'number' ? p : WKNET.idx(p)).filter((i, j, l) => i >= 0 && l.indexOf(i) === j);
-  const e = Object.assign({ t, k: g.runId + ':' + g.areasDone.length + ':' + g.roomN + ':' + t + (o && o.x ? ':' + o.x : '') + (who ? ':' + ps.join('.') : ''), pr: g.practice ? 1 : 0, ps, f: WKNET.frame() }, o || {});
+  const e = Object.assign({ t, k: g.runId + ':' + g.areasDone.length + ':' + g.roomN + ':' + t + (o && o.x ? ':' + o.x : '') + (who ? ':' + ps.join('.') : ''), pr: g.practice || (g.route && g.route.test) ? 1 : 0, ps, f: WKNET.frame() }, o || {});   // a play-test route pays like practice
   delete e.x;
   (g.wkEv || (g.wkEv = [])).push(e);
   if (!WKNET.on()) wkFlush();
@@ -20309,7 +20309,7 @@ function applyMeta() {
 }
 function metaRunEnd(win) {
   wkFlush();
-  if (!g.practice) {
+  if (!g.practice && !(g.route && g.route.test)) {   // a play-test route (?route=) is no campaign run and no campaign victory
     metaTry(() => { META.runs++; if (win) META.wins++; META.best = Math.max(META.best, Math.round(g.score)); return true; });
   }
   const el = $('rShards');
@@ -26584,9 +26584,28 @@ function startGame(level) {
   $('hud').classList.remove('hidden');
   releaseInputs();
   Object.keys(hudCache).forEach(k => delete hudCache[k]);
-  newRun(level);
+  newRun(level, null, typeof routeFromUrl === 'function' ? routeFromUrl() : null);   // Task 5: ?route= starts a play-test route; otherwise the usual campaign
 }
-/* Task 5: start a run on a route (the branching map will call this; until then only tests do) */
+/* Task 5, for play-testing only, until the branching map ships: the page address picks a test route; the default campaign never reads it.
+     ?route=sample        3 stretches, 2 mini bosses, 2 zone bosses, 2 merchants and the Chairman, each zone different
+     ?route=boss.ZONE     a stretch of another zone, then ZONE's boss (ZONE: crawl, swarm, crucible, trials, bullet, drum, plunge, vault)
+     ?route=mini.ZONE     the same with ZONE's mini boss
+     ?route=chair         a stretch, then the Chairman
+   A test route pays shards like practice and never counts as a campaign run or victory. */
+function routeFromUrl() {
+  const m = /[?&]route=([a-z]+)(?:\.([a-z]+))?/.exec(location.search || '');
+  if (!m) return null;
+  const rnd = k => Math.floor(Math.random() * k), n = () => 3 + rnd(3), other = z => { const l = STOP_ZONES.filter(x => x !== z); return l[rnd(l.length)]; };
+  let stops = null;
+  if (m[1] === 'sample') {
+    const z = STOP_ZONES.slice(); for (let i = z.length - 1; i > 0; i--) { const j = rnd(i + 1), t = z[i]; z[i] = z[j]; z[j] = t; }
+    stops = [{ t: 'stretch', z: z[0], n: n() }, { t: 'mini', z: z[1] }, { t: 'stretch', z: z[2], n: n() }, { t: 'merchant' }, { t: 'boss', z: z[3] },
+      { t: 'mini', z: z[4] }, { t: 'stretch', z: z[5], n: n() }, { t: 'merchant' }, { t: 'boss', z: z[6] }, { t: 'chair' }];
+  } else if ((m[1] === 'boss' || m[1] === 'mini') && STOP_ZONES.indexOf(m[2]) >= 0) stops = [{ t: 'stretch', z: other(m[2]), n: 3 }, { t: m[1], z: m[2] }, { t: 'merchant' }, { t: 'chair' }];
+  else if (m[1] === 'chair') stops = [{ t: 'stretch', z: STOP_ZONES[rnd(STOP_ZONES.length)], n: 3 }, { t: 'chair' }];
+  return stops ? { stops, test: true } : null;
+}
+/* Task 5: start a run on a route (the branching map will call this; until then tests and ?route= do) */
 function routeRun(level, route) {
   showScreen(null);
   HTML.classList.add('ingame');
