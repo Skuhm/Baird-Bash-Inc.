@@ -470,3 +470,11 @@ test('drawing: every node drawn once, current stop and choices marked, nothing f
   for (const id of map.nodes[r.at].next) assert.ok(s.includes('data-id="' + id + '"'));
   assert.ok(M.svgY(map, map.end) < M.svgY(map, map.start));
 });
+
+test('index.html carries this exact copy of campaign-map.js', () => {
+  const fs = require('fs'), path = require('path');
+  const src = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  if (src.indexOf('BRANCHING CAMPAIGN MAP') < 0) { console.log('# index.html has no map yet'); return; }
+  const mod = fs.readFileSync(path.join(__dirname, 'campaign-map.js'), 'utf8').replace("'use strict';\n", '').replace("if (typeof module !== 'undefined') module.exports = CampaignMap;\n", '');
+  assert.ok(src.includes(mod), 'the copy in index.html differs from campaign-map.js');
+});
