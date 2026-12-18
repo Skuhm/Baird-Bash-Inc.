@@ -80,3 +80,13 @@ Commands (from the repo, with jsdom installed):
 
 Possession and Arena on the campaign engine, the host's acquisition options and the intermittent mode, bots in match modes,
 per-player co-op gold. Arrival lands right next to the defender. The final fight uses the hub as its arena.
+
+## Heads-ups from the Workshop and Duo tasks (both merged to main now)
+
+- Duo task: guests' `okBuild` whitelist for `g.syn` is ['kiln','battery','tinder','rounds','cutthroat'], so it drops
+  `g.syn.duoSeen` (which Duos a pair was already offered). Harmless today, but worth syncing. Per-owner marks and pins use
+  `seatBit(pl)`, which reads `pl.slot`, so a seat's slot must stay stable. The six new Duos and the synergy charms are kept out
+  of versus (`v2: true`).
+- Workshop task: shards are per-phone META and never synced; `g.wkEv` and `g.runId` roll back with `g`. They saw an occasional
+  desync of 1 to 3 frames in tests/coop-workshop.cjs only when a forced shop visit ran right after the forced rollback steps in the
+  same session, even with no Workshop ranks bought, and couldn't reproduce it alone. If shop desyncs show up, look there first.
