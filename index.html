@@ -36,6 +36,10 @@ html.ingame,html.ingame body{touch-action:none;-webkit-user-select:none;user-sel
 .slot .a{font-size:9px;letter-spacing:.3px}
 .slot .b{font-size:10px;opacity:.85}
 .slot.k-c{border:2px solid var(--chip);color:#a9d6ff;background:#0d2a4acc}
+.slot.k-ember{color:#ffb27a;border:2px solid #ff8a3d;background:#512414}
+.slot.k-tide{color:#b7f1ff;border:2px solid #5ad1ff;background:#11334b}
+.slot.k-shade{color:#e2ceff;border:2px solid #c39bff;background:#32224b}
+.slot.k-volt{color:#fff7a4;border:2px solid #ffe14d;background:#463a12}
 .slot.k-m{border:2px solid var(--mult);color:#ffb3bb;background:#4a0d18cc}
 .slot.k-x{border:2px solid var(--times);color:#e2c8ff;background:#2e0f4acc}
 .slot.k-g{border:2px solid var(--gold);color:#ffe7a8;background:#4a3a0dcc}
@@ -1016,7 +1020,7 @@ const REWARDS = {
 };
 const PROMPT = { brawl: 'CLEAR!', hold: 'HOLD!', storm: 'STORM!' };
 const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
-/* value at a level; past the end of the table the trend carries on (no level cap) */
+/* Also used for family counts. Individual ranks are bounded in lv and gainPower. */
 const V3 = (a, l) => {
   l = l || 0; const n = a.length - 1;
   if (l <= n) return a[Math.max(0, l)];
@@ -1215,8 +1219,35 @@ const CHARMS = [
   { id: 'clover', name: 'Clover',     ab: 'CLOVR', k: 'g', r: 'u', desc: '+3 gold for every room you clear. Doesn\'t change damage.', fn: () => false },
   { id: 'apex',   name: 'Apex',       ab: 'APEX',  k: 'x', r: 'r', desc: 'Boosts your total damage by 40% while you are at full HP.', fn: x => { if (!x.fullHp) return false; x.mult *= 1.4; return true; } }
 ];
-CHARMS.forEach(c => { c.cost = RAR[c.r].cost; });
-const CH = {}; CHARMS.forEach(c => { CH[c.id] = c; });
+// Keep existing save indices stable. Family triggers run on campaign events.
+const FAMILY_CHARMS = [
+  ['ember','tinder','Tinder','c','Every fourth direct hit adds a burn stack.'],
+  ['ember','bellows','Bellows','u','Each burn tick has a 25% chance to deal its damage twice.'],
+  ['ember','slowburn','Slow Burn','r','Burn lasts 6 seconds and caps at 3 stacks.'],
+  ['ember','kiln','Kiln','u','Every 15 burning foes finished adds 1 damage per burn tick, up to +4.'],
+  ['tide','ripple','Ripple','c','Your first direct hit on each foe guarantees a follow-up hit.'],
+  ['tide','chamber','Echo Chamber','u','After a multi-hit, roll half your multi-hit chance for one more strike.'],
+  ['tide','deepwater','Deep Water','r','Multi-hit chance caps at 85% instead of 60%. Follow-ups deal 75% damage.'],
+  ['tide','hightide','High Tide','u','+2% multi-hit chance per clean room, up to +20%. Taking damage resets it.'],
+  ['shade','tag','Tag','c','The third swing of your sword combo marks its targets.'],
+  ['shade','linger','Lingering Mark','u','When a mark expires, it returns once for 1 second.'],
+  ['shade','grudge','Grudge','r','Mark one target at a time. Its mark lasts until death or replacement and doubles its bonus.'],
+  ['shade','cutthroat','Cutthroat','u','+2% damage against marked foes per marked foe finished, up to +40%.'],
+  ['volt','rounds','Live Rounds','c','Every third shot that hits applies shock.'],
+  ['volt','feedback','Feedback','u','When shock expires, deal one extra tick at double damage.'],
+  ['volt','overcharge','Overcharge','r','Shock stacks up to 5 times and lasts 2 seconds.'],
+  ['volt','battery','Battery','u','Every 25 shock ticks adds 1 damage per shock tick, up to +4.']
+].map(([fam,id,name,r,desc]) => ({fam,id,name,r,desc,k:fam,ab:name.replace(/ /g,'').slice(0,5).toUpperCase(),
+  fn(x) {
+    if (id !== 'cutthroat' || !x.marked || !g.syn?.cutthroat) return false;
+    x.mult += .02*g.syn.cutthroat;
+    return true;
+  }
+}));
+for(const c of FAMILY_CHARMS) KLBL[c.fam] = FAM[c.fam].name.toUpperCase();
+const CAMPAIGN_CHARMS = CHARMS.concat(FAMILY_CHARMS);
+CAMPAIGN_CHARMS.forEach(c => { c.cost = RAR[c.r].cost; });
+const CH = {}; CAMPAIGN_CHARMS.forEach(c => { CH[c.id] = c; });
 let SLOTS = 5;
 const STEP = 1 / 60;
 let W = TUNE.W, D = TUNE.D;
@@ -6863,8 +6894,56 @@ function alive() { let n = 0; for (const e of g.enemies) if (!e.dead) n++; retur
 function boss() { for (const e of g.enemies) if (e.type === 'keeper') return e; return null; }
 function hasCharm(id) { let n = 0; for (const c of g.charms) if (c === id) n++; return n; }
 function freeSlot() { for (let i = 0; i < SLOTS; i++) if (!g.charms[i]) return i; return SLOTS; }
-/* charm slots have no cap: a new slot opens whenever every slot is filled */
-function placeCharm(id) { const s = freeSlot(); if (s >= SLOTS) SLOTS = s + 1; g.charms[s] = id; return s; }
+function charmProgress(id) {
+  const n=g.syn?.[id]||0;
+  switch(id){
+    case 'kiln': return Math.floor(n/15)+' / 4 bonus · '+n+' burning foes';
+    case 'battery': return Math.floor(n/25)+' / 4 bonus · '+n+' shock ticks';
+    case 'cutthroat': return '+'+2*n+'% vs marked foes';
+    case 'tinder': return (4-n)+' hits until burn';
+    case 'rounds': return (3-n)+' hits until shock';
+    case 'hightide': return '+'+2*Math.min(10,g.clean||0)+'% multi-hit';
+    default: return '';
+  }
+}
+function placeCharm(id) {
+  const slot = freeSlot();
+  if (!CH[id] || slot >= SLOTS || hasCharm(id)) return -1;
+  g.charms[slot] = id;
+  return slot;
+}
+// Use ordinary reward cards so controller, touch and co-op share the same decisions.
+// Two slots per page leave room for Next and Decline in the four-card picker.
+function tradeCard(id) {
+  const [incoming,action,index,old] = String(id).split('.');
+  if (!Object.hasOwn(CH,incoming)) return null;
+  const slot = Number(index);
+  if (action === 'keep') return {id,incoming,action,name:'Keep my row',desc:'Decline '+CH[incoming].name+'.'};
+  if (!Number.isInteger(slot) || slot<0 || slot>=SLOTS) return null;
+  if (action === 'page') return {id,incoming,action,slot,name:'More slots',desc:'Show slots starting at '+(slot+1)+'.'};
+  if (action !== 'sell' || !Object.hasOwn(CH,old)) return null;
+  return {id,incoming,action,slot,old,name:'Sell '+CH[old].name+' (+'+sellValue(old)+' gold)',
+    desc:'Slot '+(slot+1)+' · '+CH[old].desc};
+}
+function offerTrade(id,start=0) {
+  const cards=[];
+  for(let i=start;i<Math.min(SLOTS,start+2);i++) cards.push(tradeCard([id,'sell',i,g.charms[i]].join('.')));
+  if(SLOTS>2) cards.push(tradeCard(id+'.page.'+(start+2<SLOTS?start+2:0)));
+  cards.push(tradeCard(id+'.keep'));
+  showPick('trade',cards);
+}
+function takeCharmCard(kind,b) {
+  if(kind==='charm'){
+    if(placeCharm(b.id)<0 && !hasCharm(b.id)) offerTrade(b.id);
+    return;
+  }
+  if(b.action==='page') return offerTrade(b.incoming,b.slot);
+  if(b.action!=='sell' || hasCharm(b.incoming)) return;
+  if(g.charms[b.slot]!==b.old) return takeCharmCard('charm',CH[b.incoming]);
+  g.gold+=sellValue(b.old);
+  g.charms[b.slot]=b.incoming;
+  sfx('coin');
+}
 function hasMast(id) { return !!(g.masts && g.masts.indexOf(id) >= 0); }
 /* you can hold more than one inspiration: the first from the run's start, more from boss gifts */
 function hasInsp(id) { return g.insp === id || !!(g.insps && g.insps.indexOf(id) >= 0); }
@@ -6890,7 +6969,7 @@ function newRun(level, practice) {
   if (g.area && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
   clearWorld();
   g.level = level; g.L = level - 1;
-  g.bl = {}; SLOTS = 5; g.charms = new Array(SLOTS).fill(null); g.gold = TUNE.startGold; g.syn = {};
+  g.pickUp = null; g.bl = {}; SLOTS = 5; g.charms = new Array(SLOTS).fill(null); g.gold = TUNE.startGold; g.syn = {};
   g.p = newPlayer(); g.ps = [g.p]; g.me = g.p;
   g.area = null; g.areaRoom = 0; g.areaN = 0; g.areasDone = []; g.stage = 'floor'; g.practice = practice || null; g.runShards = 0; g.afterBoss = false;
   g.step = 0; g.stars = 0;
@@ -7226,7 +7305,10 @@ function openExit() {
 function startTrans(fn) { if (g.trans > 0) return; g.trans = 0.7; g.transDone = false; g.transAt = fn; }
 
 /* ================= HIT MATH (base damage x multiplier) ================= */
-function lv(id) { return g.bl[id] || 0; }
+function lv(id) {
+  const level=g.bl[id]||0, def=PW[id]||BO[id];
+  return !versus && def ? Math.min(level,def.max) : level;
+}
 function famCount(f) { let n = 0; for (const P of POWERS) if (P.fam === f && g.bl[P.id]) n++; return n; }
 function popAt(e) { return g.view === 'side' ? [e.x, sideCY(e) + sideHY(e) * 0.6, 0.4] : [e.x, 1.3, e.z]; }
 function afterDash() { return g.t - g.p.lastDash <= 1; }
@@ -7245,7 +7327,9 @@ function multiChance(e) {
   let c = (g.soak || 0) * V3([0, 8, 10, 12], lv('riptide')) / 100;
   if (hasInsp('flow')) c += 0.1;
   if (lv('dance')) { c += 0.03 * (g.adren || 0); if (e && e.markT > 0) c += 0.15; }
-  return Math.min(TUNE.multiCap, c);
+  if (versus) return Math.min(TUNE.multiCap,c);
+  if (hasCharm('hightide')) c+=.02*Math.min(10,g.clean||0);
+  return Math.min(hasCharm('deepwater') ? .85 : .6,c);
 }
 function behind(e) {
   const p = g.p;
@@ -7297,7 +7381,7 @@ function calcHit(src, e, base, o) {
   x.dmg = base * x.mult;
   return x;
 }
-/* charm row preview: what the charms do to a x1 hit when every condition is met */
+/* charm row preview: two example hits using current HP, clean streak and available gold */
 function plainHit(list, gold) {
   const p = g.p;
   const x = { mult: 1, goldN: gold, clean: g.clean || 0, empty: Math.max(SLOTS, list.length) - list.filter(Boolean).length,
@@ -7305,9 +7389,9 @@ function plainHit(list, gold) {
   for (const id of list) if (id) CH[id].fn(x);
   return Math.round(100 * x.mult);
 }
-function charmPreview(list) {
-  const x = { mult: 1, crit: true, air: true, afterDash: true, burn: 5, streak: 10, missing: 0.5, guarded: true, multi: true, clean: Math.max(1, g.clean || 0),
-    full: true, low: true, boss: true, marked: true, goldN: Math.max(20, g.gold || 0), empty: Math.max(SLOTS, list.length) - list.filter(Boolean).length, fullHp: true, e: {burn: 1, slowT: 1, shockT: 1, markT: 1} };
+function charmPreview(list, gold = g.gold) {
+  const x = { mult: 1, crit: true, air: true, afterDash: true, burn: 5, streak: 10, missing: 1 - Math.max(0,g.p.hp)/g.p.maxHp, guarded: true, multi: true, clean: g.clean || 0,
+    full: false, low: true, boss: true, marked: true, goldN: gold || 0, empty: Math.max(SLOTS, list.length) - list.filter(Boolean).length, fullHp: g.p.hp >= g.p.maxHp, e: {burn: 1, slowT: 1, shockT: 1, markT: 1} };
   for (const id of list) if (id) CH[id].fn(x);
   return x.mult;
 }
@@ -7316,6 +7400,34 @@ function takeStill() {
   p.lastAtk = g.t;
   if (ok) pop('STILL WATER', p.x, (g.view === 'side' ? p.y : 0) + 2.0, g.view === 'side' ? 0.5 : p.z, 'tide');
   return ok;
+}
+function charmCount(id,limit) {
+  const n=(g.syn[id]||0)+1;
+  g.syn[id]=n%limit;
+  return n===limit;
+}
+function directCharms(e,src,third) {
+  if(hasCharm('tinder') && charmCount('tinder',4)) addStatus(e,'ember');
+  if(src==='shot' && hasCharm('rounds') && charmCount('rounds',3)) addStatus(e,'volt');
+  if(third && swingSrc(src) && hasCharm('tag')) applyMark(e,Math.max(1,lv('step')));
+  if(!hasCharm('ripple')) return false;
+  const seat=g.p.slot==null?g.ps.indexOf(g.p):g.p.slot+1, bit=1<<Math.max(0,seat);
+  if(e.rippleMask & bit)return false;
+  e.rippleMask=(e.rippleMask||0)|bit;
+  return true;
+}
+function applyMark(e,rank) {
+  if(e.dead)return;
+  const owner=g.p, held=!!hasCharm('grudge');
+  if(held) for(const other of g.enemies){
+    if(other!==e && other.markOwner===owner){other.markT=0;other.heldMark=false;other.linger=false;}
+  }
+  if(!(e.markT>0)){const P=popAt(e);pop('MARKED',P[0],P[1]+.5,P[2],'shade');}
+  e.markOwner=owner;
+  e.heldMark=held;
+  e.linger=!!hasCharm('linger');
+  e.markT=TUNE.markTime*(lv('deathmark')?2:1);
+  e.markP=V3([0,15,25,35],rank)/100*(held?2:1);
 }
 function strike(e, src, base, kx, kz, stagger, o) {
   if (e.dead || e.spawnT > 0 || e.off) return false;
@@ -7326,6 +7438,7 @@ function strike(e, src, base, kx, kz, stagger, o) {
     if (f.still) fin = true;
     if (lv('cap') && p.capF >= 1) { cap = true; p.capF = 0; g.roomCharges++; }
   } else if (lv('echofin')) fin = true;
+  if(src==='multi' && hasCharm('deepwater'))base*=.75;
   const x = calcHit(src, e, base, { fin, still: f.still, cap });
   if (!damageEnemy(e, x.dmg, kx, kz, stagger, x)) return false;
   g.chain++;
@@ -7340,8 +7453,16 @@ function strike(e, src, base, kx, kz, stagger, o) {
     if (lv('downpour')) famHit(e, 'tide', V3([0, 6, 9, 12], lv('downpour')));
     if (x.fin) finisherFx(e);
   } else {
+    const ripple=directCharms(e,src,f.fin);
+    if(swingSrc(src)||ripple){
+      const mc=multiChance(e);
+      const hit=ripple || PR()<mc;
+      if(hit && !e.dead){
+        g.echoes.push({e,t:.11,base,by:p});
+        if(hasCharm('chamber') && PR()<mc/2)g.echoes.push({e,t:.18,base,by:p});
+      }
+    }
     if (swingSrc(src)) {
-      { const mc = multiChance(e); let n = Math.floor(mc) + (PR() < mc % 1 ? 1 : 0); n = Math.min(n, 12); for (let k = 0; k < n; k++) g.echoes.push({ e, t: 0.11 + 0.07 * k, base, by: g.p }); }
       if (hasMast('twice')) { g.twN = (g.twN || 0) + 1; if (g.twN >= 5) { g.twN = 0; g.echoes.push({ e, t: 0.09, base, by: g.p }); } }
       if (lv('splash')) famHit(e, 'tide', V3([0, 4, 6, 8], lv('splash')));
       if (lv('wire') && PR() < V3([0, 0.3, 0.45, 0.6], lv('wire'))) famHit(e, 'volt', V3([0, 6, 8, 10], lv('wire')));
@@ -7384,16 +7505,16 @@ function famHit(e, fam, amt, o) {
 function addStatus(e, fam) {
   if (e.dead) return;
   if (fam === 'ember') {
-    e.burn = Math.min(TUNE.burnMax, (e.burn || 0) + 1); e.burnT = TUNE.burnTime; if (!e.burnTick) e.burnTick = TUNE.burnTick;
+    e.burnOwner=g.p;
+    e.burn = Math.min(hasCharm('slowburn')?3:TUNE.burnMax, (e.burn || 0) + 1); e.burnT = hasCharm('slowburn')?6:TUNE.burnTime; if (!e.burnTick) e.burnTick = TUNE.burnTick;
   } else if (fam === 'volt') {
-    e.shock = Math.min(TUNE.shockMax, (e.shock || 0) + 1); e.shockT = 3; if (!e.shockTick) e.shockTick = 0.5;
+    e.shockOwner=g.p;
+    e.shock = Math.min(hasCharm('overcharge')?5:TUNE.shockMax, (e.shock || 0) + 1); e.shockT = hasCharm('overcharge')?2:3; if (!e.shockTick) e.shockTick = 0.5;
     if (lv('chill')) chillFoe(e);
   } else if (fam === 'tide') {
     if (lv('chill')) chillFoe(e);
   } else if (fam === 'shade') {
-    if (!lv('step')) return;
-    if (!(e.markT > 0)) { const P = popAt(e); pop('MARKED', P[0], P[1] + 0.5, P[2], 'shade'); }
-    e.markT = TUNE.markTime * (lv('deathmark') ? 2 : 1); e.markP = V3([0, 15, 25, 35], lv('step')) / 100;
+    if(lv('step'))applyMark(e,lv('step'));
   }
 }
 function chillPct(rank) { return [0, 50, 60, 70][Math.min(3, rank)]; }
@@ -7469,32 +7590,47 @@ function updateEchoes(dt) {
   g.echoes = keep;
 }
 function updateStatus(e, dt) {
-  if (e.markT > 0) e.markT -= dt;
+  if(e.markT>0 && !e.heldMark){
+    e.markT-=dt;
+    if(e.markT<=1e-8) { e.markT=e.linger?1:0; e.linger=false; }
+  }
   if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slow = 0; }
   if (e.frozen > 0) e.frozen -= dt;
-  if (e.burn) {
+  if(e.burn)withP(g.ps.includes(e.burnOwner)?e.burnOwner:g.p,()=>tickBurn(e,dt));
+  if(!e.dead && e.shock)withP(g.ps.includes(e.shockOwner)?e.shockOwner:g.p,()=>tickShock(e,dt));
+}
+function tickBurn(e,dt) {
     e.burnT -= dt; e.burnTick -= dt;
-    if (e.burnTick <= 0) {
-      e.burnTick = TUNE.burnTick;
-      const d = TUNE.burnDmg * e.burn;
-      damageEnemy(e, d, 0, 0, 0, null);
+    if (e.burnTick <= 1e-8) {
+      e.burnTick += TUNE.burnTick;
+      const extra=hasCharm('kiln')?Math.floor((g.syn.kiln||0)/15):0;
+      const tick=TUNE.burnDmg*e.burn+extra;
+      const twice=hasCharm('bellows')&&PR()<.25;
+      damageEnemy(e,tick,0,0,0,null);
+      const d=twice && !e.dead && damageEnemy(e,tick,0,0,0,null) ? tick*2 : tick;
       const P = popAt(e); pop(fmt(d), P[0] + 0.3, P[1] - 0.2, P[2], 'ember');
       burst(P[0], g.view === 'side' ? P[1] - 0.4 : 0.6, g.view === 'side' ? 0.2 : P[2], 2, 0xff8a2a, 2, 0.08);
     }
-    if (e.burnT <= 0) { e.burn = 0; e.burnTick = 0; }
-  }
-  if (e.dead) return;
-  if (e.shock) {
+    if (e.burnT <= 1e-8) { e.burn = 0; e.burnTick = 0; }
+}
+function tickShock(e,dt) {
     e.shockT -= dt; e.shockTick -= dt;
-    if (e.shockTick <= 0) {
-      e.shockTick = 0.5;
+    const pulse=()=>{
       let d = V3([0, 3, 5, 7], Math.max(1, famCount('volt'))) * 0.5 * e.shock;
       d *= 1 + V3([0, 30, 50, 70], lv('overload')) / 100;
+      return d+(hasCharm('battery')?Math.floor((g.syn.battery||0)/25):0);
+    };
+    if (e.shockTick <= 1e-8) {
+      e.shockTick += 0.5;
+      const d=pulse();
+      if(hasCharm('battery'))g.syn.battery=Math.min(100,(g.syn.battery||0)+1);
       damageEnemy(e, d, 0, 0, 0, null);
       const P = popAt(e); pop(fmt(d), P[0] - 0.3, P[1] - 0.2, P[2], 'volt');
     }
-    if (e.shockT <= 0) { e.shock = 0; e.shockTick = 0; }
-  }
+    if (e.shockT <= 1e-8) {
+      if(!e.dead && hasCharm('feedback'))damageEnemy(e,2*pulse(),0,0,0,null);
+      e.shock=0;e.shockTick=0;
+    }
 }
 function breakGuard(e) {
   e.guard = 0;
@@ -7546,18 +7682,23 @@ function damageEnemy(e, dmg, kx, kz, stagger, x) {
 function spreadOnKill(e) {
   const near = g.enemies.filter(o => o !== e && !o.dead && o.spawnT <= 0 && foeDist(o, e) < 2.5);
   if (lv('contag')) for (const o of near) {
-    if (e.burn > 0) { o.burn = Math.max(o.burn || 0, e.burn); o.burnT = TUNE.burnTime; if (!o.burnTick) o.burnTick = TUNE.burnTick; }
+    if (e.burn > 0) { o.burnOwner=e.burnOwner; o.burn = Math.max(o.burn || 0, e.burn); o.burnT = hasCharm('slowburn')?6:TUNE.burnTime; if (!o.burnTick) o.burnTick = TUNE.burnTick; }
     if (e.slowT > 0) { o.slow = Math.max(o.slow || 0, e.slow || 0); o.slowT = Math.max(o.slowT || 0, e.slowT); }
-    if (e.shockT > 0) { o.shock = Math.max(o.shock || 0, e.shock || 0); o.shockT = 3; if (!o.shockTick) o.shockTick = 0.5; }
-    if (e.markT > 0) { o.markT = Math.max(o.markT || 0, e.markT); o.markP = Math.max(o.markP || 0, e.markP || 0); }
+    if (e.shockT > 0) { o.shock = Math.max(o.shock || 0, e.shock || 0); o.shockOwner=e.shockOwner; o.shockT = hasCharm('overcharge')?2:3; if (!o.shockTick) o.shockTick = 0.5; }
+    if (e.markT > 0 && !e.heldMark) { o.linger=!!hasCharm('linger'); o.markOwner=e.markOwner; o.markT = Math.max(o.markT || 0, e.markT); o.markP = Math.max(o.markP || 0, e.markP || 0); }
   }
   if (lv('deathmark') && e.markT > 0) {
     const t = g.enemies.filter(o => o !== e && !o.dead && o.spawnT <= 0 && foeDist(o, e) < 6).sort((a, b) => foeDist(a, e) - foeDist(b, e))[0];
-    if (t) { if (!(t.markT > 0)) { const P = popAt(t); pop('MARKED', P[0], P[1] + 0.5, P[2], 'shade'); } t.markT = TUNE.markTime * 2; t.markP = Math.max(t.markP || 0, e.markP || 0); }
+    if(t && e.heldMark)applyMark(t,Math.max(1,lv('step')));
+    else if (t) { t.linger=!!hasCharm('linger'); t.markOwner=e.markOwner; if (!(t.markT > 0)) { const P = popAt(t); pop('MARKED', P[0], P[1] + 0.5, P[2], 'shade'); } t.markT = TUNE.markTime * 2; t.markP = Math.max(t.markP || 0, e.markP || 0); }
   }
 }
 function kill(e, quiet) {
   if (e.dead) return;
+  if(quiet!=='silent'){
+    if(e.burn && hasCharm('kiln'))g.syn.kiln=Math.min(60,(g.syn.kiln||0)+1);
+    if(e.markT>0 && hasCharm('cutthroat'))g.syn.cutthroat=Math.min(20,(g.syn.cutthroat||0)+1);
+  }
   if (e.type === 'keeper' && quiet !== 'silent') { bossDie(e); return; }
   e.dead = true;
   const col = { grub: 0x86d65a, charger: 0xc8423b, spitter: 0x9b5de5, bomber: 0xff9f1c, bulwark: 0x8fa3c4, crawler: 0xe0a040, spiker: 0xb3243a, floater: 0x7a5cff, clinger: 0x4b3a66, hopper: 0x3fae5a, cinder: 0xd2452a, murk: 0x5a2a4a, shellback: 0x8a9aa8, skull: 0xe8e2cf, keeper: 0x7dffb0 }[e.type] || e.burstCol || (FOE[e.type] && FOE[e.type].col) || 0xffffff;
@@ -16604,7 +16745,7 @@ function swChestItem(first) {
     return 'FUSION: ' + f.d.name.toUpperCase();
   }
   const own = POWERS.filter(P => lv(P.id) > 0 && P.max > 1);
-  const under = own.filter(P => lv(P.id) < P.max), pool = under.length ? under : own;
+  const pool = own.filter(P => lv(P.id) < P.max);
   if (pool.length) {
     const P = pickOne(pool);
     withP(me, () => gainPower(P.id));
@@ -19460,7 +19601,7 @@ function applyMeta() {
   g.shopMul = 1 - 0.1 * mlv('haggle');
   g.windLeft = mlv('wind');
   p.firstRoll = !!(mlv('charm') && mlv('_redraw') && !g.practice);
-  if (mlv('charm') && !p.firstRoll) { const C = CHARMS[mlv('_charm') - 1], c = C && START_CHARM(C) ? [C] : charmChoices(1, []); if (c[0]) g.charms[0] = c[0].id; }
+  if (mlv('charm') && !p.firstRoll) { const C = (versus ? CHARMS : CAMPAIGN_CHARMS)[mlv('_charm') - 1], c = C && START_CHARM(C) ? [C] : charmChoices(1, []); if (c[0]) g.charms[0] = c[0].id; }
 }
 function metaRunEnd(win) {
   if (!g.practice) {
@@ -19666,7 +19807,7 @@ function renderStart() {
   const sc = mlv('_redraw') ? -1 : mlv('_charm');
   mk(bc, sc === -1, 'REROLL', 'Second Draw', 'Skip the starting charm. Reroll your first power offer once for free. Expires when you pick.', () => setStart('_redraw', 1));
   mk(bc, !sc, 'RANDOM', 'Random charm', 'A random charm every run.', () => setStart('_charm', 0));
-  CHARMS.forEach((C, i) => { if (START_CHARM(C)) mk(bc, sc === i + 1, C.r === 'c' ? 'COMMON' : 'UNCOMMON', C.name, C.desc, () => setStart('_charm', i + 1)); });
+  CAMPAIGN_CHARMS.forEach((C, i) => { if (START_CHARM(C)) mk(bc, sc === i + 1, (C.fam ? famTag(C.fam)+' · ' : '')+(C.r === 'c' ? 'COMMON' : 'UNCOMMON'), C.name, C.desc, () => setStart('_charm', i + 1)); });
 }
 function renderWorkshop() {
   renderStart(); renderLook();
@@ -20336,8 +20477,8 @@ const NET = (function () {
     return { s: 'play' };
   }
   function buildB(sl) {
-    const B = sl && sl.pl && sl.pl.B ? sl.pl.B : { bl: g.bl, charms: g.charms, fams: g.fams, insp: g.insp, masts: g.masts };
-    return { bl: B.bl, ch: B.charms, f: B.fams, i: B.insp || '', ms: (B.masts || []).join(','), dr: g.scene === 'hub' ? (g.doors || []).map(d => [d.x, d.kind, d.reward || '', d.area || '', d.len || 0]) : [] };
+    const B = sl && sl.pl && sl.pl.B ? sl.pl.B : { bl: g.bl, charms: g.charms, fams: g.fams, insp: g.insp, masts: g.masts, syn: g.syn };
+    return { bl: B.bl, ch: B.charms, syn: B.syn, clean: g.clean, f: B.fams, i: B.insp || '', ms: (B.masts || []).join(','), dr: g.scene === 'hub' ? (g.doors || []).map(d => [d.x, d.kind, d.reward || '', d.area || '', d.len || 0]) : [] };
   }
   function buildC(sl) {
     const me = sl && sl.pl && HS[sl.k] ? sl.pl : null, pl = me || g.p, hid = me ? recId(HS[sl.k].G) : recId(hero.G);
@@ -20769,7 +20910,7 @@ const NET = (function () {
         g.insp = b.id; nx.stock = null;
       } else if (k === 'mastery') gainMast(b.id);
       else if (k === 'gift') { if (b.gk === 'insp') gainInsp(b.id); else gainMast(b.id); }
-      else if (k === 'charm') placeCharm(b.id);
+      else if (k === 'charm' || k === 'trade') takeCharmCard(k,b);
       else if (k === 'prize') {
         if (b.id === 'feast') { for (const pl of g.ps) if (!pl.dead) withP(pl, () => _heal(pl.maxHp)); }
         else if (b.id === 'hoard') { g.gold += 30; popMe('+30 gold', 'gold'); }
@@ -21318,8 +21459,11 @@ const NET = (function () {
   function okBuild(b) {
     if (!b || typeof b !== 'object') return;
     const bl = {};
-    if (b.bl && typeof b.bl === 'object') { let n = 0; for (const k in b.bl) { if (++n > 80) break; if (hasOwn(PW, k) || hasOwn(BO, k)) bl[k] = int(b.bl[k], 0, 999); } }
+    if (b.bl && typeof b.bl === 'object') { let n = 0; for (const k in b.bl) { if (++n > 80) break; if (hasOwn(PW, k) || hasOwn(BO, k)) bl[k] = int(b.bl[k], 0, (PW[k]||BO[k]).max); } }
     g.bl = bl;
+    g.syn = {};
+    for (const id of ['kiln','battery','tinder','rounds','cutthroat']) g.syn[id]=int(b.syn?.[id],0,100);
+    g.clean=int(b.clean,0,1000);
     if (Array.isArray(b.ch)) { SLOTS = Math.max(5, Math.min(64, b.ch.length)); g.charms.length = 0; for (let i = 0; i < SLOTS; i++) g.charms[i] = hasOwn(CH, b.ch[i]) ? b.ch[i] : null; }
     g.fams = Array.isArray(b.f) ? b.f.slice(0, 4).filter(f => hasOwn(FAM, f)) : [];
     g.insp = INSPS.some(I => I.id === b.i) ? b.i : null;
@@ -21364,6 +21508,7 @@ const NET = (function () {
   }
   function lookCard(kind, id) {
     if (kind === 'bless' || kind === 'level' || kind === 'power') return hasOwn(PW, id) ? PW[id] : null;
+    if (kind === 'trade') return tradeCard(id);
     if (kind === 'charm') return hasOwn(CH, id) ? CH[id] : null;
     if (kind === 'boost') return hasOwn(BO, id) ? BO[id] : null;
     if (kind === 'insp') return INSPS.find(I => I.id === id) || null;
@@ -24711,6 +24856,7 @@ const NET = (function () {
 /* ================= PICKS ================= */
 function hasAny(ids) { return ids.some(id => lv(id) > 0); }
 function canTake(P) {
+  if (!versus && lv(P.id)>=P.max) return false;
   if (P.rule) return !lv(P.id);
   if (P.evo) return !lv(P.id) && lv(P.base) >= 3 && g.charms.indexOf(P.charm) >= 0;
   if (P.duo) return !lv(P.id) && P.fams.every(f => famCount(f) > 0);
@@ -24752,7 +24898,7 @@ function rollRar() { let r = PR() * 100; for (const k of ['c', 'u', 'r']) { r -=
 function charmChoices(n, avoid) {
   const out = [];
   for (let tries = 0; out.length < n && tries < 80; tries++) {
-    const k = rollRar(), pool = CHARMS.filter(c => c.r === k && out.indexOf(c) < 0 && !(avoid && avoid.indexOf(c.id) >= 0));
+    const k = rollRar(), pool = (versus ? CHARMS : CAMPAIGN_CHARMS).filter(c => c.r === k && out.indexOf(c) < 0 && !(avoid && avoid.indexOf(c.id) >= 0));
     if (pool.length) out.push(pool[Math.floor(PR() * pool.length)]);
   }
   return out;
@@ -24764,7 +24910,9 @@ function openNextPick() {
     if (k === 'bless' || k === 'level' || k === 'charm' || k === 'mastery' || k === 'gift') {
       const ch = pickList(k);
       if (ch.length) { showPick(k, ch); return true; }
-      g.gold += 8; popMe(k === 'bless' || k === 'level' ? 'No powers left: +8 gold' : '+8 gold', 'gold'); sfx('coin');
+      const refund=8*(1+((k==='bless'||k==='level')?lvU:0));
+      g.gold+=refund; popMe('No eligible cards · +'+refund+' gold','gold'); sfx('coin');
+      g.pickUp=null;
     }
     else if (k === 'gold') { const n = 8 + 8 * lvU + 4 * more; g.gold += n; popMe('+' + n + ' gold', 'gold'); sfx('coin'); }
     else if (k === 'heart') heal(Math.round(TUNE.doorHp * (1 + 0.5 * (lvU + more))));
@@ -24826,28 +24974,40 @@ function ruleHint(id) {
   if (lv('step')) effects.push('mark');
   return effects.length ? 'Your powers support ' + effects.join(', ') + '.' : 'Kill a foe with an active status to spread it.';
 }
+function evolutionTip(b,kind) {
+  if (!['bless','level','charm','power'].includes(kind)) return '';
+  const charm = kind === 'charm';
+  const E = EVOS.find(e => !lv(e.id) && (charm ? e.charm : e.base) === b.id);
+  if (!E) return '';
+  const base = PW[E.base], level = lv(E.base) + (charm ? 0 : 1);
+  const needs = [];
+  if (level < 3) needs.push(base.name + ' Lv 3');
+  if (!charm && !hasCharm(E.charm)) needs.push(CH[E.charm].name);
+  return '<div class="d fam">' + E.name + (needs.length ? ' needs ' + needs.join(' + ') : ' eligible after this pick') + '</div>';
+}
 function cardHTML(b, kind) {
   if (kind === 'bless' || kind === 'level' || kind === 'power' || kind === 'boost') {
     const have = lv(b.id);
     const tag = kind === 'boost' ? 'BOOST' : b.rule ? 'RULE CHANGER &middot; RARE' : b.evo ? 'EVOLUTION &middot; ' + famTag(b.efam) : b.duo ? 'DUO &middot; ' + famTag(b.fams[0]) + ' + ' + famTag(b.fams[1]) : famTag(b.fam) + ' &middot; ' + b.hook;
     return '<span class="k">' + tag + '</span><div class="n">' + b.name + (b.max > 1 || have > 0 ? ' <span class="lv">Lv ' + (have + 1) + '</span>' : '') + '</div>' +
-      '<div class="st">' + b.lbl + ': <s>' + b.val(have) + '</s> &rarr; <b>' + b.val(have + 1) + '</b></div><div class="d">' + b.desc + '</div>' + (b.rule ? '<div class="d fam">' + ruleHint(b.id) + '</div>' : '');
+      '<div class="st">' + b.lbl + ': <s>' + b.val(have) + '</s> &rarr; <b>' + b.val(have + 1) + '</b></div><div class="d">' + b.desc + '</div>' + (b.rule ? '<div class="d fam">' + ruleHint(b.id) + '</div>' : '') + evolutionTip(b,kind);
   }
   if (kind === 'insp') {
     const F = FAM[b.fam];
     return '<span class="k">' + famTag(b.fam) + '</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>' +
       '<div class="d fam">Your powers come from <b style="color:' + F.col + '">' + F.name + '</b> (' + F.what + ') and one random family. ' + F.status + '</div>';
   }
+  if (kind === 'trade') return '<span class="k">CHARM ROW</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
   if (kind === 'prize') return '<span class="k">BOSS PRIZE</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
   if (kind === 'mastery' || (kind === 'gift' && b.gk === 'mastery')) return '<span class="k">MASTERY</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
   if (kind === 'gift') return '<span class="k">INSPIRATION &middot; ' + famTag(b.fam) + '</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
-  return '<span class="k">' + KLBL[b.k] + ' &middot; ' + RAR[b.r].n.toUpperCase() + '</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
+  return '<span class="k">' + KLBL[b.k] + ' &middot; ' + RAR[b.r].n.toUpperCase() + '</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>' + evolutionTip(b,kind);
 }
 function cardEl(b, kind) {
   const el = document.createElement('button');
   el.className = 'card' + (kind === 'charm' ? ' k-' + b.k : '');
   const f = b.fam || b.efam || (b.fams && b.fams[0]);
-  if (f && kind !== 'charm' && kind !== 'boost') { el.style.borderColor = FAM[f].col; el.style.background = FAM[f].col + '1a'; }
+  if (f && kind !== 'boost') { el.style.borderColor = FAM[f].col; el.style.background = FAM[f].col + '1a'; }
   if (kind === 'mastery' || kind === 'boost' || (kind === 'gift' && b.gk === 'mastery')) { el.style.borderColor = '#ffb86b'; el.style.background = ''; }
   if (kind === 'prize' || b.rule) { el.style.borderColor = '#ffd166'; el.style.background = '#ffd1661a'; }
   el.innerHTML = cardHTML(b, kind);
@@ -24860,7 +25020,7 @@ function pickList(kind) {
   const n = 3 + Math.min(1, (g.pickUp && g.pickUp.more) | 0);   // v98: a room's prize can add a fourth card
   const fill = (l, gen) => { const ids = {}; l.forEach(b => { ids[b.id] = 1; }); for (let t = 0; t < 6 && l.length < n; t++) for (const b of gen()) { if (l.length >= n) break; if (b && !ids[b.id]) { ids[b.id] = 1; l.push(b); } } return l; };
   if (kind === 'bless' || kind === 'level') {
-    const gen = () => { let ch = powerChoices(kind === 'level'); if (!ch.length && kind === 'level') ch = powerChoices(false); return ch; };
+    const gen = () => { let ch = powerChoices(kind === 'level'); if (!ch.length && kind === 'level' && !POWERS.some(P=>lv(P.id))) ch = powerChoices(false); return ch; };
     const ch = gen(); return ch.length && n > 3 ? fill(ch, gen) : ch;
   }
   if (kind === 'charm') return charmChoices(n, g.charms);
@@ -24908,10 +25068,12 @@ function showPick(kind, list) {
     el.addEventListener('click', () => choose(i));
     box.appendChild(el);
   });
-  $('pickTitle').textContent = offerTitle(kind, list);
+  $('pickTitle').textContent = kind==='trade' ? 'Make room for '+CH[list[0].incoming].name : offerTitle(kind, list);
   diceLabel(kind);
   const fn = g.fams.map(f => FAM[f].name), fams = fn.length > 1 ? fn.slice(0, -1).join(', ') + ' and ' + fn[fn.length - 1] : fn[0];
-  const lead = kind === 'charm' ? 'Damage = base damage plus your % bonus. Charms fire left to right. It goes in your first empty slot, and you can reorder charms at the shop. '
+  const lead = kind === 'trade' ? CH[list[0].incoming].desc+' Sell one charm to replace it, or keep your row. '
+    : kind === 'charm' && freeSlot()>=SLOTS ? 'Row full. Choose a charm to review swaps or decline. '
+    : kind === 'charm' ? 'Damage = base damage plus your % bonus. Charms fire left to right. It goes in your first empty slot, and you can reorder charms at the shop. '
     : kind === 'insp' ? 'It lasts the whole run, and your first power pick includes one from its family. '
     : kind === 'mastery' ? 'A mastery lasts the whole run. '
     : kind === 'gift' ? 'You beat a boss. A mastery or an extra inspiration lasts the whole run, on top of what you have. '
@@ -24923,16 +25085,20 @@ function showPick(kind, list) {
   showScreen('pick');
 }
 function gainPower(id) {
-  const p = g.p, P = PW[id];
+  const p = g.p, P = PW[id], def=P||BO[id];
+  if(!def || (!versus && lv(id)>=def.max))return false;
   g.bl[id] = lv(id) + 1;
   if (P && P.fam && g.fams.indexOf(P.fam) < 0) g.fams.push(P.fam);
   if (id === 'dodge') { p.dashMax = 1 + lv('dodge'); p.dashCharges = p.dashMax; }
   if (id === 'heart') { p.maxHp += 20; heal(20); }
+  return true;
 }
 function choose(i) {
   if (g.ui !== 'pick' || !g.choices[i]) return;
   const b = g.choices[i], k = g.pickKind;
   if (freePowerRoll(g.p, k)) g.p.firstRoll = false;
+  const prize=g.pickUp;
+  if(DICE_KINDS.includes(k))g.pickUp=null;
   g.ui = null; g.choices = [];
   showScreen(null);
   sfx('pick');
@@ -24940,7 +25106,7 @@ function choose(i) {
     g.insp = b.id; g.stock = null;
   } else if (k === 'mastery') gainMast(b.id);
   else if (k === 'gift') { if (b.gk === 'insp') gainInsp(b.id); else gainMast(b.id); }
-  else if (k === 'charm') placeCharm(b.id);
+  else if (k === 'charm' || k === 'trade') takeCharmCard(k,b);
   else if (k === 'prize') {
     if (b.id === 'feast') { for (const pl of g.ps) if (!pl.dead) withP(pl, () => heal(pl.maxHp)); }
     else if (b.id === 'hoard') { g.gold += 30; popMe('+30 gold', 'gold'); sfx('coin'); }
@@ -24948,7 +25114,7 @@ function choose(i) {
   }
   else {
     gainPower(b.id);
-    const up = (g.pickUp && g.pickUp.lv) | 0;   // v98: a room's prize levels the power you take
+    const up = (prize && prize.lv) | 0;   // v98: a room's prize levels the power you take
     if (up && (k === 'bless' || k === 'level')) {
       const P = PW[b.id]; let n = 0;
       for (let j = 0; j < up; j++) { if (!P || P.duo || P.evo || P.rule || lv(b.id) >= (P.max || 1)) break; gainPower(b.id); n++; }
@@ -25025,15 +25191,15 @@ function renderShop() {
   }
   const s = g.sel >= 0 ? g.charms[g.sel] : null;
   const best = charmPreview(g.charms), plain = plainHit(g.charms, g.gold);
-  $('slotInfo').innerHTML = s ? '<b>' + CH[s].name + ':</b> ' + CH[s].desc + ' Tap another slot to move it.'
+  $('slotInfo').innerHTML = s ? '<b>' + CH[s].name + ':</b> ' + CH[s].desc + ' ' + charmProgress(s) + ' Tap another slot to move it.'
     : 'Charms fire left to right. Tap two slots to swap.';
-  $('slotInfo').innerHTML += ' Charms only · 100 base → <b>' + plain + '</b> on a plain grounded hit at current HP and gold · <b>' + Math.round(100 * best) + '</b> with conditions combined.';
+  $('slotInfo').innerHTML += ' Charms only · 100 base → <b>' + plain + '</b> on a plain grounded hit at current HP and gold · <b>' + Math.round(100 * best) + '</b> on a low-HP boss with all four statuses, max burn, 10-hit streak and airborne multi-hit crit after dash.';
   $('sellBtn').disabled = !s;
   $('sellBtn').textContent = s ? 'Sell (+' + sellValue(s) + ')' : 'Sell';
   const rc = rerollCost();
   $('rerollBtn').textContent = 'Reroll (' + rc + ')'; $('rerollBtn').disabled = g.gold < rc;
   const fs = $('forSale'); fs.innerHTML = '';
-  const full = false;
+  const full = freeSlot() >= SLOTS;
   if (tab === 'hp') {
     const hurt = g.ps.some(pl => !pl.dead && pl.hp < pl.maxHp);
     HEALS.forEach((h, j) => {
@@ -25057,12 +25223,12 @@ function renderShop() {
     let el, note = cost + ' gold';
     if (it.t === 'charm') {
       el = cardEl(CH[it.id], 'charm');
-      if (full) note = 'Slots full: sell one first';
-      else { const nx = g.charms.slice(); nx[freeSlot()] = it.id; note += ' · Plain ' + plain + ' &rarr; ' + plainHit(nx, Math.max(0, g.gold - cost)) + ' · Combined ' + Math.round(100 * best) + ' &rarr; ' + Math.round(100 * charmPreview(nx)); }
+      if (full) note += ' · Select a slot and sell first';
+      else { const nx = g.charms.slice(); nx[freeSlot()] = it.id; note += ' · Plain ' + plain + ' &rarr; ' + plainHit(nx, Math.max(0, g.gold - cost)) + ' · Boss combo ' + Math.round(100 * best) + ' &rarr; ' + Math.round(100 * charmPreview(nx, Math.max(0, g.gold - cost))); }
     } else if (it.t === 'power') el = cardEl(PW[it.id], 'power');
     else el = cardEl(BO[it.id], 'boost');
     el.innerHTML += '<div class="s">' + note + '</div>';
-    el.disabled = (it.t === 'charm' && full) || g.gold < cost;
+    el.disabled = (it.t === 'charm' ? full || !!hasCharm(it.id) : lv(it.id)>=(PW[it.id]||BO[it.id]).max) || g.gold < cost;
     if (el.disabled) el.style.opacity = '0.5';
     el.addEventListener('click', () => buy(i));
     fs.appendChild(el);
@@ -25079,6 +25245,8 @@ function tapSlot(i) {
 function buy(i) {
   if (g.ui !== 'shop') return false;
   const it = g.stock[i]; if (!it) return false;
+  if(it.t!=='charm' && lv(it.id)>=(PW[it.id]||BO[it.id]).max)return false;
+  if (it.t === 'charm' && (freeSlot()>=SLOTS || hasCharm(it.id))) return false;
   const cost = itemCost(it);
   if (g.gold < cost) { sfx('nope'); return false; }
   g.gold -= cost;
@@ -25419,7 +25587,7 @@ function buildCards() {
   add('Combos and evolutions', DUOS.concat(EVOS).filter(P => lv(P.id)).map(P => card(P.name, '', vl(P, lv(P.id)), P.desc, '#b06bff')));
   add('Rule changers', RULES.filter(P => lv(P.id)).map(P => card(P.name, '', vl(P, lv(P.id)), P.desc, '#ff4d5e')));
   add('Boosts', BOOSTS.filter(b => lv(b.id)).map(b => card(b.name, (b.max > 1 ? lv(b.id) + '/' + b.max : ''), vl(b, lv(b.id)), b.desc, '#7ee081')));
-  add('Charms, left to right', g.charms.filter(Boolean).map(id => { const C = CH[id]; return card(C.name, RAR[C.r] ? RAR[C.r].n : '', '', C.desc, C.r === 'r' ? '#ffd166' : C.r === 'u' ? '#b06bff' : '#3aa0ff'); }));
+  add('Charms, left to right', g.charms.filter(Boolean).map(id => { const C = CH[id]; return card(C.name, RAR[C.r] ? RAR[C.r].n : '', charmProgress(id), C.desc, C.fam ? FAM[C.fam].col : C.r === 'r' ? '#ffd166' : C.r === 'u' ? '#b06bff' : '#3aa0ff'); }));
   return groups.length ? groups.join('') : '<p class="small">No picks yet. Powers, boosts and charms you take show up here.</p>';
 }
 function fillPause() {
