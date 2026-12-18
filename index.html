@@ -43,6 +43,7 @@ html.ingame,html.ingame body{touch-action:none;-webkit-user-select:none;user-sel
 .slot.k-m{border:2px solid var(--mult);color:#ffb3bb;background:#4a0d18cc}
 .slot.k-x{border:2px solid var(--times);color:#e2c8ff;background:#2e0f4acc}
 .slot.k-g{border:2px solid var(--gold);color:#ffe7a8;background:#4a3a0dcc}
+.slot.k-beat{border:2px solid #7ef2c0;color:#bff7e6;background:#123a30cc}
 .slot.hit{transform:scale(1.18) translateY(-3px);box-shadow:0 0 14px #fff8}
 #readout{display:flex;align-items:center;gap:4px;font-weight:800;font-size:15px;text-shadow:0 2px 0 #000a;opacity:.35;transition:opacity .2s;white-space:nowrap}
 #readout.on{opacity:1}
@@ -177,6 +178,7 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 .card.k-m{border-color:#ff4d5eaa;background:#ff4d5e18}
 .card.k-x{border-color:#b06bffaa;background:#b06bff18}
 .card.k-g{border-color:#ffd166aa;background:#ffd16618}
+.card.k-beat{border-color:#7ef2c0aa;background:#7ef2c018}
 .small{font-size:13px;color:var(--dim);margin-top:10px}
 #shopGold{font-weight:800;color:var(--gold);font-size:18px;margin-top:2px}
 .sh{margin-top:12px;text-align:left;font-weight:800;font-size:12px;letter-spacing:1.5px;color:var(--dim)}
@@ -196,7 +198,23 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 .prow{border:2px solid #ffffff22;border-radius:12px;padding:8px 10px;text-align:left}
 .prow b{display:block;font-size:15px}.prow span{display:block;font-size:12px;color:var(--dim);margin:2px 0 6px}
 .prow .pb{display:flex;flex-wrap:wrap;gap:6px}.prow .pb button{flex:1 1 30%;min-width:0;padding:8px 6px;font-size:13px;margin:0;line-height:1.2}
-#workList{display:flex;flex-direction:column;gap:8px;margin-top:6px;max-height:58vh;overflow-y:auto}
+#workList{margin-top:6px}
+#workList .cards{display:flex;flex-direction:column;gap:8px}
+.wkcat h4{margin:14px 0 2px;font-size:15px;color:#fff;text-align:left}.wkcat h4 span{color:var(--dim);font-weight:600;font-size:13px}
+.wkcat p.small{text-align:left;margin:0 0 6px}
+.card .own{color:#7ef2c0}
+.wkbook{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:6px;text-align:left}
+.wkbook div{border:2px solid #ffd16655;border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.35;background:#ffd16612}
+.wkbook div.no{border-style:dashed;border-color:#ffffff22;background:none;color:var(--dim)}
+#wkBook p.small,#wkRefund p.small{text-align:left}
+.wkmarks{list-style:none;padding:0;margin:6px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px;text-align:left;font-size:13px;color:var(--dim)}
+.wkmarks li.on{color:#7ef2c0}.wkmarks i{opacity:.7;font-size:12px}
+.wkref{border:2px solid #ffffff22;border-radius:12px;padding:8px 10px;margin-top:6px}
+.wkref .row{display:flex;align-items:center;gap:6px;justify-content:space-between;padding:3px 0;text-align:left;font-size:13px}
+.wkref .row span{flex:1}
+.wkref .btn{margin-top:6px}
+.wkmsg{color:#ffd166}
+.slot.charged{box-shadow:0 0 0 2px #7ef2c0,0 0 12px #7ef2c0}
 #workList .card{padding:10px 12px}
 #startInsp .card,#startCharm .card{padding:9px 12px}
 .card.on{border-color:#ffd166;background:#ffd16626;box-shadow:0 0 0 2px #ffd16655}
@@ -577,8 +595,12 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <h3 class="csub">Lucky Start</h3>
     <div id="startCharm" class="cards"></div>
     <h3 class="csub">Workshop</h3>
-    <p class="small">Permanent upgrades apply on your next run. Earn shards in runs or Practice.</p>
-    <div id="workList" class="cards"></div>
+    <p class="small">Upgrades are permanent and work on their own from your next run. Earn shards in campaign runs or Practice.</p>
+    <div id="workList"></div>
+    <h3 class="csub">Recipe Book</h3>
+    <div id="wkBook"></div>
+    <h3 class="csub">Refunds</h3>
+    <div id="wkRefund"></div>
     </div>
     </div>
     <button class="btn" id="workBack">Back</button>
@@ -6974,6 +6996,7 @@ function charmProgress(id) {
     case 'tinder': return (4-n)+' hits until burn';
     case 'rounds': return (3-n)+' hits until shock';
     case 'hightide': return '+'+2*Math.min(10,g.clean||0)+'% multi-hit';
+    case 'beat': return wkBeatOn(g.p) ? 'Charged: your next shot that hits strikes a second foe.' : 'Not charged: land a third sword swing.';
     default: return '';
   }
 }
@@ -7202,6 +7225,7 @@ function buildWaves() {
 function roomEnd(won, why) {
   if (g.roomDone) return;
   g.roomDone = true; g.roomWon = won;
+  const bty = g.bounty; g.bounty = false;
   for (const e of g.enemies) if (!e.dead && e.type !== 'keeper') kill(e, 'silent');
   clearList(g.bullets); clearList(g.hazards); clearList(g.rings); clearList(g.orbs);
   if (won) {
@@ -7209,7 +7233,8 @@ function roomEnd(won, why) {
     const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = (g.mini ? Math.round(BOSS_GOLD / 2) : 3) + interest + (g.twist === 'rich' ? 3 : 0) + cloverGold(); g.gold += bonus;
     if (g.roomHits === 0) g.clean++;
     g.score += (g.mini ? 1200 : 500) + Math.max(0, Math.round(600 - 12 * g.roomT));
-    gainShards(g.mini ? 4 : 2);
+    if (g.mini) wkEvent('mini');
+    else { wkEvent('room', { c: g.roomHits === 0 ? 1 : 0 }); g.wkRoomPick = g.roomN | 0; if (bty && g.roomHits === 0) wkBountyWin(); }
     if (g.mini) { banner(CRAWL_MINI.name.toUpperCase() + ' DOWN', '', g.stars, 1.6); }
     sfx('clear');
     g.queue = [g.reward || 'bless']; g.reward = null;   // v98: one pick per room, the reward on the door you took
@@ -7256,6 +7281,7 @@ function rollNextDoors() {
     if (!opts.length) opts = [plan[s]];
     const ds = opts.length > 1 ? shuffle(opts.slice()) : [opts[0], opts[0]], rw = doorRewards(ds.length, s);
     g.nextDoors = ds.map((d, k) => ({ kind: 'room', design: d, name: A.rooms[d].name.toUpperCase(), rule: (A.doorRules && A.doorRules[d]) || A.rooms[d].rule || '', reward: rw[k] }));
+    wkBountyDoor();
     return;
   }
   if (g.scene === 'room' && g.stage !== 'cross') {
@@ -7264,6 +7290,7 @@ function rollNextDoors() {
     if (ns >= g.crawlLen) { g.nextDoors = [{ kind: 'boss', name: 'THE BELFRY KEEPER', rule: 'Guard, then light, then a storm', reward: null }]; return; }
     const ks = shuffle(['brawl', 'hold', 'storm']), rw = doorRewards(3, ns);
     g.nextDoors = ks.map((k, i) => ({ kind: k, name: KINDS[k].name, rule: KINDS[k].rule, reward: rw[i] }));
+    wkBountyDoor();
   }
 }
 /* a door needs open floor: no wall, gap, ledge, pit, prop or hazard under it */
@@ -7320,7 +7347,7 @@ function roomDoorSigns() {
     const c = '#' + doorColor(d).toString(16).padStart(6, '0'), el = document.createElement('div');
     el.className = 'sign rdoor'; el.style.borderColor = c;
     const rw = d.kind === 'boss' ? '<i style="color:#ffd166">+ boss spoils</i>' : d.reward && REWARDS[d.reward] ? '<i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>' : '';
-    el.innerHTML = '<b style="color:' + c + '">' + d.name + '</b><span class="tg">' + d.rule + '</span>' + rw;
+    el.innerHTML = '<b style="color:' + c + '">' + d.name + '</b><span class="tg">' + d.rule + '</span>' + rw + (d.bounty ? '<i style="color:#7ef2c0">No damage &bull; +1 die</i>' : '');
     box.appendChild(el);
     g.signs.push({ el, x: d.x, y: 1.9, z: d.z });
   }
@@ -7357,8 +7384,8 @@ function takeDoor(d) {
   if (g.scene === 'area') {
     const plan = g.areaPlan || (g.areaPlan = [0, 1, 2]), s = (g.areaStep || 0) + 1;
     if (d.kind === 'room' && s < plan.length) plan[s] = d.design;
-    startTrans(() => { g.reward = d.reward || null; g.areaStep = s; enterArea(g.area, d.kind === 'boss' ? 3 : d.kind === 'mini' ? 4 : s < plan.length ? plan[s] : 3); });
-  } else startTrans(() => { if (!g.mini) g.step++; g.reward = d.reward || null; if (d.kind === 'boss') enterBoss(); else enterRoom(d); });
+    startTrans(() => { g.reward = d.reward || null; g.bounty = !!d.bounty; g.areaStep = s; enterArea(g.area, d.kind === 'boss' ? 3 : d.kind === 'mini' ? 4 : s < plan.length ? plan[s] : 3); });
+  } else startTrans(() => { if (!g.mini) g.step++; g.reward = d.reward || null; g.bounty = !!d.bounty; if (d.kind === 'boss') enterBoss(); else enterRoom(d); });
 }
 function closeDoors() {
   while (doorG.children.length) doorG.remove(doorG.children[0]);
@@ -7551,6 +7578,7 @@ function strike(e, src, base, kx, kz, stagger, o) {
     if (lv('sstep') && x.afterDash) famHit(e, 'volt', Math.max(2, e.maxHp * 0.01), { raw: true });
   }
   if (lv('snuff') && !e.dead && e.type !== 'keeper' && e.hp < e.maxHp * 0.15) { pop('SNUFFED', P[0], P[1] + 0.4, P[2], 'ember'); kill(e, false); }
+  if (src === 'shot' && wkBeatOn(p)) wkBeatFire(e, x.dmg);
   return true;
 }
 function finisherFx(e) {
@@ -8173,7 +8201,7 @@ function swingHit() {
       continue;
     }
     if (strike(e, 'slash', TUNE.base[c], dx / d * TUNE.kb[c], dz / d * TUNE.kb[c], 0, { fin: c === 2, still })) {
-      hits++; magHit(p);
+      hits++; magHit(p); if (c === 2) wkBeatArm(p);
       burst(e.x, 0.6, e.z, 5, 0xffffff, 4, 0.12);
     }
   }
@@ -9632,6 +9660,7 @@ function bh_flip(pr, fx, fz, side, who) {
     who.dashI = Math.max(who.dashI, 0.3);
     burst((cx + ex) / 2, 0.6, (cz + ez) / 2, 10, 0xffffff, 4, 0.1);
     pop('FLIP', ex, 1.4, ez, 'word');
+    if (g.ad) { const q = WKNET.idx(who); g.ad.flipBy = g.ad.flipBy || []; if (q >= 0 && g.ad.flipBy.indexOf(q) < 0) g.ad.flipBy.push(q); }
     if (PR() < 0.3) dropGold(cx, cz, 1);
   }
 }
@@ -13411,6 +13440,7 @@ function dr_attack(pl, d, tg, id, o) {
   for (const e of tg) if (dr_hit(pl, e, base, fin, still)) hits++;
   dr_swingFx(pl, d, id, fin, tg);
   if (hits) {
+    if (third) { wkBeatArm(pl); if (g.area === 'drum' && g.ad) { const q = WKNET.idx(pl); g.ad.beatBy = g.ad.beatBy || []; if (q >= 0 && g.ad.beatBy.indexOf(q) < 0) g.ad.beatBy.push(q); } }
     g.hitstop = Math.max(g.hitstop, TUNE.hitStop * (fin ? 1.6 : 1));
     sfx('hit'); if (fin) shake(0.18);
     dr_stat(o.lunge ? 'drLunges' : 'drHits');
@@ -15347,7 +15377,7 @@ function platSlash(pl, big) {
     if (dx < -0.5 - hw * 0.6 || dx > reach + hw) continue;
     if (Math.abs(ey - py) > 0.85 + eh * 0.45) continue;
     if (strike(e, 'side', big ? TUNE.base[2] : TUNE.sideBase, 0, 0, 0, { fin: big, still })) {
-      hits++; burst(e.x, ey, 0.3, 5, 0xffffff, 4, 0.12);
+      hits++; burst(e.x, ey, 0.3, 5, 0xffffff, 4, 0.12); if (big) wkBeatArm(pl);
       if (!e.heavy) e.kx = pl.dir * (big ? 7 : 4);
       magHit(pl);
     }
@@ -19121,7 +19151,7 @@ defArea({
       } else if (R.st === 1) {
         const c = g.ps[R.k];
         if (!c || c.dead || c.down) { R.st = 0; R.x = c ? c.x : 0; R.z = c ? c.z : 0; R.k = -1; }
-        else if (Math.hypot(c.x, c.z - (D - 0.9)) < 0.9) { R.st = 2; burst(0, 0.6, D - 0.9, 30, 0xf2c14e, 6, 0.16); areaRoomEnd(true); return; }
+        else if (Math.hypot(c.x, c.z - (D - 0.9)) < 0.9) { R.st = 2; burst(0, 0.6, D - 0.9, 30, 0xf2c14e, 6, 0.16); if (A.i < 3 && !g.mini) { const q = WKNET.idx(c); if (q >= 0) g.ad.relicBy = [q]; } areaRoomEnd(true); return; }
       }
       A.trickT -= dt;
       if (A.trickT <= 0) {
@@ -19171,7 +19201,6 @@ function seedEnter(fn, args, seed) {
   if (fn !== 'enterArea') g.ad = {};
   g.rsOn = true; g.rs = seed >>> 0; g.rf = 0; g.eidS = -1; g.eidK = 0; reseed(g.rs);
 }
-function areaShards(won) { return won ? (g.areaRoom === 3 ? (g.mini ? 4 : 6) : 2) : 0; }
 /* ----- mini bosses: one per zone, half way through its rooms (plan value 4). The room uses the boss arena;
    the zone spawns its mini (A.mini.spawn) in place of its boss, and miniTick below adds the shared slam, help and enrage ----- */
 const MINI_LIM = 150;
@@ -19257,7 +19286,8 @@ function areaRoomEnd(won, why) {
   g.roomDone = true; g.roomWon = won;
   for (const e of g.enemies) if (!e.dead) kill(e, 'silent');
   clearList(g.bullets); clearList(g.hazards); clearList(g.rings); clearList(g.orbs); clearTeles();
-  const sh = areaShards(won); if (sh) gainShards(sh);
+  const bty = g.bounty; g.bounty = false;
+  if (won) wkAreaWin(mini, bossRoom, bty);
   if (won && g.area === 'final') {
     g.roomsWon++; g.score += 8000;
     banner('THE CHAIRMAN DOWN', 'Baird Brawl Inc. is yours. Every zone beaten.', 5, 3);
@@ -19599,26 +19629,90 @@ function updateAreaScene(dt, c) {
 
 /* ================= SAVES: shards and permanent upgrades that carry between runs ================= */
 const SAVE_KEY = 'charmcrawl.save.v1';
-const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 } };
+const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 }, wk: null };
+/* ================= THE WORKSHOP (WORKSHOP.md rev 4) =================
+   16 upgrades, 31 paid ranks, 19,000 shards in all. Every rank is permanent and works on its own from the next run:
+   nothing to pick before a run. `old` is the price table before Dec 18 (241 shards): a rank owned then keeps that receipt,
+   refunds return exactly what was paid, and a refunded old rank can be bought back at the lower of the two prices. */
+const WORK_CATS = [
+  { id: 'surv', name: 'Survivability', note: 'Health, healing and revival protect against mistakes. Whetstone and Boss Bane shorten dangerous fights.' },
+  { id: 'opp', name: 'Opportunity', note: 'Better choices all through a run. Each stacks with the others.' },
+  { id: 'disc', name: 'Discovery', note: 'Reach a milestone in a run to reveal a blueprint, even if the run ends in defeat. Buy it once to add something new to every run after.' }
+];
 const WORK = [
-  { id: 'vigor',  name: 'Tough Hide',   max: 5, cost: [4, 7, 11, 16, 22], desc: n => '+' + n * 10 + ' max HP at the start of every run' },
-  { id: 'edge',   name: 'Whetstone',    max: 5, cost: [5, 8, 12, 17, 23], desc: n => '+' + n * 6 + '% damage on every hit' },
-  { id: 'bane',   name: 'Boss Bane',    max: 3, cost: [6, 10, 15], desc: n => '+' + n * 15 + '% damage against bosses and mini-bosses' },
-  { id: 'purse',  name: 'Old Purse',    max: 3, cost: [3, 6, 10], desc: n => '+' + n * 10 + ' gold at the start of every run' },
-  { id: 'mend',   name: 'Field Kit',    max: 3, cost: [4, 8, 13], desc: n => '+' + n * 20 + '% healing from every source' },
-  { id: 'haggle', name: 'Haggler',      max: 2, cost: [6, 12], desc: n => n * 10 + '% off everything in the shop' },
-  { id: 'charm',  name: 'Lucky Start',  max: 1, cost: [8], desc: () => 'Choose a starting charm or reroll your first power offer' },
-  { id: 'wind',   name: 'Second Wind',  max: 1, cost: [15], desc: () => 'Once per run, get back up with 50% HP when knocked out' }
+  { id: 'vigor',  cat: 'surv', name: 'Tough Hide',   max: 5, cost: [40, 180, 600, 1320, 2040], old: [4, 7, 11, 16, 22], desc: n => '+' + n * 10 + ' max HP at the start of every run' },
+  { id: 'mend',   cat: 'surv', name: 'Field Kit',    max: 3, cost: [60, 480, 1440], old: [4, 8, 13], desc: n => '+' + n * 20 + '% healing from every source' },
+  { id: 'wind',   cat: 'surv', name: 'Second Wind',  max: 1, cost: [1080], old: [15], desc: () => 'Once per run, get back up with 50% HP when knocked out' },
+  { id: 'edge',   cat: 'surv', name: 'Whetstone',    max: 5, cost: [80, 300, 840, 1560, 2160], old: [5, 8, 12, 17, 23], desc: n => '+' + n * 6 + '% damage on every hit' },
+  { id: 'bane',   cat: 'surv', name: 'Boss Bane',    max: 3, cost: [160, 840, 1800], old: [6, 10, 15], desc: n => '+' + n * 15 + '% damage against bosses and mini-bosses' },
+  { id: 'purse',  cat: 'opp',  name: 'Old Purse',    max: 3, cost: [20, 360, 1080], old: [3, 6, 10], desc: n => '+' + n * 10 + ' gold at the start of every run' },
+  { id: 'charm',  cat: 'opp',  name: 'Lucky Start',  max: 1, cost: [120], old: [8], desc: () => 'Start every run with a charm (random, or your pick above), or Second Draw' },
+  { id: 'haggle', cat: 'opp',  name: 'Haggler',      max: 2, cost: [240, 1200], old: [6, 12], desc: n => n * 10 + '% off everything in the shop' },
+  { id: 'spare',  cat: 'opp',  name: 'Spare Die',    max: 1, cost: [60], desc: () => 'Start every campaign with one more Lucky Die' },
+  { id: 'wider',  cat: 'opp',  name: 'Wider Choice', max: 1, cost: [120], desc: () => 'Four cards on the first ordinary power offer in each zone' },
+  { id: 'shelves', cat: 'opp', name: 'Deep Shelves', max: 1, cost: [180], desc: () => 'Shops stock four different charms instead of three' },
+  { id: 'finds',  cat: 'opp',  name: 'Better Finds', max: 1, cost: [240], desc: () => 'Rare charms come up 8% of the time instead of 5% in charm rewards and shops' },
+  { id: 'lost',   cat: 'disc', name: 'Lost and Found', max: 1, cost: [40], clue: 'Flip a table yourself in Barrage Hall and win the room.', desc: () => 'The next shop lists a charm you passed up earlier in the run' },
+  { id: 'bounty', cat: 'disc', name: 'Bounty Doors', max: 1, cost: [80], clue: 'Carry the relic to the exit in a regular Trap Vault room.', desc: () => 'In zones 2 and 5, one door is marked: win its room without taking damage for a bonus Lucky Die' },
+  { id: 'beat',   cat: 'disc', name: 'Backbeat',     max: 1, cost: [120], clue: 'Land a third-hit combo finisher in the Drum Vaults and win that room.', desc: () => 'The first shop after the Drum Vaults lists Backbeat, a charm that links sword combos and shooting' },
+  { id: 'twins',  cat: 'disc', name: 'Twin Lessons', max: 1, cost: [160], clue: 'Get any Duo power in a campaign, Mothlight fusions included.', desc: () => 'A fourth boss prize: one level for each side of a Duo you have built, plus 10 gold' }
 ];
 const WK = {}; WORK.forEach(w => { WK[w.id] = w; });
+const WK_RANKS = WORK.reduce((s, w) => s + w.max, 0);
+/* the zone bosses that count toward refunds: the seven area bosses and the Belfry Keeper, once each */
+const WK_ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
 function mlv(id) { return META.ups[id] || 0; }
+function wkBlank() { return { v: 2, rev: 0, orig: {}, paid: {}, first: 0, marks: [], refund: 0, rec: [], bp: [], sk: [], run: null }; }
+function wkPriceAt(w, i) { const o = (META.wk && META.wk.orig[w.id]) | 0; return i < o && w.old ? Math.min(w.old[i], w.cost[i]) : w.cost[i]; }
+function wkPrice(id) { const w = WK[id], n = mlv(id); return w && n < w.max ? wkPriceAt(w, n) : 0; }
+function wkRevealed(id) { const w = WK[id]; return !!w && (w.cat !== 'disc' || mlv(id) > 0 || META.wk.bp.indexOf(id) >= 0); }
+/* a saved record from disk or the account: keep only what this build understands */
+function wkClean(s) {
+  const n = v => (typeof v === 'number' && isFinite(v) ? v : 0), w = wkBlank();
+  const ids = (a, ok, cap) => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && x.length < 40 && ok(x)).filter((x, i, l) => l.indexOf(x) === i).slice(-cap);
+  w.rev = Math.max(0, Math.floor(n(s.rev)));
+  if (s.orig && typeof s.orig === 'object') for (const u of WORK) { const v = Math.floor(n(s.orig[u.id])); if (v > 0 && u.old) w.orig[u.id] = Math.min(u.max, v); }
+  if (s.paid && typeof s.paid === 'object') for (const u of WORK) if (Array.isArray(s.paid[u.id])) w.paid[u.id] = s.paid[u.id].slice(0, u.max).map(v => Math.max(0, Math.floor(n(v))));
+  w.first = s.first ? 1 : 0;
+  w.marks = ids(s.marks, x => WK_ZONES.indexOf(x) >= 0, 8);
+  w.refund = s.refund || w.marks.length >= 3 ? 1 : 0;
+  w.rec = ids(s.rec, () => true, 64);           // unknown ids are kept, so a newer build's entries survive
+  w.bp = ids(s.bp, x => !!WK[x] && WK[x].cat === 'disc', 16);
+  w.sk = ids(s.sk, () => true, 600);
+  if (s.run && typeof s.run === 'object' && typeof s.run.id === 'string') w.run = { id: s.run.id.slice(0, 40), pr: s.run.pr ? 1 : 0, b: Math.max(0, n(s.run.b)), f: Math.max(0, n(s.run.f)), d: ids(s.run.d, () => true, 24) };
+  return w;
+}
+/* a save from before the Workshop update: keep every rank and the shards, and record what each old rank cost */
+function wkMigrate() {
+  const w = wkBlank();
+  for (const u of WORK) { const r = mlv(u.id); if (r > 0 && u.old) { w.orig[u.id] = r; w.paid[u.id] = u.old.slice(0, r); } }
+  if (META.wins > 0) { w.first = 1; w.marks = WK_ZONES.slice(); w.refund = 1; }   // a recorded full win: no back pay, refunds open
+  w.mig = 1;
+  return w;
+}
+/* receipts always match the ranks held: missing ones are priced as the rank would be bought now */
+function wkFix() {
+  const W = META.wk;
+  for (const u of WORK) {
+    const r = mlv(u.id), a = (W.paid[u.id] || []).slice(0, r);
+    while (a.length < r) a.push(wkPriceAt(u, a.length));
+    if (r) W.paid[u.id] = a; else delete W.paid[u.id];
+  }
+  if (W.marks.length >= 3) W.refund = 1;
+}
+META.wk = wkBlank();
 /* where saves live: your private save on this page when available, and this device as a backup */
-const SAVE = { db: null, doc: null, ready: false, cloud: false };
+const SAVE = { db: null, doc: null, ready: false, cloud: false, dirty: false };
+let WK_FAIL = 0;   // tests only: how many coming saves should fail
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+/* a whole snapshot wins or loses as one: more lifetime shards wins; at equal lifetime the newer revision wins, so a stale
+   copy can never undo a purchase or a refund made here */
 function mergeSave(d) {
-  if (!d || typeof d !== 'object') return;
+  if (!d || typeof d !== 'object') return false;
   const n = v => (typeof v === 'number' && isFinite(v) ? v : 0);
-  if (n(d.total) < META.total) return;
+  const dw = d.wk && typeof d.wk === 'object' && d.wk.v === 2 ? d.wk : null;
+  if (n(d.total) < META.total) return false;
+  if (n(d.total) === META.total && META.wk.rev > 0 && (!dw || n(dw.rev) < META.wk.rev)) return false;
   META.shards = Math.max(0, Math.floor(n(d.shards)));
   META.runs = n(d.runs); META.wins = n(d.wins); META.best = n(d.best); META.total = n(d.total);
   META.ups = {};
@@ -19631,14 +19725,37 @@ function mergeSave(d) {
     LOOK.vcRev++;
   }
   if (d.ups && typeof d.ups === 'object') for (const k of ['_insp', '_charm', '_redraw']) { const v = Math.floor(n(d.ups[k])); if (v > 0) META.ups[k] = v; }
+  META.wk = dw ? wkClean(dw) : wkMigrate();
+  wkFix();
+  return true;
 }
+function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk }); }
+function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; }
+/* one saved revision: every change in it lands on this device and in the account together. false = nothing was written */
 function saveMeta() {
-  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), at: Date.now() };
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); } catch (e) {}
-  if (SAVE.doc) { try { const r = SAVE.doc.set(d); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  if (WK_FAIL > 0) { WK_FAIL--; return false; }
+  const W = META.wk; W.rev = (W.rev | 0) + 1; delete W.mig;
+  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), at: Date.now() };
+  let ok = false;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); ok = true; } catch (e) { /* private mode or full */ }
+  if (SAVE.doc) {
+    try { const r = SAVE.doc.set(d); SAVE.dirty = false; ok = true; if (r && r.catch) r.catch(() => { SAVE.dirty = true; }); }
+    catch (e) { SAVE.dirty = true; }
+  }
+  if (!ok) W.rev--;
+  return ok;
+}
+/* change META, then save; if the save fails, put everything back as it was */
+function metaTry(fn) {
+  const was = metaSnap();
+  let ok = false;
+  try { ok = fn() !== false && saveMeta(); } catch (e) { ok = false; }
+  if (!ok) metaBack(was);
+  return ok;
 }
 async function initSaves() {
   mergeSave(loadLocal());
+  if (META.wk.mig) saveMeta();   // a migrated save is written once before any new shards are counted
   refreshMetaUi();
   try {
     if (typeof claude === 'undefined' || !claude.use) return;
@@ -19658,16 +19775,91 @@ async function initSaves() {
     refreshMetaUi();
   } catch (e) { /* saves stay on this device */ }
 }
+
+/* ---------- shard settlement ----------
+   Each payout is an event with a stable identity: this run, the zone visit, the room number and its kind. Events are kept in
+   the run state (so co-op rollback drops ones that never really happened) and are settled once they are confirmed:
+   at once alone, and once every phone's presses are known in co-op. A profile settles an event at most once, ever. */
+const WKNET = { on: () => false, frame: () => -1, me: () => 0, idx: p => g.ps.indexOf(p), conf: () => Infinity };
+const WK_DONE = new Set();
+let WK_NOTE = [];   // discovery notices waiting for the next pick or result screen
+function wkHash(a, b) { let h = Math.imul((a ^ 0x9e3779b9) >>> 0, 0x85ebca6b) ^ (b >>> 0); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; }
+/* a roll the Workshop adds runs on its own stream, so owning an upgrade never shifts the rolls that follow */
+function sideRoll(salt, fn) { const a = RW.s, b = RP.s; RW.s = wkHash(a, salt); RP.s = wkHash(b, salt + 0x51); try { return fn(); } finally { RW.s = a; RP.s = b; } }
+function wkCampaign() { return !versus && !g.practice; }
+function wkEvent(t, o, who) {
+  if (versus || !g.runId) return;
+  const ps = (who || g.ps).map(p => typeof p === 'number' ? p : WKNET.idx(p)).filter((i, j, l) => i >= 0 && l.indexOf(i) === j);
+  const e = Object.assign({ t, k: g.runId + ':' + g.areasDone.length + ':' + g.roomN + ':' + t + (o && o.x ? ':' + o.x : '') + (who ? ':' + ps.join('.') : ''), pr: g.practice ? 1 : 0, ps, f: WKNET.frame() }, o || {});
+  delete e.x;
+  (g.wkEv || (g.wkEv = [])).push(e);
+  if (!WKNET.on()) wkFlush();
+}
+/* settle every event older than `conf` (the first step not yet confirmed); stop at a failed save and try again later */
+function wkFlush(conf) {
+  if (conf === undefined) conf = WKNET.conf();
+  if (SAVE.dirty && SAVE.doc && Date.now() - (SAVE.tryAt || 0) > 3000) { SAVE.tryAt = Date.now(); saveMeta(); }
+  const ev = g.wkEv; if (!ev || !ev.length) return true;
+  const me = WKNET.me();
+  for (const e of ev) {
+    if (!(e.f < conf) || WK_DONE.has(e.k)) continue;
+    if (e.ps.indexOf(me) < 0) { WK_DONE.add(e.k); continue; }   // you were not in that room
+    if (!wkSettle(e)) return false;
+    WK_DONE.add(e.k);
+  }
+  return true;
+}
+function wkZoneName(z) { return z === 'crawl' ? 'The Crawl' : (AREAS[z] && AREAS[z].name) || z; }
+function wkBossName(z) { return z === 'crawl' ? 'The Belfry Keeper' : (AREAS[z] && AREAS[z].boss && AREAS[z].boss.name) || z; }
+function wkRecName(id) { const P = PW[id]; return P ? P.name : id; }
+function wkSettle(e) {
+  const W = META.wk;
+  if (W.sk.indexOf(e.k) >= 0) return true;   // this profile already has it
+  let base = 0, firsts = 0; const notes = [];
+  const ok = metaTry(() => {
+    if (!W.run || W.run.id !== g.runId) W.run = { id: g.runId, pr: g.practice ? 1 : 0, b: 0, f: 0, d: [] };
+    if (e.t === 'room') {
+      if (e.pr) base = 2;
+      else { base = 4 + (e.c ? 1 : 0); if (!W.first) { W.first = 1; firsts += 16; } }
+    } else if (e.t === 'mini') base = e.pr ? 4 : 12;
+    else if (e.t === 'boss') {
+      if (e.pr) base = e.z === 'crawl' ? 5 : 6;
+      else {
+        base = 20 + 5 * (e.d | 0);
+        if (WK_ZONES.indexOf(e.z) >= 0 && W.marks.indexOf(e.z) < 0) {
+          W.marks.push(e.z); firsts += 10;
+          notes.push('Refund mark: ' + wkBossName(e.z) + ' (' + Math.min(3, W.marks.length) + '/3)');
+          if (W.marks.length >= 3 && !W.refund) { W.refund = 1; notes.push('Workshop refunds unlocked'); }
+        }
+      }
+    } else if (e.t === 'chair') base = e.pr ? 6 : 100;
+    else if (e.t === 'rec') { if (!e.pr && W.rec.indexOf(e.id) < 0) { W.rec.push(e.id); notes.push('Recipe Book: ' + wkRecName(e.id)); } }
+    else if (e.t === 'bp') { if (!e.pr && WK[e.id] && W.bp.indexOf(e.id) < 0 && !mlv(e.id)) { W.bp.push(e.id); notes.push('Blueprint found: ' + WK[e.id].name + '. Buy it in Character'); } }
+    const n = base + firsts;
+    META.shards += n; META.total += n;
+    W.run.b += base; W.run.f += firsts;
+    for (const t of notes) W.run.d.push(t);
+    W.run.d = W.run.d.slice(-24);
+    W.sk.push(e.k); if (W.sk.length > 600) W.sk.splice(0, W.sk.length - 600);
+    return true;
+  });
+  if (!ok) return false;
+  const n = base + firsts, p = g.me || g.p;
+  if (n && p) pop('+' + n + ' shards', p.x, (g.view === 'side' ? p.y : 0) + 2.1, g.view === 'side' ? 0.5 : p.z, 'gold');
+  if (notes.length) { WK_NOTE.push(...notes); if (p) pop(notes[notes.length - 1].toUpperCase(), p.x, (g.view === 'side' ? p.y : 0) + 2.7, g.view === 'side' ? 0.5 : p.z, 'word'); }
+  return true;
+}
+/* kept for anything that still pays shards directly (none in the campaign): counts as earned in combat */
 function gainShards(n) {
   if (!n) return;
-  g.runShards = (g.runShards || 0) + n;
-  META.shards += n; META.total += n;
-  saveMeta();
+  metaTry(() => { META.shards += n; META.total += n; return true; });
   const p = g.p; if (p) pop('+' + n + ' shards', p.x, (g.view === 'side' ? p.y : 0) + 2.1, g.view === 'side' ? 0.5 : p.z, 'gold');
 }
-/* applied at the start of every run */
+/* ---------- the Workshop's effects in a run: read once at the start, the same on every co-op phone ---------- */
+function pwk(p) { return p.wk || (p.wk = { acq: [], passed: [], wideOk: -1, wideZ: -1, wideNow: 0, beatDone: 0 }); }
 function applyMeta() {
   const p = g.p;
+  g.wk = null;   // nothing below rolls with the Workshop's odds: Lucky Start keeps its starter odds
   p.maxHp += 10 * mlv('vigor'); p.hp = p.maxHp;
   g.gold += 10 * mlv('purse');
   g.metaDmg = 0.06 * mlv('edge');
@@ -19677,22 +19869,157 @@ function applyMeta() {
   g.windLeft = mlv('wind');
   p.firstRoll = !!(mlv('charm') && mlv('_redraw') && !g.practice);
   if (mlv('charm') && !p.firstRoll) { const C = (versus ? CHARMS : CAMPAIGN_CHARMS)[mlv('_charm') - 1], c = C && START_CHARM(C) ? [C] : charmChoices(1, []); if (c[0]) g.charms[0] = c[0].id; }
+  const on = id => !versus && !g.practice && mlv(id) > 0;
+  g.wk = { spare: on('spare'), wider: on('wider'), shelves: on('shelves'), finds: on('finds'), lost: on('lost'), bounty: on('bounty'), beat: on('beat'), twins: on('twins') };
+  if (g.wk.spare) p.dice = (p.dice | 0) + 1;
+  g.wkEv = []; g.bounty = false; g.bountyZ = -1; g.wkRoomPick = -1;
+  g.runId = 'r' + Date.now().toString(36) + (Math.random() * 1e9 | 0).toString(36) + '.' + (META.runs | 0);   // co-op replaces it with the shared run's id
 }
 function metaRunEnd(win) {
+  wkFlush();
   if (!g.practice) {
-    META.runs++; if (win) META.wins++;
-    META.best = Math.max(META.best, Math.round(g.score));
+    metaTry(() => { META.runs++; if (win) META.wins++; META.best = Math.max(META.best, Math.round(g.score)); return true; });
   }
-  saveMeta();
   const el = $('rShards');
-  if (el) el.innerHTML = (g.practice ? 'Practice shards <b>' : 'Shards this run <b>') + (g.runShards || 0) + '</b> &middot; saved <b>' + META.shards + '</b>. Spend them in Character on the title screen.';
+  if (el) el.innerHTML = wkResultHtml();
 }
 function buyWork(id) {
   const w = WK[id], n = mlv(id);
-  if (!w || n >= w.max || META.shards < w.cost[n]) { sfx('nope'); return false; }
-  META.shards -= w.cost[n]; META.ups[id] = n + 1;
-  saveMeta(); sfx('buy'); renderWorkshop();
+  if (!w || n >= w.max || !wkRevealed(id)) { sfx('nope'); return false; }
+  const cost = wkPriceAt(w, n);
+  if (META.shards < cost) { sfx('nope'); return false; }
+  const ok = metaTry(() => {
+    META.shards -= cost; META.ups[id] = n + 1;
+    (META.wk.paid[id] || (META.wk.paid[id] = [])).push(cost);
+    return true;
+  });
+  WK_UI.msg = ok ? '' : 'Your purchase could not be saved, so nothing was spent. Try again.';
+  if (ok) sfx('buy'); else sfx('nope');
+  renderWorkshop();
+  return ok;
+}
+/* ---------- the Workshop in play: every effect reads g.wk, set once per run from the host's ranks ---------- */
+/* Backbeat: a campaign charm sold only as a bonus listing; it is not in any random pool or Lucky Start */
+CH.beat = { id: 'beat', name: 'Backbeat', ab: 'BEAT', k: 'beat', r: 'u', cost: RAR.u.cost,
+  desc: 'After a third sword swing connects, your next shot that hits this room also strikes the nearest other foe within 4 units for 50% of its damage. One charge at a time.', fn: () => false };
+KLBL.beat = 'COMBO + SHOT';
+const WK_FINDS = { c: 67, u: 25, r: 8 };
+function wkBeatOn(p) { return !!(p && p.wk && p.wk.beatC === (g.roomN | 0) && !g.roomDone); }
+/* a direct third swing connected: charge the charm (one charge; two foes hit by one finisher still give one) */
+function wkBeatArm(pl) {
+  if (!pl || versus || g.roomDone) return;
+  if (withP(pl, () => hasCharm('beat'))) pwk(pl).beatC = g.roomN | 0;
+}
+/* the shot that hits spends it on the nearest other live foe within 4 units of the hit, ties to the older foe.
+   The bonus hit is plain damage: no new crit roll, no follow-ups, no charm counters. No target: keep the charge */
+function wkBeatFire(e, dmg) {
+  const p = g.p; if (!wkBeatOn(p) || !hasCharm('beat')) return false;
+  let best = null, bd = Infinity;
+  for (const o of g.enemies) {
+    if (o === e || o.dead || o.spawnT > 0 || o.off) continue;
+    const d = foeDist(e, o); if (d > 4) continue;
+    if (d < bd || (d === bd && (o.id | 0) < (best.id | 0))) { best = o; bd = d; }
+  }
+  if (!best) return false;
+  const n = dmg * 0.5;
+  if (!damageEnemy(best, n, 0, 0, 0, null)) return false;
+  p.wk.beatC = -1;
+  const P = popAt(best); pop(fmt(n), P[0], P[1], P[2], 'shot'); pop('BACKBEAT', P[0], P[1] + 0.5, P[2], 'word');
   return true;
+}
+/* Wider Choice: the first power offer from a won room in each zone gets a fourth distinct card. A room that already
+   gives a fourth card saves it for later in the zone; with no fourth legal card, try again later. Rerolls keep the width */
+function wkAddCard(ch) {
+  const ids = ch.map(b => b && b.id);
+  const pool = POWERS.concat(DUOS).filter(canTake).filter(P => (P.duo || P.max > 1 || !lv(P.id)) && ids.indexOf(P.id) < 0);
+  if (!pool.length) return ch;
+  return ch.concat([sideRoll(0x57D3, () => pool[Math.floor(PR() * pool.length)])]);
+}
+function wkWiden(ch, n, re) {
+  const p = g.p; if (!g.wk || !g.wk.wider || !p || !ch.length) return ch;
+  const W = pwk(p), z = g.areasDone.length;
+  if (re) return W.wideNow && ch.length === 3 ? wkAddCard(ch) : ch;
+  W.wideNow = 0;
+  if (W.wideZ === z || g.wkRoomPick !== (g.roomN | 0) || n > 3 || ch.length >= 4) return ch;
+  const out = wkAddCard(ch); if (out.length < 4) return ch;
+  W.wideZ = z; W.wideNow = 1;
+  return out;
+}
+/* Lost and Found: remember the charms left on a resolved charm reward, newest reward last, left to right */
+function wkPassed(hand, b) {
+  if (!g.wk || !g.wk.lost || !g.p || !Array.isArray(hand)) return;
+  const ids = hand.filter(c => c && c !== b && c.id && CH[c.id] && c.id !== 'beat').map(c => c.id);
+  if (!ids.length) return;
+  const W = pwk(g.p); W.passed.push(ids); if (W.passed.length > 8) W.passed.shift();
+}
+/* bonus listings on a shop's first opening in a hub; they stay through refreshes and go when you leave the hub */
+function wkBonusStock(reg, keep) {
+  const p = g.p; if (!g.wk || !p || versus || g.practice) return;
+  const W = pwk(p), have = id => !!hasCharm(id) || reg.some(it => it.id === id) || keep.some(it => it.id === id);
+  if (g.wk.lost && W.passed.length) {
+    let id = null;
+    for (let i = W.passed.length - 1; i >= 0 && !id; i--) for (const c of W.passed[i]) if (CH[c] && !have(c)) { id = c; break; }
+    if (id) { keep.push({ t: 'charm', id, b: 'lost' }); W.passed = []; }
+  }
+  const ad = g.areasDone;
+  if (g.wk.beat && !W.beatShop && ad.length && ad[ad.length - 1] === 'drum' && !have('beat')) { keep.push({ t: 'charm', id: 'beat', b: 'beat' }); W.beatShop = 1; }
+}
+/* Bounty Doors: the first fork in zones 2 and 5 marks one door. Side-view zones have no fork, so no bounty there */
+function wkBountyDoor() {
+  const nd = g.nextDoors, z = g.areasDone.length;
+  if (!g.wk || !g.wk.bounty || g.practice || versus || !nd || nd.length < 2 || g.view === 'side' || (z !== 1 && z !== 4) || g.bountyZ === z) return;
+  g.bountyZ = z;
+  nd[sideRoll(0xB0B7 + z, () => Math.floor(R() * nd.length))].bounty = 1;
+}
+function wkBountyWin() {
+  eachP(pl => { pl.dice = (pl.dice | 0) + 1; pop('BOUNTY · +1 DIE', pl.x, (g.view === 'side' ? pl.y : 0) + 2.4, g.view === 'side' ? 0.5 : pl.z, 'gold'); });
+  sfx('coin');
+}
+/* Twin Lessons: the newest Duo with a base power below its cap in each of its families; per family the highest level, ties by list order */
+function twinPair() {
+  const p = g.p; if (!p) return null;
+  const acq = pwk(p).acq, ds = DUOS.filter(D => lv(D.id) > 0);
+  ds.sort((a, b) => acq.lastIndexOf(b.id) - acq.lastIndexOf(a.id) || DUOS.indexOf(a) - DUOS.indexOf(b));
+  const best = f => { let o = null; for (const P of POWERS) if (P.fam === f && !P.duo && !P.evo && !P.rule && lv(P.id) > 0 && lv(P.id) < P.max && (!o || lv(P.id) > lv(o.id))) o = P; return o; };
+  for (const D of ds) { const a = best(D.fams[0]), b = best(D.fams[1]); if (a && b) return [a.id, b.id]; }
+  return null;
+}
+function prizeList() {
+  const l = PRIZES.slice();
+  if (g.wk && g.wk.twins && wkCampaign()) {
+    const t = twinPair();
+    if (t) l.push({ id: 'twins', name: 'Twin Lessons', desc: '+1 level to ' + PW[t[0]].name + ' and ' + PW[t[1]].name + ', and +10 gold.' });
+  }
+  return l;
+}
+function wkTwins() {
+  const t = twinPair();
+  if (t) { gainPower(t[0]); gainPower(t[1]); popMe('TWIN LESSONS', 'word'); }
+  g.gold += 10; popMe('+10 gold', 'gold');
+}
+/* a Duo or an evolution joined the build: the Recipe Book records it, and a Duo reveals the Twin Lessons blueprint */
+function wkGot(P) {
+  const p = g.p; if (!p || versus) return;
+  pwk(p).acq.push(P.id);
+  if (!wkCampaign()) return;
+  wkEvent('rec', { x: P.id, id: P.id }, [p]);
+  if (P.duo) wkEvent('bp', { x: 'twins', id: 'twins' }, [p]);
+}
+/* an area room won: its payout, a bounty, and the blueprints found there */
+function wkAreaWin(mini, bossRoom, bty) {
+  if (g.area === 'final') { wkEvent('chair'); return; }
+  if (mini) wkEvent('mini');
+  else if (bossRoom) wkEvent('boss', { z: g.area, d: g.areasDone.length });
+  else {
+    wkEvent('room', { c: g.roomHits === 0 ? 1 : 0 });
+    g.wkRoomPick = g.roomN | 0;
+    if (bty && g.roomHits === 0) wkBountyWin();
+  }
+  if (!wkCampaign()) return;
+  const A = g.ad || {};
+  if (g.area === 'bullet' && A.flipBy && A.flipBy.length) wkEvent('bp', { x: 'lost', id: 'lost' }, A.flipBy);
+  if (g.area === 'vault' && A.relicBy && A.relicBy.length && !mini && !bossRoom) wkEvent('bp', { x: 'bounty', id: 'bounty' }, A.relicBy);
+  if (g.area === 'drum' && A.beatBy && A.beatBy.length) wkEvent('bp', { x: 'beat', id: 'beat' }, A.beatBy);
 }
 /* ----- the hero's look: body colour, glow colour (visor, chest, blade) and a head piece; saved with the shards.
    Co-op heroes keep their player colours, so the look shows when you play alone. ----- */
@@ -19884,29 +20211,158 @@ function renderStart() {
   mk(bc, !sc, 'RANDOM', 'Random charm', 'A random charm every run.', () => setStart('_charm', 0));
   CAMPAIGN_CHARMS.forEach((C, i) => { if (START_CHARM(C)) mk(bc, sc === i + 1, (C.fam ? famTag(C.fam)+' · ' : '')+(C.r === 'c' ? 'COMMON' : 'UNCOMMON'), C.name, C.desc, () => setStart('_charm', i + 1)); });
 }
+/* ---------- Character → Workshop: three categories, the Recipe Book and refunds ---------- */
+const WK_UI = { msg: '', ref: null };
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+function wkEsc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+/* the cheapest rank you can buy now or later; a clue when only undiscovered blueprints remain */
+function wkNextRank() {
+  let best = null;
+  for (const w of WORK) { const n = mlv(w.id); if (n >= w.max || !wkRevealed(w.id)) continue; const c = wkPriceAt(w, n); if (!best || c < best.c) best = { w, n, c }; }
+  if (best) return 'Cheapest next rank: <b>' + best.w.name + (best.w.max > 1 ? ' ' + ROMAN[best.n + 1] : '') + '</b> for ' + best.c + ' shards' +
+    (best.c <= META.shards ? ', ready to buy in Character.' : ', ' + (best.c - META.shards) + ' more to go.');
+  const hid = WORK.find(w => w.cat === 'disc' && !wkRevealed(w.id));
+  return hid ? 'Next blueprint clue: ' + hid.clue : '';
+}
+function wkResultHtml() {
+  const W = META.wk, r = W.run && W.run.id === g.runId ? W.run : { b: 0, f: 0, d: [] }, n = r.b + r.f;
+  let h = g.practice ? 'Practice shards <b>' + n + '</b> saved.'
+    : '<b>' + r.b + '</b> earned in combat &middot; <b>' + r.f + '</b> first-time bonuses &middot; <b>' + n + '</b> saved this run.';
+  h += '<br>Balance <b>' + META.shards + '</b> shards. Spend them in Character on the title screen.';
+  if (r.d.length) h += '<br>Discoveries: ' + r.d.map(wkEsc).join(' &middot; ');
+  const nx = wkNextRank(); if (nx) h += '<br>' + nx;
+  return h;
+}
+function wkCard(w) {
+  const n = mlv(w.id), maxed = n >= w.max, seen = wkRevealed(w.id), el = document.createElement('button');
+  el.className = 'card'; el.dataset.wk = w.id;
+  if (w.cat === 'disc' && !seen) {
+    el.innerHTML = '<span class="k">DISCOVERY &middot; BLUEPRINT NOT FOUND</span><div class="n">Undiscovered</div><div class="st">Clue: ' + wkEsc(w.clue) + '</div><div class="s">Reveal it in a run to see its price.</div>';
+    el.disabled = true; el.style.opacity = '0.6';
+    return el;
+  }
+  const cost = maxed ? 0 : wkPriceAt(w, n), oldP = !maxed && cost < w.cost[n];
+  const k = w.cat === 'disc' ? (maxed ? 'DISCOVERY &middot; <span class="own">OWNED &#10003;</span>' : 'DISCOVERY &middot; BLUEPRINT FOUND') : 'PERMANENT &middot; ' + n + '/' + w.max;
+  const st = w.cat === 'disc' ? w.desc(1) : (n ? w.desc(n) : 'none yet') + (maxed ? '' : ' &rarr; <b>' + w.desc(n + 1) + '</b>');
+  el.innerHTML = '<span class="k">' + k + '</span><div class="n">' + w.name + (w.max > 1 && !maxed ? ' <span class="lv">' + ROMAN[n + 1] + '</span>' : '') + '</div>' +
+    '<div class="st">' + st + '</div>' +
+    '<div class="s">' + (maxed ? (w.cat === 'disc' ? 'Owned. Works in every run.' : 'Maxed') : cost + ' shards' + (oldP ? ' (your old price)' : '') + ' &middot; ' + (cost > META.shards ? (cost - META.shards) + ' short' : (META.shards - cost) + ' left after purchase')) + '</div>';
+  el.disabled = maxed || META.shards < cost;
+  if (el.disabled && !maxed) el.style.opacity = '0.5';
+  el.addEventListener('click', () => buyWork(w.id));
+  return el;
+}
 function renderWorkshop() {
   renderStart(); renderLook();
   const box = $('workList'); if (!box) return;
-  const ranks = WORK.reduce((sum, w) => sum + mlv(w.id), 0);
-  const cap = WORK.reduce((sum, w) => sum + w.max, 0);
-  const next = WORK.filter(w => mlv(w.id) < w.max).map(w => w.cost[mlv(w.id)]);
-  const ready = next.filter(cost => cost <= META.shards).length;
-  const status = !next.length ? 'Fully upgraded' : ready ? ready + (ready === 1 ? ' upgrade affordable' : ' upgrades affordable')
-    : (Math.min(...next) - META.shards) + ' more to unlock the next rank';
-  $('workShards').textContent = META.shards + ' shards · ' + ranks + '/' + cap + ' ranks · ' + status + (SAVE.cloud ? ' · account save' : ' · device save');
+  const ranks = WORK.reduce((s, w) => s + mlv(w.id), 0);
+  const open = WORK.filter(w => mlv(w.id) < w.max), next = open.filter(w => wkRevealed(w.id)).map(w => wkPriceAt(w, mlv(w.id)));
+  const ready = next.filter(c => c <= META.shards).length;
+  const status = !open.length ? 'Fully upgraded' : ready ? ready + (ready === 1 ? ' upgrade affordable' : ' upgrades affordable')
+    : next.length ? (Math.min(...next) - META.shards) + ' more to unlock the next rank' : 'Find a blueprint to buy the next rank';
+  $('workShards').textContent = META.shards + ' shards · ' + ranks + '/' + WK_RANKS + ' ranks · ' + status + (SAVE.cloud ? ' · account save' : ' · device save');
   box.innerHTML = '';
-  for (const w of WORK) {
-    const n = mlv(w.id), el = document.createElement('button');
-    el.className = 'card';
-    const maxed = n >= w.max, cost = maxed ? 0 : w.cost[n];
-    el.innerHTML = '<span class="k">PERMANENT · ' + n + '/' + w.max + '</span><div class="n">' + w.name + '</div>' +
-      '<div class="st">' + (n ? w.desc(n) : 'none yet') + (maxed ? '' : ' &rarr; <b>' + w.desc(n + 1) + '</b>') + '</div>' +
-      '<div class="s">' + (maxed ? 'Maxed' : cost + ' shards · ' + (cost > META.shards ? (cost - META.shards) + ' short' : (META.shards - cost) + ' left after purchase')) + '</div>';
-    el.disabled = maxed || META.shards < cost;
-    if (el.disabled) el.style.opacity = '0.5';
-    el.addEventListener('click', () => buyWork(w.id));
-    box.appendChild(el);
+  if (WK_UI.msg) { const m = document.createElement('p'); m.className = 'small wkmsg'; m.textContent = WK_UI.msg; box.appendChild(m); }
+  for (const C of WORK_CATS) {
+    const hd = document.createElement('div'); hd.className = 'wkcat';
+    const ws = WORK.filter(w => w.cat === C.id), have = ws.reduce((s, w) => s + mlv(w.id), 0), cap = ws.reduce((s, w) => s + w.max, 0);
+    hd.innerHTML = '<h4>' + C.name + ' <span>' + have + '/' + cap + '</span></h4><p class="small">' + C.note + '</p>';
+    box.appendChild(hd);
+    const row = document.createElement('div'); row.className = 'cards';
+    for (const w of ws) row.appendChild(wkCard(w));
+    box.appendChild(row);
   }
+  renderBook(); renderRefunds();
+}
+/* the Recipe Book: every evolution and Duo you have made in a campaign, kept between runs */
+function renderBook() {
+  const box = $('wkBook'); if (!box) return;
+  const W = META.wk, got = id => W.rec.indexOf(id) >= 0;
+  const ne = EVOS.filter(E => got(E.id)).length, nd = DUOS.filter(D => got(D.id)).length;
+  let h = '<p class="small">' + ne + ' of ' + EVOS.length + ' evolutions and ' + nd + ' of ' + DUOS.length + ' Duos recorded. Make one in a campaign to add it, even if the run ends in defeat.</p><div class="wkbook">';
+  for (const E of EVOS) h += got(E.id)
+    ? '<div><b>' + E.name + '</b> &middot; ' + PW[E.base].name + ' Lv 3 + ' + (CH[E.charm] ? CH[E.charm].name : E.charm) + '<br>' + E.desc + '</div>'
+    : '<div class="no"><b>Unknown evolution</b><br>Not made yet.</div>';
+  for (const D of DUOS) h += got(D.id)
+    ? '<div><b>' + D.name + '</b> &middot; Duo: ' + D.fams.map(f => FAM[f] ? FAM[f].name : f).join(' + ') + ' powers<br>' + D.desc + '</div>'
+    : '<div class="no"><b>Unknown Duo</b><br>Not made yet.</div>';
+  box.innerHTML = h + '</div>';
+}
+/* refunds: locked until 3 different zone bosses are beaten in campaigns, then free and unlimited */
+function wkRefundPreview(sel) {
+  let back = 0; const lost = [], notes = [];
+  for (const w of WORK) {
+    const k = sel[w.id] | 0, n = mlv(w.id); if (k <= 0 || k > n) continue;
+    const r = META.wk.paid[w.id] || []; for (let i = n - k; i < n; i++) back += r[i] | 0;
+    lost.push(w.name + ': ' + (w.cat === 'disc' ? 'removed from future runs' : w.desc(n) + ' &rarr; ' + (n - k ? w.desc(n - k) : 'none')));
+    if (w.id === 'charm' && k === n && (mlv('_charm') || mlv('_redraw'))) notes.push('Your Lucky Start pick is cleared. Buying it again starts with a random charm.');
+    if (w.cat === 'disc') notes.push(w.name + ' stays revealed, so you can buy it again.');
+  }
+  return { back, lost, notes };
+}
+function wkRefund(tok, sel) {
+  const R = WK_UI.ref;
+  if (R && R.busy) return 'busy';
+  if (!META.wk.refund) return 'locked';
+  if (tok !== META.wk.rev) { if (R) { R.tok = META.wk.rev; R.err = 'Your Workshop changed since this preview. Check it and confirm again.'; } return 'stale'; }
+  for (const id in sel) if ((sel[id] | 0) > mlv(id) || (sel[id] | 0) < 0 || !WK[id]) { if (R) R.err = 'That refund no longer matches your ranks. Check it again.'; return 'stale'; }
+  const P = wkRefundPreview(sel); if (!P.lost.length) return 'empty';
+  if (R) R.busy = true;
+  const ok = metaTry(() => {
+    for (const w of WORK) {
+      const k = sel[w.id] | 0, n = mlv(w.id); if (k <= 0) continue;
+      const r = META.wk.paid[w.id] || [];
+      META.shards += r.slice(n - k, n).reduce((s, v) => s + (v | 0), 0);
+      r.length = n - k;
+      if (n - k) { META.ups[w.id] = n - k; META.wk.paid[w.id] = r; } else { delete META.ups[w.id]; delete META.wk.paid[w.id]; }
+      if (w.id === 'charm' && n - k === 0) { delete META.ups._charm; delete META.ups._redraw; }
+      if (w.cat === 'disc' && META.wk.bp.indexOf(w.id) < 0) META.wk.bp.push(w.id);
+    }
+    return true;
+  });
+  if (R) R.busy = false;
+  if (!ok) { if (R) R.err = 'The refund could not be saved, so nothing changed. Try again.'; renderWorkshop(); return 'failed'; }
+  WK_UI.ref = null; WK_UI.msg = 'Refunded ' + P.back + ' shards.';
+  sfx('coin'); renderWorkshop();
+  return 'ok';
+}
+function renderRefunds() {
+  const box = $('wkRefund'); if (!box) return;
+  const W = META.wk, R = WK_UI.ref;
+  let h = W.refund ? '<p class="small">Refunds are unlocked: return any rank for exactly what you paid, as often as you like.</p>'
+    : '<p class="small">Defeat 3 different zone bosses to unlock refunds. ' + Math.min(3, W.marks.length) + '/3 found. Your progress carries over.</p>';
+  h += '<ul class="wkmarks">' + WK_ZONES.map(z => { const on = W.marks.indexOf(z) >= 0; return '<li class="' + (on ? 'on' : '') + '">' + (on ? '&#10003; ' : '&#9675; ') + wkBossName(z) + ' <i>' + wkZoneName(z) + '</i></li>'; }).join('') + '</ul>';
+  box.innerHTML = h;
+  if (!W.refund) return;
+  const owned = WORK.filter(w => mlv(w.id) > 0);
+  if (!R) {
+    const b = document.createElement('button'); b.className = 'btn ghost'; b.id = 'wkRefBtn'; b.textContent = 'Review refunds';
+    b.disabled = !owned.length; if (!owned.length) b.textContent = 'Review refunds (nothing bought yet)';
+    b.addEventListener('click', () => { WK_UI.ref = { tok: META.wk.rev, sel: {}, busy: false, err: '' }; WK_UI.msg = ''; sfx('pick'); renderWorkshop(); });
+    box.appendChild(b);
+    return;
+  }
+  const pn = document.createElement('div'); pn.className = 'wkref';
+  for (const w of owned) {
+    const n = mlv(w.id), k = Math.min(n, R.sel[w.id] | 0), row = document.createElement('div'); row.className = 'row';
+    const paid = META.wk.paid[w.id] || [];
+    row.innerHTML = '<span><b>' + w.name + '</b> ' + (w.max > 1 ? 'rank ' + n + '/' + w.max : 'owned') + (k ? ' &middot; return ' + (w.max > 1 ? ROMAN.slice(n - k + 1, n + 1).reverse().join(', ') : 'it') + ' for ' + paid.slice(n - k, n).reduce((s, v) => s + v, 0) : '') + '</span>';
+    const mk = (t, d) => { const b = document.createElement('button'); b.className = 'sw txt'; b.textContent = t; b.addEventListener('click', () => { R.sel[w.id] = Math.max(0, Math.min(n, (R.sel[w.id] | 0) + d)); R.err = ''; sfx('pick'); renderWorkshop(); }); row.appendChild(b); };
+    mk('−', -1); mk('+', 1);
+    pn.appendChild(row);
+  }
+  const P = wkRefundPreview(R.sel), sm = document.createElement('p'); sm.className = 'small';
+  sm.innerHTML = P.lost.length ? 'You lose: ' + P.lost.join(' &middot; ') + '<br>Shards back: <b>' + P.back + '</b> &middot; new balance <b>' + (META.shards + P.back) + '</b>' + (P.notes.length ? '<br>' + P.notes.join(' ') : '') + '<br>Lifetime shards, refund progress, blueprints and the Recipe Book stay.'
+    : 'Choose ranks to return, highest first.';
+  pn.appendChild(sm);
+  if (R.err) { const e = document.createElement('p'); e.className = 'small wkmsg'; e.textContent = R.err; pn.appendChild(e); }
+  const ok = document.createElement('button'); ok.className = 'btn'; ok.id = 'wkRefOk'; ok.textContent = R.err && /saved/.test(R.err) ? 'Try again' : 'Confirm refund';
+  ok.disabled = !P.lost.length;
+  ok.addEventListener('click', () => { if (ok.disabled) return; ok.disabled = true; wkRefund(R.tok, Object.assign({}, R.sel)); });
+  const no = document.createElement('button'); no.className = 'btn ghost'; no.id = 'wkRefNo'; no.textContent = 'Cancel';
+  no.addEventListener('click', () => { WK_UI.ref = null; sfx('pick'); renderWorkshop(); });
+  pn.appendChild(ok); pn.appendChild(no);
+  box.appendChild(pn);
 }
 function refreshMetaUi() {
   const t = $('metaLine');
@@ -20545,7 +21001,7 @@ const NET = (function () {
     const p2 = sl && sl.pl, nx = nxOf(p2);
     if (nx && nx.gpick) return { s: 'gp', n: nx.gpick.n, k: nx.gpick.k, l: nx.gpick.l.map(b => (b && b.id) || '') };
     if (nx && nx.shop && nx.stock) {
-      return { s: 'gs', gd: g.gold, l: nx.stock.slice(0, 8).map(it => [it.t, it.id]), rr: nx.rr, hb: g.healBuys || {}, sm: Math.round((g.shopMul || 1) * 100),
+      return { s: 'gs', gd: g.gold, l: nx.stock.slice(0, 10).map(it => [it.t, it.id]), rr: nx.rr, hb: g.healBuys || {}, sm: Math.round((g.shopMul || 1) * 100),
         hp: [Math.max(0, Math.round(p2.hp)), Math.round(p2.maxHp)], hu: g.ps.some(pl => !pl.dead && pl.hp < pl.maxHp) ? 1 : 0, m: nx.msg || '' };
     }
     if (g.ui === 'pick' && g.scene !== 'hub') return { s: 'pick', k: g.pickKind, l: (g.choices || []).slice(0, 4).map(b => (b && b.id) || '') };
@@ -20726,6 +21182,7 @@ const NET = (function () {
     if (!h.B) { h.B = {}; bSave(h.B); g.curB = h.B; }
     p2.B = freshB(); p2.slot = sl.k;
     p2.maxHp = p2.maxHp + 10 * mlv('vigor'); p2.hp = p2.maxHp; p2.dashMax = 1; p2.dashCharges = 1;
+    if (g.wk && g.wk.spare) p2.dice = (p2.dice | 0) + 1;
     p2.ammoMax = withP(p2, magSize); p2.ammo = p2.ammoMax;
     /* a friend who joins mid-run gets one power per room already won, so they can keep up */
     p2.nx = { gq: ['insp'].concat(new Array(Math.min(8, g.roomsWon || 0)).fill('bless')), gpick: null, gpn: 0, shop: false, left: false, stock: null, rr: 0, healed: false, cqN: -1, msg: '' };
@@ -20969,7 +21426,7 @@ const NET = (function () {
       while (g.queue.length && !nx.gpick && n++ < 12) {
         const k = g.queue[0];
         if (k === 'insp') { g.queue.shift(); showPick('insp', shuffle(INSPS.slice()).slice(0, 3)); }
-        else if (k === 'prize') { g.queue.shift(); showPick('prize', PRIZES.slice()); }
+        else if (k === 'prize') { g.queue.shift(); showPick('prize', prizeList()); }
         else if (GPK.indexOf(k) < 0) g.queue.shift();
         else if (!rawONP()) break;
       }
@@ -20981,14 +21438,16 @@ const NET = (function () {
     const b = P.l[i], k = P.k;
     nx.gpick = null;
     capture(p2, () => {
+      if (p2.wk) p2.wk.wideNow = 0;
       if (k === 'insp') {
         g.insp = b.id; nx.stock = null;
       } else if (k === 'mastery') gainMast(b.id);
       else if (k === 'gift') { if (b.gk === 'insp') gainInsp(b.id); else gainMast(b.id); }
-      else if (k === 'charm' || k === 'trade') takeCharmCard(k,b);
+      else if (k === 'charm' || k === 'trade') { if (k === 'charm') wkPassed(P.l, b); takeCharmCard(k,b); }
       else if (k === 'prize') {
         if (b.id === 'feast') { for (const pl of g.ps) if (!pl.dead) withP(pl, () => _heal(pl.maxHp)); }
         else if (b.id === 'hoard') { g.gold += 30; popMe('+30 gold', 'gold'); }
+        else if (b.id === 'twins') wkTwins();
         else g.queue.unshift('bless', 'bless');
       } else { gainPower(b.id); if (b.id === 'pockets') syncMag(false); }
     });
@@ -21589,7 +22048,7 @@ const NET = (function () {
     if (kind === 'insp') return INSPS.find(I => I.id === id) || null;
     if (kind === 'mastery') return MASTERIES.find(M2 => M2.id === id) || null;
     if (kind === 'gift') { const M3 = MASTERIES.find(M2 => M2.id === id), I3 = INSPS.find(I => I.id === id); return M3 ? Object.assign({}, M3, { gk: 'mastery' }) : I3 ? Object.assign({}, I3, { gk: 'insp' }) : null; }
-    if (kind === 'prize') return PRIZES.find(P2 => P2.id === id) || null;
+    if (kind === 'prize') return PRIZES.find(P2 => P2.id === id) || (id === 'twins' ? { id: 'twins', name: 'Twin Lessons', desc: '+1 level to each side of a Duo you built, and +10 gold.' } : null);
     return null;
   }
   function roCard(b, kind, note) {
@@ -23867,6 +24326,9 @@ const NET = (function () {
     desync: 0, leadShell: null, stall: 0, stallAt: 0, tagAt: 0, beginAt: 0, hostRb: false, credited: false, sv: null, rolls: 0, reFrames: 0 };
   /* state that lives outside g: the vault's seen list, the co-op slots the run uses, the hub's doors */
   RB_EXTRA.push(TV_SEEN, RS.gs, gates);
+  /* shards and discoveries settle only once every phone's presses up to that step are known (WORKSHOP.md co-op) */
+  WKNET.on = () => RS.on; WKNET.frame = () => RS.on && RS.sim ? RS.simF | 0 : -1; WKNET.me = () => RS.on ? RS.me : 0;
+  WKNET.idx = p => RS.on ? RS.pls.indexOf(p) : g.ps.indexOf(p); WKNET.conf = () => RS.on ? rbConf() : Infinity;
   RB_XLETS.push([() => TRS.curse, v => { TRS.curse = v; }], [() => TRS.ord, v => { TRS.ord = v; }], [() => TRS.pactLast, v => { TRS.pactLast = v; }],
     [() => TRS.hintT, v => { TRS.hintT = v; }], [() => S.hostOnly, v => { S.hostOnly = v; }], [() => S.gWait, v => { S.gWait = v; }],
     [() => H.gpn, v => { H.gpn = v; }], [() => H.hint, v => { H.hint = v; }]);
@@ -24229,6 +24691,7 @@ const NET = (function () {
     else if ('bswrhx'.indexOf(t) >= 0) guestShopCmd(pl, t, a, b);
   }
   function rbSim(fr) {
+    RS.simF = fr;
     if (fr % RB_K === 0 && fr !== RS.loadF && fr >= Math.floor(RS.c0 / RB_K) * RB_K) RS.snaps.set(fr, rbSave());
     if (fr % RS.hashEvery === 0) { RS.myH.set(fr, rbHash(false)); if (RS.dbg && fr <= RS.dbg) RS.dumps.set(fr, rbDumpAll()); }
     if (RB.atF && RB.atF[fr]) RB.atF[fr]();   // tests only: run the same game event on every phone at the same step
@@ -24297,6 +24760,7 @@ const NET = (function () {
   }
   function rbAfter(now) {
     const conf = rbConf();
+    if (RS.rbTo === Infinity && g.wkEv && g.wkEv.length) wkFlush(conf);
     if (RS.rbTo === Infinity) for (const [fr, h] of RS.myH) {
       if (fr > conf || fr >= RS.f) continue;
       RS.myH.delete(fr);
@@ -24510,6 +24974,7 @@ const NET = (function () {
       for (const k of st.sl) RS.gs[k] = newSlot(k, null);
       RW.s = st.seed >>> 0; RP.s = hash2(st.seed, 1) >>> 0;
       newRun(st.lv, st.pr ? { area: st.pr.area, room: st.pr.room } : undefined);
+      g.runId = 'n' + st.sid;   // the shared run: the same event names on every phone
       RS.pls = [g.p].concat(st.sl.map(k => RS.gs[k] && RS.gs[k].pl));
       RS.lp = RS.pls[me] || null;
       for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
@@ -24545,10 +25010,10 @@ const NET = (function () {
     RS.paused = false; RS.cc = null;
     rbButtons(false);
   }
+  /* leaving or finishing: settle every event this phone knows is real (a dropped friend's frames count as known) */
   function rbCredit() {
     if (RS.credited) return; RS.credited = true;
-    const n = g.runShards || 0;
-    if (n > 0) { META.shards += n; META.total += n; try { saveMeta(); } catch (e) { /* ignore */ } }
+    try { wkFlush(rbConf()); } catch (e) { /* ignore */ }
   }
   function rbStop() { if (!RS.on) return; if (!RS.fin) rbCredit(); rbHalt(true); }
   function rbFinish() {
@@ -24682,15 +25147,6 @@ const NET = (function () {
   endRun = function (win) {
     if (RS.sim) { g.mode = win ? 'win' : 'lose'; if (win && g.p) g.score += g.p.hp * 12; return; }
     return _rbER.apply(this, arguments);
-  };
-  gainShards = function (n) {
-    if (RS.sim) {
-      if (!n) return;
-      g.runShards = (g.runShards || 0) + n;
-      const p = g.p; if (p) pop('+' + n + ' shards', p.x, (g.view === 'side' ? p.y : 0) + 2.1, g.view === 'side' ? 0.5 : p.z, 'gold');
-      return;
-    }
-    return _rbGS.apply(this, arguments);
   };
   showScreen = function () { if (RS.sim) return; return _rbSS.apply(this, arguments); };
   releaseInputs = function () { if (RS.sim) return; return _rbRI.apply(this, arguments); };
@@ -24970,7 +25426,7 @@ function powerChoices(onlyLevel) {
   }
   return out;
 }
-function rollRar() { let r = PR() * 100; for (const k of ['c', 'u', 'r']) { r -= RAR[k].w; if (r < 0) return k; } return 'c'; }
+function rollRar() { const w = g.wk && g.wk.finds ? WK_FINDS : null; let r = PR() * 100; for (const k of ['c', 'u', 'r']) { r -= w ? w[k] : RAR[k].w; if (r < 0) return k; } return 'c'; }
 function charmChoices(n, avoid) {
   const out = [];
   for (let tries = 0; out.length < n && tries < 80; tries++) {
@@ -24992,7 +25448,7 @@ function openNextPick() {
     }
     else if (k === 'gold') { const n = 8 + 8 * lvU + 4 * more; g.gold += n; popMe('+' + n + ' gold', 'gold'); sfx('coin'); }
     else if (k === 'heart') heal(Math.round(TUNE.doorHp * (1 + 0.5 * (lvU + more))));
-    else if (k === 'prize') { showPick('prize', PRIZES.slice()); return true; }
+    else if (k === 'prize') { showPick('prize', prizeList()); return true; }
   }
   return false;
 }
@@ -25092,12 +25548,13 @@ function cardEl(b, kind) {
 const PICK_TITLE = { prize: 'Pick a boss prize', bless: 'Pick a power', level: 'Level up a power', charm: 'Pick a free charm', insp: 'Pick your inspiration', mastery: 'Pick a mastery', gift: 'Pick a mastery or inspiration' };
 /* lucky dice: bought at the Support shop, each one rerolls the cards of one pick you get after a room or a boss */
 const DICE_KINDS = ['bless', 'level', 'charm', 'mastery', 'gift'];
-function pickList(kind) {
+function pickList(kind, re) {
   const n = 3 + Math.min(1, (g.pickUp && g.pickUp.more) | 0);   // v98: a room's prize can add a fourth card
   const fill = (l, gen) => { const ids = {}; l.forEach(b => { ids[b.id] = 1; }); for (let t = 0; t < 6 && l.length < n; t++) for (const b of gen()) { if (l.length >= n) break; if (b && !ids[b.id]) { ids[b.id] = 1; l.push(b); } } return l; };
   if (kind === 'bless' || kind === 'level') {
     const gen = () => { let ch = powerChoices(kind === 'level'); if (!ch.length && kind === 'level' && !POWERS.some(P=>lv(P.id))) ch = powerChoices(false); return ch; };
-    const ch = gen(); return ch.length && n > 3 ? fill(ch, gen) : ch;
+    const ch = gen(), out = ch.length && n > 3 ? fill(ch, gen) : ch;
+    return kind === 'bless' ? wkWiden(out, n, re) : out;
   }
   if (kind === 'charm') return charmChoices(n, g.charms);
   if (kind === 'mastery') return shuffle(MASTERIES.filter(M => !hasMast(M.id))).slice(0, n);
@@ -25117,7 +25574,7 @@ function pickBoost(more, lvl) { const u = g.pickUp || (g.pickUp = { more: 0, lv:
 function rerollPick() {
   const p = g.p;
   if (g.ui !== 'pick' || DICE_KINDS.indexOf(g.pickKind) < 0 || !p || (!freePowerRoll(p, g.pickKind) && (p.dice | 0) <= 0)) return false;
-  const l = pickList(g.pickKind); if (!l.length) return false;
+  const l = pickList(g.pickKind, true); if (!l.length) return false;
   if (freePowerRoll(p, g.pickKind)) p.firstRoll = false; else p.dice--;
   showPick(g.pickKind, l);
   return true;
@@ -25164,6 +25621,7 @@ function gainPower(id) {
   const p = g.p, P = PW[id], def=P||BO[id];
   if(!def || (!versus && lv(id)>=def.max))return false;
   g.bl[id] = lv(id) + 1;
+  if (P && (P.evo || P.duo)) wkGot(P);
   if (P && P.fam && g.fams.indexOf(P.fam) < 0) g.fams.push(P.fam);
   if (id === 'dodge') { p.dashMax = 1 + lv('dodge'); p.dashCharges = p.dashMax; }
   if (id === 'heart') { p.maxHp += 20; heal(20); }
@@ -25171,8 +25629,9 @@ function gainPower(id) {
 }
 function choose(i) {
   if (g.ui !== 'pick' || !g.choices[i]) return;
-  const b = g.choices[i], k = g.pickKind;
+  const b = g.choices[i], k = g.pickKind, hand = g.choices;
   if (freePowerRoll(g.p, k)) g.p.firstRoll = false;
+  if (g.p && g.p.wk) g.p.wk.wideNow = 0;
   const prize=g.pickUp;
   if(DICE_KINDS.includes(k))g.pickUp=null;
   g.ui = null; g.choices = [];
@@ -25182,10 +25641,11 @@ function choose(i) {
     g.insp = b.id; g.stock = null;
   } else if (k === 'mastery') gainMast(b.id);
   else if (k === 'gift') { if (b.gk === 'insp') gainInsp(b.id); else gainMast(b.id); }
-  else if (k === 'charm' || k === 'trade') takeCharmCard(k,b);
+  else if (k === 'charm' || k === 'trade') { if (k === 'charm') wkPassed(hand, b); takeCharmCard(k,b); }
   else if (k === 'prize') {
     if (b.id === 'feast') { for (const pl of g.ps) if (!pl.dead) withP(pl, () => heal(pl.maxHp)); }
     else if (b.id === 'hoard') { g.gold += 30; popMe('+30 gold', 'gold'); sfx('coin'); }
+    else if (b.id === 'twins') { wkTwins(); sfx('coin'); }
     else g.queue.unshift('bless', 'bless');
   }
   else {
@@ -25226,11 +25686,13 @@ function buyHeal(j) {
 }
 function shopTab(t) { if (g.ui !== 'shop') return; g.shopTab = t; g.sel = -1; sfx('pick'); renderShop(); }
 function rollStock() {
-  const st = charmChoices(3, g.charms).map(c => ({ t: 'charm', id: c.id }));
+  const first = !g.stock, keep = first ? [] : g.stock.filter(it => it.b);
+  const st = charmChoices(g.wk && g.wk.shelves ? 4 : 3, g.charms.concat(keep.map(it => it.id))).map(c => ({ t: 'charm', id: c.id }));
   const pw = powerChoices(false).filter(P => !P.duo && !P.rule && !P.evo)[0];
   if (pw) st.push({ t: 'power', id: pw.id });
   shuffle(BOOSTS.filter(b => lv(b.id) < b.max)).slice(0, 2).forEach(b => st.push({ t: 'boost', id: b.id }));
-  g.stock = st;
+  if (first) wkBonusStock(st, keep);
+  g.stock = st.concat(keep);
 }
 function itemCost(it) { const c = it.t === 'heal' ? it.cost : it.t === 'charm' ? CH[it.id].cost : it.t === 'power' ? TUNE.shopPower : BO[it.id].cost; return Math.max(1, Math.round(c * priceMul())); }
 function openShop() {
@@ -25303,6 +25765,7 @@ function renderShop() {
       else { const nx = g.charms.slice(); nx[freeSlot()] = it.id; note += ' · Plain ' + plain + ' &rarr; ' + plainHit(nx, Math.max(0, g.gold - cost)) + ' · Boss combo ' + Math.round(100 * best) + ' &rarr; ' + Math.round(100 * charmPreview(nx, Math.max(0, g.gold - cost))); }
     } else if (it.t === 'power') el = cardEl(PW[it.id], 'power');
     else el = cardEl(BO[it.id], 'boost');
+    if (it.b) el.innerHTML = '<span class="k" style="color:#7ef2c0">BONUS &middot; ' + (it.b === 'lost' ? 'LOST AND FOUND' : 'WORKSHOP BLUEPRINT') + '</span>' + el.innerHTML;
     el.innerHTML += '<div class="s">' + note + '</div>';
     el.disabled = (it.t === 'charm' ? full || !!hasCharm(it.id) : lv(it.id)>=(PW[it.id]||BO[it.id]).max) || g.gold < cost;
     if (el.disabled) el.style.opacity = '0.5';
@@ -25395,7 +25858,7 @@ function update(dt) {
   if (g.winT > 0) {
     g.winT -= dt; const b = boss(); if (b) b.t -= dt;
     if (g.winT <= 0) {
-      gainShards(5);
+      wkEvent('boss', { z: 'crawl', d: g.areasDone.length });
       if (g.practice || !AREA_LIST.length) endRun(true);
       else { g.afterBoss = true; g.gold += BOSS_GOLD; popMe('+' + BOSS_GOLD + ' gold', 'gold'); sfx('coin'); bossSpoils(); }
     }
@@ -25549,6 +26012,7 @@ function updateHud() {
   });
   const ch = $('charms').children;
   for (let i = 0; i < SLOTS && i < ch.length; i++) { const on = slotT[i] > 0; if (ch[i].classList.contains('hit') !== on) ch[i].classList.toggle('hit', on); }
+  { const bc = wkBeatOn(p); for (let i = 0; i < SLOTS && i < ch.length; i++) { const on = bc && g.charms[i] === 'beat'; if (ch[i].classList.contains('charged') !== on) ch[i].classList.toggle('charged', on); } }
   const x = g.last;
   setHud('readout', x ? (x.base + ':' + x.mult + ':' + x.crit + ':' + (g.readT > 0)) : 'none', el => {
     el.classList.toggle('on', !!x && g.readT > 0);
