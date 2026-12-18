@@ -26,7 +26,7 @@ Host options
 
 Duel, Teams and FFA allow invasions between scheduled fights. Buy consumable items at a shop. A successful entry consumes one item and immediately alerts the residents. No advance warning. Reject invalid entries without spending the item. Multiple players can invade one world. An invader's death permanently eliminates that player even if the death came from a monster. Surviving players may withdraw by default. No refund.
 
-### Item tuning for playtests
+### Approved initial items
 
 | Item | Gold | Combat | Enemy targeting | Exit |
 | --- | ---: | --- | --- | --- |
@@ -35,7 +35,7 @@ Duel, Teams and FFA allow invasions between scheduled fights. Buy consumable ite
 | Overtime Contract | 12 | Any rival in the destination | Ignored | Locked until no defending resident remains |
 | Eviction Order | 8 | Hunt hostile Visitor Pass or Overtime invaders in another run. Residents and hunter cannot harm each other. | Hostile | Voluntary or hostiles gone |
 
-Costs, item effects and restrictions are proposed starting values. Environmental hazards remain dangerous regardless of monster targeting. In Teams, seats 0 and 2 oppose 1 and 3. Friendly fire is off. Freeze an absent fighter's home simulation. For shared team runs, keep the world running while a teammate remains there. A defender cannot start another invasion while under attack. A visitor cannot be targeted in their empty home.
+Prices remain provisional. Offer Eviction Order only with three or more surviving rival sides (currently FFA). A valid target requires an existing hostile invader. Inventory can hold multiple copies. Failed entry spends nothing. Environmental hazards remain dangerous regardless of monster targeting. In Teams, seats 0 and 2 oppose 1 and 3. Friendly fire is off. Freeze an absent fighter's home simulation. For shared team runs, keep the world running while a teammate remains there. A defender cannot start another invasion while under attack. A visitor cannot be targeted in their empty home.
 
 ### Integration
 
