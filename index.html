@@ -27491,7 +27491,7 @@ const Online = (() => {
     };
     if (w) {
       for (const e of w.foes)
-        d.E.push(e.uid, q2(e.x), q2(e.z), e.hp, e.max, q2(e.face), e.cd < 18 ? 1 : 0, e.kind === "boss" ? 1 : e.kind === "mini" ? 2 : 0);
+        d.E.push(e.uid, q2(e.x), q2(e.z), e.hp, e.max, q2(e.face), e.cd < 18 ? 1 : 0, Math.max(0, FOE_KINDS.indexOf(e.kind)), e.sector ?? -1);
       for (const b of w.shots) d.B.push(b.id, b.i, q2(b.x), q2(b.z), Math.round(b.vx * 1000), Math.round(b.vz * 1000));
     }
     return d;
@@ -27612,9 +27612,11 @@ const Online = (() => {
     for (let k = 1; k > 0.98; k -= 0.0005) if (ArenaRules.locate({ x: x * k, z: z * k })) return { x: x * k, z: z * k };
     return { x: 0, z: 0 };
   }
+  /* foe kinds as the host has them; Arena aiming needs room1 and room2 apart */
+  const FOE_KINDS = ["room", "boss", "mini", "room1", "room2"];
   function foesOf(d) {
     const out = [];
-    for (let j = 0; j < d.E.length; j += 8)
+    for (let j = 0; j < d.E.length; j += 9)
       out.push({
         uid: d.E[j],
         x: d.E[j + 1] / 100,
@@ -27623,7 +27625,8 @@ const Online = (() => {
         max: d.E[j + 4],
         face: d.E[j + 5] / 100,
         cd: d.E[j + 6] ? 0 : 99,
-        kind: ["room", "boss", "mini"][d.E[j + 7]],
+        kind: FOE_KINDS[d.E[j + 7]],
+        sector: d.E[j + 8] < 0 ? null : d.E[j + 8], // Arena: which sector a foe guards, so aiming on this screen matches the host
       });
     return out;
   }
