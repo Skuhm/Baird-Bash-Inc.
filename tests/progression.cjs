@@ -178,6 +178,37 @@ e.st='walk';const z=e.z;updateEnemies(.1);if(e.z<=z)return false;
 }return foeStep({slowT:1,slow:1.1},.1)>0`,
     );
 
+    await test(
+      "Trial prize survives Second Draw",
+      `META.ups={_insp:1,charm:1,_redraw:1};newRun(1);
+      RW.s=RP.s=76;trPayPrize({id:'thin'});g.queue=['bless'];
+      if(!openNextPick()||g.choices.length!==4||!rerollPick()||g.p.firstRoll)return false;
+      if(g.choices.length!==4||!$('pickHint').textContent.includes('one extra card'))return false;
+      const i=g.choices.findIndex(b=>b.max>=2),b=g.choices[i];if(!b)return false;
+      choose(i);return lv(b.id)===2&&!g.queue.length`,
+    );
+    await test(
+      "Crawl door signs and one reward",
+      `META.ups={_insp:1};newRun(1);g.stage='floor';g.crawlLen=4;
+      enterRoom({kind:'brawl',reward:'bless'});roomEnd(true);
+      if(g.runShards!==2||g.queue.length!==1||!openNextPick())return false;
+      choose(0);openExit();render();
+      if(g.rdoors.length!==3||g.signs.length!==3||g.signs.some(s=>s.el.style.display==='none'))return false;
+      const d=g.rdoors.find(d=>d.reward==='charm');takeDoor(d);
+      for(let i=0;i<45;i++)update(1/60);
+      return g.scene==='room'&&g.step===1&&g.reward==='charm'&&!g.rdoors&&!g.pickUp`,
+    );
+    await test(
+      "Zone door and difficulty curve",
+      `newRun(1);startArea('vault',3);
+      if(heatNow()!==1||heatNow('mini')!==1.5||heatNow('boss')!==2)return false;
+      areaRoomEnd(true);openNextPick();choose(0);areaNext();render();
+      if(g.rdoors.length!==2||g.signs.some(s=>s.el.style.display==='none'))return false;
+      const d=g.rdoors[0];takeDoor(d);for(let i=0;i<45;i++)update(1/60);
+      if(g.areaRoom!==d.design||g.reward!==d.reward||heatNow()<=1)return false;
+      g.areaN=runLen();g.twist=null;
+      return heatNow()===3&&eSpd()===1.25*TUNE.enemySpeed[g.L]`,
+    );
     if (process.argv.includes("--benchmark")) {
       await p.reload();
       const rows = await ev(`(()=>{
