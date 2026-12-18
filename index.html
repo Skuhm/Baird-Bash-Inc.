@@ -26309,7 +26309,8 @@ const NET = (function () {
   }
   RS.cbN = MAXG; RS.cbOn = false;
   /* ---------- the match the room host picks: a co-op run, or a campaign PvP match (MULTIPLAYER.md) ---------- */
-  const MW_PICKS = [['coop', 'Co-op run'], ['duel', 'Duel (2 players)'], ['ffa', '3-way or free-for-all (3 to 4 players)'], ['teams', 'Teams (3 to 4 players)'], ['pvpve', 'PvPvE, one shared run (2 to 4 players)']];
+  const MW_PICKS = [['coop', 'Co-op run'], ['duel', 'Duel (2 players)'], ['ffa', '3-way or free-for-all (3 to 4 players) · preview'], ['teams', 'Teams (3 to 4 players) · preview'], ['pvpve', 'PvPvE, one shared run (2 to 4 players) · preview']];
+  const MW_PREVIEW = { ffa: 1, teams: 1, pvpve: 1 };   /* still being finished and tested; Duel is the finished mode */
   RS.mwPick = 'coop'; RS.mwInv = true; RS.mwSh = false; RS.mwMsg = ''; RS.hostMw = null;
   function mwPickM() { return RS.mwPick && RS.mwPick !== 'coop' ? RS.mwPick : null; }
   function mwNeed(m, n) {
@@ -26327,6 +26328,7 @@ const NET = (function () {
       t.push('Finish your run and you wait for the final fight, where every surviving build meets. If your run ends, you are out. The last ' + (m === 'teams' ? 'team' : 'player') + ' standing wins.');
     }
     t.push('PvP awards no shards.');
+    if (MW_PREVIEW[m]) t.push('This mode is a preview: it is still being finished and tested, so expect rough edges.');
     return t.join(' ');
   }
   renderLobby = function () {
