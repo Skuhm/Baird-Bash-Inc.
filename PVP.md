@@ -22,6 +22,10 @@ Host options
 - Finale — replace the final boss, fight after each run's boss or fight alongside the boss.
 - Allow sabotage across runs. Specific effects and costs need tuning.
 
+### Invasions across independent runs
+
+In Duel, Teams and FFA a player can enter a rival's active run before a scheduled battle. This should accelerate matches. Exclude teammates, self and eliminated players. The rules helper accepts a host-issued access list. Unlock timing, invasion death stakes, return conditions and simultaneous invaders still need decisions. No Arena boss gate applies here.
+
 ## Shared runs
 
 PvPvE puts all four rivals on the same map at the same time. Player kills grant PvP upgrades. Combine scoring objectives such as kills, survival, hill control and boss contributions. Tune weights through playtesting. Host controls safe periods in shops, upgrades, crossroads and boss encounters.
@@ -30,16 +34,16 @@ Possession uses the same shared world. Each player retains separate hero and ant
 
 ## Arena
 
-Target 10–15 minutes including preparation. Four private sectors surround one shared center. Assign a distinct randomly selected home-game zone to each sector. Fill vacant seats with bots.
+Target 10–15 minutes. Use one continuous circular world with one running clock. Four distinct randomly selected zones occupy radial sectors around the shared center. Assign one fighter per sector, including bots. Each outer room connects to its inner room, which connects directly to the center. The mini-boss physically guards the passage. Let skilled players slip past or rush it. No mandatory clear, teleport, wait for rivals or minimum upgrade count.
 
-1. Room one grants one random upgrade opportunity for clearing it.
-2. Room two grants one for clearing its regular encounter and one for defeating its mini-boss. The mini-boss stays inside the room.
-3. The shared center combines all four zone influences and their hazards. Competitors fight each other and the Arena boss. Its killer alone gets one extra upgrade. Last fighter standing wins.
+- Outer room, inner room and inner-room mini-boss each offer one personal pick from three random eligible upgrades. They can be earned independently. Skipping all three exposes the player to a harder boss fight with a chance to invade first.
+- Before the central encounter ends, only the fighter's own sector and the center are accessible. PvP requires both fighters inside the center, including when a projectile connects. Room protection applies in both directions.
+- Combine hazards from all four zones in the center. Randomly choose one hybrid boss with all four influences or multiple bosses drawn from different participating zones.
+- On the last central boss death, open every sector to every survivor. Award exactly one contested three-choice pick to the fighter who delivered the last lethal hit. The reward and unlock are independent. A surviving rival can invade immediately.
+- Any death eliminates, including preparation deaths. A last survivor wins immediately regardless of living bosses.
 
-Working defaults pending playtests — resolve all three personal rewards before opening the center together. Early finishers spectate. Elimination of all rivals ends the match even if the boss lives. Simultaneous final knockouts draw. A boss kill and player deaths on the same tick resolve together. Preparation death rules remain open.
+Provisional tuning — radii 12, 24 and 36 game units. Two bosses for the multiple-boss variant. Same-tick wipe draws. A fallen boss killer leaves no transferable reward. Personal sector rewards stay with the owner.
 
 ### Implementation boundary
 
-arena-rules.js handles match state only. Bind each sector to its actual room implementation and generate offers from the owning fighter's eligible powers. The host supplies random draws and sends resolved events. Consume each award once using its seat and milestone. Keep separate simulations for incompatible zone clocks and camera axes. The center needs explicit translations for zone mechanics such as vertical descent. No menu entry until playable end to end.
-
-Run node --test arena-rules.test.cjs to check these rules.
+arena-rules.js covers spatial permissions, host-resolved outcomes and awards. Run node --test arena-rules.test.cjs. Movement speed, physical obstacles, room encounters, enemy AI, multiplayer transport, boss attacks, menus and applying powers to characters still require integration. The engine must validate movement and encounter events before sending them to the rules. Keep this separate from ordinary co-op and avoid resetting the map when crossing a room boundary.
