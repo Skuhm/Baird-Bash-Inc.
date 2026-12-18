@@ -1010,7 +1010,7 @@ const POWERS = [
     desc: 'Hold off attacking for 2s. Your next hit deals more and counts as a finisher.' },
   { id: 'downpour', fam: 'tide', name: 'Downpour', hook: 'MULTI-HITS', max: 3, lbl: 'Extra damage on multi-hits', val: l => l ? '+' + V3([0, 6, 9, 12], l) + ' Tide damage' : 'none',
     desc: 'Every multi-hit strike adds Tide damage.' },
-  { id: 'chill', fam: 'tide', name: 'Chill', hook: 'TIDE OR VOLT HITS', max: 3, req: TIDE_DMG.concat(VOLT_DMG), lbl: 'Slow from Tide or Volt damage', val: l => l ? V3([0, 50, 60, 70], l) + '% for 3s' : 'none',
+  { id: 'chill', fam: 'tide', name: 'Chill', hook: 'TIDE OR VOLT HITS', max: 3, req: TIDE_DMG.concat(VOLT_DMG), lbl: 'Slow from Tide or Volt damage', val: l => l ? chillPct(l) + '% for ' + chillSeconds(l) + 's' : 'none',
     desc: 'Tide and Volt damage slow foes, so they move and wind up slower.' },
   { id: 'freeze', fam: 'tide', name: 'Flash Freeze', hook: 'FIRST CHILL', max: 3, req: ['chill'], lbl: 'Freeze on first chill', val: l => l ? V3([0, 0.7, 1.2, 1.5], l) + 's' : 'none',
     desc: 'The first time you chill a foe, it freezes in place. The Belfry Keeper can\'t be frozen.' },
@@ -3659,7 +3659,7 @@ function tickFoe(e, DT) {
   if (e.broken > 0) e.broken -= DT;
   updateStatus(e, DT);
   if (e.dead) return false;
-  e.dt = e.slowT > 0 ? DT * (1 - e.slow) : DT;
+  e.dt = foeStep(e, DT);
   if (!e.side) {
     e.x += e.kvx * DT; e.z += e.kvz * DT;
     shoveCheck(e);
@@ -7079,7 +7079,7 @@ function calcHit(src, e, base, o) {
     full: !!(e && e.maxHp && e.hp >= e.maxHp - 0.01), low: !!(e && e.maxHp && e.hp < e.maxHp * 0.5), boss: isBossFoe(e), marked: !!(e && e.markT > 0),
     goldN: g.gold || 0, empty: emptySlots(), fullHp: p.hp >= p.maxHp };
   let pool = sharedPool(e) + (g.metaDmg || 0);
-  if (e && (e.type === 'keeper' || e.boss)) pool += g.metaBoss || 0;
+  if (x.boss) pool += g.metaBoss || 0;
   if (f.still) pool += V3([0, 80, 100, 120], lv('still')) / 100;
   if (f.cap) pool += 1;
   if (src === 'shot' && g.rushT > 0) pool += 0.5;
@@ -7096,9 +7096,16 @@ function calcHit(src, e, base, o) {
   return x;
 }
 /* charm row preview: what the charms do to a x1 hit when every condition is met */
+function plainHit(list, gold) {
+  const p = g.p;
+  const x = { mult: 1, goldN: gold, clean: g.clean || 0, empty: Math.max(SLOTS, list.length) - list.filter(Boolean).length,
+    missing: 1 - Math.max(0, p.hp) / p.maxHp, fullHp: p.hp >= p.maxHp, burn: 0, streak: 0, e: {} };
+  for (const id of list) if (id) CH[id].fn(x);
+  return Math.round(100 * x.mult);
+}
 function charmPreview(list) {
   const x = { mult: 1, crit: true, air: true, afterDash: true, burn: 5, streak: 10, missing: 0.5, guarded: true, multi: true, clean: Math.max(1, g.clean || 0),
-    full: true, low: true, boss: true, marked: true, goldN: Math.max(20, g.gold || 0), empty: 0, fullHp: true };
+    full: true, low: true, boss: true, marked: true, goldN: Math.max(20, g.gold || 0), empty: Math.max(SLOTS, list.length) - list.filter(Boolean).length, fullHp: true, e: {burn: 1, slowT: 1, shockT: 1, markT: 1} };
   for (const id of list) if (id) CH[id].fn(x);
   return x.mult;
 }
@@ -7187,9 +7194,14 @@ function addStatus(e, fam) {
     e.markT = TUNE.markTime * (lv('deathmark') ? 2 : 1); e.markP = V3([0, 15, 25, 35], lv('step')) / 100;
   }
 }
+function chillPct(rank) { return [0, 50, 60, 70][Math.min(3, rank)]; }
+function chillSeconds(rank) { return 3 + Math.max(0, rank - 3) * 0.5; }
+function foeStep(e, dt) { return e.slowT > 0 ? dt * Math.max(0.1, 1 - (e.slow || 0)) : dt; }
 function chillFoe(e) {
   {
-    e.slow = V3([0, 0.5, 0.6, 0.7], lv('chill')) * (e.type === 'keeper' ? 0.5 : 1); e.slowT = 3;
+    const rank = lv('chill');
+    e.slow = chillPct(rank) / (e.type === 'keeper' ? 200 : 100);
+    e.slowT = chillSeconds(rank);
     if (!e.chilled) {
       e.chilled = true;
       if (lv('freeze') && e.type !== 'keeper') {
@@ -7815,7 +7827,7 @@ function updateEnemies(DT) {
     if (e.off) continue;   /* the Plunge shaft: a foe on another level waits */
     if (e.broken > 0) { e.broken -= DT; }
     updateStatus(e, DT);
-    const dt = e.slowT > 0 ? DT * (1 - e.slow) : DT;
+    const dt = foeStep(e, DT);
     if (e.dead) continue;
     const dx = p.x - e.x, dz = p.z - e.z, dist = Math.hypot(dx, dz) || 0.001, ux = dx / dist, uz = dz / dist;
     const toP = Math.atan2(ux, uz);
@@ -8631,7 +8643,7 @@ function updateSideEnemies(DT) {
     if (e.broken > 0) e.broken -= DT;
     updateStatus(e, DT);
     if (e.dead) continue;
-    const dt = e.slowT > 0 ? DT * (1 - e.slow) : DT;
+    const dt = foeStep(e, DT);
     if (e.type === 'keeper') { updateKeeperSide(e, dt); if (!e.dead) contactAll(e); continue; }
     if (e.sideAi) { e.sideAi(e, dt, spd); if (!e.dead && !e.noTouch) contactAll(e); continue; }
     if (e.frozen > 0) { e.stag = e.frozen; continue; }
@@ -16101,7 +16113,7 @@ function swPickStep() {
   else { g.queue.unshift(it.k); if (!openNextPick()) return false; }
   swS.picking = true;
   const t = $('pickTitle'), h = $('pickHint');
-  if (t) t.textContent = 'Level ' + it.lvl + '! ' + (it.k === 'level' ? 'Level up a power' : 'Pick a power');
+  if (t) t.textContent = 'Level ' + it.lvl + '! ' + offerTitle(g.pickKind, g.choices);
   if (h) {
     const f = swFuse();
     h.textContent = 'Gems level you up. ' + h.textContent + (f ? ' A chest will fuse ' + f.top.name + ' into ' + f.d.name + '.' : '');
@@ -23753,7 +23765,7 @@ const NET = (function () {
     try {
       if (g.scene === 'area' && g.area === 'swarm' && swS && swS.lvlOpen) {
         const k = g.pickKind, f = swFuse(), h = $('pickHint');
-        $('pickTitle').textContent = 'Level ' + swS.lvlOpen + '! ' + (k === 'level' ? 'Level up a power' : 'Pick a power');
+        $('pickTitle').textContent = 'Level ' + swS.lvlOpen + '! ' + offerTitle(g.pickKind, g.choices);
         h.textContent = 'Gems level you up. ' + h.textContent + (f ? ' A chest will fuse ' + f.top.name + ' into ' + f.d.name + '.' : '');
       }
     } catch (e) { /* ignore */ }
@@ -24192,12 +24204,31 @@ function gainInsp(id) {
 }
 function famTag(f) { return '<span style="color:' + FAM[f].col + '">' + FAM[f].name.toUpperCase() + '</span>'; }
 function mx(v) { return '+' + Math.round((v - 1) * 100) + '%'; }
+function offerTitle(kind, list) {
+  if (kind === 'level') {
+    const upgrade = list.some(b => !b.evo && lv(b.id));
+    if (list.some(b => b.evo)) return upgrade ? 'Level up or evolve a power' : 'Evolve a power';
+    if (!upgrade) return 'Pick a power';
+  }
+  return PICK_TITLE[kind] || 'Pick one';
+}
+function ruleHint(id) {
+  if (id === 'echofin') return hasInsp('flow') || lv('riptide') || lv('dance')
+    ? 'Your build can generate echoes.' : 'Add Flow, Riptide or Riptide Dance to generate echoes.';
+  if (id === 'bdash') return 'Ready now. Dash through an enemy.';
+  const effects = [];
+  if (EMBER_DMG.some(k => lv(k))) effects.push('burn');
+  if (VOLT_DMG.some(k => lv(k))) effects.push('shock');
+  if (lv('chill')) effects.push('chill');
+  if (lv('step')) effects.push('mark');
+  return effects.length ? 'Your powers support ' + effects.join(', ') + '.' : 'Kill a foe with an active status to spread it.';
+}
 function cardHTML(b, kind) {
   if (kind === 'bless' || kind === 'level' || kind === 'power' || kind === 'boost') {
     const have = lv(b.id);
     const tag = kind === 'boost' ? 'BOOST' : b.rule ? 'RULE CHANGER &middot; RARE' : b.evo ? 'EVOLUTION &middot; ' + famTag(b.efam) : b.duo ? 'DUO &middot; ' + famTag(b.fams[0]) + ' + ' + famTag(b.fams[1]) : famTag(b.fam) + ' &middot; ' + b.hook;
     return '<span class="k">' + tag + '</span><div class="n">' + b.name + (b.max > 1 || have > 0 ? ' <span class="lv">Lv ' + (have + 1) + '</span>' : '') + '</div>' +
-      '<div class="st">' + b.lbl + ': <s>' + b.val(have) + '</s> &rarr; <b>' + b.val(have + 1) + '</b></div><div class="d">' + b.desc + '</div>';
+      '<div class="st">' + b.lbl + ': <s>' + b.val(have) + '</s> &rarr; <b>' + b.val(have + 1) + '</b></div><div class="d">' + b.desc + '</div>' + (b.rule ? '<div class="d fam">' + ruleHint(b.id) + '</div>' : '');
   }
   if (kind === 'insp') {
     const F = FAM[b.fam];
@@ -24254,7 +24285,7 @@ function showPick(kind, list) {
     el.addEventListener('click', () => choose(i));
     box.appendChild(el);
   });
-  $('pickTitle').textContent = PICK_TITLE[kind] || 'Pick one';
+  $('pickTitle').textContent = offerTitle(kind, list);
   diceLabel(kind);
   const fn = g.fams.map(f => FAM[f].name), fams = fn.length > 1 ? fn.slice(0, -1).join(', ') + ' and ' + fn[fn.length - 1] : fn[0];
   const lead = kind === 'charm' ? 'Damage = base damage plus your % bonus. Charms fire left to right. It goes in your first empty slot, and you can reorder charms at the shop. '
@@ -24360,9 +24391,10 @@ function renderShop() {
     sl.appendChild(d);
   }
   const s = g.sel >= 0 ? g.charms[g.sel] : null;
-  const best = charmPreview(g.charms);
+  const best = charmPreview(g.charms), plain = plainHit(g.charms, g.gold);
   $('slotInfo').innerHTML = s ? '<b>' + CH[s].name + ':</b> ' + CH[s].desc + ' Tap another slot to move it.'
-    : 'Damage = base damage plus your % bonus. Charms fire left to right: + damage % charms add to the bonus, and total boost % charms grow everything before them, so put those last. When every charm triggers, yours give <b>' + mx(best) + '</b> damage. Tap a charm, then another slot, to swap.';
+    : 'Charms fire left to right. Tap two slots to swap.';
+  $('slotInfo').innerHTML += ' Charms only · 100 base → <b>' + plain + '</b> on a plain grounded hit at current HP and gold · <b>' + Math.round(100 * best) + '</b> with conditions combined.';
   $('sellBtn').disabled = !s;
   $('sellBtn').textContent = s ? 'Sell (+' + sellValue(s) + ')' : 'Sell';
   const rc = rerollCost();
@@ -24393,7 +24425,7 @@ function renderShop() {
     if (it.t === 'charm') {
       el = cardEl(CH[it.id], 'charm');
       if (full) note = 'Slots full: sell one first';
-      else { const nx = g.charms.slice(); nx[freeSlot()] = it.id; note += ' · when every charm triggers: ' + mx(best) + ' &rarr; ' + mx(charmPreview(nx)) + ' damage'; }
+      else { const nx = g.charms.slice(); nx[freeSlot()] = it.id; note += ' · Plain ' + plain + ' &rarr; ' + plainHit(nx, Math.max(0, g.gold - cost)) + ' · Combined ' + Math.round(100 * best) + ' &rarr; ' + Math.round(100 * charmPreview(nx)); }
     } else if (it.t === 'power') el = cardEl(PW[it.id], 'power');
     else el = cardEl(BO[it.id], 'boost');
     el.innerHTML += '<div class="s">' + note + '</div>';
