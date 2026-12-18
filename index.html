@@ -710,7 +710,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 </style>
 <dialog id="netRoom">
 <h2>Online PvP</h2>
-<p id="netBuild" style="margin:-6px 0 8px;font-size:12px;opacity:.75">Network build 2</p>
+<p id="netBuild" style="margin:-6px 0 8px;font-size:12px;opacity:.75">Network build 3</p>
 <div id="netSetup">
 <label>Host a room for friends<select id="netMode"><option value="duel">Duel · 1 vs 1</option><option value="trio">3-way brawl · 3 players</option><option value="ffa">Free-for-all · 4 players</option><option value="teams">Teams · 2 vs 2</option><option value="shared">PvPvE · 4 players</option><option value="arena">Arena · 4 sectors</option></select></label>
 <p id="netHelp"></p>
@@ -734,7 +734,8 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 
 <dialog id="friendsPanel" style="width:min(420px,92vw);background:#fff8e6;color:#1a1430;border:4px solid;border-radius:18px;padding:20px;font:700 16px system-ui;text-align:center">
 <h2 style="margin:0 0 10px">Play with Friends!</h2>
-<div class="fwRow"><button class="btn" id="coopBtn">Co-op run · online</button><p>Up to 4 players on phones or computers clear a run together. One hosts and shares a code.</p></div>
+<div class="fwRow"><button class="btn" id="coopBtn">Co-op run · online</button><p>Up to 4 players on phones or computers clear a run together. One hosts and shares a code. The host can fill empty seats with bots.</p></div>
+<div class="fwRow"><button class="btn" id="coopBotBtn">Co-op run · bots</button><p>You and up to 3 bot teammates clear a run together on this computer. No internet needed.</p></div>
 <div class="fwRow"><button class="btn" id="onlineBtn">PvP · online</button><p>Up to 4 players over the internet: duel, 3-way, free-for-all, 2 vs 2, PvPvE and Arena, with invasion items. The host can fill empty seats with bots to play alone.</p></div>
 <div class="fwRow"><button class="btn" id="versusBtn">PvP · this computer</button><p>Fight bots, watch bots fight, or add a second player on the same keyboard.</p></div>
 <button class="btn ghost" id="friendsBack">Back</button>
@@ -19333,7 +19334,7 @@ $('versusBtn').onclick = vsMenu;
 /* one way in to every co-op and PvP mode (V, Dec 18). Each button keeps its own handler; the hub closes first */
 $('friendsBtn').onclick = () => $('friendsPanel').showModal();
 $('friendsBack').onclick = () => $('friendsPanel').close();
-$('friendsPanel').addEventListener('click', e => { if (e.target.closest && e.target.closest('#coopBtn,#onlineBtn,#versusBtn')) $('friendsPanel').close(); }, true);
+$('friendsPanel').addEventListener('click', e => { if (e.target.closest && e.target.closest('#coopBtn,#coopBotBtn,#onlineBtn,#versusBtn')) $('friendsPanel').close(); }, true);
 $('vsExit').onclick = () => { if (versus) toMenu(); else vsClear(); };
 $('versusPanel').oncancel = e => { e.preventDefault(); $('vsExit').click(); };
 $('vsLab').onclick = () => { $('vsExit').click(); openArena(); };
@@ -20670,6 +20671,7 @@ const NET = (function () {
     const OFF = [[0.7, 0], [-0.7, 0], [0, 0.7]][sl.k] || [0.7, 0];
     p2.x = h.x + OFF[0]; p2.z = h.z + OFF[1]; p2.y = h.y; p2.face = h.face; p2.dir = h.dir; p2.net = true;
     p2.ctl = { mx: 0, mz: 0, mag: 0, atkHeld: false, atkEdge: false, dash: false, shoot: false, shootHeld: false, jump: false, jumpHeld: false, press: null, aim: false, ax: 0, az: 0, swipe: null, touchMv: false, autoFire: false };
+    if (sl.bot) p2.bot = true;   /* a bot in an empty co-op seat: steered by the shared game, never by a phone */
     g.ps.push(p2); sl.pl = p2; sl.want = false; sl.view = '';
     if (!HS[sl.k]) HS[sl.k] = buildH2(sl.k);
   }
@@ -23909,7 +23911,7 @@ const NET = (function () {
   /* ---------- a fingerprint of the game, to catch two phones drifting apart ----------
      Keys are sorted so two phones that built the same object in a different order still agree.
      Looks that differ by phone on purpose (shakes, flashes, the swing arc, who "me" is) are left out. */
-  const RB_HSKIP = new Set(['me', 'aimHeld', 'shake', 'flash', 'arc', 'bannerT', 'bannerText', 'hintT', 'signs', 'onMat', 'sel', 'shopMsg', 'readT',
+  const RB_HSKIP = new Set(['me', 'aimHeld', 'swV', 'shake', 'flash', 'arc', 'bannerT', 'bannerText', 'hintT', 'signs', 'onMat', 'sel', 'shopMsg', 'readT',
     'rbLag', 'cam', 'lastW', 'drFxT', 'drFxOn', 'flashOn', 'hudStr', 'nHas', 'gHas', 'ctl', 'curB', 'last', 'best', 'camX', 'camZ', 'camInit', 'shopTab', 'netLag', 'hbWasRed', 'stpSpiky', 'openK', 'fx', 'dirty', 'drHop', 'redWas', 'html', 'globs', 'border', 'ping']);
   /* a list that holds only meshes (or nothing) is drawing, which each phone builds when it draws */
   function rbLooks(v, d) {
@@ -24165,6 +24167,70 @@ const NET = (function () {
     else if (t === 'd') guestDice(pl, b);
     else if ('bswrhx'.indexOf(t) >= 0) guestShopCmd(pl, t, a, b);
   }
+  /* ---------- bots in empty co-op seats (V, Dec 18) ----------
+     Every phone steers them the same way, from the shared game alone: no random numbers, no clock, no screen,
+     and only plain arithmetic, so the same step gives the same presses everywhere. They fight the nearest foe,
+     follow the nearest person between fights, take their own picks and walk out of the shop. The rules are the
+     same as for a friend in that seat. */
+  const CB_SPOT = [[0.8, 0.5], [-0.8, 0.5], [0, -0.9]];
+  const cbCtl = () => ({ mx: 0, mz: 0, mag: 0, atkHeld: false, atkEdge: false, dash: false, shoot: false, shootHeld: false, jump: false, jumpHeld: false, press: null, aim: false, ax: 0, az: 0, swipe: null, touchMv: false, autoFire: false });
+  function cbSteer(pl) {
+    const c = cbCtl(), side = g.view === 'side', k = pl.slot | 0, py = pl.y || 0;
+    const dOf = q => { const dx = q.x - pl.x, dy = side ? (q.y || 0) - py : q.z - pl.z; return Math.sqrt(dx * dx + dy * dy); };
+    let foe = null, fd = Infinity, lead = null, ld = Infinity;
+    if (g.scene !== 'hub') for (const e of g.enemies) { if (!e || e.dead || e.off) continue; const d = dOf(e); if (d < fd) { fd = d; foe = e; } }
+    for (const q of g.ps) { if (q === pl || q.bot || q.dead || q.down) continue; const d = dOf(q); if (d < ld) { ld = d; lead = q; } }
+    const ox = typeof pl.cbX === 'number' ? pl.cbX : pl.x, oz = typeof pl.cbZ === 'number' ? pl.cbZ : (side ? py : pl.z);
+    const mvx = pl.x - ox, mvz = (side ? py : pl.z) - oz, mv = Math.sqrt(mvx * mvx + mvz * mvz);
+    pl.cbX = pl.x; pl.cbZ = side ? py : pl.z;
+    pl.cbT = ((pl.cbT | 0) + 1) % 100000;
+    if (pl.cbU > 0) pl.cbU--;
+    /* fight what is near; otherwise stay with your people, so nobody waits at a door */
+    const tgt = foe && (fd < 14 || !lead || ld < 6) ? foe : lead;
+    if (!tgt) { pl.cbS = 0; return c; }
+    const isFoe = tgt === foe, w = (pl.cbT + k * 41) % 150;
+    const SP = CB_SPOT[k] || CB_SPOT[0];
+    let tx = tgt.x, tz = side ? 0 : tgt.z;
+    if (!isFoe) { tx += side ? SP[0] : SP[0] * 1.2; tz += side ? 0 : SP[1] * 1.2; }
+    const dx = tx - pl.x, dz = side ? 0 : tz - pl.z, d = Math.sqrt(dx * dx + dz * dz) || 0.001, ax = dx / d, az = dz / d;
+    if (!isFoe && d < 0.5) { pl.cbS = 0; return c; }
+    if (side) {
+      const dy = (tgt.y || 0) - py, go = Math.abs(dx) > (isFoe ? 1.1 : 1.6);
+      c.mx = go ? (dx > 0 ? 1 : -1) : 0; c.mag = go ? 1 : 0; c.aim = true; c.ax = dx >= 0 ? 1 : -1;
+      if (go && mv < 0.004) pl.cbS = (pl.cbS | 0) + 1; else if (mv > 0.01) pl.cbS = 0;
+      const up = dy > 1.2 || (pl.cbS | 0) > 12;
+      c.jump = up && !pl.cbJ; c.jumpHeld = up; pl.cbJ = up;
+      if (isFoe) c.atkHeld = Math.abs(dx) < 1.8 && Math.abs(dy) < 1.6;
+      return c;
+    }
+    const walk = isFoe ? (d > 1.22 ? 1 : d < 0.75 ? -0.5 : 0) : 1;
+    const strafe = isFoe && d < 4 ? (w < 75 ? 0.35 : -0.35) + (k - 1) * 0.3 : 0;
+    let mx = walk * ax - strafe * az, mz = walk * az + strafe * ax;
+    if (pl.cbU > 0) { const s2 = pl.cbSd || 1; mx = -az * s2 + ax * 0.3; mz = ax * s2 + az * 0.3; }
+    const len = Math.sqrt(mx * mx + mz * mz);
+    if (len > 0.05) { const m = len > 1 ? len : 1; c.mx = mx / m; c.mz = mz / m; c.mag = len < 1 ? len : 1; }
+    /* walked into a wall: go round it for a moment */
+    if (c.mag > 0.5 && mv < 0.01) pl.cbS = (pl.cbS | 0) + 1; else if (mv > 0.02) pl.cbS = 0;
+    if ((pl.cbS | 0) > 20 && !(pl.cbU > 0)) { pl.cbU = 40; pl.cbN = (pl.cbN | 0) + 1; pl.cbSd = pl.cbN % 2 ? 1 : -1; pl.cbS = 0; c.jump = true; }
+    if (isFoe) {
+      c.aim = true; c.ax = ax; c.az = az; c.atkHeld = d < 1.75;
+      c.shootHeld = d > 2.4 && d < 9 && (pl.ammo | 0) > 0 && w % 50 < 22;
+      c.dash = d > 3.2 && d < 8 && (pl.dashCharges | 0) > 0 && w === 7;
+    } else c.dash = d > 6 && (pl.dashCharges | 0) > 0 && w === 7;
+    return c;
+  }
+  function cbTurn() {
+    for (const pl of g.ps) {
+      if (!pl.bot || pl.dead) continue;
+      const nx = pl.nx, P = nx && nx.gpick;
+      if (P && P.l && P.l.length) {
+        const L = P.l.length;
+        for (let j = 0; j < L; j++) { const i = ((P.n | 0) + (pl.slot | 0) + j) % L; if (P.l[i]) { guestChoose(pl, i, P.n); break; } }
+      }
+      if (nx && nx.shop) guestShopCmd(pl, 'x');
+      pl.ctl = pl.down ? cbCtl() : cbSteer(pl);
+    }
+  }
   function rbSim(fr) {
     if (fr % RB_K === 0 && fr !== RS.loadF && fr >= Math.floor(RS.c0 / RB_K) * RB_K) RS.snaps.set(fr, rbSave());
     if (fr % RS.hashEvery === 0) { RS.myH.set(fr, rbHash(false)); if (RS.dbg && fr <= RS.dbg) RS.dumps.set(fr, rbDumpAll()); }
@@ -24177,6 +24243,7 @@ const NET = (function () {
     for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
     DRB.lastW = 0;
     if (g.mode === 'play') {
+      if (RS.bots) cbTurn();
       _rbUpd(STEP);
       if (g.view === 'side' && g.mode === 'play' && g.p) { const look = g.p.y - (g.scene === 'boss' ? 2.6 : 2.0); g.camY += (look - g.camY) * 0.18; }
     }
@@ -24204,7 +24271,7 @@ const NET = (function () {
     rbWatch(now);
     if (!RS.on) return;
     if (RS.me === 0 && RS.dropQ.length) rbHostDrops();
-    if (!RS.fin) RS.acc += dt * RS.speed;
+    if (!RS.fin && !(RS.local && RS.paused)) RS.acc += dt * RS.speed;
     let n = Math.floor(RS.acc / STEP);
     const maxS = RS.speed > 1.3 ? 20 : 8;
     if (n > maxS) n = maxS;
@@ -24305,7 +24372,7 @@ const NET = (function () {
         const from = RS.ackFrom[0][me];
         if (from < RS.known[me]) I.push(rbRLE(me, from, Math.min(RS.known[me], from + span)));
       }
-      const d = { v: V, k: S.code, rb: 2, sid: RS.sid, fr: me, f: RS.f, A: RS.known.slice(), I,
+      const d = { v: V, k: S.code, rb: 3, sid: RS.sid, fr: me, f: RS.f, A: RS.known.slice(), I,
         ad: host ? RS.advE.map(x => Math.round((x || 0) * 10) / 10) : Math.round((RS.advE[0] || 0) * 10) / 10,
         H: Array.from(RS.finH).slice(-3) };
       if (host && RS.st && RS.acked.some((a, q) => q > 0 && !a && rbLive(q))) d.st = RS.st;
@@ -24362,13 +24429,15 @@ const NET = (function () {
     if (!Array.isArray(s.sl) || s.sl.length < 1 || s.sl.length > MAXG) return null;
     const sl = [];
     for (const x of s.sl) { const k = int(x, -1, MAXG - 1); if (k < 0 || sl.indexOf(k) >= 0) return null; sl.push(k); }
-    return { sid, seed, lv, pr, ups, sl };
+    const bots = [];
+    if (Array.isArray(s.bots)) for (const x of s.bots.slice(0, MAXG)) { const k = int(x, -1, MAXG - 1); if (k >= 0 && sl.indexOf(k) < 0 && bots.indexOf(k) < 0) bots.push(k); }
+    return { sid, seed, lv, pr, ups, sl, bots };
   }
   function rbOnMsg(msg) {
     try {
       if (!msg || msg.sameTab) return;
       const d = msg.data;
-      if (!d || typeof d !== 'object' || d.v !== V || d.k !== S.code || d.rb !== 2) return;
+      if (!d || typeof d !== 'object' || d.v !== V || d.k !== S.code || d.rb !== 3) return;
       const now = performance.now(), sid = int(d.sid, 0, 4e9);
       if (S.role === 'guest') {
         if (msg.peer !== S.hostPeer || d.fr !== 0) return;
@@ -24406,13 +24475,22 @@ const NET = (function () {
 
   /* ---------- starting, ending and leaving a run ---------- */
   function rbHostBegin(lv, pr) {
-    const sl = rbLiveSlots();
-    const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: pr || null, ups: Object.assign({}, META.ups), sl };
+    const sl = rbLiveSlots(), bots = RS.cbOn ? [0, 1, 2].filter(k => sl.indexOf(k) < 0) : [];
+    const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: pr || null, ups: Object.assign({}, META.ups), sl, bots };
     const peers = sl.map(k => S.gs[k].peer);
     rbBegin(st);
     if (!RS.on) return;
     RS.st = st; RS.peerOf = [null].concat(peers);
     rbSend(performance.now(), true);
+  }
+  /* co-op with bots on this computer: the same shared game with nobody else in it, so nothing goes online */
+  function rbLocalBegin(lv, pr) {
+    const n = Math.max(1, Math.min(MAXG, RS.cbN | 0 || MAXG));
+    const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: pr || null, ups: Object.assign({}, META.ups), sl: [], bots: [0, 1, 2].slice(0, n), local: 1 };
+    RS.cbLocal = true;
+    rbBegin(st);
+    if (!RS.on) return;
+    RS.st = st; RS.peerOf = [null];
   }
   function rbHideShells() {
     hideH2();
@@ -24420,8 +24498,9 @@ const NET = (function () {
   }
   function rbBegin(st) {
     if (RS.on) rbHalt(false);
-    const host = S.role === 'host';
+    const host = S.role === 'host' || !!st.local;
     const pk = [-1].concat(st.sl);
+    const bots = (Array.isArray(st.bots) ? st.bots : []).filter(k => (k === 0 || k === 1 || k === 2) && st.sl.indexOf(k) < 0);
     const me = host ? 0 : pk.indexOf(G.slot);
     if (!host && me <= 0) return;
     RS.n = pk.length; RS.pk = pk; RS.slotIdx = [-1, -1, -1]; st.sl.forEach((k, i) => { RS.slotIdx[k] = i + 1; });
@@ -24429,7 +24508,7 @@ const NET = (function () {
     /* looks: your own hero keeps the main model; the others get their own copies */
     twRecolorOwn(false);
     if (!host && !RS.leadShell) RS.leadShell = twBuildShell();
-    for (const k of st.sl) if (!HS[k]) HS[k] = buildH2(k);
+    for (const k of st.sl.concat(bots)) if (!HS[k]) HS[k] = buildH2(k);
     rbHideShells();
     if (!host) { TW.slot = G.slot; twRecolorOwn(true); }
     RB_SKIPN = null;
@@ -24445,6 +24524,7 @@ const NET = (function () {
       rbLoad(RS.base || rbSave());
       for (let k = 0; k < RS.gs.length; k++) RS.gs[k] = null;
       for (const k of st.sl) RS.gs[k] = newSlot(k, null);
+      for (const k of bots) { RS.gs[k] = newSlot(k, null); RS.gs[k].bot = true; }
       RW.s = st.seed >>> 0; RP.s = hash2(st.seed, 1) >>> 0;
       newRun(st.lv, st.pr ? { area: st.pr.area, room: st.pr.room } : undefined);
       RS.pls = [g.p].concat(st.sl.map(k => RS.gs[k] && RS.gs[k].pl));
@@ -24465,7 +24545,7 @@ const NET = (function () {
     RS.desync = 0; RS.speed = 1; RS.skewE = 0; RS.uiKey = ''; RS.hide = null; RS.urgent = true; RS.stallAt = 0; RS.beginAt = now; RS.hostAt = now;
     RS.credited = false; RS.selfDropped = false; RS.rolls = 0; RS.reFrames = 0; RS.err = ''; RS.sendLog = []; RS.emits = []; RS.sentAt = 0;
     RS.pruneAt = now; RS.tagAt = 0; RS.lobbyMsg = ''; RS.c0 = 0;
-    RS.view = !host; RS.on = true;
+    RS.view = !host; RS.local = !!st.local; RS.bots = bots.length; RS.on = true;
   }
   function rbButtons(guest) {
     const a = $('againBtn'), m = $('menuBtn');
@@ -24531,8 +24611,9 @@ const NET = (function () {
     return JSON.stringify([g.gold, (nx.stock || []).map(it => it && it.id), B.charms, lp.hp | 0, lp.maxHp, nx.msg, nx.rr, g.healBuys, g.sel, g.shopTab, B.slots, lp.dice | 0]);
   }
   function rbPickExtra() {
-    const fr = guestNxs();
+    const all = guestNxs(), fr = all.filter(q => !q.bot);
     if (fr.length) $('pickHint').textContent += fr.length > 1 ? ' Your friends pick their own.' : ' Your friend picks their own.';
+    if (all.length > fr.length) $('pickHint').textContent += all.length - fr.length > 1 ? ' The bots pick their own.' : ' The bot picks its own.';
     try {
       if (g.scene === 'area' && g.area === 'swarm' && swS && swS.lvlOpen) {
         const k = g.pickKind, f = swFuse(), h = $('pickHint');
@@ -24581,10 +24662,10 @@ const NET = (function () {
   }
   /* the other heroes on this phone */
   function rbRenderOthers(now) {
-    const used = new Set();
-    for (let i = 0; i < RS.n; i++) {
-      if (i === RS.me) continue;
-      const pl = RS.pls[i], V2 = i === 0 ? RS.leadShell : HS[RS.pk[i]];
+    const used = new Set(), who = [];
+    for (let i = 0; i < RS.n; i++) if (i !== RS.me) who.push([RS.pls[i], i === 0 ? RS.leadShell : HS[RS.pk[i]]]);
+    if (RS.bots) for (const q of g.ps) if (q.bot) who.push([q, HS[q.slot]]);
+    for (const [pl, V2] of who) {
       if (!V2 || !pl || g.mode === 'menu' || g.ps.indexOf(pl) < 0) continue;
       used.add(V2);
       const sv = [hero.G, hero.body, hero.sword, hero.shell, hero.shadow, hero.arc, hero.boots];
@@ -24750,7 +24831,11 @@ const NET = (function () {
     try { last = performance.now(); } catch (e) { /* ignore */ }
   };
   startGame = function (level) {
-    if (RB_WANT && S.role === 'host' && S.rm && rbLiveSlots().length) {
+    if (RS.cbLocal && !S.role) {
+      if (RS.on) { if (!RS.fin) rbCredit(); rbHalt(false); }
+      rbLocalBegin(level || 1, null); return;
+    }
+    if (RB_WANT && S.role === 'host' && S.rm && (rbLiveSlots().length || RS.cbOn)) {
       if (RS.on) { if (!RS.fin) rbCredit(); rbHalt(false); }
       rbHostBegin(level || 1, null); return;
     }
@@ -24758,7 +24843,7 @@ const NET = (function () {
     return _rbSG.apply(this, arguments);
   };
   startPractice = function (area, room) {
-    if (RB_WANT && S.role === 'host' && S.rm && rbLiveSlots().length) {
+    if (RB_WANT && S.role === 'host' && S.rm && (rbLiveSlots().length || RS.cbOn)) {
       if (RS.on) { if (!RS.fin) rbCredit(); rbHalt(false); }
       rbHostBegin(1, { area: String(area), room: room | 0 }); return;
     }
@@ -24766,6 +24851,7 @@ const NET = (function () {
     return _rbSPr.apply(this, arguments);
   };
   toMenu = function () {
+    RS.cbLocal = false; RS.cbUi = false;
     if (RS.on) { if (RS.fin) rbHalt(true); else rbStop(); }
     if (S.role === 'guest' && S.rm && RS.hostRb && RS.view) { RS.view = false; rbToLobby(''); return; }
     RS.view = false;
@@ -24828,13 +24914,21 @@ const NET = (function () {
     let el = $('netTag');
     if (!el) { el = document.createElement('div'); el.id = 'netTag'; $('hud').appendChild(el); }
     const nm = i => { const s = i === 0 ? 'host' : (GCOL[RS.pk[i]] || GCOL[0]).n; return s.charAt(0).toUpperCase() + s.slice(1); };
-    const parts = ['Co-op ' + (S.code || ''), 'you are ' + (RS.me === 0 ? 'host' : (GCOL[RS.pk[RS.me]] || GCOL[0]).n)];
+    const parts = RS.local ? ['Co-op with bots'] : ['Co-op ' + (S.code || ''), 'you are ' + (RS.me === 0 ? 'host' : (GCOL[RS.pk[RS.me]] || GCOL[0]).n)];
+    const hpOf = pl => Math.max(0, Math.round(pl.hp)) + '/' + pl.maxHp + ' HP' + (pl.down ? ' (down)' : '');
     for (let i = 0; i < RS.n; i++) {
       if (i === RS.me) continue;
       const pl = RS.pls[i], gone = !pl || pl.dead || g.ps.indexOf(pl) < 0 || RS.dropF[i] < Infinity;
-      parts.push(nm(i) + ' ' + (gone ? 'left' : Math.max(0, Math.round(pl.hp)) + '/' + pl.maxHp + ' HP' + (pl.down ? ' (down)' : '')));
+      parts.push(nm(i) + ' ' + (gone ? 'left' : hpOf(pl)));
     }
+    if (RS.bots) for (const q of g.ps) if (q.bot) { const s2 = (GCOL[q.slot] || GCOL[0]).n; parts.push(s2.charAt(0).toUpperCase() + s2.slice(1) + ' bot ' + (q.dead ? 'out' : hpOf(q))); }
     if (RS.lp && RS.lp.down) parts.push('you are down until the room ends');
+    if (RS.local) {
+      let t0 = parts.join(' · ');
+      if (RS.err) t0 += ' · error';
+      if (el.textContent !== t0) el.textContent = t0;
+      return;
+    }
     let rt = 0; if (RS.me === 0) { for (let q = 1; q < RS.n; q++) if (rbLive(q)) rt = Math.max(rt, RS.rtt[q] || 0); } else rt = RS.rtt[0] || 0;
     parts.push('ping ' + Math.round(rt) + ' ms', relayOn() ? 'relay' : 'direct', Math.round(RS.fps || 0) + ' fps');
     let t = parts.join(' · ');
@@ -24843,10 +24937,34 @@ const NET = (function () {
     if (RS.stallAt && performance.now() - RS.stallAt > 300) t += ' · waiting for a friend…';
     if (el.textContent !== t) el.textContent = t;
   };
+  function rbBotLobby() {
+    const box = $('lobbyBody'); if (!box) return;
+    box.textContent = '';
+    const P = t => box.appendChild(mk('p', 'small', t));
+    const n = Math.max(1, Math.min(MAXG, RS.cbN | 0 || MAXG));
+    P('Play a co-op run with bot teammates on this computer. Each bot has its own hero, HP and picks, fights near you and shares the gold. Nothing goes online.');
+    box.appendChild(mkBtn('Bot teammates: ' + n, 'ghost', () => { RS.cbN = n % MAXG + 1; rbBotLobby(); }));
+    box.appendChild(mkBtn('Start Level 1 · Easy', '', () => { ensureAudio(); rbLocalBegin(1, null); }));
+    box.appendChild(mkBtn('Start Level 2 · Normal', 'l2', () => { ensureAudio(); rbLocalBegin(2, null); }));
+    box.appendChild(mkBtn('Start Level 3 · Hard', 'l3', () => { ensureAudio(); rbLocalBegin(3, null); }));
+  }
+  RS.cbN = MAXG; RS.cbOn = false;
   renderLobby = function () {
+    const head = document.querySelector('#lobby h2');
+    if (RS.cbUi && !S.role) { if (head) head.textContent = 'Co-op with bots'; rbBotLobby(); return; }
+    if (head) head.textContent = 'Play together';
     const r = _rbLob.apply(this, arguments);
     try {
       const box = $('lobbyBody'); if (!box) return r;
+      if (RB_WANT && S.role === 'host') {
+        const first = [...box.querySelectorAll('button')].find(b => b.textContent.indexOf('Start Level 1') === 0);
+        if (first) {
+          const sw = mkBtn(RS.cbOn ? 'Bots fill empty seats: on' : 'Bots fill empty seats: off', 'ghost', () => { RS.cbOn = !RS.cbOn; renderLobby(); });
+          sw.id = 'coopBotsSw';
+          box.insertBefore(sw, first);
+          if (RS.cbOn) box.insertBefore(mk('p', 'small', 'Bots play any seat nobody has taken when the run starts, so you can start alone.'), first);
+        }
+      }
       for (const p of box.querySelectorAll('p')) {
         const t = p.textContent;
         if (RB_WANT && S.role === 'host' && t.indexOf('Start when you are ready.') === 0) p.textContent = 'Start when you are ready. Friends who join during a run come in at the next run.';
@@ -24856,6 +24974,15 @@ const NET = (function () {
     } catch (e) { /* ignore */ }
     return r;
   };
+  /* the co-op-with-bots button: the lobby screen without a room. The online co-op button always opens the room lobby */
+  $('friendsPanel').addEventListener('click', e => { if (e.target.closest && e.target.closest('#coopBtn')) RS.cbUi = false; }, true);
+  $('coopBotBtn').addEventListener('click', () => {
+    const n = $('netNote'); if (n) n.textContent = '';
+    RS.cbUi = !S.role;
+    if (!S.role && S.st !== 'connecting') S.st = 'idle';
+    renderLobby(); showScreen('lobby');
+  });
+  $('lobbyBack').addEventListener('click', () => { RS.cbUi = false; });
   RS.T = { render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
