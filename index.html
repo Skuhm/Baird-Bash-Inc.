@@ -160,7 +160,9 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 .card{display:block;width:100%;text-align:left;padding:13px 14px;border-radius:14px;border:2px solid #59f0ff66;background:#59f0ff14;color:var(--ink);font:500 14px Rubik,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 .card:active{transform:scale(.98)}
 .card .n{font-weight:800;font-size:17px;color:#fff}
-.card .k{float:right;font-weight:800;color:var(--accent)}
+.card .k{float:right;font-weight:800;color:var(--accent);margin-left:8px}
+#startCharm .card .k,#forSale .card .k{font-size:11px;line-height:1.6}
+#startCharm .card .d,#forSale .card .d{clear:both}
 .card .d{margin-top:4px;color:var(--dim);font-size:13px;line-height:1.35}
 .card .st{margin-top:5px;font-weight:700;font-size:15px;color:#fff}
 .card .st s{color:var(--dim);text-decoration:none}
@@ -531,7 +533,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 <div id="practice" class="screen hidden">
   <div class="panel">
     <h2>Practice</h2>
-    <p class="small">Jump into any room with a starter build. Nothing here counts toward a run, but you still earn shards.</p>
+    <p class="small">Jump into any room with a starter build. Practice saves shards and leaves career stats alone. Earn 2 for a room, 4 for a mini-boss, 5 for the Keeper or 6 for other bosses.</p>
     <div id="practiceList"></div>
     <button class="btn" id="practiceBack">Back</button>
   </div>
@@ -566,10 +568,10 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <div class="chrest">
     <h3 class="csub">Starting inspiration</h3>
     <div id="startInsp" class="cards"></div>
-    <h3 class="csub">Starting charm</h3>
+    <h3 class="csub">Lucky Start</h3>
     <div id="startCharm" class="cards"></div>
     <h3 class="csub">Workshop</h3>
-    <p class="small">These upgrades are permanent. They apply at the start of every run.</p>
+    <p class="small">Permanent upgrades apply on your next run. Earn shards in runs or Practice.</p>
     <div id="workList" class="cards"></div>
     </div>
     </div>
@@ -6998,7 +7000,8 @@ function roomEnd(won, why) {
     const interest = Math.min(3, Math.floor(g.gold / 5)), bonus = (g.mini ? Math.round(BOSS_GOLD / 2) : 3) + interest + (g.twist === 'rich' ? 3 : 0) + cloverGold(); g.gold += bonus;
     if (g.roomHits === 0) g.clean++;
     g.score += (g.mini ? 1200 : 500) + Math.max(0, Math.round(600 - 12 * g.roomT));
-    if (g.mini) { gainShards(4); banner(CRAWL_MINI.name.toUpperCase() + ' DOWN', '', g.stars, 1.6); }
+    gainShards(g.mini ? 4 : 2);
+    if (g.mini) { banner(CRAWL_MINI.name.toUpperCase() + ' DOWN', '', g.stars, 1.6); }
     sfx('clear');
     g.queue = ['bless'];
     if (g.reward) g.queue.push(g.reward);
@@ -7373,7 +7376,7 @@ function kill(e, quiet) {
   if (lv('magnet')) gold = Math.round(gold * (1 + 0.5 * lv('magnet')));
   if (hasMast('midas')) { g.midasN = (g.midasN || 0) + 1; if (g.midasN >= 2) { g.midasN = 0; gold++; } }
   g.frzN = (g.frzN || 0) + 1;
-  { const hk = (hasMast('thirst') ? 2 : 0) + lv('leech'); if (hk && g.p && !g.p.dead && !g.p.down && g.p.hp < g.p.maxHp) g.p.hp = Math.min(g.p.maxHp, g.p.hp + hk); }
+  { const hk = (hasMast('thirst') ? 2 : 0) + lv('leech'); if (hk && g.p) smallHeal(g.p, hk); }
   g.gold += gold;
   if (gold) { pop('+' + gold + 'g', ex, ey + 0.9, ez, 'gold'); sfx('coin'); if (g.view === 'side') rushGold(gold); }
   sfx('kill');
@@ -7454,8 +7457,18 @@ function knockOut() {
   burst(p.x, g.view === 'side' ? p.y + 0.5 : 0.6, g.view === 'side' ? 0.3 : p.z, 26, 0xeef2ff, 6, 0.16);
   banner('KNOCKED OUT', '', 0, 2);
 }
+function healAmount(n) { return Math.round(n * (g.healMul || 1)); }
+// Small heals carry fractional Field Kit bonuses across events for each hero.
+function smallHeal(p, n) {
+  if (p.dead || p.down || p.hp >= p.maxHp) return 0;
+  const before = p.hp, scaled = n * (g.healMul || 1) + (p.healCarry || 0);
+  const amount = Math.floor(scaled + 1e-8);
+  p.hp = Math.min(p.maxHp, before + amount);
+  p.healCarry = p.hp === p.maxHp ? 0 : Math.max(0, scaled - amount);
+  return p.hp - before;
+}
 function heal(n) {
-  n = Math.round(n * (g.healMul || 1));
+  n = healAmount(n);
   const p = g.p, before = p.hp, py = (g.view === 'side' ? p.y : 0) + 1.9, pz = g.view === 'side' ? 0.5 : p.z;
   if (before >= p.maxHp) {
     g.overheal++;
@@ -9309,6 +9322,11 @@ function bh_rollStep(p, dt) {
     if (e.dead || e.spawnT > 0 || e.air) continue;
     if (Math.hypot(e.x - p.x, e.z - p.z) > e.r + TUNE.pR + 0.2) continue;
     if (lv('step') && e.stepId !== p.dashId) { e.stepId = p.dashId; addStatus(e, 'shade'); burst(e.x, 0.8, e.z, 6, 0xc39bff, 3, 0.1); }
+    if (lv('bdash') && e.bdId !== p.dashId) {
+      e.bdId = p.dashId;
+      strike(e, 'slash', TUNE.base[0], p.dashDx * TUNE.kb[0], p.dashDz * TUNE.kb[0], 0);
+      if (e.dead) continue;
+    }
     if (e.type === 'bh_bat') {
       /* a small flyer dies to a roll outright (Gungeon's roll-kill on 3-HP flyers) */
       if (e.bhBump !== p.dashId) { e.bhBump = p.dashId; strike(e, 'roll', Math.max(4, e.hp + 1), p.dashDx * 4, p.dashDz * 4, 0); }
@@ -13028,10 +13046,12 @@ function dr_dash(pl, d, plan) {
     dr_stat('drLeaps');
   }
   if (lv('trail')) for (const t of path) addFire(t[0], t[1]);
-  if (lv('step')) for (const e of g.enemies) {
-    if (e.dead || e.spawnT > 0 || e.stepId === pl.dashId || !e.drCell) continue;
+  if (lv('step') || lv('bdash')) for (const e of g.enemies) {
+    if (e.dead || e.spawnT > 0 || !e.drCell) continue;
     const r = e.big ? 2 : 1;
-    if (path.some(t => Math.abs(e.cx - t[0]) <= r && Math.abs(e.cz - t[1]) <= r)) { e.stepId = pl.dashId; addStatus(e, 'shade'); burst(e.x, 0.8, e.z, 6, 0xc39bff, 3, 0.1); }
+    // A Drum dash shoves the occupied tile before moving into it.
+    if (lv('bdash') && e === plan.shove) dr_hit(pl, e, TUNE.base[0], false, false, 'slash');
+    if (lv('step') && !e.dead && e.stepId !== pl.dashId && path.some(t => Math.abs(e.cx - t[0]) <= r && Math.abs(e.cz - t[1]) <= r)) { e.stepId = pl.dashId; addStatus(e, 'shade'); burst(e.x, 0.8, e.z, 6, 0xc39bff, 3, 0.1); }
   }
   dashEnd();
   burst(pl.x, 0.2, pl.z, 6, 0x9ffcff, 2, 0.1); sfx('dash');
@@ -16054,7 +16074,7 @@ function swState(i) {
 }
 function swClock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 function swHeal(pl, n) {
-  const b = pl.hp; pl.hp = Math.min(pl.maxHp, pl.hp + n);
+  const b = pl.hp; pl.hp = Math.min(pl.maxHp, pl.hp + healAmount(n));
   if (pl.hp > b) pop('+' + (pl.hp - b) + ' HP', pl.x, 1.9, pl.z, 'heal');
 }
 function swMe() { return g.me && !g.me.dead ? g.me : g.ps[0]; }
@@ -17553,7 +17573,7 @@ function trTrialReward() {
     burst(ad.gx, 1.6, ad.gz, 30, 0xffd166, 7, 0.16);
     banner('SPOTLESS!', 'No hits taken: double prize. Pick your powers.', 0, 2.4);
   } else {
-    for (const p of g.ps) if (!p.dead) withP(p, () => { p.hp = Math.min(p.maxHp, p.hp + 1); pop('SNACK +1 HP', p.x, 1.9, p.z, 'heal'); });
+    for (const p of g.ps) if (!p.dead) withP(p, () => { const hp = smallHeal(p, 1); if (hp) pop('SNACK +' + hp + ' HP', p.x, 1.9, p.z, 'heal'); });
   }
 }
 
@@ -18543,6 +18563,7 @@ function tvRender(now) {
   for (const e of g.enemies) if (e.type === 'tv_slab' && !e.dead && e.mesh) e.mesh.position.y = e.st === 'stuck' ? 0 : e.st === 'tell' ? 0.6 * Math.max(0, e.t) : 0.9 + Math.sin(now * 2) * 0.1;
 }
 /* ---- the relic: lift it from the stand, carry it to the door ---- */
+const VAULT_LIMIT = 150;
 function tvLift() {
   const A = g.ad, i = A.i;
   pop('RELIC!', A.relic.x, 2, A.relic.z, 'gold'); sfx('pick');
@@ -18614,6 +18635,11 @@ defArea({
   },
   update(dt) {
     const A = g.ad; if (!A.spk) return;
+    if (A.relic && !A.warned && g.roomT >= VAULT_LIMIT - 15 && g.roomT < VAULT_LIMIT) {
+      A.warned = true;
+      banner('15 SECONDS LEFT', A.relic.st === 1 ? 'Reach the door!' : 'Get the relic to the door!', 0, 1.4);
+    }
+    if (A.relic && g.roomT >= VAULT_LIMIT) { areaRoomEnd(false, 'TIME UP'); return; }
     tvTraps(dt);
     const R = A.relic;
     if (R) {
@@ -18639,7 +18665,7 @@ defArea({
     const A = g.ad; if (!A || !A.spk || g.mini) return null;
     if (A.i === 3) { const b = g.enemies.find(e => e.id === A.slabId && !e.dead); return { lbl: 'THE SARCOPHAGUS · PHASE ' + (b ? b.phase : 3) + '/3', f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true }; }
     const R = A.relic, nm = ['DART HALL', 'SLIDE GALLERY', 'SKULL SHAFT'][A.i];
-    return { lbl: nm + (R && R.st === 1 ? ' · TO THE DOOR' : ' · GRAB THE RELIC'), f: R && R.st === 1 ? 0.5 : 0, boss: false };
+    return { lbl: Math.max(0, Math.ceil(VAULT_LIMIT - g.roomT)) + 's · ' + nm + (R && R.st === 1 ? ' · EXIT' : ' · RELIC'), f: R && R.st === 1 ? 0.5 : 0, boss: false };
   },
   clear() { if (TVV.G) TVV.G.visible = false; },
   leave() { if (TVV.G) TVV.G.visible = false; }
@@ -19094,7 +19120,7 @@ const WORK = [
   { id: 'purse',  name: 'Old Purse',    max: 3, cost: [3, 6, 10], desc: n => '+' + n * 10 + ' gold at the start of every run' },
   { id: 'mend',   name: 'Field Kit',    max: 3, cost: [4, 8, 13], desc: n => '+' + n * 20 + '% healing from every source' },
   { id: 'haggle', name: 'Haggler',      max: 2, cost: [6, 12], desc: n => n * 10 + '% off everything in the shop' },
-  { id: 'charm',  name: 'Lucky Start',  max: 1, cost: [8], desc: () => 'Start every run with a free charm' },
+  { id: 'charm',  name: 'Lucky Start',  max: 1, cost: [8], desc: () => 'Choose a starting charm or reroll your first power offer' },
   { id: 'wind',   name: 'Second Wind',  max: 1, cost: [15], desc: () => 'Once per run, get back up with 50% HP when knocked out' }
 ];
 const WK = {}; WORK.forEach(w => { WK[w.id] = w; });
@@ -19117,7 +19143,7 @@ function mergeSave(d) {
     if (vc) META.look.vc = vc; else delete META.look.vc;
     LOOK.vcRev++;
   }
-  if (d.ups && typeof d.ups === 'object') for (const k of ['_insp', '_charm']) { const v = Math.floor(n(d.ups[k])); if (v > 0) META.ups[k] = v; }
+  if (d.ups && typeof d.ups === 'object') for (const k of ['_insp', '_charm', '_redraw']) { const v = Math.floor(n(d.ups[k])); if (v > 0) META.ups[k] = v; }
 }
 function saveMeta() {
   const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), at: Date.now() };
@@ -19162,14 +19188,17 @@ function applyMeta() {
   g.healMul = 1 + 0.2 * mlv('mend');
   g.shopMul = 1 - 0.1 * mlv('haggle');
   g.windLeft = mlv('wind');
-  if (mlv('charm')) { const C = CHARMS[mlv('_charm') - 1], c = C && START_CHARM(C) ? [C] : charmChoices(1, []); if (c[0]) g.charms[0] = c[0].id; }
+  p.firstRoll = !!(mlv('charm') && mlv('_redraw') && !g.practice);
+  if (mlv('charm') && !p.firstRoll) { const C = CHARMS[mlv('_charm') - 1], c = C && START_CHARM(C) ? [C] : charmChoices(1, []); if (c[0]) g.charms[0] = c[0].id; }
 }
 function metaRunEnd(win) {
-  META.runs++; if (win) META.wins++;
-  META.best = Math.max(META.best, Math.round(g.score));
+  if (!g.practice) {
+    META.runs++; if (win) META.wins++;
+    META.best = Math.max(META.best, Math.round(g.score));
+  }
   saveMeta();
   const el = $('rShards');
-  if (el) el.innerHTML = 'Shards this run <b>' + (g.runShards || 0) + '</b> &middot; saved <b>' + META.shards + '</b>. Spend them in Character on the title screen.';
+  if (el) el.innerHTML = (g.practice ? 'Practice shards <b>' : 'Shards this run <b>') + (g.runShards || 0) + '</b> &middot; saved <b>' + META.shards + '</b>. Spend them in Character on the title screen.';
 }
 function buyWork(id) {
   const w = WK[id], n = mlv(id);
@@ -19346,7 +19375,11 @@ function renderLook() {
 /* the Character screen: pick the starting inspiration and charm. They are kept with the upgrades,
    so a co-op run starts everyone with the lead's picks, like the upgrades. 0 = random. */
 const START_CHARM = C => C.r === 'c' || C.r === 'u';
-function setStart(key, v) { if (v) META.ups[key] = v; else delete META.ups[key]; saveMeta(); sfx('pick'); renderWorkshop(); }
+function setStart(key, v) {
+  if (key === '_charm') delete META.ups._redraw;
+  if (v) META.ups[key] = v; else delete META.ups[key];
+  saveMeta(); sfx('pick'); renderWorkshop();
+}
 function renderStart() {
   const bi = $('startInsp'), bc = $('startCharm'); if (!bi || !bc) return;
   const mk = (box, on, k, name, desc, fn) => {
@@ -19358,15 +19391,22 @@ function renderStart() {
   mk(bi, !si, 'RANDOM', 'Pick from 3', 'Choose from three random inspirations when the run starts.', () => setStart('_insp', 0));
   INSPS.forEach((I, i) => mk(bi, si === i + 1, famTag(I.fam), I.name, I.desc, () => setStart('_insp', i + 1)));
   bc.innerHTML = '';
-  if (!mlv('charm')) { bc.innerHTML = '<p class="small" style="text-align:left">Buy Lucky Start in the Workshop below to start every run with a charm you pick.</p>'; return; }
-  const sc = mlv('_charm');
+  if (!mlv('charm')) { bc.innerHTML = '<p class="small" style="text-align:left">Unlock Lucky Start below to choose a charm or a free reroll for your first power offer.</p>'; return; }
+  const sc = mlv('_redraw') ? -1 : mlv('_charm');
+  mk(bc, sc === -1, 'REROLL', 'Second Draw', 'Skip the starting charm. Reroll your first power offer once for free. Expires when you pick.', () => setStart('_redraw', 1));
   mk(bc, !sc, 'RANDOM', 'Random charm', 'A random charm every run.', () => setStart('_charm', 0));
   CHARMS.forEach((C, i) => { if (START_CHARM(C)) mk(bc, sc === i + 1, C.r === 'c' ? 'COMMON' : 'UNCOMMON', C.name, C.desc, () => setStart('_charm', i + 1)); });
 }
 function renderWorkshop() {
   renderStart(); renderLook();
   const box = $('workList'); if (!box) return;
-  $('workShards').textContent = META.shards + ' shards' + (SAVE.cloud ? ' · saved to your account' : ' · saved on this device');
+  const ranks = WORK.reduce((sum, w) => sum + mlv(w.id), 0);
+  const cap = WORK.reduce((sum, w) => sum + w.max, 0);
+  const next = WORK.filter(w => mlv(w.id) < w.max).map(w => w.cost[mlv(w.id)]);
+  const ready = next.filter(cost => cost <= META.shards).length;
+  const status = !next.length ? 'Fully upgraded' : ready ? ready + (ready === 1 ? ' upgrade affordable' : ' upgrades affordable')
+    : (Math.min(...next) - META.shards) + ' more to unlock the next rank';
+  $('workShards').textContent = META.shards + ' shards · ' + ranks + '/' + cap + ' ranks · ' + status + (SAVE.cloud ? ' · account save' : ' · device save');
   box.innerHTML = '';
   for (const w of WORK) {
     const n = mlv(w.id), el = document.createElement('button');
@@ -19374,7 +19414,7 @@ function renderWorkshop() {
     const maxed = n >= w.max, cost = maxed ? 0 : w.cost[n];
     el.innerHTML = '<span class="k">PERMANENT · ' + n + '/' + w.max + '</span><div class="n">' + w.name + '</div>' +
       '<div class="st">' + (n ? w.desc(n) : 'none yet') + (maxed ? '' : ' &rarr; <b>' + w.desc(n + 1) + '</b>') + '</div>' +
-      '<div class="s">' + (maxed ? 'Maxed' : cost + ' shards') + '</div>';
+      '<div class="s">' + (maxed ? 'Maxed' : cost + ' shards · ' + (cost > META.shards ? (cost - META.shards) + ' short' : (META.shards - cost) + ' left after purchase')) + '</div>';
     el.disabled = maxed || META.shards < cost;
     if (el.disabled) el.style.opacity = '0.5';
     el.addEventListener('click', () => buyWork(w.id));
@@ -23889,7 +23929,7 @@ const NET = (function () {
     if (!rbV()) return _rbDT.apply(this, arguments);
     if (RS.fin || RS.paused) return;
     const lp = RS.lp;
-    if (!lp || !(lp.dice | 0)) { _rbSfx('nope'); return; }
+    if (!lp || (!(lp.dice | 0) && !freePowerRoll(lp, g.pickKind))) { _rbSfx('nope'); return; }
     if (RS.me === 0) { if (RS.simV.ui !== 'pick' || DICE_KINDS.indexOf(g.pickKind) < 0) return; rbCmdQ(['d', -1, g.pickSer | 0]); }
     else { const P = lp.nx && lp.nx.gpick; if (!P || DICE_KINDS.indexOf(P.k) < 0) return; rbCmdQ(['d', -1, P.n]); }
     _rbSfx('pick');
@@ -24260,11 +24300,12 @@ function pickList(kind) {
   if (kind === 'gift') return giftChoices();
   return [];
 }
+function freePowerRoll(p, kind) { return !!(p && p.firstRoll && (kind === 'level' || kind === 'bless')); }
 function rerollPick() {
   const p = g.p;
-  if (g.ui !== 'pick' || DICE_KINDS.indexOf(g.pickKind) < 0 || !p || (p.dice | 0) <= 0) return false;
+  if (g.ui !== 'pick' || DICE_KINDS.indexOf(g.pickKind) < 0 || !p || (!freePowerRoll(p, g.pickKind) && (p.dice | 0) <= 0)) return false;
   const l = pickList(g.pickKind); if (!l.length) return false;
-  p.dice--;
+  if (freePowerRoll(p, g.pickKind)) p.firstRoll = false; else p.dice--;
   showPick(g.pickKind, l);
   return true;
 }
@@ -24273,6 +24314,11 @@ function diceLabel(kind) {
   const db = $('diceBtn'); if (!db) return;
   const n = (g.p && g.p.dice) | 0;
   db.style.display = DICE_KINDS.indexOf(kind) >= 0 ? '' : 'none';
+  if (freePowerRoll(g.p, kind)) {
+    db.disabled = false; db.style.opacity = '';
+    db.textContent = 'Second Draw · Reroll free before you pick';
+    return;
+  }
   db.disabled = !n; db.style.opacity = n ? '' : '0.55';
   db.textContent = n ? 'Reroll these cards with a lucky die (' + n + ' left)' : 'No lucky dice. The Support shop sells them.';
 }
@@ -24309,6 +24355,7 @@ function gainPower(id) {
 function choose(i) {
   if (g.ui !== 'pick' || !g.choices[i]) return;
   const b = g.choices[i], k = g.pickKind;
+  if (freePowerRoll(g.p, k)) g.p.firstRoll = false;
   g.ui = null; g.choices = [];
   showScreen(null);
   sfx('pick');
@@ -24517,8 +24564,9 @@ function update(dt) {
   if (g.winT > 0) {
     g.winT -= dt; const b = boss(); if (b) b.t -= dt;
     if (g.winT <= 0) {
+      gainShards(5);
       if (g.practice || !AREA_LIST.length) endRun(true);
-      else { g.afterBoss = true; gainShards(5); g.gold += BOSS_GOLD; popMe('+' + BOSS_GOLD + ' gold', 'gold'); sfx('coin'); bossSpoils(); }
+      else { g.afterBoss = true; g.gold += BOSS_GOLD; popMe('+' + BOSS_GOLD + ' gold', 'gold'); sfx('coin'); bossSpoils(); }
     }
     return;
   }
