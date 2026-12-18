@@ -1,6 +1,6 @@
 # Online PvP networking
 
-This branch builds on Codex's online PvP (`chatgpt/pvp-foundation`). The match rules and invasion rules are
+This build adds to Codex's online PvP (`chatgpt/pvp-foundation`). The match rules and invasion rules are
 unchanged; `tests/battle-equiv.cjs` replays long random matches through the old and new rule code and checks
 every tick is identical.
 
@@ -14,6 +14,9 @@ every tick is identical.
 - A WebRTC link has two lanes. The reliable lane carries the lobby, picks, gold, tickets and notices. The
   fast lane never resends and never waits, and carries inputs and positions, so a lost packet never holds up
   the next one.
+- Devices find each other through the free PeerJS link server (0.peerjs.com). If it cannot be reached, or
+  has not answered within 8 s, the room opens over the backup relay instead, and keeps trying the link server
+  in the background so direct links come up once it is back.
 - Both sides ping once a second. A link quiet for 4 s is treated as gone and the guest dials again at once.
   While on the relay, the guest keeps trying WebRTC every 15 s and moves over when it works.
 
@@ -59,7 +62,8 @@ Run from the repo root.
 node --test tests/authority.cjs tests/battle-equiv.cjs invasion-rules.test.cjs arena-rules.test.cjs
 node pvp-test.cjs
 # needs jsdom@24 and three@0.128.0 in NODE_PATH
-node tests/net-stress.cjs          # every mode, bad links, TURN, relay only, drops, guest and host reloads
+node tests/net-stress.cjs          # every mode, bad links, TURN, relay only, drops, reloads, link server down
+node tests/solo-smoke.cjs          # single player: a run and a practice room in every zone, no page errors
 node tests/net-probe.cjs index.html 60 10 0.02   # input response and smoothness on one link
 ```
 

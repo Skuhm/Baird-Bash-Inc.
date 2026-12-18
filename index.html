@@ -2,10 +2,6 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>/* Network test build: every saved setting and save gets its own prefix, so this copy never reads or changes the live game's saves on the same site */
-(function () { try { const P = 'bbi-nettest:', S = Storage.prototype, g = S.getItem, s = S.setItem, r = S.removeItem;
-  S.getItem = function (k) { return g.call(this, P + k); }; S.setItem = function (k, v) { return s.call(this, P + k, v); }; S.removeItem = function (k) { return r.call(this, P + k); };
-} catch (e) { /* storage blocked */ } })();</script>
 <title>Baird Brawl Inc.</title>
 <meta name="claude:search" content="Baird Brawl Inc. is a roguelite you can play on a phone or with a keyboard, alone or with friends. Walk a hub, pick doors to three kinds of rooms (a brawl, a hold-the-light horde, and a falling shaft where you shoot down), pick an inspiration and build powers from two of four families (Ember burn and crits, Tide multi-hit and slow, Shade marks and dashing, Volt shock and chain lightning), score every hit as base damage plus a percent bonus that ordered charms from a shop raise, then beat the Keeper boss whose phases mix all three room rules.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -709,7 +705,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 </style>
 <dialog id="netRoom">
 <h2>Online PvP</h2>
-<p id="netBuild" style="margin:-6px 0 8px;font-size:12px;opacity:.75">Network test build 1 · saves here are separate from the live game</p>
+<p id="netBuild" style="margin:-6px 0 8px;font-size:12px;opacity:.75">Network build 1</p>
 <div id="netSetup">
 <label>Host a room for friends<select id="netMode"><option value="duel">Duel · 1 vs 1</option><option value="trio">3-way brawl · 3 players</option><option value="ffa">Free-for-all · 4 players</option><option value="teams">Teams · 2 vs 2</option><option value="shared">PvPvE · 4 players</option><option value="arena">Arena · 4 sectors</option></select></label>
 <p id="netHelp"></p>
