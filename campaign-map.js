@@ -385,6 +385,82 @@ const CampaignMap = (() => {
     return { ledger: L, counted: true };
   }
 
+  /* ----- the game's stop list (index.html, CAMPAIGN STOPS): { stops, first, len, hub } -----
+     Each stop keeps the map node's id; next lists later stops by index. Only approved stops convert: a test fixture never reaches the game. */
+  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', mini: 'mini', main: 'boss', chairman: 'chair' };
+  function toRoute(map) {
+    const ids = [], at = {};
+    map.rows.slice(1).forEach(row => row.forEach(id => { at[id] = ids.length; ids.push(id); }));
+    const stops = ids.map(id => {
+      const n = map.nodes[id], t = STOP_OF[n.kind];
+      check(t, 'the game has no stop for ' + n.kind);
+      const s = { t, id };
+      if (t === 'stretch') { s.z = n.zone; s.n = n.len; }
+      if (t === 'mini' || t === 'boss') s.z = n.boss;
+      if (t !== 'chair') s.next = n.next.map(x => at[x]);
+      return s;
+    });
+    const B = map.bracket;
+    return { stops, first: map.nodes[map.start].next.map(x => at[x]), len: B.stretches + B.fights, hub: true, map: map.id };
+  }
+  // the map node behind a stop index, and back
+  function nodeOfStop(route, i) { const s = route && route.stops[i]; return s ? s.id : null; }
+
+  /* ----- the game side: a map run inside the game's route (g.route.cm = { map, run }) ----- */
+  function forGame(o) {
+    check(o && typeof o.runId === 'string' && o.runId, 'a run needs an id');
+    const seed = o.seed !== undefined ? u32(o.seed) : hash('map:' + o.runId);
+    const s = start({ seed, wins: o.wins, runId: o.runId });
+    const R = toRoute(s.map); R.cm = { map: s.map, run: s.run };
+    return R;
+  }
+  // stop i is entered: refused (throws) unless it is a choice from where the run stands
+  function enterStop(cm, route, i) { const id = nodeOfStop(route, i); check(id, 'no stop ' + i); return { map: cm.map, run: choose(cm.map, cm.run, id, cm.run.rev) }; }
+  // stop i is finished: recorded once; a repeat, or a stop never entered, changes nothing
+  function settleStop(cm, route, i, won) { const id = nodeOfStop(route, i); if (!id || cm.run.cur !== id) return cm; return { map: cm.map, run: finish(cm.map, cm.run, id, { won: won !== false }) }; }
+  // a run's result goes into the save once: runs and wins count once per run id, practice never, a win only as 'win'
+  function recordEnd(saveData, run) {
+    const d = saveData || {}, S = { runs: confirmedWins(d.runs), wins: confirmedWins(d.wins), ended: (Array.isArray(d.ended) ? d.ended : []).filter(x => typeof x === 'string').slice(-64) };
+    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0) return { save: S, counted: false, won: false };
+    const won = run.end === 'win';
+    S.runs++; if (won) S.wins++;
+    S.ended.push(run.runId); if (S.ended.length > 64) S.ended.splice(0, S.ended.length - 64);
+    return { save: S, counted: true, won };
+  }
+
+  /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
+     look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
+  const GLYPH = { start: '\u2022', merchant: '$', mini: 'm', main: 'B', chairman: 'C' };
+  function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  function svg(map, run, look) {
+    const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
+    const pos = {};
+    map.rows.forEach((row, i) => row.forEach((id, k) => { pos[id] = { x: Math.round(W * (k + 1) / (row.length + 1)), y: H - P - i * RH }; }));
+    const done = new Set(run ? run.done : []), here = run ? (run.cur || run.at) : map.start;
+    const ahead = new Set([here]);   // stops still reachable from where you are
+    for (let i = N[here].row; i < map.rows.length; i++) for (const id of map.rows[i]) if (ahead.has(id)) N[id].next.forEach(t => ahead.add(t));
+    const open = run && !run.cur && !run.end ? new Set(N[run.at].next) : new Set();
+    const walked = new Set(); { let prev = map.start; for (const id of (run ? run.done.concat(run.cur ? [run.cur] : []) : [])) { walked.add(prev + '>' + id); prev = id; } }
+    let lines = '', dots = '';
+    for (const row of map.rows) for (const id of row) for (const t of N[id].next) {
+      const a = pos[id], b = pos[t], w = walked.has(id + '>' + t), live = ahead.has(id) && ahead.has(t) && !done.has(t);
+      lines += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + (w ? '#ffffff' : '#ffffff') + '" stroke-opacity="' + (w ? 0.9 : live ? 0.35 : 0.1) + '" stroke-width="' + (w ? 3 : 2) + '"/>';
+    }
+    for (const row of map.rows) for (const id of row) {
+      const n = N[id], p = pos[id], L = (look && look(n)) || {}, col = L.color || '#9ffcff', big = !!FIGHT[n.kind] || n.kind === 'start';
+      const r = big ? 14 : 11, isHere = id === here, isOpen = open.has(id), dim = !ahead.has(id) && !done.has(id) && !isHere;
+      const g = n.kind === 'stretch' ? String(n.len) : GLYPH[n.kind] || '?';
+      dots += '<g class="cmn" data-id="' + id + '" opacity="' + (dim ? 0.28 : 1) + '">' +
+        (isHere ? '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (r + 5) + '" fill="none" stroke="#ffffff" stroke-width="2.5"/>' : '') +
+        '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + r + '" fill="' + (done.has(id) || isHere ? col : '#1a1626') + '" stroke="' + col + '" stroke-width="' + (isOpen ? 4 : 2) + '"/>' +
+        '<text x="' + p.x + '" y="' + (p.y + 4.5) + '" text-anchor="middle" font-size="' + (big ? 13 : 12) + '" font-weight="800" fill="' + (done.has(id) || isHere ? '#1a1626' : col) + '">' + esc(g) + '</text>' +
+        '<title>' + esc(L.name || n.kind) + '</title></g>';
+    }
+    return '<svg class="cmap" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + lines + dots + '</svg>';
+  }
+  // the y of a node in that drawing, so the game can scroll it into view
+  function svgY(map, id) { const n = map.nodes[id]; return n ? 22 + 44 * (map.rows.length - 1) - n.row * 44 : 0; }
+
   /* ----- saving and resuming ----- */
   function save(map, run) { return JSON.stringify({ v: VERSION, map, run }); }
   function resume(text, opts) {
@@ -406,6 +482,6 @@ const CampaignMap = (() => {
 
   return { VERSION, BRACKETS, FORK, LANES, ROOMS, KINDS, ZONES, GAME_CATALOG,
     bracketFor, fightOrder, stretchGaps, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
-    start, choices, nextFight, choose, finish, settle, lose, credit, save, resume, hash, rng };
+    start, choices, nextFight, choose, finish, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignMap;
