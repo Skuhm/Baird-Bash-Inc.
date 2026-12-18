@@ -6,7 +6,7 @@
 // Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/net-stress.cjs [scenario ...]
 "use strict";
 const path = require("path");
-const { NET, setLink, makePage, startMatch, sleep, until, click } = require("./net-lab.cjs");
+const { NET, setLink, makePage, startMatch, sleep, until, click, tabStore } = require("./net-lab.cjs");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const sess = (P) => P.ev("Online.session");
 
@@ -86,6 +86,8 @@ async function play(name, mode, base, ms, opts = {}) {
   const H = pages[0];
   logHost(H);
   await until(() => sess(H).state.t > 190, 10000, "countdown");
+  // long runs: everyone gets enough health to last the whole run
+  if (opts.tough) H.ev("Online.session.state.fighters.forEach((f) => { f.hp = f.max = 2000; })");
   const t1 = Date.now(),
     tick1 = sess(H).state.t;
   const stop = bots(pages, opts);
@@ -103,6 +105,7 @@ async function play(name, mode, base, ms, opts = {}) {
     const c = sess(G),
       i = c && G.ev("Online.session.room && Online.session.room.info()");
     return {
+      held: c ? [c.buf.length, c.inputs.length, c.pending.length] : null, // buffers must stay small
       seat: c ? c.index + 1 : null,
       path: i ? i.path : "",
       rtt: i ? i.rtt : 0,
@@ -116,8 +119,12 @@ async function play(name, mode, base, ms, opts = {}) {
     mode,
     link: base,
     seconds: +secs.toFixed(1),
-    hostTicksPerSec: same ? Math.round((tick2 - tick1) / secs) : null,
+    hostTicksPerSec: same && !sess(pages[0]).state.done ? Math.round((tick2 - tick1) / secs) : null,
     alive: s.fighters.map((f) => f.hp),
+    hostHeld: (() => {
+      const c = sess(pages[0]);
+      return [c.hist.length, ...c.seats.filter(Boolean).map((S) => S.queue.length)];
+    })(),
     ended: s.done ? s.end : null,
     guests,
     kbPerSec: {
@@ -176,17 +183,86 @@ const scenarios = {
         await sleep(3000);
       },
     }),
+  // A long four-player match: two guests close by, one far away on a lossy line.
+  "long-4p": () =>
+    play("long four-player match", "shared", ordinary, 0, {
+      during: async () => {
+        setLink("host", "g1", { lat: 20, jitter: 4, loss: 0 });
+        setLink("host", "g3", { lat: 140, jitter: 45, loss: 0.06 });
+        await sleep(60000);
+      },
+      tough: true,
+    }),
+  "long-arena": () =>
+    play("long arena match", "arena", ordinary, 0, {
+      during: async () => {
+        setLink("host", "g2", { lat: 110, jitter: 30, loss: 0.05 });
+        await sleep(60000);
+      },
+      tough: true,
+    }),
+  // Links flap at random for 45 s: drops of 0.5 to 6 s, and loss that comes and goes.
+  chaos: () =>
+    play("links flap at random", "ffa", ordinary, 0, {
+      during: async (pages, notes) => {
+        const end = Date.now() + 45000;
+        let drops = 0;
+        while (Date.now() < end) {
+          const g = ["g1", "g2", "g3"][Math.floor(Math.random() * 3)];
+          if (Math.random() < 0.5) {
+            setLink("host", g, { down: true });
+            drops++;
+            await sleep(500 + Math.random() * 5500);
+            setLink("host", g, { down: false });
+          } else {
+            setLink("host", g, { loss: Math.random() * 0.2, jitter: 10 + Math.random() * 60 });
+            await sleep(2000);
+          }
+          await sleep(1000 + Math.random() * 2000);
+        }
+        for (const g of ["g1", "g2", "g3"]) setLink("host", g, { down: false, loss: 0.02, jitter: 10 });
+        notes.push(drops + " drops");
+        await until(() => pages.slice(1).every((G) => G.ev("Online.session.finished || Online.session.room.info().linked")), 15000, "everyone linked again");
+        await sleep(3000);
+      },
+    }),
+  // The host's own connection blips: every guest loses it at once for 3 s.
+  "host-blip": () =>
+    play("the host's connection blips", "shared", ordinary, 0, {
+      during: async (pages, notes) => {
+        await sleep(3000);
+        for (const g of ["g1", "g2", "g3"]) setLink("host", g, { down: true });
+        await sleep(3000);
+        for (const g of ["g1", "g2", "g3"]) setLink("host", g, { down: false });
+        await until(() => pages.slice(1).every((G) => G.ev("Online.session.room.info().linked")), 15000, "everyone back");
+        notes.push("all back");
+        await sleep(4000);
+      },
+    }),
+  // Starts on the backup relay; once WebRTC works again the guests should move over to it.
+  "relay-upgrade": () =>
+    play("relay, then WebRTC comes back", "duel", { lat: 70, jitter: 15, loss: 0 }, 0, {
+      blockDirect: true,
+      during: async (pages, notes) => {
+        await sleep(3000);
+        notes.push("before: " + pages[1].ev("Online.session.room.info().path"));
+        NET.blockDirect = false;
+        await until(() => pages[1].ev("Online.session.room.info().path") === "direct", 25000, "move to WebRTC");
+        notes.push("after: direct");
+        await sleep(3000);
+      },
+    }),
   "guest-reload": () =>
     play("a guest reloads", "ffa", ordinary, 0, {
       during: async (pages, notes, code) => {
         await sleep(3000);
         const G = pages[2],
           seat = sess(G).index;
-        const saved = G.w.sessionStorage.getItem("bbi-pvp-seat");
+        const saved = tabStore(G.w);
         G.close();
         await sleep(1200);
         notes.push("host alert after the reload: " + pages[0].w.document.getElementById("netAlert").textContent);
-        const N = await makePage(file, "g2", { session: { "bbi-pvp-seat": saved } });
+        const N = await makePage(file, "g2", { session: saved });
         pages[2] = N;
         click(N.w, "onlineBtn");
         notes.push("rejoin form: " + N.w.document.getElementById("netPin").value + " / " + N.w.document.getElementById("netStatus").textContent);
@@ -203,11 +279,11 @@ const scenarios = {
         const H = pages[0],
           t = sess(H).state.t;
         await sleep(1100); // the host saves once a second
-        const saved = H.w.sessionStorage.getItem("bbi-pvp-host");
+        const saved = tabStore(H.w);
         H.close();
         await sleep(3000);
         notes.push("guest alert while the host is gone: " + pages[1].w.document.getElementById("netAlert").textContent);
-        const N = await makePage(file, "host", { session: { "bbi-pvp-host": saved } });
+        const N = await makePage(file, "host", { session: saved });
         pages[0] = N;
         logHost(N);
         click(N.w, "onlineBtn");

@@ -404,6 +404,13 @@ function makePage(file, label, opts = {}) {
   });
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/* everything a tab keeps in its session store, read raw, so a reload can be copied exactly whatever names the build uses */
+function tabStore(w) {
+  const s = w.sessionStorage,
+    o = {};
+  for (let i = 0; i < s.length; i++) o[s.key(i)] = s[s.key(i)];
+  return o;
+}
 async function until(fn, ms, what) {
   const t0 = Date.now();
   let last;
@@ -449,4 +456,4 @@ async function startMatch(file, mode, opts = {}) {
   for (const G of pages.slice(1)) await until(() => G.ev("Online.session.state"), 10000, G.label + " in match");
   return { pages, code };
 }
-module.exports = { NET, MB, setLink, link, makePage, startMatch, seats, sleep, until, click };
+module.exports = { NET, MB, setLink, link, makePage, startMatch, seats, sleep, until, click, tabStore };
