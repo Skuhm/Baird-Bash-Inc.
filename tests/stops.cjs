@@ -197,7 +197,9 @@ const HELP = `window.ST = (() => {
     } else if (B.t === "mini") {
       payOk = r.gold >= 10 && r.kinds[0] === "gift" && r.evs.some((e) => e === "mini") && r.areasDone.length === 0 && r.info.log.filter((l) => l.t === "mini").length === 1;
     } else {
-      payOk = r.gold >= 20 && r.healed && r.kinds.slice(0, 5).join() === "bless,charm,level,gift,prize" && r.evs.includes("boss:" + zone + ":0") &&
+      /* the five boss picks; a pick with no eligible card pays 8 gold instead (openNextPick), which a random build can hit on 'level' */
+      const want = ["bless", "charm", "level", "gift", "prize"], missing = want.filter((k) => !r.kinds.includes(k));
+      payOk = r.gold >= 20 + 8 * missing.length && r.healed && r.kinds.join() === want.filter((k) => r.kinds.includes(k)).join() && missing.every((k) => k === "level") && r.evs.includes("boss:" + zone + ":0") &&
         r.areasDone.join() === zone && r.info.log.filter((l) => l.t === "boss").length === 1;
     }
     if (B.t !== "chair")
