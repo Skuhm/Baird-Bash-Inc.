@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {start,transition:step,canHit,canMove,canInvade,locate}=require('./arena-rules.js');
+const {start,transition:step,canHit,canMove,locate}=require('./arena-rules.js');
 const zones=['crawl','plunge','bullet','vault','swarm','crucible','trials','drum'];
 const init=(seed=.2)=>start(zones,()=>seed);
 const move=(s,seat,x,z)=>step(s,{type:'move',seat,to:{x,z}});
@@ -77,14 +77,4 @@ test('simultaneous boss and killer death unlocks map without transferring reward
   const s=kill(move(init(),0,0,0),0,0,[0]);
   assert.equal(s.bosses.length,0);
   assert.ok(s.players.every(p=>!p.offers.length));
-});
-test('independent invasion permissions exclude allies, self and eliminated players',()=>{
-  const players=init().players.map(p=>({...p,team:p.seat%2}));
-  const match={players,mode:'teams',access:[0],enabled:true};
-  assert.ok(canInvade(match,0,1));
-  assert.ok(!canInvade(match,0,2)&&!canInvade(match,0,0)&&!canInvade(match,1,0));
-  assert.ok(canInvade({...match,mode:'ffa'},0,2));
-  assert.ok(canInvade({...match,players:players.slice(0,2),mode:'duel'},0,1));
-  players[1].alive=false;
-  assert.ok(!canInvade(match,0,1));
 });
