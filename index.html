@@ -1146,9 +1146,27 @@ const DUOS = [
   { id: 'shatter', fams: ['tide', 'volt'], name: 'Shatter', lbl: 'Burst on freeze or guard break', val: l => l ? '30 damage' : 'none',
     desc: 'Freezing a foe or breaking its guard makes it burst for 30 damage. A frozen foe thaws at once.' },
   { id: 'sstep', fams: ['shade', 'volt'], name: 'Static Step', lbl: 'Extra damage for 1s after a dash', val: l => l ? '1% of the foe\'s max HP' : 'none',
-    desc: 'Hits right after a dash also deal Volt damage equal to 1% of the foe\'s max HP (at least 2).' }
+    desc: 'Hits right after a dash also deal Volt damage equal to 1% of the foe\'s max HP (at least 2).' },
+  /* v101 (BBI-Duo-Design): the second Duo for each pair. Append only: never reorder ids used in saves or picks */
+  { id: 'boilover', fams: ['ember', 'tide'], name: 'Boilover', v2: true, lbl: 'Echo on your burning foe', val: l => l ? 'spends 1 burn, splashes 2 foes' : 'none',
+    desc: 'An echo on a foe you are burning spends one burn stack and splashes the echo\'s full damage into the two nearest foes within 3m.' },
+  { id: 'redline', fams: ['ember', 'shade'], name: 'Redline', v2: true, lbl: 'Finisher on a marked foe', val: l => l ? 'stores your missing HP for 4s' : 'none',
+    desc: 'A direct finisher on a marked foe stores your missing HP for 4s. The first foe your next dash touches takes it as Ember damage.' },
+  { id: 'ignition', fams: ['ember', 'volt'], name: 'Ignition', v2: true, lbl: 'Crit on your shocked foe', val: l => l ? '12 Ember damage per shock stack nearby' : 'none',
+    desc: 'A direct crit on a foe you shocked spends all its shock and burns every foe within 2.5m for 12 Ember damage per stack.' },
+  { id: 'lowtide', fams: ['tide', 'shade'], name: 'Low Tide', v2: true, lbl: 'Finisher on your chilled foe', val: l => l ? 'spends the chill, +1 dash' : 'none',
+    desc: 'A direct finisher on a foe you chilled spends its chill and gives back one dash, once per attack. Not while a dash still protects you.' },
+  { id: 'reservoir', fams: ['tide', 'volt'], name: 'Reservoir', v2: true, lbl: 'Shots on chilled foes', val: l => l ? 'plant up to 3 charges each' : 'none',
+    desc: 'Each shot on a chilled foe plants a charge, up to 3 per foe. Your next stomp on any foe discharges them all: 10 Volt damage per charge.' },
+  { id: 'switchboard', fams: ['shade', 'volt'], name: 'Switchboard', v2: true, lbl: 'Charged Capacitor hit', val: l => l ? 'arcs to every foe you marked' : 'one arc',
+    desc: 'A charged Capacitor hit also arcs to every other foe you marked within 4.5m. Alone with your mark, it arcs back into it.' }
 ];
 DUOS.forEach(d => { d.max = 1; d.hook = 'DUO'; d.duo = true; });
+/* family pairs come from the family ids, so a fifth family gets its pairs without new tables */
+const FAM_IDS = Object.keys(FAM);
+function pairKey(fams) { return fams.slice().sort((a, b) => FAM_IDS.indexOf(a) - FAM_IDS.indexOf(b)).join('-'); }
+const FAM_PAIRS = []; FAM_IDS.forEach((a, i) => FAM_IDS.slice(i + 1).forEach(b => FAM_PAIRS.push(pairKey([a, b]))));
+DUOS.forEach(d => { d.pair = pairKey(d.fams); });
 /* rule-changers: rare 1-level powers with no family; once you hold 3+ powers a power pick has a 15% chance to show one */
 const RULES = [
   { id: 'echofin', name: 'Echo Finish', lbl: 'Multi-hit echoes', val: l => l ? 'count as finishers' : 'normal',
@@ -1275,7 +1293,27 @@ const FAMILY_CHARMS = [
   }
 }));
 for(const c of FAMILY_CHARMS) KLBL[c.fam] = FAM[c.fam].name.toUpperCase();
-const CAMPAIGN_CHARMS = CHARMS.concat(FAMILY_CHARMS);
+/* v101 synergy charms: two per family pair. They work in any build that can trigger them and never need their Duo.
+   Their effects run from the campaign combat code (strike, echoes, dashes, statuses). Indices 39+ so starter indices stay stable */
+const SYNERGY_CHARMS = [
+  [['ember','tide'],'wick','Wick','u','Your first echo on each foe adds a burn stack just before it lands.'],
+  [['ember','tide'],'backdraft','Backdraft','r','Stomp a foe you are burning to spend the burn left on it in a blast on every foe nearby.'],
+  [['ember','shade'],'ashbrand','Ash Brand','u','The first time a foe reaches 3 burn stacks, mark it.'],
+  [['ember','shade'],'pall','Pallbearer','r','Killing a foe you marked puts 2 burn stacks on foes within 2.5m.'],
+  [['ember','volt'],'hotwire','Hot Wire','u','Your third sword swing adds 8 Volt damage to each foe that was already burning.'],
+  [['ember','volt'],'pilot','Pilot Light','u','The first time you shock a foe, it also gets 2 burn stacks.'],
+  [['tide','shade'],'coldread','Cold Read','u','Dash through a chilled foe to mark it.'],
+  [['tide','shade'],'rebound','Rebound','r','When an echo loses its target, it jumps to your nearest marked foe within 4.5m.'],
+  [['tide','volt'],'ballast','Ballast','u','Stomps chill foes nearby for 3 seconds.'],
+  [['tide','volt'],'hailstone','Hailstone','u','Your first shot on each chilled foe adds 8 Volt damage.'],
+  [['shade','volt'],'tracer','Tracer','u','Your first shot on each foe marks it after the hit.'],
+  [['shade','volt'],'groundwire','Ground Wire','r','Dash through foes to take your shock off them. Where you land, it strikes foes nearby for 6 Volt damage per stack.']
+].map(([fams,id,name,r,desc]) => ({fams,pair:pairKey(fams),id,name,r,desc,k:pairKey(fams),syn:true,ab:name.replace(/ /g,'').slice(0,5).toUpperCase(),fn:() => false}));
+for (const k of FAM_PAIRS) { const [a, b] = k.split('-'); KLBL[k] = FAM[a].name.toUpperCase() + '+' + FAM[b].name.toUpperCase(); }
+const CAMPAIGN_CHARMS = CHARMS.concat(FAMILY_CHARMS, SYNERGY_CHARMS);
+/* pair colors for synergy charm slots and cards, built from the family table */
+if (typeof document !== 'undefined' && document.head) { const st = document.createElement('style'); st.textContent = FAM_PAIRS.map(k => { const [a, b] = k.split('-'), A = FAM[a].col, B = FAM[b].col;
+  return '.slot.k-' + k + '{color:#fff;border:2px solid ' + A + ';background:linear-gradient(135deg,' + A + '55 0 50%,' + B + '55 50% 100%)}.card.k-' + k + '{border-color:' + A + 'aa;background:linear-gradient(135deg,' + A + '22 0 50%,' + B + '22 50% 100%)}'; }).join(''); document.head.appendChild(st); }
 CAMPAIGN_CHARMS.forEach(c => { c.cost = RAR[c.r].cost; });
 const CH = {}; CAMPAIGN_CHARMS.forEach(c => { CH[c.id] = c; });
 let SLOTS = 5;
@@ -6973,7 +7011,7 @@ function clearWorld() {
   clearList(g.pwaves); clearList(g.fires); clearList(g.hearts); clearList(g.fx);
   clearList(g.shots); clearList(g.bolts); clearList(g.orbs); clearList(g.ledges); g.echoes.length = 0;
   clearTeles(); clearProps(); g.shape = null; g.haz = null; clearList(g.coins); clearAreaGroup(); closeDoors();
-  g.ledN = 0; for (const p of g.ps) { p.gy = p.gyR = p.gyV = 0; p.wasAir = false; }
+  g.ledN = 0; for (const p of g.ps) { p.gy = p.gyR = p.gyV = 0; p.wasAir = false; p.redBank = p.redUntil = p.redRes = p.gwN = 0; }
   { const A = g.area ? AREAS[g.area] : null; if (A && A.clear) A.clear(); }
   for (const p of PARTS) { p.life = 0; p.m.visible = false; }
   for (const L of LINES) { L.life = 0; L.l.visible = false; }
@@ -7017,7 +7055,7 @@ function tradeCard(id) {
   if (action === 'page') return {id,incoming,action,slot,name:'More slots',desc:'Show slots starting at '+(slot+1)+'.'};
   if (action !== 'sell' || !Object.hasOwn(CH,old)) return null;
   return {id,incoming,action,slot,old,name:'Sell '+CH[old].name+' (+'+sellValue(old)+' gold)',
-    desc:'Slot '+(slot+1)+' · '+CH[old].desc};
+    desc:'Slot '+(slot+1)+' · '+CH[old].desc+(saleWarn(old)?' '+saleWarn(old):'')};
 }
 function offerTrade(id,start=0) {
   const cards=[];
@@ -7055,7 +7093,7 @@ function emptySlots() { let n = 0; for (let i = 0; i < SLOTS; i++) if (!g.charms
 function newPlayer() {
   const L = g.L;
   return { x: 0, z: D - 1.3, y: 0, vx: 0, vz: 0, vy: 0, kvx: 0, kvz: 0, face: Math.PI, dir: 1, hp: TUNE.maxHp[L], maxHp: TUNE.maxHp[L],
-    iframe: 0, dashT: 0, dashI: 0, dashCd: 0, dashCharges: 1, dashMax: 1, dashDx: 0, dashDz: 1, landX: 0, landZ: 0, flameT: 0, lastDash: -9,
+    iframe: 0, dashT: 0, dashI: 0, dashCd: 0, dashCharges: 1, dashMax: 1, dashDx: 0, dashDz: 1, landX: 0, landZ: 0, flameT: 0, lastDash: -9, redBank: 0, redUntil: 0, redRes: 0, gwN: 0, ltAtk: 0, atkN: 0,
     swingT: 0, swingDur: 0.2, hitDone: true, combo: 2, comboT: 0, buffer: false, swingDir: 1, dead: false, capF: 0, cleanReady: false, lastAtk: -9, dashId: 0,
     grounded: false, ledge: null, dropT: 0, dropL: null, downPrev: false, ammo: TUNE.ammo, ammoMax: TUNE.ammo, shotCd: 0, dice: TUNE.startDice | 0 };
 }
@@ -7509,10 +7547,143 @@ function directCharms(e,src,third) {
   if(src==='shot' && hasCharm('rounds') && charmCount('rounds',3)) addStatus(e,'volt');
   if(third && swingSrc(src) && hasCharm('tag')) applyMark(e,Math.max(1,lv('step')));
   if(!hasCharm('ripple')) return false;
-  const seat=g.p.slot==null?g.ps.indexOf(g.p):g.p.slot+1, bit=1<<Math.max(0,seat);
-  if(e.rippleMask & bit)return false;
-  e.rippleMask=(e.rippleMask||0)|bit;
+  return onceFor(e,'rippleMask');
+}
+/* v101: one bit per fighter, the seat rule Ripple has always used, so first-contact flags stay per owner in co-op */
+function seatBit(pl) { const p = pl || g.p, seat = p.slot == null ? g.ps.indexOf(p) : p.slot + 1; return 1 << Math.max(0, seat); }
+function onceFor(e, key) { const bit = seatBit(); if ((e[key] || 0) & bit) return false; e[key] = (e[key] || 0) | bit; return true; }
+function liveFoes() { return g.enemies.filter(o => !o.dead && o.spawnT <= 0 && !o.off); }
+function nearFirst(c) { return (a, b) => foeDist(a, c) - foeDist(b, c) || g.enemies.indexOf(a) - g.enemies.indexOf(b); }
+/* damage copies and stored payouts: they respect the foe's defenses but never crit, apply statuses or count as attacks */
+function secondary(o, amt, fam) {
+  if (!damageEnemy(o, amt, 0, 0, 0, null)) return false;
+  const P = popAt(o); pop(fmt(amt), P[0] + 0.35, P[1] - 0.2, P[2], fam);
   return true;
+}
+/* the same early refusals damageEnemy makes, so costs are paid only for hits that land */
+function hitLands(e) { return !(e.type === 'keeper' && (e.st === 'intro' || e.st === 'dead' || e.st === 'falling')); }
+const LT_GAP = 0.45;   /* Low Tide: the finisher lands at least 0.15s after a dash's 0.3s of protection, so refunds can't chain into endless invulnerability */
+function backdraftTotal(e) {
+  const st = e.burn || 0; if (st <= 0) return 0;
+  const left = e.burnT || 0, next = e.burnTick || TUNE.burnTick;
+  const ticks = next > left + 1e-6 ? 0 : 1 + Math.floor((left - next + 1e-6) / TUNE.burnTick);
+  const kiln = hasCharm('kiln') ? Math.floor((g.syn.kiln || 0) / 15) : 0;
+  return ticks * (TUNE.burnDmg * st + kiln);
+}
+/* snapshot before the hit: what the attacker owns on the target, its marks and its slow */
+function synPre(e, src, f, cap) {
+  const p = g.p, s = { direct: src !== 'multi', burnPre: e.burn > 0, chilledPre: e.slowT > 0, markedPre: e.markT > 0 };
+  if (!s.direct) { s.boil = !!(f.echo && lv('boilover') && e.burn > 0 && e.burnOwner === p); return s; }
+  if (lv('ignition') && e.shock > 0 && e.shockOwner === p) s.ign = e.shock;
+  s.low = !!(lv('lowtide') && e.slowT > 0 && e.slowOwner === p);
+  if (lv('redline') && s.markedPre) s.miss = Math.max(0, p.maxHp - p.hp);
+  s.bd = src === 'stomp' && hasCharm('backdraft') && e.burn > 0 && e.burnOwner === p;
+  s.pins = src === 'stomp' && lv('reservoir');
+  if (cap && lv('switchboard')) { s.sw = liveFoes().filter(o => o !== e && o.markT > 0 && o.markOwner === p); s.swSelf = e.markT > 0 && e.markOwner === p; }
+  return s;
+}
+/* costs and refunds: after the hit is calculated, before it lands, so a kill can't also spread what was spent */
+function synDebit(e, x, s, f) {
+  const p = g.p;
+  if (s.boil) { e.burn = Math.max(0, (e.burn || 0) - 1); if (!e.burn) { e.burnT = 0; e.burnTick = 0; } }
+  if (!s.direct) return;
+  if (s.ign && x.crit) { e.shock = 0; e.shockT = 0; e.shockTick = 0; } else s.ign = 0;
+  if (s.bd) { s.bd = backdraftTotal(e); e.burn = 0; e.burnT = 0; e.burnTick = 0; }
+  if (s.pins) {
+    const bit = seatBit(); s.pins = [];
+    for (const o of g.enemies) { const n = o.pins ? o.pins[bit] | 0 : 0; if (n) { s.pins.push([o, n]); o.pins[bit] = 0; } }
+  }
+  if (s.low && x.fin && p.dashCharges < p.dashMax && p.dashI <= 0 && g.t - p.lastDash >= LT_GAP && (f.atk == null || p.ltAtk !== f.atk)) {
+    e.slow = 0; e.slowT = 0; p.dashCharges++; s.lowDone = true; if (f.atk != null) p.ltAtk = f.atk;
+  }
+}
+/* payouts in a fixed order once the hit has landed; a lethal hit still centers its blasts */
+function synResolve(e, x, s, pre) {
+  const P = popAt(e);
+  if (s.boil) {
+    pop('BOILOVER', P[0], P[1] + 0.5, P[2], 'ember');
+    for (const o of liveFoes().filter(o => o !== e && foeDist(o, e) < 3).sort(nearFirst(e)).slice(0, 2)) secondary(o, pre, 'ember');
+  }
+  if (!s.direct) return;
+  if (s.ign) {
+    pop('IGNITION', P[0], P[1] + 0.5, P[2], 'ember');
+    for (const o of liveFoes().filter(o => o === e || foeDist(o, e) < 2.5)) famHit(o, 'ember', 12 * s.ign);
+    burst(P[0], g.view === 'side' ? P[1] - 0.3 : 0.6, g.view === 'side' ? 0.3 : P[2], 18, 0xff8a3d, 6, 0.14);
+  }
+  if (s.bd) {
+    pop('BACKDRAFT', P[0], P[1] + 0.5, P[2], 'ember');
+    for (const o of liveFoes().filter(o => o === e || foeDist(o, e) < 1.6 + o.r)) secondary(o, s.bd, 'ember');
+    burst(P[0], g.view === 'side' ? P[1] - 0.3 : 0.6, g.view === 'side' ? 0.3 : P[2], 16, 0xff8a3d, 6, 0.14);
+  }
+  if (s.pins && s.pins.length) { pop('RESERVOIR', P[0], P[1] + 0.5, P[2], 'volt'); for (const [o, n] of s.pins) if (!o.dead) famHit(o, 'volt', 10 * n); }
+  if (s.miss > 0 && x.fin) {
+    const p = g.p, held = g.t < (p.redUntil || 0) ? p.redBank || 0 : 0;
+    if (s.miss > held) { p.redBank = s.miss; p.redUntil = g.t + 4; pop('REDLINE ' + Math.round(s.miss), p.x, (g.view === 'side' ? p.y : 0) + 2.0, g.view === 'side' ? 0.5 : p.z, 'ember'); }
+  }
+  if (s.lowDone) { const p = g.p; pop('LOW TIDE +1 DASH', p.x, (g.view === 'side' ? p.y : 0) + 2.0, g.view === 'side' ? 0.5 : p.z, 'tide'); }
+}
+function plantPin(e) {
+  const bit = seatBit(); e.pins = e.pins || {};
+  if ((e.pins[bit] | 0) >= 3) return;
+  e.pins[bit] = (e.pins[bit] | 0) + 1;
+  const P = popAt(e); pop('CHARGE ' + e.pins[bit], P[0], P[1] + 0.5, P[2], 'volt');
+}
+function ballastChill(e0) {
+  for (const o of liveFoes().filter(o => o === e0 || foeDist(o, e0) < 1.6 + o.r)) chillFoe(o, { rank: Math.max(1, lv('chill')), secs: 3 });
+}
+/* Switchboard: the Capacitor arc keeps its nearest foe and adds every other foe you marked in range; alone, it arcs back */
+function switchArc(e, amt, s) {
+  const set = liveFoes().filter(o => o !== e && foeDist(o, e) < 4.5).sort(nearFirst(e)).slice(0, 1);
+  for (const o of s.sw) if (!o.dead && foeDist(o, e) < 4.5 && set.indexOf(o) < 0) set.push(o);
+  if (!set.length && s.swSelf && !e.dead) set.push(e);
+  const A = popAt(e);
+  for (const o of set) {
+    const B = popAt(o);
+    if (o !== e) { if (g.view === 'side') zapLine(A[0], A[1] - 0.3, 0.4, B[0], B[1] - 0.3, 0.4); else zapLine(A[0], 0.8, A[2], B[0], 0.8, B[2]); }
+    famHit(o, 'volt', amt, { chain: true, raw: true });
+  }
+  if (set.length) sfx('zap');
+}
+/* Rebound: an echo whose foe died jumps once to the owner's nearest marked foe within 4.5m of where it died */
+function reboundTo(dead) {
+  const p = g.p;
+  return liveFoes().filter(o => o !== dead && o.markT > 0 && o.markOwner === p && foeDist(o, dead) < 4.5).sort(nearFirst(dead))[0] || null;
+}
+/* dashes: start reserves the Redline bank and notes which shock predates the dash; each foe crossed once; landing releases Ground Wire */
+function synDash() { const p = g.p; return hasCharm('coldread') || hasCharm('groundwire') || p.redRes > 0; }
+function dashBegin() {
+  const p = g.p;
+  p.redRes = g.t < (p.redUntil || 0) ? p.redBank || 0 : 0; p.redBank = 0; p.redUntil = 0;
+  p.gwN = 0;
+  if (hasCharm('groundwire')) { const bit = seatBit(); for (const e of g.enemies) if (e.shock > 0 && e.shockOwner === p && !e.dead) { e.gwPre = e.gwPre || {}; e.gwPre[bit] = [p.dashId, e.shock]; } }
+}
+function dashCross(e) {
+  const p = g.p, bit = seatBit();
+  if (e.dead || e.spawnT > 0 || e.off) return;
+  e.xd = e.xd || {}; if (e.xd[bit] === p.dashId) return; e.xd[bit] = p.dashId;
+  const P = popAt(e);
+  const pre = e.gwPre && e.gwPre[bit];
+  if (hasCharm('groundwire') && pre && pre[0] === p.dashId && e.shockOwner === p && e.shock > 0) {
+    const n = Math.min(e.shock, pre[1]); e.gwPre[bit] = 0;
+    e.shock -= n; if (e.shock <= 0) { e.shock = 0; e.shockT = 0; e.shockTick = 0; }
+    p.gwN = (p.gwN || 0) + n; pop('+' + n + ' WIRE', P[0], P[1] + 0.5, P[2], 'volt');
+  }
+  const top = g.view !== 'side';
+  if (lv('step')) { e.stepId = p.dashId; addStatus(e, 'shade'); if (top) burst(e.x, 0.8, e.z, 6, 0xc39bff, 3, 0.1); }
+  else if (hasCharm('coldread') && e.slowT > 0) { applyMark(e, 1); if (top) burst(e.x, 0.8, e.z, 6, 0xc39bff, 3, 0.1); }
+  if (p.redRes > 0) { const v = p.redRes; p.redRes = 0; pop('REDLINE', P[0], P[1] + 0.6, P[2], 'ember'); famHit(e, 'ember', v); }
+}
+function dashLand() {
+  const p = g.p, side = g.view === 'side'; p.redRes = 0;
+  const n = p.gwN || 0; p.gwN = 0;
+  if (!n || g.scene === 'hub') return;
+  const near = liveFoes().filter(e => (side ? Math.hypot(e.x - p.x, sideCY(e) - (p.y + 0.5)) : Math.hypot(e.x - p.x, e.z - p.z)) < 1.6 + e.r);
+  if (!near.length) return;
+  pop('GROUND WIRE', p.x, (side ? p.y : 0) + 1.8, side ? 0.5 : p.z, 'volt');
+  for (const e of near) famHit(e, 'volt', 6 * n);
+}
+function pallbearer(e) {
+  for (const o of liveFoes().filter(o => o !== e && foeDist(o, e) < 2.5)) { addStatus(o, 'ember'); addStatus(o, 'ember'); }
 }
 function applyMark(e,rank) {
   if(e.dead)return;
@@ -7537,7 +7708,10 @@ function strike(e, src, base, kx, kz, stagger, o) {
     if (lv('cap') && p.capF >= 1) { cap = true; p.capF = 0; g.roomCharges++; }
   } else if (lv('echofin')) fin = true;
   if(src==='multi' && hasCharm('deepwater'))base*=.75;
+  const s = versus ? null : synPre(e, src, f, cap);
   const x = calcHit(src, e, base, { fin, still: f.still, cap });
+  const pre = x.dmg;
+  if (s && hitLands(e)) synDebit(e, x, s, f);
   if (!damageEnemy(e, x.dmg, kx, kz, stagger, x)) return false;
   g.chain++;
   g.last = x; g.readT = 1.4;
@@ -7546,6 +7720,7 @@ function strike(e, src, base, kx, kz, stagger, o) {
   const P = popAt(e);
   pop(fmt(x.dmg), P[0], P[1], P[2], x.crit ? 'crit' : (src === 'multi' ? 'multi' : (/shot|bolt|gun/.test(String(src)) ? 'shot' : '')));
   if (x.crit) sfx('crit');
+  if (s) synResolve(e, x, s, pre);
   if (x.crit && lv('wildfire')) addStatus(e, 'ember');
   if (src === 'multi') {
     if (lv('downpour')) famHit(e, 'tide', V3([0, 6, 9, 12], lv('downpour')));
@@ -7555,29 +7730,37 @@ function strike(e, src, base, kx, kz, stagger, o) {
     if(swingSrc(src)||ripple){
       const mc=multiChance(e);
       const hit=ripple || PR()<mc;
-      if(hit && !e.dead){
+      /* Rebound: a lethal Ripple hit still queues its one guaranteed echo; no random echo or Echo Chamber on a corpse */
+      if(hit && (!e.dead || (ripple && !versus && hasCharm('rebound')))){
         g.echoes.push({e,t:.11,base,by:p});
-        if(hasCharm('chamber') && PR()<mc/2)g.echoes.push({e,t:.18,base,by:p});
+        if(!e.dead && hasCharm('chamber') && PR()<mc/2)g.echoes.push({e,t:.18,base,by:p});
       }
     }
     if (swingSrc(src)) {
       if (hasMast('twice')) { g.twN = (g.twN || 0) + 1; if (g.twN >= 5) { g.twN = 0; g.echoes.push({ e, t: 0.09, base, by: g.p }); } }
+      if (f.third && s && s.burnPre && hasCharm('hotwire')) famHit(e, 'volt', 8);
       if (lv('splash')) famHit(e, 'tide', V3([0, 4, 6, 8], lv('splash')));
       if (lv('wire') && PR() < V3([0, 0.3, 0.45, 0.6], lv('wire'))) famHit(e, 'volt', V3([0, 6, 8, 10], lv('wire')));
     }
     if (x.fin) finisherFx(e);
     if (x.crit && lv('flash')) famHit(e, 'ember', V3([0, 10, 15, 20], lv('flash')));
     if (src === 'shot' && lv('static')) famHit(e, 'volt', V3([0, 2, 4, 6], lv('static')));
+    if (src === 'shot' && s && s.chilledPre) {
+      if (hasCharm('hailstone') && onceFor(e, 'hailM')) famHit(e, 'volt', 8);
+      if (lv('reservoir') && !e.dead) plantPin(e);
+    }
     if (src === 'stomp' && lv('tstomp')) {
       const tf = lv('thunderfall'), r = tf ? 3.9 : 2.6;
       volley(e, 'volt', V3([0, 10, 15, 20], lv('tstomp')), r, 0xffe14d);
       if (tf) for (const o of g.enemies) if (!o.dead && o.spawnT <= 0 && (o === e || foeDist(o, e) < r + o.r)) addStatus(o, 'volt');
     }
-    if (cap) { pop('DISCHARGE', P[0], P[1] + 0.5, P[2], 'volt'); arc(e, x.dmg * 0.5, 1, true); }
+    if (src === 'stomp' && s && hasCharm('ballast')) ballastChill(e);
+    if (cap) { pop('DISCHARGE', P[0], P[1] + 0.5, P[2], 'volt'); if (s && s.sw) switchArc(e, x.dmg * 0.5, s); else arc(e, x.dmg * 0.5, 1, true); }
     if (hasInsp('spark')) { g.sparkN = (g.sparkN || 0) + 1; if (g.sparkN >= 4) { g.sparkN = 0; famHit(e, 'volt', 8); } }
     if (lv('sstep') && x.afterDash) famHit(e, 'volt', Math.max(2, e.maxHp * 0.01), { raw: true });
   }
   if (lv('snuff') && !e.dead && e.type !== 'keeper' && e.hp < e.maxHp * 0.15) { pop('SNUFFED', P[0], P[1] + 0.4, P[2], 'ember'); kill(e, false); }
+  if (src === 'shot' && s && hasCharm('tracer') && !e.dead && onceFor(e, 'tracerM')) applyMark(e, Math.max(1, lv('step')));
   if (src === 'shot' && wkBeatOn(p)) wkBeatFire(e, x.dmg);
   return true;
 }
@@ -7606,10 +7789,12 @@ function addStatus(e, fam) {
   if (fam === 'ember') {
     e.burnOwner=g.p;
     e.burn = Math.min(hasCharm('slowburn')?3:TUNE.burnMax, (e.burn || 0) + 1); e.burnT = hasCharm('slowburn')?6:TUNE.burnTime; if (!e.burnTick) e.burnTick = TUNE.burnTick;
+    if (e.burn >= 3 && hasCharm('ashbrand') && onceFor(e, 'ashM')) applyMark(e, Math.max(1, lv('step')));
   } else if (fam === 'volt') {
     e.shockOwner=g.p;
     e.shock = Math.min(hasCharm('overcharge')?5:TUNE.shockMax, (e.shock || 0) + 1); e.shockT = hasCharm('overcharge')?2:3; if (!e.shockTick) e.shockTick = 0.5;
     if (lv('chill')) chillFoe(e);
+    if (hasCharm('pilot') && onceFor(e, 'pilotM')) { addStatus(e, 'ember'); addStatus(e, 'ember'); }
   } else if (fam === 'tide') {
     if (lv('chill')) chillFoe(e);
   } else if (fam === 'shade') {
@@ -7619,19 +7804,20 @@ function addStatus(e, fam) {
 function chillPct(rank) { return [0, 50, 60, 70][Math.min(3, rank)]; }
 function chillSeconds(rank) { return 3 + Math.max(0, rank - 3) * 0.5; }
 function foeStep(e, dt) { return e.slowT > 0 ? dt * Math.max(0.1, 1 - (e.slow || 0)) : dt; }
-function chillFoe(e) {
-  {
-    const rank = lv('chill');
-    e.slow = chillPct(rank) / (e.type === 'keeper' ? 200 : 100);
-    e.slowT = chillSeconds(rank);
-    if (!e.chilled) {
-      e.chilled = true;
-      if (lv('freeze') && e.type !== 'keeper') {
-        const P = popAt(e);
-        if (lv('shatter')) { shatterBurst(e); return; }
-        e.stag = Math.max(e.stag || 0, V3([0, 0.7, 1.2, 1.5], lv('freeze'))); e.frozen = e.stag;
-        pop('FROZEN', P[0], P[1] + 0.5, P[2], 'tide'); sfx('freeze');
-      }
+/* o (Ballast): a chill of at least rank one for o.secs that keeps a stronger slow already running; the first chill can still freeze once */
+function chillFoe(e, o) {
+  const rank = o ? Math.max(1, o.rank) : lv('chill');
+  const slow = chillPct(rank) / (e.type === 'keeper' ? 200 : 100);
+  if (!o || !(e.slowT > 0 && (e.slow || 0) > slow)) e.slow = slow;
+  e.slowT = o ? Math.max(o.secs, e.slowT || 0) : chillSeconds(rank);
+  e.slowOwner = g.p;
+  if (!e.chilled) {
+    e.chilled = true;
+    if (lv('freeze') && e.type !== 'keeper') {
+      const P = popAt(e);
+      if (lv('shatter')) { shatterBurst(e); return; }
+      e.stag = Math.max(e.stag || 0, V3([0, 0.7, 1.2, 1.5], lv('freeze'))); e.frozen = e.stag;
+      pop('FROZEN', P[0], P[1] + 0.5, P[2], 'tide'); sfx('freeze');
     }
   }
 }
@@ -7684,7 +7870,22 @@ function updateEchoes(dt) {
   for (const k of g.echoes) {
     k.t -= dt;
     if (k.t > 0) { keep.push(k); continue; }
-    if (!k.e.dead) { withP(k.by && !k.by.dead ? k.by : g.p, () => strike(k.e, 'multi', k.base, 0, 0, 0)); const P = popAt(k.e); burst(P[0], g.view === 'side' ? P[1] - 0.3 : 0.7, g.view === 'side' ? 0.3 : P[2], 3, 0xc8f4ff, 2, 0.08); }
+    if (versus) { if (!k.e.dead) { withP(k.by && !k.by.dead ? k.by : g.p, () => strike(k.e, 'multi', k.base, 0, 0, 0)); const P = popAt(k.e); burst(P[0], g.view === 'side' ? P[1] - 0.3 : 0.7, g.view === 'side' ? 0.3 : P[2], 3, 0xc8f4ff, 2, 0.08); } continue; }
+    withP(k.by && !k.by.dead ? k.by : g.p, () => {
+      let e = k.e;
+      if (e.dead || e.spawnT > 0 || e.off) {
+        /* Rebound: the echo moves once, to the owner's nearest marked foe near where its target fell */
+        const to = e.dead && hasCharm('rebound') ? reboundTo(e) : null;
+        if (!to) return;
+        const A = popAt(e), B = popAt(to);
+        if (g.view === 'side') zapLine(A[0], A[1] - 0.3, 0.4, B[0], B[1] - 0.3, 0.4); else zapLine(A[0], 0.8, A[2], B[0], 0.8, B[2]);
+        pop('REBOUND', B[0], B[1] + 0.5, B[2], 'shade');
+        e = to;
+      }
+      if (hasCharm('wick') && hitLands(e) && onceFor(e, 'wickM')) addStatus(e, 'ember');
+      strike(e, 'multi', k.base, 0, 0, 0, { echo: true });
+      const P = popAt(e); burst(P[0], g.view === 'side' ? P[1] - 0.3 : 0.7, g.view === 'side' ? 0.3 : P[2], 3, 0xc8f4ff, 2, 0.08);
+    });
   }
   g.echoes = keep;
 }
@@ -7782,7 +7983,7 @@ function spreadOnKill(e) {
   const near = g.enemies.filter(o => o !== e && !o.dead && o.spawnT <= 0 && foeDist(o, e) < 2.5);
   if (lv('contag')) for (const o of near) {
     if (e.burn > 0) { o.burnOwner=e.burnOwner; o.burn = Math.max(o.burn || 0, e.burn); o.burnT = hasCharm('slowburn')?6:TUNE.burnTime; if (!o.burnTick) o.burnTick = TUNE.burnTick; }
-    if (e.slowT > 0) { o.slow = Math.max(o.slow || 0, e.slow || 0); o.slowT = Math.max(o.slowT || 0, e.slowT); }
+    if (e.slowT > 0) { o.slow = Math.max(o.slow || 0, e.slow || 0); o.slowT = Math.max(o.slowT || 0, e.slowT); o.slowOwner = e.slowOwner; }
     if (e.shockT > 0) { o.shock = Math.max(o.shock || 0, e.shock || 0); o.shockOwner=e.shockOwner; o.shockT = hasCharm('overcharge')?2:3; if (!o.shockTick) o.shockTick = 0.5; }
     if (e.markT > 0 && !e.heldMark) { o.linger=!!hasCharm('linger'); o.markOwner=e.markOwner; o.markT = Math.max(o.markT || 0, e.markT); o.markP = Math.max(o.markP || 0, e.markP || 0); }
   }
@@ -7806,6 +8007,7 @@ function kill(e, quiet) {
   rm(e.mesh); rm(e.shadow); rm(e.tl); rm(e.sr); rm(e.sw); rm(e.hb); rm(e.jc); rm(e.shb); rm(e.stp); e.tl = e.sr = e.sw = e.hb = e.jc = e.shb = e.stp = null;
   if (quiet === 'silent') return;
   if (lv('contag') || (lv('deathmark') && e.markT > 0)) spreadOnKill(e);
+  if (!versus && e.markT > 0 && e.markOwner === g.p && hasCharm('pall')) pallbearer(e);
   g.score += EN[e.type].score; g.kills++;
   let gold = EN[e.type].gold;
   if (e.elite) gold *= 3;
@@ -8117,7 +8319,7 @@ function updatePlayer(dt, c) {
       if (c.mag > 0.2) { p.dashDx = c.mx / c.mag; p.dashDz = c.mz / c.mag; } else { p.dashDx = Math.sin(p.face); p.dashDz = Math.cos(p.face); }
       p.face = Math.atan2(p.dashDx, p.dashDz);
       p.dashT = TUNE.dashTime; p.dashI = TUNE.dashIframes; p.swingT = 0; p.hitDone = true; p.comboT = 0; p.buffer = false; p.flameT = 0; p.lastDash = g.t;
-      p.dashId++; p.cleanReady = true;
+      p.dashId++; p.cleanReady = true; dashBegin();
       p.landX = p.x + p.dashDx * TUNE.dashSpeed * TUNE.dashTime; p.landZ = p.z + p.dashDz * TUNE.dashSpeed * TUNE.dashTime;
       burst(p.x, 0.2, p.z, 5, 0x9ffcff, 2, 0.1);
       sfx('dash');
@@ -8132,9 +8334,9 @@ function updatePlayer(dt, c) {
       if (canStomp(e) && Math.hypot(e.x - p.landX, e.z - p.landZ) < e.r + TUNE.pR + 0.5) continue;   /* the foe you'll land on isn't kicked away */
       if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.2) { e.shoveId = p.dashId; shoveFoe(e, p.dashDx, p.dashDz, TUNE.shove); }
     }
-    if (lv('step') && g.scene !== 'hub') for (const e of g.enemies) {
-      if (e.dead || e.spawnT > 0 || e.off || e.stepId === p.dashId) continue;
-      if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.35) { e.stepId = p.dashId; addStatus(e, 'shade'); burst(e.x, 0.8, e.z, 6, 0xc39bff, 3, 0.1); }
+    if ((lv('step') || synDash()) && g.scene !== 'hub') for (const e of g.enemies) {
+      if (e.dead || e.spawnT > 0 || e.off) continue;
+      if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.35) dashCross(e);
     }
     if (lv('bdash') && g.scene !== 'hub') for (const e of g.enemies) {
       if (e.dead || e.spawnT > 0 || e.off || e.bdId === p.dashId) continue;
@@ -8190,6 +8392,7 @@ function swingHit() {
   const reach = TUNE.reach * reachMul();
   const still = takeStill();
   let hits = 0;
+  const atk = p.atkN = (p.atkN || 0) + 1, list = [];
   for (const e of versus ? g.enemies.concat(vsOpponents(p)) : g.enemies) {
     if (e.dead || e.spawnT > 0 || e.off) continue;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 0.001;
@@ -8200,7 +8403,12 @@ function swingHit() {
       if(vsHit(p,e,false,TUNE.base[c],dx/d*TUNE.kb[c],dz/d*TUNE.kb[c],c===2)){hits++;magHit(p);}
       continue;
     }
-    if (strike(e, 'slash', TUNE.base[c], dx / d * TUNE.kb[c], dz / d * TUNE.kb[c], 0, { fin: c === 2, still })) {
+    list.push([e, dx, dz, d]);
+  }
+  /* one sweep, several contacts: nearest first, then spawn order, so shared costs and refunds land the same way every time */
+  if (!versus) list.sort((a, b) => a[3] - b[3] || g.enemies.indexOf(a[0]) - g.enemies.indexOf(b[0]));
+  for (const [e, dx, dz, d] of list) {
+    if (strike(e, 'slash', TUNE.base[c], dx / d * TUNE.kb[c], dz / d * TUNE.kb[c], 0, { fin: c === 2, still, third: c === 2, atk })) {
       hits++; magHit(p); if (c === 2) wkBeatArm(p);
       burst(e.x, 0.6, e.z, 5, 0xffffff, 4, 0.12);
     }
@@ -8250,6 +8458,7 @@ function leapStomp(kx, kz) {
 }
 function dashEnd() {
   const p = g.p;
+  dashLand();
   if (!lv('undertow') || g.scene === 'hub') return;
   const amt = V3([0, 12, 18, 24], lv('undertow')), side = g.view === 'side';
   for (const e of g.enemies) {
@@ -8945,7 +9154,7 @@ function updateSidePlayer(dt, c) {
       p.dashDx = mx ? (mx > 0 ? 1 : -1) : p.dir; p.dir = p.dashDx;
       const DA = g.scene === 'area' && typeof curArea === 'function' ? curArea() : null;
       p.dive = !!(DA && DA.diveDash && !p.grounded);
-      p.dashT = TUNE.dashTime; p.dashI = TUNE.dashIframes; p.lastDash = g.t; p.swingT = 0; p.hitDone = true; p.dashId = (p.dashId || 0) + 1; p.cleanReady = true;
+      p.dashT = TUNE.dashTime; p.dashI = TUNE.dashIframes; p.lastDash = g.t; p.swingT = 0; p.hitDone = true; p.dashId = (p.dashId || 0) + 1; p.cleanReady = true; dashBegin();
       burst(p.x, p.y + 0.5, 0.3, 5, 0x9ffcff, 2, 0.1);
       sfx('dash');
     } else sfx('nope');
@@ -8954,12 +9163,12 @@ function updateSidePlayer(dt, c) {
     p.dashT -= dt;
     if (p.dive) { p.vx = mx * TUNE.airSpeed; p.vy = -TUNE.diveSpeed; }
     else { p.vx = p.dashDx * TUNE.airDash; p.vy = Math.max(0, p.vy * 0.5); }
-    if (lv('trail') || lv('step') || lv('bdash')) for (const e of g.enemies) {
+    if (lv('trail') || lv('step') || lv('bdash') || synDash()) for (const e of g.enemies) {
       if (e.dead || e.fDash === p.dashId) continue;
       const cy = sideCY(e);
       if (Math.abs(e.x - p.x) < e.r + 0.6 && Math.abs(cy - (p.y + 0.5)) < e.r + 0.6) {
         e.fDash = p.dashId;
-        if (lv('step')) addStatus(e, 'shade');
+        dashCross(e);
         if (lv('bdash')) strike(e, 'side', TUNE.sideBase, 0, 0, 0);
         if (lv('trail')) { famHit(e, 'ember', V3([0, 4, 6, 8], lv('trail'))); burst(e.x, cy, 0.3, 5, 0xff8a2a, 3, 0.1); }
       }
@@ -9029,14 +9238,14 @@ function plainShot(e) {
 }
 function sideSlash() {
   const p = g.p, reach = 1.35 * reachMul(), py = p.y + 0.5;
-  const still = takeStill();
+  const still = takeStill(), atk = p.atkN = (p.atkN || 0) + 1;
   let hits = 0;
   for (const e of g.enemies) {
     if (e.dead) continue;
     const dx = (e.x - p.x) * p.dir, cy = sideCY(e);
     if (dx < -0.45 || dx > reach + sideHX(e) * 0.6) continue;
     if (Math.abs(cy - py) > 0.8 + sideHY(e) * 0.7) continue;
-    if (strike(e, 'side', TUNE.sideBase, 0, 0, 0, { still })) { hits++; burst(e.x, cy, 0.3, 5, 0xffffff, 4, 0.12); }
+    if (strike(e, 'side', TUNE.sideBase, 0, 0, 0, { still, atk })) { hits++; burst(e.x, cy, 0.3, 5, 0xffffff, 4, 0.12); }
   }
   g.arc = { t: 0.13, reach, side: true, dir: p.dir, big: false };
   if (hits > 0) { g.hitstop = Math.max(g.hitstop, TUNE.hitStop); sfx('hit'); }
@@ -9747,7 +9956,7 @@ function bh_roll(p, c) {
   p.dashCharges--;
   if (c.mag > 0.2) { p.dashDx = c.mx / c.mag; p.dashDz = c.mz / c.mag; } else { p.dashDx = Math.sin(p.face); p.dashDz = Math.cos(p.face); }
   p.face = Math.atan2(p.dashDx, p.dashDz);
-  p.dashT = TUNE.dashTime; p.dashI = TUNE.dashIframes; p.lastDash = g.t; p.dashId++; p.cleanReady = true; p.flameT = 0;
+  p.dashT = TUNE.dashTime; p.dashI = TUNE.dashIframes; p.lastDash = g.t; p.dashId++; p.cleanReady = true; p.flameT = 0; dashBegin();
   p.swingT = 0; p.hitDone = true; p.comboT = 0; p.buffer = false;
   B.rollAt = g.t; B.shootT = 0;
   burst(p.x, 0.2, p.z, 5, 0x9ffcff, 2, 0.1);
@@ -9760,7 +9969,7 @@ function bh_rollStep(p, dt) {
   for (const e of g.enemies) {
     if (e.dead || e.spawnT > 0 || e.air) continue;
     if (Math.hypot(e.x - p.x, e.z - p.z) > e.r + TUNE.pR + 0.2) continue;
-    if (lv('step') && e.stepId !== p.dashId) { e.stepId = p.dashId; addStatus(e, 'shade'); burst(e.x, 0.8, e.z, 6, 0xc39bff, 3, 0.1); }
+    if (lv('step') || synDash()) dashCross(e);
     if (lv('bdash') && e.bdId !== p.dashId) {
       e.bdId = p.dashId;
       strike(e, 'slash', TUNE.base[0], p.dashDx * TUNE.kb[0], p.dashDz * TUNE.kb[0], 0);
@@ -10828,7 +11037,8 @@ function bh_nextHint(ad) {
     regrow: 12, pFall: 0.12, crumble: 2.5,
     roll: 9, rollK: 2.6, rollArm: 3, rollFuse: 0.6,
     jet: 1.1, jetDmg: 0.6, jetFoe: 10,
-    spark: 7, sparkLead: 4, chute: 1.0, throwT: 0.55
+    spark: 7, sparkLead: 4, chute: 1.0, throwT: 0.55,
+    glide: 3.5, edgeIn: 0.6, bigPit: 4
   };
   const NOCTL = { mx: 0, mz: 0, mag: 0, atkHeld: false, atkEdge: false, dash: false };
   const noop = () => {};
@@ -10841,7 +11051,7 @@ function bh_nextHint(ad) {
     const m = Math.hypot(kx, kz);
     if (m > 0) { const want = src === 'shot' ? 5 : m > 8 ? 15 : 10; kx = kx / m * want; kz = kz / m * want; }
     const ok = coreStrike(e, src, base, kx, kz, stag, o);
-    if (ok && !e.dead) e.crThrowT = Math.max(e.crThrowT || 0, src === 'shot' ? 0.25 : 0.4);
+    if (ok && !e.dead) e.crThrowT = Math.max(e.crThrowT || 0, src === 'shot' ? 0.25 : NUM.throwT);
     return ok;
   };
 
@@ -11240,6 +11450,16 @@ function bh_nextHint(ad) {
     for (const e of g.enemies) if (!e.dead && e.spawnT <= 0 && !heavy(e) && at(e.x, e.z) === i) dropFoe(e);
     for (const p of liveP()) if (p.dashT <= 0 && at(p.x, p.z) === i) fallP(p);
   }
+  /* a pit tile the thrown body hangs over, moving in: over the edge counts, not only the centre (Into the Breach: a push into a chasm drops it) */
+  function pitUnder(u, rr) {
+    const ix = Math.round(u.x), iz = Math.round(u.z);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const j = gi(ix + dx, iz + dz); if (!isPit(j)) continue;
+      const cx = ix + dx, cz = iz + dz;
+      if (Math.abs(u.x - cx) < 0.5 + rr && Math.abs(u.z - cz) < 0.5 + rr && (cx - u.x) * u.kvx + (cz - u.z) * u.kvz > 0) return j;
+    }
+    return -1;
+  }
   function pitFoe(e) {
     const i = at(e.x, e.z), hv = heavy(e);
     const thrown = e.crThrowT > 0 || Math.hypot(e.kvx, e.kvz) > 2.5 || e.st === 'charge';
@@ -11248,6 +11468,7 @@ function bh_nextHint(ad) {
       if (thrown) { dropFoe(e); return; }
       outOfPit(e); return;
     }
+    if (thrown && !hv && pitUnder(e, (e.r || 0.4) * NUM.edgeIn) >= 0) { dropFoe(e); return; }
     if (i >= 0 && CR.mat[i] === CRACK && thrown && !hv) crumble(i, NUM.crumble);
     if (!thrown || hv) { if (edgeOut(e, hv ? e.r * 0.7 : 0.12) && hv) teeter(e); }
   }
@@ -12528,7 +12749,30 @@ function bh_nextHint(ad) {
       else { CR.mat.set(snap[0]); CR.base.set(snap[1]); CR.dep.set(snap[2]); }
     }
   }
+  /* the middle pit: one big pit as near the room's middle as the floor allows, so most fights happen beside it */
+  function bigPit() {
+    const piped = new Set(); for (const P of g.ad.pipes) for (const j of P.path) piped.add(j);
+    const S = NUM.bigPit, cands = [];
+    for (let loose = 0; loose < 2 && !cands.length; loose++)   // plain floor first; if none fits, it may swallow cracks, pools and small pits
+      for (let z0 = -CR.NZ + 4; z0 + S - 1 <= CR.NZ - 3; z0++) for (let x0 = -CR.NX + 1; x0 + S - 1 <= CR.NX - 1; x0++) {
+        let ok = true;
+        for (let z = z0; z < z0 + S && ok; z++) for (let x = x0; x < x0 + S && ok; x++) {
+          const i = gi(x, z), m = i < 0 ? -1 : CR.mat[i];
+          if (m < 0 || (loose ? m === METAL : m !== STONE && m !== GRASS) || piped.has(i) || propAt(x, z, loose ? 0.35 : 0.6)) ok = false;
+        }
+        if (ok) cands.push([Math.hypot(x0 + (S - 1) / 2, z0 + (S - 1) / 2) + rr() * 1.5, x0, z0]);
+      }
+    cands.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
+    for (const c of cands) {
+      const snap = [CR.mat.slice(), CR.base.slice(), CR.dep.slice()];
+      paintRect(c[1], c[2], c[1] + S - 1, c[2] + S - 1, PIT);
+      if (allReached(reachMap(true))) { g.ad.bigPit = [c[1], c[2]]; return true; }
+      CR.mat.set(snap[0]); CR.base.set(snap[1]); CR.dep.set(snap[2]);
+    }
+    return false;
+  }
   function sluiceExtras() {
+    bigPit();
     sluiceChunks(rri(1, 2));
     scatter(rri(0, 1), coverPiece);
     if (rr() < 0.5) scatter(1, (x, z) => barrel(x, z, false));
@@ -12695,6 +12939,7 @@ function bh_nextHint(ad) {
     if (!CHECKS[i]()) {
       wipeRoom(); plain = true;
       tip = LAYOUTS[i][0](); startPad();
+      if (i === 1) bigPit();
       crMore(CHECKS[i]);
       HIST[i][HIST[i].length - 1] = 0;
       plain = false;
@@ -12872,7 +13117,12 @@ function bh_nextHint(ad) {
     elecFrame(dt);
     rollFrame(dt);
     for (const pl of g.ps) if (!pl.dead && !pl.down) unitEnv(pl, true, dt);
-    for (const e of g.enemies) if (!e.dead && e.spawnT <= 0) { unitEnv(e, false, dt); if (!e.dead) pitFoe(e); }
+    let pits = false; for (let i = 0; i < CR.N; i++) if (CR.mat[i] === PIT || CR.mat[i] === CRACK) { pits = true; break; }
+    const gl = Math.exp(NUM.glide * dt);
+    for (const e of g.enemies) if (!e.dead && e.spawnT <= 0) {
+      if (pits && e.crThrowT > 0 && !heavy(e)) { e.kvx *= gl; e.kvz *= gl; }
+      unitEnv(e, false, dt); if (!e.dead) pitFoe(e);
+    }
     for (const pr of g.props) if (!pr.dead && pr.data && pr.data.cd > 0) pr.data.cd -= dt;
   }
   function timeLbl(T) { const s = Math.max(0, Math.ceil(T - g.roomT)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
@@ -13415,12 +13665,12 @@ function dr_swingFx(pl, d, id, fin, tg) {
   for (const e of tg) dr_flashTile(e.cx, e.cz, 0.6, fin ? 0xffe08a : 0xffffff);
 }
 /* one hit through strike(): the groove bonus rides in the damage pool; shields and the Warden's front are checked here */
-function dr_hit(pl, e, base, fin, still, src) {
+function dr_hit(pl, e, base, fin, still, src, more) {
   if (e.drFront) e.shield = dr_frontOf(e, pl);
   const lvl = dr_lvl(pl), m0 = g.metaDmg;
   g.metaDmg = (m0 || 0) + DR_BONUS[lvl];
   let ok = false;
-  try { ok = strike(e, src || 'slash', base, 0, 0, 0, { fin, still }); } finally { g.metaDmg = m0; }
+  try { ok = strike(e, src || 'slash', base, 0, 0, 0, Object.assign({ fin, still }, more)); } finally { g.metaDmg = m0; }
   if (!ok) return false;
   if (!src) magHit(pl);
   burst(e.x, 0.6, e.z, 5, 0xffffff, 4, 0.12);
@@ -13437,7 +13687,8 @@ function dr_attack(pl, d, tg, id, o) {
   if (third) pl.drCombo = 0;
   const fin = !!o.fin || third, base = o.base || (third ? TUNE.base[2] : TUNE.base[0]), still = takeStill();
   let hits = 0;
-  for (const e of tg) if (dr_hit(pl, e, base, fin, still)) hits++;
+  const atk = pl.atkN = (pl.atkN || 0) + 1;   /* one attack id per swing: Low Tide refunds once, Hot Wire reads the natural third */
+  for (const e of tg) if (dr_hit(pl, e, base, fin, still, undefined, { third, atk })) hits++;
   dr_swingFx(pl, d, id, fin, tg);
   if (hits) {
     if (third) { wkBeatArm(pl); if (g.area === 'drum' && g.ad) { const q = WKNET.idx(pl); g.ad.beatBy = g.ad.beatBy || []; if (q >= 0 && g.ad.beatBy.indexOf(q) < 0) g.ad.beatBy.push(q); } }
@@ -13532,7 +13783,7 @@ function dr_shove(pl, e, d) {
 }
 function dr_dash(pl, d, plan) {
   pl.dashCharges--; if (pl.dashCd <= 0) pl.dashCd = TUNE.dashCd * dashCdMul();
-  pl.dashI = Math.max(pl.dashI, DRB.B * 0.85); pl.dashT = 0.14; pl.lastDash = g.t; pl.dashId++; pl.cleanReady = true;
+  pl.dashI = Math.max(pl.dashI, DRB.B * 0.85); pl.dashT = 0.14; pl.lastDash = g.t; pl.dashId++; pl.cleanReady = true; dashBegin();
   pl.dashDx = d[0]; pl.dashDz = d[1];
   const path = [[pl.drCx, pl.drCz]];
   if (plan.shove) {
@@ -13545,12 +13796,12 @@ function dr_dash(pl, d, plan) {
     dr_stat('drLeaps');
   }
   if (lv('trail')) for (const t of path) addFire(t[0], t[1]);
-  if (lv('step') || lv('bdash')) for (const e of g.enemies) {
+  if (lv('step') || lv('bdash') || synDash()) for (const e of g.enemies) {
     if (e.dead || e.spawnT > 0 || !e.drCell) continue;
     const r = e.big ? 2 : 1;
     // A Drum dash shoves the occupied tile before moving into it.
     if (lv('bdash') && e === plan.shove) dr_hit(pl, e, TUNE.base[0], false, false, 'slash');
-    if (lv('step') && !e.dead && e.stepId !== pl.dashId && path.some(t => Math.abs(e.cx - t[0]) <= r && Math.abs(e.cz - t[1]) <= r)) { e.stepId = pl.dashId; addStatus(e, 'shade'); burst(e.x, 0.8, e.z, 6, 0xc39bff, 3, 0.1); }
+    if ((lv('step') || synDash()) && !e.dead && path.some(t => Math.abs(e.cx - t[0]) <= r && Math.abs(e.cz - t[1]) <= r)) dashCross(e);
   }
   dashEnd();
   burst(pl.x, 0.2, pl.z, 6, 0x9ffcff, 2, 0.1); sfx('dash');
@@ -15265,7 +15516,7 @@ function platDash(pl, c, k) {
   pl.dashCharges--; k.cd = PLAT.dashCd; k.refillT = PLAT.refill;
   k.dx = d[0]; k.dy = d[1]; if (Math.abs(d[0]) > 0.1) pl.dir = d[0] > 0 ? 1 : -1;
   pl.dashT = PLAT.dashT; pl.dashI = TUNE.dashIframes; pl.lastDash = g.t; pl.swingT = 0; pl.hitDone = true;
-  pl.dashId = (pl.dashId || 0) + 1; pl.cleanReady = true; k.varT = 0; k.forceT = 0; k.bufT = 0;
+  pl.dashId = (pl.dashId || 0) + 1; pl.cleanReady = true; dashBegin(); k.varT = 0; k.forceT = 0; k.bufT = 0;
   if (pl.grounded && d[1] > 0) pl.grounded = false;
   g.hitstop = Math.max(g.hitstop, PLAT.freeze);
   burst(pl.x, pl.y + 0.5, 0.3, 6, 0xffffff, 3, 0.1);
@@ -15277,7 +15528,7 @@ function platDashFx(pl) {
     if (e.dead || e.spawnT > 0 || e.fDash === pl.dashId) continue;
     if (!platFoeIn(e, pl.x, pl.y + 0.45, 0.45)) continue;
     e.fDash = pl.dashId;
-    if (lv('step')) addStatus(e, 'shade');
+    dashCross(e);
     if (lv('trail')) { famHit(e, 'ember', V3([0, 4, 6, 8], lv('trail'))); burst(e.x, e.y + e.r, 0.3, 5, 0xff8a2a, 3, 0.1); }
     if (!e.noShove) platShove(e, pl);
   }
@@ -15369,14 +15620,14 @@ function platRespawn(pl) {
 
 /* ----- the side-view sword: hits foes in front through strike(); it passes through shots; each foe hit speeds up the reload ----- */
 function platSlash(pl, big) {
-  const reach = 1.45 * reachMul() * (big ? 1.15 : 1), py = pl.y + 0.5, still = takeStill();
+  const reach = 1.45 * reachMul() * (big ? 1.15 : 1), py = pl.y + 0.5, still = takeStill(), atk = pl.atkN = (pl.atkN || 0) + 1;
   let hits = 0;
   for (const e of g.enemies) {
     if (e.dead || e.spawnT > 0) continue;
     const eh = platFoeH(e), ey = e.y + eh * 0.5, dx = (e.x - pl.x) * pl.dir, hw = platFoeHW(e);
     if (dx < -0.5 - hw * 0.6 || dx > reach + hw) continue;
     if (Math.abs(ey - py) > 0.85 + eh * 0.45) continue;
-    if (strike(e, 'side', big ? TUNE.base[2] : TUNE.sideBase, 0, 0, 0, { fin: big, still })) {
+    if (strike(e, 'side', big ? TUNE.base[2] : TUNE.sideBase, 0, 0, 0, { fin: big, still, third: big, atk })) {
       hits++; burst(e.x, ey, 0.3, 5, 0xffffff, 4, 0.12); if (big) wkBeatArm(pl);
       if (!e.heavy) e.kx = pl.dir * (big ? 7 : 4);
       magHit(pl);
@@ -19931,7 +20182,7 @@ function wkBeatFire(e, dmg) {
    gives a fourth card saves it for later in the zone; with no fourth legal card, try again later. Rerolls keep the width */
 function wkAddCard(ch) {
   const ids = ch.map(b => b && b.id);
-  const pool = POWERS.concat(DUOS).filter(canTake).filter(P => (P.duo || P.max > 1 || !lv(P.id)) && ids.indexOf(P.id) < 0);
+  const caps = versus ? null : buildCaps(), pool = POWERS.concat(DUOS).filter(P => canTake(P, caps) && (P.duo || P.max > 1 || !lv(P.id)) && ids.indexOf(P.id) < 0);
   if (!pool.length) return ch;
   return ch.concat([sideRoll(0x57D3, () => pool[Math.floor(PR() * pool.length)])]);
 }
@@ -20188,7 +20439,7 @@ function renderLook() {
 }
 /* the Character screen: pick the starting inspiration and charm. They are kept with the upgrades,
    so a co-op run starts everyone with the lead's picks, like the upgrades. 0 = random. */
-const START_CHARM = C => C.r === 'c' || C.r === 'u';
+const START_CHARM = C => (C.r === 'c' || C.r === 'u') && !C.syn;   /* synergy charms come from play, never as a starting charm */
 function setStart(key, v) {
   if (key === '_charm') delete META.ups._redraw;
   if (v) META.ups[key] = v; else delete META.ups[key];
@@ -25387,25 +25638,123 @@ const NET = (function () {
 
 /* ================= PICKS ================= */
 function hasAny(ids) { return ids.some(id => lv(id) > 0); }
-function canTake(P) {
+/* v101: what this fighter can actually do. Start from the campaign's own actions (swing, dash, stomp, shot) and grow from
+   owned powers, charms, inspirations and masteries until nothing new appears. A reward being offered never counts toward
+   itself, and two inactive effects can't justify each other (each rule needs a capability that already exists). */
+function buildCaps() {
+  const c = { swing: 1, dash: 1, stomp: 1, shot: 1, fin: 1, crit: 1, kill: 1 };
+  const L = id => lv(id) > 0, C = id => hasCharm(id) > 0;
+  let grew = true;
+  const add = (k, ok) => { if (ok && !c[k]) { c[k] = 1; grew = true; } };
+  while (grew) {
+    grew = false;
+    add('emberHit', EMBER_DMG.some(L) || (L('steam') && c.tideHit) || (L('ignition') && c.shock) || (L('redline') && c.mark));
+    add('tideHit', TIDE_DMG.some(id => id !== 'downpour' && L(id)) || (L('downpour') && c.echo) || (L('steam') && c.emberHit));
+    add('voltHit', ['wire', 'tstomp', 'cap', 'static', 'sstep'].some(L) || hasInsp('spark') || (C('hotwire') && c.burn) || (C('hailstone') && c.chill)
+      || (L('reservoir') && c.chill) || (C('groundwire') && c.shock) || (L('chain') && (c.emberHit || c.voltHit)));
+    add('burn', c.emberHit || C('tinder') || L('wildfire') || (C('pilot') && c.shock) || (C('pall') && c.mark) || (C('wick') && c.echo));
+    add('shock', c.voltHit || C('rounds'));
+    add('chill', (L('chill') && (c.tideHit || c.shock)) || C('ballast'));
+    add('freeze', L('freeze') && c.chill);
+    add('mark', L('step') || C('tag') || C('tracer') || (C('ashbrand') && c.burn) || (C('coldread') && c.chill));
+    add('adren', L('adren'));
+    add('echo', L('riptide') || hasInsp('flow') || C('ripple') || C('hightide') || hasMast('twice') || (L('dance') && (c.mark || c.adren)));
+    add('cap', L('cap'));
+  }
+  return c;
+}
+/* a Duo needs both families and a real trigger (section 8 of the Duo design) */
+function duoWorks(P, c) {
+  switch (P.id) {
+    case 'steam': return !!(c.emberHit || c.tideHit);
+    case 'overheat': return !!c.voltHit;
+    case 'dance': return !!(c.mark || c.adren);
+    case 'shatter': return !!c.freeze;
+    case 'boilover': return !!(c.burn && c.echo);
+    case 'redline': return !!c.mark;
+    case 'ignition': return !!c.shock;
+    case 'lowtide': return !!c.chill;
+    case 'reservoir': return !!c.chill;
+    case 'switchboard': return !!(c.cap && c.mark);
+    default: return true;   /* Snuff Out, Static Step: any direct attack */
+  }
+}
+/* a charm can stand in for a power's prerequisite: Tinder opens Kindling, Tag or Tracer opens Executioner, Live Rounds opens Chill */
+function reqByCaps(P, c) {
+  switch (P.id) {
+    case 'kindling': return !!(c.burn || c.chill);
+    case 'exec': return !!(c.mark || c.freeze);
+    case 'chill': return !!(c.tideHit || c.voltHit || c.shock);
+    case 'freeze': return !!c.chill;
+    case 'overload': return !!(c.voltHit || c.shock || c.mark);
+    case 'chain': return !!(c.emberHit || c.voltHit);
+    default: return false;
+  }
+}
+/* a synergy charm is offered only once its trigger works */
+function charmWorks(C, c) {
+  if (!C.syn) return true;
+  switch (C.id) {
+    case 'wick': return !!c.echo;
+    case 'backdraft': case 'ashbrand': case 'hotwire': return !!c.burn;
+    case 'pall': return !!c.mark;
+    case 'pilot': case 'groundwire': return !!c.shock;
+    case 'coldread': case 'hailstone': return !!c.chill;
+    case 'rebound': return !!(c.echo && c.mark);
+    default: return true;   /* Ballast (stomps) and Tracer (shots) */
+  }
+}
+function canTake(P, caps) {
+  if (typeof caps !== 'object') caps = null;   /* also used as an array callback */
   if (!versus && lv(P.id)>=P.max) return false;
   if (P.rule) return !lv(P.id);
   if (P.evo) return !lv(P.id) && lv(P.base) >= 3 && g.charms.indexOf(P.charm) >= 0;
-  if (P.duo) return !lv(P.id) && P.fams.every(f => famCount(f) > 0);
-  if (P.req && !hasAny(P.req)) return false;
+  if (P.duo) {
+    if (lv(P.id) || !P.fams.every(f => famCount(f) > 0)) return false;
+    if (versus) return !P.v2;
+    return duoWorks(P, caps || buildCaps());
+  }
+  if (P.req && !hasAny(P.req) && (versus || !reqByCaps(P, caps || buildCaps()))) return false;
   return true;
+}
+/* before a sale: name what would lose its trigger. Powers and Duos are kept and work again once another source returns */
+function saleWarn(id) {
+  if (versus || !id || typeof buildCaps !== 'function') return '';
+  const i = g.charms.indexOf(id); if (i < 0) return '';
+  const a = buildCaps(); g.charms[i] = null;
+  let b; try { b = buildCaps(); } finally { g.charms[i] = id; }
+  const lost = [];
+  for (const P of POWERS.concat(DUOS)) if (lv(P.id)) {
+    const ok = c => P.duo ? duoWorks(P, c) : !P.req || hasAny(P.req) || reqByCaps(P, c);
+    if (ok(a) && !ok(b)) lost.push(P.name);
+  }
+  for (const c of g.charms) if (c && c !== id && CH[c].syn && charmWorks(CH[c], a) && !charmWorks(CH[c], b)) lost.push(CH[c].name);
+  return lost.length ? 'Selling it leaves ' + lost.join(', ') + ' with nothing to set ' + (lost.length > 1 ? 'them' : 'it') + ' off until you find another source.' : '';
+}
+/* the Duo card: pick a qualifying family pair evenly, then the Duo of that pair not yet shown; once both have shown, start over */
+function pickDuo(duos) {
+  const pairs = FAM_PAIRS.filter(k => duos.some(d => d.pair === k));
+  const pair = pairs[Math.floor(PR() * pairs.length)];
+  const seen = (g.syn.duoSeen = g.syn.duoSeen || {}), had = seen[pair] || [];
+  const cands = duos.filter(d => d.pair === pair), fresh = cands.filter(d => had.indexOf(d.id) < 0), from = fresh.length ? fresh : cands;
+  const D = from[Math.floor(PR() * from.length)];
+  const now = had.indexOf(D.id) < 0 ? had.concat(D.id) : had;
+  seen[pair] = DUOS.filter(d => d.pair === pair).every(d => now.indexOf(d.id) >= 0) ? [] : now;
+  return D;
 }
 /* three cards from any family. No families are set at the start: the ones you take powers from become your build.
    Every family is equally likely, at most 2 cards from one family.
    Your very first pick has one card from your inspiration's family. A duo can show up once you hold both of its families. */
 function inspFam() { const I = g.insp && INSPS.find(Q => Q.id === g.insp); return I ? I.fam : null; }
 function powerChoices(onlyLevel) {
-  let pool = POWERS.concat(DUOS).filter(canTake).filter(P => P.duo || P.max > 1 || !lv(P.id));
+  const caps = versus ? null : buildCaps();
+  let pool = POWERS.concat(DUOS).filter(P => canTake(P, caps)).filter(P => P.duo || P.max > 1 || !lv(P.id));
   if (onlyLevel) pool = pool.filter(P => lv(P.id) > 0);
   pool = shuffle(pool);
-  const out = [], duo = pool.find(P => P.duo), n = {};
+  const out = [], n = {};
   const take = P => { out.push(P); if (P.fam) n[P.fam] = (n[P.fam] || 0) + 1; };
-  if (duo && PR() < 0.5) take(duo);
+  if (versus) { const duo = pool.find(P => P.duo); if (duo && PR() < 0.5) take(duo); }
+  else { const duos = pool.filter(P => P.duo); if (duos.length && PR() < 0.5) take(pickDuo(duos)); }
   const f0 = !g.fams.length ? inspFam() : null;
   if (f0) { const P = pool.find(Q => Q.fam === f0); if (P) take(P); }
   while (out.length < 3) {
@@ -25428,9 +25777,9 @@ function powerChoices(onlyLevel) {
 }
 function rollRar() { const w = g.wk && g.wk.finds ? WK_FINDS : null; let r = PR() * 100; for (const k of ['c', 'u', 'r']) { r -= w ? w[k] : RAR[k].w; if (r < 0) return k; } return 'c'; }
 function charmChoices(n, avoid) {
-  const out = [];
+  const out = [], caps = versus ? null : buildCaps();
   for (let tries = 0; out.length < n && tries < 80; tries++) {
-    const k = rollRar(), pool = (versus ? CHARMS : CAMPAIGN_CHARMS).filter(c => c.r === k && out.indexOf(c) < 0 && !(avoid && avoid.indexOf(c.id) >= 0));
+    const k = rollRar(), pool = (versus ? CHARMS : CAMPAIGN_CHARMS).filter(c => c.r === k && out.indexOf(c) < 0 && !(avoid && avoid.indexOf(c.id) >= 0) && (!caps || charmWorks(c, caps)));
     if (pool.length) out.push(pool[Math.floor(PR() * pool.length)]);
   }
   return out;
@@ -25539,7 +25888,7 @@ function cardEl(b, kind) {
   const el = document.createElement('button');
   el.className = 'card' + (kind === 'charm' ? ' k-' + b.k : '');
   const f = b.fam || b.efam || (b.fams && b.fams[0]);
-  if (f && kind !== 'boost') { el.style.borderColor = FAM[f].col; el.style.background = FAM[f].col + '1a'; }
+  if (f && kind !== 'boost' && !b.syn) { el.style.borderColor = FAM[f].col; el.style.background = FAM[f].col + '1a'; }
   if (kind === 'mastery' || kind === 'boost' || (kind === 'gift' && b.gk === 'mastery')) { el.style.borderColor = '#ffb86b'; el.style.background = ''; }
   if (kind === 'prize' || b.rule) { el.style.borderColor = '#ffd166'; el.style.background = '#ffd1661a'; }
   el.innerHTML = cardHTML(b, kind);
@@ -25729,7 +26078,8 @@ function renderShop() {
   }
   const s = g.sel >= 0 ? g.charms[g.sel] : null;
   const best = charmPreview(g.charms), plain = plainHit(g.charms, g.gold);
-  $('slotInfo').innerHTML = s ? '<b>' + CH[s].name + ':</b> ' + CH[s].desc + ' ' + charmProgress(s) + ' Tap another slot to move it.'
+  const sw = s ? saleWarn(s) : '';
+  $('slotInfo').innerHTML = s ? '<b>' + CH[s].name + ':</b> ' + CH[s].desc + ' ' + charmProgress(s) + ' Tap another slot to move it.' + (sw ? ' <b>' + sw + '</b>' : '')
     : 'Charms fire left to right. Tap two slots to swap.';
   $('slotInfo').innerHTML += ' Charms only · 100 base → <b>' + plain + '</b> on a plain grounded hit at current HP and gold · <b>' + Math.round(100 * best) + '</b> on a low-HP boss with all four statuses, max burn, 10-hit streak and airborne multi-hit crit after dash.';
   $('sellBtn').disabled = !s;
