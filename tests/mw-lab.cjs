@@ -32,7 +32,10 @@ const LOOK = `(() => {
 })()`;
 /* a path finder for the pilot that only reads the room (props, pits, room shape): a breadth-first search on a 0.3 grid that returns
    the next point to walk to. It changes nothing in the game. */
-const NAV = `window.__nav = window.__nav || function (sx, sz, tx, tz) {
+const NAV = `window.__free = window.__free || function (x, z) { const r = TUNE.pR + 0.05; if (x < -W + r || x > W - r || z > D - r || z < -D + r) return false;
+    for (const pr of g.props) { if (pr.dead || pr.walk) continue; if (pr.stand && pr.h <= ((g.p && g.p.gy) || 0) + 0.05) continue; if (propOverlap(pr, x, z, r)) return false; }
+    return !(typeof shapeHit === 'function' && shapeHit(x, z, r)); };
+window.__nav = window.__nav || function (sx, sz, tx, tz) {
   const step = 0.3, r = TUNE.pR + 0.05, nx = Math.ceil(2 * W / step) + 1, nz = Math.ceil((2 * D + 3) / step) + 1;
   const X = (i) => -W + i * step, Z = (j) => -D - 2 + j * step;
   const free = (x, z) => { if (x < -W + r || x > W - r || z > D - r) return false; if (z < -D + r && !(Math.abs(x - tx) < 1.2 && tz < -D)) return false;
@@ -60,9 +63,24 @@ function pilot(P, plan) {
   const hist = [];
   const st = { last: null, ticks: 0, picks: 0, shops: 0, buys: 0, uis: {} };
   const I = () => P.w.__T.input;
-  let detour = null, nstuck = 0, wp = null, wpT = 0;
+  let detour = null, nstuck = 0, wp = null, wpT = 0, doorT = 0;
   try { P.ev(NAV); } catch (e) { /* page not ready */ }
+  let prog = null;   /* progress toward the current target: [tx, tz, best distance, tick of best] */
   const go = (s, tx, tz, attack, shoot) => {
+    /* no progress toward the same target for a while (pinned on cover the path finder missed): walk to a random clear spot, then try again */
+    if (!attack && !(detour && detour.t > 0)) {
+      const dist = Math.hypot(tx - s.x, tz - s.z);
+      if (!prog || Math.abs(prog[0] - tx) > 0.3 || Math.abs(prog[1] - tz) > 0.3 || dist < prog[2] - 0.3) prog = [tx, tz, dist, t];
+      else if (dist > 0.6 && t - prog[3] > 45) {
+        st.esc = (st.esc || 0) + 1;
+        for (let k = 0; k < 12; k++) {
+          const a = Math.random() * Math.PI * 2, far = 1.8 + Math.random() * 2, x = s.x + Math.cos(a) * far, z = s.z + Math.sin(a) * far;
+          let okp = false; try { okp = P.ev("window.__free ? window.__free(" + x + "," + z + ") : true"); } catch (e) { okp = false; }
+          if (okp) { detour = { x, z, t: 30 }; break; }
+        }
+        prog = [tx, tz, dist, t]; wp = null;
+      }
+    }
     if (detour && detour.t > 0) { detour.t--; if (Math.hypot(detour.x - s.x, detour.z - s.z) < 0.3) detour.t = 0; else if (!attack) { tx = detour.x; tz = detour.z; } }
     else if (!attack && s.view === 'top' && Math.hypot(tx - s.x, tz - s.z) > 1.0) {
       /* walk the found path: ask again every few ticks or when the waypoint is reached */
@@ -160,6 +178,9 @@ function pilot(P, plan) {
       } else if (s.exit && s.rdoors.length) {
         const pref = plan.rewards || [];
         const d = s.rdoors.slice().sort((a, b) => (pref.indexOf(a[3]) < 0 ? 99 : pref.indexOf(a[3])) - (pref.indexOf(b[3]) < 0 ? 99 : pref.indexOf(b[3])))[0];
+        /* a door arms only after the hero has stood clear of it once: if the pilot waits on a door that does not open, step back */
+        if (Math.hypot(d[0] - s.x, d[1] - s.z) < 0.6) doorT++; else doorT = 0;
+        if (doorT > 15) { doorT = 0; detour = { x: d[0], z: d[1] + 1.8, t: 20 }; }
         go(s, d[0], d[1], false, false);
       } else if (s.exit) go(s, 0, -s.D - 1.5, false, false);
       else if (s.coins.length) { const [, c] = near(s.coins); go(s, c[0], c[1], false, false); }

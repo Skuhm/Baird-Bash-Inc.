@@ -92,6 +92,7 @@ const { setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn
     const goldHome = b0.gold;
 
     /* regression: campaign PvP never starts practice or the old wave battle, and nothing forces a showdown after 180 seconds */
+    await until(() => two.every((P) => rs(P, "RS.f") > 185 * 60), 240000, "more than 3 minutes of play");
     const reg = two.map((P) => J(P, "{ sec: Math.round(RS.f / 60), fin: !!MW.fin, final: !!g.mwFinal, res: !!MW.res, practice: !!g.practice, watch: window.__watch }"));
     out.ev.regression = reg;
     check("no practice, no old wave battle and no 180-second showdown after more than 3 minutes of play", reg.every((x) => x.sec > 180 && !x.fin && !x.final && !x.res && !x.practice && x.watch && x.watch.practice === 0 && x.watch.battle === 0), reg);
@@ -162,7 +163,7 @@ const { setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn
     out.ev.result = res;
     check("both clients agree the host won", res[0].win === 0 && res[1].win === 0 && /You win the duel/.test(res[0].title) && /Blue wins the duel/.test(res[1].title), res);
     check("the result says PvP awards no shards", /no shards/.test(res[0].lines));
-    check("no out of sync", two.every((P) => (rs(P, "RS.desync") | 0) === 0), two.map((P) => [rs(P, "RS.desync"), rs(P, "RS.err")]));
+    check("no out of sync", two.every((P) => (rs(P, "RS.desync") | 0) === 0), two.map((P) => [rs(P, "RS.desync"), rs(P, "RS.err"), J(P, "RS.errAt || null")]));
     for (const p of pilots.splice(0)) await p.end();
     /* back to the lobby */
     const lb = [...A.w.document.querySelectorAll("button")].find((b) => /lobby/i.test(b.textContent) && b.offsetParent !== undefined);
@@ -201,10 +202,10 @@ const { setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn
     const res2 = two2.map((P) => ({ title: P.ev("document.getElementById('rTitle').textContent"), win: rs(P, "MW.res && MW.res.win") }));
     out.ev.result2 = res2;
     check("the invader's death is final: both clients agree the room host won", res2[0].win === 0 && res2[1].win === 0 && /You win the duel/.test(res2[0].title), res2);
-    check("no out of sync (duel 2)", two2.every((P) => (rs(P, "RS.desync") | 0) === 0));
+    check("no out of sync (duel 2)", two2.every((P) => (rs(P, "RS.desync") | 0) === 0), two2.map((P) => [rs(P, "RS.desync"), rs(P, "RS.err"), J(P, "RS.errAt || null")]));
   } catch (e) {
     out.errors.push("threw " + e.message.split("\n")[0]);
-    for (const p of pilots) out.notes.push(JSON.stringify({ plan: p.plan, last: p.st.last, picks: p.st.picks, buys: p.st.buys, uis: p.st.uis }).slice(0, 600));
+    for (const p of pilots) out.notes.push(JSON.stringify({ plan: p.plan, esc: p.st.esc | 0, trail: (p.st.trail || []).slice(-6), last: p.st.last, picks: p.st.picks, buys: p.st.buys, uis: p.st.uis }).slice(0, 900));
     for (const P of pages) try { out.notes.push(P.label + " " + JSON.stringify(J(P, "{ f: RS.f, ok: MW.ok, wid: RS.wid, err: RS.err, desync: RS.desync, scene: g.scene, ui: g.ui, gold: g.gold, hud: (document.getElementById('mwHud')||{}).textContent }"))); } catch (e2) { /* closed */ }
   }
   for (const p of pilots) await p.end();

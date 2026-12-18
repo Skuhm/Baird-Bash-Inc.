@@ -297,7 +297,7 @@ const scenarios = {
         notes.push("host alert after the reload: " + pages[0].w.document.getElementById("netAlert").textContent);
         const N = await makePage(file, "g2", { session: saved });
         pages[2] = N;
-        click(N.w, "onlineBtn");
+        click(N.w, "arenaOnlineBtn");
         notes.push("rejoin form: " + N.w.document.getElementById("netPin").value + " / " + N.w.document.getElementById("netStatus").textContent);
         click(N.w, "netJoin");
         await until(() => N.ev("Online.session && Online.session.begun"), 15000, "reloaded guest back in the match");
@@ -319,7 +319,7 @@ const scenarios = {
         const N = await makePage(file, "host", { session: saved });
         pages[0] = N;
         logHost(N);
-        click(N.w, "onlineBtn");
+        click(N.w, "arenaOnlineBtn");
         const b = N.w.document.getElementById("netResume");
         notes.push("resume button: " + (b && !b.hidden ? b.textContent : "missing"));
         click(N.w, "netResume");

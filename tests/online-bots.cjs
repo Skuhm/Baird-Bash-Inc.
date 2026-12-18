@@ -28,7 +28,7 @@ async function hostAlone(mode, tickets = true) {
   $(H, "netMode").onchange && $(H, "netMode").onchange();
   $(H, "netTickets").checked = tickets;
   click(H.w, "friendsBtn");
-  click(H.w, "onlineBtn");
+  click(H.w, "arenaOnlineBtn");
   check(!$(H, "friendsPanel").open, mode + ": the menu closes when a mode is picked");
   click(H.w, "netHost");
   await until(() => /^[A-Z2-9]{8}$/.test($(H, "netCode").textContent), 15000, "room code");
@@ -141,11 +141,11 @@ async function withFriend() {
     G = await makePage(FILE, "friend");
   $(H, "netMode").value = "ffa";
   click(H.w, "friendsBtn");
-  click(H.w, "onlineBtn");
+  click(H.w, "arenaOnlineBtn");
   click(H.w, "netHost");
   await until(() => /^[A-Z2-9]{8}$/.test($(H, "netCode").textContent), 15000, "room code");
   click(G.w, "friendsBtn");
-  click(G.w, "onlineBtn");
+  click(G.w, "arenaOnlineBtn");
   $(G, "netPin").value = $(H, "netCode").textContent;
   click(G.w, "netJoin");
   await until(() => H.ev("Online.session.ids?.length") === 2, 15000, "friend seated");

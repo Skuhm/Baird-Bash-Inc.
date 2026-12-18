@@ -21424,7 +21424,7 @@ const NET = (function () {
   }
   const anyGuest = () => S.gs.some(Boolean);
   const slotOf = pl => S.gs.find(sl => sl && sl.pl === pl) || null;
-  function guestPls() { const out = []; for (const sl of S.gs) if (sl && sl.pl && !sl.pl.dead) out.push(sl.pl); return out; }
+  function guestPls() { const out = []; for (const sl of S.gs) if (sl && sl.pl && !sl.pl.dead && !sl.pl.mwOut) out.push(sl.pl); return out; }   /* campaign PvP: a hero who is out takes no picks */
   function buildH2(k) {
     const C = GCOL[k] || GCOL[0];
     const G2 = hero.G.clone(true), mats = new Map();
@@ -21699,6 +21699,7 @@ const NET = (function () {
   }
   function guestNext(p2) {
     const nx = nxOf(p2); if (!nx || nx.gpick || !nx.gq.length) return;
+    if (p2.mwOut) { nx.gq.length = 0; return; }
     capture(p2, () => {
       let n = 0;
       while (g.queue.length && !nx.gpick && n++ < 12) {
@@ -25762,7 +25763,8 @@ const NET = (function () {
       if (inNow !== MW.curIn) {
         const a = new Set(MW.curIn ? MW.curIn.split('\n') : []), b = new Set(inNow ? inNow.split('\n') : []);
         let m = Infinity;
-        for (const k of a) if (!b.has(k)) m = Math.min(m, +k.split('|')[0]);
+        /* compare over the same window: an arrival the window has moved past is settled, not taken back */
+        for (const k of a) if (!b.has(k) && +k.split('|')[0] >= L0 - 1) m = Math.min(m, +k.split('|')[0]);
         for (const k of b) if (!a.has(k)) m = Math.min(m, +k.split('|')[0]);
         MW.curIn = inNow;
         if (m + 1 < RS.f) RS.rbTo = Math.min(RS.rbTo, Math.max(0, m + 1));
@@ -26008,6 +26010,16 @@ const NET = (function () {
     if (!pl.mwX) { pl.mwX = 1; mwEv(MW.f0, 'x', s); }
     mwUnslot(pl);
   }
+  /* a hero who is out of the match takes no more rewards: anything waiting for them is dropped, so it never holds a room shut */
+  function mwNoPicks(q) {
+    if (q.nx) { q.nx.gq.length = 0; q.nx.gpick = null; q.nx.shop = false; }
+    if (q === g.p) { g.queue.length = 0; if (g.ui === 'pick' || g.ui === 'shop') g.ui = null; }
+  }
+  const _mwOnp = openNextPick;
+  openNextPick = function () {
+    if (RS.mw && !S.cap && g.p && g.p.mwOut === 'dead') { g.queue.length = 0; if (g.ui === 'pick') g.ui = null; }
+    return _mwOnp.apply(this, arguments);
+  };
   /* a hero going down in campaign PvP: a visitor's death is final; a resident with a standing teammate waits to be revived;
      a resident with rivals still standing in the same run is out but the run goes on; otherwise the run is lost */
   function mwDown(p) {
@@ -26021,8 +26033,8 @@ const NET = (function () {
     }
     const rivals = g.ps.some(q => q !== p && q.mwH === W && q.team !== p.team && !q.dead && !q.mwOut);
     if (rivals) {
-      for (const q of g.ps) if (q.mwH === W && q.team === p.team && !q.dead && !q.mwOut) { q.down = true; q.hp = 0; q.mwOut = 'dead'; }
-      p.down = true; p.hp = 0; p.mwOut = 'dead'; p.vx = p.vz = p.kvx = p.kvz = 0;
+      for (const q of g.ps) if (q.mwH === W && q.team === p.team && !q.dead && !q.mwOut) { q.down = true; q.hp = 0; q.mwOut = 'dead'; mwNoPicks(q); }
+      p.down = true; p.hp = 0; p.mwOut = 'dead'; p.vx = p.vz = p.kvx = p.kvz = 0; mwNoPicks(p);
       pop('OUT', p.x, (g.view === 'side' ? p.y : 0) + 1.8, g.view === 'side' ? 0.5 : p.z, 'word');
       return true;
     }

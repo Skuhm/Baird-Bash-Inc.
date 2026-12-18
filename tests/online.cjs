@@ -95,7 +95,7 @@ const until = async (p, expr) => {
     const group = pages.slice(0, n),
       [h, g] = group;
     await h.click("#friendsBtn");
-    await h.click("#onlineBtn");
+    await h.click("#arenaOnlineBtn");
     await h.selectOption("#netMode", mode);
     await h.click("#netHost");
     await until(h, "c.room");
@@ -105,7 +105,7 @@ const until = async (p, expr) => {
       group.slice(1).map(async (p, j) => {
         await p.waitForTimeout(j * 400);
         await p.click("#friendsBtn");
-        await p.click("#onlineBtn");
+        await p.click("#arenaOnlineBtn");
         await p.fill("#netPin", code);
         await p.click("#netJoin");
         await until(p, "c.ids?.length>1");

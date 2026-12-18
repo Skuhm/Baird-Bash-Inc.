@@ -470,12 +470,12 @@ async function startMatch(file, mode, opts = {}) {
   $(H, "netMode").value = mode;
   $(H, "netMode").onchange && $(H, "netMode").onchange();
   if (opts.tickets === false) $(H, "netTickets").checked = false;
-  click(H.w, "onlineBtn");
+  click(H.w, "arenaOnlineBtn");
   click(H.w, "netHost");
   await until(() => /^[A-Z2-9]{8}$/.test($(H, "netCode").textContent), 15000, "room code");
   const code = $(H, "netCode").textContent;
   for (const G of pages.slice(1)) {
-    click(G.w, "onlineBtn");
+    click(G.w, "arenaOnlineBtn");
     $(G, "netPin").value = code;
     click(G.w, "netJoin");
     await sleep(60);
