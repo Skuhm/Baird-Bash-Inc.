@@ -8687,15 +8687,15 @@ function updateSide(dt, c) {
   if (!g.shaftBoss && g.bottomY) g.meter = clamp(-g.p.y / -g.bottomY, 0, 1);
 }
 /* ================= AREA: Barrage Hall (dodge-roll bullet patterns; flip tables into cover) ================= */
-/* Mechanics follow the research files (enter-the-gungeon.md, enter-the-gungeon-deep2.md): a committed dodge roll
-   (a hop that is safe for its first 60%, then a vulnerable tail), readable bullet patterns fired as visible orbs,
+/* Mechanics follow the research files (enter-the-gungeon.md, enter-the-gungeon-deep2.md): the dodge is the run's
+   own leap (one dash in every zone, V Dec 17), readable bullet patterns fired as visible orbs,
    tables that flip up into cover and break under fire, a sidearm with a magazine and reload on SHOOT (aimed where the
    stick points, no auto-target), the sword on ATTACK, a room-clearing blank, an armoured core that is only open while
    it fires, and a mini-boss with phased patterns. Names, characters and look are original. */
 
 const BH = {
   GAP: 0.17, REL: 0.95, IDLE: 1.9, SP: 16, RANGE: 9.5, DMG: 7, FIN: 12, SPREAD: 0.04, LOCK: 0.3,   // sidearm (magazine = p.ammoMax)
-  ROLL_T: 0.5, ROLL_I: 0.3, V0: 8.6, V1: 4.4,                          // roll: 0.5s, safe for the first 0.3s
+  SLIDE_V: 8,                                                         // the dash is the run's leap (V, Dec 17); over a table it slides at this speed
   CAP: 140, BLANKS: 2, TABLE_HP: 60, CHORD: 0.2,
   CORE_HP: 320, CORE_R: 0.85, CORE_REST: 2.2, CORE_WIND: 0.9, CORE_VENT: 1.0, PIPS: 20
 };
@@ -9035,16 +9035,14 @@ function bh_roll(p, c) {
   p.dashCharges--;
   if (c.mag > 0.2) { p.dashDx = c.mx / c.mag; p.dashDz = c.mz / c.mag; } else { p.dashDx = Math.sin(p.face); p.dashDz = Math.cos(p.face); }
   p.face = Math.atan2(p.dashDx, p.dashDz);
-  p.dashT = BH.ROLL_T; p.dashI = BH.ROLL_I; p.lastDash = g.t; p.dashId++; p.cleanReady = true; p.flameT = 0;
+  p.dashT = TUNE.dashTime; p.dashI = TUNE.dashIframes; p.lastDash = g.t; p.dashId++; p.cleanReady = true; p.flameT = 0;
   p.swingT = 0; p.hitDone = true; p.comboT = 0; p.buffer = false;
   B.rollAt = g.t; B.shootT = 0;
   burst(p.x, 0.2, p.z, 5, 0x9ffcff, 2, 0.1);
   sfx('dash');
 }
 function bh_rollStep(p, dt) {
-  const B = p.bh, k = clamp(1 - p.dashT / BH.ROLL_T, 0, 1);
-  let v = BH.V0 + (BH.V1 - BH.V0) * k;
-  if (B.slide) v = Math.max(v, 6.5);
+  const B = p.bh, v = B.slide ? BH.SLIDE_V : TUNE.dashSpeed;
   p.vx = p.dashDx * v; p.vz = p.dashDz * v;
   if (lv('trail')) { p.flameT -= dt; if (p.flameT <= 0) { p.flameT = 0.03; addFire(p.x, p.z); } }
   for (const e of g.enemies) {
@@ -9972,10 +9970,6 @@ defArea({
     const playing = g.mode !== 'menu';
     const me = g.p;
     if (me && playing) {
-      /* the roll is a hop: the hero leaves the floor while it is safe (shots pass under), then tumbles down */
-      const k = me.dashT > 0 ? 1 - me.dashT / BH.ROLL_T : 0, safe = BH.ROLL_I / BH.ROLL_T;
-      hero.body.rotation.x = me.dashT > 0 ? k * Math.PI * 2 : 0;
-      if (me.dashT > 0) hero.body.position.y = k < safe ? Math.sin(k / safe * Math.PI) * 0.45 : 0;
     }
     /* each player: a ring that glows white while the roll
        is safe (orange in its tail), and a magazine bar */
@@ -12635,7 +12629,7 @@ function dr_moveP(pl, cx, cz, type) {
 }
 function dr_bumpAnim(pl, d) { pl.drHop = { type: 'bump', dx: d[0], dz: d[1], t0: g.t, d: 0.12 }; }
 function dr_swingFx(pl, d, id, fin, tg) {
-  pl.swingDur = pl.swingT = 0.18; pl.swingDir = pl.swingDir === 1 ? -1 : 1; pl.hitDone = true;
+  pl.swingDur = pl.swingT = 0.18; pl.swingDir = pl.swingDir === 1 ? -1 : 1; pl.hitDone = true; pl.combo = fin ? 2 : pl.swingDir === 1 ? 0 : 1;
   if (pl === g.me) g.arc = { t: 0.13, reach: id === 'long' ? 2.2 : 1.3, face: pl.face, big: fin };
   for (const q of dr_pattern(id)) { const t = dr_tile(pl, d, q[0], q[1]); if (dr_inB(t[0], t[1])) dr_flashTile(t[0], t[1], 0.22); }
   for (const e of tg) dr_flashTile(e.cx, e.cz, 0.6, fin ? 0xffe08a : 0xffffff);
@@ -13821,7 +13815,7 @@ defArea({
       else {
         let x = P.x, z = P.z, y = 0;
         if (h.type === 'bump') { const f = Math.sin(Math.PI * k) * 0.32; x += h.dx * f; z += h.dz * f; }
-        else { const q = 1 - (1 - k) * (1 - k); x = h.x0 + (P.x - h.x0) * q; z = h.z0 + (P.z - h.z0) * q; y = Math.sin(Math.PI * k) * (h.type === 'leap' ? 0.55 : h.type === 'knock' ? 0.1 : 0.22); }
+        else { const q = 1 - (1 - k) * (1 - k); x = h.x0 + (P.x - h.x0) * q; z = h.z0 + (P.z - h.z0) * q; y = h.type === 'leap' ? heroLeap(hero, k) : Math.sin(Math.PI * k) * (h.type === 'knock' ? 0.1 : 0.22); }
         hero.G.position.set(x, y, z); hero.shadow.position.set(x, 0.012, z);
       }
     }
@@ -14399,7 +14393,7 @@ function platPlayer(pl, dt, c, o) {
       /* on a ladder or a ledge, the sword lets go first (you can't swing while climbing) */
       if (k.hang) { pl.dir = -k.hang; platLetGo(k); k.hangCd = PLAT.hangCd; }
       if (k.climb) { platLetGo(k); k.climbCd = 0.3; if (mx) pl.dir = mx > 0 ? 1 : -1; }
-      k.combo = (k.comboT > 0 && k.combo < 2) ? k.combo + 1 : 0; k.comboT = 0; k.abuf = false;
+      k.combo = (k.comboT > 0 && k.combo < 2) ? k.combo + 1 : 0; k.comboT = 0; k.abuf = false; pl.combo = k.combo; pl.swingDir = k.combo === 1 ? -1 : 1;
       pl.swingDur = pl.swingT = TUNE.swing[k.combo] / (1 + 0.15 * lv('quick')); pl.hitDone = false;
       sfx('swing');
     }
@@ -21060,7 +21054,7 @@ const NET = (function () {
       const sw = c.sw ? G.objs.get(c.sw) : null;
       if (sw && sw.o) {
         const k = G.swT > 0 ? 1 - G.swT / G.swDur : 0;
-        const tgt = G.swT > 0 ? G.swDir * (-1.4 + 2.8 * Math.min(1, k * 2.2)) : 0.35 + Math.sin(now / 1000 * 3) * 0.05;
+        const tgt = G.swT > 0 ? (G.combo === 2 ? 0 : G.swDir * (-1.4 + 2.8 * Math.min(1, k * 2.2))) : 0.35 + Math.sin(now / 1000 * 3) * 0.05;   /* the slam turns the blade up and down, so it stays straight here */
         setOff(sw, 0, 0, wrapA(tgt - sw.o.rotation.y));
       }
       const ar = c.ar ? G.objs.get(c.ar) : null;
@@ -21829,7 +21823,7 @@ const NET = (function () {
     const A = TW.arcObj;
     const fl = (p.down ? 1 : 0) | (p.dead ? 2 : 0) | (p.grounded ? 4 : 0) | (p.iframe > 0 ? 8 : 0) | (side ? 16 : 0) | (twBusy() === 1 ? 32 : 0);
     return [TW.me, Math.round(now), q2(p.x), q2(side ? p.y : p.z), q2(p.face || 0), p.dir < 0 ? -1 : 1, fl,
-      Math.round(Math.max(0, p.swingT || 0) * 1000), Math.round((p.swingDur || 0.2) * 1000), p.swingDir < 0 ? -1 : 1, Math.round(Math.max(0, p.dashT || 0) * 1000),
+      Math.round(Math.max(0, p.swingT || 0) * 1000), Math.round((p.swingDur || 0.2) * 1000), p.combo === 2 && p.swingT > 0 ? 2 : p.swingDir < 0 ? -1 : 1, Math.round(Math.max(0, p.dashT || 0) * 1000),
       Math.round((p.hp || 0) * 10), Math.round(p.maxHp || 1), q2(p.vx || 0), q2(side ? (p.vy || 0) : (p.vz || 0)),
       TW.arcN, A ? q2(A.reach || 1) : 0, A ? q2(A.side ? (A.dir || 1) : (A.face || 0)) : 0, A ? ((A.big ? 1 : 0) | (A.side ? 2 : 0)) : 0, TW.ep];
   }
@@ -21839,7 +21833,7 @@ const NET = (function () {
     for (let i = 0; i < 20; i++) { if (typeof a[i] !== 'number' || !isFinite(a[i])) return null; o[i] = a[i]; }
     o[0] = int(o[0], 1, 4); o[1] = num(o[1], 0, 1e13);
     o[2] = num(o[2], -1e7, 1e7); o[3] = num(o[3], -1e7, 1e7); o[4] = num(o[4], -1000, 1000); o[5] = o[5] < 0 ? -1 : 1; o[6] = int(o[6], 0, 63);
-    o[7] = num(o[7], 0, 5000); o[8] = num(o[8], 1, 5000); o[9] = o[9] < 0 ? -1 : 1; o[10] = num(o[10], 0, 5000);
+    o[7] = num(o[7], 0, 5000); o[8] = num(o[8], 1, 5000); o[9] = o[9] >= 2 ? 2 : o[9] < 0 ? -1 : 1; o[10] = num(o[10], 0, 5000);
     o[11] = num(o[11], -1e4, 1e6); o[12] = num(o[12], 1, 1e5); o[13] = num(o[13], -1e4, 1e4); o[14] = num(o[14], -1e4, 1e4);
     o[15] = int(o[15], 0, 999); o[16] = num(o[16], 0, 2000); o[17] = num(o[17], -1000, 1000); o[18] = int(o[18], 0, 3); o[19] = int(o[19], 0, 1e9);
     return o;
@@ -21903,7 +21897,7 @@ const NET = (function () {
       q.face = fa + df * f; q.dir = N[5];
       q.down = (fl & 1) === 1; q.dead = (fl & 2) === 2 || N[19] !== TW.ep;
       q.grounded = (fl & 4) === 4; q.iframe = (fl & 8) ? 0.3 : 0; q.busy = (fl & 32) === 32;
-      q.swingT = (A[7] + (N[7] - A[7]) * f) / 1000; q.swingDur = Math.max(0.05, N[8] / 1000); q.swingDir = N[9]; q.dashT = N[10] / 1000;
+      q.swingT = (A[7] + (N[7] - A[7]) * f) / 1000; q.swingDur = Math.max(0.05, N[8] / 1000); q.swingDir = N[9] < 0 ? -1 : 1; q.combo = N[9] === 2 ? 2 : N[9] < 0 ? 1 : 0; q.dashT = N[10] / 1000;
       q.hp = N[11] / 10; q.maxHp = N[12];
       q.vx = N[13] / 100; if (side) q.vy = N[14] / 100; else q.vz = N[14] / 100;
       q.vx = q.vx || 0; q.kvx = q.kvz = 0;
@@ -24830,49 +24824,126 @@ function heroWeapons(p) {
     || (!!BH_ && (BH_.held || (BH_.lastShot > 0 && g.t - BH_.lastShot < 0.3))));
   return { swordOn, gunOn, BH_ };
 }
+/* One dash, one jump and one sword combo in every zone and view (V, Dec 17): the leap (crouch, stretch, land),
+   the jump (crouch, tuck, land) and three swings like Splintered Fate's (forehand, backhand, overhead slam).
+   Drawing only: timing, reach and damage are the game's own. */
+const POSE = new WeakMap();
+function poseOf(p) { let s = POSE.get(p); if (!s) { s = { air: false, airAt: -9, landAt: -9, slam: 0 }; POSE.set(p, s); } return s; }
+function sstep(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+function heroLegs(h, mode, u, sp) {   /* mode: walk, leap, jump; u: how far into the tuck */
+  const B = h.body, lg = B._lg || (B._lg = [B.getObjectByName('legL'), B.getObjectByName('legR'), B.getObjectByName('armL')]);
+  if (!lg[0] || !lg[1]) return;
+  if (mode === 'leap') { lg[0].rotation.x = -0.9; lg[1].rotation.x = 0.55; if (lg[2]) lg[2].rotation.x = -1.3; return; }
+  if (mode === 'jump') { lg[0].rotation.x = lg[1].rotation.x = -1.1 * u; if (lg[2]) lg[2].rotation.x = -2.3 * u; return; }
+  const sw = Math.sin(g.t * 12) * 0.8 * sp;
+  lg[0].rotation.x = sw; lg[1].rotation.x = -sw; if (lg[2]) lg[2].rotation.x = -sw * 0.7;
+}
+/* the leap, k from 0 to 1: a quick crouch, a long stretched dive, then a squash on landing. Returns the lift */
+function heroLeap(h, k) {
+  const B = h.body, c = k < 0.2 ? Math.sin(Math.PI * k / 0.2) : 0, t = sstep(0.08, 0.3, k) * (1 - sstep(0.72, 0.86, k)), l = k > 0.8 ? Math.sin(Math.PI * (k - 0.8) / 0.2) : 0;
+  B.scale.set(1 + 0.15 * c - 0.15 * t + 0.15 * l, 1 - 0.25 * c - 0.15 * t - 0.22 * l, 1 + 0.1 * c + 0.35 * t + 0.15 * l);
+  B.rotation.x = 0.45 * t;
+  heroLegs(h, 'leap');
+  return Math.sin(Math.PI * k) * 0.6;
+}
+/* the jump, k from 0 to 1: crouch, stretch up into a tuck, squash on landing (side view and the shaft pass rising / falling instead) */
+function heroJump(h, k) {
+  const B = h.body, c = k < 0.15 ? Math.sin(Math.PI * k / 0.15) : 0, r = sstep(0.1, 0.25, k) * (1 - sstep(0.5, 0.7, k));
+  const u = sstep(0.12, 0.3, k) * (1 - sstep(0.8, 0.95, k)), l = k > 0.85 ? Math.sin(Math.PI * (k - 0.85) / 0.15) : 0;
+  B.scale.set(1 + 0.15 * c - 0.08 * r + 0.15 * l, 1 - 0.25 * c + 0.12 * r - 0.22 * l, 1 + 0.15 * c - 0.08 * r + 0.15 * l);
+  heroLegs(h, 'jump', u);
+}
+/* airborne in side view or the Plunge shaft: stretched going up, tucked coming down, a squash for a moment after landing */
+function heroAir(h, P, now, air, up) {
+  const B = h.body;
+  if (air !== P.air) { P.air = air; if (air) P.airAt = now; else P.landAt = now; }
+  if (air) {
+    const r = up ? 1 - sstep(0.12, 0.3, now - P.airAt) * 0.6 : 0;
+    B.scale.set(1 - 0.08 * r, 1 + 0.12 * r, 1 - 0.08 * r);
+    heroLegs(h, 'jump', sstep(0, 0.12, now - P.airAt));
+    return true;
+  }
+  const lt = now - P.landAt;
+  if (lt < 0.14) { const l = Math.sin(Math.PI * lt / 0.14); B.scale.set(1 + 0.15 * l, 1 - 0.22 * l, 1 + 0.15 * l); }
+  return false;
+}
+/* the three swings. k: 0 to 1 through the swing. Top view turns the blade flat (y); side view and the slam turn it up and down (x) */
+function heroSwing(h, p, k, side, now) {
+  { const P = poseOf(p); if (p.swingT > (P.lastSw || 0) + 0.001) P.slamDone = false; P.lastSw = p.swingT; }   /* a new swing began */
+  const S = h.sword, B = h.body, a = Math.min(1, k * 2.2), back = 1 - sstep(0.72, 1, k), combo = p.combo === 2 ? 2 : p.combo === 1 || p.swingDir < 0 ? 1 : 0;
+  let lift = 0;
+  if (combo === 2) {
+    /* overhead slam: the blade goes up behind the head, comes straight down in front, and the floor shakes */
+    let rx = k < 0.08 ? -2.4 * (k / 0.08) : k < 0.2 ? -2.4 + 3.55 * ((k - 0.08) / 0.12) : 1.15 - 0.12 * Math.sin(Math.PI * Math.min(1, (k - 0.2) / 0.15));
+    if (side) rx = k < 0.08 ? -1.3 - 1.3 * (k / 0.08) : k < 0.2 ? -2.6 + 4.2 * ((k - 0.08) / 0.12) : 1.6;
+    S.rotation.set(rx * back + (side ? 0.2 : 0) * (1 - back), side ? 0 : 0.35 * (1 - back), 0);
+    const pitch = k < 0.08 ? -0.15 * (k / 0.08) : k < 0.2 ? -0.15 + 0.6 * ((k - 0.08) / 0.12) : 0.45;
+    B.rotation.x = pitch * back;
+    const q = k > 0.17 && k < 0.33 ? Math.sin(Math.PI * (k - 0.17) / 0.16) : 0;
+    B.scale.set(B.scale.x * (1 + 0.12 * q), B.scale.y * (1 - 0.18 * q), B.scale.z * (1 + 0.12 * q));
+    lift = Math.sin(Math.PI * Math.min(1, k / 0.2)) * 0.22;
+    /* the impact: dust and a shake, once per slam */
+    const P = poseOf(p);
+    if (k >= 0.2 && !P.slamDone) {
+      P.slamDone = true;
+      const f = side ? 0 : p.face, d = 0.95;
+      const x = side ? p.x + (p.dir || 1) * d : p.x + Math.sin(f) * d, y = side ? p.y : 0.06, z = side ? 0.2 : p.z + Math.cos(f) * d;
+      burst(x, y + 0.05, z, 8, 0xd8c8b0, 3.2, 0.12);
+      if (p === g.p) shake(0.1);
+    }
+  } else if (side) {
+    /* side view: a chop down, then a slash up */
+    const rx = combo === 1 ? 1.2 - 2.4 * a : -1.3 + 2.6 * a;
+    S.rotation.set(rx * back + 0.2 * (1 - back), 0, 0);
+    B.rotation.x = 0.12 * back;
+  } else {
+    /* forehand sweeps low from the right, backhand sweeps high from the left; the body turns into each */
+    const dir = combo === 1 ? -1 : 1;
+    S.rotation.set((combo === 1 ? -0.32 : 0.14) * back, dir * (-1.4 + 2.8 * a) * back + 0.35 * (1 - back), 0);
+    B.rotation.y = dir * (0.3 - 0.65 * a) * back;
+    B.rotation.x = 0.12 * back;
+  }
+  return lift;
+}
 function renderHero(p, now) {
   const side = g.view === 'side';
   const WPN = heroWeapons(p);
   hero.G.visible = !p.dead;
   hero.body.visible = !(p.iframe > 0 && Math.floor(g.t * 16) % 2 === 0);
-  const dashing = p.dashT > 0;
-  hero.body.scale.set(dashing ? 0.85 : 1, dashing ? 0.85 : 1, dashing ? 1.35 : 1);
+  const P = poseOf(p), B = hero.body;
+  B.scale.set(1, 1, 1); B.rotation.set(0, 0, 0);
+  let legs = 'walk', lift = 0;
   if (side) {
     hero.G.position.set(p.x, p.y, 0);
     hero.G.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-    hero.sword.rotation.y = 0;
-    if (p.swingT > 0) { const k = 1 - p.swingT / p.swingDur; hero.sword.rotation.x = -1.3 + 2.6 * Math.min(1, k * 2.2); }
-    else if (!p.grounded || WPN.gunOn) hero.sword.rotation.x = Math.PI / 2;
-    else hero.sword.rotation.x = 0.2;
+    if (p.dashT > 0) { heroLeap(hero, clamp(1 - p.dashT / PLAT.dashT, 0, 1)); legs = 'leap'; P.air = !p.grounded; }
+    else if (heroAir(hero, P, now, !p.grounded, (p.vy || 0) > 0)) legs = 'jump';
+    if (p.swingT > 0) heroSwing(hero, p, 1 - p.swingT / p.swingDur, true, now);
+    else if (!p.grounded || WPN.gunOn) hero.sword.rotation.set(Math.PI / 2, 0, 0);
+    else hero.sword.rotation.set(0.2, 0, 0);
     hero.body.position.y = p.grounded ? Math.abs(Math.sin(g.t * 12)) * Math.min(1, Math.abs(p.vx) / 5) * 0.08 : 0;
     hero.boots.visible = !p.grounded;
   } else {
-    const lp = p.dashT > 0 ? 1 - p.dashT / TUNE.dashTime : 0, hp = p.hopT > 0 ? 1 - p.hopT / HOP_T : 0;   /* the leap arc, the hop */
     const inSh = g.scene === 'area' && g.area === 'plunge' && !!(g.ad && g.ad.shaft), shy = inSh ? (PLV.ry.get(p) || 0) : 0;   /* the Plunge shaft: height relative to the camera */
-    hero.G.position.set(p.x, shy + (p.gyR || 0) + Math.max(Math.sin(Math.PI * lp) * 0.6, Math.sin(Math.PI * hp) * 1.0), p.z);
+    if (p.dashT > 0) { lift = heroLeap(hero, clamp(1 - p.dashT / TUNE.dashTime, 0, 1)); legs = 'leap'; }
+    else if (p.hopT > 0) { const k = clamp(1 - p.hopT / HOP_T, 0, 1); heroJump(hero, k); lift = Math.sin(Math.PI * k) * 1.0; legs = 'jump'; }
+    else if (inSh && heroAir(hero, P, now, p.sOn === null && !p.down, (p.svy || 0) > 0)) legs = 'jump';
     hero.G.rotation.y = p.face;
-    hero.sword.rotation.x = 0;
-    if (p.swingT > 0) { const k = 1 - p.swingT / p.swingDur; hero.sword.rotation.y = p.swingDir * (-1.4 + 2.8 * Math.min(1, k * 2.2)); }
-    else hero.sword.rotation.y = 0.35 + Math.sin(now * 3) * 0.05;
+    hero.sword.rotation.set(0, 0.35 + Math.sin(now * 3) * 0.05, 0);
+    if (p.swingT > 0) lift += heroSwing(hero, p, 1 - p.swingT / p.swingDur, false, now);
     if (WPN.gunOn) { const BH_ = WPN.BH_; let r = (BH_ && BH_.aim !== null ? BH_.aim : p.face) - p.face; r = Math.atan2(Math.sin(r), Math.cos(r)); hero.sword.rotation.set(0, r, 0); }
-    hero.body.position.y = Math.abs(Math.sin(g.t * 12)) * Math.min(1, Math.hypot(p.vx, p.vz) / 5) * 0.08;
+    hero.G.position.set(p.x, shy + (p.gyR || 0) + lift, p.z);
+    hero.body.position.y = legs === 'walk' ? Math.abs(Math.sin(g.t * 12)) * Math.min(1, Math.hypot(p.vx, p.vz) / 5) * 0.08 : 0;
     hero.shadow.position.set(p.x, 0.012 + (p.gyR || 0) + (inSh ? (PLV.rsh.get(p) || 0) : 0), p.z);
     hero.boots.visible = false;
   }
+  if (!(p.swingT > 0)) P.lastSw = 0;
+  if (legs === 'walk') heroLegs(hero, 'walk', 0, side ? Math.min(1, Math.abs(p.vx) / 5) : Math.min(1, Math.hypot(p.vx, p.vz) / 5));
   { /* the default blade, the gun, and your own hero's held items: shown only while used */
     const gun = heroGun(hero.sword), sw = WPN.swordOn && !CUST.hand;
     gun.visible = WPN.gunOn;
     for (const o of hero.sword.children) if (o !== gun && o.visible !== sw) o.visible = sw;
     if (CUST.b) for (const nm of ['handRP', 'handLP']) { const o = CUST.b.root.getObjectByName(nm), on = nm === 'handRP' && WPN.swordOn; if (o && o.visible !== on) o.visible = on; }
-  }
-  { /* walk: legs and the free arm swing with speed; tucked in the air */
-    const B = hero.body, lg = B._lg || (B._lg = [B.getObjectByName('legL'), B.getObjectByName('legR'), B.getObjectByName('armL')]);
-    if (lg[0] && lg[1]) {
-      const air = side ? !p.grounded : p.dashT > 0, sp = side ? Math.min(1, Math.abs(p.vx) / 5) : Math.min(1, Math.hypot(p.vx, p.vz) / 5);
-      const sw = air ? 0 : Math.sin(g.t * 12) * 0.8 * sp;
-      lg[0].rotation.x = air ? -0.6 : sw; lg[1].rotation.x = air ? 0.4 : -sw;
-      if (lg[2]) lg[2].rotation.x = air ? -1.2 : -sw * 0.7;
-    }
   }
   if (CUST.b) {
     custAnim(p, now);
