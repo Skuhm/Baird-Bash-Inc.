@@ -21,6 +21,8 @@ const { chromium } = require("playwright"),
               contentType: "text/html",
               body: fs
                 .readFileSync("index.html", "utf8")
+                .replace("function guestNext(p2) {",
+                  "window.campaignTest={S,freshB,guestNext,guestChoose,okBuild,buildB,rbSave,rbLoad};function guestNext(p2) {")
                 .replace(
                   "requestAnimationFrame(frame);\n\n/* ================= TEST HOOK",
                   "/* ================= TEST HOOK",
@@ -154,7 +156,7 @@ startPractice('trials',2);trPactAccept({P:TR_PACTS.find(p=>p.id==='haste'),x:0,z
     );
     await test(
       "First offer",
-      `newRun(1);g.bl={hot:3};g.fams=['ember'];g.charms=['blaze'];showPick('level',powerChoices(true));return $('pickTitle').textContent.includes('evolve') && $('cards').textContent.includes('Wildfire')`,
+      `newRun(1);g.bl={hot:3};g.fams=['ember'];g.charms=['blaze'];showPick('level',powerChoices(true));return $('pickTitle').textContent.toLowerCase().includes('evolve') && $('cards').textContent.includes('Wildfire')`,
     );
     await test(
       "Survival timeout",
@@ -178,6 +180,160 @@ e.st='walk';const z=e.z;updateEnemies(.1);if(e.z<=z)return false;
 }return foeStep({slowT:1,slow:1.1},.1)>0`,
     );
 
+    const campaign = (name,body) => test(name,`
+      META.ups={_insp:1};newRun(1);RP.s=101;g.ui=null;g.insp=null;g.bl={};g.fams=[];g.charms=Array(5).fill(null);
+      const equip=(...ids)=>{g.charms=ids.concat(Array(Math.max(0,SLOTS-ids.length)).fill(null))};
+      const foe=()=>{const e=spawnEnemy('grub',0,0,0);e.spawnT=0;e.hp=e.maxHp=10000;return e};
+      const hit=(e,src='slash',fin=false)=>strike(e,src,1,0,0,0,{fin});
+      ${body}`);
+    await campaign('Full row, reroll, trade, decline and flexible capacity',`
+      equip('whet','prism','brawn','eye','tinder');g.p.dice=1;
+      const gold=g.gold,row=g.charms.join();
+      if(placeCharm('tag')!==-1||SLOTS!==5)return false;
+      showPick('charm',pickList('charm'));if(!rerollPick())return false;
+      choose(0);if(g.pickKind!=='trade'||g.choices.length!==4||rerollPick())return false;
+      choose(3);if(g.ui||g.charms.join()!==row||g.gold!==gold)return false;
+      showPick('charm',[CH.tag]);choose(0);
+      for(let k=0;k<2;k++)choose(2);
+      const price=sellValue('tinder');
+      if(!g.choices.every(c=>tradeCard(c.id)?.name===c.name))return false;
+      choose(0);if(g.charms[4]!=='tag'||g.gold!==gold+price||g.ui)return false;
+      SLOTS=9;g.charms.length=9;
+      return placeCharm('ripple')===5 && emptySlots()===3 && SLOTS===9`);
+    await campaign('Full shop rejects purchase, sale allows it',`
+      equip('coal','eye','mirror','whet','piggy');g.gold=40;
+      openShop();shopTab('ch');g.stock=[{t:'charm',id:'tinder'}];renderShop();
+      if(!$('forSale').firstChild.disabled||buy(0)||g.gold!==40)return false;
+      const expected=40+sellValue('whet')-itemCost(g.stock[0]);
+      tapSlot(3);sellSel();return buy(0)&&g.charms[3]==='tinder'&&g.gold===expected&&SLOTS===5`);
+    await campaign('Tinder, Live Rounds and Tag count direct hits only',`
+      equip('tinder','rounds','tag');const e=foe();
+      for(let i=0;i<3;i++)hit(e,'shot');
+      if(e.shock!==1||e.burn)return false;
+      hit(e,'multi',true);if(e.markT||e.burn)return false;
+      hit(e,'slash',true);return e.burn===1&&e.markP===.15&&e.markT===2`);
+    await campaign('Ripple, Deep Water, High Tide and bounded Echo Chamber',`
+      equip('ripple','deepwater','hightide','chamber');const e=foe();hit(e,'shot');hit(e,'shot');
+      if(g.echoes.length!==1)return false;
+      updateEchoes(.2);if(g.echoes.length||g.last.base!==.75)return false;
+      g.clean=13;if(multiChance(e)!==.2)return false;gotHit();if(multiChance(e)!==0)return false;
+      g.soak=8;g.bl={riptide:3};if(multiChance(e)!==.85)return false;
+      let extra=false;
+      for(let i=0;i<50;i++){hit(e);if(g.echoes.length===2)extra=true;updateEchoes(.3);if(g.echoes.length)return false}
+      equip();return extra&&multiChance(e)===.6`);
+    await campaign('Kiln, Slow Burn and Bellows ticks',`
+      equip('kiln','slowburn','bellows');const e=foe();
+      for(let i=0;i<7;i++)addStatus(e,'ember');
+      if(e.burn!==3||e.burnT!==6)return false;
+      g.syn.kiln=59;const q=foe();addStatus(q,'ember');kill(q,false);
+      let doubled=false,normal=false;
+      for(let i=0;i<50;i++){const hp=e.hp;addStatus(e,'ember');updateStatus(e,.5);
+        if(hp-e.hp===20)doubled=true;else if(hp-e.hp===10)normal=true;else return false}
+      return doubled&&normal&&g.syn.kiln===60`);
+    await campaign('Grudge, Lingering Mark and Cutthroat',`
+      equip('linger','tag','cutthroat');const e=foe(),q=foe();
+      hit(e,'slash',true);updateStatus(e,2);if(e.markT!==1)return false;
+      updateStatus(e,1);if(e.markT>0)return false;
+      equip('grudge','linger','tag','cutthroat');hit(e,'slash',true);updateStatus(e,20);
+      if(e.markP!==.30||!(e.markT>0))return false;
+      hit(q,'slash',true);if(e.markT>0||!q.heldMark)return false;
+      g.syn.cutthroat=19;kill(q,false);const x={marked:true,mult:1};CH.cutthroat.fn(x);
+      return x.mult===1.4&&g.syn.cutthroat===20`);
+    await campaign('Overcharge, Feedback and Battery expire once',`
+      equip('overcharge','battery','feedback');const e=foe();g.syn.battery=99;
+      for(let i=0;i<7;i++)addStatus(e,'volt');
+      if(e.shock!==5||e.shockT!==2)return false;
+      for(let i=0;i<5;i++)updateStatus(e,.5);
+      return !e.shock && g.syn.battery===100 && 10000-e.hp===10.5+5*11.5`);
+    await campaign('All definitions enforce grant caps and block stale buys',`
+      for(const b of [...Object.values(PW),...BOOSTS]){
+        g.bl[b.id]=b.max-1;
+        if(!gainPower(b.id)||gainPower(b.id)||lv(b.id)!==b.max||canTake(b))throw Error(b.id);
+      }
+      if(powerChoices(false).length||powerChoices(true).length)return false;
+      g.gold=100;g.ui='shop';g.stock=[{t:'power',id:'hot'}];if(buy(0)||g.gold!==100)return false;
+      g.bl.hot=12;return lv('hot')===3&&swChestItem(false)==='+15 HP'`);
+    await campaign('Capped Trial levels, evolution after swap and exhausted level refund',`
+      g.bl={hot:2};g.fams=['ember'];const gold=g.gold;
+      equip('tinder','tag','ripple','rounds','prism');
+      pickBoost(0,2);showPick('level',[PW.hot]);choose(0);
+      if(g.gold!==gold+16||lv('hot')!==3||g.pickUp)return false;
+      g.queue=['level'];if(openNextPick()||g.gold!==gold+24)return false;
+      showPick('charm',[CH.blaze]);choose(0);choose(1);
+      const cards=pickList('level');if(cards.length!==1||cards[0].id!=='wildfire')return false;
+      showPick('level',cards);choose(0);return lv('wildfire')===1&&!pickList('level').length`);
+    await campaign('Separate campaign builds survive row serialization and mixed status ownership',`
+      equip('slowburn','kiln','tinder','tag','chamber');g.syn.kiln=30;
+      const leader=g.p,other=newPlayer(),e=foe();
+      leader.B={};bSave(leader.B);g.curB=leader.B;
+      other.B=JSON.parse(JSON.stringify(leader.B));g.ps.push(other);
+      addStatus(e,'ember');
+      withP(other,()=>{equip('overcharge','battery');g.syn.battery=50;addStatus(e,'volt');gainPower('hot')});
+      const hp=e.hp;updateStatus(e,.5);
+      const ok=hp-e.hp===7.5&&other.B.syn.battery===51&&!g.syn.battery&&!lv('hot')&&other.B.bl.hot===1&&hasCharm('tag');
+      g.ps.pop();g.curB=null;delete leader.B;return !!ok`);
+    await campaign('All family charms can drop and starter indices stay stable',`
+      if(CAMPAIGN_CHARMS.length!==39||new Set(CAMPAIGN_CHARMS.map(c=>c.id)).size!==39)return false;
+      const found=new Set();
+      for(let n=0;n<800;n++)for(const c of charmChoices(3,[]))found.add(c.id);
+      if(found.size!==39||CAMPAIGN_CHARMS[0].id!=='whet'||CAMPAIGN_CHARMS[22].id!=='apex')return false;
+      META.ups={charm:1,_insp:1,_charm:24};newRun(1);
+      return g.charms[0]==='tinder'&&FAMILY_CHARMS.every(c=>FAM[c.fam]&&c.cost>0)`);
+    await campaign('Rollback restores pending trade, gold and trigger counters',`
+      const {rbSave,rbLoad}=window.campaignTest;
+      equip('whet','eye','tag','tinder','ripple');g.syn.tinder=3;
+      showPick('charm',[CH.battery]);choose(0);
+      const gold=g.gold, snapshot=rbSave();
+      choose(0);g.syn.tinder=0;
+      if(g.gold<=gold||g.charms[0]!=='battery')return false;
+      rbLoad(snapshot);
+      if(g.pickKind!=='trade'||g.gold!==gold||g.charms[0]!=='whet'||g.syn.tinder!==3)return false;
+      choose(0);return g.charms[0]==='battery'&&g.gold===gold+sellValue('whet')`);
+    await campaign('Status durations at 60 frames per second',`
+      equip('slowburn','overcharge','feedback','battery');const e=foe(),hp=e.hp;
+      addStatus(e,'volt');addStatus(e,'ember');
+      for(let i=0;i<360;i++)updateStatus(e,1/60);
+      return !e.shock&&!e.burn&&hp-e.hp===33&&g.syn.battery===4`);
+    await campaign('Co-op guest swap, stale input and restored capacity',`
+      const {S,freshB,guestNext,guestChoose,okBuild,buildB}=window.campaignTest;
+      const other=newPlayer(),h=g.p,role=S.role;
+      h.B={};bSave(h.B);g.curB=h.B;
+      other.B=freshB();other.B.charms=['tinder','ripple','brawn','after','rounds'];
+      other.nx={gq:['charm'],gpick:null};g.ps.push(other);
+      try {
+        S.role='host';guestNext(other);
+        const first=other.nx.gpick, id=first.l[0].id;guestChoose(other,0,first.n);
+        const second=other.nx.gpick;
+        if(second.k!=='trade'||g.ui||g.charms.some(Boolean))return false;
+        guestChoose(other,0,first.n);if(other.nx.gpick!==second)return false;
+        guestChoose(other,0,second.n);
+        if(other.nx.gpick||other.B.charms[0]!==id||other.B.slots!==5)return false;
+        const ch=other.B.charms.concat('whet','eye');
+        other.B.syn.kiln=30; const packet=JSON.parse(JSON.stringify(buildB({pl:other})));
+        withP(other,()=>okBuild({...packet,bl:{hot:100},ch}));
+        return other.B.syn.kiln===30&&other.B.slots===7&&other.B.charms[6]==='eye'&&other.B.bl.hot===3&&SLOTS===5&&!lv('hot');
+      }finally{S.role=role;g.ps.pop();g.curB=null;delete h.B}
+    `);
+    await campaign('Capped build vs late Keeper and Chairman with fresh and max Workshop',`
+      for(const full of [false,true])for(const final of [false,true]){
+        META.ups=full?Object.fromEntries(WORK.map(w=>[w.id,w.max])):{};
+        META.ups._insp=1;newRun(1);g.stage='floor';g.areasDone=runPool().slice(0,final?8:7);
+        if(final)enterFinal();else enterBoss();
+        equip('ripple','tag','tinder','rounds','overcharge');
+        for(const id of ['hot','riptide','step','searing'])for(let i=0;i<6;i++)gainPower(id);
+        const e=final?fbBoss():boss();e.spawnT=0;e.st='walk';const hp=e.hp;
+        for(let i=0;i<100;i++){hit(e,i%4===0?'shot':'slash',i%3===2);updateEchoes(.25);updateStatus(e,.25)}
+        if(!(e.hp<hp&&e.hp>=hp*(final?.75:.655))||lv('step')!==3||g.echoes.length)return false;
+      }
+      return true`);
+    await p.setViewportSize({width:390,height:844});
+    await ev("(()=>{META.ups={_insp:1};newRun(1);g.charms=['whet','eye','after','coal','piggy'];showPick('charm',[CH.battery])})()");
+    await p.locator('#cards button').first().click();
+    await p.locator('#cards button').filter({hasText:'More slots'}).click();
+    await p.locator('#cards button').filter({hasText:'Sell Afterimage'}).click();
+    assert(await ev("g.charms[2]==='battery'&&!g.ui&&SLOTS===5"));
+    console.log("Mobile reward swap",true);
+    await p.setViewportSize({width:1280,height:800});
     await test("Creature rigs", `let count=0;
       for(const [plan,P] of Object.entries(CRT.PLANS))for(const kind of Object.keys(P.kinds)){
        for(const size of [.6,1,1.6]){
