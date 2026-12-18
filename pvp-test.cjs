@@ -45,6 +45,7 @@ const extract=name=>{
 const functions='vsOpponents vsHit swingHit leapStomp magHit magTick reloadP tickShoot fireBolt updateBolts calcHit afterDash lv newPlayer withP arcH reachMul takeStill tickDash startSwing autoAim'.split(' ').map(extract);
 const tuning=source.slice(source.indexOf('const TUNE ='),source.indexOf('const EN ='));
 vm.runInNewContext([tuning,...functions,`
+const PW={},BO={};
 const g={L:0,view:'top',scene:'room',t:0,bl:{},enemies:[],props:[],hitstop:0,bolts:[],countT:0};
 const W=5,D=5,SLOTS=0,geo={},M={},scene={},add=()=>({position:{set(){}},rotation:{}});
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));

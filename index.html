@@ -190,6 +190,7 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 #forSale{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 #forSale .card{padding:10px 12px}
 .row2b{display:flex;gap:8px}.row2b .btn{flex:1}
+#friendsPanel .fwRow{margin:0 0 12px}#friendsPanel .fwRow .btn{width:100%;margin:0}#friendsPanel .fwRow p{margin:5px 2px 0;font:600 13px/1.35 system-ui;opacity:.8}
 #metaLine{margin-top:8px}
 #practiceList{display:flex;flex-direction:column;gap:8px;margin-top:8px;max-height:58vh;overflow-y:auto}
 .prow{border:2px solid #ffffff22;border-radius:12px;padding:8px 10px;text-align:left}
@@ -489,9 +490,9 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <button class="btn" data-lv="1">Level 1 &middot; Easy</button>
     <button class="btn l2" data-lv="2">Level 2 &middot; Normal</button>
     <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
-    <div class="row2b"><button class="btn" id="onlineBtn">Online PvP</button><button class="btn ghost" id="versusBtn">Local PvP</button></div><div id="metaLine" class="small"></div>
+    <button class="btn" id="friendsBtn">Play with Friends!</button><div id="metaLine" class="small"></div>
     <div class="row2b"><button class="btn ghost" id="workBtn">Character</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
-    <div class="row2b"><button class="btn ghost" id="coopBtn">Play together</button><button class="btn ghost" id="setBtn">Settings</button></div>
+    <div class="row2b"><button class="btn ghost" id="setBtn">Settings</button></div>
     <div class="row2b"><button class="btn ghost" id="soundBtn">Sound: On</button><button class="btn ghost" id="musicBtn">Music: On</button></div>
   </div>
 </div>
@@ -709,7 +710,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 </style>
 <dialog id="netRoom">
 <h2>Online PvP</h2>
-<p id="netBuild" style="margin:-6px 0 8px;font-size:12px;opacity:.75">Network build 1</p>
+<p id="netBuild" style="margin:-6px 0 8px;font-size:12px;opacity:.75">Network build 2</p>
 <div id="netSetup">
 <label>Host a room for friends<select id="netMode"><option value="duel">Duel · 1 vs 1</option><option value="trio">3-way brawl · 3 players</option><option value="ffa">Free-for-all · 4 players</option><option value="teams">Teams · 2 vs 2</option><option value="shared">PvPvE · 4 players</option><option value="arena">Arena · 4 sectors</option></select></label>
 <p id="netHelp"></p>
@@ -720,7 +721,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 <div><button class="netBtn go" id="netHost">Create room</button></div>
 <hr><label>Join a friend’s room<br><input id="netPin" placeholder="Room code" maxlength="8" autocomplete="off" spellcheck="false"></label>
 <button class="netBtn" id="netJoin">Join</button></div>
-<div id="netWaiting" hidden><div id="netCode"></div><button class="netBtn" id="netCopy">Copy code</button><p id="netRoster"></p><button class="netBtn go" id="netStart" hidden>Start match</button></div>
+<div id="netWaiting" hidden><div id="netCode"></div><button class="netBtn" id="netCopy">Copy code</button><p id="netRoster"></p><button class="netBtn go" id="netStart" hidden>Start match</button><button class="netBtn" id="netBots" hidden>Start now · bots fill empty seats</button></div>
 <p id="netStatus" role="status"></p>
 <button class="netBtn" id="netExit">Back</button>
 </dialog>
@@ -731,6 +732,13 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 <div id="netBag" hidden></div>
 </div>
 
+<dialog id="friendsPanel" style="width:min(420px,92vw);background:#fff8e6;color:#1a1430;border:4px solid;border-radius:18px;padding:20px;font:700 16px system-ui;text-align:center">
+<h2 style="margin:0 0 10px">Play with Friends!</h2>
+<div class="fwRow"><button class="btn" id="coopBtn">Co-op run · online</button><p>Up to 4 players on phones or computers clear a run together. One hosts and shares a code.</p></div>
+<div class="fwRow"><button class="btn" id="onlineBtn">PvP · online</button><p>Up to 4 players over the internet: duel, 3-way, free-for-all, 2 vs 2, PvPvE and Arena, with invasion items. The host can fill empty seats with bots to play alone.</p></div>
+<div class="fwRow"><button class="btn" id="versusBtn">PvP · this computer</button><p>Fight bots, watch bots fight, or add a second player on the same keyboard.</p></div>
+<button class="btn ghost" id="friendsBack">Back</button>
+</dialog>
 <dialog id="versusPanel" style="width:min(410px,92vw);background:#fff8e6;color:#1a1430;border:4px solid;border-radius:18px;padding:20px;font:700 16px system-ui;text-align:center">
 <h2 id="vsTitle">The Crawl · Local PvP</h2>
 <p>Last fighter or team standing wins.</p>
@@ -19322,6 +19330,10 @@ function vsMenu() {
   $('versusPanel').showModal();
 }
 $('versusBtn').onclick = vsMenu;
+/* one way in to every co-op and PvP mode (V, Dec 18). Each button keeps its own handler; the hub closes first */
+$('friendsBtn').onclick = () => $('friendsPanel').showModal();
+$('friendsBack').onclick = () => $('friendsPanel').close();
+$('friendsPanel').addEventListener('click', e => { if (e.target.closest && e.target.closest('#coopBtn,#onlineBtn,#versusBtn')) $('friendsPanel').close(); }, true);
 $('vsExit').onclick = () => { if (versus) toMenu(); else vsClear(); };
 $('versusPanel').oncancel = e => { e.preventDefault(); $('vsExit').click(); };
 $('vsLab').onclick = () => { $('vsExit').click(); openArena(); };
@@ -22843,7 +22855,7 @@ const NET = (function () {
   }
   function note(t) {
     let n = $('netNote');
-    if (!n) { n = document.createElement('div'); n.id = 'netNote'; n.className = 'small'; n.style.color = '#ffd166'; $('coopBtn').parentNode.insertBefore(n, $('coopBtn')); }
+    if (!n) { n = document.createElement('div'); n.id = 'netNote'; n.className = 'small'; n.style.color = '#ffd166'; const at = $('friendsBtn') || $('coopBtn'); at.parentNode.insertBefore(n, at); }
     n.textContent = t;
   }
   function netTag() {
@@ -22867,7 +22879,8 @@ const NET = (function () {
   }
   function updateCoopBtn() {
     const b = $('coopBtn'); if (!b) return;
-    b.textContent = S.role === 'host' ? 'Play together · hosting ' + S.code : S.role === 'guest' ? 'Play together · joined ' + S.code : 'Play together';
+    b.textContent = S.role === 'host' ? 'Co-op run · hosting ' + S.code : S.role === 'guest' ? 'Co-op run · joined ' + S.code : 'Co-op run · online';
+    const f = $('friendsBtn'); if (f) f.textContent = 'Play with Friends!' + (S.role ? ' · co-op ' + S.code : '');
   }
   function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   function mkBtn(text, cls, fn) { const b = mk('button', 'btn' + (cls ? ' ' + cls : ''), text); b.addEventListener('click', fn); return b; }
@@ -23896,7 +23909,7 @@ const NET = (function () {
   /* ---------- a fingerprint of the game, to catch two phones drifting apart ----------
      Keys are sorted so two phones that built the same object in a different order still agree.
      Looks that differ by phone on purpose (shakes, flashes, the swing arc, who "me" is) are left out. */
-  const RB_HSKIP = new Set(['me', 'shake', 'flash', 'arc', 'bannerT', 'bannerText', 'hintT', 'signs', 'onMat', 'sel', 'shopMsg', 'readT',
+  const RB_HSKIP = new Set(['me', 'aimHeld', 'shake', 'flash', 'arc', 'bannerT', 'bannerText', 'hintT', 'signs', 'onMat', 'sel', 'shopMsg', 'readT',
     'rbLag', 'cam', 'lastW', 'drFxT', 'drFxOn', 'flashOn', 'hudStr', 'nHas', 'gHas', 'ctl', 'curB', 'last', 'best', 'camX', 'camZ', 'camInit', 'shopTab', 'netLag', 'hbWasRed', 'stpSpiky', 'openK', 'fx', 'dirty', 'drHop', 'redWas', 'html', 'globs', 'border', 'ping']);
   /* a list that holds only meshes (or nothing) is drawing, which each phone builds when it draws */
   function rbLooks(v, d) {
@@ -27179,7 +27192,9 @@ const Online = (() => {
     lastBag = "",
     view = null,
     clock = null;
-  const name = (i) => "P" + (i + 1);
+  // A seat whose token starts "bot:" is played by the host's own code, so one person can try any mode alone.
+  const isBot = (t) => typeof t === "string" && t.startsWith("bot:");
+  const name = (i) => "P" + (i + 1) + (isBot(ctx?.ids?.[i]) ? " bot" : "");
   const help = {
     duel: "Separate runs. Invade early or face off after the first boss clear.",
     trio: "Three solo runs. A third fighter can intervene in a rival invasion.",
@@ -27384,6 +27399,7 @@ const Online = (() => {
     );
     $("netStart").hidden = !c.host;
     $("netStart").disabled = d.ids.length !== n;
+    $("netBots").hidden = !c.host || d.ids.length >= n;
   }
   async function join(host, resume) {
     if (ctx || coopOn()) return;
@@ -27439,6 +27455,7 @@ const Online = (() => {
     $("netSetup").hidden = true;
     $("netWaiting").hidden = false;
     $("netStart").hidden = true;
+    $("netBots").hidden = true;
     text("netCode", "");
     text("netCopy", "Copy code");
     text("netRoster", "");
@@ -27537,7 +27554,7 @@ const Online = (() => {
   }
   function startSeats(c) {
     c.seats = c.ids.map((t, i) =>
-      i ? { tok: t, queue: [], got: 0, ack: 0, last: null, acts: 0, heard: performance.now(), vt: null, off: false, sentT: 0 } : null,
+      i ? { tok: t, queue: [], got: 0, ack: 0, last: null, acts: 0, heard: performance.now(), vt: null, off: false, sentT: 0, bot: isBot(t) ? {} : null } : null,
     );
     c.edges = 0;
     c.time = performance.now();
@@ -27551,17 +27568,104 @@ const Online = (() => {
     S.heard = performance.now();
     sendSlow(c, t);
   }
-  $("netStart").onclick = () => {
-    const c = ctx;
-    if (!c?.host || c.state || !c.ids || roster(c).length !== B.seats(c.cfg.mode)) return;
-    c.ids = roster(c);
+  // With bots, whoever is in the room keeps their seat and bots take the rest.
+  function startMatch(bots) {
+    const c = ctx,
+      n = c && B.seats(c.cfg.mode);
+    if (!c?.host || c.state || !c.ids) return;
+    const ids = roster(c);
+    if (bots ? ids.length >= n : ids.length !== n) return;
+    for (let k = ids.length; k < n; k++) ids.push("bot:" + k + ":" + c.code);
+    c.ids = ids;
+    $("netBots").hidden = true;
     c.state = B.create(c.cfg);
     c.frame = 0;
     startSeats(c);
     sendSlow(c);
     begin(c);
     display(c);
-  };
+  }
+  $("netStart").onclick = () => startMatch(false);
+  $("netBots").onclick = () => startMatch(true);
+  // A bot presses the same buttons a player would: move, aim, swing, shoot, dash, take a power, use a ticket.
+  // It runs on the host only, so it adds nothing to the network and changes no rule.
+  function botInput(c, i) {
+    const s = c.state,
+      p = s.fighters[i],
+      S = c.seats[i],
+      m = S.bot;
+    if (!p.hp || s.done || s.t < 180) return null;
+    const w = s.worlds[p.w];
+    if (!w) return null;
+    // a power on offer: think for a second and a half, then take one
+    if (p.offers.length) {
+      m.think = (m.think || 0) + 1;
+      if (m.think > 90) {
+        const o = p.offers[0];
+        B.action(s, i, ["pick", o.options[Math.floor(Math.random() * o.options.length)], o.source]);
+        m.think = 0;
+      }
+    }
+    // invasions: now and then buy a ticket or use one, and head home when hurt on a visit that allows it
+    const l = s.ledger?.players[i];
+    if (l && s.ledger.enabled && !s.joined && s.t > 600 && s.t % 120 === i * 7) {
+      if (l.visit) {
+        if (p.hp < p.max * 0.35) B.action(s, i, ["leave"]);
+      } else if (Math.random() < 0.5) {
+        const items = B.inventory(s, p),
+          go = items.find((t) => t.destinations.length);
+        if (go) B.action(s, i, ["enter", go.key, go.destinations[Math.floor(Math.random() * go.destinations.length)]]);
+        else {
+          const buy = items.find((t) => t.canBuy);
+          if (buy) B.action(s, i, ["buy", buy.key]);
+        }
+      }
+    }
+    let t = B.aims(s, p, w)[0];
+    if (!t) {
+      const live = w.foes.filter((e) => e.hp && (!s.ar || e.sector === p.i));
+      t = live.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      // in the Arena, once its own wedge is clear a bot heads for the center
+      if (!t && s.ar) t = { x: 0, z: 0, spot: true };
+    }
+    // stuck against a wall: wander off for a moment
+    if (m.px !== undefined && Math.hypot(p.x - m.px, p.z - m.pz) < 0.004 && !p.dash) m.stuck = (m.stuck || 0) + 1;
+    else m.stuck = 0;
+    m.px = p.x;
+    m.pz = p.z;
+    if (m.stuck > 25) {
+      m.roam = 50;
+      m.ra = Math.random() * Math.PI * 2;
+    }
+    if (m.roam > 0 || !t) {
+      if (!t && !(m.roam > 0)) {
+        m.roam = 60;
+        m.ra = Math.atan2(-p.x, -p.z) + (Math.random() - 0.5) * 2;
+      }
+      m.roam--;
+      return [Math.sin(m.ra), Math.cos(m.ra), 0, 0, 0];
+    }
+    const dx = t.x - p.x,
+      dz = t.z - p.z,
+      d = Math.hypot(dx, dz) || 0.01;
+    if (t.spot) return d > 1 ? [dx / d, dz / d, 0, 0, 0] : [0, 0, 0, 0, 0];
+    // a little slop in the aim so a bot can be beaten
+    const a = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.3,
+      ax = Math.sin(a),
+      az = Math.cos(a);
+    let mx = dx / d,
+      mz = dz / d,
+      bits = 0;
+    if (d < 1.6) {
+      bits = 1;
+      // circle the target instead of standing in it
+      const side = i % 2 ? 1 : -1;
+      mx = (-dz / d) * side * 0.7;
+      mz = (dx / d) * side * 0.7;
+    } else if (p.ammo && d < 7 && Math.random() < 0.5) bits = 2;
+    if (!t.uid && d < 3 && Math.random() < 0.01) bits |= 4;
+    return [mx, mz, ax, az, bits];
+  }
   // Rivals and foes as they stood at the tick a guest was looking at, for judging that guest's swings.
   function rewind(c) {
     return (q, vt) => {
@@ -27587,6 +27691,10 @@ const Online = (() => {
       controls = [mine];
     for (let i = 1; i < c.ids.length; i++) {
       const S = c.seats[i];
+      if (S.bot) {
+        controls.push(botInput(c, i));
+        continue;
+      }
       if (now - S.heard > 400 && !S.queue.length) {
         controls.push(null);
         continue;
@@ -28001,6 +28109,7 @@ const Online = (() => {
       let ticks = 0;
       for (let i = 1; i < c.ids.length; i++) {
         const S = c.seats[i];
+        if (S.bot) continue;
         if (now - S.heard > 1500) S.off = true;
         if (now - S.heard > GRACE && s.fighters[i].hp) B.deaths(s, [i]);
       }
