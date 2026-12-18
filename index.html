@@ -23896,7 +23896,7 @@ const NET = (function () {
   /* ---------- a fingerprint of the game, to catch two phones drifting apart ----------
      Keys are sorted so two phones that built the same object in a different order still agree.
      Looks that differ by phone on purpose (shakes, flashes, the swing arc, who "me" is) are left out. */
-  const RB_HSKIP = new Set(['me', 'shake', 'flash', 'arc', 'bannerT', 'bannerText', 'hintT', 'signs', 'onMat', 'sel', 'shopMsg', 'readT',
+  const RB_HSKIP = new Set(['me', 'aimHeld', 'shake', 'flash', 'arc', 'bannerT', 'bannerText', 'hintT', 'signs', 'onMat', 'sel', 'shopMsg', 'readT',
     'rbLag', 'cam', 'lastW', 'drFxT', 'drFxOn', 'flashOn', 'hudStr', 'nHas', 'gHas', 'ctl', 'curB', 'last', 'best', 'camX', 'camZ', 'camInit', 'shopTab', 'netLag', 'hbWasRed', 'stpSpiky', 'openK', 'fx', 'dirty', 'drHop', 'redWas', 'html', 'globs', 'border', 'ping']);
   /* a list that holds only meshes (or nothing) is drawing, which each phone builds when it draws */
   function rbLooks(v, d) {

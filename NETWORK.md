@@ -64,6 +64,7 @@ node pvp-test.cjs
 # needs jsdom@24 and three@0.128.0 in NODE_PATH
 node tests/net-stress.cjs          # every mode, bad links, TURN, relay only, drops, reloads, link server down
 node tests/solo-smoke.cjs          # single player: a run and a practice room in every zone, no page errors
+node tests/coop-charms.cjs 4        # campaign co-op on 4 phones: charms, charm counters and power caps agree, fingerprints match
 node tests/net-probe.cjs index.html 60 10 0.02   # input response and smoothness on one link
 ```
 
