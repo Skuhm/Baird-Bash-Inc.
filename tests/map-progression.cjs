@@ -179,6 +179,14 @@ const HELP = `window.PT = (() => {
     );
   }
 
+  /* 2b. Boss Bane reaches every mini boss, main boss and the Chairman loaded as a stop of its own */
+  const bn = J(`PT.reset('repeat', { bane: 3 }); PT.start(10, 26); const seen = [];
+    PT.walk({ win: S => { const f = g.enemies.filter(e => !e.dead && (e.boss || e.mini || e.type === 'keeper' || e.type === 'fb_chair'));
+      seen.push({ t: S.t, z: S.z || 'final', foes: f.length, bane: f.length > 0 && f.every(isBossFoe) && Math.abs(g.metaBoss - 0.45) < 1e-9 }); } });
+    return seen;`);
+  check("Boss Bane counts on every mini boss, main boss and the Chairman stop of a 10-win map run", bn.length === 10 && bn.every((x) => x.bane),
+    bn.filter((x) => !x.bane));
+
   /* 3. replays: settling the same events again, a repeated result, and a reload change nothing */
   const rp = J(`PT.reset('fresh', {}); PT.start(2, 31); PT.walk({ hit: n => n % 3 === 0 });
     const before = { t: META.total, s: META.shards, m: META.wk.marks.slice(), sk: META.wk.sk.length };
