@@ -94,6 +94,7 @@ const until = async (p, expr) => {
     while (pages.length < n) pages.push(await client(pages.length));
     const group = pages.slice(0, n),
       [h, g] = group;
+    await h.click("#friendsBtn");
     await h.click("#onlineBtn");
     await h.selectOption("#netMode", mode);
     await h.click("#netHost");
@@ -103,6 +104,7 @@ const until = async (p, expr) => {
     await Promise.all(
       group.slice(1).map(async (p, j) => {
         await p.waitForTimeout(j * 400);
+        await p.click("#friendsBtn");
         await p.click("#onlineBtn");
         await p.fill("#netPin", code);
         await p.click("#netJoin");

@@ -65,6 +65,7 @@ node pvp-test.cjs
 node tests/net-stress.cjs          # every mode, bad links, TURN, relay only, drops, reloads, link server down
 node tests/solo-smoke.cjs          # single player: a run and a practice room in every zone, no page errors
 node tests/coop-charms.cjs 4        # campaign co-op on 4 phones: charms, charm counters and power caps agree, fingerprints match
+node tests/online-bots.cjs           # Play with Friends! menu, and bots in empty Online PvP seats: every mode plays out alone
 node tests/net-probe.cjs index.html 60 10 0.02   # input response and smoothness on one link
 ```
 
