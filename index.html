@@ -112,7 +112,7 @@ html.touch .ctl{display:flex}
 #signs .sign.storm{border-color:#b8a0ff}#signs .sign.storm b{color:#ddd0ff}
 #signs .sign.boss{border-color:#ffd166;width:150px;margin-left:-75px}#signs .sign.boss b{color:var(--gold)}
 #signs .sign.shop{border-color:#ffd166;width:70px;margin-left:-35px}#signs .sign.shop b{color:var(--gold);font-size:13px}
-.r-charm{color:#e2c8ff}.r-gold{color:var(--gold)}.r-heart{color:#ff8a9a}.r-level{color:#7dffa8}.r-mastery{color:#ffb86b}
+.r-bless{color:#9ffcff}.r-charm{color:#e2c8ff}.r-gold{color:var(--gold)}.r-heart{color:#ff8a9a}.r-level{color:#7dffa8}.r-mastery{color:#ffb86b}
 #pops .pop{position:absolute;font-weight:800;font-size:15px;color:#fff;text-shadow:0 2px 0 #000c,0 0 6px #000;white-space:nowrap;transform:translate(-50%,-50%);display:none}
 #pops .pop.crit{color:var(--gold);font-size:19px}
 #pops .pop.burn{color:#ff9a4a;font-size:12px}
@@ -215,6 +215,7 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 #netTag{position:absolute;top:calc(env(safe-area-inset-top) + 60px);left:12px;font-size:11px;color:var(--dim);pointer-events:none}
 #signs .sign.area{width:120px;margin-left:-60px}
 #signs .sign{box-sizing:border-box;overflow:hidden;overflow-wrap:anywhere}
+#signs .sign.rdoor{width:116px;margin-left:-58px;transform:translateY(-100%)}#signs .sign.rdoor b{font-size:12px}
 #signs.tight .sign .tg{display:none}
 #signs.tight .sign b{font-size:12px;letter-spacing:0}
 #signs.tight .sign{font-size:10px;padding:4px 3px 5px}
@@ -729,7 +730,9 @@ const REWARDS = {
   charm:   { t: '+ free charm', c: 'r-charm' },
   gold:    { t: '+ 8 gold', c: 'r-gold' },
   heart:   { t: '+ 30 HP', c: 'r-heart' },
-  mastery: { t: '+ pick a mastery', c: 'r-mastery' }
+  mastery: { t: '+ pick a mastery', c: 'r-mastery' },
+  bless:   { t: '+ new power', c: 'r-bless' },
+  gift:    { t: '+ mastery or inspiration', c: 'r-mastery' }
 };
 const PROMPT = { brawl: 'CLEAR!', hold: 'HOLD!', storm: 'STORM!' };
 const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -6555,7 +6558,7 @@ function clearWorld() {
   clearList(g.enemies); clearList(g.bullets); clearList(g.hazards); clearList(g.rings);
   clearList(g.pwaves); clearList(g.fires); clearList(g.hearts); clearList(g.fx);
   clearList(g.shots); clearList(g.bolts); clearList(g.orbs); clearList(g.ledges); g.echoes.length = 0;
-  clearTeles(); clearProps(); g.shape = null; g.haz = null; clearList(g.coins); clearAreaGroup();
+  clearTeles(); clearProps(); g.shape = null; g.haz = null; clearList(g.coins); clearAreaGroup(); closeDoors();
   g.ledN = 0; for (const p of g.ps) { p.gy = p.gyR = p.gyV = 0; p.wasAir = false; }
   { const A = g.area ? AREAS[g.area] : null; if (A && A.clear) A.clear(); }
   for (const p of PARTS) { p.life = 0; p.m.visible = false; }
@@ -6675,6 +6678,7 @@ function enterCrawlMini() {
   banner('MINI BOSS · ' + CRAWL_MINI.name.toUpperCase(), CRAWL_MINI.sub, 4, 3);
   hint('');
   sfx('roar');
+  rollNextDoors();
 }
 function enterHub(first) {
   clearWorld();
@@ -6714,6 +6718,7 @@ function enterRoom(door) {
   if (kind === 'brawl' || kind === 'storm') { g.waves = buildWaves(); g.waveIdx = 0; g.waveT = 1.3; }
   if (kind === 'storm') g.storm = { t: 1.6 };
   if (kind === 'hold') { newZone(); g.spawnT = 1.0; }
+  rollNextDoors();
 }
 function enterBoss() {
   clearWorld();
@@ -6765,22 +6770,162 @@ function roomEnd(won, why) {
     g.score += (g.mini ? 1200 : 500) + Math.max(0, Math.round(600 - 12 * g.roomT));
     if (g.mini) { gainShards(4); banner(CRAWL_MINI.name.toUpperCase() + ' DOWN', '', g.stars, 1.6); }
     sfx('clear');
-    g.queue = ['bless'];
-    if (g.reward) g.queue.push(g.reward);
+    g.queue = [g.reward || 'bless']; g.reward = null;   // v98: one pick per room, the reward on the door you took
     g.outT = 1.2;
   } else {
     g.roomsLost++; g.stars = Math.min(3, g.stars + 1);
     banner(why, 'You lose ' + TUNE.failHp + ' HP and the reward. The run goes on.', 0, 2.2);
     sfx('fail');
     loseHeart();
-    g.queue = [];
+    g.queue = []; g.reward = null;
     g.outT = 1.6;
   }
   if (g.zone) g.zone.off = true;
 }
+/* ================= ROOM DOORS (v98) =================
+   Every zone ends a room the same way: one pick, then 2 or 3 doors open in the room, each showing the next room's rule and its
+   reward. Walk into one to go on. The shop is only at the Crossroads between zones. The doors are rolled when a room starts,
+   so a co-op friend's game rolls the same ones. */
+let doorGuest = () => false;   // set by co-op: a friend's game follows the host's door
+const doorG = new THREE.Group(); scene.add(doorG);
+const DOOR_COL = { bless: 0x9ffcff, level: 0x7dffa8, charm: 0xe2c8ff, gold: 0xffd166, heart: 0xff8a9a, mastery: 0xffb86b, gift: 0xff6b6b, boss: 0xffd166 };
+const DOOR_MAT = {}, DOOR_STONE = lam(0x6a6478);
+function doorMat(c) { return DOOR_MAT[c] || (DOOR_MAT[c] = { cap: lam(c), glow: basic(c, 0.3, true), pad: basic(c, 0.45, true) }); }
+function doorColor(d) { return DOOR_COL[d.kind === 'boss' ? 'boss' : d.reward] || 0x9ffcff; }
+/* a new power is always on offer; the rest differ door to door */
+function doorRewards(n, stepN) {
+  const rw = ['bless'].concat(shuffle(['level', 'charm', 'gold', 'heart']).slice(0, Math.max(0, n - 1)));
+  if (n > 1 && (g.roomsWon | 0) < 2 && rw.indexOf('charm') < 0) rw[1] = 'charm';
+  if (n > 1 && stepN >= 2 && stepN % 2 === 0 && g.masts.length < MASTERIES.length) rw[1 + Math.floor(R() * (n - 1))] = 'mastery';
+  return shuffle(rw);
+}
+function rollNextDoors() {
+  g.nextDoors = null;
+  if (g.practice) return;
+  if (g.scene === 'area') {
+    const A = curArea();
+    if (!A || g.area === 'final' || (g.areaRoom === 3 && !g.mini)) return;
+    const plan = g.areaPlan || [0, 1, 2], s = (g.areaStep || 0) + 1, L = plan.length;
+    if (s >= L) { g.nextDoors = [{ kind: 'boss', name: A.boss.name.toUpperCase(), rule: 'Zone boss', reward: null }]; return; }
+    if (plan[s] === 4) { g.nextDoors = [{ kind: 'mini', name: A.mini.name.toUpperCase(), rule: 'Mini boss', reward: 'gift' }]; return; }
+    let prev = -1; for (let k = s - 1; k >= 0; k--) if (plan[k] !== 4) { prev = plan[k]; break; }
+    /* never the same room twice in a row; the last room before the boss stays the zone's finale (design 2) unless you took it early */
+    let opts = s === L - 1 ? (prev === 2 ? [0, 1] : [2]) : [0, 1, 2].filter(d => d !== prev);
+    if (!opts.length) opts = [plan[s]];
+    const ds = opts.length > 1 ? shuffle(opts.slice()) : [opts[0], opts[0]], rw = doorRewards(ds.length, s);
+    g.nextDoors = ds.map((d, k) => ({ kind: 'room', design: d, name: A.rooms[d].name.toUpperCase(), rule: (A.doorRules && A.doorRules[d]) || A.rooms[d].rule || '', reward: rw[k] }));
+    return;
+  }
+  if (g.scene === 'room' && g.stage !== 'cross') {
+    const ns = g.step + (g.mini ? 0 : 1), half = Math.ceil(g.crawlLen / 2);
+    if (ns === half && !g.miniDone && !g.mini) { g.nextDoors = [{ kind: 'mini', name: 'MINI BOSS', rule: CRAWL_MINI.name, reward: 'gift' }]; return; }
+    if (ns >= g.crawlLen) { g.nextDoors = [{ kind: 'boss', name: 'THE BELFRY KEEPER', rule: 'Guard, then light, then a storm', reward: null }]; return; }
+    const ks = shuffle(['brawl', 'hold', 'storm']), rw = doorRewards(3, ns);
+    g.nextDoors = ks.map((k, i) => ({ kind: k, name: KINDS[k].name, rule: KINDS[k].rule, reward: rw[i] }));
+  }
+}
+/* a door needs open floor: no wall, gap, ledge, pit, prop or hazard under it */
+function doorFree(x, z, A) {
+  if (Math.abs(x) > W - 0.8 || Math.abs(z) > D - 0.8) return false;
+  if (floorCarve && carvedAt(x, z, 0.45)) return false;
+  if (propAt(x, z, 0.6)) return false;
+  const S = g.shape;
+  if (S) for (const o of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]]) {
+    const i = Math.floor((x + o[0] - S.x0) / S.cw), j = Math.floor((z + o[1] - S.z0) / S.cd);
+    if (i < 0 || j < 0 || i >= S.nx || j >= S.nz) return false;
+    const q = i + j * S.nx;
+    if (S.s[q] || (S.led && S.led[q]) || (S.drop && S.drop[q]) || (g.haz && g.haz.h && g.haz.h[q])) return false;
+  }
+  return !(A && A.doorOk && !A.doorOk(x, z));
+}
+/* doors open a little way ahead of you, so you see them; each one searches outward for open floor */
+function doorSpots(n) {
+  const A = g.scene === 'area' ? curArea() : null;
+  const snap = A && A.doorSnap ? (x, z) => A.doorSnap(x, z) : (x, z) => [x, z];
+  /* the doors stand at the far end of the room, the same spot on every player's screen (a friend sees the host walk into the same door) */
+  const ax = 0, az = clamp(-D + 2.2, -D + 1.3, D - 1.3);
+  const pref = n === 1 ? [[ax, az]] : n === 2 ? [[ax - 1.5, az], [ax + 1.5, az]] : [[ax - 2.6, az + 0.4], [ax, az], [ax + 2.6, az + 0.4]];
+  const out = [], far = (x, z) => out.every(o => Math.hypot(o[0] - x, o[1] - z) >= 1.7);
+  for (const q of pref) {
+    let best = null;
+    for (let r = 0; r <= 5 && !best; r += 0.5) {
+      const steps = r ? Math.max(8, Math.round(r * 10)) : 1;
+      for (let k = 0; k < steps && !best; k++) {
+        const a = -Math.PI / 2 + k / steps * Math.PI * 2, c = snap(q[0] + Math.cos(a) * r, q[1] + Math.sin(a) * r);
+        if (doorFree(c[0], c[1], A) && far(c[0], c[1])) best = c;
+      }
+    }
+    out.push(best || snap(clamp(q[0], -W + 1, W - 1), clamp(q[1], -D + 1, D - 1)));
+  }
+  return out;
+}
+function doorMesh(d) {
+  const M2 = doorMat(doorColor(d)), G = new THREE.Group();
+  G.position.set(d.x, 0, d.z);
+  add(G, geo.box, DOOR_STONE, 0.22, 1.45, 0.22, -0.56, 0.72, 0);
+  add(G, geo.box, DOOR_STONE, 0.22, 1.45, 0.22, 0.56, 0.72, 0);
+  add(G, geo.box, DOOR_STONE, 1.38, 0.22, 0.3, 0, 1.52, 0);
+  add(G, geo.box, M2.cap, 0.5, 0.16, 0.34, 0, 1.7, 0);
+  add(G, geo.box, M2.glow, 0.9, 1.28, 0.05, 0, 0.66, 0);
+  d.pad = add(G, geo.plane, M2.pad, 1.2, 1, 1.2, 0, 0.03, 0);
+  doorG.add(G);
+  return G;
+}
+function roomDoorSigns() {
+  clearSigns();
+  const box = $('signs');
+  for (const d of g.rdoors) {
+    const c = '#' + doorColor(d).toString(16).padStart(6, '0'), el = document.createElement('div');
+    el.className = 'sign rdoor'; el.style.borderColor = c;
+    const rw = d.kind === 'boss' ? '<i style="color:#ffd166">+ boss spoils</i>' : d.reward && REWARDS[d.reward] ? '<i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>' : '';
+    el.innerHTML = '<b style="color:' + c + '">' + d.name + '</b><span class="tg">' + d.rule + '</span>' + rw;
+    box.appendChild(el);
+    g.signs.push({ el, x: d.x, y: 1.9, z: d.z });
+  }
+}
+function openRoomDoors() {
+  const nd = g.nextDoors;
+  if (!nd || !nd.length) return false;
+  g.exitOpen = true;
+  if (g.view === 'side') { takeDoor(nd[0]); return true; }
+  while (doorG.children.length) doorG.remove(doorG.children[0]);
+  const sp = doorSpots(nd.length);
+  g.rdoors = nd.map((d, k) => Object.assign({}, d, { x: sp[k][0], z: sp[k][1], armed: false }));
+  for (const d of g.rdoors) doorMesh(d);
+  roomDoorSigns();
+  hint(g.rdoors.length > 1 ? 'Walk into a door to pick the next room' : '');
+  sfx('door');
+  return true;
+}
+function tickDoors() {
+  if (!g.rdoors) return;
+  const k = 1.2 * (1 + 0.08 * Math.sin(g.t * 5));
+  for (const d of g.rdoors) if (d.pad) d.pad.scale.set(k, 1, k);
+  if (g.doorTaken || g.trans > 0 || g.ui || doorGuest()) return;
+  const p = g.p; if (!p || p.dead || p.down) return;
+  for (const d of g.rdoors) {
+    const dd = Math.hypot(p.x - d.x, p.z - d.z);
+    if (!d.armed) { if (dd > 0.9) d.armed = true; continue; }
+    if (dd < 0.55) { takeDoor(d); return; }
+  }
+}
+function takeDoor(d) {
+  if (g.doorTaken || g.trans > 0) return;
+  g.doorTaken = true; sfx('door');
+  if (g.scene === 'area') {
+    const plan = g.areaPlan || (g.areaPlan = [0, 1, 2]), s = (g.areaStep || 0) + 1;
+    if (d.kind === 'room' && s < plan.length) plan[s] = d.design;
+    startTrans(() => { g.reward = d.reward || null; g.areaStep = s; enterArea(g.area, d.kind === 'boss' ? 3 : d.kind === 'mini' ? 4 : s < plan.length ? plan[s] : 3); });
+  } else startTrans(() => { if (!g.mini) g.step++; g.reward = d.reward || null; if (d.kind === 'boss') enterBoss(); else enterRoom(d); });
+}
+function closeDoors() {
+  while (doorG.children.length) doorG.remove(doorG.children[0]);
+  g.rdoors = null; g.doorTaken = false; g.nextDoors = null; g.pickUp = null;
+}
 function openExit() {
   g.exitOpen = true;
   if (g.practice) { startTrans(() => endRun(true)); return; }
+  if (g.nextDoors && openRoomDoors()) return;   // v98: doors in the room, no shop between rooms
   if (g.view === 'side') { startTrans(() => { g.step++; enterHub(false); }); return; }
   setGate(1, true, 0x9ffcff);
   hint('Head out the door ▲');
@@ -12232,6 +12377,8 @@ function bh_nextHint(ad) {
   /* ----- the area ----- */
   defArea({
     shapeLate: true,   // shaped inside buildRoom, round its features
+    doorRules: ['Burn the 3 nests', 'Kill 6 with traps', 'Blast the wall open'],
+    doorOk(x, z) { const i = at(x, z); if (i < 0) return false; const m = CR.mat[i]; return m !== PIT && m !== CRACK && m !== OIL && m !== WATER && !CR.fs[i]; },
     id: ID, name: 'The Crucible', tag: 'The floor fights back: shove foes into fire, pits, live water and blasts', color: 0xff9a3d,
     pal: [0x3a3640, 0x34303a, 0x5a4a52],
     size: [6.5, 9.5], takeMul: TAKE,
@@ -13816,6 +13963,7 @@ function dr_drawUi(bf) {
 /* ================= THE AREA ================= */
 defArea({
   shapeLate: true,   // shaped on whole tiles inside dr_build
+  doorOk(x, z) { return !dr_solid(x, z); }, doorSnap(x, z) { return [Math.round(x), Math.round(z)]; },   // v98: doors on whole tiles
   grow: 1.15,   // a little bigger: every tile is a beat
   id: 'drum', name: 'The Drum Vaults', tag: 'One step per beat. Move into foes to hit them.', color: 0xffb347,
   pal: [0x3a2c3e, 0x332637, 0xa0704a],
@@ -15645,6 +15793,7 @@ function shRender(now) {
 }
 defArea({
   noShape: true,   // the shaft rooms are their own shape
+  doorRules: ['Stomp foes, drop down', 'Red ledges fire', 'Purple ledges crumble'],
   id: 'plunge', name: 'The Plunge', tag: 'Fall down the waterfall shaft: stomp foes, shoot straight down', color: 0x59c8ff,
   pal: [0x23314a, 0x283a55, 0x141c2c], size: [6.5, 7], view: 'top',
   rooms: [
@@ -16726,7 +16875,7 @@ defArea({
     A.picks = [];
     if (v && p) { swXp(v, p); pop('+' + v + ' XP', p.x, 2.4, p.z, 'gold'); }
     if (swS.picking) { swS.picking = false; if (swBlSum() > swS.blSum) swS.gotLv.push(swS.lvlOpen); }
-    while (swS.pendQ.length) { const it = swS.pendQ.shift(); g.queue.push(it.k); swS.gotLv.push(it.lvl); }
+    while (swS.pendQ.length) { const it = swS.pendQ.shift(); pickBoost(0, 1); swS.gotLv.push(it.lvl); }   // v98: leftover level-ups level your room pick
     hint('');
   },
   clear() { swHideUi(); },
@@ -16738,7 +16887,7 @@ defArea({
 /* ================= AREA: Trial Halls (built on the rules of Hades' challenge rooms; names and look are original) ================= */
 /* One rule per room, the prize is shown first, and breaking the rule only costs the bonus:
    1 Draining Trove: strike the chest; its prize drains (grace, steady drain, floor, gold/silver/bronze) until the last guard falls.
-   2 Spotless Trial: take no hits and the prize doubles. Every attack is marked for 0.7 s or more.
+   2 Spotless Trial: take no hits and the pick gets better. Every attack is marked for 0.7 s or more.
    3 Pact Altar: stand on a pact to take it: a cost now (it can't knock you out) for a stronger prize after the fight.
    Mini-boss: three armored wardens linked by beams that sweep. Break a warden's armor to stun it and cut its links.
    Room generator: each design picks a layout (props, goal spot, mirror) and a wave format from a small pool, and spends
@@ -16751,11 +16900,11 @@ const TR_TIER = [
   { n: 'BRONZE', min: 0, col: 0xd08a4a, css: '#e8a070' }
 ];
 const TR_PACTS = [
-  { id: 'blood', name: 'BLOOD PACT', cost: '-20% max HP, paid now', prize: '+2 power levels', col: '#ff5a6e' },
+  { id: 'blood', name: 'BLOOD PACT', cost: '-20% max HP, paid now', prize: '+2 levels on your pick', col: '#ff5a6e' },
   { id: 'frail', name: 'FRAIL PACT', cost: '+30% damage taken', prize: '+20 max HP', col: '#c39bff' },
   { id: 'haste', name: 'HASTE PACT', cost: 'Foes move 30% faster', prize: '+25% damage', col: '#ffb86b' },
-  { id: 'thin', name: 'THIN PACT', cost: '-25% max HP', prize: 'A new power + a level', col: '#59f0ff' },
-  { id: 'bleed', name: 'BLEED PACT', cost: 'Each swing costs 1 HP', prize: 'A charm pick + 12 gold', col: '#7dffa8' }
+  { id: 'thin', name: 'THIN PACT', cost: '-25% max HP', prize: 'An extra card + a level', col: '#59f0ff' },
+  { id: 'bleed', name: 'BLEED PACT', cost: 'Each swing costs 1 HP', prize: 'An extra card + 12 gold', col: '#7dffa8' }
 ];
 const TR_CHOOSE = 11, TR_TROVE_CAP = 100, TR_TRIAL_CAP = 90, TR_PACT_CAP = 80, TR_BOSS_CAP = 150;
 
@@ -17237,11 +17386,11 @@ function trPayCost(P) {
   trSyncHp();
 }
 function trPayPrize(P) {
-  if (P.id === 'blood') g.queue.push('level', 'level');
+  if (P.id === 'blood') pickBoost(0, 2);   // v98: the pact's prize goes into the room's one pick
   else if (P.id === 'frail') { for (const p of g.ps) if (!p.dead) { p.maxHp += 20; p.hp += 20; pop('+20 MAX HP', p.x, 1.9, p.z, 'heal'); } }
   else if (P.id === 'haste') { g.metaDmg = (g.metaDmg || 0) + 0.25; popMe('+25% DAMAGE', 'gold'); }
-  else if (P.id === 'thin') g.queue.push('bless', 'level');
-  else if (P.id === 'bleed') { g.queue.push('charm'); g.gold += 12; popMe('+12 gold', 'gold'); }
+  else if (P.id === 'thin') pickBoost(1, 1);
+  else if (P.id === 'bleed') { pickBoost(1, 0); g.gold += 12; popMe('+12 gold', 'gold'); }
 }
 
 /* ----- design 0: the draining trove (always the first room of a visit) ----- */
@@ -17307,9 +17456,9 @@ function trTroveReward() {
   g.gold += n;
   burst(ad.cx, 1.0, ad.cz, 30, 0xffd166, 7, 0.16); pop('+' + n + ' gold', ad.cx, 2.0, ad.cz, 'gold'); sfx('coin');
   let extra = '';
-  if (tier === 0) { g.queue.push('level'); extra = ' and a power level'; }
-  else if (tier === 1) { g.queue.push('heart'); extra = ' and a heal'; }
-  if (PR() < 0.05) { g.queue.push('charm'); extra += ', plus a lucky charm'; }
+  if (tier === 0) { pickBoost(0, 1); extra = ' and a level on your pick'; }   // v98: prizes make the room's one pick better
+  else if (tier === 1) { for (const pl of g.ps) if (!pl.dead) withP(pl, () => heal(TUNE.doorHp)); extra = ' and a heal'; }
+  if (PR() < 0.05) { pickBoost(1, 0); extra += ', plus a lucky extra card'; }
   banner('TROVE LOCKED · ' + V + '%', '', 0, 1.6);
 }
 
@@ -17327,7 +17476,7 @@ function trTrialEnter(L) {
   // a lighter mix than the other rooms (no hits is the hard part); a heavy may join the first wave late in the visit
   ad.plan = trPlan(TR_FMTS[trPick('fmt1', TR_FMTS.length)], Math.max(3, B - 1), Math.max(2, B - 3), 5, 3, stepFrac() >= 0.5);
   trNextWave();
-  trHint('Take no hits and the prize doubles. Every attack is marked in red first.', 5);
+  trHint('Take no hits and your pick gets better. Every attack is marked in red first.', 5);
 }
 function trTrialCrack() {
   const ad = g.ad;
@@ -17347,9 +17496,9 @@ function trTrialUpdate(dt) {
 function trTrialReward() {
   const ad = g.ad;
   if (!ad.cracked) {
-    g.queue = g.queue.concat(g.queue.slice());
+    pickBoost(1, 1);
     burst(ad.gx, 1.6, ad.gz, 30, 0xffd166, 7, 0.16);
-    banner('SPOTLESS!', 'No hits taken: double prize. Pick your powers.', 0, 2.4);
+    banner('SPOTLESS!', 'No hits taken: your pick gets an extra card and a level.', 0, 2.4);
   } else {
     for (const p of g.ps) if (!p.dead) withP(p, () => { p.hp = Math.min(p.maxHp, p.hp + 1); pop('SNACK +1 HP', p.x, 1.9, p.z, 'heal'); });
   }
@@ -17571,7 +17720,7 @@ defArea({
   size: [6.5, 9],
   rooms: [
     { name: 'Draining Trove', sub: 'Strike the chest. Its prize drains until the last guard falls.', rule: 'Clear fast for a bigger prize', size: [6.5, 9] },
-    { name: 'Spotless Trial', sub: 'Take no hits and the prize doubles. Every attack is marked first.', rule: 'No hits: double prize', size: [6.5, 9] },
+    { name: 'Spotless Trial', sub: 'Take no hits and your pick gets better. Every attack is marked first.', rule: 'No hits: better pick', size: [6.5, 9] },
     { name: 'Pact Altar', sub: 'Take a pact: a cost now, a stronger prize after the fight. Or walk on by.', rule: 'Pay a cost, win more', size: [6.5, 9] }
   ],
   mini: { name: 'The Stone Guardian', sub: 'A giant armored brute. Break its armor to stun it; its squad keeps coming.',
@@ -18351,6 +18500,8 @@ function tvLift() {
   for (let k = 0; k < 2; k++) { const s = tvSpot(2.5); tvFoe(pool[k % pool.length], s[0], s[1], 0.6); }
 }
 defArea({
+  doorRules: ['Darts and spikes', 'False floor and stones', 'Every trap, faster'],
+  doorOk(x, z) { const A = g.ad || {}; if (!tvOpen(x, z)) return false; for (const L of [A.spk, A.crm, A.pit, A.fv, A.cv, A.pl]) for (const t of (L || [])) if (Math.abs(t.x - x) < 0.9 && Math.abs(t.z - z) < 0.9) return false; return true; },
   id: 'vault', name: 'Trap Vault', tag: 'Grab the relic and get out past traps that hurt foes too', color: 0xd8b04a,
   pal: [0x4a3c2c, 0x54442f, 0x2a2118], view: 'top',
   rooms: [
@@ -18460,7 +18611,7 @@ function placeTopAll(x, z) {
 }
 /* co-op: the run facts every phone needs to build the same room (not anyone's own build, gold or screens) */
 const FLOW = ['level', 'L', 'step', 'stars', 'stage', 'area', 'areaRoom', 'areaN', 'areasDone', 'practice', 'crawlLen', 'areaStep', 'areaLen', 'areaPlan',
-  'rvar', 'twist', 'eliteDone', 'roomsWon', 'roomsLost', 'biome', 'afterBoss', 'doors', 'reward', 'kind', 'scene', 'shaftBoss', 'mini', 'miniDone'];
+  'rvar', 'twist', 'eliteDone', 'roomsWon', 'roomsLost', 'biome', 'afterBoss', 'doors', 'reward', 'kind', 'scene', 'shaftBoss', 'mini', 'miniDone', 'nextDoors'];
 function flowSnap() { const o = {}; for (const k of FLOW) { const v = g[k]; o[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; } return o; }
 function flowLoad(o) { if (!o) return; for (const k of FLOW) if (k in o) g[k] = o[k] && typeof o[k] === 'object' ? JSON.parse(JSON.stringify(o[k])) : o[k]; }
 /* co-op: start a room build from a seed. The old area closes first, so its clean-up never eats the new room's numbers */
@@ -18519,7 +18670,7 @@ function enterArea(id, i) {
   if (g.area && g.area !== id && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
   clearWorld(); clearSigns();
   g.area = id; g.areaRoom = i;
-  g.scene = 'area'; g.kind = 'area'; g.reward = null; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
+  g.scene = 'area'; g.kind = 'area'; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
   g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.meter = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
   g.areaGoal = null; g.ad = {};
   hubG.visible = false;
@@ -18548,6 +18699,7 @@ function enterArea(id, i) {
   sfx('beat');
   syncMag(true);
   A.enter(i);
+  rollNextDoors();
 }
 function areaRoomEnd(won, why) {
   if (g.roomDone) return;
@@ -18571,23 +18723,22 @@ function areaRoomEnd(won, why) {
     if (mini) {
       banner(A.mini.name.toUpperCase() + ' DOWN', '', g.stars, 1.6);
       sfx('boom');
-      g.queue = ['bless', 'gift'];
+      g.queue = ['gift']; g.reward = null;
       g.outT = 1.2;
       if (A.roomEnd) A.roomEnd(won);
       return;
     }
     if (bossRoom) banner(A.boss.name.toUpperCase() + ' DOWN', '', 0, 1.8);
     sfx(bossRoom ? 'boom' : 'clear');
-    g.queue = ['bless'];
+    g.queue = [g.reward || 'bless']; g.reward = null;   // v98: one pick per room, the reward on the door you took
     if (bossRoom) bossSpoils();
-    if (!bossRoom && (g.areaStep === 1 || g.areaStep === 3)) g.queue.push(pickOne(['charm', 'gold', 'heart']));
     g.outT = 1.2;
   } else {
     g.roomsLost++;
     banner(why || 'ROOM FAILED', 'You lose ' + TUNE.failHp + ' HP and the reward. The run goes on.', 0, 2.2);
     sfx('fail');
     eachP(p => withP(p, loseHeart));
-    g.queue = [];
+    g.queue = []; g.reward = null;
     g.outT = 1.6;
   }
   if (A.roomEnd) A.roomEnd(won);
@@ -18597,6 +18748,7 @@ function areaNext() {
   const A = curArea();
   if (g.mini && g.practice) { g.mini = false; if (A && A.leave) A.leave(); startTrans(() => endRun(true)); return; }
   if (g.area === 'final') { if (A && A.leave) A.leave(); startTrans(() => endRun(true)); return; }
+  if ((g.areaRoom < 3 || g.mini) && g.nextDoors && !g.practice && openRoomDoors()) return;   // v98: doors in the room
   if (g.areaRoom < 3 || g.mini) {
     g.mini = false;
     const plan = g.areaPlan || [0, 1, 2], s = (g.areaStep || 0) + 1;
@@ -18644,10 +18796,11 @@ function areaPlan(n) {
 /* the mini boss room goes half way through the plan, e.g. [0, 1, 2] -> [0, 1, 4, 2] */
 function withMini(plan) { const k = Math.ceil(plan.length / 2), out = plan.slice(); out.splice(k, 0, 4); return out; }
 function startArea(id, n) {
+  g.reward = 'bless';
   g.areaN = g.areasDone.length; g.areaPlan = withMini(areaPlan(n || rollLen())); g.areaLen = g.areaPlan.length; g.areaStep = 0;
   enterArea(id, g.areaPlan[0]);
 }
-function startCrawl(n) { g.stage = 'floor'; g.step = 0; g.stars = 0; g.area = null; g.crawlLen = n || rollLen(); g.miniDone = false; g.mini = false; enterHub(true); }
+function startCrawl(n) { g.stage = 'floor'; g.step = 0; g.stars = 0; g.area = null; g.crawlLen = n || rollLen(); g.miniDone = false; g.mini = false; enterRoom({ kind: 'brawl', reward: 'bless' }); }   // v98: straight into the first room
 function crawlDone() {
   g.areasDone.push(CRAWL);
   startTrans(() => enterCrossroads());
@@ -18758,6 +18911,7 @@ function updateAreaScene(dt, c) {
     if (g.outT > 0) g.outT -= dt;
     else if (!openNextPick()) areaNext();
   }
+  if (g.rdoors) tickDoors();
 }
 
 /* ================= SAVES: shards and permanent upgrades that carry between runs ================= */
@@ -22535,6 +22689,7 @@ const NET = (function () {
   enterArea = twWrapEnter('enterArea', enterArea);
   enterRoom = twWrapEnter('enterRoom', enterRoom);
   enterBoss = twWrapEnter('enterBoss', enterBoss);
+  doorGuest = () => !!TW.g && !TW.drive;   // v98: a friend's game follows the host's door
   function twWrapRE(name, orig) {
     return function (won, why) {
       if (TW.g && !TW.drive) return;
@@ -23806,27 +23961,14 @@ function charmChoices(n, avoid) {
 function popMe(t, cls) { const p = g.p; pop(t, p.x, (g.view === 'side' ? p.y : 0) + 1.8, g.view === 'side' ? 0.5 : p.z, cls); }
 function openNextPick() {
   while (g.queue.length) {
-    const k = g.queue.shift();
-    if (k === 'bless' || k === 'level') {
-      let ch = powerChoices(k === 'level');
-      if (!ch.length && k === 'level') ch = powerChoices(false);
+    const k = g.queue.shift(), u = g.pickUp || {}, more = Math.min(1, u.more | 0), lvU = u.lv | 0;
+    if (k === 'bless' || k === 'level' || k === 'charm' || k === 'mastery' || k === 'gift') {
+      const ch = pickList(k);
       if (ch.length) { showPick(k, ch); return true; }
-      g.gold += 8; popMe('No powers left: +8 gold', 'gold'); sfx('coin');
-    } else if (k === 'charm') {
-      const cc = charmChoices(3, g.charms);
-      if (!cc.length) { g.gold += 8; popMe('+8 gold', 'gold'); sfx('coin'); continue; }
-      showPick('charm', cc); return true;
-    } else if (k === 'mastery') {
-      const mm = shuffle(MASTERIES.filter(M => !hasMast(M.id))).slice(0, 3);
-      if (!mm.length) { g.gold += 8; popMe('+8 gold', 'gold'); sfx('coin'); continue; }
-      showPick('mastery', mm); return true;
-    } else if (k === 'gift') {
-      const gg = giftChoices();
-      if (!gg.length) { g.gold += 8; popMe('+8 gold', 'gold'); sfx('coin'); continue; }
-      showPick('gift', gg); return true;
+      g.gold += 8; popMe(k === 'bless' || k === 'level' ? 'No powers left: +8 gold' : '+8 gold', 'gold'); sfx('coin');
     }
-    else if (k === 'gold') { g.gold += 8; popMe('+8 gold', 'gold'); sfx('coin'); }
-    else if (k === 'heart') heal(TUNE.doorHp);
+    else if (k === 'gold') { const n = 8 + 8 * lvU + 4 * more; g.gold += n; popMe('+' + n + ' gold', 'gold'); sfx('coin'); }
+    else if (k === 'heart') heal(Math.round(TUNE.doorHp * (1 + 0.5 * (lvU + more))));
     else if (k === 'prize') { showPick('prize', PRIZES.slice()); return true; }
   }
   return false;
@@ -23897,12 +24039,26 @@ const PICK_TITLE = { prize: 'Pick a boss prize', bless: 'Pick a power', level: '
 /* lucky dice: bought at the Support shop, each one rerolls the cards of one pick you get after a room or a boss */
 const DICE_KINDS = ['bless', 'level', 'charm', 'mastery', 'gift'];
 function pickList(kind) {
-  if (kind === 'bless' || kind === 'level') { let ch = powerChoices(kind === 'level'); if (!ch.length && kind === 'level') ch = powerChoices(false); return ch; }
-  if (kind === 'charm') return charmChoices(3, g.charms);
-  if (kind === 'mastery') return shuffle(MASTERIES.filter(M => !hasMast(M.id))).slice(0, 3);
-  if (kind === 'gift') return giftChoices();
+  const n = 3 + Math.min(1, (g.pickUp && g.pickUp.more) | 0);   // v98: a room's prize can add a fourth card
+  const fill = (l, gen) => { const ids = {}; l.forEach(b => { ids[b.id] = 1; }); for (let t = 0; t < 6 && l.length < n; t++) for (const b of gen()) { if (l.length >= n) break; if (b && !ids[b.id]) { ids[b.id] = 1; l.push(b); } } return l; };
+  if (kind === 'bless' || kind === 'level') {
+    const gen = () => { let ch = powerChoices(kind === 'level'); if (!ch.length && kind === 'level') ch = powerChoices(false); return ch; };
+    const ch = gen(); return ch.length && n > 3 ? fill(ch, gen) : ch;
+  }
+  if (kind === 'charm') return charmChoices(n, g.charms);
+  if (kind === 'mastery') return shuffle(MASTERIES.filter(M => !hasMast(M.id))).slice(0, n);
+  if (kind === 'gift') { const l = giftChoices(); return l.length && n > 3 ? fill(l, giftChoices) : l; }
   return [];
 }
+/* v98: what a room's prize adds to its pick, told on the pick screen */
+function boostLine(kind) {
+  const u = g.pickUp; if (!u || (!u.more && !u.lv)) return '';
+  const a = [];
+  if (u.more && DICE_KINDS.indexOf(kind) >= 0) a.push('one extra card');
+  if (u.lv && (kind === 'bless' || kind === 'level')) a.push('+' + u.lv + ' level' + (u.lv > 1 ? 's' : '') + ' on the power you take');
+  return a.length ? 'Room prize: ' + a.join(' and ') + '. ' : '';
+}
+function pickBoost(more, lvl) { const u = g.pickUp || (g.pickUp = { more: 0, lv: 0 }); u.more += more | 0; u.lv += lvl | 0; }
 function rerollPick() {
   const p = g.p;
   if (g.ui !== 'pick' || DICE_KINDS.indexOf(g.pickKind) < 0 || !p || (p.dice | 0) <= 0) return false;
@@ -23939,7 +24095,7 @@ function showPick(kind, list) {
     : !fn.length ? 'Powers last the whole run. The families you take powers from become your build. '
     : fn.length === 1 ? 'Powers last the whole run. You have ' + fams + '. A power from another family can unlock duo powers. '
     : 'Powers last the whole run. You have ' + fams + ', so duo powers between them can show up. ';
-  $('pickHint').textContent = lead + (HTML.classList.contains('touch') ? 'Tap a card.' : 'Click a card, or press 1, 2 or 3.');
+  $('pickHint').textContent = lead + boostLine(kind) + (HTML.classList.contains('touch') ? 'Tap a card.' : list.length > 3 ? 'Click a card, or press 1 to 4.' : 'Click a card, or press 1, 2 or 3.');
   showScreen('pick');
 }
 function gainPower(id) {
@@ -23965,7 +24121,16 @@ function choose(i) {
     else if (b.id === 'hoard') { g.gold += 30; popMe('+30 gold', 'gold'); sfx('coin'); }
     else g.queue.unshift('bless', 'bless');
   }
-  else gainPower(b.id);
+  else {
+    gainPower(b.id);
+    const up = (g.pickUp && g.pickUp.lv) | 0;   // v98: a room's prize levels the power you take
+    if (up && (k === 'bless' || k === 'level')) {
+      const P = PW[b.id]; let n = 0;
+      for (let j = 0; j < up; j++) { if (!P || P.duo || P.evo || P.rule || lv(b.id) >= (P.max || 1)) break; gainPower(b.id); n++; }
+      if (n) popMe('+' + n + ' LEVEL' + (n > 1 ? 'S' : ''), 'gold');
+      if (up > n) { g.gold += 8 * (up - n); popMe('+' + 8 * (up - n) + ' gold', 'gold'); }
+    }
+  }
 }
 
 /* ================= SHOP ================= */
@@ -24213,7 +24378,8 @@ function update(dt) {
     if (g.outT > 0) g.outT -= dt;
     else if (!openNextPick()) openExit();
   }
-  if (g.scene === 'room' && g.exitOpen && g.view === 'top' && p.z < -D - 0.6) startTrans(() => { if (!g.mini) g.step++; enterHub(false); });
+  if (g.scene === 'room' && g.exitOpen && g.rdoors) tickDoors();
+  else if (g.scene === 'room' && g.exitOpen && g.view === 'top' && p.z < -D - 0.6) startTrans(() => { if (!g.mini) g.step++; enterHub(false); });
 }
 
 /* ================= UI ================= */
@@ -24487,7 +24653,7 @@ document.addEventListener('keydown', e => {
   }
   if (g.mode !== 'play') return;
   if (g.ui === 'pick') {
-    const m = /^(?:Digit|Numpad)([123])$/.exec(c);
+    const m = /^(?:Digit|Numpad)([1234])$/.exec(c);
     if (m) choose(+m[1] - 1);
     return;
   }
@@ -25196,10 +25362,10 @@ function render() {
     camTop(tgt);
   }
   camera.updateMatrixWorld(); pixProj();
-  const showSigns = playing && g.scene === 'hub' && g.trans <= 0;
+  const showSigns = playing && (g.scene === 'hub' || !!g.rdoors) && g.trans <= 0;
   /* fit door signs to the space between doors on screen; on narrow screens drop the tagline */
   let signW = 0;
-  if (showSigns && g.signs && g.signs.length) {
+  if (showSigns && g.scene === 'hub' && g.signs && g.signs.length) {
     const sz = -D + 1.25; project(GATE_X[0], 0.05, sz, scr); const x0 = scr.x; project(GATE_X[1], 0.05, sz, scr);
     const gap = Math.abs(scr.x - x0), two = (g.doors || []).length === 2;
     signW = Math.round(Math.max(48, Math.min(two ? 150 : 124, (two ? 2 * gap : gap) - 6)));
@@ -25207,6 +25373,7 @@ function render() {
     if (box.classList.contains('tight') !== tight) box.classList.toggle('tight', tight);
     if (box.classList.contains('tiny') !== tiny) box.classList.toggle('tiny', tiny);
   }
+  else if (showSigns) { const box = $('signs'), tight = innerWidth < 480; if (box.classList.contains('tight') !== tight) box.classList.toggle('tight', tight); if (box.classList.contains('tiny')) box.classList.remove('tiny'); }
   for (const s of (g.signs || [])) {
     if (!showSigns) { s.el.style.display = 'none'; continue; }
     if (s.door && signW && s.w !== signW) { s.w = signW; s.el.style.width = signW + 'px'; s.el.style.marginLeft = (-signW / 2) + 'px'; }
