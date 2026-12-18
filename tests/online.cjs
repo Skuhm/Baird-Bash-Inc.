@@ -53,6 +53,9 @@ const until = async (p, expr) => {
       if (errors.length < 3) console.log("pageerror", i, e.stack);
       errors.push(e.message);
     });
+    // Chromium 158 checks local WebSockets even for the intercepted localhost page.
+    if (parseInt(b.version(), 10) >= 158)
+      await p.context().grantPermissions(["local-network-access"], { origin: "http://localhost" });
     p.setDefaultTimeout(6000);
     await p.route("**/*", (r) => {
       const u = r.request().url();

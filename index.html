@@ -4955,6 +4955,24 @@ function tailVox(style,len,th,col,tip){
 }
 
 /* ---------- wings grow along +x from the root; mirrored by the joint ---------- */
+function dragonWing(L,H,edge,mem,side){
+ // A high wrist supports a fan of fingers. The membrane pulls inward between them.
+ const v=new Vox(),w=R(L*.42);
+ for(let x=0;x<L;x++){
+  const t=x/(L-1),u=(x-w)/(L-1-w);
+  const top=R(H*(x<w?x/w:1-.60*u));
+  const rib=t*4;
+  const bottom=R(H*(-.27+.65*t*t+.15*Math.abs(Math.sin(PI*rib))));
+  const sweep=R(t*t*H*.55);
+  for(let y=bottom;y<=top;y++){
+   const f=(top-y)/Math.max(1,top-bottom);
+   const z=-side*(sweep+R(f*H*.22));
+   v.set(x,y,z,y===top||Math.abs(rib-Math.round(rib))<.09?edge:mem);
+   v.set(x,y,z+side,y===top?edge:mem);
+  }
+ }
+ return v;
+}
 function wingVox(type,L,H,edge,mem){
  const v=new Vox();
  if(type==='feather'){
@@ -4973,8 +4991,8 @@ function wingVox(type,L,H,edge,mem){
 function addWings(b,parent,ax,ay,az,type,span,h,edge,mem){
  b.wings=b.wings||[];
  for(const sd of [1,-1]){
-  const w=J(b,parent,sd*ax,ay,az,sd>0?'wingL':'wingR');w.rotation.order='YZX';const sw=type==='bug'?.45:.85;w.rotation.y=sd>0?sw:PI-sw;w.rotation.z=type==='bug'?.45:.3;if(type!=='bug')w.rotation.x=sd*.6;
-  PART(b,w,wingVox(type,span,h,edge,mem),[0,.5,.5],sd>0?'wingPL':'wingPR');b.wings.push({j:w,side:sd});
+  const w=J(b,parent,sd*ax,ay,az,sd>0?'wingL':'wingR');w.rotation.order='YZX';const sw=b.kind==='dragon'?.32:type==='bug'?.45:.85;w.rotation.y=sd>0?sw:PI-sw;w.rotation.z=type==='bug'?.45:.3;if(type!=='bug')w.rotation.x=sd*.6;
+  PART(b,w,b.kind==='dragon'&&type==='bat'?dragonWing(span,h,edge,mem,sd):wingVox(type,span,h,edge,mem),[0,.5,.5],sd>0?'wingPL':'wingPR');b.wings.push({j:w,side:sd});
  }
 }
 
@@ -5402,7 +5420,22 @@ function buildLizard(b,s,c,k){
  b.legs=[];
  for(const [n,sx,sz,ph] of [['legFL',1,1,.25],['legFR',-1,1,.75],['legBL',1,-1,0],['legBR',-1,-1,.5]]){
   const zl=sz*(Lb/2-legW/2-1);let j;const lv=new Vox();
-  if(k.upright){j=J(b,body,sx*(Wb/2-(legW+1)/2),-Hb/2+.5,zl,n);lv.box(0,0,0,legW+1,Lg,legW+1,c.main);for(let x=0;x<=legW;x++)lv.set(x,0,legW+1,M.bone);PART(b,j,lv,[(legW+1)/2,Lg,(legW+1)/2],n+'P');}
+  if(k.upright){j=J(b,body,sx*(Wb/2-(legW+1)/2),-Hb/2+.5,zl,n);
+   if(s.kind==='dragon'){
+    // Offset the foreleg elbow and hind hock in opposite directions.
+    const bend=sz>0?-1:1;
+    for(let y=0;y<Lg;y++){
+     const t=y/Lg,z=R(bend*Math.sin(t*PI*2)*Lg*.22);
+     lv.box(0,y,z,legW+1,1,legW+1,c.main);
+    }
+    lv.ell(-1,Math.floor(Lg*.55),-bend-1,legW+3,Math.ceil(Lg*.7),legW+3,c.main);
+    lv.box(0,0,0,legW+1,2,legW+2,c.second);
+    for(let x=0;x<=legW;x+=2)lv.set(x,0,legW+2,M.bone);
+   }else{
+    lv.box(0,0,0,legW+1,Lg,legW+1,c.main);
+    for(let x=0;x<=legW;x++)lv.set(x,0,legW+1,M.bone);
+   }
+   PART(b,j,lv,[(legW+1)/2,Lg,(legW+1)/2],n+'P');}
   else{j=J(b,body,sx*Wb/2,legW-Hb/2,zl,n);const xo=i=>sx>0?i:-i;
    for(let i=0;i<out;i++)lv.box(xo(i),Lg-legW,0,1,legW,legW,c.main);
    const xe=sx>0?out:-out-legW+1;lv.box(xe,0,0,legW,Lg,legW,c.main);for(let x=xe;x<xe+legW;x++)lv.set(x,0,legW,c.skin);
