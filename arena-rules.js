@@ -114,14 +114,6 @@ const ArenaRules = (() => {
     }
     return s;
   }
-  // Independent runs use host-granted access, never Arena's boss gate.
-  function canInvade({mode,enabled,access,players},from,to) {
-    const count={duel:2,ffa:4,teams:4}[mode];
-    return !!(count&&players.length===count&&enabled&&access.includes(from)&&
-      Number.isInteger(from)&&Number.isInteger(to)&&from!==to&&
-      players[from]?.alive&&players[to]?.alive&&
-      (mode!=='teams'||players[from].team!==players[to].team));
-  }
-  return {start,transition,canHit,canMove,canInvade,locate,center,split,rim};
+  return {start,transition,canHit,canMove,locate,center,split,rim};
 })();
 if(typeof module!=='undefined') module.exports=ArenaRules;
