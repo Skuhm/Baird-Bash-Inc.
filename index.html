@@ -4204,7 +4204,7 @@ const VC = (() => {
     return { root, parts, mat, bb: C.bb, fly: C.fly };
   }
   /* parts of an old look that fight code moves or toggles: they stay */
-  const KEEP = ['shield', 'spark', 'bubble', 'halo', 'orb', 'bub', 'openRing', 'pips', 'icon', 'glow', 'spikes', 'plates', 'lid', 'steel'];
+  const KEEP = ['armor', 'zz', 'shield', 'spark', 'bubble', 'halo', 'orb', 'bub', 'openRing', 'pips', 'icon', 'glow', 'spikes', 'plates', 'lid', 'steel'];
   const WRAP = ['top', 'tur', 'inner', 'body'];
   const sizeCache = {};
   /* every regular foe comes in three looks: its own, and two recoloured ones (some swap a hat); bosses stay as they are */
@@ -4275,8 +4275,70 @@ const VC = (() => {
     bulwark: { plan: 'human', kind: 'brute', parts: { hat: 'helm', main: 'spear', off: 'shield' }, shield: 1 },
     spiker: { plan: 'beast', kind: 'mole', traits: { spikes: 'spiky' } },
     floater: { plan: 'orb', kind: 'ghost', hold: 'lantern' },
-    keeper: { plan: 'golem', kind: 'keeper', tier: 'boss', arms: 1 }
+    keeper: { plan: 'golem', kind: 'keeper', tier: 'boss', arms: 1 },
+    /* every other zone (Dec 18): each foe from the generator, in its zone's own colours */
+    /* The Plunge (side view) */
+    clinger: { plan: 'spider', kind: 'jumper' },
+    hopper: { plan: 'lizard', kind: 'frog' },
+    cinder: { plan: 'orb', kind: 'flame' },
+    shellback: { plan: 'lizard', kind: 'turtle' },
+    murk: { plan: 'orb', kind: 'shade' },
+    skull: { plan: 'orb', kind: 'skull' },
+    pl_maw: { plan: 'slime', kind: 'king', tier: 'boss', traits: { eyes: 'one', mouth: 'teeth' } },
+    /* Mothlight Hollow */
+    sw_mite: { plan: 'insect', kind: 'firefly' },
+    sw_crawler: { plan: 'plant', kind: 'mushroom' },
+    sw_drifter: { plan: 'flyer', kind: 'moth' },
+    sw_brute: { plan: 'plant', kind: 'mushroom', tier: 'elite' },
+    sw_dart: { plan: 'insect', kind: 'bee' },
+    sw_bramble: { plan: 'plant', kind: 'cactus' },
+    sw_hoarder: { plan: 'insect', kind: 'beetle', tier: 'elite', hold: 'sack' },
+    sw_mother: { plan: 'flyer', kind: 'moth', tier: 'boss' },
+    /* The Crucible */
+    cr_mite: { plan: 'insect', kind: 'ant' },
+    cr_wader: { plan: 'lizard', kind: 'croc' },
+    cr_torch: { plan: 'human', kind: 'goblin', parts: { hat: 'horned', main: 'torch', outfit: 'rags' } },
+    cr_ram: { plan: 'beast', kind: 'bull', tier: 'elite', traits: { horns: 'ram' } },
+    cr_sparker: { plan: 'insect', kind: 'firefly' },
+    cr_leaker: { plan: 'slime', kind: 'cube' },
+    cr_smelter: { plan: 'golem', kind: 'stone', tier: 'boss', arms: 1 },
+    /* The Trials */
+    tr_shade: { plan: 'orb', kind: 'ghost' },
+    tr_lobber: { plan: 'human', kind: 'adult', parts: { hat: 'straw', outfit: 'robe', main: 'sack' } },
+    tr_lancer: { plan: 'human', kind: 'adult', parts: { hat: 'knight', face: 'mask', outfit: 'armor', main: 'spear' } },
+    tr_brute: { plan: 'golem', kind: 'stone', tier: 'elite' },
+    tr_warden: { plan: 'golem', kind: 'stone', tier: 'boss' },
+    /* Barrage Hall (the fort's tower boss and its core stay built objects) */
+    bh_grunt: { plan: 'crab', kind: 'crab' },
+    bh_spread: { plan: 'human', kind: 'adult', parts: { hat: 'bandana', face: 'eyepatch', outfit: 'coat', main: 'bow' } },
+    bh_sniper: { plan: 'bird', kind: 'heron' },
+    bh_ringer: { plan: 'fish', kind: 'puffer' },
+    bh_bat: { plan: 'bird', kind: 'gull' },
+    /* The Drum Vaults */
+    dr_tapper: { plan: 'human', kind: 'goblin', parts: { face: 'mask', main: 'wand', off: 'wand' }, traits: { ears: 'big' } },
+    dr_stepper: { plan: 'beast', kind: 'bear' },
+    dr_flutter: { plan: 'flyer', kind: 'moth' },
+    dr_jelly: { plan: 'slime', kind: 'drop' },
+    dr_jellyo: { plan: 'slime', kind: 'drop' },
+    dr_brute: { plan: 'human', kind: 'brute', parts: { main: 'club', off: 'wand' }, arms: 1 },
+    dr_pod: { plan: 'plant', kind: 'puffball' },
+    dr_guard: { plan: 'human', kind: 'orc', parts: { hat: 'hood', main: 'spear' } },
+    dr_warden: { plan: 'human', kind: 'brute', tier: 'boss', parts: { hat: 'horned', main: 'club', off: 'torch' }, arms: 1 },
+    /* The Trap Vault (side view; the Sarcophagus stays a built tomb) */
+    tv_snake: { plan: 'serpent', kind: 'snake' },
+    tv_bat: { plan: 'flyer', kind: 'bat' },
+    tv_spider: { plan: 'spider', kind: 'tarantula' },
+    tv_float: { plan: 'orb', kind: 'skull' },
+    tv_drone: { plan: 'insect', kind: 'bee' },
+    tv_wraith: { plan: 'orb', kind: 'ghost' },
+    tv_brute: { plan: 'human', kind: 'zombie', tier: 'elite', parts: { outfit: 'rags' } },
+    tv_mummy: { plan: 'human', kind: 'zombie', parts: { outfit: 'rags' } },
+    /* The Boardroom */
+    fb_link: { plan: 'human', kind: 'adult', parts: { outfit: 'coat', main: 'book' } },
+    fb_chair: { plan: 'human', kind: 'brute', tier: 'boss', parts: { hat: 'tophat', outfit: 'coat', main: 'staff' } }
   };
+  /* the Plunge's own names for its foes */
+  GEN.pl_wisp = GEN.floater; GEN.pl_hop = GEN.hopper; GEN.pl_cling = GEN.clinger; GEN.pl_cinder = GEN.cinder; GEN.pl_skull = GEN.skull; GEN.pl_murk = GEN.murk;
   const GSZ = {}, hex6 = n => '#' + ((n >>> 0) & 0xffffff).toString(16).padStart(6, '0');
   /* spec colours (m main, d dark, a accent, s skin, h hat or horn, g glow) onto the generator's six colour slots */
   function genSettings(type, c) {
@@ -4496,6 +4558,7 @@ const SPEC = {
   tv_brute: ['biped', { m: 0xd8ccb0, d: 0xa89c80, a: 0x8a7a5a, s: 0xd8ccb0 }, { brute: 1, wrap: 1, glow: 0x59f0ff }],
   tv_wraith: ['ghost', { m: 0xe0d0a0, d: 0xc0a870, a: 0x8a6a40 }, { hood: 1, glow: 0x59f0ff }],
   tv_float: ['skull', { m: 0xd0a040, a: 0x2a5a6a }, { crest: 1, glow: 0x59f0ff }],
+  tv_mummy: ['biped', { m: 0xe6dcc0, d: 0xb8ac90, a: 0x8a7a5a, s: 0xe6dcc0, g: 0x59f0ff }, { wrap: 1 }],
   tv_drone: ['flyer', { m: 0x2a5a6a, d: 0x1a3a44, a: 0xd0a040, w: 0x3a7a8a }, { size: 0.9 }],
   pl_maw: ['blob', { m: 0x2a4a5a, d: 0x1a2e3a, a: 0xe8f0f0 }, { spikes: 1, mouth: 1, glow: 0xff5a4a }],
   tv_slab: ['tomb', { m: 0xd0a040, d: 0x8a6a2a, a: 0x2a5a6a, g: 0x59f0ff }, {}],
