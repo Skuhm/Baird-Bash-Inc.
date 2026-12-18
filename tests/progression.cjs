@@ -178,6 +178,26 @@ e.st='walk';const z=e.z;updateEnemies(.1);if(e.z<=z)return false;
 }return foeStep({slowT:1,slow:1.1},.1)>0`,
     );
 
+    await test("Creature rigs", `let count=0;
+      for(const [plan,P] of Object.entries(CRT.PLANS))for(const kind of Object.keys(P.kinds)){
+       for(const size of [.6,1,1.6]){
+        const b=CRT.makeBody({plan,kind,height:size,width:size,head:size});
+        if(!(b.h>0&&isFinite(b.r)))throw Error(plan+kind);
+        for(const pose of ['walk','attack','hurt']){
+         CRT.animateBody(b,pose,.2);b.root.updateMatrixWorld(true);
+         b.root.traverse(m=>{if(!m.matrixWorld.elements.every(Number.isFinite))throw Error(plan+kind+pose)});
+        }
+        CRT.disposeBody(b);count++;
+       }
+      }return count>100`);
+    await test("Five slots and honest previews", `newRun(1);
+      g.clean=0;g.p.hp=g.p.maxHp;
+      return SLOTS===5 && charmPreview(['stand','fresh','hour','thrift'],0)===1 &&
+        charmPreview(['thrift'],20)===1.1 && charmPreview(['bully'])===1.35`);
+    await test("Evolution paths", `g.bl={hot:2};g.charms.fill(null);
+      if(!cardHTML(PW.hot,'level').includes('Wildfire needs Blaze Heart'))return false;
+      placeCharm('blaze');if(!cardHTML(PW.hot,'level').includes('eligible after'))return false;
+      gainPower('hot');return canTake(PW.wildfire)&&cardHTML(CH.blaze,'charm').includes('eligible after')`);
     await test(
       "Trial prize survives Second Draw",
       `META.ups={_insp:1,charm:1,_redraw:1};newRun(1);

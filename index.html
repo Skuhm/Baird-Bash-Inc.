@@ -5002,7 +5002,9 @@ function itemVox(type,c){
   case 'book':v.box(-1,-2,0,3,4,1,c.second);v.box(-1,-2,1,3,4,1,M.linen);v.set(0,0,0,c.trim);return v;
   case 'sack':v.ell(-2,-6,-1,4,5,4,M.straw2);v.set(0,-1,1,M.wood2).set(0,0,1,M.wood2);return v;
   case 'mug':v.box(-1,-3,0,2,3,2,M.wood);v.box(-1,0,0,2,1,2,M.white);v.set(1,-2,0,M.wood2);return v;
-  case 'shield':for(let y=-3;y<=3;y++)for(let z=-2;z<=2;z++){if(y===-3&&Math.abs(z)>0)continue;if(y===-2&&Math.abs(z)>1)continue;v.set(1,y,z,(Math.abs(z)===2||y===3)?c.trim:c.main);}v.set(2,0,0,c.trim).set(2,1,0,c.trim);return v;
+  case 'shield':for(let y=-3;y<=3;y++)for(let z=-2;z<=2;z++){if(y===-3&&Math.abs(z)>0)continue;if(y===-2&&Math.abs(z)>1)continue;v.set(1,y,z,(Math.abs(z)===2||y===3)?c.trim:c.main);}v.ell(2,-1,-1,2,3,3,c.trim);
+   for(const z of [-2,2])for(const y of [-1,2])v.set(2,y,z,M.iron);
+   return v;
   case 'round':for(let y=-3;y<=3;y++)for(let z=-3;z<=3;z++){const d=y*y+z*z;if(d>11)continue;v.set(1,y,z,d>6?M.wood2:(Math.abs(y)<=0||Math.abs(z)<=0?M.wood:c.main));}v.set(2,0,0,S);return v;
   case 'tower':for(let y=-4;y<=4;y++)for(let z=-3;z<=3;z++)v.set(1,y,z,(Math.abs(z)===3||y===4||y===-4)?c.trim:c.main);for(let y=-3;y<=3;y++)v.set(2,y,0,shade(c.trim,1.1));return v;
  }
@@ -5228,6 +5230,10 @@ function buildGolem(b,s,c,k){
  for(const q of tv.list()){if(hash3(q[0],q[1],q[2],5)<.1)q[3]=hx(shade(c.main,.82));}
  if(k.bark)for(const q of tv.list())if(q[0]%3===0)q[3]=hx(shade(c.main,.8));
  if(k.plate){for(let y=Math.floor(Ht*.4);y<Ht-1;y++)for(let x=2;x<Wt-2;x++)tv.set(x,y,Dt,M.gold);tv.set(Math.floor(Wt/2),Math.floor(Ht*.7),Dt+1,glow(c.eye));}
+ if(s.kind==='keeper'){
+  for(const x of [1,Wt-3])tv.box(x,Math.floor(Ht*.45),Dt,2,Math.ceil(Ht*.55),2,c.second);
+  tv.box(2,Ht-1,Dt+1,Wt-4,1,1,c.trim);
+ }
  patternOn(tv,tr(s,k,'pattern'),c.trim,{salt:9});
  PART(b,spine,tv,[Wt/2,0,Dt/2],'torso');
  b.arms=[];
@@ -5325,6 +5331,11 @@ function buildBeast(b,s,c,k){
  for(let x=0;x<Wb;x++)for(let z=0;z<Lb;z++)v.paint(x,0,z,c.second);
  if(k.ruff)for(let z=Lb-3;z<Lb;z++)for(let x=0;x<Wb;x++)for(let y=1;y<Hb;y++)v.paint(x,y,z,c.hair);
  if(k.wool){for(const q of v.list())q[3]=hx(c.hair);const add=[];for(const [x,y,z] of v.list())for(const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,0,1],[0,0,-1]])if(!v.has(x+dx,y+dy,z+dz)&&hash3(x,y,z,dx+dy*3+dz*5)<.25)add.push([x+dx,y+dy,z+dz]);for(const [x,y,z] of add)v.set(x,y,z,shade(c.hair,.92));}
+ if(s.kind==='boar'){
+  v.ell(0,Hb-3,Lb-6,Wb,5,6,c.main);
+  v.ell(Math.floor(Wb/2)-1,Hb-1,Lb-7,2,3,6,c.hair);
+ }
+ if(s.kind==='mole')v.ell(0,0,Lb-4,Wb,Hb+1,4,c.main);
  bodyExtras(b,s,k,c,v,{salt:21});
  PART(b,body,v,[Wb/2,Hb/2,Lb/2],'torso');
  const lx=Wb/2-legW/2,lz=Lb/2-legW/2-.5;b.legs=[];
@@ -5332,6 +5343,11 @@ function buildBeast(b,s,c,k){
   const j=J(b,body,sx*lx,-Hb/2+.5,sz*lz,n);
   const lv=new Vox().box(0,0,0,legW,Lg,legW,k.wool?c.skin:c.main);
   for(let y=0;y<Math.ceil(Lg/2);y++)for(let x=0;x<legW;x++)for(let z=0;z<legW;z++)lv.set(x,y,z,y===0?(k.hoof?M.dark:c.skin):(k.wool?c.skin:c.second));
+  if(s.kind==='mole'&&sz>0){
+   const x=sx>0?0:-2;
+   lv.box(x,0,legW-1,legW+2,2,2,c.skin);
+   for(let i=0;i<legW+2;i++)lv.set(x+i,0,legW+1,M.bone);
+  }
   if(k.claws&&sz>0)for(let x=0;x<legW;x++)lv.set(x,0,legW,M.bone);
   PART(b,j,lv,[legW/2,Lg,legW/2],n+'P');b.legs.push({j,side:sx,ph,front:sz>0});
  }
@@ -5361,7 +5377,7 @@ const LIZARD_KINDS={
  croc:{n:'Croc',bl:16,bh:4,bw:7,leg:3,out:2,hs:5,hl:9,tail:'thick',tl:14,spikes:'ridge',mouth:'teeth'},
  turtle:{n:'Turtle',bl:11,bh:3,bw:8,leg:3,out:1,hs:4,hl:4,tail:'short',tl:3,shell:1,pattern:'patches'},
  frog:{n:'Frog',frog:1},
- dragon:{n:'Dragon',bl:14,bh:7,bw:7,leg:7,out:0,hs:6,hl:7,tail:'spiked',tl:14,horns:'long',wings:'bat',spikes:'ridge',neck:2,upright:1,mouth:'fangs'}};
+ dragon:{n:'Dragon',bl:19,bh:7,bw:8,leg:8,out:0,hs:6,hl:9,tail:'thick',tl:24,horns:'long',wings:'bat',spikes:'none',neck:4,upright:1,mouth:'fangs'}};
 function buildLizard(b,s,c,k){
  if(k.frog)return buildFrog(b,s,c,k);
  const H=s.H,W=s.W;b.gait='quad';b.sprawl=!k.upright;
@@ -5371,6 +5387,12 @@ function buildLizard(b,s,c,k){
  const body=J(b,b.rig,0,bodyY,0,'body');b.core=body;
  const v=new Vox().box(0,0,0,Wb,Hb,Lb,c.main);for(let x=0;x<Wb;x++)for(let z=0;z<Lb;z++)v.paint(x,0,z,c.second);
  if(k.upright&&Hb>=4)for(let z=0;z<Lb;z++){v.del(0,Hb-1,z);v.del(Wb-1,Hb-1,z);}
+ if(s.kind==='dragon'){
+  // Narrow the waist between the haunches and the wing roots.
+  for(let z=Math.floor(Lb*.3);z<Lb*.6;z++)for(const x of [0,Wb-1])
+   for(let y=0;y<Hb;y++)v.del(x,y,z);
+  for(const x of [-1,Wb-2])v.ell(x,1,Lb-6,3,Hb,5,c.main);
+ }
  if(!k.shell)bodyExtras(b,s,k,c,v,{salt:31,spikeOpt:{zMax:Lb-2}});
  PART(b,body,v,[Wb/2,Hb/2,Lb/2],'torso');
  if(k.shell){const sv=new Vox(),sw=Wb+2,sl2=Lb+2,shh=D(5*H,3);
@@ -5406,8 +5428,8 @@ function buildLizard(b,s,c,k){
  const hn=tr(s,k,'horns');if(hn!=='none')hornsOn(hv,h,hn);
  headgearOn(hv,{...h,top:hh},s.parts.hat,c);
  PART(b,neck,hv,[Hs/2,hh/2,0],'head');
- const tl=tr(s,k,'tail');if(tl!=='none')tailChain(b,body,0,0,-Lb/2,tl,D(k.tl*H,2),Math.max(1,Math.floor(Wb/3)),c.main,shade(c.main,.8),k.tl>=10?3:2);
- const wg=tr(s,k,'wings');if(wg!=='none')addWings(b,body,Wb/2-.5,Hb/2,Lb*.12,wg,D(10*W,5),D(7*H,4),shade(c.trim,.7),c.trim);
+ const tl=tr(s,k,'tail');if(tl!=='none')tailChain(b,body,0,0,-Lb/2,tl,D(k.tl*H,2),s.kind==='dragon'?4:Math.max(1,Math.floor(Wb/3)),c.main,shade(c.main,.8),s.kind==='dragon'?5:k.tl>=10?3:2);
+ const wg=tr(s,k,'wings');if(wg!=='none')addWings(b,body,Wb/2-.5,Hb/2,Lb*.12,wg,D((s.kind==="dragon"?17:10)*W,5),D((s.kind==="dragon"?11:7)*H,4),shade(c.trim,.7),c.trim);
 }
 function buildFrog(b,s,c,k){
  const H=s.H,W=s.W;b.gait='hop';
@@ -5415,6 +5437,8 @@ function buildFrog(b,s,c,k){
  const body=J(b,b.rig,0,1.5,0,'body');b.core=body;
  const v=new Vox().ell(0,0,0,Wb,Hb,Lb,c.main);
  for(const q of v.list()){if(q[1]<=1||(q[2]>=Lb-2&&q[1]<Hb*.45))q[3]=hx(c.second);}
+ // Vocal sac under the frog's mouth.
+ v.ell(1,-1,Lb-4,Wb-2,Math.max(2,R(Hb*.5)),4,c.second);
  bodyExtras(b,s,k,c,v,{salt:41});
  const e=isBright(c.eye)?glow(c.eye):hx(c.eye);
  for(const sx of [0,Wb-2]){v.box(sx,Hb-1,Lb-4,2,2,2,c.main);v.set(sx+(sx?1:0),Hb,Lb-3,M.white).set(sx+(sx?0:1),Hb,Lb-3,e);}
@@ -5455,6 +5479,16 @@ function buildSerpent(b,s,c,k){
    if(pat==='stripes'&&i%2===0)for(let x=0;x<t;x++)for(let y=1;y<t;y++)v.paint(x,y,sl-1,c.hair);
    if(k.legs)for(const xx of [-1,t]){v.set(xx,0,Math.floor(sl/2),c.skin);if(k.legs===2)v.set(xx<0?-2:t+1,-1,Math.floor(sl/2),c.skin);}
    if(k.fin)for(let z=0;z<sl;z++)v.set(Math.floor(t/2),t,z,c.trim);}
+  if(s.kind==='grub'&&t>=3){
+   for(let y=1;y<t-1;y++)for(const x of [-1,t])v.set(x,y,0,c.main);
+   for(let x=1;x<t-1;x++)v.set(x,t,0,c.main);
+  }
+  if(s.kind==='worm'){
+   for(let x=-1;x<=t;x++)for(let z=-1;z<=t;z++){
+    const d=Math.hypot(x+.5-t/2,z+.5-t/2);
+    if(d<t/2+.85&&d>=t/2-.4)v.set(x,0,z,c.skin);
+   }
+  }
   if(pat!=='stripes')patternOn(v,pat,c.hair,{salt:50+i});
   if(tr(s,k,'spikes')!=='none'&&i%2===0)v.set(Math.floor(t/2),k.upright?Math.floor(sl/2):t,k.upright?0:Math.floor(sl/2),M.bone);
   const j=k.upright?J(b,p,0,prev,0,'seg'+i):J(b,p,0,0,i===0?-.5:-prev,'seg'+i);if(k.upright&&i>=n-3)j.rotation.x=.16;
@@ -5467,8 +5501,16 @@ function buildSerpent(b,s,c,k){
  else neck=J(b,root,0,0,0,'neck');
  b.neck=neck;
  const hv=new Vox();
- if(k.upright){const S=Hs,L=hl;hv.box(0,0,0,S,S,L,c.main);for(let x=0;x<S;x++)for(let y=0;y<S;y++){const d=Math.hypot(x+.5-S/2,y+.5-S/2);if(d<S/2-1.2){hv.set(x,y,L-1,M.dark);hv.del(x,y,L-1);hv.set(x,y,L-2,M.tongue);}else if(d<S/2-.2)hv.set(x,y,L-1,(x+y)%2?M.teeth:c.second);}
-  const e=isBright(c.eye)?glow(c.eye):hx(c.eye);hv.set(0,S-1,L-2,e).set(S-1,S-1,L-2,e);
+ if(k.upright){const S=Hs,L=hl;
+  for(let x=0;x<S;x++)for(let y=0;y<S;y++){
+   const d=Math.hypot(x+.5-S/2,y+.5-S/2);
+   if(d>S/2+.2)continue;
+   const rim=d>S/2-1.2;
+   const depth=rim?L:d>S/2-2.2?L-1:Math.max(1,L-3);
+   hv.box(x,y,0,1,1,depth,rim?c.main:M.dark);
+   if(!rim&&depth===L-1&&tr(s,k,'mouth')==='teeth'&&(x+y)%2)hv.set(x,y,depth,M.teeth);
+  }
+  const e=isBright(c.eye)?glow(c.eye):hx(c.eye);hv.set(1,S-2,L-2,e).set(S-2,S-2,L-2,e);
   headgearOn(hv,{x0:0,x1:S-1,y0:0,top:S-1,z0:0,z1:L-1,f:L-1,ey:S-1,xl:0,xr:S-1},s.parts.hat,c);
   const hn=tr(s,k,'horns');if(hn!=='none')hornsOn(hv,{x0:0,x1:S-1,top:S-1,z0:0,z1:L-1,f:L-1,hz:1},hn);
   PART(b,neck,hv,[S/2,0,L/2],'head');}
@@ -5603,14 +5645,19 @@ function buildSpider(b,s,c,k){
  eyesOn(cv,h,trE(s,k),c.eye);const mo=tr(s,k,'mouth');if(mo!=='none')mouthOn(cv,{...h,my:1},mo,c);
  const hn=tr(s,k,'horns');if(hn!=='none')hornsOn(cv,h,hn);headgearOn(cv,h,s.parts.hat,c);
  if(k.hairy)fuzz(cv,c.hair,.12,5);
+ // Paired pedipalps.
+ for(const x of [-1,Ce]){
+  cv.box(x,0,Ce-1,1,2,2,c.second);
+  cv.set(x<0?0:Ce-1,0,Ce+1,c.skin);
+ }
  PART(b,body,cv,[Ce/2,Ch/2,Ce/2],'thorax');
  const abJ=J(b,body,0,.5,-Ce/2+.5,'abdomen');b.tail=[abJ];
  const av=new Vox().ell(0,0,0,A+1,A,A+2,c.main);
  if(k.hour){const cx=Math.floor((A+1)/2);for(const q of av.list())if(q[1]===0&&Math.abs(q[0]+.5-(A+1)/2)<=(Math.abs(q[2]+.5-(A+2)/2)<1?.6:1.6)&&Math.abs(q[2]+.5-(A+2)/2)<2.2)q[3]=hx(M.red);}
  patternOn(av,tr(s,k,'pattern'),c.hair,{salt:9});spikesOn(av,tr(s,k,'spikes'),M.bone);if(k.hairy)fuzz(av,c.hair,.1,7);
  PART(b,abJ,av,[(A+1)/2,A*.35,A+2],'abdomenP');
- b.legs=[];const fans=[.75,.28,-.22,-.65];
- for(let i=0;i<4;i++)legPair(b,body,{name:'leg'+i,x:Ce/2-.5,y:0,z:Ce/2-1-i*Math.max(.8,(Ce-1)/3),fan:fans[i],out,up,down:bodyY-.5,spread:sp,col:i===0?c.second:c.main,tip:c.second,th:k.th,ph:(i%2)*.5});
+ b.legs=[];const fans=[.95,.35,-.33,-.9];
+ for(let i=0;i<4;i++)legPair(b,body,{name:'leg'+i,x:Ce/2-.5,y:0,z:Ce/2-1-i*Math.max(.8,(Ce-1)/3),fan:fans[i],out:out+(i===0||i===3?2:0),up:up+(i===0?1:0),down:bodyY-.5,spread:sp,col:i===0?c.second:c.main,tip:c.second,th:k.th,ph:(i%2)*.5});
  const wg=tr(s,k,'wings');if(wg!=='none')addWings(b,abJ,(A+1)/2-1,A*.6,-A*.4,wg,D(6*W,4),D(4*H,3),shade(c.trim,.7),c.trim);
 }
 
@@ -5638,6 +5685,11 @@ function buildInsect(b,s,c,k){
  const al=k.ant?D(5*W,3):k.mantis?D(6*H,4):Bl,aw=k.ant?Bw+1:Bw,ah=k.ant?Bh+1:Bh;
  const av=new Vox();
  if(k.shell){av.ell(0,0,0,aw,ah,al,c.main);const cx=(aw-1)/2;for(const q of av.list()){if(q[1]===0)q[3]=hx(c.second);else if(Math.abs(q[0]-cx)<.6&&q[1]>ah*.5)q[3]=hx(shade(c.main,.6));}
+  if(s.kind==='beetle'){
+   const half=Math.floor(aw/2);
+   for(const x of [0,aw-half])av.ell(x,Math.floor(ah/2),0,half,Math.ceil(ah/2)+1,al,c.main);
+   for(let z=1;z<al-1;z++)av.paint(half,ah-1,z,c.second);
+  }
   if(k.dots)for(const q of av.list())if(q[1]>1&&hash3(q[0]>>1,q[1]>>1,q[2]>>1,31)<.25)q[3]=hx(c.hair);}
  else{av.ell(0,0,0,aw,ah,al,c.main);if(k.stripes)for(const q of av.list())if(q[2]%3===1)q[3]=hx(c.hair);
   if(k.glowtail)for(const q of av.list())if(q[2]<al*.45)q[3]=glow(c.trim);
@@ -5842,6 +5894,15 @@ function buildOrb(b,s,c,k){
  const hn=tr(s,k,'horns');if(hn!=='none')hornsOn(v,{...h,top:v.bounds().y1},hn);
  const ea=tr(s,k,'ears');if(ea!=='none')earsOn(v,{...h,top:v.bounds().y1},ea,c.main,c.second);
  headgearOn(v,{...h,top:v.bounds().y1},s.parts.hat,c);
+ if(k.bomb){
+  const m=Math.floor(Rw/2);
+  for(const x of [-1,Rw])v.box(x,Math.floor(Rh*.62)-1,m-1,1,2,2,M.iron);
+  v.box(m-1,Rh-1,m-1,3,1,3,c.second);
+ }
+ if(k.ghost){
+  for(const x of [0,Rw-1])for(let i=0;i<3;i++)
+   v.box(x,1+i,Math.floor(Rw/2)-i-1,1,2,2,shade(c.main,.85));
+ }
  const by=k.ghost?(Rh+3)/2:Rh/2;
  PART(b,body,v,[Rw/2,by,Rw/2],'torso');
  if(k.skull){const jaw=J(b,body,0,-by+1,-.5,'jaw');PART(b,jaw,new Vox().box(0,0,0,Rw-2,1,Rw-1,M.bone2).box(1,1,Rw-2,Rw-4,1,1,M.teeth),[(Rw-2)/2,1,(Rw-1)/2],'jawP');b.jaw=jaw;}
@@ -7296,7 +7357,7 @@ function calcHit(src, e, base, o) {
   x.dmg = base * x.mult;
   return x;
 }
-/* charm row preview: what the charms do to a x1 hit when every condition is met */
+/* charm row preview: two example hits using current HP, clean streak and available gold */
 function plainHit(list, gold) {
   const p = g.p;
   const x = { mult: 1, goldN: gold, clean: g.clean || 0, empty: Math.max(SLOTS, list.length) - list.filter(Boolean).length,
@@ -7304,9 +7365,9 @@ function plainHit(list, gold) {
   for (const id of list) if (id) CH[id].fn(x);
   return Math.round(100 * x.mult);
 }
-function charmPreview(list) {
-  const x = { mult: 1, crit: true, air: true, afterDash: true, burn: 5, streak: 10, missing: 0.5, guarded: true, multi: true, clean: Math.max(1, g.clean || 0),
-    full: true, low: true, boss: true, marked: true, goldN: Math.max(20, g.gold || 0), empty: Math.max(SLOTS, list.length) - list.filter(Boolean).length, fullHp: true, e: {burn: 1, slowT: 1, shockT: 1, markT: 1} };
+function charmPreview(list, gold = g.gold) {
+  const x = { mult: 1, crit: true, air: true, afterDash: true, burn: 5, streak: 10, missing: 1 - Math.max(0,g.p.hp)/g.p.maxHp, guarded: true, multi: true, clean: g.clean || 0,
+    full: false, low: true, boss: true, marked: true, goldN: gold || 0, empty: Math.max(SLOTS, list.length) - list.filter(Boolean).length, fullHp: g.p.hp >= g.p.maxHp, e: {burn: 1, slowT: 1, shockT: 1, markT: 1} };
   for (const id of list) if (id) CH[id].fn(x);
   return x.mult;
 }
@@ -24523,12 +24584,23 @@ function ruleHint(id) {
   if (lv('step')) effects.push('mark');
   return effects.length ? 'Your powers support ' + effects.join(', ') + '.' : 'Kill a foe with an active status to spread it.';
 }
+function evolutionTip(b,kind) {
+  if (!['bless','level','charm','power'].includes(kind)) return '';
+  const charm = kind === 'charm';
+  const E = EVOS.find(e => !lv(e.id) && (charm ? e.charm : e.base) === b.id);
+  if (!E) return '';
+  const base = PW[E.base], level = lv(E.base) + (charm ? 0 : 1);
+  const needs = [];
+  if (level < 3) needs.push(base.name + ' Lv 3');
+  if (!charm && !hasCharm(E.charm)) needs.push(CH[E.charm].name);
+  return '<div class="d fam">' + E.name + (needs.length ? ' needs ' + needs.join(' + ') : ' eligible after this pick') + '</div>';
+}
 function cardHTML(b, kind) {
   if (kind === 'bless' || kind === 'level' || kind === 'power' || kind === 'boost') {
     const have = lv(b.id);
     const tag = kind === 'boost' ? 'BOOST' : b.rule ? 'RULE CHANGER &middot; RARE' : b.evo ? 'EVOLUTION &middot; ' + famTag(b.efam) : b.duo ? 'DUO &middot; ' + famTag(b.fams[0]) + ' + ' + famTag(b.fams[1]) : famTag(b.fam) + ' &middot; ' + b.hook;
     return '<span class="k">' + tag + '</span><div class="n">' + b.name + (b.max > 1 || have > 0 ? ' <span class="lv">Lv ' + (have + 1) + '</span>' : '') + '</div>' +
-      '<div class="st">' + b.lbl + ': <s>' + b.val(have) + '</s> &rarr; <b>' + b.val(have + 1) + '</b></div><div class="d">' + b.desc + '</div>' + (b.rule ? '<div class="d fam">' + ruleHint(b.id) + '</div>' : '');
+      '<div class="st">' + b.lbl + ': <s>' + b.val(have) + '</s> &rarr; <b>' + b.val(have + 1) + '</b></div><div class="d">' + b.desc + '</div>' + (b.rule ? '<div class="d fam">' + ruleHint(b.id) + '</div>' : '') + evolutionTip(b,kind);
   }
   if (kind === 'insp') {
     const F = FAM[b.fam];
@@ -24538,7 +24610,7 @@ function cardHTML(b, kind) {
   if (kind === 'prize') return '<span class="k">BOSS PRIZE</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
   if (kind === 'mastery' || (kind === 'gift' && b.gk === 'mastery')) return '<span class="k">MASTERY</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
   if (kind === 'gift') return '<span class="k">INSPIRATION &middot; ' + famTag(b.fam) + '</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
-  return '<span class="k">' + KLBL[b.k] + ' &middot; ' + RAR[b.r].n.toUpperCase() + '</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>';
+  return '<span class="k">' + KLBL[b.k] + ' &middot; ' + RAR[b.r].n.toUpperCase() + '</span><div class="n">' + b.name + '</div><div class="d">' + b.desc + '</div>' + evolutionTip(b,kind);
 }
 function cardEl(b, kind) {
   const el = document.createElement('button');
@@ -24724,7 +24796,7 @@ function renderShop() {
   const best = charmPreview(g.charms), plain = plainHit(g.charms, g.gold);
   $('slotInfo').innerHTML = s ? '<b>' + CH[s].name + ':</b> ' + CH[s].desc + ' Tap another slot to move it.'
     : 'Charms fire left to right. Tap two slots to swap.';
-  $('slotInfo').innerHTML += ' Charms only · 100 base → <b>' + plain + '</b> on a plain grounded hit at current HP and gold · <b>' + Math.round(100 * best) + '</b> with conditions combined.';
+  $('slotInfo').innerHTML += ' Charms only · 100 base → <b>' + plain + '</b> on a plain grounded hit at current HP and gold · <b>' + Math.round(100 * best) + '</b> on a low-HP boss with all four statuses, max burn, 10-hit streak and airborne multi-hit crit after dash.';
   $('sellBtn').disabled = !s;
   $('sellBtn').textContent = s ? 'Sell (+' + sellValue(s) + ')' : 'Sell';
   const rc = rerollCost();
@@ -24755,7 +24827,7 @@ function renderShop() {
     if (it.t === 'charm') {
       el = cardEl(CH[it.id], 'charm');
       if (full) note = 'Slots full: sell one first';
-      else { const nx = g.charms.slice(); nx[freeSlot()] = it.id; note += ' · Plain ' + plain + ' &rarr; ' + plainHit(nx, Math.max(0, g.gold - cost)) + ' · Combined ' + Math.round(100 * best) + ' &rarr; ' + Math.round(100 * charmPreview(nx)); }
+      else { const nx = g.charms.slice(); nx[freeSlot()] = it.id; note += ' · Plain ' + plain + ' &rarr; ' + plainHit(nx, Math.max(0, g.gold - cost)) + ' · Boss combo ' + Math.round(100 * best) + ' &rarr; ' + Math.round(100 * charmPreview(nx, Math.max(0, g.gold - cost))); }
     } else if (it.t === 'power') el = cardEl(PW[it.id], 'power');
     else el = cardEl(BO[it.id], 'boost');
     el.innerHTML += '<div class="s">' + note + '</div>';
