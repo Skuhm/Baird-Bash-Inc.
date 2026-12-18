@@ -15,7 +15,7 @@ const html = fs
   .readFileSync(file, "utf8")
   .replace("requestAnimationFrame(frame);\n\n/* ================= TEST HOOK", "/* ================= TEST HOOK");
 const BUILDS = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "BBI-Duo-Routes.json"), "utf8")).pairs.flatMap((p) =>
-  p.builds.map((b) => ({ id: b.id, pair: p.pair, open: b.openingPowers, charms: b.openingCharms, picks: b.picks })),
+  p.builds.map((b) => ({ id: b.id, pair: p.pair, open: b.openingPowers, charms: b.openingCharms, picks: b.picks, row: b.row })),
 );
 const DUO_RUNS = Math.max(1, +process.env.DUO_RUNS || 16);
 
@@ -326,12 +326,15 @@ const HELP = `window.PT = (() => {
         if (P.duo) { let k = 0; for (; k < 400; k++) { RP.s = (k * 7919 + 13) >>> 0; if (powerChoices(false).some(c => c.id === id)) break; } offered[id] = k < 400; if (k >= 400) why.push('never offered ' + id); }
         gainPower(id);
       }
+      g.charms = b.row.concat(Array(Math.max(0, SLOTS - b.row.length)).fill(null)); const caps = buildCaps();   /* the build's five-charm row, synergy charms included */
+      for (const id of b.row) if (!CH[id] || !charmWorks(CH[id], caps)) why.push('row ' + id);
+      for (const D of DUOS) if (lv(D.id) && !duoWorks(D, caps)) why.push('duo ' + D.id + ' dormant');
       if (why.length) bad[b.id] = why;
     }
     wkFlush();
     const duos = DUOS.map(D => D.id), rec = META.wk.rec;
     return { inStretch, bad, offered, missing: duos.filter(d => rec.indexOf(d) < 0), twinsBp: META.wk.bp.indexOf('twins') >= 0, n: duos.length };`);
-  check("all 18 Duo builds are legal in order inside a map stretch; each of the 12 Duos is offered and taken", du.inStretch && Object.keys(du.bad).length === 0 && du.n === 12 &&
+  check("all 18 Duo builds are legal in order inside a map stretch; each of the 12 Duos is offered, taken and keeps its trigger with the build's charm row", du.inStretch && Object.keys(du.bad).length === 0 && du.n === 12 &&
     Object.keys(du.offered).length === 12 && Object.values(du.offered).every(Boolean), { bad: du.bad, offered: Object.keys(du.offered).length });
   check("each Duo taken on the map goes into the Recipe Book once and reveals Twin Lessons", du.missing.length === 0 && du.twinsBp, { missing: du.missing });
 
