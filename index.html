@@ -273,6 +273,37 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #title .how b{color:#d4136b}
 #title .small,#title #metaLine{color:#4a4170}
 #title .btn.ghost{background:#fff;color:var(--line)}
+.routeToggle,.routeTop,#refund label{display:flex;align-items:center;gap:8px}
+.routeToggle{cursor:pointer;padding:8px 3px;font-weight:800}
+.routeToggle input{width:20px;height:20px;accent-color:#7a4cff}
+.routeToggle small{margin-left:auto;color:#6230cc;font-size:11px}
+#routeMap{background:radial-gradient(#42376d 1px,transparent 1.5px) 0 0/14px 14px,#16122af7}
+#routeMap .panel{width:min(94vw,640px);padding:16px clamp(10px,3vw,26px) 22px;background:#221b3d;color:#fff}
+.routeTop{justify-content:space-between;color:#bdb1f6;font:800 11px system-ui;letter-spacing:2px}
+.routeTop button,#refund select{font:700 14px system-ui;color:white;background:#382e58;padding:8px 12px;border:1px solid #9283b8;border-radius:8px;cursor:pointer}
+#routeMap h2{font-size:clamp(25px,5vw,36px);margin:0 0 4px;color:#ffdd5b}
+#routeCount{font-size:13px;font-weight:700;color:#e1dafa}
+#routeGrid{position:relative;display:grid;gap:18px;margin:18px 0}
+#routeGrid:before{content:"";position:absolute;top:10%;bottom:10%;left:50%;border-left:4px solid #776997}
+.routeBand{position:relative;display:flex;justify-content:center;gap:8px}
+.routeBand:not(:first-child):before{content:"";position:absolute;top:-11px;height:10px;left:16%;right:16%;border:solid #776997;border-width:4px 4px 0;border-radius:7px 7px 0 0}
+.routeBand:nth-child(2):before{left:33%;right:33%}
+.routeBand button{position:relative;width:32%;min-height:66px;border:2px solid var(--zone);border-radius:11px;background:#30264c;color:#fff;box-shadow:0 4px #100a21;padding:6px 2px;cursor:pointer;font:800 clamp(12px,2vw,16px)/1.14 system-ui}
+.routeBand:first-child button{width:50%}
+.routeBand button small{display:block;margin-top:5px;color:var(--zone);font-weight:800;font-size:11px}
+.routeBand button[aria-pressed=true]{background:#fff7df;color:#241939;box-shadow:0 0 0 2px var(--zone),0 5px #0c091a}
+.routeBand button[aria-pressed=true] small{color:#6230af}
+.routeBand button.locked{background:#211c33;border:2px dashed #807899;color:#b8b1d0}
+.routeBand button.locked small{color:#b8b1d0}
+.routeBand button.done{border-color:#64e9ba}
+#routeInfo{background:#16112a;border-radius:12px;text-align:left;padding:12px 14px;min-height:80px;font-size:14px;line-height:1.4}
+#routeInfo strong{display:block;color:#ffd95a;margin-bottom:3px}
+#routeMap .btn{font-size:15px;padding:12px 5px}
+#routeGo:disabled{opacity:.5;cursor:default}
+#refund{background:#17132e;color:white;border-radius:12px;padding:12px;margin:10px 0;font-size:14px}
+#refund summary{cursor:pointer;font-weight:800;color:#ffdb67}
+#refund label{justify-content:space-between;margin:6px 0}
+#refund output{display:block;padding:8px 0;font-weight:800;color:#74efcd}
 .logoWrap{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;margin:2px 0 40px;padding-right:26px}
 .logoWrap .burst{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;background:repeating-conic-gradient(#ffd21f 0 9deg,#ffd21f00 9deg 18deg);-webkit-mask:radial-gradient(circle,#000 25%,#0000 68%);mask:radial-gradient(circle,#000 25%,#0000 68%);opacity:.7;animation:tspin 20s linear infinite;pointer-events:none}
 @keyframes tspin{to{transform:rotate(360deg)}}
@@ -486,6 +517,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
       <li><b>Dash:</b> DASH, or Shift. You can't be hit mid-dash. On PC, Space hops, and landing on a foe stomps it. Change PC keys in Settings.</li>
       <li><b>Areas:</b> pick a door at each crossroads. Each area has 3 to 5 rooms and a boss. Play alone or with up to 3 friends.</li>
     </ul>
+    <label class="routeToggle"><input type="checkbox" id="routeToggle"> World map <small>SOLO PREVIEW</small></label>
     <button class="btn" data-lv="1">Level 1 &middot; Easy</button>
     <button class="btn l2" data-lv="2">Level 2 &middot; Normal</button>
     <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
@@ -509,6 +541,16 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
   </div>
 </div>
 
+<div id="routeMap" class="screen hidden" role="dialog" aria-labelledby="routeTitle">
+  <div class="panel">
+    <div class="routeTop"><span>CAMPAIGN / SOLO</span><button id="routePause" type="button">Pause</button></div>
+    <h2 id="routeTitle">World map</h2>
+    <div id="routeCount"></div>
+    <div id="routeGrid"></div>
+    <div id="routeInfo" aria-live="polite"></div>
+    <div class="row2b"><button id="routeShop" class="btn ghost">Shop</button><button id="routeGo" class="btn">Enter zone</button></div>
+  </div>
+</div>
 <div id="pick" class="screen hidden">
   <div class="panel">
     <h2 id="pickTitle">Pick a power</h2>
@@ -577,6 +619,10 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <div id="startCharm" class="cards"></div>
     <h3 class="csub">Workshop</h3>
     <p class="small">Permanent upgrades apply on your next run. Earn shards in runs or Practice.</p>
+    <details id="refund"><summary>Preview a refund</summary>
+      <p>Select purchased ranks to see their shard value. This preview leaves your upgrades and balance unchanged.</p>
+      <div id="refundRows"></div><output id="refundResult" aria-live="polite"></output>
+    </details>
     <div id="workList" class="cards"></div>
     </div>
     </div>
@@ -7058,7 +7104,8 @@ function newPlayer() {
     swingT: 0, swingDur: 0.2, hitDone: true, combo: 2, comboT: 0, buffer: false, swingDir: 1, dead: false, capF: 0, cleanReady: false, lastAtk: -9, dashId: 0,
     grounded: false, ledge: null, dropT: 0, dropL: null, downPrev: false, ammo: TUNE.ammo, ammoMax: TUNE.ammo, shotCd: 0, dice: TUNE.startDice | 0 };
 }
-function newRun(level, practice) {
+function newRun(level, practice, mapPreview=false) {
+  g.route = mapPreview && !practice && !versus && !coopOn() ? {lengths:{},selected:null} : null;
   if (g.area && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
   clearWorld();
   g.level = level; g.L = level - 1;
@@ -7155,6 +7202,10 @@ function enterHub(first) {
   restock();
   g.onMat = false; g.shopHealed = false;
   buildSigns();
+  if (g.route && g.stage==='cross') {
+    g.bannerT=0; $('banner').classList.remove('show'); hint('');
+    return;
+  }
   if (g.stage === 'cross' && finalDue()) banner('FINAL BOSS', 'All ' + runLen() + ' zones beaten. Gear up at the stall, then take the gold door to the Chairman.', 0, 3.4);
   else if (g.stage === 'cross' && !g.areasDone.length) banner('FIRST AREA', (g.doors.length > 1 ? 'Pick where this run starts.' : 'Your run starts here.') + ' Shop on the right.', 0, 3.2);
   else if (crawlMiniDue()) banner('MINI BOSS', CRAWL_MINI.name + ' blocks the way. Shop first, then take the red door.', g.stars, 2.8);
@@ -19340,7 +19391,75 @@ function runPool() { return [CRAWL].concat(AREA_LIST); }
 function runLen() { const n = runPool().length; return TUNE.areasPerRun > 0 ? Math.min(TUNE.areasPerRun, n) : n; }
 /* every zone beaten: one gold door to the final boss */
 function finalDue() { return g.areasDone.length >= runLen(); }
+// Optional solo route. Each unlocked band stays connected through the crossroads.
+const ROUTE_BANDS = [
+  {need:0, ids:['crawl','bullet','swarm']},
+  {need:2, ids:['crucible','drum','vault']},
+  {need:5, ids:['trials','plunge']},
+  {need:8, ids:['final']}
+];
+function routeState(id,done) {
+  if(done.includes(id)) return 'done';
+  const band=ROUTE_BANDS.find(b=>b.ids.includes(id));
+  return band && done.length>=band.need ? 'open' : 'locked';
+}
+function routeChoices(done) {
+  return ROUTE_BANDS.flatMap(b=>b.ids).filter(id=>routeState(id,done)==='open');
+}
+function selectRoute(id) {
+  if(g.ui!=='routeMap'||!g.route)return;
+  const done=g.areasDone, route=g.route, state=routeState(id,done);
+  const A=AREAS[id], name=id===CRAWL?'The Crawl':A.name;
+  const available=state==='open', final=id==='final';
+  route.selected=id;
+  for(const b of $('routeGrid').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.zone===id));
+  const info=$('routeInfo'),title=document.createElement('strong');
+  title.textContent=name+' · '+(state==='done'?'Cleared':state==='locked'?'Locked':final?'Final boss':route.lengths[id]+' rooms + mini-boss + boss');
+  info.replaceChildren(title);
+  const tag=id===CRAWL?'Fight through changing rooms and break the Belfry Keeper’s guard.':A.tag;
+  info.append(state==='done'?'Route cleared. You can travel through this zone to any open destination without fighting again.':tag);
+  $('routeGo').disabled=!available;
+  $('routeGo').textContent=available?(final?'Face Chairman':'Enter zone'):state==='done'?'Cleared':'Locked';
+}
+function openRoute() {
+  const route=g.route,done=g.areasDone,choices=routeChoices(done);
+  g.ui='routeMap';releaseInputs();
+  const grid=$('routeGrid');grid.replaceChildren();
+  $('routeCount').textContent=done.length+' / 8 cleared · '+g.p.hp.toFixed(0)+' HP · '+g.gold+' gold · '+g.runShards+' shards';
+  for(const band of [...ROUTE_BANDS].reverse()){
+    const row=document.createElement('div');row.className='routeBand';
+    for(const id of band.ids){
+      const state=routeState(id,done), A=AREAS[id], btn=document.createElement('button');
+      btn.dataset.zone=id;btn.className=state;
+      btn.style.setProperty('--zone',id===CRAWL?'#ffb84d':'#'+A.color.toString(16).padStart(6,'0'));
+      btn.textContent=id===CRAWL?'The Crawl':id==='final'?'The Chairman':A.name;
+      const label=document.createElement('small');
+      label.textContent=state==='done'?'✓ Cleared':state==='locked'?'Clear '+band.need+' zones':id==='final'?'Final boss':route.lengths[id]+' rooms';
+      btn.append(label); btn.onclick=()=>selectRoute(id); row.append(btn);
+    }
+    grid.append(row);
+  }
+  selectRoute(choices.includes(route.selected)?route.selected:choices[0]);
+  showScreen('routeMap');
+}
+function travelRoute() {
+  if(g.ui!=='routeMap'||g.mode!=='play'||!g.route||g.trans>0)return;
+  const id=g.route.selected;
+  if(routeState(id,g.areasDone)!=='open')return;
+  const n=g.route.lengths[id];
+  g.ui=null;showScreen(null);releaseInputs();sfx('door');
+  startTrans(()=>{if(id==='final')enterFinal();else if(id===CRAWL)startCrawl(n);else startArea(id,n);});
+}
+$('routeGo').onclick=travelRoute;
+$('routePause').onclick=()=>pauseGame();
+$('routeShop').onclick=()=>{if(g.ui==='routeMap')openShop();};
 function crossDoors() {
+  if(g.route){
+    for(const id of routeChoices(g.areasDone)){
+      if(id!=='final'&&!g.route.lengths[id])g.route.lengths[id]=rollLen();
+    }
+    return [];
+  }
   if (finalDue()) return [{ x: GATE_X[1], kind: 'final', reward: null }];
   const left = shuffle(runPool().filter(id => g.areasDone.indexOf(id) < 0));
   const n = g.areasDone.length ? 2 + Math.floor(R() * 2) : 1 + Math.floor(R() * 3);   // start: 1 to 3 doors; after a boss: 2 to 3
@@ -19902,7 +20021,30 @@ function renderStart() {
   mk(bc, !sc, 'RANDOM', 'Random charm', 'A random charm every run.', () => setStart('_charm', 0));
   CAMPAIGN_CHARMS.forEach((C, i) => { if (START_CHARM(C)) mk(bc, sc === i + 1, (C.fam ? famTag(C.fam)+' · ' : '')+(C.r === 'c' ? 'COMMON' : 'UNCOMMON'), C.name, C.desc, () => setStart('_charm', i + 1)); });
 }
+// Calculate against actual paid ranks. There is deliberately no save or purchase action.
+function refundValue(w,ranks) {
+  const owned=mlv(w.id);
+  return w.cost.slice(Math.max(0,owned-ranks),owned).reduce((total,c)=>total+c,0);
+}
+function previewRefund() {
+  const rows=$('refundRows'),result=$('refundResult');
+  rows.replaceChildren();
+  const update=()=>{
+    let sum=0;
+    for(const field of rows.querySelectorAll('select'))sum+=refundValue(WK[field.name],Number(field.value));
+    result.textContent=rows.children.length?'Preview only · '+sum+' shards back · '+(META.shards+sum)+' available afterward':'No ranks purchased yet.';
+  };
+  for(const w of WORK){
+    if(!mlv(w.id))continue;
+    const label=document.createElement('label'),field=document.createElement('select');
+    label.textContent=w.name;field.name=w.id;
+    for(let n=0;n<=mlv(w.id);n++)field.add(new Option(n===0?'Keep all':'Return '+n+' · +'+refundValue(w,n),n));
+    field.onchange=update;label.append(field);rows.append(label);
+  }
+  update();
+}
 function renderWorkshop() {
+  previewRefund();
   renderStart(); renderLook();
   const box = $('workList'); if (!box) return;
   const ranks = WORK.reduce((sum, w) => sum + mlv(w.id), 0);
@@ -25125,6 +25267,7 @@ function update(dt) {
   updateEchoes(dt);
   if (g.scene === 'area') { updateAreaScene(dt, c); return; }
   if (g.scene === 'hub') {
+    if(g.route && g.stage==='cross'){openRoute();return;}
     stepPlayers(dt, c);
     for (const h of g.hearts) h.life = 99;
     const dm = Math.hypot(p.x - STALL.x, p.z - STALL.z);
@@ -25295,14 +25438,14 @@ function updateHud() {
   if (g.trans > 0) fo = g.trans > 0.35 ? (0.7 - g.trans) / 0.35 : g.trans / 0.35;
   $('fade').style.opacity = clamp(fo, 0, 1).toFixed(2);
 }
-function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function showScreen(id) { ['routeMap', 'title', 'pause', 'pick', 'shop', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function startGame(level) {
   showScreen(null);
   HTML.classList.add('ingame');
   $('hud').classList.remove('hidden');
   releaseInputs();
   Object.keys(hudCache).forEach(k => delete hudCache[k]);
-  newRun(level);
+  newRun(level, null, $('routeToggle').checked);
 }
 function resetScene() {
   clearWorld(); clearSigns();
@@ -25395,7 +25538,7 @@ function pauseGame() {
 function resumeGame() {
   if (g.mode !== 'pause') return;
   g.mode = 'play';
-  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : null);
+  showScreen(g.ui === 'routeMap' ? 'routeMap' : g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : null);
   last = performance.now();
 }
 function endRun(win) {
@@ -25446,6 +25589,7 @@ document.addEventListener('keydown', e => {
     if (m) choose(+m[1] - 1);
     return;
   }
+  if (g.ui === 'routeMap') return;
   if (g.ui === 'shop') { if (c === 'Enter') leaveShop(); return; }
   if (kbAny(c)) e.preventDefault();
   if (!e.repeat) kbPress(c);

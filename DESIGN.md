@@ -32,13 +32,32 @@ Run `node tests/charm-balance.cjs` from the repository root. These are the stron
 
 Both examples use full player health, 20 gold and a guarded boss at intermediate health. Burst adds a grounded post-dash crit, a mark, five burn stacks and three clean rooms. Hourglass grows beyond three. Measure real boss times before making extra slots permanent.
 
-## Open decisions and follow-up
+## Solo route preview
 
-1. Leave capacity upgrades open. Compare boss times and acquisition rates before picking a ceiling. Test actual guest reconnects on the co-op environment.
-2. Keep boss scaling unchanged until whole-run tests cover late fights and survival.
-3. Leave charm copying and slot-free variants parked. Review event order and loop protection before enabling them.
-4. Keep v98 room doors. Prototype one between-zone map with three starting choices, three more after two clears and two after five. Keep cleared nodes traversable. Test that every route can reach all eight zones and the Chairman. Keep v99 difficulty tied to progress.
-5. The eight Workshop upgrades cost 241 shards. A full clear with eight zones of 3–5 regular rooms, eight minis, seven area bosses, Keeper and Chairman pays 133–165 shards before bonuses. The Keeper pays five and Chairman six. Measure losses too before pricing a second currency or targeting 15 wins. Preserve prior purchases and preview refunds.
+On the title screen, select **World map** before choosing difficulty. Leave it unchecked for the original crossroads. Practice and shared games use the original route. The prototype groups zones by access to put three different play styles in the first choice. The grouping is provisional.
+
+| Zone wins | New destinations |
+| --- | --- |
+| 0 | The Crawl, Barrage Hall, Mothlight Hollow |
+| 2 | The Crucible, The Drum Vaults, Trap Vault |
+| 5 | Trial Halls, The Plunge |
+| 8 | The Chairman |
+
+A cleared zone remains connected and cannot pay twice. Unplayed destinations keep their room counts across shop visits and clears. The shop still uses the run's gold, stock and one heal per crossroads. Rooms retain their existing reward doors. Difficulty follows progress.
+
+Under **Character → Workshop → Preview a refund**, select how many ranks to return for each upgrade. The preview uses the latest rank costs first. No refunds are applied. A second currency, new prices, unlock gates and permanent charm capacity remain undecided.
+
+## Test results and follow-up
+
+Run `node tests/progression.cjs --benchmark --bosses` from the repository root. Use isolated browser saves.
+
+- All 864 allowed orders reach the Chairman. Two scripted campaigns exercised every zone and the final boss with forced room outcomes. The first paid 153 shards for 34 regular rooms plus bosses. The second paid 133 for 32 regular rooms with eight failures plus bosses. A separate defeat retained the two shards from the preceding room.
+- Over 1,000 simulated sets of door offers, choosing every available charm reached five in 694 cases and offered a sixth in 463. Always taking the first door reached five in 68 cases and offered a sixth in 16. This sample uses fixed zone order, successful rooms, no shop, no starting charm and no mastery purchases. It measures opportunity, not player behavior.
+- The opening-room bot cleared 9 of 24 fresh attempts and 14 of 24 with a full Workshop and Piggy Bank. It died five times on fresh attempts. An unfinished attempt is not counted as a win.
+- On Easy, a last-zone Keeper has 118,800 HP and the Chairman has 62,832. Across 24 simulated encounters the bot lost 22 and reached the two-minute limit twice. It tried two five-charm rows on three seeds with fresh and fully upgraded Workshop profiles. It follows targets, moves to the Keeper's light and attacks links, but has limited evasion. Check human clear times and actual endgame builds before tuning health.
+- Run `node tests/campaign-relay.cjs` for a local two-browser co-op lobby reconnect. This drops the guest's MQTT connection and verifies a new subscription, stable seat and message delivery. It does not simulate an expired seat or public internet conditions.
+
+Keep copying and slot-free charms parked. Review event order and loop protection before enabling them. Keep the current Workshop and boss curves pending playtesting.
 
 ## Art checks
 

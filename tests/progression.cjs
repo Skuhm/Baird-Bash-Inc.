@@ -385,6 +385,181 @@ e.st='walk';const z=e.z;updateEnemies(.1);if(e.z<=z)return false;
       g.areaN=runLen();g.twist=null;
       return heatNow()===3&&eSpd()===1.25*TUNE.enemySpeed[g.L]`,
     );
+    await test("Every world map route can reach the Chairman",`
+      const all=runPool(),seen=new Set();
+      if(all.length!==8||!all.every(id=>ROUTE_BANDS.some(b=>b.ids.includes(id))))return false;
+      function walk(done){
+        const next=routeChoices(done),n=done.length;
+        if(n===8){
+          if(next.join()!=='final')throw Error('Final gate');
+          seen.add(done.join());return;
+        }
+        if(next.length!==(n<2?3:n<5?6:8)-n||next.includes('final'))throw Error('Dead end');
+        for(const id of next){if(done.includes(id))throw Error('Repeat');walk([...done,id])}
+      }
+      walk([]);return seen.size===864`);
+    await test("Workshop refund preview leaves saved ranks alone",`
+      META.ups={vigor:3,edge:2};META.shards=11;
+      const prior=JSON.stringify(META);
+      renderWorkshop();
+      for(const f of $('refundRows').querySelectorAll('select')){f.value='2';f.onchange()}
+      return $('refundResult').textContent.includes('31 shards back · 42 available')&&JSON.stringify(META)===prior`);
+    await p.setViewportSize({width:390,height:844});
+    await ev("(()=>{toMenu();META.ups={_insp:1}})()");
+    await p.locator('#routeToggle').check();
+    await p.locator('#title [data-lv="1"]').click();
+    await ev('update(.02)');
+    const map=p.locator('#routeMap');
+    await map.waitFor({state:'visible',timeout:3000});
+    if(process.env.CAPTURE)await p.screenshot({path:'map.png'});
+    await map.locator('[data-zone=final]').click();
+    assert(await map.locator('#routeGo').isDisabled());
+    await map.locator('[data-zone=bullet]').click();
+    const lengths=await ev('JSON.stringify(g.route.lengths)');
+    await map.locator('#routeShop').click();
+    await ev('leaveShop();update(.02)');
+    assert.equal(await ev('JSON.stringify(g.route.lengths)'),lengths);
+    await map.locator('#routePause').click();
+    await ev('resumeGame()');
+    await map.locator('#routeGo').click();
+    await test('Mobile map shop, pause and entry',`
+      for(let i=0;i<46;i++)update(1/60);
+      return g.area==='bullet'&&g.areaRoom===0&&g.areaPlan.length===g.route.lengths.bullet+1&&heatNow()===1`);
+    await p.setViewportSize({width:1280,height:800});
+    await ev("$('routeToggle').checked=false");
+    await test("Classic crossroads still available",`
+      META.ups={_insp:1};startGame(1);update(.02);
+      return !g.route && g.scene==='hub'&&!g.ui && g.doors.length>=1 && g.doors.length<=3`);
+    // Script outcomes to verify progression independently of player skill.
+    for(const [seed,losses] of [[31,false],[89,true]]){
+      const row=await ev(`(()=>{
+        META.ups={_insp:1};RW.s=RP.s=${seed};newRun(1,null,true);
+        const loss=${losses},bank=META.shards;
+        const settle=()=>{for(let n=0;n<48&&g.trans>0;n++)update(1/60)};
+        const claim=()=>{
+          for(let n=0;n<20;n++){
+            if(!g.ui&&!openNextPick())return;
+            if(g.ui!=='pick')throw Error(g.ui);
+            choose(g.pickKind==='trade'?g.choices.length-1:0);
+          }
+          throw Error('Stuck reward');
+        };
+        let rooms=0,minis=0,failed=0,expected=0;
+        for(let z=0;z<=8;z++){
+          update(1/60);
+          if(g.ui!=='routeMap'||g.areasDone.length!==z)throw Error('Missing map '+z+' '+g.scene+' '+g.ui);
+          const options=routeChoices(g.areasDone);
+          if(z){
+            selectRoute(g.areasDone[z-1]);travelRoute();
+            if(g.trans>0||g.ui!=='routeMap')throw Error('Replayed zone');
+          }
+          const id=loss?options.at(-1):options[0];selectRoute(id);travelRoute();settle();
+          if(id==='final'){
+            if(!fbBoss()||heatNow()!==3)throw Error('Chairman');
+            areaRoomEnd(true);expected+=6;areaNext();settle();break;
+          }
+          let normal=0;
+          for(let n=0;n<9;n++){
+            if(g.scene==='boss'){
+              bossDie(boss());g.winT=.001;update(.02);claim();update(.02);settle();expected+=5;break;
+            }
+            const area=g.scene==='area',major=area&&g.areaRoom===3&&!g.mini;
+            if(major)expected+=6;
+            else if(g.mini){minis++;expected+=4}
+            else {normal++;rooms++}
+            const fail=loss&&!major&&!g.mini&&normal===1;
+            if(fail)failed++;
+            else if(!major&&!g.mini)expected+=2;
+            if(area)areaRoomEnd(!fail);else roomEnd(!fail);
+            claim();
+            if(area)areaNext();else openExit();
+            if(major){settle();break}
+            if(!g.rdoors?.length)throw Error('No exit '+id+' '+n);
+            takeDoor(g.rdoors[0]);settle();
+          }
+          if(normal!==g.route.lengths[id])throw Error('Room count '+id+' '+normal+' vs '+g.route.lengths[id]);
+        }
+        return {rooms,minis,failed,expected,earned:g.runShards,saved:META.shards-bank,mode:g.mode}
+      })()`);
+      console.log("Scripted campaign",seed,row);
+      assert.equal(row.mode,'win');assert.equal(row.minis,8);assert.equal(row.failed,losses?8:0);
+      assert.equal(row.expected,row.earned);assert.equal(row.saved,row.earned);
+    }
+    await test('A lost run retains only the shards already earned',`
+      META.ups={_insp:1};const bank=META.shards,won=META.wins,played=META.runs;
+      newRun(1,null,true);update(.02);selectRoute('crawl');travelRoute();
+      for(let i=0;i<45;i++)update(1/60);
+      roomEnd(true);openNextPick();choose(0);openExit();takeDoor(g.rdoors[0]);
+      for(let i=0;i<45;i++)update(1/60);
+      g.p.hp=1;roomEnd(false,'Lost room');
+      for(let i=0;i<180&&g.mode==='play';i++)update(1/60);
+      const save=loadLocal();
+      return g.mode==='lose'&&save.shards===bank+2&&save.runs===played+1&&save.wins===won`);
+    if(process.argv.includes('--benchmark')){
+      await p.reload();
+      // Sample actual door rewards without simulating combat. No shops, starting charm or failed rooms.
+      const opportunities=await ev(`(()=>{
+        META.ups={_insp:1};newRun(1);const sample=[];
+        for(let seed=1;seed<=1000;seed++){
+          RW.s=seed;g.roomsWon=0;g.masts=[];let possible=0,first=0;
+          g.stage='floor';g.practice=null;
+          for(const area of runPool()){
+            const n=rollLen(),crawl=area===CRAWL;
+            g.area=crawl?null:area;g.scene=crawl?'room':'area';
+            g.areaPlan=withMini(areaPlan(n));g.crawlLen=n;g.miniDone=false;
+            for(let step=0;step<g.areaPlan.length;step++){
+              g.areaStep=step;g.mini=g.areaPlan[step]===4;
+              g.miniDone=g.miniDone||g.mini;
+              g.step=step-Number(g.miniDone);g.areaRoom=g.mini?3:g.areaPlan[step];
+              rollNextDoors();
+              const rewards=g.nextDoors.map(d=>d.reward);
+              possible+=Number(rewards.includes('charm'));first+=Number(rewards[0]==='charm');
+              g.roomsWon++;
+            }
+            if(!crawl)g.roomsWon++;
+          }
+          sample.push([possible,first]);
+        }
+        return [0,1].map(k=>({average:sample.reduce((s,r)=>s+r[k],0)/sample.length,
+          filled:sample.filter(r=>r[k]>=5).length,overflow:sample.filter(r=>r[k]>5).length}));
+      })()`);
+      console.log('Charm door estimates out of 1000, prioritize vs first door', opportunities);
+    }
+    if(process.argv.includes("--bosses")){
+      // Feed inputs to the regular simulation. Each fight starts with the same capped powers.
+      for(const id of ['keeper','chairman'])for(const upgraded of [false,true])for(const damage of [false,true]){
+        await p.reload();
+        const rows=await ev(`(()=>{
+          const rows=[];
+          for(let seed=1;seed<=3;seed++){
+            META.ups=${upgraded}?Object.fromEntries(WORK.map(w=>[w.id,w.max])):{};
+            META.ups._insp=1;RW.s=RP.s=seed;newRun(1);g.t=0;RW.s=RP.s=seed;g.stage='floor';
+            const last='${id}'==='chairman';
+            g.areasDone=last?runPool():runPool().filter(k=>k!==CRAWL);
+            if(last)enterFinal();else enterBoss();
+            g.charms=${damage}?['crow','eye','apex','giant','prism']:['tinder','ripple','rounds','tag','blaze'];
+            for(const k of ['hot','riptide','step','searing','wire','chain','flash','quick','long'])
+              for(let n=0;n<3;n++)gainPower(k);
+            const e=last?fbBoss():boss(),p=g.p;
+            let ticks=0;
+            while(ticks<60*120&&!e.dead&&!p.dead){
+              const hold=!last&&e.shield&&g.zone&&!g.zone.off;
+              const target=hold?g.zone:last&&e.linked&&fbLinks(e).length?fbLinks(e)[0]:e;
+              const dx=target.x-p.x,dz=target.z-p.z,d=Math.hypot(dx,dz)||1;
+              const aim=hold?(d>.5?1:0):d>1.7?1:.15, evade=!hold&&ticks%120>96;
+              Object.assign(input,{moveX:(evade?-dz:dx*aim)/d,moveY:(evade?dx:dz*aim)/d,
+                attack:d<2.2&&ticks%12===0,shoot:d>=2.2,dash:!hold&&ticks%120===100});
+              update(1/60);ticks++;
+            }
+            Object.assign(input,{moveX:0,moveY:0,attack:false,shoot:false,dash:false});
+            rows.push([seed,e.dead?'win':p.dead?'loss':'timeout',Math.round(ticks/6)/10,Math.max(0,Math.round(100*e.hp/e.maxHp)),e.maxHp,e.phase]);
+          }
+          return rows;
+        })()`);
+        assert(rows.every(r=>r[2]>0&&Number.isFinite(r[3])&&r[3]<=100));
+        console.log(id,upgraded?'full':'fresh',damage?'damage':'family',JSON.stringify(rows));
+      }
+    }
     if (process.argv.includes("--benchmark")) {
       await p.reload();
       const rows = await ev(`(()=>{
