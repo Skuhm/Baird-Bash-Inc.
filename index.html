@@ -484,7 +484,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <button class="btn" data-lv="1">Level 1 &middot; Easy</button>
     <button class="btn l2" data-lv="2">Level 2 &middot; Normal</button>
     <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
-    <button class="btn" id="versusBtn">Local PvP · The Crawl</button><div id="metaLine" class="small"></div>
+    <div class="row2b"><button class="btn" id="onlineBtn">Online PvP</button><button class="btn ghost" id="versusBtn">Local PvP</button></div><div id="metaLine" class="small"></div>
     <div class="row2b"><button class="btn ghost" id="workBtn">Character</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
     <div class="row2b"><button class="btn ghost" id="coopBtn">Play together</button><button class="btn ghost" id="setBtn">Settings</button></div>
     <div class="row2b"><button class="btn ghost" id="soundBtn">Sound: On</button><button class="btn ghost" id="musicBtn">Music: On</button></div>
@@ -674,6 +674,55 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 
 <div id="nogl" class="screen hidden">
   <div class="panel"><h2>Can't start</h2><p class="pitch">This page could not load its 3D engine. Check your connection and reload.</p><button class="btn" onclick="openArena()">Local PvP</button></div>
+</div>
+
+<style>
+#netRoom,#netBag,.netBar{font:600 14px/1.45 system-ui;color:#fff6e9;background:#19172d;border:2px solid #ffd358;border-radius:18px;padding:18px;box-shadow:4px 5px #ef3967}
+#netRoom{width:min(94vw,465px);max-height:92dvh;overflow:auto;text-align:left}
+#netRoom::backdrop{background:#090714dc}
+#netRoom h2,#netBag h3{margin:4px 0 10px;color:#ffda73}
+#netRoom p,#netBag p{color:#cbc7df;margin:9px 0;font-size:13px}
+#netRoom input:not([type=checkbox]),#netRoom select,.netBtn{background:#333051;color:white;padding:10px;border:1px solid #736f93;border-radius:9px;font:700 14px system-ui;max-width:100%}
+#netRoom select{width:100%;margin:4px 0}
+.netBtn{cursor:pointer;margin:3px 3px 3px 0;touch-action:manipulation}
+.netBtn:hover{border-color:white}
+.netBtn.go{background:#65edff;color:#131129}
+.netBtn:disabled{opacity:.55;cursor:default}
+#netRoster{white-space:pre-line}
+#netPin{text-transform:uppercase;letter-spacing:3px;width:155px}
+#netCode{font:900 29px monospace;letter-spacing:4px;color:#68f5ff;user-select:text}
+#netUI{position:fixed;inset:0;z-index:25;pointer-events:none;color:white;font:700 13px system-ui}
+#netUI>*{pointer-events:auto}
+#netUI .netBar{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:6px 10px;border:0;box-shadow:none;text-align:center;width:max-content;max-width:94vw;background:#121022ea;border-radius:12px}
+#netUI .netBtn{padding:7px 10px}
+#netBag{position:absolute;right:3%;top:22%;width:min(94vw,340px);max-height:65dvh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#netBag section{padding:6px 0;border-top:1px solid #544e75}
+#netUI #netAlert{pointer-events:none;position:absolute;left:50%;top:29%;transform:translateX(-50%);text-align:center;color:#ffe68a;text-shadow:1px 2px 3px #000;font-size:18px}
+#netUI #radar{position:absolute;top:20%;left:8px;pointer-events:none}
+.netActive #hud>:is(.top,#goal,#row2,#buffs,#ammo,#pauseBtn,#hint){display:none!important}
+#netUI[hidden],#netRoom [hidden],#netUI [hidden]{display:none!important}
+</style>
+<dialog id="netRoom">
+<h2>Online PvP</h2>
+<div id="netSetup">
+<label>Host a room for friends<select id="netMode"><option value="duel">Duel · 1 vs 1</option><option value="trio">3-way brawl · 3 players</option><option value="ffa">Free-for-all · 4 players</option><option value="teams">Teams · 2 vs 2</option><option value="shared">PvPvE · 4 players</option><option value="arena">Arena · 4 sectors</option></select></label>
+<p id="netHelp"></p>
+<div id="netInv"><label><input id="netTickets" type="checkbox" checked> Enable invasion items</label></div>
+<label id="netPair"><input type="checkbox" id="netPairs"> Share a run with your teammate</label>
+<label id="netGrowthLabel">Power picks<select id="netGrowth"><option value="balanced">Balanced · unique upgrades</option><option value="open">Unrestricted · allow stacking</option><option value="off">Base kits only</option></select></label>
+<label><input type="checkbox" id="netMeta"> Apply host’s Workshop HP and damage to everyone</label>
+<div><button class="netBtn go" id="netHost">Create room</button></div>
+<hr><label>Join a friend’s room<br><input id="netPin" placeholder="Room code" maxlength="8" autocomplete="off" spellcheck="false"></label>
+<button class="netBtn" id="netJoin">Join</button></div>
+<div id="netWaiting" hidden><div id="netCode"></div><button class="netBtn" id="netCopy">Copy code</button><p id="netRoster"></p><button class="netBtn go" id="netStart" hidden>Start match</button></div>
+<p id="netStatus" role="status"></p>
+<button class="netBtn" id="netExit">Back</button>
+</dialog>
+<div id="netUI" hidden>
+<div class="netBar"><div id="netStats"></div><div id="netGoal" style="color:#ffe18c"></div><button class="netBtn go" id="netOpen">Items</button><button class="netBtn" id="netQuit">Leave</button></div>
+<canvas id="radar" width="112" height="112"></canvas>
+<div id="netAlert" role="status"></div>
+<div id="netBag" hidden></div>
 </div>
 
 <dialog id="versusPanel" style="width:min(410px,92vw);background:#fff8e6;color:#1a1430;border:4px solid;border-radius:18px;padding:20px;font:700 16px system-ui;text-align:center">
@@ -18930,6 +18979,12 @@ $('vsGo').onclick = () => {
   ensureAudio(); startPractice('crawl', 0);
 };
 function vsRoom() {
+  if (versus.online) {
+    const size = Online.session.cfg.mode === 'arena' ? 18 : 5.5;
+    g.scene='room'; g.kind='brawl'; g.roomT=0; g.roomDone=false; g.camInit=false;
+    clearSigns(); setView('top'); arena(size,size); setPalette('brawl');
+    return;
+  }
   const v = versus, n = [2,3,4,4,4][v.mode];
   g.scene='room'; g.kind='brawl'; g.roomT=0; g.roomDone=false; g.exitOpen=false;
   g.roomN=1; g.countT=1.4; g.camInit=false; g.waves=[]; g.waveIdx=0;
@@ -19006,6 +19061,7 @@ function vsStep(dt,c) {
   }
 }
 function vsLabels(){
+  if (versus.online) return Online.labels();
   g.ps.forEach((p,i)=>{
     const tag=versus.tags[i]; if(!tag)return;
     tag.hidden=p.dead||g.mode!=='play'||versus.done;
@@ -24127,7 +24183,10 @@ const NET = (function () {
   };
   RS.T = { render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots };   /* tests only */
   window.__RS = RS;
-  return { startRun() { if (S.role !== 'host') { if (!TW.g) g.rsOn = false; return; } g.curB = null; S.hostOnly = 0; hideH2(); if (twH()) { twStartRun(); return; } g.rsOn = false; for (const sl of S.gs) if (sl) { sl.pl = null; sl.want = false; addGuest(sl); } }, down(p) { if (TW.g || twH()) return twDown(p); return down(p); }, renderOthers(now) { if (TW.g || twH()) return twRenderOthers(now); return renderOthersImpl(now); },
+  return { async pvpRoom(code, role) {
+    if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');
+    return p2pJoin(code, role);
+  }, startRun() { if (S.role !== 'host') { if (!TW.g) g.rsOn = false; return; } g.curB = null; S.hostOnly = 0; hideH2(); if (twH()) { twStartRun(); return; } g.rsOn = false; for (const sl of S.gs) if (sl) { sl.pl = null; sl.want = false; addGuest(sl); } }, down(p) { if (TW.g || twH()) return twDown(p); return down(p); }, renderOthers(now) { if (TW.g || twH()) return twRenderOthers(now); return renderOthersImpl(now); },
     guestPlat() { return S.role === 'guest' && S.mirror ? !!(G.h && G.h.jp && !G.h.pz) : undefined; },
     localPos() { return S.mirror ? (G.c ? { x: G.c.x, z: G.c.y } : null) : (g.me || g.p); } };
 })();
@@ -24559,6 +24618,7 @@ function update(dt) {
   if (g.ui) return;
   if (g.hitstop > 0) { g.hitstop -= dt; return; }
   const p = g.p;
+  if (versus?.online) return;
   if (versus) { vsStep(dt,readControls(dt)); return; }
   if (p.dead) { g.deadT -= dt; if (g.deadT <= 0) endRun(false); return; }
   if (g.winT > 0) {
@@ -24842,6 +24902,7 @@ function fillPause() {
 }
 $('pauseBuild').addEventListener('click', e => { const c = e.target.closest && e.target.closest('.pc'); if (c) c.classList.toggle('open'); });
 function pauseGame() {
+  if (versus?.online) { releaseInputs(); if (!document.hidden) Online.toggle(); return; }
   if (g.mode !== 'play') return;
   g.mode = 'pause'; releaseInputs();
   showScreen('pause'); fillPause();
@@ -25454,6 +25515,7 @@ function renderZone(now) {
   if (z.next) { zoneNext.position.set(z.next[0], 0.025, z.next[1]); zoneNext.scale.set(z.r, 1, z.r); zoneNext.material.opacity = Math.floor(now * 6) % 2 ? 0.6 : 0.25; }
 }
 function render() {
+  if (versus?.online) Online.animate();
   const p = g.p, now = performance.now() / 1000;
   const playing = g.mode !== 'menu' && p;
   if (playing) renderHero(p, now);
@@ -25496,7 +25558,7 @@ function render() {
     camSide(tgt);
   } else {
     /* the tilted island camera follows your hero; the island floats in the dark around it */
-    const me = versus ? null : g.me || p;
+    const me = versus && !versus.online ? null : g.me || p;
     const wx = playing && me ? clamp(me.x, -W, W) : 0, wz = playing && me ? clamp(me.z, -D, D) : 0;
     if (!g.camInit || !playing) { g.camX = wx; g.camZ = wz; g.camInit = playing; }
     g.camX += (wx - g.camX) * 0.12; g.camZ += (wz - g.camZ) * 0.12;
@@ -25530,7 +25592,7 @@ function render() {
     P.d.style.left = scr.x.toFixed(1) + 'px'; P.d.style.top = scr.y.toFixed(1) + 'px';
     P.d.style.opacity = Math.min(1, P.life / P.max * 2.5).toFixed(2);
   }
-  if (playing) updateHud();
+  if (playing && !versus?.online) updateHud();
   zoneFx(now);
   pixRender();
 }
@@ -25559,6 +25621,1471 @@ function drawAim() {
   aimM.cross.position.set(P.x + ux * R, y, P.z + uz * R);
   aimM.cross.rotation.y = AIMV.lock ? g.t * 2 : 0;
 }
+'use strict';
+// The match host owns the ledger. No browser storage, frame timers or network callbacks.
+// Advance only the home simulations returned by runningHomes(). Combat and inventory
+// on the visiting fighter travel with them, separate from the suspended home world.
+const InvasionRules = (() => {
+  const tickets = Object.freeze(Object.fromEntries(Object.entries({
+    visitor: {name:'Visitor Pass', cost:20, mobs:false, exit:'free', targets:'rivals'},
+    bounty: {name:'Bounty Notice', cost:10, mobs:true, exit:'free', targets:'mark'},
+    overtime: {name:'Overtime Contract', cost:12, mobs:false, exit:'locked', targets:'rivals'},
+    eviction: {name:'Eviction Order', cost:8, mobs:true, exit:'free', targets:'invaders'}
+  }).map(([id,terms])=>[id,Object.freeze(terms)])));
+  function check(ok,reason) { if(!ok) throw new Error(reason); }
+  function start(mode,wallets,{sharedTeams=false,enabled=true}={}) {
+    check(['duel','ffa','teams'].includes(mode) && (wallets.length===(mode==='duel'?2:4) || (mode==='ffa' && wallets.length===3)),
+      'Expected duel, ffa or teams roster');
+    check(!sharedTeams || mode==='teams','Shared homes need teams');
+    const players=Array.from(wallets,(gold,id)=>{
+      check(Number.isSafeInteger(gold)&&gold>=0,'Invalid wallet');
+      const team=mode==='teams'?id%2:id;
+      return {id,team,home:sharedTeams?team:id,gold,bag:{},alive:true,visit:null};
+    });
+    return {mode,enabled,players,sequence:0,over:false,winner:null};
+  }
+  const world=p=>p.visit?.world??p.home;
+  const living=(s,id)=>Number.isInteger(id)&&!!s.players[id]?.alive;
+  const atHome=p=>p.alive&&!p.visit;
+  const guests=(s,home)=>s.players.filter(p=>p.alive&&p.visit?.world===home);
+  const residents=(s,home)=>s.players.filter(p=>atHome(p)&&p.home===home);
+  function runningHomes(s) {
+    if(s.over) return [];
+    return [...new Set(s.players.filter(atHome).map(p=>p.home))];
+  }
+  // A rescue requires three mutually hostile sides. Never sell an unusable ticket.
+  function available(s,ticket) {
+    if(!s.enabled || s.over || !Object.hasOwn(tickets,ticket)) return false;
+    return ticket!=='eviction' ||
+      new Set(s.players.filter(p=>p.alive).map(p=>p.team)).size>=3;
+  }
+  // Host passes the current shop context. Bag contents and valid targets remain
+  // visible outside the shop. Entry rechecks eligibility before spending a pass.
+  function inventory(s,id,shopOpen=false) {
+    if(!living(s,id)||s.over||!s.enabled)return [];
+    const p=s.players[id];
+    return Object.entries(tickets).filter(([key])=>available(s,key)||p.bag[key]>0)
+      .map(([key,t])=>({
+        key,...t,owned:p.bag[key]||0,
+        canBuy:shopOpen===true&&atHome(p)&&available(s,key)&&p.gold>=t.cost,
+        destinations:s.players.filter(q=>eligible(s,id,q.id,key)).map(q=>q.id)
+      }));
+  }
+  function eligible(s,id,target,ticket) {
+    if(!s.enabled||s.over||!living(s,id)||!living(s,target)||!Object.hasOwn(tickets,ticket))return false;
+    const a=s.players[id],b=s.players[target];
+    if(!atHome(a)||!atHome(b)||a.team===b.team||!a.bag[ticket]||guests(s,a.home).length)return false;
+    if(ticket==='eviction')return guests(s,b.home).some(q=>q.team!==a.team&&tickets[q.visit.ticket].targets==='rivals');
+    return true;
+  }
+  function allows(a,b) {
+    if(!a.visit)return true;
+    switch(tickets[a.visit.ticket].targets) {
+      case 'mark':return b.id===a.visit.target;
+      case 'invaders':return !!b.visit;
+      default:return true;
+    }
+  }
+  function canHit(s,a,b) {
+    if(s.over||!living(s,a)||!living(s,b))return false;
+    const p=s.players[a],q=s.players[b];
+    return p.team!==q.team&&world(p)===world(q)&&allows(p,q)&&allows(q,p);
+  }
+  function enemyTargets(s,home,id) {
+    if(s.over||!living(s,id))return false;
+    const p=s.players[id];
+    return world(p)===home&&(!p.visit||tickets[p.visit.ticket].mobs);
+  }
+  // Apply ordered host events once. Only emit effects from an accepted transition.
+  function apply(state,event) {
+    check(!state.over && event.sequence===state.sequence+1,'Ended or stale event');
+    const s=structuredClone(state),effects=[];
+    s.sequence++;
+    const {actor,target,ticket}=event;
+    const p=s.players[actor];
+    function returnHome(q,reason) {
+      effects.push({type:'return',id:q.id,home:q.home,reason});
+      q.visit=null;
+    }
+    function endEvictions(){
+      for(const q of s.players.filter(q=>q.visit?.ticket==='eviction')){
+        if(!guests(s,world(q)).some(r=>r.team!==q.team&&tickets[r.visit.ticket].targets==='rivals'))
+          returnHome(q,'cleared');
+      }
+    }
+    if(event.type!=='deaths')check(living(s,actor),'Unknown or eliminated fighter');
+    switch(event.type) {
+      case 'buy': {
+        check(available(s,ticket)&&atHome(p)&&event.shopOpen===true,'Invalid purchase');
+        const price=tickets[ticket].cost;
+        check(p.gold>=price,'Insufficient gold');
+        p.gold-=price;
+        p.bag[ticket]=(p.bag[ticket]||0)+1;
+        break;
+      }
+      case 'enter': {
+        check(eligible(s,actor,target,ticket),'Unavailable invasion');
+        const home=s.players[target].home;
+        p.bag[ticket]--;
+        p.visit={ticket,target,world:home};
+        effects.push({type:'arrival',id:actor,world:home,ticket,
+          notify:residents(s,home).map(q=>q.id)});
+        break;
+      }
+      case 'leave':
+        check(p.visit&&tickets[p.visit.ticket].exit==='free','Cannot withdraw');
+        returnHome(p,'withdrawal');
+        endEvictions();
+        break;
+      case 'deaths': {
+        check(Array.isArray(event.ids)&&event.ids.length,'Missing death batch');
+        for(const id of new Set(event.ids)){
+          check(living(s,id),'Unknown or eliminated fighter');
+          const dead=s.players[id];
+          dead.alive=false;
+          dead.visit=null;
+          effects.push({type:'eliminated',id});
+        }
+        // Resolve simultaneous deaths before returns, even for locked contracts.
+        for(const q of s.players.filter(q=>q.visit)){
+          if(!residents(s,world(q)).length ||
+            (q.visit.ticket==='bounty'&&!living(s,q.visit.target))){
+            returnHome(q,'target gone');
+          }
+        }
+        endEvictions();
+        const teams=new Set(s.players.filter(q=>q.alive).map(q=>q.team));
+        if(teams.size<=1){
+          s.over=true;
+          s.winner=[...teams][0]??null;
+          for(const q of s.players)if(q.visit)returnHome(q,'match ended');
+        }
+        break;
+      }
+      default:throw new Error('Unknown event');
+    }
+    return {state:s,effects};
+  }
+  return {tickets,inventory,start,apply,eligible,canHit,enemyTargets,runningHomes,world};
+})();
+
+'use strict';
+// Coordinates use the game's x,z plane. One clock, no room-loading barrier.
+const ArenaRules = (() => {
+  const center = 12, split = 24, rim = 36;
+  const axes = [[0,-1],[1,0],[0,1],[-1,0]];
+  const milestones = ['room1','room2','mini'];
+  function check(ok, message) { if (!ok) throw new Error(message); }
+  function locate({x,z}) {
+    const radius = Math.hypot(x,z);
+    if (!Number.isFinite(x) || !Number.isFinite(z) || radius > rim) return null;
+    if (radius <= center) return {sector:null,room:'center'};
+    const sector = Math.abs(x) > Math.abs(z) ? (x>0?1:3) : (z>0?2:0);
+    return {sector,room:radius<=split?'room2':'room1'};
+  }
+  function start(zones, random) {
+    const pool = [...new Set(zones)];
+    check(pool.length>=4,'Four distinct zones required');
+    function draw(n) {
+      const d=random();
+      check(d>=0&&d<1,'Invalid draw');
+      return Math.floor(n*d);
+    }
+    const sectors=axes.map(([x,z],id)=>({
+      id, zone:pool.splice(draw(pool.length),1)[0],
+      mini:{x:x*16,z:z*16}, claimed:[]
+    }));
+    const players=axes.map(([x,z],seat)=>({
+      seat,position:{x:x*32,z:z*32},alive:true,awards:[],offers:[]
+    }));
+    const influences=sectors.map(s=>s.zone);
+    const candidates=[...influences];
+    const bosses=draw(2)===0 ? [{id:0,influences}] :
+      [0,1].map(id=>({id,influences:candidates.splice(draw(candidates.length),1)}));
+    return {phase:'live',sectors,players,influences,bosses,winner:null};
+  }
+  function active(s,i) {
+    return s.phase==='live' && Number.isInteger(i) && !!s.players[i]?.alive;
+  }
+  // A segment may cross a sector boundary inside the center. Check each
+  // region along it so a dash cannot cut through a locked neighboring wedge.
+  function canMove(s,i,to) {
+    if (!active(s,i)||!locate(to)) return false;
+    if (!s.bosses.length) return true;
+    const from=s.players[i].position;
+    const dx=to.x-from.x,dz=to.z-from.z;
+    const allowed=p=>[null,i].includes(locate(p)?.sector);
+    if (!allowed(to)) return false;
+    for(const sign of [-1,1]) {
+      const t=-(from.x+sign*from.z)/(dx+sign*dz);
+      if(t>0&&t<1&&Math.hypot(from.x+t*dx,from.z+t*dz)>center) return false;
+    }
+    return true;
+  }
+  function canHit(s,a,b) {
+    return a!==b && active(s,a) && active(s,b) &&
+      (!s.bosses.length || [a,b].every(i=>locate(s.players[i].position).room==='center'));
+  }
+  function reward(p,source,options) {
+    check(Array.isArray(options)&&options.length===3&&new Set(options).size===3&&
+      options.every(id=>typeof id==='string'&&id.length),'Offer three distinct powers');
+    p.offers.push({source,options:[...options]});
+  }
+  // Events describe validated simulation results, never raw network requests.
+  function transition(state,e) {
+    check(state.phase==='live','Match ended');
+    const s=structuredClone(state);
+    const p=s.players[e.seat];
+    if(e.type!=='resolve') check(active(s,e.seat),'Invalid fighter');
+    switch(e.type) {
+      case 'move':
+        check(canMove(s,e.seat,e.to),'Locked sector or outside map');
+        p.position={x:e.to.x,z:e.to.z};
+        break;
+      case 'clear': {
+        const {sector,room}=locate(p.position);
+        check(sector===e.seat&&milestones.includes(e.source)&&
+          room===(e.source==='mini'?'room2':e.source),'Wrong encounter');
+        const claimed=s.sectors[sector].claimed;
+        check(!claimed.includes(e.source),'Already cleared');
+        claimed.push(e.source);
+        reward(p,e.source,e.options);
+        break;
+      }
+      case 'pick': {
+        const index=p.offers.findIndex(o=>o.source===e.source&&o.options.includes(e.power));
+        check(index>=0,'Invalid or repeated pick');
+        p.offers.splice(index,1);
+        p.awards.push({source:e.source,power:e.power});
+        break;
+      }
+      case 'resolve': {
+        for(const seat of new Set(e.deaths||[])) {
+          check(active(s,seat),'Invalid knockout');
+          s.players[seat].alive=false;
+          s.players[seat].offers=[];
+        }
+        // The host orders lethal hits. Only the final boss awards a pick.
+        for(const hit of e.bossKills||[]) {
+          const index=s.bosses.findIndex(b=>b.id===hit.id);
+          check(index>=0,'Unknown or defeated boss');
+          check(active(state,hit.killer)&&locate(state.players[hit.killer].position).room==='center',
+            'Invalid boss credit');
+          s.bosses.splice(index,1);
+          if(!s.bosses.length&&active(s,hit.killer)) reward(s.players[hit.killer],'boss',hit.options);
+        }
+        const alive=s.players.filter(q=>q.alive);
+        if(alive.length<=1) {
+          s.phase='over'; s.winner=alive[0]?.seat??null;
+          for(const q of s.players) q.offers=[];
+        }
+        break;
+      }
+      default: throw new Error('Unknown Arena event');
+    }
+    return s;
+  }
+  return {start,transition,canHit,canMove,locate,center,split,rim};
+})();
+
+// Network authority. Only the host advances worlds. All timers use simulation ticks.
+const Battle = (() => {
+  const I = InvasionRules,
+    A = ArenaRules,
+    modes = {
+      duel: "Duel",
+      trio: "3-way brawl",
+      ffa: "Free-for-all",
+      teams: "2 vs 2",
+      shared: "PvPvE",
+      arena: "Arena",
+    };
+  const zones = ["Crawl", "Barrage", "Crucible", "Drum", "Plunge", "Mothlight", "Trials", "Vault"];
+  const powers = {
+    edge: "Blade +25%",
+    bolt: "Shots +25%",
+    swift: "Speed +15%",
+    heart: "Max HP +25",
+    quick: "Attack speed +20%",
+    dash: "Dash cooldown −20%",
+    reach: "Reach +20%",
+  };
+  const spawn = [
+    [0, 3.5],
+    [0, -3.5],
+    [-3.5, 0],
+    [3.5, 0],
+  ];
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+  const id = (i) => "P" + (i + 1);
+  function seats(mode) {
+    return mode === "duel" ? 2 : mode === "trio" ? 3 : 4;
+  }
+  function create(cfg) {
+    const mode = cfg.mode === "trio" ? "ffa" : cfg.mode,
+      n = seats(cfg.mode);
+    const split = ["duel", "ffa", "teams"].includes(mode),
+      ar = mode === "arena" ? A.start(zones, Math.random) : null;
+    const ledger = split
+      ? I.start(mode, Array(n).fill(20), { sharedTeams: cfg.pairs && mode === "teams", enabled: cfg.invade })
+      : null;
+    const hp = 100 + cfg.hp;
+    const fighters = Array.from({ length: n }, (_, i) => {
+      const pos = ar ? ar.players[i].position : null;
+      return {
+        i,
+        w: ledger ? ledger.players[i].home : 0,
+        x: pos ? pos.x / 2 : spawn[i][0],
+        z: pos ? pos.z / 2 : spawn[i][1],
+        hp,
+        max: hp,
+        face: i ? 0 : Math.PI,
+        ammo: 8,
+        reload: 0,
+        cd: 0,
+        dash: 0,
+        dc: 0,
+        inv: 0,
+        swing: 0,
+        combo: 0,
+        perks: {},
+        offers: [],
+        msg: "",
+        until: 0,
+      };
+    });
+    const s = {
+      cfg,
+      ledger,
+      ar,
+      fighters,
+      worlds: {},
+      t: 0,
+      uid: 0,
+      done: false,
+      end: "",
+      final: 0,
+      joined: !split,
+    };
+    for (const p of fighters)
+      if (!s.worlds[p.w]) {
+        const w = (s.worlds[p.w] = { key: p.w, clock: 0, stage: 0, foes: [], shots: [], next: 0 });
+        if (!ar) wave(s, w);
+      }
+    if (ar) {
+      const w = s.worlds[0];
+      for (const sect of ar.sectors) {
+        const dx = sect.mini.x / 16,
+          dz = sect.mini.z / 16;
+        for (const [source, r, life] of [
+          ["room1", 14, 34],
+          ["room2", 10.5, 48],
+          ["mini", 8, 86],
+        ])
+          mob(s, w, dx * r, dz * r, life, sect.zone, source, sect.id);
+      }
+      ar.bosses.forEach((b, i) =>
+        mob(
+          s,
+          w,
+          i * 3 - 1.5,
+          0,
+          ar.bosses.length === 1 ? 240 : 135,
+          b.influences.join("/"),
+          "boss",
+          null,
+          b.id,
+        ),
+      );
+    }
+    return s;
+  }
+  function mob(s, w, x, z, hp, zone, kind, sector = null, boss = null) {
+    w.foes.push({
+      uid: ++s.uid,
+      x,
+      z,
+      hp,
+      max: hp,
+      zone,
+      kind,
+      sector,
+      boss,
+      face: 0,
+      cd: 70,
+      index: 0,
+      homeX: x,
+      homeZ: z,
+    });
+  }
+  function wave(s, w) {
+    w.stage++;
+    const boss = w.stage === 3;
+    const n = boss ? 1 : w.stage + 1;
+    for (let i = 0; i < n; i++)
+      mob(
+        s,
+        w,
+        (i - (n - 1) / 2) * 2,
+        0,
+        boss ? 145 : 30 + w.stage * 6,
+        zones[(w.stage + i - 1) % 8],
+        boss ? "boss" : "room" + w.stage,
+      );
+  }
+  function say(s, p, text) {
+    p.msg = text;
+    p.until = s.t + 180;
+  }
+  function offer(s, p, source) {
+    if (s.cfg.growth === "off" && !s.ar) return;
+    const pool = Object.keys(powers).filter((k) => s.cfg.growth !== "balanced" || !p.perks[k]);
+
+    if (pool.length < 3) pool.push(...Object.keys(powers).filter((k) => !pool.includes(k)));
+    const a = [];
+    while (a.length < 3) a.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    if (!s.ar) p.offers.push({ source, options: a });
+    return a;
+  }
+  function settle(s, event) {
+    const tx = I.apply(s.ledger, { ...event, sequence: s.ledger.sequence + 1 });
+    s.ledger = tx.state;
+    for (const e of tx.effects) {
+      const p = s.fighters[e.id];
+      if (e.type === "eliminated") {
+        p.hp = 0;
+        continue;
+      }
+      if (e.type === "arrival") {
+        p.back = [p.x, p.z];
+        p.w = e.world;
+        [p.x, p.z] = spawn[p.i];
+        for (const i of e.notify) say(s, s.fighters[i], id(p.i) + " invaded · " + I.tickets[e.ticket].name);
+        say(s, p, "Entered " + id(s.ledger.players[p.i].visit.target) + " · " + I.tickets[e.ticket].name);
+      } else {
+        p.w = e.home;
+        [p.x, p.z] = p.back;
+        say(s, p, "Back home · " + e.reason);
+      }
+      for (const w of Object.values(s.worlds)) w.shots = w.shots.filter((b) => b.i !== p.i);
+      p.dash = 0;
+      p.inv = 40;
+      p.cd = 15;
+    }
+  }
+  function canFight(s, a, b) {
+    if (!a || !b || !a.hp || !b.hp || a.w !== b.w || a === b) return false;
+    if (s.ar) return A.canHit(s.ar, a.i, b.i);
+    if (s.cfg.mode === "teams" && a.i % 2 === b.i % 2) return false;
+    return s.joined || I.canHit(s.ledger, a.i, b.i);
+  }
+  function inventory(s, p) {
+    return !s.joined && p.hp ? I.inventory(s.ledger, p.i, true) : [];
+  }
+  function action(s, i, a) {
+    const p = s.fighters[i];
+    if (!p?.hp || s.done || !Array.isArray(a)) return false;
+    const [type, key, target] = a;
+    if (type === "pick") {
+      const q = p.offers[0];
+      if (!q || q.source !== target || !q.options.includes(key)) return false;
+      if (s.ar) s.ar = A.transition(s.ar, { type: "pick", seat: i, source: target, power: key });
+      p.offers.shift();
+      if (s.cfg.growth === "balanced") {
+        for (const pending of p.offers) {
+          const idx = pending.options.indexOf(key);
+          if (idx < 0) continue;
+          const replacement = Object.keys(powers).find(
+            (k) => !p.perks[k] && k !== key && !pending.options.includes(k),
+          );
+          if (!replacement) continue;
+          pending.options[idx] = replacement;
+          if (s.ar)
+            s.ar.players[i].offers.find((o) => o.source === pending.source).options[idx] = replacement;
+        }
+      }
+      p.perks[key] = (p.perks[key] || 0) + 1;
+      if (key === "heart") {
+        p.max += 25;
+        p.hp += 25;
+      }
+      return true;
+    }
+    if (s.joined || !s.ledger.enabled) return false;
+    const row = inventory(s, p).find((t) => t.key === key);
+    if (type === "buy" && row?.canBuy) settle(s, { type, actor: i, ticket: key, shopOpen: true });
+    else if (type === "enter" && row?.destinations.includes(target))
+      settle(s, { type, actor: i, ticket: key, target });
+    else if (
+      type === "leave" &&
+      s.ledger.players[i].visit &&
+      I.tickets[s.ledger.players[i].visit.ticket].exit === "free"
+    )
+      settle(s, { type, actor: i });
+    else return false;
+    return true;
+  }
+  function deaths(s, ids) {
+    if (s.done || !ids.length) return;
+    for (const i of ids) s.fighters[i].hp = 0;
+    if (s.ledger) settle(s, { type: "deaths", ids });
+    if (s.ar) s.ar = A.transition(s.ar, { type: "resolve", deaths: ids });
+    const live = s.fighters.filter((p) => p.hp);
+    if (live.length <= 1 || s.ledger?.over) {
+      s.done = true;
+      s.end = !live.length
+        ? "Draw"
+        : (s.cfg.mode === "teams" ? (live[0].i % 2 ? "Red" : "Blue") : id(live[0].i)) + " wins!";
+    }
+  }
+  function zoneOf(p) {
+    return A.locate({ x: p.x * 2, z: p.z * 2 });
+  }
+  function sees(s, e, p) {
+    if (!p.hp) return false;
+    if (s.ar) {
+      const l = zoneOf(p);
+      return (
+        l?.sector === e.sector && (e.sector === null || l.room === (e.kind === "mini" ? "room2" : e.kind))
+      );
+    }
+    return s.joined || I.enemyTargets(s.ledger, p.w, p.i);
+  }
+  function strikeFoe(s, w, p, e, dmg) {
+    if (!e.hp || !p.hp) return;
+    e.hp = Math.max(0, e.hp - dmg);
+    if (e.hp) return;
+    if (s.ledger) s.ledger.players[p.i].gold += 5;
+    if (s.ar) {
+      const source = e.kind;
+      if (source === "boss") {
+        s.ar = A.transition(s.ar, {
+          type: "resolve",
+          bossKills: [{ id: e.boss, killer: p.i, options: offer(s, p, source) }],
+        });
+        if (!s.ar.bosses.length) for (const q of s.fighters) say(s, q, "Center down · all sectors open");
+      } else if (e.sector === p.i)
+        s.ar = A.transition(s.ar, { type: "clear", seat: p.i, source, options: offer(s, p, source) });
+      p.offers = structuredClone(s.ar.players[p.i].offers);
+    } else if (!w.foes.some((m) => m.hp)) {
+      w.next = w.clock + 240;
+      for (const q of s.fighters.filter((q) => q.hp && q.w === w.key)) {
+        offer(s, q, "room " + w.stage);
+        q.hp = Math.min(q.max, q.hp + 12);
+      }
+      if (!s.joined && w.stage === 3 && !s.final) s.final = Math.min(10800, s.t + 600);
+    }
+  }
+  function hurt(p, n) {
+    if (p.hp && !p.inv && !p.dash) {
+      p.hp = Math.max(0, p.hp - n);
+      p.inv = 14;
+    }
+  }
+  function tick(s, controls) {
+    if (s.done) return;
+    s.t++;
+    if (s.t <= 180) return;
+    if (!s.joined && s.t === 10200 && !s.final)
+      for (const p of s.fighters) say(s, p, "Showdown in 10 seconds");
+    if (!s.joined && (s.t >= 10800 || (s.final && s.t >= s.final))) {
+      s.joined = true;
+      s.worlds = { 0: { key: 0, clock: 0, foes: [], shots: [], stage: 0 } };
+      for (const p of s.fighters) {
+        p.w = 0;
+        [p.x, p.z] = spawn[p.i];
+        p.inv = 90;
+        p.dash = 0;
+        s.ledger.players[p.i].visit = null;
+        say(s, p, "Showdown · last side standing");
+      }
+    }
+    const alive = s.fighters.filter((p) => p.hp);
+    for (const key of s.joined ? [0] : I.runningHomes(s.ledger)) {
+      const w = s.worlds[key],
+        players = alive.filter((p) => p.w === key);
+      w.clock++;
+      if (w.next && w.clock >= w.next && w.stage < 3) {
+        w.next = 0;
+        wave(s, w);
+      }
+      for (const p of players) {
+        if (!p.hp) continue;
+        const [mx, mz, ax, az, bits] = controls[p.i] || [0, 0, 0, 0, 0],
+          k = p.perks;
+        for (const f of ["inv", "dc", "cd", "swing", "dash"]) if (p[f]) p[f]--;
+        if (p.reload && !--p.reload) p.ammo = 8;
+        const dir = Math.hypot(mx, mz);
+        const rivals = players.filter((q) => canFight(s, p, q)),
+          foes = w.foes.filter((e) => e.hp && sees(s, e, p));
+        const targets = rivals.concat(foes).sort((a, b) => dist(a, p) - dist(b, p));
+        if (!p.dash) {
+          if (ax || az) p.face = Math.atan2(ax, az);
+          else if (bits & 3 && targets.length) p.face = Math.atan2(targets[0].x - p.x, targets[0].z - p.z);
+          else if (dir) p.face = Math.atan2(mx, mz);
+          if (bits & 4 && !p.dc) {
+            p.dash = 10;
+            p.dc = Math.round(72 / (1 + 0.25 * (k.dash || 0)));
+            p.df = dir ? Math.atan2(mx, mz) : p.face;
+          }
+        }
+        const speed = (0.078 * (1 + 0.15 * (k.swift || 0))) / Math.max(1, dir);
+        const x = p.x + (p.dash ? 0.26 * Math.sin(p.df) : mx * speed),
+          z = p.z + (p.dash ? 0.26 * Math.cos(p.df) : mz * speed);
+        if (s.ar) {
+          const to = { x: x * 2, z: z * 2 };
+          if (A.canMove(s.ar, p.i, to)) {
+            p.x = x;
+            p.z = z;
+            s.ar.players[p.i].position = to;
+          }
+        } else {
+          p.x = Math.max(-5, Math.min(5, x));
+          p.z = Math.max(-5, Math.min(5, z));
+        }
+        if (!p.cd && !p.dash && bits & 3) {
+          const shot = !!(bits & 2),
+            cool = 1 + 0.2 * (k.quick || 0);
+          if (shot && !p.ammo) continue;
+          p.cd = Math.round((shot ? 15 : 22) / cool);
+          const dx = Math.sin(p.face),
+            dz = Math.cos(p.face);
+          const damage = Math.round(
+            (shot ? 9 : 16) * (1 + s.cfg.dmg + 0.25 * (k[shot ? "bolt" : "edge"] || 0)),
+          );
+          if (shot) {
+            w.shots.push({ i: p.i, x: p.x, z: p.z, vx: dx * 0.23, vz: dz * 0.23, d: damage, ttl: 48 });
+            if (!--p.ammo) p.reload = 80;
+            else p.reload = 105;
+          } else {
+            p.swing = 12;
+            for (const target of targets) {
+              const r = dist(p, target);
+              if (
+                r > 1.85 * (1 + 0.2 * (k.reach || 0)) ||
+                (target.x - p.x) * dx + (target.z - p.z) * dz < r * 0.18
+              )
+                continue;
+              if (target.uid) strikeFoe(s, w, p, target, damage);
+              else hurt(target, damage);
+            }
+          }
+        }
+      }
+      for (const e of w.foes) {
+        if (!e.hp) continue;
+        const q = players.filter((p) => sees(s, e, p)).sort((a, b) => dist(a, e) - dist(b, e))[0];
+        if (!q) continue;
+        const r = dist(e, q) || 0.01;
+        e.face = Math.atan2(q.x - e.x, q.z - e.z);
+        if (r > 1.1) {
+          e.x += ((q.x - e.x) * 0.022) / r;
+          e.z += ((q.z - e.z) * 0.022) / r;
+        }
+        if (--e.cd <= 0) {
+          const styles = e.zone.split("/"),
+            style = zones.indexOf(styles[e.index++ % styles.length]);
+          e.cd = 95 - 5 * style;
+          if (r < 1.3) hurt(q, 9);
+          for (let j = -(style % 3); j <= style % 3; j++) {
+            const a = e.face + j * 0.28,
+              v = 0.065 + 0.006 * style;
+            w.shots.push({
+              i: -1,
+              x: e.x,
+              z: e.z,
+              vx: Math.sin(a) * v,
+              vz: Math.cos(a) * v,
+              d: 7,
+              ttl: 100,
+              sector: e.sector,
+              kind: e.kind,
+            });
+          }
+        }
+      }
+      for (const b of w.shots) {
+        b.x += b.vx;
+        b.z += b.vz;
+        b.ttl--;
+        const p = s.fighters[b.i];
+        if (p && (!p.hp || p.w !== key)) {
+          b.ttl = 0;
+          continue;
+        }
+        const target = players.find((q) => dist(q, b) < 0.45 && (p ? canFight(s, p, q) : sees(s, b, q)));
+        if (target) {
+          hurt(target, b.d);
+          b.ttl = 0;
+        } else if (p) {
+          const e = w.foes.find((e) => e.hp && dist(e, b) < 0.6 && sees(s, e, p));
+          if (e) {
+            strikeFoe(s, w, p, e, b.d);
+            b.ttl = 0;
+          }
+        }
+      }
+      w.foes = w.foes.filter((e) => e.hp);
+      w.shots = w.shots.filter((b) => b.ttl > 0);
+    }
+    deaths(
+      s,
+      alive.filter((p) => !p.hp).map((p) => p.i),
+    );
+  }
+  return { seats, create, tick, action, inventory, deaths, canFight, modes, powers, zoneOf };
+})();
+
+// Invite-only sessions share the co-op transport, never its saves or player slots.
+const Online = (() => {
+  const I = InvasionRules,
+    B = Battle,
+    colors = ["#67f5ff", "#ff9281", "#bcff78", "#ff9cec"];
+  let ctx = null,
+    epoch = 0,
+    marks = [],
+    disks = [],
+    players = [],
+    tags = [],
+    lastBag = "",
+    view = null;
+  const name = (i) => "P" + (i + 1);
+  const help = {
+    duel: "Separate runs. Invade early or face off after the first boss clear.",
+    trio: "Three solo runs. A third fighter can intervene in a rival invasion.",
+    ffa: "Four solo runs. Multiple visitors can invade the same opponent.",
+    teams: "Blue P1 + P3 vs Red P2 + P4. Teammates cannot hit each other.",
+    shared: "One battlefield. Fight other players and three waves of enemies. Last survivor wins.",
+    arena:
+      "Clear two encounters and a mini-boss for upgrades or rush the center. Fight there immediately. Defeat the central boss or bosses to open every sector.",
+  };
+  const notes = {
+    visitor: "Enemies ignore you. Fight rivals and retreat freely.",
+    bounty: "Hunt only your mark. Enemies attack you. Retreat freely.",
+    overtime: "Enemies ignore you. No retreat until the defenders fall.",
+    eviction: "Rescue a rival. Fight hostile visitors only. Enemies attack you.",
+  };
+  const text = (id, value) => {
+    if ($(id).textContent !== value) $(id).textContent = value;
+  };
+  // Keep taps on the inventory from also steering the hero underneath it.
+  for (const event of ["pointerdown", "mousedown", "touchstart"])
+    $("netUI").addEventListener(event, (e) => e.stopPropagation());
+  function setup() {
+    const mode = $("netMode").value;
+    $("netInv").hidden = ["shared", "arena"].includes(mode);
+    $("netPair").hidden = mode !== "teams";
+    $("netGrowth").options[2].disabled = mode === "arena";
+    if (mode === "arena" && $("netGrowth").value === "off") $("netGrowth").value = "balanced";
+    text(
+      "netHelp",
+      help[mode] +
+        ($("netInv").hidden
+          ? ""
+          : " Clear three rooms. Showdown starts 10 seconds after a boss falls or at 3 minutes. Death is permanent."),
+    );
+  }
+  $("netMode").onchange = setup;
+  $("onlineBtn").onclick = () => {
+    setup();
+    $("netSetup").hidden = false;
+    $("netWaiting").hidden = true;
+    text("netExit", "Back");
+    text("netStatus", coopOn() ? "Leave co-op first." : "");
+    $("netRoom").showModal();
+  };
+  $("netRoom").onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter" && e.target === $("netPin")) join(false);
+  };
+  $("netRoom").oncancel = (e) => {
+    e.preventDefault();
+    leave();
+  };
+  $("netExit").onclick = () => leave();
+  $("netHost").onclick = () => join(true);
+  $("netJoin").onclick = () => join(false);
+  $("netCopy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(ctx.code);
+      text("netCopy", "Copied");
+    } catch {
+      text("netStatus", "Select the code above to copy it.");
+    }
+  };
+  function leave() {
+    ++epoch;
+    if (ctx) {
+      clearInterval(ctx.timer);
+      ctx.room?.emit("bye", {});
+      ctx.room?.leave();
+      ctx = null;
+    }
+    $("netRoom").close();
+    $("netUI").hidden = true;
+    $("netBag").hidden = true;
+    HTML.classList.remove("netActive");
+    for (const m of disks) {
+      rm(m);
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+    disks = [];
+    for (const m of marks) {
+      rm(m);
+      m.material.dispose();
+    }
+    marks = [];
+    tags = [];
+    players = [];
+    view = null;
+    if (versus?.online) {
+      arena(4.5, 6.5);
+      toMenu();
+    }
+  }
+  function rows(c) {
+    return c.room.peers().map((p) => p.peer);
+  }
+  function lobby(c) {
+    if (!c.host || c.state) return;
+    const ids = rows(c),
+      d = { ids, cfg: c.cfg };
+    c.room.emit("lobby", d);
+    showLobby(c, d);
+  }
+  function showLobby(c, d) {
+    const i = d.ids.indexOf(c.me);
+    if (i < 0) return;
+    c.cfg = d.cfg;
+    c.ids = d.ids;
+    c.index = i;
+    const n = B.seats(c.cfg.mode);
+    text(
+      "netRoster",
+      B.modes[c.cfg.mode] +
+        " · " +
+        d.ids.length +
+        "/" +
+        n +
+        " connected · You are " +
+        name(i) +
+        "\n" +
+        help[c.cfg.mode] +
+        "\n" +
+        (["shared", "arena"].includes(c.cfg.mode)
+          ? ""
+          : (c.cfg.invade ? "Invasions enabled" : "No tickets") + " · ") +
+        (c.cfg.mode === "teams" ? (c.cfg.pairs ? "Shared homes" : "Separate homes") + " · " : "") +
+        "Picks " +
+        c.cfg.growth +
+        " · Workshop +" +
+        c.cfg.hp +
+        " HP / +" +
+        Math.round(c.cfg.dmg * 100) +
+        "% damage",
+    );
+    text(
+      "netStatus",
+      d.ids.length > n
+        ? "Too many players for this mode."
+        : d.ids.length < n
+          ? "Waiting for friends…"
+          : c.host
+            ? "Ready to start."
+            : "Waiting for host.",
+    );
+    $("netStart").hidden = !c.host;
+    $("netStart").disabled = d.ids.length !== n;
+  }
+  async function join(host) {
+    if (ctx || coopOn()) return;
+    const code = host
+      ? Array.from(
+          crypto.getRandomValues(new Uint8Array(8)),
+          (i) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[i % 32],
+        ).join("")
+      : $("netPin").value.trim().toUpperCase();
+    if (!/^[A-Z2-9]{8}$/.test(code)) {
+      text("netStatus", "Enter the eight-character room code.");
+      return;
+    }
+    const token = ++epoch,
+      meta = $("netMeta").checked;
+    const c = (ctx = {
+      host,
+      code,
+      cfg: {
+        mode: $("netMode").value,
+        pairs: $("netPairs").checked,
+        invade: $("netTickets").checked,
+        growth: $("netGrowth").value,
+        hp: meta ? mlv("vigor") * 10 : 0,
+        dmg: meta ? mlv("edge") * 0.06 : 0,
+      },
+      seq: 0,
+      seen: [],
+      edges: [0, 0, 0, 0],
+      ctl: [],
+      last: [],
+      ack: [],
+      pending: [],
+      serial: 0,
+      missing: [],
+      at: performance.now(),
+      next: 0,
+    });
+    $("netSetup").hidden = true;
+    $("netWaiting").hidden = false;
+    $("netStart").hidden = true;
+    text("netCode", "");
+    text("netCopy", "Copy code");
+    text("netRoster", "");
+    text("netExit", "Leave room");
+    text("netStatus", "Connecting…");
+    try {
+      const room = await NET.pvpRoom("pvp2-" + code, host ? "host" : "guest");
+      if (epoch !== token) {
+        room.leave();
+        return;
+      }
+      c.room = room;
+      c.me = rows(c)[0];
+      text("netCode", code);
+      text("netStatus", "Waiting for host…");
+      room.onPeers(() => {
+        if (c === ctx) lobby(c);
+      });
+      room.on("lobby", ({ data }) => {
+        if (ctx === c && !host && !c.state) showLobby(c, data);
+      });
+      room.on("bye", ({ peer }) => {
+        if (ctx !== c || c.finished) return;
+        if (!host) {
+          if (c.state) finish("Host left");
+          else text("netStatus", "Host left. Leave this room to try again.");
+        } else if (c.state) {
+          const i = c.ids.indexOf(peer);
+          if (i > 0 && c.state.fighters[i].hp) B.deaths(c.state, [i]);
+        }
+      });
+      room.on("control", ({ peer, data: d }) => {
+        if (!host || ctx !== c || !c.state || c.state.done || !d) return;
+        const i = c.ids.indexOf(peer);
+        if (i < 1 || !Number.isSafeInteger(d.n) || d.n <= (c.seen[i] || 0)) return;
+        const v = d.v;
+        if (!Array.isArray(v) || v.length !== 5 || !v.every(Number.isFinite)) return;
+        c.seen[i] = d.n;
+        c.last[i] = performance.now();
+        c.ctl[i] = v.map((x, j) => (j === 4 ? x & 7 : Math.max(-1, Math.min(1, x))));
+        c.edges[i] |= c.ctl[i][4];
+        if (d.a && d.a[0] === (c.ack[i] || 0) + 1) {
+          c.ack[i] = d.a[0];
+          B.action(c.state, i, d.a[1]);
+        }
+      });
+      room.on("battle", ({ data: d }) => {
+        if (
+          host ||
+          ctx !== c ||
+          c.finished ||
+          !d ||
+          !d.ids ||
+          d.ids.indexOf(c.me) < 0 ||
+          d.frame <= (c.frame || 0)
+        )
+          return;
+        c.frame = d.frame;
+        c.at = performance.now();
+        c.ids = d.ids;
+        c.index = c.ids.indexOf(c.me);
+        c.cfg = d.state.cfg;
+        if (!c.state) begin(c);
+        c.state = d.state;
+        c.pending = c.pending.filter((a) => a[0] > (d.ack[c.index] || 0));
+        display(c);
+      });
+      c.timer = setInterval(() => pulse(c), 16);
+      lobby(c);
+    } catch (e) {
+      if (token === epoch) {
+        ctx = null;
+        $("netSetup").hidden = false;
+        $("netWaiting").hidden = true;
+        text("netStatus", "Connection failed. Check network access and retry.");
+      }
+    }
+  }
+  $("netStart").onclick = () => {
+    const c = ctx;
+    if (!c?.host || c.state || !c.ids || rows(c).length !== B.seats(c.cfg.mode)) return;
+    c.state = B.create(c.cfg);
+    c.frame = 0;
+    begin(c);
+    display(c);
+  };
+  function begin(c) {
+    c.lastDisplay = performance.now();
+    $("netOpen").hidden = false;
+    $("netRoom").close();
+    $("netUI").hidden = false;
+    $("netBag").hidden = true;
+    lastBag = "";
+    c.time = performance.now();
+    c.started = c.time;
+    c.acc = 0;
+    versus = { online: true, tags: [], seat: 0, done: false };
+    startPractice("crawl", 0);
+    HTML.classList.add("netActive");
+    $("netQuit").textContent = "Leave";
+    players = c.ids.map(() => newPlayer());
+    if (c.cfg.mode === "arena") {
+      for (const r of [6, 12, 18]) {
+        const ring = add(
+          scene,
+          new THREE.RingGeometry(r - 0.06, r, 96).rotateX(-Math.PI / 2),
+          basic(r === 6 ? 0xffd452 : 0x74dbea, 0.9),
+          1,
+          1,
+          1,
+          0,
+          0.065,
+          0,
+        );
+        disks.push(ring);
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI / 4 + (i * Math.PI) / 2;
+        const m = add(
+          scene,
+          new THREE.BoxGeometry(1, 1, 1),
+          basic(0xff7360),
+          0.08,
+          0.08,
+          12,
+          12 * Math.sin(a),
+          0.08,
+          12 * Math.cos(a),
+        );
+        m.rotation.y = a;
+        disks.push(m);
+      }
+    }
+  }
+  function finish(msg) {
+    if (!ctx || ctx.finished) return;
+    ctx.finished = true;
+    releaseInputs();
+    text("netAlert", msg);
+    $("netOpen").hidden = true;
+    $("netBag").hidden = true;
+    text("netQuit", "Back to title");
+  }
+  function command(a) {
+    const c = ctx;
+    if (!c?.state || c.finished) return;
+    if (c.host) B.action(c.state, 0, a);
+    else if (c.pending.length < 6) c.pending.push([++c.serial, a]);
+  }
+  function pulse(c) {
+    if (ctx !== c) return;
+    const now = performance.now(),
+      s = c.state;
+    if (!s) {
+      if (now >= c.next) {
+        lobby(c);
+        c.next = now + 750;
+        if (!c.host && !c.ids && now - c.at > 15000)
+          text("netStatus", "Still looking for the room. Check the code and host connection.");
+      }
+      return;
+    }
+    if (!c.host && now - c.at > 15000) {
+      finish("Host connection lost");
+      return;
+    }
+    if (c.finished && !c.host) return;
+    if (!s.done) {
+      const u = readControls(1 / 60),
+        v = [
+          u.mx,
+          u.mz,
+          u.aim && !u.lock ? u.ax : 0,
+          u.aim && !u.lock ? u.az : 0,
+          (u.atkEdge || u.atkHeld ? 1 : 0) | (u.shoot || u.shootHeld ? 2 : 0) | (u.dash || u.jump ? 4 : 0),
+        ];
+      if (document.hidden) v.fill(0);
+      // A press and release can arrive between host ticks. Latch each action for one simulation step.
+      if (c.host) c.edges[0] |= v[4];
+      c.ctl[c.index] = v;
+      if (!c.host) {
+        if (now >= c.next || v[4] !== c.prev) {
+          c.room.emit("control", { n: ++c.seq, v, a: c.pending[0] });
+          c.next = now + 40;
+          c.prev = v[4];
+        }
+        return;
+      }
+      for (let i = 1; i < c.ids.length; i++) {
+        const lag = now - (c.last[i] || c.started);
+        if (lag > 400) c.ctl[i] = null;
+        if (lag > 15000 && s.fighters[i].hp) B.deaths(s, [i]);
+      }
+      c.acc += Math.min(200, now - c.time);
+      c.time = now;
+      while (c.acc >= 1000 / 60) {
+        B.tick(
+          s,
+          c.ctl.map((v, i) => (v ? [...v.slice(0, 4), v[4] | c.edges[i]] : null)),
+        );
+        c.edges.fill(0);
+        c.acc -= 1000 / 60;
+      }
+    }
+    if (c.host && now >= c.next) {
+      c.room.emit("battle", { ids: c.ids, frame: ++c.frame, state: snapshot(s), ack: c.ack });
+      c.next = now + (s.done ? 750 : c.room.info().relay ? 100 : 50);
+      if (!c.finished) display(c);
+    }
+  }
+  // Keep the full authority state local. Clients only need active visuals, offers and the ticket ledger.
+  function snapshot(s) {
+    const worlds = {};
+    for (const w of Object.values(s.worlds)) {
+      if (!s.fighters.some((p) => p.w === w.key && p.hp) && !s.done) continue;
+      worlds[w.key] = {
+        key: w.key,
+        stage: w.stage,
+        foes: w.foes.map(({ uid, x, z, hp, face, kind, cd }) => ({
+          uid,
+          x: +x.toFixed(3),
+          z: +z.toFixed(3),
+          hp,
+          face: +face.toFixed(2),
+          kind,
+          cd,
+        })),
+        shots: w.shots.map(({ i, x, z }) => ({ i, x: +x.toFixed(3), z: +z.toFixed(3) })),
+      };
+    }
+    const fighters = s.fighters.map(({ cd, dc, combo, back, df, ...p }) => ({
+      ...p,
+      face: +p.face.toFixed(3),
+    }));
+    const ar = s.ar ? { sectors: s.ar.sectors.map((v) => ({ zone: v.zone })), bosses: s.ar.bosses } : null;
+    return { ...s, fighters, ar, worlds };
+  }
+  function tag(i) {
+    if (!tags[i]) {
+      const el = document.createElement("div");
+      el.style.cssText =
+        "position:absolute;white-space:nowrap;transform:translate(-50%,-100%);background:#141027df;border-radius:5px;padding:3px 6px;font:bold 12px system-ui";
+      $("vsTags").append(el);
+      tags[i] = el;
+    }
+    return tags[i];
+  }
+  function labels() {
+    if (view === null) return;
+    let i = 0;
+    const mark = (p, t, col, y) => {
+      project(p.x, y, p.z, scr);
+      const el = tag(i++);
+      el.hidden = !scr.vis;
+      el.style.left = scr.x + "px";
+      el.style.top = scr.y + "px";
+      el.style.color = col;
+      el.textContent = t;
+    };
+    for (const q of g.ps) mark(q, name(q.vsId) + " · " + q.hp, colors[q.team], 1.8);
+    for (const e of g.enemies)
+      mark(e, (e.kind === "boss" ? "BOSS · " : e.kind === "mini" ? "MINI · " : "") + e.hp, "#ffe0af", 1.55);
+    for (; i < tags.length; i++) tags[i].hidden = true;
+  }
+  function display(c) {
+    const s = c.state,
+      me = s.fighters[c.index],
+      p = me.hp ? me : s.fighters.find((q) => q.hp) || me;
+    const w = s.worlds[p.w],
+      ar = s.ar;
+    if (!w) {
+      finish(s.end);
+      return;
+    }
+    const group = [p, ...s.fighters.filter((q) => q.hp && q !== p && q.w === p.w)];
+    g.ps = group.map((q) => {
+      const model = players[q.i];
+      const snap = !model.synced || model.world !== q.w || Math.hypot(model.x - q.x, model.z - q.z) > 2.7;
+      model.world = q.w;
+      model.tx = q.x;
+      model.tz = q.z;
+      model.vx = (q.x - model.x) * 12;
+      model.vz = (q.z - model.z) * 12;
+      if (snap) {
+        model.x = q.x;
+        model.z = q.z;
+        model.vx = model.vz = 0;
+      }
+      if (model.hp > q.hp && model.synced) {
+        burst(q.x, 0.7, q.z, 8, 0xff6470, 3, 0.12);
+        sfx("hit");
+      }
+      if (q.swing && !model.swingT) sfx("hit");
+      Object.assign(model, {
+        synced: true,
+        vsId: q.i,
+        team: s.cfg.mode === "teams" ? q.i % 2 : q.i,
+        face: q.face,
+        hp: q.hp,
+        maxHp: q.max,
+        ammo: q.ammo,
+        iframe: q.inv / 60,
+        dashT: q.dash / 60,
+        swingT: q.swing / 60,
+        dead: !q.hp,
+      });
+      return model;
+    });
+    g.t = s.t / 60;
+    g.p = g.me = g.ps[0];
+    g.arc = p.swing
+      ? { t: p.swing * 0.01, face: p.face, reach: 1.85 * (1 + 0.2 * (p.perks.reach || 0)) }
+      : null;
+    if (view !== w.key) {
+      g.camInit = false;
+      view = w.key;
+    }
+    for (let j = g.enemies.length - 1; j >= 0; j--)
+      if (!w.foes.some((f) => f.uid === g.enemies[j].uid)) clearList(g.enemies.splice(j, 1));
+    for (const f of w.foes) {
+      const e =
+        g.enemies.find((m) => m.uid === f.uid) ||
+        spawnEnemy(
+          f.kind === "boss"
+            ? "keeper"
+            : f.kind === "mini"
+              ? "bulwark"
+              : ["grub", "charger", "spitter"][f.uid % 3],
+          f.x,
+          f.z,
+          0,
+        );
+      Object.assign(e, {
+        uid: f.uid,
+        x: f.x,
+        z: f.z,
+        hp: f.hp,
+        maxHp: f.max,
+        face: f.face,
+        kind: f.kind,
+        st: "walk",
+        hbRed: f.cd < 18,
+      });
+    }
+    marks.forEach((m) => (m.visible = false));
+    w.shots.forEach((b, i) => {
+      const m = marks[i] || (marks[i] = add(scene, geo.sphere, basic(0xffffff), 0.13, 0.13, 0.13));
+      m.visible = true;
+      m.position.set(b.x, 0.65, b.z);
+      m.material.color.setHex(b.i < 0 ? 0xff5132 : 0x68fdff);
+    });
+    if (ar) {
+      disks.slice(3).forEach((m) => (m.visible = !!ar.bosses.length));
+      radar(s, p);
+    }
+    $("radar").hidden = !ar;
+    const l = s.ledger?.players[c.index],
+      visit = l?.visit;
+    text(
+      "netStats",
+      (p === me ? "You · " : "Watching ") +
+        name(p.i) +
+        "  ·  " +
+        p.hp +
+        " HP  ·  " +
+        (p.reload && !p.ammo ? "Reloading" : p.ammo + " shots") +
+        "  ·  " +
+        s.fighters.filter((q) => q.hp).length +
+        " alive" +
+        (l && !s.joined ? "  ·  " + l.gold + " gold" : ""),
+    );
+    const loc = ar && B.zoneOf(p);
+    let goal = ar
+      ? (loc.sector === null
+          ? "Center"
+          : ar.sectors[loc.sector].zone + " · " + (loc.room === "room1" ? "Outer" : "Inner")) +
+        " · " +
+        (ar.bosses.length ? "Defeat center bosses to invade" : "All sectors open")
+      : s.joined
+        ? s.cfg.mode === "shared"
+          ? "PvPvE · Wave " + w.stage
+          : "Showdown"
+        : (visit ? "Visiting " + name(visit.target) : "Home") +
+          " · Room " +
+          w.stage +
+          " · Showdown in " +
+          Math.max(0, Math.ceil(((s.final || 10800) - s.t) / 60)) +
+          "s";
+    text("netGoal", goal);
+    text("netAlert", me.until > s.t ? me.msg : s.t < 180 ? "Ready · " + Math.ceil((180 - s.t) / 60) : "");
+    if (me.until > s.t && c.notice !== me.until) {
+      c.notice = me.until;
+      sfx("roar");
+    }
+    $("netOpen").hidden = !me.hp || s.done;
+    text(
+      "netOpen",
+      me.offers.length
+        ? "Pick upgrade · " + me.offers.length
+        : visit
+          ? "Invasion"
+          : s.joined || !s.cfg.invade
+            ? "Build"
+            : "Items & invade",
+    );
+    renderBag(s, me, l);
+    if (!me.hp) $("netBag").hidden = true;
+    if (s.done) finish(s.end);
+  }
+  function radar(s, p) {
+    const a = $("radar").getContext("2d");
+    a.clearRect(0, 0, 112, 112);
+    a.save();
+    a.translate(56, 56);
+    a.rotate(-ISO.yaw);
+    a.fillStyle = "#131129df";
+    a.beginPath();
+    a.arc(0, 0, 54, 0, 7);
+    a.fill();
+    for (let i = 0; i < 4; i++) {
+      const angle = (i * Math.PI) / 2 - Math.PI / 2;
+      a.beginPath();
+      a.moveTo(0, 0);
+      a.arc(0, 0, 54, angle - 0.785, angle + 0.785);
+      a.fillStyle = colors[i] + "44";
+      a.fill();
+    }
+    a.beginPath();
+    a.arc(0, 0, 18, 0, 7);
+    a.fillStyle = "#32274b";
+    a.fill();
+    for (const q of s.worlds[0].foes.concat(s.fighters.filter((q) => q.hp))) {
+      a.beginPath();
+      a.arc(q.x * 3, q.z * 3, q === p ? 4 : 2.5, 0, 7);
+      a.fillStyle = q === p ? "white" : q.uid ? "#ffcd52" : colors[q.i];
+      a.fill();
+    }
+    a.restore();
+  }
+  function renderBag(s, p, l) {
+    if ($("netBag").hidden) return;
+    const items = B.inventory(s, p),
+      offer = p.offers[0],
+      key = JSON.stringify([items, offer, p.perks, l?.visit, s.joined]);
+    if (key === lastBag) return;
+    lastBag = key;
+    const box = $("netBag");
+    box.replaceChildren();
+    const line = (t, tag = "p") => {
+      const el = document.createElement(tag);
+      el.textContent = t;
+      box.append(el);
+      return el;
+    };
+    const btn = (t, fn, ok = true) => {
+      const el = line(t, "button");
+      el.className = "netBtn";
+      el.disabled = !ok;
+      el.onclick = fn;
+    };
+    btn("Close", toggle);
+    line("Combat continues while open.");
+    if (offer) {
+      line("Choose one upgrade", "h3");
+      for (const k of offer.options)
+        btn(B.powers[k], () => {
+          command(["pick", k, offer.source]);
+          toggle();
+        });
+    }
+    const v = l?.visit;
+    if (v) {
+      line(I.tickets[v.ticket].name, "h3");
+      line(notes[v.ticket]);
+      btn(
+        "Retreat home",
+        () => {
+          command(["leave"]);
+          toggle();
+        },
+        I.tickets[v.ticket].exit === "free",
+      );
+    } else if (items.length) {
+      line("Invasion shop", "h3");
+      line(
+        "Your run freezes while away unless a teammate stays. Death eliminates you. A home under attack cannot launch a visit.",
+      );
+      for (const t of items) {
+        line(t.name + " × " + t.owned, "section");
+        line(notes[t.key]);
+        btn("Buy · " + t.cost + " gold", () => command(["buy", t.key]), t.canBuy);
+        for (const i of t.destinations)
+          btn("Enter " + name(i), () => {
+            command(["enter", t.key, i]);
+            toggle();
+          });
+      }
+    }
+    line("Your build", "h3");
+    line(
+      Object.entries(p.perks)
+        .map(([k, n]) => B.powers[k] + " × " + n)
+        .join(" · ") || "Base equipment",
+    );
+  }
+  function toggle() {
+    if (!ctx?.state || ctx.finished) return;
+    const box = $("netBag");
+    box.hidden = !box.hidden;
+    lastBag = "";
+    releaseInputs();
+    if (!box.hidden) {
+      const s = ctx.state;
+      renderBag(s, s.fighters[ctx.index], s.ledger?.players[ctx.index]);
+      box.scrollTop = 0;
+    }
+  }
+  $("netOpen").onclick = toggle;
+  $("netQuit").onclick = () => {
+    if (ctx?.finished || ctx?.confirm > performance.now()) leave();
+    else {
+      ctx.confirm = performance.now() + 3000;
+      text("netQuit", ctx.host ? "End for everyone?" : "Forfeit?");
+      setTimeout(() => text("netQuit", ctx?.finished ? "Back to title" : "Leave"), 3000);
+    }
+  };
+  // Smooth snapshot steps without feeding display coordinates back into the host.
+  function animate() {
+    if (!ctx?.state) return;
+    const now = performance.now(),
+      k = 1 - Math.exp(-Math.max(0, now - ctx.lastDisplay) / 35);
+    ctx.lastDisplay = now;
+    for (const p of g.ps)
+      if (p.synced) {
+        p.x += (p.tx - p.x) * k;
+        p.z += (p.tz - p.z) * k;
+      }
+  }
+  return {
+    labels,
+    toggle,
+    animate,
+    get session() {
+      return ctx;
+    },
+  };
+})();
+
 /* ================= LOOP ================= */
 let last = performance.now(), acc = 0, musN = 0;
 function frame(now) {
