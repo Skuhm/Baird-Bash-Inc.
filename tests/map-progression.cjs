@@ -209,7 +209,7 @@ const HELP = `window.PT = (() => {
   /* 5. interruption: a save that fails during a boss payout and at the Chairman is retried and settles once */
   const it = J(`PT.reset('fresh', {}); PT.start(6, 51); const t0 = META.total; let pend = [], at = { boss: 0, chair: 0 };
     const w = PT.walk({
-      win: S => { if ((S.t === 'boss' && !at.boss) || S.t === 'chair') { at[S.t === 'chair' ? 'chair' : 'boss'] = 1; WK_FAIL = 1; } },
+      win: S => { if ((S.t === 'boss' && !at.boss) || S.t === 'chair') { at[S.t === 'chair' ? 'chair' : 'boss'] = 1; WK_FAIL = 2; } },   // two: the fight's record now settles at once and retries the payout, so the second failure is what leaves it held
       after: S => { pend.push(S.t + ':' + (g.wkEv || []).filter(e => !WK_DONE.has(e.k)).length); } });
     const ex = PT.expect(w, true, []);
     return { got: META.total - t0, ex, pend, mode: w.mode, left: (g.wkEv || []).filter(e => !WK_DONE.has(e.k)).length, fail: WK_FAIL };`);

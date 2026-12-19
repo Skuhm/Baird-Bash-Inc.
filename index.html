@@ -20002,6 +20002,7 @@ function enterStop(i, from, rv, ot) {
   if (S.t === 'lounge' && !loungeOpen()) { g.doorTaken = false; return false; }   // Task 12: the Executive Lounge needs a pass
   if (!mapEnter(i, from)) { g.doorTaken = false; return false; }   // from: where the door was offered (Task 10: a stale door is refused)   // Task 6: only a choice from where the run stands
   R.at = i;
+  secMiles();   // Audit 2 P0: a shortcut's skipped Assignments join the lifetime tally as it is taken
   if (S.t === 'mini' || S.t === 'boss' || S.t === 'chair') {   // Task 14: the door taken says whether this fight is a Performance Review
     const key = riskStopKey(i), v = rv ? rvAt(i) : null;
     if (v && v.key === rv) (R.rv || (R.rv = {}))[key] = rv; else if (R.rv) delete R.rv[key];
@@ -20062,6 +20063,7 @@ function stopSettle(won) {
   if (S.t === 'boss') g.areasDone.push(S.z);   // the main bosses behind you, beaten or not: the route's progress and the danger read it
   if (S.t === 'boss' && won === true) (g.bossWon || (g.bossWon = [])).push(S.z);   // Audit 2 P0-05/P0-12: only a confirmed defeat counts (a failed or skipped boss does not)
   mysTick(i, won);   // Task 13: temporary effects expire, contracts and payoffs settle once
+  secMiles();   // Audit 2 P0: the lifetime Assignment tally, as each stop settles
   return true;
 }
 function stopClear(won) {
@@ -22149,13 +22151,16 @@ function riskStopDoors(nx, make) {
   for (const i of nx) { if (out.length >= 3) break; const v = rvAt(i); if (v) out.push(Object.assign(make(i), rvDoorInfo(i, v), { kind: 'review', rv: v.key })); }
   return out;
 }
-/* an opponent beaten: the profile's record, settled once per profile through the Workshop's events; a Review's gold once per Node */
+/* an opponent beaten: the profile's record, settled once per profile through the Workshop's events; a Review's gold once per Node.
+   Alone the record is saved the moment the fight is won (Audit 2 P0, durable rewards: it used to wait for the next payout, so Quit or a new
+   run lost it); in a shared run it settles once its step is confirmed, like every other event. An impostor's stop records the Manager
+   actually fought (the stand-in's zone, which is the zone the fight is in), never the one the sign promised */
 function riskBeat(key) {
   if (versus || !g.runId) return;
   const rec = !g.practice && !(g.route && g.route.test);   // a practice room or a play-test route records nothing (as its shards say)
-  if (rec) wkEvent('rk', { x: 'beat:' + key, id: 'beat:' + key }, undefined, true);
+  if (rec) wkEvent('rk', { x: 'beat:' + key, id: 'beat:' + key });
   if (!rvOn(key)) return;
-  if (rec) wkEvent('rk', { x: 'rv:' + key, id: 'rv:' + key }, undefined, true);
+  if (rec) wkEvent('rk', { x: 'rv:' + key, id: 'rv:' + key });
   const R = OptionalRisk.REVIEWS[key], RT = g.route, r = OptionalRisk.payOnce(RT.rvPaid, g.runId + ':' + riskStopKey(RT.at) + ':rv');
   if (!R || !r.ok) return;
   RT.rvPaid = r.paid;
@@ -23687,6 +23692,7 @@ function discApply(d, op) {
   if (op.k === 'master') { const m = CampaignSecrets.master(d, op.p, op.secs); return m.ok && m.first ? CampaignSecrets.envDone(m.profile, op.p + 'Fast') : m.profile; }
   if (op.k === 'rescue') return CampaignSecrets.rescue(d, op.who);
   if (op.k === 'memo') { const k = CampaignSecrets.memoNext(d); return k < 0 ? d : CampaignSecrets.addMemo(d, k); }
+  if (op.k === 'mile') { const P = CampaignSecrets.clean(d); P.tally = CampaignSecrets.milestone(P.tally, { kind: 'assignment', id: String(op.id || ''), skipped: !!op.skipped }).ledger; return P; }   // Audit 2 P0: one Assignment cleared or skipped
   return d;
 }
 function discDo(op, tag) {
@@ -23973,17 +23979,21 @@ function secTick(dt) {
   secRoomTick(dt); secMemoTick(); pfTick(dt);   // Task 16: Room encounters and the File's notices
   if (g.memoQ && g.trans <= 0 && !(g.bannerT > 0.4)) { banner('MEMO', g.memoQ, 0, 3); g.memoQ = null; }
 }
-/* the run ends: its cleared and skipped Assignments join the profile's lifetime counts (the milestone rule) */
-function secRunEnd() {
+/* cleared and skipped Assignments join the profile's lifetime counts (the milestone rule) as each one is settled or skipped, not only at the
+   run's end, so Quit, a refresh or a new run keeps them (Audit 2 P0, durable rewards). Each counts once (CampaignSecrets.milestone keys).
+   g.route.miles (run state, saved with the run) lists the ones already sent, so a shared run sends each once from the game's own state and
+   never reads a phone's profile; alone they are written at once, in a shared run they settle on each present player's profile once confirmed */
+function secMiles() {
   const cm = mapCm(); if (!cm || !cm.map.sx || g.practice || versus || g.pvp || (g.route && g.route.test)) return;
-  const map = cm.map, run = cm.run;
-  discSave(d => {
-    let L = d.tally;
-    for (const id of run.done) { const n = CampaignMap.nodeOf(map, id); if (n && n.kind === 'stretch') L = CampaignSecrets.milestone(L, { kind: 'assignment', id: run.runId + ':' + id }).ledger; }
-    for (const id of (run.sx ? run.sx.skipped : [])) L = CampaignSecrets.milestone(L, { kind: 'assignment', id: run.runId + ':' + id, skipped: true }).ledger;
-    d.tally = L; return d;
-  });
+  const map = cm.map, run = cm.run, sent = g.route.miles || (g.route.miles = []), ev = [];
+  for (const id of run.done) { const n = CampaignMap.nodeOf(map, id); if (n && n.kind === 'stretch' && sent.indexOf(id) < 0) ev.push({ id, skipped: false }); }
+  for (const id of (run.sx ? run.sx.skipped : [])) if (sent.indexOf(id) < 0) ev.push({ id, skipped: true });
+  if (!ev.length) return;
+  if (secShared()) { for (const m of ev) { sent.push(m.id); discDo({ k: 'mile', id: run.runId + ':' + m.id, skipped: m.skipped }, 'mile:' + m.id); } return; }
+  if (discSave(d => { let L = d.tally; for (const m of ev) L = CampaignSecrets.milestone(L, { kind: 'assignment', id: run.runId + ':' + m.id, skipped: m.skipped }).ledger; d.tally = L; return d; }))
+    for (const m of ev) sent.push(m.id);
 }
+function secRunEnd() { secMiles(); }
 /* small reads for labels: a stop whose zone a secret changed, a stop where the profile already found a secret */
 function secRerouted(id) { const cm = secMap(); return !!(cm && cm.run.sx && cm.run.sx.repl[id]); }
 function secKnownAt(id) {
@@ -24910,8 +24920,8 @@ function saveMeta() {
 /* change META, then save; if the save fails, put everything back as it was */
 function metaTry(fn) {
   const was = metaSnap();
-  let ok = false;
-  try { ok = fn() !== false && saveMeta(); } catch (e) { ok = false; }
+  let ok = false; metaTry.threw = false;
+  try { ok = fn() !== false && saveMeta(); } catch (e) { ok = false; metaTry.threw = true; }   // threw: a fault in the change itself, not a failed write
   if (!ok) metaBack(was);
   return ok;
 }
@@ -24944,6 +24954,7 @@ async function initSaves() {
    at once alone, and once every phone's presses are known in co-op. A profile settles an event at most once, ever. */
 const WKNET = { on: () => false, frame: () => -1, me: () => 0, idx: p => g.ps.indexOf(p), conf: () => Infinity };
 const WK_DONE = new Set();
+let WK_PEND = [];   // Audit 2 P0: confirmed events of an earlier run on this page whose save failed; retried on every settle until they land
 let WK_NOTE = [];   // discovery notices waiting for the next pick or result screen
 function wkHash(a, b) { let h = Math.imul((a ^ 0x9e3779b9) >>> 0, 0x85ebca6b) ^ (b >>> 0); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; }
 /* a roll the Workshop adds runs on its own stream, so owning an upgrade never shifts the rolls that follow */
@@ -24961,12 +24972,19 @@ function wkEvent(t, o, who, hold) {   // hold: queue it for the next settle (Tas
 function wkFlush(conf) {
   if (conf === undefined) conf = WKNET.conf();
   if (SAVE.dirty && SAVE.doc && Date.now() - (SAVE.tryAt || 0) > 3000) { SAVE.tryAt = Date.now(); saveMeta(); }
+  /* an event whose change itself faults (not a failed write) is set aside, so it can never hold up every payout after it */
+  const bad = e => metaTry.threw || (e.tries = (e.tries | 0) + 1) > 40;
+  if (WK_PEND.length) {
+    const keep = [];
+    for (const e of WK_PEND) { if (WK_DONE.has(e.k) || META.wk.sk.indexOf(e.k) >= 0) continue; if (wkSettle(e) || bad(e)) WK_DONE.add(e.k); else keep.push(e); }
+    WK_PEND = keep; if (keep.length) return false;
+  }
   const ev = g.wkEv; if (!ev || !ev.length) return true;
   const me = WKNET.me();
   for (const e of ev) {
     if (!(e.f < conf) || WK_DONE.has(e.k)) continue;
     if (e.ps.indexOf(me) < 0) { WK_DONE.add(e.k); continue; }   // you were not in that room
-    if (!wkSettle(e)) return false;
+    if (!wkSettle(e)) { if (metaTry.threw) { WK_DONE.add(e.k); continue; } e.wf = 1; return false; }   // wf: its write failed (it may ride into the next run)
     WK_DONE.add(e.k);
   }
   return true;
@@ -24996,7 +25014,7 @@ function wkSettle(e) {
       }
     } else if (e.t === 'chair') base = e.pr ? 6 : 100;
     else if (e.t === 'rec') { if (!e.pr && W.rec.indexOf(e.id) < 0) { W.rec.push(e.id); notes.push('Recipe Book: ' + wkRecName(e.id)); } }
-    else if (e.t === 'rk') { if (!e.pr) { const r = OptionalRisk.bookAdd(META.risk, e.id); if (r.added) { META.risk = r.book; if (/^rv:/.test(e.id)) notes.push('Performance Review passed: ' + OptionalRisk.REVIEWS[e.id.slice(3)].name); } } }   // Task 14: the profile's record
+    else if (e.t === 'rk') { if (!e.pr) { const r = OptionalRisk.bookAdd(META.risk, e.id); if (r.added) { META.risk = r.book; const RV = /^rv:/.test(e.id) && OptionalRisk.REVIEWS[e.id.slice(3)]; if (RV) notes.push('Performance Review passed: ' + RV.name); } } }   // Task 14: the profile's record (a Review this build does not know still counts, without a notice)
     else if (e.t === 'bp') { if (!e.pr && WK[e.id] && W.bp.indexOf(e.id) < 0 && !mlv(e.id)) { W.bp.push(e.id); notes.push('Blueprint found: ' + WK[e.id].name + '. Buy it in Character'); } }
     else if (e.t === 'sd') { if (!e.pr && e.op) wkSettleDisc(e.op, notes); }   // Task 17: a shared run's find, into this player's own profile
     else if (e.t === 'my') { if (!e.pr && e.d) wkSettleMys(e.d); }   // Task 17: this player's own Mystery profile change in a shared run
@@ -25040,6 +25058,9 @@ function applyMeta() {
   const on = id => !versus && !g.practice && mlv(id) > 0;
   g.wk = { spare: on('spare'), wider: on('wider'), shelves: on('shelves'), finds: on('finds'), lost: on('lost'), bounty: on('bounty'), beat: on('beat'), twins: on('twins') };
   if (g.wk.spare) p.dice = (p.dice | 0) + 1;
+  /* Audit 2 P0: a confirmed event of the run before (alone: every event is) that could not be saved is not dropped with it */
+  for (const e of g.wkEv || []) if (e.wf && e.f < 0 && !WK_DONE.has(e.k) && META.wk.sk.indexOf(e.k) < 0 && !WK_PEND.some(x => x.k === e.k)) WK_PEND.push(e);
+  WK_PEND = WK_PEND.slice(-64);
   g.wkEv = []; g.bounty = false; g.bountyZ = -1; g.wkRoomPick = -1;
   g.wgSeen = []; g.wgOffer = null; g.wgLog = []; g.rkEnv = 0;   // Task 14: a new run, a new offer per Assignment
   g.runId = 'r' + Date.now().toString(36) + (Math.random() * 1e9 | 0).toString(36) + '.' + (META.runs | 0);   // co-op replaces it with the shared run's id
@@ -34518,7 +34539,11 @@ function resetScene() {
   setView('top'); setPalette('hub'); hubG.visible = true;
   gates.forEach((G, i) => setGate(i, false));
 }
+/* Quit or leave (Audit 2 P0, durable rewards): settle what is confirmed now. Alone every event is; a shared run's later steps are not, so after
+   the shared game stops only this phone's own solo events (frame -1) can settle here (rbCredit settled the shared ones at the confirmed step) */
+function wkQuitFlush() { try { if (WKNET.on()) wkFlush(); else wkFlush(0); if (g.mode === 'play' && !WKNET.on()) secMiles(); } catch (e) { /* nothing to settle */ } }
 function toMenu() {
+  wkQuitFlush();
   if (versus) vsClear();
   g.mode = 'menu'; g.stars = 0; g.ui = null; g.trans = 0; g.p = null;
   HTML.classList.remove('ingame');

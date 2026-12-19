@@ -179,17 +179,19 @@ const PFH = `window.PFT = (() => {
     const target = R.stops[mi].id, orig = R.stops[mi].z;
     if (!ST.goTo(target)) return { early, unm, clue, flag, err: 'mini' };
     const S = curStop(), others = (g.pfShort ? pfUsedZones(R.at, true) : pfUsedZones(R.at));
-    const done0 = R.done.length, log0 = R.log.length, sm0 = META.pf.sm.impostor ? META.pf.sm.impostor.n : 0, gold0 = g.gold;
+    const done0 = R.done.length, log0 = R.log.length, sm0 = META.pf.sm.impostor ? META.pf.sm.impostor.n : 0, gold0 = g.gold, beat0 = META.risk.beat.slice();
     ST.winRoom(); const q = g.queue.slice();
     ST.waitOut();
     const fights = Personnel.tierCount(g.pfRun.fights);
     return { early, unm, clue, flag, tail, sm: S.sm, from: S.smFrom, orig, z: S.z, area: g.area, dup: others.indexOf(S.z) >= 0, q, done: R.done.length - done0, log: R.log.length - log0,
-      n: (META.pf.sm.impostor ? META.pf.sm.impostor.n : 0) - sm0, first: META.pf.sm.impostor ? META.pf.sm.impostor.first : 0, short: g.pfShort | 0, used: pfUsedZones(R.at), ui: g.ui, mode: g.mode, scene: g.scene, at: R.at, mi, rv: JSON.stringify(R.rv || {}), x: JSON.stringify(g.pfRun), title: META.pf.titles.indexOf('impostor') >= 0, clue3: !!META.pf.cons.found['3'], gold: g.gold - gold0, fights, pending: META.pf.c.pending | 0 };`, 20);
+      n: (META.pf.sm.impostor ? META.pf.sm.impostor.n : 0) - sm0, first: META.pf.sm.impostor ? META.pf.sm.impostor.first : 0, short: g.pfShort | 0, used: pfUsedZones(R.at), ui: g.ui, mode: g.mode, scene: g.scene, at: R.at, mi, rv: JSON.stringify(R.rv || {}), x: JSON.stringify(g.pfRun), title: META.pf.titles.indexOf('impostor') >= 0, clue3: !!META.pf.cons.found['3'], gold: g.gold - gold0, fights, pending: META.pf.c.pending | 0, newBeat: META.risk.beat.filter(x => beat0.indexOf(x) < 0) };`, 20);
   const d1 = dis();
   check("16.01/16.07 disguised employee: a tail on their shadow; nothing before the Room is won; walking up then unmasks them (clue 2 of the file)",
     d1 && d1.tail && d1.early === 0 && d1.unm === 1 && d1.clue && d1.flag, d1);
   check("16.09/16.10 the next Manager is an impostor: another zone's Manager nowhere else on the route stands in, and the stop settles once",
     d1 && d1.sm === "impostor" && d1.from === d1.orig && d1.z !== d1.orig && !d1.dup && d1.done === 1 && d1.log === 1 && d1.fights.mini === 1, d1);
+  check("Audit 2 P0 the beaten-opponent record (and the File's Management Directory) names the Manager actually fought, never the one on the sign, at once",
+    d1 && d1.newBeat && d1.newBeat.indexOf("mini:" + d1.z) >= 0 && d1.newBeat.indexOf("mini:" + d1.from) < 0, d1 && { newBeat: d1.newBeat, z: d1.z, from: d1.from });
   check("16.13/16.14/16.15 first defeat: title, discovery, clue 4 and the exclusive Charm on file as pending content (not granted), plus the Manager's own gift",
     d1 && d1.first === 1 && d1.n === 1 && d1.title && d1.clue3 && d1.pending >= 1 && JSON.stringify(d1.q) === JSON.stringify(["gift"]), d1);
   const d2 = dis();
