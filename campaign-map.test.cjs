@@ -55,24 +55,30 @@ test('every bracket, 300 seeds: forks, lanes, counts, convergence, no dead ends'
     const map = M.generate({ seed, wins: w }), B = map.bracket, N = map.nodes, tag = 'wins ' + w + ' seed ' + seed;
     const v = M.validate(map);
     assert.ok(v.ok, tag + ': ' + v.errors.join('; '));
-    // checked again here without the validator: forks of exactly three distinct stops that make up the next row
-    for (const id of [map.start].concat(map.fights.slice(0, -1))) {
-      const n = N[id], next = map.rows[n.row + 1];
-      assert.equal(n.next.length, 3, tag + ' fork at ' + id);
-      assert.deepEqual([...n.next].sort(), [...next].sort(), tag + ' row after ' + id);
-      assert.ok(n.next.every(t => !FIGHT.has(N[t].kind)), tag);
-      const z = n.next.map(t => N[t]).filter(t => t.kind === 'stretch').map(t => t.zone);
-      assert.equal(new Set(z).size, z.length, tag + ' repeated zone after ' + id);
+    // checked again here without the validator: every opponent short of the last, and the start, offer exactly three distinct stops,
+    // and a fork row's choices together make up the next row
+    for (const frow of [[map.start]].concat(map.fightRows.slice(0, -1))) {
+      const next = map.rows[N[frow[0]].row + 1], union = new Set();
+      for (const id of frow) {
+        const n = N[id];
+        assert.equal(n.next.length, 3, tag + ' fork at ' + id);
+        n.next.forEach(t => { assert.ok(next.includes(t), tag + ' ' + id + ' links past the next row'); union.add(t); });
+        assert.ok(n.next.every(t => !FIGHT.has(N[t].kind)), tag);
+        const z = n.next.map(t => N[t]).filter(t => t.kind === 'stretch').map(t => t.zone);
+        assert.equal(new Set(z).size, z.length, tag + ' repeated zone after ' + id);
+      }
+      assert.deepEqual([...union].sort(), [...next].sort(), tag + ' row after ' + frow[0]);
     }
     map.rows.forEach((row, i) => {
       if (!i) return;
-      if (FIGHT.has(N[row[0]].kind)) assert.equal(row.length, 1, tag + ' fight row ' + i);
+      if (FIGHT.has(N[row[0]].kind)) { assert.ok(row.length >= 1 && row.length <= M.WIDTH[N[row[0]].kind].max, tag + ' fight row ' + i); assert.ok(row.every(id => N[id].kind === N[row[0]].kind)); }
       else { assert.ok(row.length >= 2 && row.length <= 5, tag + ' lanes ' + row.length); lanesSeen.add(row.length); }
     });
     assert.equal(N[map.end].kind, 'chairman');
     assert.equal(map.end, map.rows[map.rows.length - 1][0]);
     assert.equal(N[map.end].next.length, 0);
-    assert.deepEqual(map.fights.map(id => N[id].kind), M.fightOrder(B.minis, B.mains), tag);
+    assert.deepEqual(map.fightRows.map(r => N[r[0]].kind), M.fightOrder(B.minis, B.mains), tag);
+    assert.deepEqual(map.fights, [].concat(...map.fightRows), tag);
     // every sub-path between two fights, listed out: same stretch count, no fight inside, no dead end
     const gaps = M.gapPaths(map);
     let total = 1n, zeroForks = 0;
@@ -83,9 +89,14 @@ test('every bracket, 300 seeds: forks, lanes, counts, convergence, no dead ends'
       assert.ok(g.paths.every(p => p.every(id => !FIGHT.has(N[id].kind))), tag + ' bypass');
       const k = [...ks][0];
       if (k === 0 && g.from !== map.start) zeroForks++;
+      assert.ok(g.paths.every(p => p.length >= 1), tag + ' a fight straight after a fight');
       total *= BigInt(g.paths.length);
     }
-    assert.equal(total, v.paths, tag + ' path count');
+    // the validator's path count, recounted here node by node
+    const ways = { [map.start]: 1n };
+    for (const row of map.rows) for (const id of row) for (const t of N[id].next) ways[t] = (ways[t] || 0n) + ways[id];
+    assert.equal(ways[map.end], v.paths, tag + ' path count');
+    assert.ok(total >= v.paths, tag);
     assert.equal(gaps.reduce((a, g) => a + count(map, g.paths[0], 'stretch'), 0), B.stretches, tag);
     assert.ok(zeroForks >= 2, tag + ': a fork between fights with no stretch');
     assert.ok(M.distinctPath(map), tag + ': a path with no repeated zone');
@@ -108,7 +119,7 @@ test('every full path, listed one by one, in the two shortest brackets', () => {
       assert.equal(count(map, p, 'mini'), B.minis);
       assert.equal(count(map, p, 'main'), B.mains);
       assert.equal(count(map, p, 'chairman'), 1);
-      for (const f of map.fights) assert.ok(p.includes(f), 'every path meets ' + f);
+      for (const r of map.fightRows) assert.equal(r.filter(f => p.includes(f)).length, 1, 'every path meets one opponent of each fight row');
       for (let i = 1; i < p.length; i++) assert.ok(map.nodes[p[i - 1]].next.includes(p[i]));
     }
     assert.equal(seen.size, paths.length);
@@ -191,7 +202,7 @@ test('fixtures: unresolved stops and made-up zones stay in tests, any spacing va
   const order = ['main', 'mini', 'main', 'mini', 'mini', 'main', 'mini', 'main', 'mini', 'chairman'];
   const om = M.generate({ seed: 8, wins: 10, order });
   assert.ok(M.validate(om).ok);
-  assert.deepEqual(om.fights.map(id => om.nodes[id].kind), order);
+  assert.deepEqual(om.fightRows.map(r => om.nodes[r[0]].kind), order);
   // bad fixtures fail loudly instead of making a short map
   assert.throws(() => M.generate({ seed: 1, wins: 10, gaps: [1, 1, 1] }));
   assert.throws(() => M.generate({ seed: 1, wins: 10, order: ['mini', 'chairman'] }));

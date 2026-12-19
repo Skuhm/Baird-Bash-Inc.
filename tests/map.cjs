@@ -146,7 +146,28 @@ const HELP = `window.MT = (() => {
     resumeGame();
     localStorage.removeItem('bbi_route'); startGame(1); MT.settleUi(); pauseGame(); o.hiddenClassic = $('pauseMap').classList.contains('hidden'); resumeGame();
     return o;`);
-  check("pause shows the map in a map run, and not in a crossroads run", pz.shown && pz.nodes === pz.want && /Next:/.test(pz.info) && /8 STRETCHES/.test(pz.head) && pz.hiddenClassic, pz);
+  check("pause shows the map in a map run, and not in a crossroads run", pz.shown && pz.nodes === pz.want && /Next:/.test(pz.info) && /8 ASSIGNMENTS/.test(pz.head) && /5 MANAGERS/.test(pz.head) && /4 DIRECTORS/.test(pz.head) && /Next fight: Manager/.test(pz.info) && pz.hiddenClassic, pz);
+
+  /* 6. Task 10: doors name Assignments, Managers, Directors and the Chief Executive, preview danger and the next opponents, and a door
+     offered at an earlier position is refused */
+  const dr = J(`localStorage.setItem('bbi_route', 'map'); META.wins = 4; startGame(1); MT.settleUi();
+    const hub = g.doors.slice(), texts = hub.map(d => stopDoor(d.stop)), o = { from: hub.map(d => d.from), start: g.route.cm.run.at };
+    o.rules = texts.map(t => t.rule); o.lines = texts.map(t => t.line);
+    const R = g.route, cm = R.cm, map = cm.map;
+    const all = R.stops.map((S, i) => stopDoor(i)), byT = t => all.filter((d, i) => R.stops[i].t === t).map(d => d.rule + ' | ' + d.line);
+    o.mini = byT('mini')[0]; o.boss = byT('boss')[0]; o.chair = byT('chair')[0];
+    o.miniRow = map.fightRows.map(r => r.length);
+    // take the first door, finish that stop, then try a door left over from the start hub
+    const d0 = hub[0];
+    hubGo(d0); o.at1 = R.at; stopSettle(true); o.runAt = g.route.cm.run.at;
+    o.staleRefused = enterStop(hub[1].stop, hub[1].from) === false && g.route.cm.run.cur === null;
+    const nx = routeNext()[0]; o.freshOk = enterStop(nx, g.route.cm.run.at) === true;
+    o.line = routeLine();
+    return o;`);
+  check("doors use the Planning 3 names, preview danger and the next opponents, and a stale door is refused",
+    dr.from.every((f) => f === dr.start) && dr.rules.every((r) => /^(Assignment · (\w+ · )?\d Rooms|Merchant)/.test(r)) && dr.lines.every((l) => /Danger \d of 4/.test(l) && /then Manager /.test(l)) &&
+      /^Manager · /.test(dr.mini) && /then Director /.test(dr.mini) && /^Director · /.test(dr.boss) && /^Chief Executive/.test(dr.chair) &&
+      dr.staleRefused && dr.freshOk && / Assignments and fights · /.test(dr.line), dr);
 
   console.log(fails.length ? "\n" + fails.length + " FAILED: " + fails.join(" | ") : "\nall passed");
   await p.close();

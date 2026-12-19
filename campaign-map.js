@@ -1,11 +1,13 @@
 'use strict';
-// Branching campaign map from BBI-World-Map-Plan.md. Pure data and rules: no DOM, no game globals.
-// A map is a stack of rows. Row 0 is the start. Every fight (mini, main, Chairman) is a row of one node
-// that every path passes through. The row after the start and after every nonfinal fight has exactly three
-// nodes, all linked from that fight. Other ordinary rows have two to five lanes. Stretch counts are kept per
-// gap between fights, so every path has the same number of stretches, minis, mains and one Chairman.
+// Branching campaign map from BBI-World-Map-Plan.md and BBI-Planning-3-Handoff.md (Task 10). Pure data and rules: no DOM, no game globals.
+// A map is a stack of rows of Nodes. Row 0 is the start. Every fight (Manager, Director, Chief Executive) is a row of one to three
+// opponents of that tier, and every path crosses each fight row once: Managers branch, Directors branch or converge, the Chief Executive
+// (the Chairman) converges. The start and every opponent short of the last lead to exactly three choices. Other ordinary rows have two to
+// five lanes. Assignment (stretch) counts are kept per gap between fights, so every path meets the same number of Assignments, Managers,
+// Directors and one Chief Executive. Internal ids keep their old names: stretch = Assignment, mini = Manager, main = Director,
+// chairman = Chief Executive.
 const CampaignMap = (() => {
-  const VERSION = 1;
+  const VERSION = 2;
   // Confirmed campaign victories at run start. The table is data: going past eight stretches needs new counts.
   const BRACKETS = Object.freeze([
     { wins: 0, stretches: 3, minis: 2, mains: 2 },
@@ -17,10 +19,54 @@ const CampaignMap = (() => {
   ].map(b => Object.freeze(b)));
   const FORK = 3, LANES = Object.freeze({ min: 2, max: 5 }), ROOMS = Object.freeze({ min: 3, max: 5 });
   const FIGHT = { mini: 1, main: 1, chairman: 1 };
+  // opponents on one fight row: Managers branch between up to three, Directors one (converge) or two (branch), one Chief Executive
+  const WIDTH = Object.freeze({ mini: Object.freeze({ min: 1, max: 3 }), main: Object.freeze({ min: 1, max: 2 }), chairman: Object.freeze({ min: 1, max: 1 }) });
   const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman'];
   const ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
-  // The live game's catalog: eight zones, each with one mini and one main boss, keyed by zone id.
-  const GAME_CATALOG = Object.freeze({ zones: ZONES, minis: ZONES, mains: ZONES, chairman: 'final' });
+  // The live game's catalog: eight zones, each with one Manager (mini) and one Director (main), keyed by zone id. No corporate Director
+  // (one with no home zone) exists yet: the roster report names the shortage.
+  const GAME_CATALOG = Object.freeze({ zones: ZONES, minis: ZONES, mains: ZONES, corporate: Object.freeze([]), chairman: 'final' });
+
+  /* ----- world and vocabulary (BBI-Planning-3-Handoff.md, 10). Names only: ids, saves and profile keys stay as they were ----- */
+  function deepFreeze(o) { Object.values(o).forEach(v => { if (v && typeof v === 'object') deepFreeze(v); }); return Object.freeze(o); }
+  const WORLD = deepFreeze({
+    company: 'Baird Brawl Inc.',
+    setting: 'a Fortune 500 skyscraper, staffed by ordinary employees and y\u014dkai',
+    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Merchant', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
+    // the management ladder. The Founder sits above the executives: reserved, never generated, no fight yet
+    tiers: [
+      { kind: 'mini', id: 'manager', name: 'Manager', role: 'mini-boss', rank: 1 },
+      { kind: 'main', id: 'director', name: 'Director', role: 'boss', rank: 2 },
+      { kind: 'chairman', id: 'chief', name: 'Chief Executive', role: 'final boss', rank: 3 },
+      { kind: null, id: 'founder', name: 'Founder', role: 'ultimate boss above the executives', rank: 4, reserved: true },
+    ],
+    chiefs: [{ id: 'final', name: 'The Chairman', first: true }],
+    // Zones and the Professions approved so far. The Drum Vaults' Profession (DJ or security) is still open; the others have none yet
+    zones: {
+      crawl: { name: 'The Crawl', profession: null }, bullet: { name: 'Barrage Halls', profession: 'policework' },
+      crucible: { name: 'Crucible', profession: 'firefighting' }, swarm: { name: 'Mothlight', profession: 'extermination' },
+      drum: { name: 'Drum Vaults', profession: null }, plunge: { name: 'Plunge', profession: null },
+      trials: { name: 'Trial Halls', profession: null }, vault: { name: 'Trap Vault', profession: null },
+    },
+    professions: { policework: 'Policework', firefighting: 'Firefighting', extermination: 'Extermination' },
+    species: { employee: 'Ordinary employee', yokai: 'Y\u014dkai' },
+    open: ['Drum Vaults Profession (DJ or security)', 'promotion ranks and career gates', 'Founder encounter and ending', 'Employee of the Month'],
+  });
+  function term(kind) { return WORLD.terms[kind] || kind; }
+  function tierOf(kind) { return WORLD.tiers.find(t => t.kind === kind && kind) || null; }
+  function zoneInfo(z) { const Z = WORLD.zones[z]; return Z ? { id: z, name: Z.name, profession: Z.profession, professionName: Z.profession ? WORLD.professions[Z.profession] : null } : null; }
+  // Victories advance promotions toward Chief Executive. Rank titles and gates are open; the route bracket is the approved ladder so far
+  function career(wins, table) {
+    const B = bracketFor(wins, table);
+    return { victories: B.wins, bracket: B.index, brackets: (table || BRACKETS).length, nextAt: B.to === null ? null : B.to + 1, toward: 'Chief Executive', ranks: null };
+  }
+  // an employee: species, job and seniority are independent fields; none is read from another
+  function identity(p) {
+    const o = p || {};
+    return { species: Object.prototype.hasOwnProperty.call(WORLD.species, o.species) ? o.species : null,
+      job: typeof o.job === 'string' && Object.prototype.hasOwnProperty.call(WORLD.professions, o.job) ? o.job : null,
+      seniority: confirmedWins(o.wins) };
+  }
 
   function fail(msg) { throw new Error('CampaignMap: ' + msg); }
   function check(ok, msg) { if (!ok) fail(msg); }
@@ -71,11 +117,33 @@ const CampaignMap = (() => {
     const C = c || GAME_CATALOG;
     check(Array.isArray(C.zones) && C.zones.length >= LANES.max, 'catalog needs at least ' + LANES.max + ' zones');
     check(Array.isArray(C.minis) && Array.isArray(C.mains) && C.chairman, 'catalog needs minis, mains and a Chairman');
-    check(new Set(C.zones).size === C.zones.length && new Set(C.minis).size === C.minis.length && new Set(C.mains).size === C.mains.length, 'catalog ids repeat');
+    const corp = Array.isArray(C.corporate) ? C.corporate : [];
+    check(new Set(C.zones).size === C.zones.length && new Set(C.minis).size === C.minis.length && new Set(C.mains.concat(corp)).size === C.mains.length + corp.length, 'catalog ids repeat');
     return C;
   }
+  const corpOf = C => (Array.isArray(C.corporate) ? C.corporate : []);
+  // a boss's home zone (Profession), when it has one: the game's bosses are keyed by zone id; a corporate Director has none
+  const homeOf = (C, b) => (corpOf(C).indexOf(b) >= 0 ? null : C.zoneOf && C.zoneOf[b] !== undefined ? C.zoneOf[b] : b);
+  // How many opponents each fight row offers. Every opponent of a tier is distinct across the whole map, so no path can meet one twice;
+  // the roster caps the total. Managers branch wherever the roster allows; Directors branch on some rows and converge on others.
+  function widthPlan(order, C, r) {
+    const w = order.map(() => 1);
+    const pool = { mini: C.minis.length, main: C.mains.length + corpOf(C).length };
+    for (const t of ['mini', 'main']) {
+      const idx = []; order.forEach((f, i) => { if (f === t) idx.push(i); });
+      let budget = pool[t] - idx.length;
+      if (t === 'mini') {
+        for (const i of shuffled(r, idx)) if (budget > 0) { w[i]++; budget--; }
+        for (const i of shuffled(r, idx)) if (budget > 0 && w[i] < WIDTH.mini.max && r() < 0.4) { w[i]++; budget--; }
+      } else {
+        shuffled(r, idx).forEach((i, j) => { if (budget > 0 && (j === 0 || (j > 1 && r() < 0.5))) { w[i]++; budget--; } });
+      }
+    }
+    return w;
+  }
   // opts: seed, wins (confirmed victories at run start), catalog, and for tests only: order, gaps (stretches per gap),
-  // merchantRows (extra non-stretch rows per gap), filler (kind used for non-stretch ordinary stops), table.
+  // merchantRows (extra non-stretch rows per gap), fillers (kinds used for non-stretch ordinary stops, default the merchant; filler: one kind),
+  // widths (opponents per fight row), table.
   // Some path always crosses distinct zones when the catalog has enough of them; a layout that offers none is redrawn.
   function generate(opts) {
     let map = null;
@@ -95,44 +163,60 @@ const CampaignMap = (() => {
     const gaps = order.length;
     const k = o.gaps ? o.gaps.slice() : stretchGaps(B.stretches, gaps, r);
     check(k.length === gaps && k.reduce((a, b) => a + b, 0) === B.stretches, 'stretches per gap do not match the bracket');
-    const extraRows = o.merchantRows ? o.merchantRows.slice() : k.map(n => (n === 0 ? 1 : r() < 0.5 ? 1 : 0));
+    const fillers = (o.fillers || (o.filler ? [o.filler] : ['merchant'])).slice();
+    check(fillers.length && new Set(fillers).size === fillers.length && fillers.every(f => typeof f === 'string' && !FIGHT[f] && f !== 'start' && f !== 'stretch'), 'fillers');
+    const hasMerchant = fillers.indexOf('merchant') >= 0;
+    // a merchant on every way out of the start: the opening gap always holds one non-stretch row, of merchants
+    const extraRows = o.merchantRows ? o.merchantRows.slice() : k.map((n, g) => (n === 0 || (g === 0 && hasMerchant) ? 1 : r() < 0.5 ? 1 : 0));
     check(extraRows.length === gaps && extraRows.every((m, g) => m >= 0 && k[g] + m >= 1), 'every gap needs at least one row');
-    const filler = o.filler || 'merchant';
-    const minis = shuffled(r, C.minis), mains = shuffled(r, C.mains);
-    check(minis.length >= B.minis && mains.length >= B.mains, 'catalog has too few bosses for this bracket');
-    let mi = 0, ma = 0;
+    const opening = hasMerchant && extraRows[0] >= 1;
+    const widths = o.widths ? o.widths.slice() : widthPlan(order, C, r);
+    check(widths.length === gaps && widths.every((x, i) => Number.isInteger(x) && x >= 1 && x <= WIDTH[order[i]].max), 'fight widths');
+    const pools = { mini: shuffled(r, C.minis), main: shuffled(r, C.mains.concat(corpOf(C))) };
+    for (const t of ['mini', 'main']) check(widths.reduce((a, x, i) => a + (order[i] === t ? x : 0), 0) <= pools[t].length, 'catalog has too few bosses for this bracket');
 
-    const nodes = {}, rows = [], fights = [];
+    const nodes = {}, rows = [], fightRows = [];
     const rep = {};   // rep[id][zone]: the most times any path to this node has met the zone
     const use = {};   // how often each zone already appears on the map
+    const par = {};   // parents of each node
     const add = (row, kind, extra) => {
       const id = 'n' + row + '.' + rows[row].length;
       const n = Object.assign({ id, row, lane: rows[row].length, kind, next: [] }, extra || {});
-      nodes[id] = n; rows[row].push(id); return n;
+      nodes[id] = n; rows[row].push(id); par[id] = []; return n;
     };
-    const link = (a, b) => { if (a.next.indexOf(b.id) < 0) a.next.push(b.id); };
+    const link = (a, b) => { if (a.next.indexOf(b.id) < 0) { a.next.push(b.id); par[b.id].push(a.id); } };
     const repOf = parents => { const m = {}; for (const p of parents) for (const z in rep[p.id]) m[z] = Math.max(m[z] || 0, rep[p.id][z]); return m; };
+    // filler kinds: siblings (stops offered from the same place) differ where the list allows; the opening gap is all merchants
+    const fillKind = (n, made, g) => {
+      if (g === 0 && opening) return 'merchant';
+      const sib = new Set();
+      for (const m of made) if (m !== n && m.kind !== 'F' && fillers.indexOf(m.kind) >= 0 && par[m.id].some(p => par[n.id].indexOf(p) >= 0)) sib.add(m.kind);
+      const free = fillers.filter(f => !sib.has(f));
+      const list = free.length ? free : fillers;
+      return list[pickN(r, list.length)];
+    };
 
     rows.push([]); const start = add(0, 'start'); rep[start.id] = {};
     let prev = [start];
     for (let g = 0; g < gaps; g++) {
-      const ks = k[g], total = ks + extraRows[g];
-      let cs = new Map([[prev[0].id, 0]]);   // stretches met so far inside this gap, the same on every path to a node
+      const ks = k[g], total = ks + extraRows[g], gapRow = rows.length;
+      const cs = new Map(prev.map(p => [p.id, 0]));   // stretches met so far inside this gap, the same on every path to a node
       for (let j = 1; j <= total; j++) {
         const row = rows.length; rows.push([]);
-        const allowed = c => { const out = []; if (c + 1 <= ks) out.push('stretch'); if (j - 1 - c + 1 <= total - ks) out.push(filler); return out; };
-        const made = [], parentsOf = new Map();
-        const plan = j === 1 ? forkPlan(r, allowed(0)) : rowPlan(r, prev, cs, allowed);
+        const allowed = c => { const out = []; if (c + 1 <= ks) out.push('S'); if (j - 1 - c + 1 <= total - ks) out.push('F'); return out; };
+        const made = [];
+        const fk = g === 0 && opening ? 1 : fillers.length;   // the opening gap's non-stretch stops are all merchants
+        const plan = j === 1 ? forkPlan(r, prev, allowed(0), fk) : rowPlan(r, prev, cs, allowed, fk);
         for (const slot of plan) {
-          const n = add(row, slot.kind); made.push(n);
-          parentsOf.set(n.id, (slot.from || [prev[0].id]).map(id => nodes[id]));
-          (slot.from || [prev[0].id]).forEach(id => link(nodes[id], n));
+          const n = add(row, slot.kind === 'S' ? 'stretch' : 'F'); made.push(n);
+          slot.from.forEach(id => link(nodes[id], n));
           cs.set(n.id, slot.c);
         }
+        for (const n of made) if (n.kind === 'F') n.kind = fillKind(n, made, g);
         // zones: distinct within the row, each picked to keep the worst path's repeats lowest
         const used = new Set();
         for (const n of made) {
-          const ps = parentsOf.get(n.id), base = repOf(ps);
+          const base = repOf(par[n.id].map(id => nodes[id]));
           if (n.kind === 'stretch') {
             const cand = shuffled(r, C.zones).filter(z => !used.has(z));
             check(cand.length, 'not enough zones for a row');
@@ -145,34 +229,69 @@ const CampaignMap = (() => {
         }
         prev = made;
       }
+      // the fight row: the last row splits, left to right, into one group per opponent; every stop in a group leads to that opponent
       const row = rows.length; rows.push([]);
-      const f = order[g];
-      const fight = add(row, f, f === 'mini' ? { boss: minis[mi++] } : f === 'main' ? { boss: mains[ma++] } : { boss: C.chairman });
-      prev.forEach(p => link(p, fight));
-      rep[fight.id] = repOf(prev);
-      fights.push(fight.id);
-      prev = [fight];
+      const f = order[g], w = Math.min(widths[g], prev.length);
+      const cuts = shuffled(r, prev.map((_, i) => i).slice(1)).slice(0, w - 1).sort((a, b) => a - b);
+      const groups = []; { let s = 0; for (const c of cuts.concat([prev.length])) { groups.push(prev.slice(s, c)); s = c; } }
+      const made = [];
+      for (const grp of groups) {
+        const fight = add(row, f); made.push(fight);
+        grp.forEach(p => link(p, fight));
+        rep[fight.id] = repOf(grp);
+        fight.seed = hash(seed + ':' + fight.id);
+        if (f === 'chairman') { fight.boss = C.chairman; continue; }
+        // Profession first: an opponent from a zone worked on the way here, when one is left
+        // (zones of this gap's Assignments; after a gap with none, any zone worked earlier on a way here)
+        const workedSince = floor => { const out = new Set(), seen = new Set(), stack = grp.map(p => p.id);
+          while (stack.length) { const id = stack.pop(); if (seen.has(id) || nodes[id].row < floor) continue; seen.add(id); if (nodes[id].zone) out.add(nodes[id].zone); par[id].forEach(q => stack.push(q)); }
+          return out; };
+        const pool = pools[f];
+        let worked = workedSince(gapRow), pref = pool.filter(b => worked.has(homeOf(C, b)));
+        if (!pref.length) { worked = workedSince(0); pref = pool.filter(b => worked.has(homeOf(C, b))); }
+        const take = pref.length && (f === 'mini' || r() < 0.6) ? pref : pool;
+        const b = take[pickN(r, take.length)];
+        pool.splice(pool.indexOf(b), 1);
+        fight.boss = b;
+      }
+      fightRows.push(made.map(n => n.id));
+      prev = made;
     }
     const map = { v: VERSION, id: 'm' + VERSION + '.' + B.index + '.' + seed.toString(36), seed, bracket: Object.assign({}, B),
-      rows, nodes, start: start.id, end: fights[fights.length - 1], fights };
+      rows, nodes, start: start.id, end: fightRows[fightRows.length - 1][0], fights: [].concat(...fightRows), fightRows,
+      rules: { opening, fillers } };
     map.sig = signature(map);
     map.stretchesFit = C.zones.length >= B.stretches;
     return map;
   }
-  // three children of a start or fight node, each a stretch or a non-stretch stop
-  function forkPlan(r, kinds) {
-    return [0, 1, 2].map(() => { const kind = kinds[pickN(r, kinds.length)]; return { kind, from: null, c: kind === 'stretch' ? 1 : 0 }; });
+  // the row after the start or a fight row: three choices from each, in overlapping windows of three, so k opponents (1 to 3) lead on to
+  // 3, 4 or 5 stops. Where a stretch may stand, a window holds no two stops of the same non-stretch kind (a choice of three purposes).
+  function forkPlan(r, parents, kinds, fillerKinds) {
+    const k = parents.length, S = k === 1 ? 3 : k === 2 ? (r() < 0.5 ? 4 : 5) : 5;
+    const starts = k === 1 ? [0] : k === 2 ? [0, S - 3] : [0, 1, 2];
+    const wins = starts.map(s => [s, s + 1, s + 2]);
+    const limit = kinds.indexOf('S') >= 0 ? fillerKinds : Infinity;
+    const kind = [];
+    for (let s = 0; s < S; s++) {
+      const full = wins.some(W => W.indexOf(s) >= 0 && W.filter(x => x < s && kind[x] === 'F').length >= limit);
+      const cand = kinds.filter(x => !(x === 'F' && full));
+      const list = cand.length ? cand : kinds;
+      kind.push(list[pickN(r, list.length)]);
+    }
+    return kind.map((kd, s) => ({ kind: kd, c: kd === 'S' ? 1 : 0, from: parents.filter((p, i) => wins[i].indexOf(s) >= 0).map(p => p.id) }));
   }
   // later rows: each parent gets one or two children, neighbours may share one, nothing crosses, two to five lanes
-  function rowPlan(r, prev, cs, allowed) {
+  function rowPlan(r, prev, cs, allowed, fillerKinds) {
     for (let t = 0; t < 60; t++) {
       const loose = t < 50;
       const plan = [];
       for (const p of prev) {
-        const c = cs.get(p.id), kinds = allowed(c), want = loose && r() < 0.35 ? 2 : 1;
+        const c = cs.get(p.id), kinds = allowed(c);
+        const two = kinds.length === 2 || kinds[0] === 'S' || fillerKinds > 1;   // never two merchants side by side from one stop
+        const want = loose && two && r() < 0.35 ? 2 : 1;
         for (let s = 0; s < want; s++) {
           const kind = want === 2 && kinds.length === 2 ? kinds[s] : kinds[pickN(r, kinds.length)];
-          const cc = c + (kind === 'stretch' ? 1 : 0), last = plan[plan.length - 1];
+          const cc = c + (kind === 'S' ? 1 : 0), last = plan[plan.length - 1];
           if (s === 0 && last && loose && last.kind === kind && last.c === cc && last.from[last.from.length - 1] !== p.id && r() < 0.5) { last.from.push(p.id); continue; }
           plan.push({ kind, c: cc, from: [p.id] });
         }
@@ -194,7 +313,7 @@ const CampaignMap = (() => {
     const okKinds = new Set(KINDS.concat(o.allowKinds || []));
     const N = map && map.nodes, R = map && map.rows;
     if (!N || !Array.isArray(R) || !R.length) return { ok: false, errors: ['no map'] };
-    const B = map.bracket;
+    const B = map.bracket, v2 = map.v >= 2;
     const isFight = id => !!FIGHT[N[id].kind];
     const all = Object.keys(N);
     let listed = 0;
@@ -210,8 +329,10 @@ const CampaignMap = (() => {
         if (!(n.len >= ROOMS.min && n.len <= ROOMS.max)) err('stretch ' + id + ' has ' + n.len + ' rooms');
         if (!n.zone) err('stretch ' + id + ' has no zone');
       }
+      if (FIGHT[n.kind] && !n.boss) err('fight ' + id + ' has no opponent');
       if (n.kind !== 'chairman' && !n.next.length) err('dead end at ' + id);
     }
+    if (errors.length) return { ok: false, errors };
     if (R[0].length !== 1 || N[R[0][0]].kind !== 'start' || map.start !== R[0][0]) err('the map must open with one start');
     if (all.filter(id => N[id].kind === 'start').length !== 1) err('more than one start');
     const chair = all.filter(id => N[id].kind === 'chairman');
@@ -222,22 +343,33 @@ const CampaignMap = (() => {
       if (c.next.length) err('the Chairman must end the run');
       if (map.end !== c.id) err('map end is not the Chairman');
     }
+    // fight rows: one to three opponents of one tier and nothing else; ordinary rows: two to five lanes
+    const fightRows = [];
     R.forEach((row, i) => {
       const fights = row.filter(isFight);
-      if (fights.length && row.length !== 1) err('row ' + i + ' mixes a fight with other stops');
-      if (!fights.length && i > 0 && (row.length < LANES.min || row.length > LANES.max)) err('row ' + i + ' has ' + row.length + ' lanes');
+      if (!fights.length) { if (i > 0 && (row.length < LANES.min || row.length > LANES.max)) err('row ' + i + ' has ' + row.length + ' lanes'); return; }
+      fightRows.push(row);
+      if (fights.length !== row.length) err('row ' + i + ' mixes a fight with other stops');
+      const kinds = new Set(row.map(id => N[id].kind));
+      if (kinds.size !== 1) err('row ' + i + ' mixes fight tiers');
+      const kd = N[row[0]].kind, W = WIDTH[kd];
+      if (W && (row.length < W.min || row.length > W.max)) err('row ' + i + ' offers ' + row.length + ' ' + kd + ' opponents');
     });
-    // forks: the start and every nonfinal fight lead to exactly three distinct stops, which make up the next row
-    for (const id of all) {
-      const n = N[id];
-      if (n.kind !== 'start' && !(FIGHT[n.kind] && n.kind !== 'chairman')) continue;
-      if (n.next.length !== FORK) err(id + ' (' + n.kind + ') offers ' + n.next.length + ' choices');
-      const nextRow = R[n.row + 1] || [];
-      if (nextRow.length !== n.next.length || nextRow.some(t => n.next.indexOf(t) < 0)) err('the row after ' + id + ' is not exactly its choices');
-      const kids = n.next.map(t => N[t]).filter(Boolean);
-      if (kids.some(t => FIGHT[t.kind])) err(id + ' leads straight to a fight');
-      const keys = kids.map(t => t.kind + ':' + (t.kind === 'stretch' ? t.zone : t.id));
-      if (new Set(keys).size !== keys.length) err('the choices after ' + id + ' repeat');
+    if (errors.length) return { ok: false, errors };
+    // forks: the start and every nonfinal fight lead to exactly three distinct stops, and together a fork row's choices make up the next row
+    const forkRows = [R[0]].concat(fightRows.filter(row => N[row[0]].kind !== 'chairman'));
+    for (const frow of forkRows) {
+      const nextRow = R[N[frow[0]].row + 1] || [], union = new Set();
+      for (const id of frow) {
+        const n = N[id];
+        n.next.forEach(t => union.add(t));
+        if (n.next.length !== FORK) err(id + ' (' + n.kind + ') offers ' + n.next.length + ' choices');
+        const kids = n.next.map(t => N[t]).filter(Boolean);
+        if (kids.some(t => FIGHT[t.kind])) err(id + ' leads straight to a fight');
+        const keys = kids.map(t => t.kind + ':' + (t.kind === 'stretch' ? t.zone : t.id));
+        if (new Set(keys).size !== keys.length) err('the choices after ' + id + ' repeat');
+      }
+      if (union.size !== nextRow.length || nextRow.some(t => !union.has(t))) err('the row after ' + frow[0] + ' is not exactly its choices');
     }
     // sibling stretches are different zones
     for (const id of all) {
@@ -254,30 +386,62 @@ const CampaignMap = (() => {
     lo[map.start] = val(map.start); hi[map.start] = val(map.start);
     const parents = {}; all.forEach(id => { parents[id] = []; });
     all.forEach(id => N[id].next.forEach(t => parents[t].push(id)));
+    const before = {}; before[map.start] = 0;   // stretches and fights met before a stop: its danger, the same on every path
+    const met = {}; met[map.start] = new Set();   // the opponents any path to a stop has already met
     for (let i = 1; i < R.length; i++) for (const id of R[i]) {
       const ps = parents[id].filter(p => lo[p]);
       if (!ps.length) { err('unreachable stop ' + id); continue; }
       from[id] = ps.reduce((a, p) => a + from[p], 0n);
       const v = val(id); lo[id] = {}; hi[id] = {};
       for (const key of KEYS) { lo[id][key] = Math.min(...ps.map(p => lo[p][key])) + v[key]; hi[id][key] = Math.max(...ps.map(p => hi[p][key])) + v[key]; }
+      const b = new Set(ps.map(p => before[p] + (N[p].kind === 'stretch' || FIGHT[N[p].kind] ? 1 : 0)));
+      if (b.size !== 1) err('paths reach ' + id + ' at different depths'); before[id] = [...b][0];
+      const m = new Set(); ps.forEach(p => met[p].forEach(x => m.add(x)));
+      if (FIGHT[N[id].kind]) { const key = N[id].kind + ':' + N[id].boss; if (m.has(key)) err('a path meets ' + N[id].boss + ' twice (' + N[id].kind + ')'); m.add(key); }
+      met[id] = m;
     }
     for (let i = R.length - 1; i >= 0; i--) for (const id of R[i]) to[id] = N[id].kind === 'chairman' ? 1n : N[id].next.reduce((a, t) => a + (to[t] || 0n), 0n);
     if (errors.length) return { ok: false, errors };
     for (const id of all) if (to[id] === 0n) err('no way to the Chairman from ' + id);
     const total = from[map.end];
-    for (const id of all) if (isFight(id) && from[id] * to[id] !== total) err('a path bypasses ' + id);
+    // every path crosses each fight row once: no way past a required fight
+    for (const row of fightRows) if (row.reduce((a, id) => a + from[id] * to[id], 0n) !== total) err('a path bypasses the fight at row ' + N[row[0]].row);
     const L = lo[map.end], H = hi[map.end];
     const want = { stretch: B.stretches, mini: B.minis, main: B.mains, chairman: 1, fight: B.minis + B.mains + 1 };
     for (const key of KEYS) if (L[key] !== want[key] || H[key] !== want[key]) err('paths meet ' + L[key] + ' to ' + H[key] + ' ' + key + ', want ' + want[key]);
     if (want.fight !== want.stretch + 2) err('fights must exceed stretches by two');
-    // the fights in order, and distinct bosses
-    const order = R.filter(row => isFight(row[0])).map(row => row[0]);
-    if (JSON.stringify(order) !== JSON.stringify(map.fights)) err('fight list does not match the rows');
-    const bosses = k => order.filter(id => N[id].kind === k).map(id => N[id].boss);
-    if (new Set(bosses('mini')).size !== bosses('mini').length) err('a mini repeats');
-    if (new Set(bosses('main')).size !== bosses('main').length) err('a main boss repeats');
+    if (JSON.stringify([].concat(...fightRows)) !== JSON.stringify(map.fights)) err('fight list does not match the rows');
+    if (map.fightRows && JSON.stringify(map.fightRows) !== JSON.stringify(fightRows)) err('fight rows do not match the map');
+    if (!v2) {   // a map from before Task 10: one opponent per fight, distinct across the map
+      const bosses = k => map.fights.filter(id => N[id].kind === k).map(id => N[id].boss);
+      if (fightRows.some(r => r.length !== 1)) err('a version 1 map has one opponent per fight');
+      if (new Set(bosses('mini')).size !== bosses('mini').length) err('a mini repeats');
+      if (new Set(bosses('main')).size !== bosses('main').length) err('a main boss repeats');
+    } else {
+      // a choice of purposes: a fork offers the same non-stretch stop twice only where its gap holds no stretch (nothing else to offer)
+      for (const frow of forkRows) {
+        const nextFight = fightRows.find(r => N[r[0]].row > N[frow[0]].row);
+        const gapStretches = lo[nextFight[0]].stretch - lo[frow[0]].stretch;
+        for (const id of frow) {
+          const ks = N[id].next.map(t => N[t].kind).filter(k => k !== 'stretch');
+          if (gapStretches > 0 && new Set(ks).size !== ks.length) err('the choices after ' + id + ' offer the same stop twice');
+        }
+      }
+      // ordinary stops never offer the same non-stretch stop twice
+      for (const id of all) {
+        if (id === map.start || FIGHT[N[id].kind]) continue;
+        const ks = N[id].next.map(t => N[t].kind).filter(k => k !== 'stretch' && !FIGHT[k]);
+        if (new Set(ks).size !== ks.length) err('two choices from ' + id + ' are the same stop');
+      }
+      // a merchant can be reached on every way out of the start, before the first fight
+      if (map.rules && map.rules.opening) {
+        const firstFightRow = N[map.fights[0]].row, can = {};
+        for (let i = firstFightRow - 1; i >= 1; i--) for (const id of R[i]) can[id] = N[id].kind === 'merchant' || N[id].next.some(t => can[t]);
+        for (const id of N[map.start].next) if (!can[id]) err('no merchant on the way from ' + id);
+      }
+    }
     if (map.sig && map.sig !== signature(map)) err('the map was changed after it was made');
-    return { ok: !errors.length, errors, paths: total, fights: order.length };
+    return { ok: !errors.length, errors, paths: total, fights: fightRows.length, depth: before };
   }
 
   /* one path from the start to the Chairman that never meets a zone twice, or null (zones as a bit mask) */
@@ -311,12 +475,12 @@ const CampaignMap = (() => {
 
   /* ----- paths, gap by gap (a full path is one sub-path per gap, joined at the fights) ----- */
   function gapPaths(map) {
-    const N = map.nodes, cuts = [map.start].concat(map.fights), out = [];
+    const N = map.nodes, cuts = [[map.start]].concat(map.fightRows || map.fights.map(id => [id])), out = [];
     for (let g = 0; g + 1 < cuts.length; g++) {
-      const a = cuts[g], b = cuts[g + 1], list = [];
-      const walk = (id, path) => { if (id === b) { list.push(path); return; } for (const t of N[id].next) walk(t, path.concat(id)); };
-      for (const t of N[a].next) walk(t, []);
-      out.push({ from: a, to: b, paths: list });
+      const a = cuts[g], b = new Set(cuts[g + 1]), list = [];
+      const walk = (id, path) => { if (b.has(id)) { list.push(path); return; } for (const t of N[id].next) walk(t, path.concat(id)); };
+      for (const x of a) for (const t of N[x].next) walk(t, []);
+      out.push({ from: a.length === 1 ? a[0] : a.slice(), to: cuts[g + 1].length === 1 ? cuts[g + 1][0] : cuts[g + 1].slice(), paths: list });
     }
     return out;
   }
@@ -342,11 +506,69 @@ const CampaignMap = (() => {
     if (run.end || run.cur) return [];
     return map.nodes[run.at].next.map(id => map.nodes[id]);
   }
-  function nextFight(map, run) {
-    if (run.end) return null;
-    const from = run.cur ? map.nodes[run.cur].row : map.nodes[run.at].row + 1;
-    for (let i = from; i < map.rows.length; i++) { const id = map.rows[i][0]; if (FIGHT[map.nodes[id].kind]) return map.nodes[id]; }
-    return null;
+  // the stops reachable from a node (not counting the node)
+  function reach(map, id) {
+    const N = map.nodes, out = new Set(), stack = N[id] ? N[id].next.slice() : [];
+    while (stack.length) { const t = stack.pop(); if (out.has(t)) continue; out.add(t); N[t].next.forEach(x => stack.push(x)); }
+    return out;
+  }
+  // the next fight row's opponents still reachable from a node (from a fight: the ones after it)
+  function fightsFrom(map, id) {
+    const N = map.nodes; let front = N[id] ? N[id].next.slice() : [];
+    const seen = new Set(front);
+    while (front.length) {
+      const f = front.filter(t => FIGHT[N[t].kind]);
+      if (f.length) return f.map(t => N[t]);
+      const nx = []; for (const x of front) for (const t of N[x].next) if (!seen.has(t)) { seen.add(t); nx.push(t); }
+      front = nx;
+    }
+    return [];
+  }
+  // where the run stands: the opponents of the next fight it can still reach (the current one, during a fight)
+  function nextFights(map, run) {
+    if (run.end) return [];
+    const N = map.nodes;
+    if (run.cur && FIGHT[N[run.cur].kind]) return [N[run.cur]];
+    return fightsFrom(map, run.cur || run.at);
+  }
+  function nextFight(map, run) { const f = nextFights(map, run); return f.length ? f[0] : null; }
+  // stretches and fights met before each stop: the run's depth there, the same on every path (validate checks it)
+  function depths(map) {
+    const N = map.nodes, d = {}; d[map.start] = 0;
+    for (const row of map.rows) for (const id of row) for (const t of N[id].next) if (d[t] === undefined) d[t] = d[id] + (N[id].kind === 'stretch' || FIGHT[N[id].kind] ? 1 : 0);
+    return d;
+  }
+  // what a stop holds and where it leads, before it is chosen: its name, tier, zone and Profession, opponent, depth (danger) and the
+  // opponents of the next fight it can reach
+  function preview(map, id) {
+    const N = map.nodes, n = N[id]; if (!n) return null;
+    const B = map.bracket;
+    return { id, kind: n.kind, term: term(n.kind), tier: tierOf(n.kind), zone: n.zone ? zoneInfo(n.zone) : null, rooms: n.len || null,
+      boss: n.boss || null, home: n.boss && FIGHT[n.kind] && n.kind !== 'chairman' ? zoneInfo(n.boss) : null,
+      depth: depths(map)[id], of: B.stretches + B.fights, next: n.next.slice(), fights: fightsFrom(map, id).map(f => f.id) };
+  }
+  // non-combat Nodes (the merchant, and later services): how many the map generated, how many are still reachable from where the run
+  // stands (from the start without a run) and how many were visited. The three are counted apart
+  function services(map, run) {
+    const N = map.nodes, out = {}, done = new Set(run ? run.done : []);
+    const ahead = reach(map, run ? (run.cur || run.at) : map.start);
+    if (run && run.cur) ahead.add(run.cur);
+    for (const id in N) {
+      const k = N[id].kind; if (k === 'start' || k === 'stretch' || FIGHT[k]) continue;
+      const o = out[k] || (out[k] = { generated: 0, reachable: 0, visited: 0 });
+      o.generated++; if (ahead.has(id)) o.reachable++; if (done.has(id)) o.visited++;
+    }
+    return out;
+  }
+  // the opponents a map offers by tier, against the roster; rows with one opponent where branching wanted more are a roster shortage
+  function roster(map, catalog) {
+    const C = catalog || GAME_CATALOG, N = map.nodes, rowsOf = k => (map.fightRows || map.fights.map(id => [id])).filter(r => N[r[0]].kind === k);
+    const tier = (k, pool) => { const R = rowsOf(k); return { rows: R.length, widths: R.map(r => r.length), opponents: R.reduce((a, r) => a + r.length, 0), pool,
+      single: R.filter(r => r.length === 1).length, professionZones: R.reduce((a, r) => a + r.filter(id => !!(WORLD.zones[N[id].boss] || {}).profession).length, 0) }; };
+    const out = { mini: tier('mini', C.minis.length), main: tier('main', C.mains.length + corpOf(C).length), corporate: corpOf(C).length, shortages: [] };
+    if (out.mini.single) out.shortages.push(out.mini.single + ' Manager row(s) offer one opponent: the roster holds ' + C.minis.length + ' Managers for ' + out.mini.rows + ' rows');
+    if (!out.corporate) out.shortages.push('no corporate Directors in the roster: every Director comes from a zone');
+    return out;
   }
   function choose(map, run, id, rev) {
     check(!run.end, 'the run is over');
@@ -394,7 +616,7 @@ const CampaignMap = (() => {
     const stops = ids.map(id => {
       const n = map.nodes[id], t = STOP_OF[n.kind];
       check(t, 'the game has no stop for ' + n.kind);
-      const s = { t, id };
+      const s = { t, id, seed: n.seed };   // the seed binds the stop's content (a merchant's stock) to its node
       if (t === 'stretch') { s.z = n.zone; s.n = n.len; }
       if (t === 'mini' || t === 'boss') s.z = n.boss;
       if (t !== 'chair') s.next = n.next.map(x => at[x]);
@@ -415,7 +637,12 @@ const CampaignMap = (() => {
     return R;
   }
   // stop i is entered: refused (throws) unless it is a choice from where the run stands
-  function enterStop(cm, route, i) { const id = nodeOfStop(route, i); check(id, 'no stop ' + i); return { map: cm.map, run: choose(cm.map, cm.run, id, cm.run.rev) }; }
+  // from: the node whose door offered stop i; a door left over from an earlier position is stale and refused
+  function enterStop(cm, route, i, from) {
+    const id = nodeOfStop(route, i); check(id, 'no stop ' + i);
+    if (from !== undefined && from !== null) check(from === cm.run.at, 'stale door');
+    return { map: cm.map, run: choose(cm.map, cm.run, id, cm.run.rev) };
+  }
   // stop i is finished: recorded once; a repeat, or a stop never entered, changes nothing
   function settleStop(cm, route, i, won) { const id = nodeOfStop(route, i); if (!id || cm.run.cur !== id) return cm; return { map: cm.map, run: finish(cm.map, cm.run, id, { won: won !== false }) }; }
   // a run's result goes into the save once: runs and wins count once per run id, practice never, a win only as 'win'
@@ -430,7 +657,7 @@ const CampaignMap = (() => {
 
   /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
      look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
-  const GLYPH = { start: '\u2022', merchant: '$', mini: 'm', main: 'B', chairman: 'C' };
+  const GLYPH = { start: '\u2022', merchant: '$', mini: 'M', main: 'D', chairman: 'C' };
   function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function svg(map, run, look) {
     const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
@@ -465,7 +692,7 @@ const CampaignMap = (() => {
   function save(map, run) { return JSON.stringify({ v: VERSION, map, run }); }
   function resume(text, opts) {
     let d; try { d = typeof text === 'string' ? JSON.parse(text) : clone(text); } catch (e) { fail('save is not readable'); }
-    check(d && d.v === VERSION && d.map && d.run, 'save is from another version');
+    check(d && (d.v === VERSION || d.v === 1) && d.map && d.run, 'save is from another version');
     const map = d.map, run = d.run;
     const v = validate(map, opts); check(v.ok, 'saved map is broken: ' + v.errors.join('; '));
     check(run.map === map.id && run.sig === map.sig, 'saved run belongs to another map');
@@ -480,8 +707,10 @@ const CampaignMap = (() => {
     return { map, run };
   }
 
-  return { VERSION, BRACKETS, FORK, LANES, ROOMS, KINDS, ZONES, GAME_CATALOG,
-    bracketFor, fightOrder, stretchGaps, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
+  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, ZONES, GAME_CATALOG, WORLD,
+    term, tierOf, zoneInfo, career, identity,
+    bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
+    reach, fightsFrom, nextFights, depths, preview, services, roster,
     start, choices, nextFight, choose, finish, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignMap;
