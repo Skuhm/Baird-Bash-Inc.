@@ -42,7 +42,7 @@ const run = (code, ctx) => { vm.createContext(ctx); vm.runInContext(code, ctx); 
 {
   const ev = [];
   const ctx = run(pzRules + "\n" + fn("stopSettle", "pzEnd", "wkBossDepth") + "\nthis.PZ = PossessionRules; this.stopSettle = stopSettle; this.pzEnd = pzEnd; this.wkBossDepth = wkBossDepth;", {
-    STEP: 1 / 60, RS: { n: 2 }, ev, mwEv: (f, t, s) => ev.push({ f, t, s }), pzSwap: () => {}, mapSettle: () => {}, mysTick: () => {}, g: null,
+    STEP: 1 / 60, RS: { n: 2 }, ev, mwEv: (f, t, s) => ev.push({ f, t, s }), pzSwap: () => {}, mapSettle: () => {}, mysTick: () => {}, secMiles: () => {}, g: null,
     curStop: () => ctx.g.route.stops[ctx.g.route.at],
   });
   const stops = [{ t: "boss", z: "crucible" }, { t: "boss", z: "drum" }, { t: "boss", z: "bullet" }];

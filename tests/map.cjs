@@ -74,9 +74,16 @@ const HELP = `window.MT = (() => {
   await sleep(300);
   ev(HELP);
 
-  /* 1. without ?route=map nothing changes: the crossroads run */
-  const plain = J(`localStorage.removeItem('bbi_route'); startGame(1); MT.settleUi(); return { route: g.route, stage: g.stage, scene: g.scene };`);
-  check("default: no map, the crossroads run", plain.route === null && plain.stage === "cross" && plain.scene === "hub", plain);
+  /* 1. Audit 2 P0 campaign access: a device with no saved choice starts a solo campaign on the approved map; Route: Classic (saved) keeps
+        the crossroads run, and the title's Route button switches and remembers it */
+  const plain = J(`localStorage.removeItem('bbi_route'); runTitle(); routeUi(); const btn0 = $('routeBtn').textContent; startGame(1); MT.settleUi();
+    const def = { map: !!(g.route && g.route.cm), stage: g.stage };
+    toMenu(); runClear(); $('routeBtn').click(); const saved = localStorage.getItem('bbi_route'), btn1 = $('routeBtn').textContent;
+    startGame(1); MT.settleUi(); const o = { btn0, def, saved, btn1, route: g.route, stage: g.stage, scene: g.scene };
+    toMenu(); $('routeBtn').click(); o.back = localStorage.getItem('bbi_route'); o.btn2 = $('routeBtn').textContent; localStorage.setItem('bbi_route', 'classic'); return o;`);
+  check("default: a solo campaign walks the map; the title's Route button picks classic (the crossroads run), remembered, and back",
+    plain.btn0 === "Route: Map" && plain.def.map && plain.saved === "classic" && plain.btn1 === "Route: Classic" && plain.route === null && plain.stage === "cross" && plain.scene === "hub" &&
+      plain.back === "map" && plain.btn2 === "Route: Map", plain);
 
   /* 2. every bracket, both sides of each threshold: a run on the map, doors picked at random, start to the Chairman */
   const WANT = { 0: [3, 2, 2], 2: [4, 3, 2], 4: [5, 3, 3], 6: [6, 4, 3], 8: [7, 4, 4], 10: [8, 5, 4] };
@@ -144,7 +151,7 @@ const HELP = `window.MT = (() => {
     const o = { shown: !box.classList.contains('hidden'), nodes: svg ? svg.querySelectorAll('.cmn').length : 0, want: Object.keys(g.route.cm.map.nodes).length,
       info: $('pmInfo').textContent, head: $('pmHead').textContent };
     resumeGame();
-    localStorage.removeItem('bbi_route'); startGame(1); MT.settleUi(); pauseGame(); o.hiddenClassic = $('pauseMap').classList.contains('hidden'); resumeGame();
+    localStorage.setItem('bbi_route', 'classic'); startGame(1); MT.settleUi(); pauseGame(); o.hiddenClassic = $('pauseMap').classList.contains('hidden'); resumeGame();
     return o;`);
   check("pause shows the map in a map run, and not in a crossroads run", pz.shown && pz.nodes === pz.want && /Next:/.test(pz.info) && /8 ASSIGNMENTS/.test(pz.head) && /5 MANAGERS/.test(pz.head) && /4 DIRECTORS/.test(pz.head) && /Next fight: Manager/.test(pz.info) && pz.hiddenClassic, pz);
 

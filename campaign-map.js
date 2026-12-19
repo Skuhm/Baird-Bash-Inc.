@@ -747,6 +747,15 @@ const CampaignMap = (() => {
     if (nodeOf(map, id).kind === 'chairman' && res.won !== false) s.end = 'win';
     return s;
   }
+  // a reward a stop pays while it is played (a fight's payout, a Room's), under the same keys as finish's: owed from now until settled once.
+  // The game owes each payout as it happens and settles it when the save holds it, so a resumed run knows what is still owed and a replayed
+  // claim finds it already paid (Audit 2 06.21)
+  function owe(run, id, names) {
+    check(run.cur === id || run.done.indexOf(id) >= 0, 'that stop was not played');
+    const s = clone(run); let added = 0;
+    for (const name of names || []) { const key = s.runId + ':' + id + ':' + name; if (s.owed.indexOf(key) < 0 && s.paid.indexOf(key) < 0) { s.owed.push(key); added++; } }
+    return { run: s, added };
+  }
   function settle(run, key) {
     if (run.paid.indexOf(key) >= 0) return { run, ok: false, why: 'already paid' };
     const i = run.owed.indexOf(key);
@@ -912,7 +921,7 @@ const CampaignMap = (() => {
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits,
-    start, choices, nextFight, choose, finish, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng,
+    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignMap;

@@ -109,7 +109,7 @@ const HELP = `window.ST = (() => {
       sec: g.route.stops.filter(s => s.sec).map(s => s.t), check: routeCheck({ stops: g.route.stops, first: g.route.first }), open: cm.run.sx.open };`);
   check("a map run carries the secret overlay; it validates; the ordinary paths are unchanged; nothing is open on arrival",
     base.has && base.ok && base.ord === base.base && base.secret > 0 && base.check === "" && base.open.length === 0 && base.sec.includes("lostfound"), base);
-  const classic = J(`localStorage.removeItem('bbi_route'); startGame(1); ST.settleUi(); return { route: g.route, stage: g.stage, doors: g.doors.length, side: !!g.secDoor };`);
+  const classic = J(`localStorage.setItem('bbi_route', 'classic'); startGame(1); ST.settleUi(); return { route: g.route, stage: g.stage, doors: g.doors.length, side: !!g.secDoor };`);
   check("the crossroads run is unchanged: no map, no secrets, the same doors", classic.route === null && classic.stage === "cross" && classic.doors >= 1 && !classic.side, classic);
 
   /* 2. the dark lamp (observation, accessible) -> Hidden Connection, then the run goes on to the end */
@@ -319,7 +319,7 @@ const HELP = `window.ST = (() => {
 
   /* 11. the Crossroads: mundane by default; variants after unlocks; the switch; mundane fallback; evolution; exits untouched; saved */
   const cross = J(`META.disc = CampaignSecrets.blank(); saveMeta();
-    localStorage.removeItem('bbi_route'); startGame(1); ST.settleUi();
+    localStorage.setItem('bbi_route', 'classic'); startGame(1); ST.settleUi();   /* the crossroads campaign (Route: Classic; the solo default is the map since Audit 2 P0) */
     const plain = { kids: secHG.children.length, doors: g.doors.map(d => d.kind + (d.area || '')).join(), signs: g.signs.length };
     let d = CampaignSecrets.blank();
     d = CampaignSecrets.rescue(d, { z: 'crucible', vi: 2, sp: 'yokai', job: 'firefighting', run: 'a' });

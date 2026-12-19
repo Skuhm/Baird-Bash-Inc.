@@ -27,3 +27,25 @@ Each entry names the commit, what changed and the check that proves it. Tests ru
 **Checks:** `tests/durable-rewards.cjs` 9/9 (Manager beaten → on the profile, device save and account at once; Review once; Quit then a new run with and without the checkpoint; failed write → Quit → new run → lands once; an unconfirmed shared step neither saved nor carried; the lifetime tally on Quit; a repeated result). `tests/personnel.cjs` 29/29 adds the impostor record check. `tests/map-progression.cjs` 33/33 (its interrupted-payout case now fails two writes, since the record retries the payout at once). Also run: risk 48, secrets 25, stops 99, map 20, door-votes 60, group-modes 108, invasions 58, coop-services 68, coop-services-online 25, run-resume 21, coop-workshop, audit2-cases, solo-smoke; unit tests 161/161.
 
 **Known limit:** if the device store itself refuses writes, a refresh before the next successful save still loses the waiting record (the checkpoint uses the same store).
+
+## P0 · Reconcile map access and recovery
+
+**Which route each mode walks (now stated in index.html above `mapWanted`):**
+- **Solo campaign:** the approved branching map (BBI-World-Map-Plan.md) unless the player picked classic. The title screen has a **Route** button (Map or Classic) with a one-line note, remembered on the device (`bbi_route`); `?route=map` and `?route=classic` links set it too. A saved classic choice keeps classic. Classic stays fully playable.
+- **Co-op and the campaign PvP matches (Duel, 3-way, teams):** the room's own Route setting (`RS.rtMap`), changed only by the host with a lobby button that every player sees; guests get a line saying which route the host picked. A room starts from the host's explicit saved choice, never from the solo default, so changing the solo default converted no shared or competitive room.
+- **Possession, Arena and PvPvE:** never the map, whatever the room says (they have no campaign route). Before this change a host with a saved map choice silently put competitive rooms on the map.
+- **Resume:** only a solo map campaign run keeps a checkpoint. Classic, co-op, competitive, practice and play-test runs keep none (a damaged checkpoint is refused, as before).
+
+**Map reward debt and claim API (06.21) is now live.** `CampaignMap.owe` (new) records each payout a solo map stop makes while it is played (Room, Manager, Director, Chairman) on the map run; `CampaignMap.settle` marks it paid once the save holds it. The checkpoint carries what is still owed; a resumed run settles it once; a replayed claim finds it already paid and pays nothing. A shared run keeps no map debt: each player is paid on their own phone outside the shared game, by their own events and settled keys.
+
+**Checks:** `tests/route-modes.cjs` 5/5 (default map, room starts Classic, room Route per mode, Possession/Arena/PvPvE never map, the Route button remembered, resume only for solo map runs). `tests/map-debt.cjs` 6/6 (owed then settled, a failed write leaves it owed and in the checkpoint, resume after a refresh settles it once, a replayed claim refused, no shared debt). `tests/map.cjs` 20/20 (default and Route button), `tests/stops.cjs` 99/99 and `tests/secrets.cjs` 25/25 now ask for classic where they test the crossroads campaign.
+
+## P1 · Competitive record identity
+
+`pfMatch` keys a competitive win by the match's own id (`RS.sid`: drawn by the host, sent to every peer in the run's start, new for every match and rematch) instead of the empty run id plus mode and rounded time. Two Duel wins at 120.1 s and 120.4 s count twice; a redelivered result counts once. PvP still never writes the profile save (Task 16's rule): the credit waits in its own small device record (`bbi_pvp_pend`), is put back on the profile after a reload, lands with the next save and is then cleared. Shards, lifetime totals and campaign wins are untouched.
+
+**Checks:** `tests/pvp-credit.cjs` 6/6; `tests/personnel.cjs` 29/29; `tests/group-modes.cjs` 108/108 (PvP leaves saved progress untouched).
+
+## Also fixed
+
+- `tests/risk.cjs` 14.13 (audit L-1) counted every arena prop, and the grown room adds a random number of walls, ledges and pits, so it failed about half the time. It now counts cover (crates and pillars): some in the ordinary fight, none in the Review.

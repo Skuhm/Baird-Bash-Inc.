@@ -78,8 +78,8 @@ const HELP = `window.ST = (() => {
     routeCheck({ stops: [{ t: 'stretch', z: 'crawl', n: 4 }, { t: 'merchant' }, { t: 'mini', z: 'bullet' }, { t: 'boss', z: 'vault' }, { t: 'chair' }] })];`);
   check("route validation rejects bad stops and accepts a good route", bad.slice(0, 9).every((e) => e) && bad[9] === "", bad);
 
-  /* 2. the default campaign is the old zone-by-zone run */
-  const legacy = J(`newRun(1); ST.settleUi();
+  /* 2. the classic campaign (Route: Classic) is the old zone-by-zone run (the solo default is the map since Audit 2 P0) */
+  const legacy = J(`localStorage.setItem('bbi_route', 'classic'); newRun(1); ST.settleUi();
     const o = { route: g.route, stage: g.stage, scene: g.scene, doors: g.doors.map(d => d.kind) };
     startArea('trials', 3); ST.waitRoom();
     o.plan = g.areaPlan.slice();
@@ -94,7 +94,7 @@ const HELP = `window.ST = (() => {
     o.seen = seen; o.areasDone = g.areasDone.slice(); o.endStage = g.stage;
     return o;`);
   check(
-    "default campaign: crossroads start, mini half way, zone boss, back to the crossroads",
+    "classic campaign: crossroads start, mini half way, zone boss, back to the crossroads",
     legacy.route === null && legacy.stage === "cross" && legacy.scene === "hub" && legacy.plan.indexOf(4) > 0 &&
       legacy.seen.join() === "room,room,mini,room,boss,hub" && legacy.areasDone.join() === "trials" && legacy.endStage === "cross",
     legacy,
@@ -247,7 +247,7 @@ const HELP = `window.ST = (() => {
     start.doors.length === 3 && start.then.at === 1 && start.then.area === "drum" && start.then.n === 4, start);
 
   /* 8. the play-test address: ?route=boss.drum gives a stretch of another zone, then the Bonfire Drummer; it pays like practice and is no campaign win */
-  const url = J(`const o = {};
+  const url = J(`const o = {}; localStorage.setItem('bbi_route', 'classic');
     for (const q of ['boss.drum', 'mini.vault', 'chair', 'sample', 'boss.moon']) {
       history.replaceState(null, '', '?route=' + q); startGame(1); ST.settleUi();
       const R = g.route; o[q] = R ? { test: R.test, stops: R.stops.map(S => S.t + (S.z ? ':' + S.z : '') + (S.n ? 'x' + S.n : '')), err: routeCheck(R), stage: g.stage } : null;

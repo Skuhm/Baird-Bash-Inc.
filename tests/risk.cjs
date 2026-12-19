@@ -267,12 +267,12 @@ async function solo() {
     out.doors = g.doors.map(d => d.kind + (d.rv ? ':' + d.rv : '')); out.sign = $('signs').textContent;
     // the ordinary Haymaker first: its cover and its slam
     const ord = g.doors.find(d => d.kind === 'stop'); startTrans(() => hubGo(ord)); RK.settle(); if (g.wgOffer) wgDecline();
-    out.ordProps = g.props.filter(p => !p.dead).length; out.ordRv = rvKeyNow();
+    out.ordProps = g.props.filter(p => !p.dead && (p.kind === 'crate' || p.kind === 'pillar')).length;   /* cover only: the grown room adds a random number of walls, ledges and pits (audit L-1) */ out.ordRv = rvKeyNow();
     let slam = 0; for (let k = 0; k < 1000 && !slam; k++) { RK.drive(1); slam = g.teles.filter(t => t.owner === g.ad.mb).length; } out.ordSlam = slam;
     // the Review: a second run, the Review door
     const sh0 = META.total; RK.fresh(${FR}); RK.enter(0);
     const rd = g.doors.find(d => d.kind === 'review'); startTrans(() => hubGo(rd)); RK.settle(); if (g.wgOffer) wgDecline();
-    out.rvKey = rvKeyNow(); out.rvProps = g.props.filter(p => !p.dead).length; out.banner = $('bt').textContent;
+    out.rvKey = rvKeyNow(); out.rvProps = g.props.filter(p => !p.dead && (p.kind === 'crate' || p.kind === 'pillar')).length; out.banner = $('bt').textContent;
     slam = 0; for (let k = 0; k < 1000 && !slam; k++) { RK.drive(1); slam = g.teles.filter(t => t.owner === g.ad.mb).length; } out.rvSlam = slam;
     const gold0 = g.gold; const n0 = (g.wkEv || []).length; g.ad.mb.hp = 0; kill(g.ad.mb, 'silent'); g.ad.mb.dead = true; RK.drive(2);
     out.miniEv = (g.wkEv || []).slice(n0).map(e => e.t + (e.rv ? ':' + e.rv : '') + (e.id ? ':' + e.id : ''));
@@ -297,7 +297,7 @@ async function solo() {
   check("14.12, 14.17 once beaten, a Review door stands beside the fight's door, showing the changed mechanics and the extra pay",
     rv.doors.join() === "stop,review:mini:crawl" && /PERFORMANCE REVIEW/.test(rv.sign) && /no cover/.test(rv.sign) && /shards \+25%/.test(rv.sign), rv);
   check("14.13 Manager example, the Haymaker: no cover in the arena and its slam lands as a line of three (the ordinary fight: cover, one circle)",
-    rv.ordRv === "" && rv.rvKey === "mini:crawl" && rv.rvProps < rv.ordProps && rv.ordSlam === 1 && rv.rvSlam === 3 && /PERFORMANCE REVIEW/.test(rv.banner), rv);
+    rv.ordRv === "" && rv.rvKey === "mini:crawl" && rv.rvProps === 0 && rv.ordProps > 0 && rv.ordSlam === 1 && rv.rvSlam === 3 && /PERFORMANCE REVIEW/.test(rv.banner), rv);
   check("14.14 Director example, the Belfry Keeper: no pillars, and each charge turns into a second one (the ordinary Keeper recovers)",
     rv.keeper.ord.pillars === 4 && rv.keeper.ord.s1 === "recover" && rv.keeper.rv.rv === "main:crawl" && rv.keeper.rv.pillars === 0 && rv.keeper.rv.s1 === "cwind" && rv.keeper.rv.s2 === "recover", rv.keeper);
   check("14.15 Chief Executive example, the Chairman: from phase 2 he runs a second zone trick at once (the ordinary phase 2 never does)",

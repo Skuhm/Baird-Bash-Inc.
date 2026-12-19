@@ -516,7 +516,9 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
     <button class="btn" id="friendsBtn">Play with Friends!</button><div id="metaLine" class="small"></div>
     <div class="row2b"><button class="btn ghost" id="workBtn">Character</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
-    <div class="row2b"><button class="btn ghost" id="setBtn">Settings</button><button class="btn ghost" id="pfBtn0">Personnel File</button></div>
+    <div class="row2b"><button class="btn ghost" id="routeBtn">Route: Map</button><button class="btn ghost" id="pfBtn0">Personnel File</button></div>
+    <p class="small" id="routeNote"></p>
+    <div class="row2b"><button class="btn ghost" id="setBtn">Settings</button></div>
     <div class="row2b"><button class="btn ghost" id="soundBtn">Sound: On</button><button class="btn ghost" id="musicBtn">Music: On</button></div>
   </div>
 </div>
@@ -20846,6 +20848,15 @@ const CampaignMap = (() => {
     if (nodeOf(map, id).kind === 'chairman' && res.won !== false) s.end = 'win';
     return s;
   }
+  // a reward a stop pays while it is played (a fight's payout, a Room's), under the same keys as finish's: owed from now until settled once.
+  // The game owes each payout as it happens and settles it when the save holds it, so a resumed run knows what is still owed and a replayed
+  // claim finds it already paid (Audit 2 06.21)
+  function owe(run, id, names) {
+    check(run.cur === id || run.done.indexOf(id) >= 0, 'that stop was not played');
+    const s = clone(run); let added = 0;
+    for (const name of names || []) { const key = s.runId + ':' + id + ':' + name; if (s.owed.indexOf(key) < 0 && s.paid.indexOf(key) < 0) { s.owed.push(key); added++; } }
+    return { run: s, added };
+  }
   function settle(run, key) {
     if (run.paid.indexOf(key) >= 0) return { run, ok: false, why: 'already paid' };
     const i = run.owed.indexOf(key);
@@ -21011,7 +21022,7 @@ const CampaignMap = (() => {
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits,
-    start, choices, nextFight, choose, finish, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng,
+    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();
 /* ================= SECRETS (Task 15 of BBI-Claude-Tasks-10-18.md) =================
@@ -23562,18 +23573,39 @@ function hubGo(door) {
    from META.wins when the run starts. Until the whole route ships (Tasks 7 to 9), the zone-by-zone crossroads run stays the default:
    open the game with ?route=map to play solo runs on the map (remembered on this device), ?route=classic to go back.
    Co-op and the campaign PvP runs take the map from the room's host instead (rbMapOn, Task 8), and shared runs vote on its doors. */
+/* Audit 2 P0 · campaign access. Which route a run walks, by mode:
+     solo campaign    the approved branching map (BBI-World-Map-Plan.md) unless the player picked the classic crossroads campaign: the title
+                      screen's Route button, remembered on this device (bbi_route); a ?route=map or ?route=classic link sets it the same way
+     co-op and the campaign PvP matches (Duel, 3-way, teams)   the room's own Route setting, which only the host changes, in the lobby, where
+                      every player sees it (RS.rtMap). Its starting value is the host's explicit saved choice, never the solo default, so
+                      changing the solo default converts no shared or competitive room
+     Possession, Arena, PvPvE, Practice and play-tests        never the map (they have no campaign route)
+   Resume: only a solo map campaign run keeps a checkpoint (runCkptOn); classic, co-op, competitive, practice and play-test runs do not */
 function mapWanted() {
-  if (g.practice || versus || g.pvp || coopOn() || WKNET.on()) return false;   // co-op and online runs get their map from the room's host (mapPref, Task 8)
+  if (g.practice || versus || g.pvp || coopOn() || WKNET.on()) return false;   // co-op and online runs get their route from the room (rbMapOn)
   return mapPref();
 }
-/* this device's choice: ?route=map or ?route=classic, remembered. The host of a rollback game sends theirs to everyone (Task 8) */
-function mapPref() {
+function routeSaved() {   // the player's explicit choice: 'map', 'classic' or '' (none yet)
   let want = '';
   try {
     const m = /[?&]route=(map|classic)(&|$)/.exec(location.search || '');
     if (m) { want = m[1]; localStorage.setItem('bbi_route', want); } else want = localStorage.getItem('bbi_route') || '';
   } catch (e) { /* storage blocked */ }
-  return want === 'map';
+  return want === 'map' || want === 'classic' ? want : '';
+}
+function mapPref() { return routeSaved() !== 'classic'; }   // the solo default is the map; a saved classic choice keeps classic
+function routeSet(want) {
+  try { localStorage.setItem('bbi_route', want === 'classic' ? 'classic' : 'map'); } catch (e) { /* storage blocked */ }
+  if (typeof window !== 'undefined' && window.__RS && !window.__RS.on) window.__RS.rtMap = want !== 'classic';   // an explicit choice is also a new room's starting Route
+  routeUi();
+}
+function routeUi() {
+  const b = typeof document !== 'undefined' && document.getElementById('routeBtn'); if (!b) return;
+  const map = mapPref();
+  b.textContent = 'Route: ' + (map ? 'Map' : 'Classic');
+  const n = document.getElementById('routeNote');
+  if (n) n.textContent = map ? 'Map: a branching campaign. Pick your path from Assignment to Manager to Director to the Chairman; more victories, longer routes. Tap Route for the classic crossroads campaign.'
+    : 'Classic: the crossroads campaign, one area after another. Tap Route for the branching map.';
 }
 function mapCm() { return g.route && g.route.cm && routeOn() ? g.route.cm : null; }
 function mapEnter(i, from) {
@@ -24632,9 +24664,25 @@ function pfOt(key) {
 }
 /* a PvP win: PvP never writes saved progress (Tasks 1-9: no shards, no campaign milestones), so the competitive record is kept in memory
    and written with the next campaign save. Decision pending (Task 17 / audit): whether PvP may write the Personnel File at once */
-function pfMatch(won, mode) {
-  if (!won) return;
-  const r = Personnel.bump(pfProf(), 'pvp', 1, String(g.runId || '') + ':' + mode + ':' + Math.round(g.time || 0));
+/* a competitive win (Audit 2 P1, competitive record identity): counted once per match, by the match's own id, which the host draws and every
+   peer receives (RS.sid, a new one for every match and rematch). Two wins with the same mode and time count twice; the same result
+   delivered again counts once. PvP never writes the profile save itself (Task 16): the credit waits in its own small record on this device
+   (PF_PVP) until the next save, so a reload before then keeps it; shards and campaign wins are untouched */
+const PF_PVP = 'bbi_pvp_pend';
+function pfPvpList() { try { const a = JSON.parse(localStorage.getItem(PF_PVP) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string' && x.length < 80).slice(-32) : []; } catch (e) { return []; } }
+function pfPvpApply() {   // the waiting credits onto the profile in memory; each counts once (Personnel keys)
+  for (const k of pfPvpList()) { const r = Personnel.bump(pfProf(), 'pvp', 1, k); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; }
+}
+function pfPvpPrune() {   // after a save that holds them, the waiting credits are done
+  const L = pfPvpList(); if (!L.length) return;
+  const ids = (META.pf && META.pf.ids) || [], left = L.filter(k => ids.indexOf('c:pvp:' + k) < 0);
+  try { if (left.length) localStorage.setItem(PF_PVP, JSON.stringify(left)); else localStorage.removeItem(PF_PVP); } catch (e) { /* storage blocked */ }
+}
+function pfMatch(won, mode, matchId) {
+  if (!won || !matchId) return;
+  const k = 'm' + String(matchId).slice(0, 40) + ':' + String(mode || '').slice(0, 12);
+  const L = pfPvpList(); if (L.indexOf(k) < 0) { L.push(k); try { localStorage.setItem(PF_PVP, JSON.stringify(L.slice(-32))); } catch (e) { /* storage blocked: memory only */ } }
+  const r = Personnel.bump(pfProf(), 'pvp', 1, k);
   if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof;
 }
 function pfTick(dt) {
@@ -24915,6 +24963,7 @@ function saveMeta() {
     catch (e) { SAVE.dirty = true; }
   }
   if (!ok) W.rev--;
+  else if (typeof pfPvpPrune === 'function') pfPvpPrune();   // Audit 2 P1: competitive credits now in the save
   return ok;
 }
 /* change META, then save; if the save fails, put everything back as it was */
@@ -24927,6 +24976,7 @@ function metaTry(fn) {
 }
 async function initSaves() {
   mergeSave(loadLocal());
+  pfPvpApply();   // Audit 2 P1: competitive credits still waiting from before a reload
   if (META.wk.mig) saveMeta();   // a migrated save is written once before any new shards are counted
   refreshMetaUi();
   try {
@@ -24965,9 +25015,22 @@ function wkEvent(t, o, who, hold) {   // hold: queue it for the next settle (Tas
   const ps = (who || g.ps).map(p => typeof p === 'number' ? p : WKNET.idx(p)).filter((i, j, l) => i >= 0 && l.indexOf(i) === j);
   const e = Object.assign({ t, k: g.runId + ':' + g.areasDone.length + ':' + g.roomN + ':' + t + (o && o.x ? ':' + o.x : '') + (who ? ':' + ps.join('.') : ''), pr: g.practice || (g.route && g.route.test) ? 1 : 0, ps, f: WKNET.frame() }, o || {});   // a play-test route pays like practice
   delete e.x;
+  mapOwe(e);
   (g.wkEv || (g.wkEv = [])).push(e);
   if (!WKNET.on() && !hold) wkFlush();
 }
+/* Audit 2 06.21: a solo map run's stop payouts are the map's reward debt. Each payout made while a stop is played is owed on the map run
+   (CampaignMap.owe) and settled there once the save holds it (CampaignMap.settle), so the checkpoint knows what is still owed and a
+   replayed claim (a second death, a resumed run) finds it paid. A shared run pays each player on their own phone, outside the shared
+   game, so its map keeps no debt (its events and each profile's settled keys are the ledger) */
+const MAP_PAY = { room: 1, mini: 1, boss: 1, chair: 1 };
+function mapOwe(e) {
+  const cm = mapCm(); if (!cm || e.pr || !MAP_PAY[e.t] || WKNET.on() || coopOn() || !cm.run.cur || cm.run.end) return;
+  const name = e.k.indexOf(cm.run.runId + ':') === 0 ? e.k.slice(cm.run.runId.length + 1) : e.k;
+  try { const r = CampaignMap.owe(cm.run, cm.run.cur, [name]); g.route.cm = { map: cm.map, run: r.run }; e.mk = cm.run.runId + ':' + cm.run.cur + ':' + name; } catch (err) { /* not a stop of this run */ }
+}
+function mapPaid(key) { const cm = mapCm(); return !!(key && cm && cm.run.paid.indexOf(key) >= 0); }
+function mapPay(key) { const cm = mapCm(); if (!key || !cm) return; const r = CampaignMap.settle(cm.run, key); if (r.ok) g.route.cm = { map: cm.map, run: r.run }; }
 /* settle every event older than `conf` (the first step not yet confirmed); stop at a failed save and try again later */
 function wkFlush(conf) {
   if (conf === undefined) conf = WKNET.conf();
@@ -24995,6 +25058,7 @@ function wkRecName(id) { const P = PW[id]; return P ? P.name : id; }
 function wkSettle(e) {
   const W = META.wk;
   if (W.sk.indexOf(e.k) >= 0) return true;   // this profile already has it
+  if (mapPaid(e.mk)) return true;   // Audit 2 06.21: the map run already settled this payout (a replayed claim)
   let base = 0, firsts = 0; const notes = [];
   const ok = metaTry(() => {
     if (!W.run || W.run.id !== g.runId) W.run = { id: g.runId, pr: g.practice ? 1 : 0, b: 0, f: 0, d: [] };
@@ -25030,6 +25094,7 @@ function wkSettle(e) {
     return true;
   });
   if (!ok) return false;
+  mapPay(e.mk);
   const n = base + firsts, p = g.me || g.p;
   if (n && p) pop('+' + n + ' shards', p.x, (g.view === 'side' ? p.y : 0) + 2.1, g.view === 'side' ? 0.5 : p.z, 'gold');
   if (notes.length) { WK_NOTE.push(...notes); if (p) pop(notes[notes.length - 1].toUpperCase(), p.x, (g.view === 'side' ? p.y : 0) + 2.7, g.view === 'side' ? 0.5 : p.z, 'word'); }
@@ -30404,7 +30469,9 @@ const NET = (function () {
   /* ---------- starting, ending and leaving a run ---------- */
   /* Task 8: rollback runs walk the branching map when the room's host plays on it (?route=map), with one map per run, seeded from the
      run's id, so every phone builds the same one. The crossroads stays the default, as for solo */
-  function rbMapOn() { try { return !!(window.__RB && window.__RB.map !== undefined ? window.__RB.map : mapPref()); } catch (e) { return false; } }
+  function rbMapOn() { try { return !!(window.__RB && window.__RB.map !== undefined ? window.__RB.map : RS.rtMap); } catch (e) { return false; } }   // Audit 2 P0: the room's own Route setting
+  const RT_MW = { duel: 1, ffa: 1, teams: 1 };   // the competitive matches that run a campaign route; Possession, Arena and PvPvE never walk the map
+  function rbRouteMap(mwm) { return rbMapOn() && (!mwm || !!RT_MW[mwm]); }
   function rbMapRoute(st, tag) {
     const R = st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w, shared: true, secrets: st.mw ? undefined : m => secPlan(m, Array.isArray(st.map.k) ? st.map.k : []) }) : undefined;
     if (R && !st.mw) R.rvBook = OptionalRisk.bookClean({ beat: Array.isArray(st.map.rv) ? st.map.rv : [] });
@@ -30417,7 +30484,7 @@ const NET = (function () {
     const tseed = window.__RB && window.__RB.seed;   /* tests only: a fixed start */
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: tseed != null ? tseed >>> 0 : (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: mwm ? null : pr || null, ups: Object.assign({}, META.ups), sl, bots };
     if (mwm) st.mw = { m: mwm, inv: RS.mwInv ? 1 : 0, sh: RS.mwSh ? 1 : 0, pr: [20, 10, 12, 8], pg: RS.mwPg, pz: RS.mwPz, ph: RS.mwPh };
-    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0 };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
+    if (!st.pr && rbRouteMap(mwm)) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0 };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
     const peers = sl.map(k => S.gs[k].peer);
     rbBegin(st);
     if (!RS.on) return;
@@ -31042,7 +31109,7 @@ const NET = (function () {
     const M = RS.mw, R = MW.res, me = RS.me, myT = M.team[me];
     const name = t => M.m === 'teams' ? (t === 0 ? 'Team 1 (P1 + P3)' : 'Team 2 (P2 + P4)') : mwCol(M.tseat[t]).n;
     const won = R.win !== null && R.win === myT;
-    if (typeof pfMatch === 'function') pfMatch(won, M.m);   // Task 16: a competitive accomplishment (no shards, no campaign milestone)
+    if (typeof pfMatch === 'function') pfMatch(won, M.m, RS.sid);   // Task 16: a competitive accomplishment (no shards, no campaign milestone), once per match id
     HTML.classList.remove('ingame'); _rbRI();
     $('rTitle').textContent = R.win === null ? 'Draw!' : won ? 'You win the ' + mwLabel() + '!' : name(R.win) + ' wins the ' + mwLabel();
     const lines = [];
@@ -32367,7 +32434,7 @@ const NET = (function () {
     const gp = gpList();
     S.sentPhase = S.phase; S.sentGp = gp.join(',');
     const mwm = mwPickM();
-    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp, tw: TW.want ? 1 : 0, rb: RB_WANT ? 1 : 0, mw: mwm ? [mwm, RS.mwInv ? 1 : 0, RS.mwSh ? 1 : 0] : 0 } }).catch(noop);
+    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp, tw: TW.want ? 1 : 0, rb: RB_WANT ? 1 : 0, mw: mwm ? [mwm, RS.mwInv ? 1 : 0, RS.mwSh ? 1 : 0] : 0, rt: RS.rtMap && (!mwm || RT_MW[mwm]) ? 1 : 0 } }).catch(noop);
   };
   guestPeers = function (ps) {
     try {
@@ -32377,6 +32444,7 @@ const NET = (function () {
         if (c && typeof c === 'object' && c.r === 'h' && c.k === S.code && c.v === V) {
           RS.hostRb = c.rb === 1;
           RS.hostMw = Array.isArray(c.mw) && MW_PICKS.some(x => x[0] === c.mw[0] && x[0] !== 'coop') ? [c.mw[0], c.mw[1] ? 1 : 0, c.mw[2] ? 1 : 0] : null;
+          RS.hostRt = c.rt === 1;
           break;
         }
       }
@@ -32461,7 +32529,14 @@ const NET = (function () {
   const mwShowPreview = () => /[?&]mw=preview/.test(location.search) || window.__mwPreview === true;
   const mwPicks = () => MW_PICKS.filter(x => !MW_PREVIEW[x[0]] || mwShowPreview());
   RS.mwPick = 'coop'; RS.mwInv = true; RS.mwSh = false; RS.mwMsg = ''; RS.hostMw = null; RS.mwPg = 'zones'; RS.mwPz = 2; RS.mwPh = 150;
+  RS.rtMap = routeSaved() === 'map'; RS.hostRt = false;   // Audit 2 P0: a room starts from the host's explicit saved choice, never the solo default
   function mwPickM() { return RS.mwPick && RS.mwPick !== 'coop' ? RS.mwPick : null; }
+  /* Audit 2 P0: the room's Route, the host's to change and every player's to see */
+  function rtLobbyBtn(box, first) {
+    const b = mkBtn('Route: ' + (RS.rtMap ? 'Map' : 'Classic'), 'ghost', () => { RS.rtMap = !RS.rtMap; hostPresence(); renderLobby(); });
+    b.id = 'rtRoomBtn'; box.insertBefore(b, first);
+    box.insertBefore(mk('p', 'small', RS.rtMap ? 'This room walks the branching map: one shared map, doors by vote.' : 'This room plays the classic crossroads campaign.'), first);
+  }
   function mwNeed(m, n) {
     if (m === 'duel') return n === 2 ? '' : 'A duel needs exactly 2 players. ' + (n < 2 ? 'Share the room code first.' : 'Pick 3-way or free-for-all for more.');
     if (m === 'ffa' || m === 'teams') return n >= 3 ? '' : 'This match needs 3 or 4 players.';
@@ -32504,6 +32579,7 @@ const NET = (function () {
             if (m === 'poss') pzLobbyBtns(box, first);
             if (m !== 'pvpve' && m !== 'poss' && m !== 'arena') { const iv = mkBtn('Invasions: ' + (RS.mwInv ? 'on' : 'off'), 'ghost', () => { RS.mwInv = !RS.mwInv; hostPresence(); renderLobby(); }); iv.id = 'mwInvBtn'; box.insertBefore(iv, first); }
             if (m === 'teams') { const sh = mkBtn('Teams share a run: ' + (RS.mwSh ? 'on' : 'off'), 'ghost', () => { RS.mwSh = !RS.mwSh; hostPresence(); renderLobby(); }); sh.id = 'mwShBtn'; box.insertBefore(sh, first); }
+            if (RT_MW[m]) rtLobbyBtn(box, first);
             box.insertBefore(mk('p', 'small', mwRules(m, RS.mwInv, RS.mwSh)), first);
             if (RS.mwMsg) { const w = mk('p', 'small', RS.mwMsg); w.style.color = '#c0392b'; box.insertBefore(w, first); }
           } else {
@@ -32511,6 +32587,7 @@ const NET = (function () {
             const sw = mkBtn(RS.cbOn ? 'Bots fill empty seats: on' : 'Bots fill empty seats: off', 'ghost', () => { RS.cbOn = !RS.cbOn; renderLobby(); });
             sw.id = 'coopBotsSw';
             box.insertBefore(sw, first);
+            rtLobbyBtn(box, first);
             if (RS.cbOn) box.insertBefore(mk('p', 'small', 'Bots play any seat nobody has taken when the run starts, so you can start alone.'), first);
           }
         }
@@ -32522,6 +32599,7 @@ const NET = (function () {
       }
       if (RS.lobbyMsg && S.role === 'guest') box.insertBefore(mk('p', 'small', RS.lobbyMsg), box.firstChild);
       if (S.role === 'guest' && RS.hostMw) box.insertBefore(mk('p', 'small', 'Your host picked a PvP match. ' + mwRules(RS.hostMw[0], RS.hostMw[1], RS.hostMw[2])), box.firstChild);
+      if (S.role === 'guest' && RS.hostRb && (!RS.hostMw || RT_MW[RS.hostMw[0]])) { const t = mk('p', 'small', RS.hostRt ? 'Route: the branching map (your host picked it).' : 'Route: the classic crossroads campaign.'); t.id = 'rtGuestLine'; box.insertBefore(t, box.firstChild); }
     } catch (e) { /* ignore */ }
     return r;
   };
@@ -32565,7 +32643,7 @@ const NET = (function () {
     const W = MW.ws[i], cur = rbSave(), me = g.me, p0 = g.p;
     try { rbLoad(W.live); g.me = g.p; const r = fn(); if (write) W.live = rbSave(); return r; } finally { rbLoad(cur); g.me = me; g.p = p0; }
   }
-  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh) => mwRules(m, inv, sh), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute };   /* tests only */
+  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh) => mwRules(m, inv, sh), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
     if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');
@@ -34934,6 +35012,8 @@ function buildPractice() {
   }
 }
 $('practiceBtn').addEventListener('click', () => { buildPractice(); showScreen('practice'); });
+$('routeBtn').addEventListener('click', () => { routeSet(mapPref() ? 'classic' : 'map'); });   // Audit 2 P0: the campaign route in ordinary navigation
+routeUi();
 $('practiceBack').addEventListener('click', () => showScreen('title'));
 $('workBtn').addEventListener('click', () => { renderWorkshop(); showScreen('workshop'); });
 /* ----- Settings: PC controls ----- */
