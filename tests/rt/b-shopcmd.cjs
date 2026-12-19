@@ -24,8 +24,11 @@ const HOST = { shards: 100, total: 900, runs: 4, wins: 0, best: 0, ups: { vigor:
   const origin = L.PAGE.replace(/\/$/, "");
   const store = (o) => ({ cookies: [], origins: [{ origin, localStorage: o ? [{ name: KEY, value: JSON.stringify(o) }] : [] }] });
   const rs = (P, e) => L.rs(P, e);
+  const hooks = [];   /* every scripted step, kept so a page that rejoins (and plays the run again from its start) gets them too */
+  const hookCode = (F, body) => `(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); { ${body} } }; })()`;
   const script = async (pages, body, tag, ahead = 60) => {
     const F = Math.ceil(((await L.frame(pages)) + ahead) / 4) * 4;
+    hooks.push([F, body]);
     for (const P of pages) await ev(P, `(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); { ${body} } }; })()`);
     await until(async () => (await Promise.all(pages.map((P) => L.settled(P)))).every((x) => x > F + 4), 60000, (tag || "script") + " settle");
     return F;
@@ -100,15 +103,23 @@ const HOST = { shards: 100, total: 900, runs: 4, wins: 0, best: 0, ups: { vigor:
     await cmd(guest, ["b", k, idk]);
     await sleep(50);
     await L.reload(guest);
+    await until(() => ev(guest, "!!window.__RB"), 30000, "the refreshed page ready");
+    for (const [F, body] of hooks) await ev(guest, hookCode(F, body));
+    L.aid("the scripted steps made earlier in the run installed again on the refreshed page before it rejoins (it plays the run again from its start)");
     await guest.click("#friendsBtn"); await guest.click("#onlineBtn");
     await L.lobbyBtn(guest, /^Join with a code$/); await guest.fill("#lobbyBody input", String(code)); await L.lobbyBtn(guest, /^Join$/);
     /* the catch-up as it goes: the friend's step against the step it is catching up to, and the host's step, every 3 s */
     const cuLog = []; let cuOn = true;
     (async () => { const t0 = Date.now(); while (cuOn) { try { const gq = await L.J(guest, "({ f: RS.f | 0, goal: RS.c0 | 0, cu: !!RS.cu, on: !!RS.on, desync: RS.desync | 0, err: (RS.err || '').slice(0, 80), ms: RS.cuMs || null })").catch(() => null);
-      const hq = await L.J(host, "({ f: RS.f | 0, desync: RS.desync | 0, rj: RS.rjLog ? { f: RS.rjLog.f, n: RS.rjLog.n } : null })").catch(() => null); cuLog.push([Math.round((Date.now() - t0) / 1000), gq, hq]); } catch (e) { /* page busy */ } await sleep(3000); } })();
-    const back = await until(async () => (await rs(guest, "RS.on && RS.n === 2 && !RS.cu && RS.me === 1 && g.mode === 'play' && !!g.ps.find(q => q.seat === 1 && !q.dead)")) &&
-      (await rs(host, "RS.on && !!g.ps.find(q => q.seat === 1 && !q.dead)")), 90000, "friend back after the refresh").then(() => true).catch(async () => "no: " + (await L.lobbyText(guest)).replace(/\s+/g, " ").slice(0, 160));
+      const hq = await L.J(host, "({ f: RS.f | 0, desync: RS.desync | 0, rj: RS.rjLog ? { f: RS.rjLog.f, n: RS.rjLog.n } : null })").catch(() => null); cuLog.push([Math.round((Date.now() - t0) / 1000), gq, hq]); } catch (e) { /* page busy */ } await sleep(1000); } })();
+    /* co-op heroes carry no seat number: both heroes in the run on both pages, the friend past its catch-up, the host holding its slot */
+    const back = await until(async () => (await rs(guest, "RS.on && RS.n === 2 && !RS.cu && RS.me === 1 && g.mode === 'play' && g.ps.length === 2 && g.ps.every(q => !q.dead)")) &&
+      (await rs(host, "RS.on && g.ps.length === 2 && g.ps.every(q => !q.dead) && !!RS.dropF && RS.dropF.every(x => x === Infinity)")), 90000, "friend back after the refresh").then(() => true).catch(async () => "no: " + (await L.lobbyText(guest)).replace(/\s+/g, " ").slice(0, 160));
     cuOn = false;
+    if (back !== true) {
+      const DUMP = "({ on: !!RS.on, cu: !!RS.cu, me: RS.me, n: RS.n, f: RS.f | 0, dropF: RS.dropF ? RS.dropF.map(x => x === Infinity ? 'in' : x) : null, rj: RS.rj ? JSON.stringify(RS.rj).slice(0, 300) : null, rjOff: RS.rjOff ? JSON.stringify(RS.rjOff) : null, rjLog: RS.rjLog ? { f: RS.rjLog.f, n: RS.rjLog.n } : null, desync: RS.desync | 0, err: (RS.err || '').slice(0, 120), lobbyMsg: (RS.lobbyMsg || '').slice(0, 160), mode: g.mode, ps: g.ps.map(q => [q.seat, !!q.dead, !!q.down, Math.round(q.hp)]), gs: (window.__NET && window.__NET.S.gs || []).map(z => z ? { peer: (z.peer || '').slice(-6), gone: z.goneAt ? Math.round(performance.now() - z.goneAt) : 0, tok: !!z.tok, w: z.w } : null) })";
+      note("state when the wait ran out [host, friend]", await Promise.all(pages.map((P) => L.J(P, DUMP).catch((e2) => String(e2).slice(0, 100)))));
+    }
     note("friend back in the run after the refresh", back);
     note("catch-up samples [s, friend, host]", cuLog);
     check("07.113", "after the refresh the friend rejoins the running co-op run by the room code", back === true, back);

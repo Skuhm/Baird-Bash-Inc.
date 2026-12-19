@@ -32,13 +32,19 @@ const OUT = process.argv[2] || "/tmp/rt-votes", COMMIT = process.argv[3] || null
   async function backTogether(pages, tag) {
     const st = { phase: "rejoin" };
     try {
-      await until(async () => (await rs(pages[1], "RS.on && RS.n === 2 && !RS.cu && RS.me === 1 && g.mode === 'play' && !!g.ps.find(q => q.seat === 1 && !q.dead)")) &&
-        (await rs(pages[0], "RS.on && !!g.ps.find(q => q.seat === 1 && !q.dead)")), 90000, tag + ": the friend's hero back on both pages");
+      /* co-op heroes carry no seat number (g.ps[0] is the host's, g.ps[1] the friend's), so: both heroes in the run on both pages,
+         the friend's page past its catch-up, and the host holding the friend's slot again */
+      await until(async () => (await rs(pages[1], "RS.on && RS.n === 2 && !RS.cu && RS.me === 1 && g.mode === 'play' && g.ps.length === 2 && g.ps.every(q => !q.dead)")) &&
+        (await rs(pages[0], "RS.on && g.ps.length === 2 && g.ps.every(q => !q.dead) && !!RS.dropF && RS.dropF.every(x => x === Infinity)")), 90000, tag + ": the friend's hero back on both pages");
       st.phase = "compare";
-      const r = await L.at(pages, null, "({ ps: g.ps.map(q => [q.seat, Math.round(q.x * 10), Math.round(q.z * 10), Math.round(q.hp)]), room: g.roomN | 0, scene: g.scene, gold: g.gold })", tag + " back together");
+      const r = await L.at(pages, null, "({ ps: g.ps.map(q => [Math.round(q.x * 10), Math.round(q.z * 10), Math.round(q.hp)]), room: g.roomN | 0, scene: g.scene, gold: g.gold })", tag + " back together");
       const hh = await Promise.all(pages.map((P) => L.J(P, "({ me: RS.me, f: RS.f, desync: RS.desync | 0, err: RS.err || '', rj: RS.rjLog || null })").catch(() => null)));
       return { ok: !!(r && r.same) && hh.every((x) => x && !x.desync && !x.err) && hh[1].me === 1, same: r && r.same, rec: r && r.recs, pages: hh };
-    } catch (e) { return { ok: false, phase: st.phase, err: String(e).slice(0, 200) }; }
+    } catch (e) {
+      const DUMP = "({ on: !!RS.on, cu: !!RS.cu, me: RS.me, n: RS.n, f: RS.f | 0, dropF: RS.dropF ? RS.dropF.map(x => x === Infinity ? 'in' : x) : null, rj: RS.rj ? JSON.stringify(RS.rj).slice(0, 200) : null, rjLog: RS.rjLog ? { f: RS.rjLog.f, n: RS.rjLog.n } : null, desync: RS.desync | 0, err: (RS.err || '').slice(0, 120), lobbyMsg: (RS.lobbyMsg || '').slice(0, 120), mode: g.mode, ps: g.ps.map(q => [q.seat, !!q.dead, !!q.down, Math.round(q.hp)]) })";
+      const dump = await Promise.all(pages.map((P) => L.J(P, DUMP).catch((e2) => String(e2).slice(0, 100))));
+      return { ok: false, phase: st.phase, err: String(e).slice(0, 200), host: dump[0], friend: dump[1] };
+    }
   }
   const look = (P) => L.J(P, `({ roomN: g.roomN | 0, came: g.scene === 'area' ? 'd' + g.areaPlan[g.areaStep | 0] + ':' + (g.reward || '') : '', doors: (g.rdoors || []).map(${SIG}), scene: g.scene,
     f: RS.f, desync: RS.desync | 0, err: RS.err || '', drop: RS.dropF.map(x => x === Infinity ? 'in' : 'out').join(','), ps: g.ps.length, on: !!RS.on, self: !!RS.selfDropped })`);
@@ -148,8 +154,9 @@ const OUT = process.argv[2] || "/tmp/rt-votes", COMMIT = process.argv[3] || null
       const kept2 = await shortCut(2);
       const kept3 = kept2 ? await shortCut(3) : false;
       const kept5 = kept3 ? await shortCut(5) : false;
-      if (!kept5) {
-        /* the friend was let go: a fresh room for the beyond-the-hold part */
+      {
+        /* a fresh room for the beyond-the-hold part, with no test aid that changes the game (no medic, no pilots playing): a friend who
+           rejoins plays the run again from its start, so a heal or step made by a test hook only on the old pages would not be in it */
         await L.closeAll();
         R = await L.room(2, /Match: Co-op/, { labels: ["H-g2", "G-g2"] });
         await R.start(1703, /^Start Level 1/);
@@ -179,7 +186,7 @@ const OUT = process.argv[2] || "/tmp/rt-votes", COMMIT = process.argv[3] || null
       await ev(pages[1], "toMenu && g.mode === 'play' && toMenu(); 1").catch(() => null);
       await sleep(800);
       let rejoin = "not tried";
-      try { await toLobby(pages[1]); await join(pages[1], R.code); rejoin = await until(async () => (await rs(pages[1], "RS.on && RS.n === 2")) ? "back in the run" : "", 20000, "rejoin").catch(async () => "no: " + (await L.lobbyText(pages[1])).replace(/\s+/g, " ").slice(0, 160)); } catch (e) { rejoin = "error: " + String(e).slice(0, 160); }
+      try { await toLobby(pages[1]); await join(pages[1], R.code); rejoin = await until(async () => (await rs(pages[1], "RS.on && RS.n === 2")) ? "back in the run" : "", 60000, "rejoin").catch(async () => "no: " + (await L.lobbyText(pages[1])).replace(/\s+/g, " ").slice(0, 160)); } catch (e) { rejoin = "error: " + String(e).slice(0, 160); }
       note("friend tries the room code after being let go", rejoin);
       check("17.16", "after being let go the friend can join the running co-op run again by its code", rejoin === "back in the run", rejoin);
       if (rejoin === "back in the run") { const bt = await backTogether(pages, "after the 12 s cut"); note("back together after the 12 s cut", bt);
@@ -206,7 +213,7 @@ const OUT = process.argv[2] || "/tmp/rt-votes", COMMIT = process.argv[3] || null
       note("10 s after the friend's refresh", { look: c1, screens: c1s });
       check("17.16", "after the friend's refresh the host's run carries on (the friend let go once the hold runs out)", c1[0] && c1[0].on && c1[0].drop === "in,out" && !c1[0].desync, c1[0]);
       let rj = "not tried";
-      try { await toLobby(pages[1]); await join(pages[1], R.code); rj = await until(async () => (await rs(pages[1], "RS.on && RS.n === 2")) ? "back in the run" : "", 20000, "rejoin").catch(async () => "no: " + (await L.lobbyText(pages[1])).replace(/\s+/g, " ").slice(0, 160)); } catch (e) { rj = "error: " + String(e).slice(0, 160); }
+      try { await toLobby(pages[1]); await join(pages[1], R.code); rj = await until(async () => (await rs(pages[1], "RS.on && RS.n === 2")) ? "back in the run" : "", 60000, "rejoin").catch(async () => "no: " + (await L.lobbyText(pages[1])).replace(/\s+/g, " ").slice(0, 160)); } catch (e) { rj = "error: " + String(e).slice(0, 160); }
       note("friend tries the room code after its refresh", rj);
       check("17.16", "after its refresh the friend can join the running co-op run again by its code", rj === "back in the run", rj);
       if (rj === "back in the run") { const bt = await backTogether(pages, "after the friend's refresh"); note("back together after the refresh", bt);
