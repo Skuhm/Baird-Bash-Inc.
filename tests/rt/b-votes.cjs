@@ -26,6 +26,20 @@ const OUT = process.argv[2] || "/tmp/rt-votes", COMMIT = process.argv[3] || null
   const HERO = (s) => `(window.__RS.mw ? g.ps.find(q => q.seat === ${s}) : window.__RS.pls[${s}])`;
   const STAND = (list) => list.map(([s, i]) => `{ const q = ${HERO(s)}, d = g.rdoors[${i}]; if (q && d) { q.x = d.x; q.z = d.z; } }`).join(" ");
   const SIG = "(d => d.kind === 'stop' ? 'stop' + d.stop : 'd' + d.design + ':' + (d.reward || ''))";
+  /* 17.16 after the c37dd08 fix: once the friend's page is back in the room it first plays the run so far without drawing it
+     (RS.cu), then its hero comes back. Back together means: catch-up over, the friend's own seat live on both pages, both pages
+     drawing the same run (heroes, room), and no desync or error on either. */
+  async function backTogether(pages, tag) {
+    const st = { phase: "rejoin" };
+    try {
+      await until(async () => (await rs(pages[1], "RS.on && RS.n === 2 && !RS.cu && RS.me === 1 && g.mode === 'play' && !!g.ps.find(q => q.seat === 1 && !q.dead)")) &&
+        (await rs(pages[0], "RS.on && !!g.ps.find(q => q.seat === 1 && !q.dead)")), 90000, tag + ": the friend's hero back on both pages");
+      st.phase = "compare";
+      const r = await L.at(pages, null, "({ ps: g.ps.map(q => [q.seat, Math.round(q.x * 10), Math.round(q.z * 10), Math.round(q.hp)]), room: g.roomN | 0, scene: g.scene, gold: g.gold })", tag + " back together");
+      const hh = await Promise.all(pages.map((P) => L.J(P, "({ me: RS.me, f: RS.f, desync: RS.desync | 0, err: RS.err || '', rj: RS.rjLog || null })").catch(() => null)));
+      return { ok: !!(r && r.same) && hh.every((x) => x && !x.desync && !x.err) && hh[1].me === 1, same: r && r.same, rec: r && r.recs, pages: hh };
+    } catch (e) { return { ok: false, phase: st.phase, err: String(e).slice(0, 200) }; }
+  }
   const look = (P) => L.J(P, `({ roomN: g.roomN | 0, came: g.scene === 'area' ? 'd' + g.areaPlan[g.areaStep | 0] + ':' + (g.reward || '') : '', doors: (g.rdoors || []).map(${SIG}), scene: g.scene,
     f: RS.f, desync: RS.desync | 0, err: RS.err || '', drop: RS.dropF.map(x => x === Infinity ? 'in' : 'out').join(','), ps: g.ps.length, on: !!RS.on, self: !!RS.selfDropped })`);
   const same = (xs, k) => xs.every((x) => JSON.stringify(x[k]) === JSON.stringify(xs[0][k]));
@@ -168,6 +182,8 @@ const OUT = process.argv[2] || "/tmp/rt-votes", COMMIT = process.argv[3] || null
       try { await toLobby(pages[1]); await join(pages[1], R.code); rejoin = await until(async () => (await rs(pages[1], "RS.on && RS.n === 2")) ? "back in the run" : "", 20000, "rejoin").catch(async () => "no: " + (await L.lobbyText(pages[1])).replace(/\s+/g, " ").slice(0, 160)); } catch (e) { rejoin = "error: " + String(e).slice(0, 160); }
       note("friend tries the room code after being let go", rejoin);
       check("17.16", "after being let go the friend can join the running co-op run again by its code", rejoin === "back in the run", rejoin);
+      if (rejoin === "back in the run") { const bt = await backTogether(pages, "after the 12 s cut"); note("back together after the 12 s cut", bt);
+        check("17.16", "after the 12 s cut the friend's own hero is back in the same run on both browsers, with no desync", bt.ok, bt); }
       await shot(pages[1], "17.16-friend-rejoin");
       let h = await L.health([pages[0]]);
       check("17.16", "the host's page has no error and no desync through it all", L.healthy(h), h);
@@ -193,6 +209,8 @@ const OUT = process.argv[2] || "/tmp/rt-votes", COMMIT = process.argv[3] || null
       try { await toLobby(pages[1]); await join(pages[1], R.code); rj = await until(async () => (await rs(pages[1], "RS.on && RS.n === 2")) ? "back in the run" : "", 20000, "rejoin").catch(async () => "no: " + (await L.lobbyText(pages[1])).replace(/\s+/g, " ").slice(0, 160)); } catch (e) { rj = "error: " + String(e).slice(0, 160); }
       note("friend tries the room code after its refresh", rj);
       check("17.16", "after its refresh the friend can join the running co-op run again by its code", rj === "back in the run", rj);
+      if (rj === "back in the run") { const bt = await backTogether(pages, "after the friend's refresh"); note("back together after the refresh", bt);
+        check("17.16", "after its refresh the friend's own hero is back in the same run on both browsers, with no desync", bt.ok, bt); }
       await shot(pages[1], "17.16-friend-after-refresh");
       L.aid("none: the host's page is refreshed for real");
       await L.reload(pages[0]);

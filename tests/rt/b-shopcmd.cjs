@@ -3,8 +3,10 @@
 // shop commands reach the host late and are predicted, rolled back and replayed. The friend buys a charm, then the same buy command
 // arrives again (a late duplicate), then the friend rerolls and an old buy for the stock before the reroll arrives after it. Every
 // browser must show the first buy applied once and both stale commands refused (gold and charms unchanged by them).
-// The audit's refresh case cannot be staged: a friend who refreshes cannot rejoin a running co-op run (17.16), so its old and new
-// commands never meet in one run.
+// The refresh case (since c37dd08 a friend who refreshes rejoins the running co-op run): a buy is queued on the friend's page and the
+// page is refreshed for real 50 ms later, then rejoins by the room code from the same tab. The buy lands at most once, the friend comes
+// back with the build and gold it had, and the old commands from before the refresh, sent again at the stall, change nothing.
+// On a build where a refreshed friend cannot rejoin (before c37dd08) the refresh part ends at the rejoin.
 // Test aids (listed in the result): saves set before the pages open; the friend's run gold and its place on the stall by scripted step;
 // the buy, duplicate, reroll and stale commands are the ones the shop's buttons send (['b', index, id], ['r', -1, -1]), queued on the
 // friend's page.
@@ -86,9 +88,53 @@ const HOST = { shards: 100, total: 900, runs: 4, wins: 0, best: 0, ups: { vigor:
     const sameAgain = s3.s && s3.s.stock && s3.s.stock[j] === before[j];
     check("07.113", "after the reroll, a buy for the old stock is refused on both browsers (gold only down by the reroll, no new charm), unless the reroll happened to list the same charm there",
       s3.same && s3.s && rerolled && (sameAgain || (s3.s.charms.length === s2.s.charms.length && s3.s.gold <= s2.s.gold && !s3.s.charms.includes(before[j]))), { before: s2.s, after: s3.s, sameAgain });
-    const h = await L.health(pages);
+    let h = await L.health(pages);
     check("07.113", "no desync, no error, no page error", L.healthy(h), h);
     await Promise.all(pages.map((P, i) => shot(P, "07.113-p" + (i + 1))));
+
+    /* ---------- the refresh case ---------- */
+    L.section("07.113 co-op, shop commands across the friend's refresh");
+    const k = s3.s.stock.findIndex((id, i) => id && i < 4 && !s3.s.charms.includes(id));
+    const idk = s3.s.stock[k];
+    L.aid("a buy queued on the friend's page, then the page refreshed for real 50 ms later (lab lag still on), then the friend joins by the room code from the same tab");
+    await cmd(guest, ["b", k, idk]);
+    await sleep(50);
+    await L.reload(guest);
+    await guest.click("#friendsBtn"); await guest.click("#onlineBtn");
+    await L.lobbyBtn(guest, /^Join with a code$/); await guest.fill("#lobbyBody input", String(code)); await L.lobbyBtn(guest, /^Join$/);
+    /* the catch-up as it goes: the friend's step against the step it is catching up to, and the host's step, every 3 s */
+    const cuLog = []; let cuOn = true;
+    (async () => { const t0 = Date.now(); while (cuOn) { try { const gq = await L.J(guest, "({ f: RS.f | 0, goal: RS.c0 | 0, cu: !!RS.cu, on: !!RS.on, desync: RS.desync | 0, err: (RS.err || '').slice(0, 80), ms: RS.cuMs || null })").catch(() => null);
+      const hq = await L.J(host, "({ f: RS.f | 0, desync: RS.desync | 0, rj: RS.rjLog ? { f: RS.rjLog.f, n: RS.rjLog.n } : null })").catch(() => null); cuLog.push([Math.round((Date.now() - t0) / 1000), gq, hq]); } catch (e) { /* page busy */ } await sleep(3000); } })();
+    const back = await until(async () => (await rs(guest, "RS.on && RS.n === 2 && !RS.cu && RS.me === 1 && g.mode === 'play' && !!g.ps.find(q => q.seat === 1 && !q.dead)")) &&
+      (await rs(host, "RS.on && !!g.ps.find(q => q.seat === 1 && !q.dead)")), 90000, "friend back after the refresh").then(() => true).catch(async () => "no: " + (await L.lobbyText(guest)).replace(/\s+/g, " ").slice(0, 160));
+    cuOn = false;
+    note("friend back in the run after the refresh", back);
+    note("catch-up samples [s, friend, host]", cuLog);
+    check("07.113", "after the refresh the friend rejoins the running co-op run by the room code", back === true, back);
+    if (back === true) {
+      const s4 = await settledRead(pages, "back after refresh");
+      const landed = s4.s ? s4.s.charms.filter((c) => c === idk).length : -1;
+      note("after the refresh and rejoin", { k, idk, landed, s4 });
+      check("07.113", "the buy queued just before the refresh lands at most once, and the friend comes back with the build and gold it had (the same on both browsers)",
+        s4.same && s4.s && landed <= 1 && JSON.stringify(s4.s.charms.filter((c) => c !== idk)) === JSON.stringify(s3.s.charms) && (landed === 1 ? s4.s.gold < s3.s.gold : s4.s.gold === s3.s.gold), { before: s3.s, after: s4.s, landed });
+      L.aid("scripted step: the friend put back on the stall");
+      await script(pages, `{ const q = ${FRIEND}; if (q) { q.x = STALL.x; q.z = STALL.z; q.vx = q.vz = 0; } }`, "friend at the stall again");
+      await until(() => rs(guest, "g.ui === 'shop'"), 20000, "friend's shop screen after the rejoin").catch(() => null);
+      const s5 = await settledRead(pages, "shop after rejoin");
+      const old = [["b", pick, id0]];
+      if (landed === 1) old.push(["b", k, idk]);
+      L.aid("the friend's old buy commands from before the refresh queued again: " + JSON.stringify(old));
+      for (const c of old) await cmd(guest, c);
+      await sleep(3500);
+      const s6 = await settledRead(pages, "after the old commands");
+      note("after the old commands from before the refresh", { old, s5, s6 });
+      check("07.113", "buy commands from before the refresh, sent again after the rejoin, change nothing on either browser (no charge, no copy)",
+        s6.same && s5.s && s6.s && s6.s.gold === s5.s.gold && JSON.stringify(s6.s.charms) === JSON.stringify(s5.s.charms), { before: s5.s, after: s6.s });
+      await Promise.all(pages.map((P, i) => shot(P, "07.113-refresh-p" + (i + 1))));
+    }
+    h = await L.health(pages);
+    check("07.113", "no desync, no error, no page error after the refresh", L.healthy(h), h);
   } catch (e) {
     check("run", "the run finished without a test error", false, String((e && e.stack) || e));
     for (const P of L.pages) { try { await shot(P, "zz-stuck-" + P.label); } catch (e2) { /* closed */ } }
