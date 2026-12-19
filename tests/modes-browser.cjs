@@ -171,6 +171,9 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       await sleep(Math.min(15000, Math.max(0, end - Date.now())));
       if ((await Promise.all(pages.map((P) => rs(P, "!!RS.fin")))).some(Boolean)) break;
       const r = await at(pages, world, expr, tag).catch((e) => ({ same: false, err: String(e) }));
+      /* a sample cut short because the match ended while it waited for its frame is no sample (every page stops at the end) */
+      if (r.err && (await Promise.all(pages.map((P) => rs(P, "!!RS.fin")))).every(Boolean)) { note("sample cut by the match end (not counted)", r.err); break; }
+      if (!r.same) note("sample that differs", r.err || r.recs);
       samples.push(r);
     }
     return samples;
@@ -193,7 +196,9 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       await Promise.all(pages.map((P, i) => P.evaluate((p) => window.__pilot.start(p), { coop: true, pick: i, rewards: ["level", "bless", "heart", "gold", "charm"], route: "crawl" })));
       const REC = `({ scene: g.scene, area: g.area || null, step: g.step | 0, roomN: g.roomN | 0, won: g.roomsWon | 0, ui: g.ui || null, en: g.enemies.filter(e => !e.dead).length,
         heroes: g.ps.map(q => [q.seat, Math.round(q.hp), q.down ? 'down' : '', Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10]),
-        builds: g.ps.map(q => withP(q, () => ({ insp: g.insp, gold: g.gold, pw: Object.keys(g.bl).filter(k => g.bl[k] > 0).length, ch: (g.charms || []).filter(Boolean).length }))) })`;
+        builds: g.ps.map(q => withP(q, () => ({ insp: g.insp, gold: g.gold, pw: Object.keys(g.bl).filter(k => g.bl[k] > 0).length, ch: (g.charms || []).filter(Boolean).length,
+          /* which powers and charms, not only how many: two builds with equal counts can still be different picks */
+          pwk: Object.keys(g.bl).filter(k => g.bl[k] > 0).sort().map(k => k + ':' + g.bl[k]).join(' '), chk: (g.charms || []).filter(Boolean).map(c => c.id || c).join(' ') }))) })`;
       const s = await play(pages, SECS * 1000 * 2, null, REC, "coop");
       const recs = s.filter((x) => x.recs).map((x) => JSON.parse(x.recs[0][0]));
       note("samples", recs.map((r) => [r.scene, r.area, r.step, r.roomN, r.won, r.builds]));
