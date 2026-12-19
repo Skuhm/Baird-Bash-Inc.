@@ -68,8 +68,6 @@ return true })()`;
     const ev = (s) => p.evaluate((s) => window.__T.ev(s), s);
     await p.addInitScript(() => { try { localStorage.setItem("bbi_route", "classic"); } catch (e) {} });   // the crossroads campaign these checks were written for (solo games default to the map since a097f47)
     const load = async () => {
-      /* the solo default became the branching map (a097f47); these checks were written for the classic zone-by-zone run, so it is chosen here */
-      await p.addInitScript(() => { try { localStorage.setItem('bbi_route', 'classic'); } catch (e) { /* storage blocked */ } });
       await p.goto("http://localhost/");
       await p.waitForFunction(() => window.__T);
       await ev(HELP);
