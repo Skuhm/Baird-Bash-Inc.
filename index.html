@@ -843,7 +843,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 <h2 style="margin:0 0 10px">Play with Friends!</h2>
 <div class="fwRow"><button class="btn" id="coopBtn">Co-op run · online</button><p>Up to 4 players on phones or computers clear a run together. One hosts and shares a code. The host can fill empty seats with bots.</p></div>
 <div class="fwRow"><button class="btn" id="coopBotBtn">Co-op run · bots</button><p>You and up to 3 bot teammates clear a run together on this computer. No internet needed.</p></div>
-<div class="fwRow"><button class="btn" id="onlineBtn">PvP campaign · online</button><p>2 to 4 players, each in their own real campaign run from the same start: Duel, 3-way, free-for-all, Teams or PvPvE. Buy invasion items in your run's shop and use them to enter a rival's run.</p></div>
+<div class="fwRow"><button class="btn" id="onlineBtn">PvP campaign · online</button><p>2 to 4 players on the real campaign. Duel, 3-way and free-for-all give each player their own run from the same start; Teams (2 vs 2) gives each player or each pair a run; PvPvE puts everyone in one shared run. Possession and Arena are here too. In separate runs, buy invasion items in your run's shop to enter a rival's run.</p></div>
 <div class="fwRow"><button class="btn ghost" id="arenaOnlineBtn">Arena · online</button><p>The older quick arena and quick fights with bots. They do not use the campaign. Every match on the campaign, Possession and Arena included, is in PvP campaign · online.</p></div>
 <div class="fwRow"><button class="btn" id="versusBtn">PvP · this computer</button><p>Fight bots, watch bots fight, or add a second player on the same keyboard.</p></div>
 <button class="btn ghost" id="friendsBack">Back</button>
@@ -7599,7 +7599,30 @@ function startTrans(fn) { if (g.trans > 0) return; g.trans = 0.7; g.transDone = 
 /* ================= HIT MATH (base damage x multiplier) ================= */
 function lv(id) {
   const level=g.bl[id]||0, def=PW[id]||BO[id];
-  return !versus && def ? Math.min(level,def.max) : level;
+  return !versus && def ? Math.min(level, PW[id] ? pwCap(def) : def.max) : level;
+}
+/* Audit 2 P1-04 (03.27-03.29): the room host's power rules in a campaign PvP run. g.mwPw is set when the match builds each run;
+   solo and co-op never set it and keep each power's own cap. Shop boosts keep their own caps in every rule.
+     normal    each power's own cap
+     balanced  one rank of each power (unique upgrades). Evolutions need rank 3, so they never appear
+     open      Unrestricted: a power with more than one rank stacks past its usual cap, up to MW_OPEN_CAP (provisional: the PvP
+               sandbox's earned limit of six); the level tables keep growing past their last listed value (V3)
+     base      Base kits: no power works and no power card is offered; an empty power reward pays the usual 8 gold */
+const MW_OPEN_CAP = 6, MW_HIT_CAP = 6;   // provisional values, listed in BBI-Remediation-After-Task-17.md
+function pwCap(def) {
+  const r = g.pvp ? g.mwPw : null, m = def ? def.max : 0;
+  if (!r || r === 'normal') return m;
+  if (r === 'balanced') return Math.min(m, 1);
+  if (r === 'open') return m > 1 ? Math.max(m, MW_OPEN_CAP) : m;
+  if (r === 'base') return 0;
+  return m;
+}
+/* Audit 2 03.30: Choose shows every eligible power card (the same pool the three-card hand draws from) */
+function powerAll(onlyLevel) {
+  if (onlyLevel && g.pvp && g.mwPw === 'balanced') onlyLevel = false;
+  let pool = POWERS.concat(DUOS).filter(P => canTake(P)).filter(P => P.duo || P.max > 1 || !lv(P.id));
+  if (onlyLevel) pool = pool.filter(P => lv(P.id) > 0);
+  return EVOS.filter(canTake).concat(pool, RULES.filter(canTake));
 }
 function famCount(f) { let n = 0; for (const P of POWERS) if (P.fam === f && g.bl[P.id]) n++; return n; }
 function popAt(e) { return g.view === 'side' ? [e.x, sideCY(e) + sideHY(e) * 0.6, 0.4] : [e.x, 1.3, e.z]; }
@@ -8245,8 +8268,13 @@ function loseHeart() {
 function knockOut() {
   if (versus) { g.p.hp=0; g.p.dead=true; return; }
   const p = g.p;
-  if (g.windLeft > 0 && !(g.pvp && p.mwH !== g.mwW)) {
-    g.windLeft--; p.hp = Math.round(p.maxHp * 0.5); p.iframe = 2;
+  /* Audit 2 03.42: in campaign PvP each hero has their own Second Wind (p.mwWind, which travels with them); a run's shared counter
+     would let one rival spend another's. Co-op keeps the run's shared counter */
+  if (g.pvp && p.mwWind === undefined) p.mwWind = mlv('wind');
+  const wind = g.pvp ? p.mwWind > 0 && p.mwH === g.mwW : g.windLeft > 0;
+  if (wind) {
+    if (g.pvp) p.mwWind--; else g.windLeft--;
+    p.hp = Math.round(p.maxHp * 0.5); p.iframe = 2;
     burst(p.x, g.view === 'side' ? p.y + 0.5 : 0.6, g.view === 'side' ? 0.3 : p.z, 26, 0xffd166, 6, 0.16);
     banner('SECOND WIND', 'Back up with 50% HP', 0, 1.6); sfx('clear');
     return;
@@ -24120,7 +24148,7 @@ function mpAllows(a, b) {
 }
 function mpCanHit(a, b) {
   /* both must still be in this run: a shot fired by a visitor who has since gone home lands on nobody (no stale attacks) */
-  return a !== b && a.team !== b.team && !a.dead && !b.dead && !a.down && !b.down && !a.mwOut && !b.mwOut && b.seat >= 0 && a.seat >= 0 &&
+  return a !== b && a.team !== b.team && !a.dead && !b.dead && !a.down && !b.down && !a.mwOut && !b.mwOut && b.seat >= 0 && a.seat >= 0 && !a.mwK && !b.mwK &&
     g.ps.indexOf(a) >= 0 && g.ps.indexOf(b) >= 0 && mpAllows(a, b) && mpAllows(b, a);
 }
 function vsOpponents(p) {
@@ -24133,13 +24161,29 @@ function vsHit(a,b,shot,base,kx,kz,fin) {
   const damage=Math.max(1,Math.round(hit.dmg));
   b.hp=Math.max(0,b.hp-damage); b.iframe=shot ? .14 : .21;
   if (g.pvp) g.mwPvp = (g.mwPvp | 0) + damage;   /* hero-on-hero damage in this run (campaign PvP) */
+  if (g.pvp && g.mwAq === 'hit') mwEarnHit(a);   // Audit 2 03.32: Earn on Hit
   b.kvx+=kx; b.kvz+=kz;
   const sv = g.view === 'side';
   burst(b.x,sv?b.y+.6:.65,sv?.3:b.z,8,hit.crit?0xffdd44:0xff6756,4,.14);
   pop('-'+damage,b.x,sv?b.y+1.25:1.25,sv?.5:b.z,hit.crit?'crit':'hurt');
   shake(fin ? .18 : .06); sfx(hit.crit?'crit':'hit');
-  if (!b.hp) { if (g.pvp) withP(b, knockOut); else b.dead=true; }
+  if (!b.hp) { if (g.mwCp) mwCpKo(b); else if (g.pvp) withP(b, knockOut); else b.dead=true; }   // Audit 2 03.40: a checkpoint round never kills
   return true;
+}
+/* Audit 2 03.32: each hit a hero lands on a rival hero gives one random eligible power level, up to MW_HIT_CAP per hero per match
+   (a.mwHit travels with the hero between runs). Not in a checkpoint round: nothing from a round carries home except its prize */
+function mwEarnHit(a) {
+  if (!a || !(a.seat >= 0) || g.mwCp || (a.mwHit | 0) >= MW_HIT_CAP) return;
+  withP(a, () => {
+    const l = powerAll(false); if (!l.length) return;
+    const P = l[Math.floor(PR() * l.length)];
+    if (gainPower(P.id)) { a.mwHit = (a.mwHit | 0) + 1; if (P.id === 'pockets') syncMag(false); popMe('+' + P.name.toUpperCase(), 'gold'); }
+  });
+}
+/* Audit 2 03.40: knocked down in a checkpoint round: out of that round only (back on 1 HP, untouchable, cannot hit) */
+function mwCpKo(b) {
+  b.hp = 1; b.mwK = 1; b.iframe = 99; b.vx = b.vz = b.kvx = b.kvz = 0;
+  pop('OUT OF THE ROUND', b.x, (g.view === 'side' ? b.y : 0) + 1.8, g.view === 'side' ? 0.5 : b.z, 'word');
 }
 function vsControl(p) {
   if (p.vsId===1 && versus.seat===1) {
@@ -26521,6 +26565,10 @@ const NET = (function () {
     p2.B = freshB(); p2.slot = sl.k;
     p2.maxHp = p2.maxHp + 10 * mlv('vigor'); p2.hp = p2.maxHp; p2.dashMax = 1; p2.dashCharges = 1;
     if (g.wk && g.wk.spare) p2.dice = (p2.dice | 0) + 1;
+    if (RS.on && RS.mw) {   /* Audit 2 03.42: a resident friend in a campaign PvP run starts with the same Workshop as the run's own hero (applyMeta) */
+      p2.firstRoll = !!(mlv('charm') && mlv('_redraw') && !g.practice);
+      if (mlv('charm') && !p2.firstRoll) { const C = CAMPAIGN_CHARMS[mlv('_charm') - 1], c = C && START_CHARM(C) ? [C] : withP(p2, () => charmChoices(1, [])); if (c && c[0]) p2.B.charms[0] = c[0].id; }
+    }
     p2.ammoMax = withP(p2, magSize); p2.ammo = p2.ammoMax;
     /* a friend who joins mid-run gets one power per room already won, so they can keep up */
     p2.nx = { gq: ['insp'].concat(new Array(Math.min(8, g.roomsWon || 0)).fill('bless')), gpick: null, gpn: 0, shop: false, left: false, stock: null, rr: 0, healed: false, cqN: -1, msg: '' };
@@ -26876,7 +26924,7 @@ const NET = (function () {
   hint = function (t) { _hint(t); H.hint = String(t || '').slice(0, 160); };
   const _showPick = showPick;
   showPick = function (kind, list) {
-    if (S.cap) { const nx = S.cap.nx; H.gpn = ((H.gpn || 0) + 1) % 1000; nx.gpn = H.gpn; nx.gpick = { n: nx.gpn, k: kind, l: (list || []).slice(0, 4) }; return; }
+    if (S.cap) { const nx = S.cap.nx; H.gpn = ((H.gpn || 0) + 1) % 1000; nx.gpn = H.gpn; nx.gpick = { n: nx.gpn, k: kind, l: (list || []).slice(0, g.pvp && g.mwAq === 'choose' ? 60 : 4) }; return; }
     _showPick(kind, list);
     const fr = guestNxs();
     if (fr.length) {
@@ -30484,6 +30532,10 @@ const NET = (function () {
     const tseed = window.__RB && window.__RB.seed;   /* tests only: a fixed start */
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: tseed != null ? tseed >>> 0 : (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: mwm ? null : pr || null, ups: Object.assign({}, META.ups), sl, bots };
     if (mwm) st.mw = { m: mwm, inv: RS.mwInv ? 1 : 0, sh: RS.mwSh ? 1 : 0, pr: [20, 10, 12, 8], pg: RS.mwPg, pz: RS.mwPz, ph: RS.mwPh };
+    if (mwm && MW_SET[mwm]) {   /* Audit 2 P1-04: the host's settings travel in the start packet; Workshop off means nobody's ranks, the host's included */
+      Object.assign(st.mw, { pw: RS.mwPw, aq: RS.mwAq, wk: RS.mwWk ? 1 : 0, sc: RT_MW[mwm] ? RS.mwSc : 'final' });
+      if (!RS.mwWk) st.ups = {};
+    }
     if (!st.pr && rbRouteMap(mwm)) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0 };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
     const peers = sl.map(k => S.gs[k].peer);
     rbBegin(st);
@@ -30711,6 +30763,7 @@ const NET = (function () {
      the other run reads at the next step. The same notes in the same order on every phone give the same runs everywhere. */
   const MW_TK = ['visitor', 'bounty', 'overtime', 'eviction'];
   const MW_HOLD = 20000;   /* how long a silent phone keeps its seat in campaign PvP */
+  const MW_CP_TIME = 90;   /* Audit 2 03.40: a checkpoint round's length in seconds (provisional) */
   const MW = { ws: [], pend: [], ev: [], res: null, ok: 0, lo: 0, base: null, fin: null, finF: -1, dU: [], dS: new Map(), curIn: '', f0: 0, bgOn: false, hudAt: 0, hudKey: '' };
   const mwTk = k => k >= 0 && k < 4 ? InvasionRules.tickets[MW_TK[k]] : null;
   const mwPrice = k => { const c = RS.mw && RS.mw.pr; return c && c[k] >= 0 ? c[k] : mwTk(k).cost; };
@@ -30721,12 +30774,12 @@ const NET = (function () {
   /* a run went back to step s: what it wrote from s on is written again */
   function mwForget(w, s) {
     MW.pend = MW.pend.filter(e => e.from !== w || e.f < s);
-    MW.ev = MW.ev.filter(e => e.w !== w || e.f < s);
+    MW.ev = MW.ev.filter(e => (e.src >= 0 ? e.src : e.w) !== w || e.f < s);   /* src: the run that wrote an event about another place (a checkpoint departure) */
   }
   const mwHasArr = fr => MW.pend.some(e => e.to === RS.wid && e.f === fr - 1);
   /* the hero as a note: build, health, cooldowns, wallet and bag. Where they stand and what they were doing stay behind */
   const MW_SKIP = new Set(['B', 'nx', 'ctl', 'slot', 'pk', 'pup', 'x', 'z', 'y', 'vx', 'vz', 'vy', 'kvx', 'kvz', 'ledge', 'net', 'down', 'dead', 'mwOut', 'mwH', 'seat', 'team', 'mwT', 'mwG',
-    'mpIg', 'rbLag', 'bot', 'mwBag', 'mwLend', 'mwX', 'face', 'dir', 'grounded', 'swingT', 'dashT', 'iframe', 'dropL', 'dropT', 'buffer', 'hitDone', 'capF', 'cbX', 'cbZ', 'cbT', 'cbS', 'cbU', 'cbJ', 'cbN', 'cbSd']);
+    'mpIg', 'rbLag', 'bot', 'mwBag', 'mwLend', 'mwX', 'mwK', 'face', 'dir', 'grounded', 'swingT', 'dashT', 'iframe', 'dropL', 'dropT', 'buffer', 'hitDone', 'capF', 'cbX', 'cbZ', 'cbT', 'cbS', 'cbU', 'cbJ', 'cbN', 'cbSd']);
   function mwBlob(pl) {
     const st = {};
     for (const k in pl) {
@@ -30777,7 +30830,7 @@ const NET = (function () {
     if (own >= 0 && own !== pl.seat) e.own = own;   /* Audit 2 02.28: a partner's ticket, reserved from its owner; it never enters the traveller's bag */
     MW.pend.push(e);
     /* a resident setting out on a visit is remembered by their home, so a teammate who falls there meanwhile does not end the run under them */
-    if (kind === 'v' && pl.mwH === RS.wid) { const A = g.mwAway || (g.mwAway = []); if (A.indexOf(pl.seat) < 0) A.push(pl.seat); }
+    if ((kind === 'v' || kind === 'c') && pl.mwH === RS.wid) { const A = g.mwAway || (g.mwAway = []); if (A.indexOf(pl.seat) < 0) A.push(pl.seat); }
     /* shots still flying go with them: nothing they fired lands after they have left (no stale attacks) */
     for (const L of [g.bolts, g.ad && g.ad.bolts]) if (L) for (const s of L) if (s.owner === pl && !s.dead) s.dead = true;
     if (pl === g.p) { pl.down = true; pl.mwOut = 'away'; pl.vx = pl.vz = pl.kvx = pl.kvz = 0; }
@@ -30897,6 +30950,7 @@ const NET = (function () {
       mwOwedIn(pl);
       if (g.mwAway) { const j = g.mwAway.indexOf(e.seat); if (j >= 0) g.mwAway.splice(j, 1); }
       if (g.mode === 'play') g.mwFz = false;
+      if (e.cp) mwCpHome(pl, e.rw);   // Audit 2 03.40: back from a checkpoint round exactly as they left, and the winner's pick
       if (e.k === 'b' && pl === g.p) g.mwNote = 'That run turned you away. Your ticket is safe.';
       else if (e.k === 'b' && pl.nx) pl.nx.msg = e.own >= 0 && e.own !== e.seat ? 'That run turned you away. The ticket went back to ' + mwCol(e.own).n + '.' : 'That run turned you away. Your ticket is safe.';
       mwEv(fr, 'a', e.seat);
@@ -30907,6 +30961,7 @@ const NET = (function () {
   function mwPost(fr) {
     if (pzOn()) { pzEnd(fr); return; }
     const W = RS.wid;
+    if (g.mwCp) { mwCpPost(fr); if (g.mwWarn && g.mwWarn.t > 0) g.mwWarn.t -= STEP; g.mwFz = !g.ps.some(q => q.mwH === W && !q.dead && !q.mwOut); return; }
     for (const pl of g.ps.slice()) {
       if (!(pl.seat >= 0)) continue;
       const vis = pl.mwH !== W;
@@ -30914,6 +30969,7 @@ const NET = (function () {
       if ((pl.dead || pl.mwOut === 'dead') && !pl.mwX) { pl.mwX = 1; mwEv(fr, 'x', pl.seat); }
       if (vis && pl.dead) mwUnslot(pl);
     }
+    mwZone(fr);
     if (g.mode !== 'play' && !g.mwEnd) {
       g.mwEnd = g.mode;
       if (g.mode === 'win') for (const q of mwRes(W)) mwEv(fr, 'd', q.seat);
@@ -30972,6 +31028,17 @@ const NET = (function () {
       mwFinish();
       return;
     }
+    if (M.sc === 'inter' && !MW.fin) {
+      /* Audit 2 03.39: every side still running has reached the checkpoint (the rest have finished): the round starts at a step
+         that follows from the departures alone, so every phone builds the same round */
+      const wait = MW.pend.filter(e => e.k === 'c' && !e.cpU && e.f < MW.ok);
+      if (wait.length && st.alive.every(s => st.done.has(s) || wait.some(e => e.seat === s))) {
+        let fc = 0; for (const e of wait) fc = Math.max(fc, e.f);
+        const cf = Math.ceil((fc + 1) / RB_K) * RB_K + RB_K;
+        if (MW.ok >= cf) mwCheckpoint(cf, wait);
+        return;
+      }
+    }
     if (!MW.fin && st.alive.every(s => st.done.has(s))) {
       let fc = 0; for (const e of MW.ev) if (e.f < MW.ok && (e.t === 'd' || e.t === 'x')) fc = Math.max(fc, e.f);
       const ff = Math.ceil((fc + 1) / RB_K) * RB_K + RB_K;
@@ -30991,7 +31058,7 @@ const NET = (function () {
     W.lf = to; W.live = rbSave(); W.fz = !!g.mwFz;
     MW.dS.clear(); for (const m of MW.dU) m.clear();
   }
-  const mwKey = e => e.f + '|' + e.from + '|' + e.to + '|' + e.seat + '|' + e.k + '|' + e.tk + (e.own >= 0 ? '|o' + e.own : '') + '|' + JSON.stringify(e.b);
+  const mwKey = e => e.f + '|' + e.from + '|' + e.to + '|' + e.seat + '|' + e.k + '|' + e.tk + (e.own >= 0 ? '|o' + e.own : '') + (e.cp ? '|c' + (e.rw | 0) : '') + '|' + JSON.stringify(e.b);
   function mwSig(test) { const a = []; for (const e of MW.pend) if (test(e)) a.push(mwKey(e)); a.sort(); return a.join('\n'); }
   const mwFok = () => Math.floor(Math.min(rbConf(), RS.f) / RB_K) * RB_K;
   function mwBg(force) {
@@ -31036,7 +31103,7 @@ const NET = (function () {
     }
     for (const W of bg) W.lf = Math.max(W.lf, Fok);
     MW.lo = Fok; MW.ok = Fok;
-    for (let i = MW.pend.length - 1; i >= 0; i--) if (MW.pend[i].f < MW.lo - 600) MW.pend.splice(i, 1);
+    for (let i = MW.pend.length - 1; i >= 0; i--) if (MW.pend[i].f < MW.lo - 600 && !(MW.pend[i].k === 'c' && !MW.pend[i].cpU)) MW.pend.splice(i, 1);   /* a hero waiting at a checkpoint stays written down */
   }
   /* ---------- moving this phone into another run: the run you leave settles at the settled step, the new one catches up ---------- */
   function mwSwitch(to) {
@@ -31084,6 +31151,103 @@ const NET = (function () {
     if (w >= 0 && w !== RS.wid && (!mwHere() || (MW.fin && w === MW.fin.i)) && MW.lo === mwFok()) mwSwitch(w);
     RS.lp = rbHero(RS.me);
   }
+  /* ---------- Audit 2 03.39-03.41: progress and the intermittent schedule ----------
+     mwZone (each run, every step): a zone cleared in this run is written down for every phone (rival progress on the match bar).
+     Under the intermittent schedule each resident then sets out for the checkpoint once their picks and screens are done: their
+     hero is written down as it is (the note), the run waits with nobody home, and nobody can invade it. When every side still
+     running has a hero waiting, mwCheckpoint builds the round from those notes. The round is fought at full health and never
+     kills (mwCpKo); its last side standing, or the side with the most health share after MW_CP_TIME, wins. Everyone goes home
+     on the note they left with, so nothing from the round carries back except the winners' power pick (mwCpHome) */
+  function mwZone(fr) {
+    const M = RS.mw; if (!M || g.mwFinal || M.m === 'poss' || M.m === 'arena') return;
+    const W = RS.wid, zc = g.areasDone ? g.areasDone.length : 0;
+    if (zc > (g.mwZ | 0)) { g.mwZ = zc; mwEv(fr, 'z', MW.ws[W] ? MW.ws[W].own : -1, W, zc); }
+    if (M.sc !== 'inter' || g.mode !== 'play' || !zc) return;
+    for (const q of mwRes(W)) {
+      if ((q.mwCpZ | 0) >= zc || q.down) continue;
+      const busy = q === g.p ? !!g.ui || g.queue.length > 0 || g.trans > 0 : !!(q.nx && (q.nx.gpick || q.nx.gq.length || (q.nx.shop && !q.nx.left)));
+      if (busy || g.enemies.some(e => !e.dead && !e.off)) continue;
+      q.mwCpZ = zc;
+      const b = mwBlob(q);
+      MW.pend.push({ f: fr, from: W, to: -1, seat: q.seat, k: 'c', tk: zc, tg: -1, b });
+      MW.ev.push({ f: fr, w: -1, t: 'a', s: q.seat, k: -1, src: W });
+      const A = g.mwAway || (g.mwAway = []); if (A.indexOf(q.seat) < 0) A.push(q.seat);
+      for (const L of [g.bolts, g.ad && g.ad.bolts]) if (L) for (const s of L) if (s.owner === q && !s.dead) s.dead = true;
+      if (q === g.p) { q.down = true; q.mwOut = 'away'; q.vx = q.vz = q.kvx = q.kvz = 0; } else mwUnslot(q);
+    }
+  }
+  function mwCheckpoint(cf, wait) {
+    const st = mwState();
+    for (const e of wait) e.cpU = 1;
+    const go = wait.filter(e => st.alive.indexOf(e.seat) >= 0).sort((x, y) => x.seat - y.seat);
+    if (!go.length) return;
+    const keep = {}; for (const k of MW_RSF) keep[k] = RS[k];
+    const live = rbSave(), me = g.me, M = RS.mw;
+    MW.bgOn = true; RS.re = true;
+    try {
+      const i = MW.ws.length, seats = go.map(e => e.seat), sides = new Set(seats.map(s => M.team[s]));
+      rbLoad(MW.base);
+      for (let k = 0; k < RS.gs.length; k++) RS.gs[k] = null;
+      RW.s = (M.seed ^ (0x9e3779b9 * (i + 1))) >>> 0; RP.s = (M.seed ^ 0x85ebca6b ^ i) >>> 0;
+      newRun(M.lv || 1);
+      g.ui = null; g.choices = null;
+      g.pvp = true; g.runId = ""; g.wkEv = []; g.mwW = i; g.mwPw = M.pw; g.mwAq = M.aq; g.mwZ = 0; g.mwFinal = true; g.mwFz = false; g.mwEnd = ''; g.mwNote = ''; g.mwAway = [];
+      g.mwCp = { n: go[0].tk, t: 0, h: {}, b: {}, end: sides.size < 2 ? 1 : 0, win: -1, et: 0, sent: 0 };
+      go.forEach((e, j) => {
+        const b = mwJ(e.b), rb = Object.assign({}, b, { home: i });
+        g.mwCp.b[e.seat] = mwJ(e.b); g.mwCp.h[e.seat] = b.home;
+        let pl = null;
+        if (j === 0) { pl = g.p; mwMark(pl, b.seat, i, b.team); mwPut(pl, rb); }
+        else { pl = mwSpawn(rb, g.p); if (pl) pl.mwH = i; }
+        if (pl) { pl.hp = pl.maxHp; pl.iframe = 2; pl.mwK = 0; }
+      });
+      for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
+      if (g.curB) bSave(g.curB);
+      banner('CHECKPOINT ROUND', sides.size < 2 ? 'No rival reached this checkpoint. Back to your run.' : 'Nonlethal. Last side standing wins a power pick; everyone goes back to their run as they left it.', 0, 3);
+      const W = { i, own: seats[0], team: -1, res: seats.slice(), live: rbSave(), lf: cf, fz: false, fin: true, cp: 1 };
+      MW.ws.push(W);
+      for (const s of seats) mwEv(cf, 'a', s, i);
+      mwUse(W); mwStepTo(W, MW.lo);
+    } finally { MW.bgOn = false; for (const k of MW_RSF) RS[k] = keep[k]; rbLoad(live); g.me = me; }
+  }
+  function mwCpPost(fr) {
+    const C = g.mwCp, W = RS.wid, M = RS.mw;
+    const ins = g.ps.filter(q => q.seat >= 0 && q.mwH === W && !q.mwOut);
+    for (const q of ins) if (q.dead || q.hp <= 0) { q.dead = false; q.down = false; mwCpKo(q); }
+    C.t += STEP;
+    if (!C.end) {
+      const up = ins.filter(q => !q.mwK), sides = new Set(up.map(q => q.team));
+      if (sides.size <= 1) { C.end = 1; C.win = sides.size === 1 ? [...sides][0] : -1; }
+      else if (C.t >= MW_CP_TIME) {
+        const sc = new Map(); for (const q of up) sc.set(q.team, (sc.get(q.team) || 0) + q.hp / Math.max(1, q.maxHp));
+        let best = -1, bv = -1, tie = false;
+        for (const [t, v] of [...sc].sort((x, y) => x[0] - y[0])) { if (v > bv + 1e-6) { bv = v; best = t; tie = false; } else if (Math.abs(v - bv) <= 1e-6) tie = true; }
+        C.end = 1; C.win = tie ? -1 : best;
+      }
+      if (C.end) {
+        C.et = C.t;
+        const nm = C.win < 0 ? '' : M.m === 'teams' ? (C.win === 0 ? 'Team 1' : 'Team 2') : mwCol(M.tseat[C.win]).n;
+        banner(C.win < 0 ? 'NO WINNER' : nm.toUpperCase() + ' WINS THE ROUND', C.win < 0 ? 'Nobody takes the prize. Back to your runs.' : 'A power pick waits at home. Back to your runs.', 0, 2);
+      }
+    }
+    if (C.end && !C.sent && C.t >= C.et + 2) {
+      C.sent = 1;
+      for (const q of ins) {
+        const b = C.b[q.seat]; if (!b) continue;
+        MW.pend.push({ f: fr, from: W, to: C.h[q.seat], seat: q.seat, k: 'h', tk: -1, tg: -1, b: mwJ(b), cp: 1, rw: C.win >= 0 && C.win === q.team ? 1 : 0 });
+        if (q === g.p) { q.down = true; q.mwOut = 'away'; q.vx = q.vz = q.kvx = q.kvz = 0; } else mwUnslot(q);
+      }
+    }
+  }
+  function mwCpHome(pl, rw) {
+    pl.mwK = 0;
+    const msg = rw ? 'You won the checkpoint round: pick a power.' : 'Back from the checkpoint round, as you left.';
+    if (pl === g.p) { g.mwNote = msg; if (rw) { g.queue.push('bless'); if (!g.ui) openNextPick(); } }
+    else if (pl.nx) { pl.nx.msg = msg; if (rw) pl.nx.gq.push('bless'); }
+  }
+  /* the HUD's view: zones each side's run has cleared (settled), and whether this phone's hero is waiting at a checkpoint */
+  function mwZones() { const z = {}; for (const e of MW.ev) if (e.t === 'z' && e.f < MW.ok) z[e.w] = Math.max(z[e.w] | 0, e.k); return z; }
+  function mwWaitN(s) { const e = MW.pend.find(x => x.k === 'c' && !x.cpU && x.seat === s); return e ? e.tk : 0; }
   /* ---------- the final confrontation: every side still standing brings its build to one last room ---------- */
   function mwFinal(ff, seats) {
     const keep = {}; for (const k of MW_RSF) keep[k] = RS[k];
@@ -31102,7 +31266,7 @@ const NET = (function () {
       RW.s = (RS.mw.seed ^ (0x9e3779b9 * (i + 1))) >>> 0; RP.s = (RS.mw.seed ^ 0x85ebca6b) >>> 0;
       newRun(RS.mw.lv || 1);
       g.ui = null; g.choices = null;
-      g.pvp = true; g.runId = ""; g.wkEv = []; g.mwW = i; g.mwFinal = true; g.mwFz = false; g.mwEnd = ''; g.mwNote = ''; g.mwAway = [];
+      g.pvp = true; g.runId = ""; g.wkEv = []; g.mwW = i; g.mwPw = RS.mw.pw; g.mwAq = RS.mw.aq; g.mwZ = 0; g.mwCp = null; g.mwCpOut = 0; g.mwFinal = true; g.mwFz = false; g.mwEnd = ''; g.mwNote = ''; g.mwAway = [];
       const b0 = blobs[0];
       if (b0) { mwMark(g.p, b0.seat, i, b0.team); mwPut(g.p, Object.assign({}, b0, { home: i })); }
       for (let j = 1; j < blobs.length; j++) { const pl = mwSpawn(Object.assign({}, blobs[j], { home: i }), g.p); if (pl) { pl.mwH = i; pl.iframe = 2; } }
@@ -31187,13 +31351,15 @@ const NET = (function () {
     if (M.m === 'poss' && g.pz) parts.push(...pzHudLines(tag));
     else if (M.m === 'arena' && g.arn) parts.push(...arHudLines(tag));
     else {
-    parts.push('<div>' + ({ duel: 'Duel', ffa: RS.n > 3 ? 'Free-for-all' : '3-way', teams: 'Teams · ' + (M.sh ? 'shared runs' : 'separate runs'), pvpve: 'PvPvE · one shared run' })[M.m] + (M.inv ? ' · invasions on' : ' · invasions off') + ' · final fight when every side finishes</div>');
-    const where = [];
+    parts.push('<div>' + ({ duel: 'Duel', ffa: RS.n > 3 ? 'Free-for-all' : '3-way', teams: 'Teams · ' + (M.sh ? 'shared runs' : 'separate runs'), pvpve: 'PvPvE · one shared run' })[M.m] + (M.inv ? ' · invasions on' : ' · invasions off') + (M.sc === 'inter' ? ' · a nonlethal round after each zone' : '') + ' · final fight when every side finishes</div>');
+    const where = [], zw = mwZones(), homeOf = s => M.worlds.findIndex(x => x.res.indexOf(s) >= 0);
+    const zt = s => { const n = zw[homeOf(s)] | 0; return ' · ' + n + (n === 1 ? ' zone' : ' zones'); };   /* Audit 2 03.41: each side's cleared zones, as far as every phone agrees */
     for (let s = 0; s < RS.n; s++) {
       if (s === me) continue;
       const out = st.out.has(s), done = st.done.has(s), Wh = MW.ws[who[s].w], away = Wh && Wh.res.indexOf(s) < 0 && !Wh.fin;
-      where.push(tag(s) + (out ? ' out' : done ? ' finished' : away ? ' in ' + (Wh.own === me ? 'your' : mwCol(Wh.own).n + "'s") + ' run' : ''));
+      where.push(tag(s) + (out ? ' out' : done ? ' finished' : who[s].w < 0 ? zt(s) + ' · at the checkpoint' : away ? ' in ' + (Wh.own === me ? 'your' : mwCol(Wh.own).n + "'s") + ' run' : zt(s)));
     }
+    if (!st.out.has(me)) where.push('you' + zt(me));
     parts.push('<div class="small">' + where.join(' · ') + '</div>');
     }
     if (st.out.has(me) && !RS.fin) parts.push('<div class="small" style="color:#ff8a7a">You are out of the match. You can watch until it ends.</div>');
@@ -31248,7 +31414,8 @@ const NET = (function () {
         parts.push('<div class="small">You are in ' + tag(W ? W.own : 0) + "'s run on a " + (tk ? tk.name : 'visit') + (tk && tk.targets === 'mark' ? ' · only your mark, ' + mwCol(lp.mwG).n + ', counts' : tk && tk.targets === 'invaders' ? ' · only the invaders count' : '') + '.</div>');
         parts.push('<div>' + btn('R,0,0', locked ? 'Retreat (locked until the defenders fall)' : 'Retreat home', locked) + '</div>');
       }
-    } else if (lp && lp.mwOut === 'away') parts.push('<div class="small">On your way…</div>');
+    } else if (lp && lp.mwOut === 'away' && mwWaitN(me)) parts.push('<div class="small">Checkpoint: you cleared zone ' + mwWaitN(me) + '. You wait here, safe, until every other side still running clears its zone too; then the nonlethal round starts.</div>');
+    else if (lp && lp.mwOut === 'away') parts.push('<div class="small">On your way…</div>');
     if (g.mwEnd === 'win' && !MW.fin) parts.push('<div class="small">You cleared your run. You wait here until the other sides finish or fall.</div>');
     if (g.mwWarn && g.mwWarn.t > 0) parts.push('<div style="color:#ff8a7a">' + tag(g.mwWarn.s) + ' invaded with a ' + mwTk(g.mwWarn.k).name + '!</div>');
     if (g.mwNote) parts.push('<div class="small" style="color:#ffd166">' + g.mwNote + '</div>');
@@ -31274,13 +31441,15 @@ const NET = (function () {
     const pr = Array.isArray(c.pr) && c.pr.length === 4 ? c.pr.slice() : [20, 10, 12, 8];
     const one = m === 'pvpve' || m === 'poss' || m === 'arena';
     return { m, inv: one ? 0 : c.inv ? 1 : 0, sh: c.sh ? 1 : 0, pr, team, worlds, tseat, seed: st.seed >>> 0, lv: st.lv | 0 || 1,
-      pg: c.pg === 'time' ? 'time' : 'zones', pz: Math.max(1, Math.min(9, c.pz | 0 || 2)), ph: Math.max(30, Math.min(900, c.ph | 0 || 150)) };
+      pg: c.pg === 'time' ? 'time' : 'zones', pz: Math.max(1, Math.min(9, c.pz | 0 || 2)), ph: Math.max(30, Math.min(900, c.ph | 0 || 150)),
+      pw: MW_SET[m] ? mwIn(MW_PW, c.pw, 'normal') : 'normal', aq: MW_SET[m] ? mwIn(MW_AQ, c.aq, 'normal') : 'normal', wk: c.wk === 0 ? 0 : 1, sc: RT_MW[m] && c.sc === 'inter' ? 'inter' : 'final' };
   }
   function mwSanSt(s) {
     if (!s || typeof s !== 'object') return null;
     const m = MW_MODES.indexOf(s.m) >= 0 ? s.m : null; if (!m) return null;
     const pr = Array.isArray(s.pr) && s.pr.length === 4 ? s.pr.map(x => int(x, 0, 999)) : [20, 10, 12, 8];
-    return { m, inv: s.inv ? 1 : 0, sh: s.sh ? 1 : 0, pr, pg: s.pg === 'time' ? 'time' : 'zones', pz: int(s.pz, 1, 9), ph: int(s.ph, 30, 900) };
+    return { m, inv: s.inv ? 1 : 0, sh: s.sh ? 1 : 0, pr, pg: s.pg === 'time' ? 'time' : 'zones', pz: int(s.pz, 1, 9), ph: int(s.ph, 30, 900),
+      pw: mwIn(MW_PW, s.pw, 'normal'), aq: mwIn(MW_AQ, s.aq, 'normal'), wk: s.wk === 0 ? 0 : 1, sc: s.sc === 'inter' ? 'inter' : 'final' };
   }
   /* every run starts from the same saved game: the normal campaign opening, one per side */
   function mwBuild(st, base, me) {
@@ -31295,7 +31464,7 @@ const NET = (function () {
       gst.forEach((s, j) => { RS.gs[j] = newSlot(j, null); });
       RW.s = st.seed >>> 0; RP.s = hash2(st.seed, 1) >>> 0;
       newRun(st.lv, undefined, rbMapRoute(st, 'w' + i));   /* each run its own map; a shared run (a Teams pair, PvPvE) votes on its doors */
-      g.pvp = true; g.runId = ""; g.wkEv = []; g.mwW = i;   /* PvP pays no shards: no Workshop events */ g.mwFz = false; g.mwEnd = ''; g.mwFinal = false; g.mwNote = ''; g.mwWarn = null; g.mwAway = [];
+      g.pvp = true; g.runId = ""; g.wkEv = []; g.mwW = i; g.mwPw = M.pw; g.mwAq = M.aq; g.mwZ = 0; g.mwCp = null; g.mwCpOut = 0;   /* PvP pays no shards: no Workshop events */ g.mwFz = false; g.mwEnd = ''; g.mwFinal = false; g.mwNote = ''; g.mwWarn = null; g.mwAway = [];
       mwMark(g.p, w.own, i, M.team[w.own]);
       gst.forEach((s, j) => { const pl = RS.gs[j] && RS.gs[j].pl; if (pl) mwMark(pl, s, i, M.team[s]); });
       for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
@@ -31312,7 +31481,7 @@ const NET = (function () {
     RS.pls = []; RS.lp = rbHero(me);
   }
   function mwReset() {
-    if (RS.mw && g) { g.pvp = false; g.mwFz = false; g.mwFinal = false; g.mwEnd = ''; g.mwNote = ''; g.mwWarn = null; g.pz = null; g.arn = null; }
+    if (RS.mw && g) { g.pvp = false; g.mwPw = null; g.mwAq = null; g.mwCp = null; g.mwFz = false; g.mwFinal = false; g.mwEnd = ''; g.mwNote = ''; g.mwWarn = null; g.pz = null; g.arn = null; }
     RS.mw = null; RS.own = 0; RS.wid = 0;
     MW.ws = []; MW.pend = []; MW.ev = []; MW.res = null; MW.fin = null; MW.base = null; MW.dU = []; MW.dS = new Map(); MW.hudKey = '';
     const el = $('mwHud'); if (el) el.style.display = 'none';
@@ -32456,7 +32625,7 @@ const NET = (function () {
     const gp = gpList();
     S.sentPhase = S.phase; S.sentGp = gp.join(',');
     const mwm = mwPickM();
-    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp, tw: TW.want ? 1 : 0, rb: RB_WANT ? 1 : 0, mw: mwm ? [mwm, RS.mwInv ? 1 : 0, RS.mwSh ? 1 : 0] : 0, rt: RS.rtMap && (!mwm || RT_MW[mwm]) ? 1 : 0 } }).catch(noop);
+    S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp, tw: TW.want ? 1 : 0, rb: RB_WANT ? 1 : 0, mw: mwm ? [mwm, RS.mwInv ? 1 : 0, RS.mwSh ? 1 : 0, RS.mwPw, RS.mwAq, RS.mwWk ? 1 : 0, RS.mwSc] : 0, rt: RS.rtMap && (!mwm || RT_MW[mwm]) ? 1 : 0 } }).catch(noop);
   };
   guestPeers = function (ps) {
     try {
@@ -32465,7 +32634,7 @@ const NET = (function () {
         const c = p.presence && p.presence.cc;
         if (c && typeof c === 'object' && c.r === 'h' && c.k === S.code && c.v === V) {
           RS.hostRb = c.rb === 1;
-          RS.hostMw = Array.isArray(c.mw) && MW_PICKS.some(x => x[0] === c.mw[0] && x[0] !== 'coop') ? [c.mw[0], c.mw[1] ? 1 : 0, c.mw[2] ? 1 : 0] : null;
+          RS.hostMw = Array.isArray(c.mw) && MW_PICKS.some(x => x[0] === c.mw[0] && x[0] !== 'coop') ? [c.mw[0], c.mw[1] ? 1 : 0, c.mw[2] ? 1 : 0, mwOpt(c.mw)] : null;
           RS.hostRt = c.rt === 1;
           break;
         }
@@ -32544,13 +32713,30 @@ const NET = (function () {
   }
   RS.cbN = MAXG; RS.cbOn = false;
   /* ---------- the match the room host picks: a co-op run, or a campaign PvP match (MULTIPLAYER.md) ---------- */
-  const MW_PICKS = [['coop', 'Co-op run'], ['duel', 'Duel (2 players)'], ['poss', 'Possession (2 to 4 players)'], ['arena', 'Arena (2 to 4 players)'], ['ffa', '3-way or free-for-all (3 to 4 players)'], ['teams', 'Teams (3 to 4 players)'], ['pvpve', 'PvPvE, one shared run (2 to 4 players)']];
+  const MW_PICKS = [['coop', 'Co-op run'], ['duel', 'Duel (2 players)'], ['poss', 'Possession (2 to 4 players)'], ['arena', 'Arena (2 to 4 players)'], ['ffa', '3-way or free-for-all (3 to 4 players)'], ['teams', 'Teams (2 vs 2, 4 players)'], ['pvpve', 'PvPvE, one shared run (2 to 4 players)']];
   /* a mode listed here stays out of the room host's list (testers reach it with ?mw=preview or window.__mwPreview = true).
      Empty since Task 3 (Dec 18): 3-way, free-for-all, Teams and PvPvE passed their checks (tests/group-modes.cjs) and are offered to everyone */
   const MW_PREVIEW = {};
   const mwShowPreview = () => /[?&]mw=preview/.test(location.search) || window.__mwPreview === true;
   const mwPicks = () => MW_PICKS.filter(x => !MW_PREVIEW[x[0]] || mwShowPreview());
   RS.mwPick = 'coop'; RS.mwInv = true; RS.mwSh = false; RS.mwMsg = ''; RS.hostMw = null; RS.mwPg = 'zones'; RS.mwPz = 2; RS.mwPh = 150;
+  /* Audit 2 P1-04 (03.27-03.42): the room host's settings for the campaign PvP modes that play real runs (Duel, 3-way and FFA, Teams,
+     PvPvE). Possession and Arena keep their own rules. Every value goes into the start packet (mwSanSt) and the room presence, and
+     every phone shows the rules in effect before the match (mwRules) */
+  const MW_SET = { duel: 1, ffa: 1, teams: 1, pvpve: 1 };
+  const MW_PW = [['normal', 'Normal limits'], ['balanced', 'Balanced'], ['open', 'Unrestricted'], ['base', 'Base kits']];
+  const MW_AQ = [['normal', 'Normal'], ['choose', 'Choose'], ['random', 'Random'], ['hit', 'Earn on Hit']];
+  const mwIn = (L, v, d) => L.some(x => x[0] === v) ? v : d;
+  function mwOpt(a) { return { pw: mwIn(MW_PW, a[3], 'normal'), aq: mwIn(MW_AQ, a[4], 'normal'), wk: a[5] === 0 ? 0 : 1, sc: a[6] === 'inter' ? 'inter' : 'final' }; }
+  RS.mwPw = 'normal'; RS.mwAq = 'normal'; RS.mwWk = true; RS.mwSc = 'final';
+  function mwSetBtns(box, first, m) {
+    const add = (id, txt, fn) => { const b = mkBtn(txt, 'ghost', () => { fn(); hostPresence(); renderLobby(); }); b.id = id; box.insertBefore(b, first); };
+    const next = (L, v) => L[(L.findIndex(x => x[0] === v) + 1) % L.length][0];
+    add('mwPwBtn', 'Powers: ' + MW_PW.find(x => x[0] === RS.mwPw)[1], () => { RS.mwPw = next(MW_PW, RS.mwPw); });
+    add('mwAqBtn', 'Power rewards: ' + MW_AQ.find(x => x[0] === RS.mwAq)[1], () => { RS.mwAq = next(MW_AQ, RS.mwAq); });
+    add('mwWkBtn', 'Host Workshop upgrades: ' + (RS.mwWk ? 'for everyone' : 'off for everyone'), () => { RS.mwWk = !RS.mwWk; });
+    if (RT_MW[m]) add('mwScBtn', 'Fights: ' + (RS.mwSc === 'inter' ? 'a nonlethal round after each zone, then the final' : 'final only'), () => { RS.mwSc = RS.mwSc === 'inter' ? 'final' : 'inter'; });
+  }
   RS.rtMap = routeSaved() === 'map'; RS.hostRt = false;   // Audit 2 P0: a room starts from the host's explicit saved choice, never the solo default
   function mwPickM() { return RS.mwPick && RS.mwPick !== 'coop' ? RS.mwPick : null; }
   /* Audit 2 P0: the room's Route, the host's to change and every player's to see */
@@ -32561,21 +32747,29 @@ const NET = (function () {
   }
   function mwNeed(m, n) {
     if (m === 'duel') return n === 2 ? '' : 'A duel needs exactly 2 players. ' + (n < 2 ? 'Share the room code first.' : 'Pick 3-way or free-for-all for more.');
-    if (m === 'ffa' || m === 'teams') return n >= 3 ? '' : 'This match needs 3 or 4 players.';
+    if (m === 'teams') return n === 4 ? '' : 'Teams is two against two (P1 + P3 against P2 + P4): it needs exactly 4 players.';   // Audit 2 03.20
+    if (m === 'ffa') return n >= 3 ? '' : 'This match needs 3 or 4 players.';
     return n >= 2 ? '' : 'This match needs at least 2 players. Share the room code first.';
   }
-  function mwRules(m, inv, sh) {
+  function mwRules(m, inv, sh, o) {
     const t = [];
+    o = o || { pw: RS.mwPw, aq: RS.mwAq, wk: RS.mwWk ? 1 : 0, sc: RS.mwSc };
     if (m === 'pvpve') t.push('Everyone plays one shared campaign run and fights the monsters and each other, each with their own build, gold, picks and shop. The gold you earn is yours. Invasions are off. A player who falls is out for good, the run goes on for the rest, and the last player standing wins.');
     else if (m === 'poss') t.push(pzRulesText());
     else if (m === 'arena') t.push(arRulesText());
     else {
-      t.push(m === 'teams' ? 'P1 and P3 play against P2 and P4. Teammates never hurt each other. ' + (sh ? 'Each team shares one campaign run, co-op style: each of you has your own build, gold and shop, and a fallen teammate gets back up when the room ends. P3 or P4 can go on a visit while their partner holds the run; P1 or P2 can leave once their partner is away.' : 'Each player plays their own campaign run; a teammate\'s run keeps going while you visit.')
+      t.push(m === 'teams' ? 'P1 and P3 play against P2 and P4. Teammates never hurt each other. ' + (sh ? 'Each team shares one campaign run, co-op style: each of you has your own build, gold and shop, and a fallen teammate gets back up when the room ends. Either of you can go on a visit while the other holds the run. Each of you owns the tickets you buy; your partner can travel on one only if you lend it.' : 'Each player plays their own campaign run; a teammate\'s run keeps going while you visit.')
         : 'Each player plays their own full campaign run from the same start, with their own build, gold and picks.');
       t.push(inv ? 'Invasion items are sold at your own crossroads shop (at the start and after each zone you clear) for run gold: Visitor Pass 20g (fight anyone there), Bounty 10g (only the owner, the monsters fight you too), Overtime 12g (no retreat until the defenders fall), Eviction 8g (only invaders, needs 3 sides). A visitor who dies is out of the match.' : 'Invasions are off.');
-      t.push('Finish your run and you wait for the final fight, where every surviving build meets. If your run ends, you are out. The last ' + (m === 'teams' ? 'team' : 'player') + ' standing wins.');
+      t.push('Finish your run and you wait at your crossroads for the final fight, where every surviving build meets; a finished run cannot be invaded. If your run ends, you are out. The last ' + (m === 'teams' ? 'team' : 'player') + ' standing wins.');
+      if (o.sc === 'inter') t.push('Fights: each time every side still running has cleared its next zone, you all meet for a nonlethal round at full health. A hero knocked down sits the round out. The last side standing, or after ' + MW_CP_TIME + ' seconds the side with the most health left, gets a normal power pick. Everyone then goes back to their run exactly as they left it. A side that clears its zone first waits at its crossroads, safe from invasions. Invasion deaths and the final fight stay lethal.');
     }
-    t.push('PvP awards no shards.');
+    if (MW_SET[m]) {
+      t.push(({ normal: 'Powers follow the normal campaign limits.', balanced: 'Balanced: each power goes to one rank (unique upgrades); evolutions need rank 3, so none appear.', open: 'Unrestricted: a power with ranks stacks past its usual cap, up to rank ' + MW_OPEN_CAP + '.', base: 'Base kits: no power cards. Inspirations, Masteries, Charms and the shop work as normal, and an empty power reward pays 8 gold.' })[o.pw] || '');
+      t.push(({ normal: 'Power rewards: pick one of three cards, as in the campaign.', choose: 'Power rewards: Choose, from every eligible power.', random: 'Power rewards: Random, one eligible power with no choice.', hit: 'Power rewards: Earn on Hit. A power reward pays 8 gold instead, and each hit you land on a rival hero gives a random power level, up to ' + MW_HIT_CAP + ' per hero.' })[o.aq] || '');
+      t.push(o.wk ? 'The host\'s Workshop upgrades apply to every hero equally (each hero has their own Second Wind).' : 'Workshop upgrades are off for everyone, the host included.');
+    }
+    t.push('If your connection drops for ' + Math.round(MW_HOLD / 1000) + ' seconds, or you leave the match, you are out (a forfeit). PvP awards no shards.');
     if (MW_PREVIEW[m]) t.push('This mode is a preview: it is still being finished and tested, so expect rough edges.');
     return t.join(' ');
   }
@@ -32602,6 +32796,7 @@ const NET = (function () {
             if (m !== 'pvpve' && m !== 'poss' && m !== 'arena') { const iv = mkBtn('Invasions: ' + (RS.mwInv ? 'on' : 'off'), 'ghost', () => { RS.mwInv = !RS.mwInv; hostPresence(); renderLobby(); }); iv.id = 'mwInvBtn'; box.insertBefore(iv, first); }
             if (m === 'teams') { const sh = mkBtn('Teams share a run: ' + (RS.mwSh ? 'on' : 'off'), 'ghost', () => { RS.mwSh = !RS.mwSh; hostPresence(); renderLobby(); }); sh.id = 'mwShBtn'; box.insertBefore(sh, first); }
             if (RT_MW[m]) rtLobbyBtn(box, first);
+            if (MW_SET[m]) mwSetBtns(box, first, m);
             box.insertBefore(mk('p', 'small', mwRules(m, RS.mwInv, RS.mwSh)), first);
             if (RS.mwMsg) { const w = mk('p', 'small', RS.mwMsg); w.style.color = '#c0392b'; box.insertBefore(w, first); }
           } else {
@@ -32620,7 +32815,7 @@ const NET = (function () {
         else if (S.role === 'guest' && RS.hostRb && S.hostPh === 'play' && !RS.on && t.indexOf('Joined.') === 0) p.textContent = 'Your host is in a run. You join at the next run.';
       }
       if (RS.lobbyMsg && S.role === 'guest') box.insertBefore(mk('p', 'small', RS.lobbyMsg), box.firstChild);
-      if (S.role === 'guest' && RS.hostMw) box.insertBefore(mk('p', 'small', 'Your host picked a PvP match. ' + mwRules(RS.hostMw[0], RS.hostMw[1], RS.hostMw[2])), box.firstChild);
+      if (S.role === 'guest' && RS.hostMw) box.insertBefore(mk('p', 'small', 'Your host picked a PvP match. ' + mwRules(RS.hostMw[0], RS.hostMw[1], RS.hostMw[2], RS.hostMw[3])), box.firstChild);
       if (S.role === 'guest' && RS.hostRb && (!RS.hostMw || RT_MW[RS.hostMw[0]])) { const t = mk('p', 'small', RS.hostRt ? 'Route: the branching map (your host picked it).' : 'Route: the classic crossroads campaign.'); t.id = 'rtGuestLine'; box.insertBefore(t, box.firstChild); }
     } catch (e) { /* ignore */ }
     return r;
@@ -32649,7 +32844,8 @@ const NET = (function () {
   function rbLab(m, n, o) {
     o = o || {};
     const st = { sid: 7, seed: (o.seed >>> 0) || 20261218, lv: 1, pr: null, ups: Object.assign({}, META.ups), sl: [0, 1, 2].slice(0, n - 1), bots: [], local: 1,
-      mw: { m, inv: o.inv === 0 ? 0 : 1, sh: o.sh ? 1 : 0, pr: [20, 10, 12, 8] } };
+      mw: Object.assign({ m, inv: o.inv === 0 ? 0 : 1, sh: o.sh ? 1 : 0, pr: [20, 10, 12, 8] }, o.set || {}) };
+    if (o.set && o.set.wk === 0) st.ups = {};   /* Audit 2 P1-04: the host's settings, as rbHostBegin sends them */
     if (m === 'coop') delete st.mw;   /* ordinary co-op: one shared run, no match */
     if (o.map !== undefined) st.map = { w: o.map | 0 };   /* tests/door-votes.cjs: the run walks the branching map (Task 8) */
     rbBegin(st);
@@ -32665,7 +32861,7 @@ const NET = (function () {
     const W = MW.ws[i], cur = rbSave(), me = g.me, p0 = g.p;
     try { rbLoad(W.live); g.me = g.p; const r = fn(); if (write) W.live = rbSave(); return r; } finally { rbLoad(cur); g.me = me; g.p = p0; }
   }
-  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh) => mwRules(m, inv, sh), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
+  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
     if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');
@@ -32745,7 +32941,7 @@ function charmWorks(C, c) {
 }
 function canTake(P, caps) {
   if (typeof caps !== 'object') caps = null;   /* also used as an array callback */
-  if (!versus && lv(P.id)>=P.max) return false;
+  if (!versus && lv(P.id)>=pwCap(P)) return false;
   if (P.rule) return !lv(P.id);
   if (P.evo) return !lv(P.id) && lv(P.base) >= 3 && g.charms.indexOf(P.charm) >= 0;
   if (P.duo) {
@@ -32786,6 +32982,7 @@ function pickDuo(duos) {
    Your very first pick has one card from your inspiration's family. A duo can show up once you hold both of its families. */
 function inspFam() { const I = g.insp && INSPS.find(Q => Q.id === g.insp); return I ? I.fam : null; }
 function powerChoices(onlyLevel) {
+  if (onlyLevel && g.pvp && g.mwPw === 'balanced') onlyLevel = false;   // Audit 2 03.27: a level-up becomes a new power under Balanced
   const caps = versus ? null : buildCaps();
   let pool = POWERS.concat(DUOS).filter(P => canTake(P, caps)).filter(P => P.duo || P.max > 1 || !lv(P.id));
   if (onlyLevel) pool = pool.filter(P => lv(P.id) > 0);
@@ -32827,6 +33024,13 @@ function popMe(t, cls) { const p = g.p; pop(t, p.x, (g.view === 'side' ? p.y : 0
 function openNextPick() {
   while (g.queue.length) {
     const k = g.queue.shift(), u = g.pickUp || {}, more = Math.min(1, u.more | 0), lvU = u.lv | 0;
+    if ((k === 'bless' || k === 'level') && g.pvp && !versus && (g.mwAq === 'random' || g.mwAq === 'hit')) {
+      /* Audit 2 03.31/03.32: Random grants one eligible power card with no choice; Earn on Hit takes power from hits on rivals,
+         so the card pays the usual empty-reward gold */
+      const ch = g.mwAq === 'random' ? powerAll(k === 'level') : [];
+      if (ch.length) { const b = ch[Math.floor(PR() * ch.length)]; gainPower(b.id); if (b.id === 'pockets') syncMag(false); popMe('+' + b.name.toUpperCase(), 'gold'); g.pickUp = null; continue; }
+      const refund = 8 * (1 + lvU); g.gold += refund; popMe((g.mwAq === 'hit' ? 'Powers come from hits · +' : 'No eligible cards · +') + refund + ' gold', 'gold'); sfx('coin'); g.pickUp = null; continue;
+    }
     if (k === 'bless' || k === 'level' || k === 'charm' || k === 'mastery' || k === 'gift') {
       const ch = pickList(k);
       if (ch.length) { showPick(k, ch); return true; }
@@ -32939,6 +33143,7 @@ const DICE_KINDS = ['bless', 'level', 'charm', 'mastery', 'gift'];
 function pickList(kind, re) {
   const n = 3 + Math.min(1, (g.pickUp && g.pickUp.more) | 0);   // v98: a room's prize can add a fourth card
   const fill = (l, gen) => { const ids = {}; l.forEach(b => { ids[b.id] = 1; }); for (let t = 0; t < 6 && l.length < n; t++) for (const b of gen()) { if (l.length >= n) break; if (b && !ids[b.id]) { ids[b.id] = 1; l.push(b); } } return l; };
+  if ((kind === 'bless' || kind === 'level') && g.pvp && g.mwAq === 'choose' && !versus) return powerAll(kind === 'level');   // Audit 2 03.30
   if (kind === 'bless' || kind === 'level') {
     const gen = () => { let ch = powerChoices(kind === 'level'); if (!ch.length && kind === 'level' && !POWERS.some(P=>lv(P.id))) ch = powerChoices(false); return ch; };
     const ch = gen(), out = ch.length && n > 3 ? fill(ch, gen) : ch;
@@ -33007,7 +33212,7 @@ function showPick(kind, list) {
 }
 function gainPower(id) {
   const p = g.p, P = PW[id], def=P||BO[id];
-  if(!def || (!versus && lv(id)>=def.max))return false;
+  if(!def || (!versus && lv(id)>=(P ? pwCap(def) : def.max)))return false;
   g.bl[id] = lv(id) + 1;
   if (P && (P.evo || P.duo)) wkGot(P);
   if (P && P.fam && g.fams.indexOf(P.fam) < 0) g.fams.push(P.fam);
@@ -33042,7 +33247,7 @@ function choose(i) {
     const up = (prize && prize.lv) | 0;   // v98: a room's prize levels the power you take
     if (up && (k === 'bless' || k === 'level')) {
       const P = PW[b.id]; let n = 0;
-      for (let j = 0; j < up; j++) { if (!P || P.duo || P.evo || P.rule || lv(b.id) >= (P.max || 1)) break; gainPower(b.id); n++; }
+      for (let j = 0; j < up; j++) { if (!P || P.duo || P.evo || P.rule || lv(b.id) >= (pwCap(P) || 1)) break; gainPower(b.id); n++; }
       if (n) popMe('+' + n + ' LEVEL' + (n > 1 ? 'S' : ''), 'gold');
       if (up > n) { g.gold += 8 * (up - n); popMe('+' + 8 * (up - n) + ' gold', 'gold'); }
     }
