@@ -996,6 +996,7 @@ function openArena(){
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>/* the same three.js r128 from this site, for networks or browsers that cannot reach the CDN */ window.THREE || document.write('<script src="lib/three.min.js"><\/script>');</script>
 <script>
 (function () {
 'use strict';
@@ -8396,7 +8397,7 @@ function updatePlayer(dt, c) {
   p.x += (p.vx + p.kvx) * dt; p.z += (p.vz + p.kvz) * dt;
   const kd = Math.exp(-9 * dt); p.kvx *= kd; p.kvz *= kd;
   clampPlayer();
-  if (g.scene === 'hub') return;
+  if (g.scene === 'hub' && !g.mwFinal) return;   // the crossroads is safe, except as the final confrontation's ground (campaign PvP)
   if (p.swingT > 0) {
     p.swingT -= dt;
     if (!p.hitDone && p.swingDur - p.swingT >= TUNE.hitAt) { p.hitDone = true; swingHit(); }
@@ -20760,7 +20761,7 @@ function stepPlayers(dt, c) {
       if (g.props.length && g.view === 'top') { pushOutProps(pl, TUNE.pR); clampPlayer(); }
       if (g.haz && g.view === 'top') hazPlayer(pl);
       netEnd(pl);
-      if (g.view === 'top' && g.scene !== 'hub' && !(A && A.ownShoot) && !pl.down) tickShoot(dt, cc);
+      if (g.view === 'top' && (g.scene !== 'hub' || g.mwFinal) && !(A && A.ownShoot) && !pl.down) tickShoot(dt, cc);
     });
     if (pl.ctl) { pl.ctl.atkEdge = false; pl.ctl.dash = false; pl.ctl.shoot = false; pl.ctl.jump = false; pl.ctl.press = null; pl.ctl.swipe = null; }
   }
@@ -28847,11 +28848,12 @@ function update(dt) {
   if (g.readT > 0) g.readT -= dt;
   const c = readControls(dt);
   if (g.rsOn) reseed(hash2(g.rs, ++g.rf));   // co-op: each frame's world numbers come from the room seed and the frame count
-  if (g.scene !== 'hub') tickBuffs(dt);
+  if (g.scene !== 'hub' || g.mwFinal) tickBuffs(dt);
   updateEchoes(dt);
   if (g.scene === 'area') { updateAreaScene(dt, c); return; }
   if (g.scene === 'hub') {
     stepPlayers(dt, c);
+    if (g.mwFinal) updateWorld(dt);   // the final confrontation is fought here: shots fly, fires and blasts land
     for (const h of g.hearts) h.life = 99;
     const dm = Math.hypot(p.x - STALL.x, p.z - STALL.z);
     if (dm < STALL.r && !g.mwFinal) { if (!g.onMat) { g.onMat = true; openShop(); } }
