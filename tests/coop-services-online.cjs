@@ -7,7 +7,8 @@
 //      heroes' records, health and max health; nobody drifts or drops.
 //   2. R&D, 2 clients, a 2-second link break right after the friend confirms: the operation lands once, on both clients, on the friend.
 //   3. Corporate Restructuring, 2 clients: the host proposes from the Lounge screen; both stand on YES; the same route change on both.
-// Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/coop-services-online.cjs   (ONLY=break,rnd,vote)
+//   4. A Task 16 encounter, 2 clients: the same mimic on both, the friend's touch pays the friend on both, each File records it once.
+// Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/coop-services-online.cjs   (ONLY=break,rnd,vote,enc)
 "use strict";
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
@@ -143,6 +144,42 @@ const same = (xs) => xs.every((x) => JSON.stringify(x) === JSON.stringify(xs[0])
     await calm(pages, 150);
     const after = pages.map((P) => J(P, "({ open: !!g.rsBallot, log: (g.rsLog || []).map(x => x.yes), nodes: JSON.stringify(g.route.cm.map.nodes), err: routeCheck(g.route) })"));
     check("both on YES: the same route change on both clients, once, still legal", after.every((x) => !x.open && x.log.length === 1 && x.log[0] === true && !x.err) && after[0].nodes === after[1].nodes && after[0].nodes !== sig0[0], after.map((x) => [x.open, x.log, x.err]));
+    check("both clients in step, nobody dropped", pages.map(health).every((h) => !h.desync && !h.err && h.drop === "in,in"), pages.map(health));
+    for (const P of pages) P.close();
+  }
+
+  if (want("enc")) {
+    section = "Encounter, 2 clients";
+    const pages = await room(2);
+    const [A, B] = pages;
+    check("both clients answer their own opening pick", await picks(pages));
+    /* an Assignment in top view whose first Room holds no Task 15 secret (a stuck employee or glint keeps encounters out, by design) */
+    let free = false;
+    for (let n = 0; n < 5 && !free; n++) {
+      await script(pages, `{ g.ui = null; const R = g.route, l = []; R.stops.forEach((s, j) => { if (s.t === 'stretch' && ['plunge', 'drum'].indexOf(s.z) < 0 && R.done.indexOf(j) < 0) l.push(j); }); const i = l[${n}];
+        if (i !== undefined) { R.cm.run.cur = null; R.cm.run.at = R.stops[i].id; R.at = i; for (const q of g.ps) { q.maxHp = Math.max(q.maxHp, 400); q.hp = q.maxHp; q.down = false; } stopLoad(i); } }`, "to an Assignment");
+      await calm(pages, 120);
+      await until(() => pages.every((P) => P.ev("!(g.countT > 0) && !wgAny() && (g.scene === 'area' || g.scene === 'room')")), 60000, "the Room's fight on (Wager offers answered or lapsed)");
+      await calm(pages, 30);
+      free = pages.every((P) => P.ev("!g.secRes && !g.secGlint && !(() => { const S = curStop(), q = S && secPuzzleHere(); return q && (q.puzzle === 'vent' || q.puzzle === 'glint') && q.room === secRoomIdx(S); })()"));
+    }
+    check("an Assignment Room free of Task 15 secrets to test in", free);
+    /* the seed decides where an encounter goes; for the test both clients put one in this Room in the same step (everything after is the game's) */
+    await script(pages, `{ const real = Personnel.encounter; Personnel.encounter = () => ({ room: 0, at: [0.5, 0.5], kind: 'mimic', temper: 'friendly', k: 'mimic:friendly', prop: 'vending' });
+      try { g.pfRoomN = g.roomN; pfRoomSetup(); } finally { Personnel.encounter = real; } for (const e of g.enemies) e.hp = Math.min(e.hp, 1); }`, "an encounter");
+    const e0 = pages.map((P) => J(P, "g.pfE ? { kind: g.pfE.kind, x: +g.pfE.x.toFixed(3), z: +g.pfE.z.toFixed(3) } : null"));
+    if (!e0[0]) console.log(pages.map((P) => J(P, "({ on: pfOn(), sh: pfShared(), view: g.view, scene: g.scene, area: g.area, ar: g.areaRoom, mini: !!g.mini, res: !!g.secRes, gl: !!g.secGlint, ui: g.ui, count: g.countT })")));   // why, if it ever misses
+    check("both clients have the same encounter in the same place", e0[0] && JSON.stringify(e0[0]) === JSON.stringify(e0[1]), e0);
+    const g0 = pages.map((P) => J(P, "g.ps.map(q => walletOf(q))"));
+    if (e0[0]) await script(pages, `{ const f = ${HERO(1)}; f.x = ${e0[0].x}; f.z = ${e0[0].z} + 0.5; f.vx = f.vz = 0; const a = ${HERO(0)}; a.x = -3; a.z = 2; }`, "the friend touches it");
+    await calm(pages, 120);
+    const g1 = pages.map((P) => J(P, "({ gold: g.ps.map(q => walletOf(q)), done: !!(g.pfE && g.pfE.done) })"));
+    check("on both clients: the mimic is done and the friend has its 8 gold, the host's gold is unchanged", g1.every((x) => x.done && x.gold[1] === g0[0][1] + 8 && x.gold[0] === g0[0][0]) && same(g1), { g0, g1 });
+    for (const P of pages) P.ev("wkFlush()");
+    await calm(pages, 60);
+    for (const P of pages) P.ev("wkFlush()");
+    const pf = pages.map((P) => J(P, "({ enc: pfProf().enc['mimic:friendly'] | 0, learned: pfProf().learned.friendly | 0, clue: !!pfProf().cons.found['0'] })"));
+    check("each player's own Personnel File records it once, on their own client", pf.every((x) => x.enc === 1 && x.learned === 1 && x.clue), pf);
     check("both clients in step, nobody dropped", pages.map(health).every((h) => !h.desync && !h.err && h.drop === "in,in"), pages.map(health));
     for (const P of pages) P.close();
   }

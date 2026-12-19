@@ -32,6 +32,20 @@ Task 17 of BBI-Claude-Tasks-10-18.md, from BBI-Planning-3-Handoff.md section 17.
 - **Profile writes in shared runs settle once, per player who was there**, after the step is confirmed (run events `sd` secrets,
   `my` Mystery, `po` Personnel File Overtime). One player's find never lands on another profile; a player who was down or away gets
   nothing. Re-flushing adds nothing. Solo runs save exactly as before.
+- **Task 16 in shared runs.** Room encounters (the three mimics, the disguised employee, the cold spot), the impostor and the unmarked
+  elevator now run in online co-op (not campaign PvP). The draw uses a blank profile, so every phone places the same encounter. A
+  mimic's gift goes to the hero who touched it; a snatch is taken from that hero and given back to them. What players saw (met,
+  learned tell, clue seen or found, unmasking, cold spot, a secret Manager's first time) settles into each present player's own
+  Personnel File once confirmed (run event `pe`). The impostor replaces the next Manager for the whole group. A secret Manager pays
+  every hero the repeat reward in the run (gold each, a Charm pick each); the first-time unlocks go to each File. The elevator door
+  appears when the host's File has it open (start message) and is voted like any room door. The night custodian stays solo (a
+  personal story), as do the Personnel File desk and Records request at the Crossroads.
+- **Audit fixes (findings from the audit thread on c881ac8):** a shared run's Review doors and Wager combinations now come from the
+  host's record on the live route (routeStart dropped them, so each phone read its own); a save made inside a shared game step writes
+  the player's own Workshop upgrades, not the host's (rbEnter swaps them in); Restructuring keeps a revealed Hidden Replacement (it is
+  no longer offered for that Assignment, and a revalidation puts it back) and no longer moves Overtime to other Nodes (the run's
+  Overtime Nodes are drawn once at its start); a Wager offer still up when a shared fight starts lapses, so no phone keeps a stale
+  Wager screen.
 - **Refresh resume, solo map runs** (localStorage `bbi_run`, version 1). Written when a Node loads and every 1.5 s in a hub (and when
   the page hides). The title shows "Resume your run" (Enter works too). Restores run id, map, frozen bracket, random streams, build,
   gold, health, offer history, reservations, Lost and Found passes, Overtime choices, open secrets, Mystery deposits, a waiting pick
@@ -50,6 +64,9 @@ Task 17 of BBI-Claude-Tasks-10-18.md, from BBI-Planning-3-Handoff.md section 17.
 | Mystery | each hero's run profile starts blank; finds go to each player's own profile once confirmed |
 | Secrets found | settle to each present player's own profile |
 | Crossroads in a shared run | plain (no personal variants); Break Room amenities: none |
+| Task 16 encounters | drawn from a blank profile (same on every phone); gifts to the toucher; what was seen settles to each present player's File |
+| Unmarked elevator | appears by the host's File; voted like any door; the in-run reward is the same for every hero |
+| Night custodian, File desk, Records request | solo only |
 | Builds, purchases, respec, rewards, activities, Wagers | personal |
 
 ## Checks (jsdom; NODE_PATH = jsdom 24.1.3, three 0.128.0, peer 1.0.2, peerjs 1.5.5)
@@ -57,10 +74,10 @@ Task 17 of BBI-Claude-Tasks-10-18.md, from BBI-Planning-3-Handoff.md section 17.
 | Command | Result |
 |---|---|
 | `node --test *.test.cjs` | 157 pass, 0 fail |
-| `node tests/coop-services.cjs` (new) | 55 pass: host and friend in every service, stale and repeated taps, votes (2-player split NO wins, 3-player 2-1 YES, 4-player guest-backed 2-2 NO wins, all YES, side door tie goes to the guest's gate, both at the side door take it once), per-player settlement incl. Personnel File Overtime and co-op run count, a late command replayed once |
-| `node tests/coop-services-online.cjs` (new) | 19 pass: two real clients over peer, Break Room, R&D across a 2 s link break, Restructuring vote; no desync, no dropped command |
-| `node tests/run-resume.cjs` (new) | 18 pass |
-| personnel, secrets, mystery, rnd-lounge, risk, door-votes 60, stops, map, solo-smoke, services, group-modes 108, invasions 58, coop-workshop, coop-charms, coop-bots, map-progression, audit2-cases, nav | all pass on the final page |
+| `node tests/coop-services.cjs` (new) | 68 pass: host and friend in every service, stale and repeated taps, votes (2-player split NO wins, 3-player 2-1 YES, 4-player guest-backed 2-2 NO wins, all YES, side door tie goes to the guest's gate, both at the side door take it once), per-player settlement incl. Personnel File Overtime and co-op run count, a late command replayed once, the audit fixes (host's Review record on the live route, own upgrades saved), Task 16 in a shared run (encounter placed from a blank profile, the toucher's gift, per-player File settlement once, impostor for the group with 15 gold and a Charm pick each once, File first-time unlocks, elevator by the host's File, custodian solo) |
+| `node tests/coop-services-online.cjs` (new) | 25 pass: two real clients over peer, Break Room, R&D across a 2 s link break, Restructuring vote, a Task 16 mimic (same on both, friend paid on both, each File records it once); no desync, no dropped command |
+| `node tests/run-resume.cjs` (new) | 21 pass (incl. Task 16 run record, Restructuring keeping a Hidden Replacement and the Overtime Nodes) |
+| door-votes-online 19 (failed before the Wager lapse fix: a friend's offer stayed up), personnel, secrets, mystery, rnd-lounge, risk, door-votes 60, stops, map, solo-smoke, services, group-modes 108, invasions 58, coop-workshop, coop-charms, coop-bots, map-progression, audit2-cases, nav | all pass on the final page |
 
 Older tests changed to the new intended behaviour: `tests/rnd-lounge.cjs` (shared Restructuring proposes a vote), `tests/risk.cjs`
 (co-op Wager reads the host's snapshot), `tests/mystery.cjs` and `mystery.test.cjs` (shared maps place Mystery Nodes).
@@ -68,10 +85,12 @@ Not run here: Playwright suites (progression, duos, workshop, online, browser pi
 
 ## Open
 
-- **Task 16 encounters, the impostor and the unmarked elevator stay solo only.** Their draw reads each player's own Personnel File
-  (which kinds they have met), so a shared run would need one shared draw, per-player settlement of every encounter write, and a vote
-  on the elevator door. Not built in this task. The Personnel File itself works per player in co-op (own file, co-op run counted once
-  per client, Overtime settled per player).
+- The night custodian, the Personnel File desk and Records request stay solo. A shared run's encounter draw does not prefer kinds
+  a player has not met (it cannot see each File). The old host co-op (`?net=1/2`) keeps encounters off.
+- Audit findings kept as policy: a Hidden Replacement revealed by any hero changes the route for everyone without a vote (a puzzle's
+  result, like opening a door); puzzle finds credit every present hero.
+- Seen once each while 4 suites ran at once, then passing on rerun: `tests/services.cjs` "five full slots refuse a charm" (a Closet
+  with no charm on the shelf; 6 of 6 reruns pass), `tests/risk.cjs` 14.13 Haymaker Review arena (3 of 3 reruns pass).
 - PvP and the Personnel File: kept as Task 16 left it (a PvP win is held in memory until the next campaign save).
 - Default routing (06.01) stays `?route=map` opt-in. Tried the flip: it also turns every rollback room (co-op, Possession, other
   campaign PvP) into a map run. Five suites assume the old default (secrets 3, stops 2, map 2, coop-workshop 2 checks) and Possession
@@ -82,9 +101,11 @@ Not run here: Playwright suites (progression, duos, workshop, online, browser pi
 
 ## What V can try (Testing 1)
 
-1. Online co-op on the map (`?route=map` on the host): both step on a Break Room mat, each picks; then R&D, the Closet reserve and
+1. Online co-op on the map, Assignments: look for a blinking vending machine or desk; let the friend touch it (the friend gets the
+   gold); find a tailed shadow, win the Room, unmask it; the next Manager is someone else for both.
+2. Online co-op on the map (`?route=map` on the host): both step on a Break Room mat, each picks; then R&D, the Closet reserve and
    buyback, Lost and Found.
-2. In a Room with Wagers: each player gets their own cards; one takes, one declines.
-3. With a Lounge pass: propose Restructuring; vote YES and NO on the pads.
-4. Two players at different gates, one at a secret side door: the tie goes to the guest.
-5. Solo map run: refresh mid-hub and mid-Assignment; press Resume your run.
+3. In a Room with Wagers: each player gets their own cards; one takes, one declines.
+4. With a Lounge pass: propose Restructuring; vote YES and NO on the pads.
+5. Two players at different gates, one at a secret side door: the tie goes to the guest.
+6. Solo map run: refresh mid-hub and mid-Assignment; press Resume your run.

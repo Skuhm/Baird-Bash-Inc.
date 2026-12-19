@@ -8,6 +8,7 @@
         choice, the frozen victory bracket and an open secret
      4. a damaged checkpoint is refused (the title offers nothing and nothing loads); the run's end clears it; a new run replaces it;
         practice keeps none
+     5. Restructuring keeps a revealed Hidden Replacement and the run's Overtime Nodes (audit findings on Tasks 12, 14, 15)
    Run: NODE_PATH=<folder with jsdom and three@0.128.0> node tests/run-resume.cjs [index.html] */
 "use strict";
 const fs = require("fs"),
@@ -104,7 +105,34 @@ const store = (p) => JSON.parse(p.ev("JSON.stringify(Object.fromEntries(Object.k
   const d4 = D.J(`newRun(1, { area: 'bullet', room: 0 }); RT.drive(3); localStorage.removeItem('bbi_run'); RT.drive(3); return { saved: runSave('enter', { stop: 0 }), left: localStorage.getItem('bbi_run') };`);
   check("practice keeps no checkpoint", d4.saved === false && d4.left === null, d4);
 
-  const errs = [A, B, C, X, E].map((x) => x.p.errors).flat();
+  /* 5. Restructuring on a map run (audit findings): a revealed Hidden Replacement stays, and the run's Overtime Nodes do not move */
+  const F = await page({ bbi_route: "map" }, "F");
+  const f1 = F.J(`startGame(1); RT.settleUi(); RT.drive(2);
+    const cm = g.route.cm, R = g.route, ot0 = otNodes().slice();
+    const free = R.stops.map((S, i) => i).filter(i => R.stops[i].t === 'stretch' && R.done.indexOf(i) < 0 && i !== R.at && R.stops[i].id);
+    if (free.length < 2) return { skip: true, n: free.length };
+    /* a future Assignment a zone change could reach (before the secret), so the refusal below can only come from the revealed replacement */
+    const movable = i => STOP_ZONES.some(z => z !== cm.map.nodes[R.stops[i].id].zone && CampaignMap.restructure(cm.map, cm.run, { k: 'zone', id: R.stops[i].id, to: z }, { checks: ROUTE_GUARDS }).ok);
+    const i1 = free.slice().reverse().find(movable) ?? free[free.length - 1], id1 = R.stops[i1].id, z0 = R.stops[i1].z, zR = STOP_ZONES.find(z => z !== z0 && z !== 'crawl'), canMove = movable(i1);
+    const run = JSON.parse(JSON.stringify(cm.run)); run.sx = run.sx || {}; run.sx.repl = Object.assign({}, run.sx.repl || {}, { [id1]: zR });
+    g.route.cm = { map: cm.map, run }; R.stops[i1].z = zR;
+    const offered = loungeOptions().some(x => x.k === 'zone' && x.id === id1);
+    const tries = STOP_ZONES.filter(z => z !== cm.map.nodes[id1].zone).map(z => CampaignMap.restructure(cm.map, run, { k: 'zone', id: id1, to: z }, { checks: ROUTE_GUARDS }));
+    const why = { ok: tries.some(t => t.ok), why: tries.map(t => t.why).filter(Boolean)[0] || '', guard: tries.filter(t => t.why === 'a secret already changed it').length };
+    const other = CampaignMap.restructureOptions(cm.map, run, { seed: 7, checks: ROUTE_GUARDS }).find(x => x.id !== id1);
+    if (!other) return { skip: true, why: 'no other option' };
+    const r = CampaignMap.restructure(cm.map, run, other, { checks: ROUTE_GUARDS });
+    if (!r.ok) return { skip: true, why: r.why };
+    g.route.cm = { map: r.map, run: r.run }; routeRevalidate(r.mod);
+    return { offered, refused: !why.ok, why: why.why, guard: why.guard, canMove, kept: R.stops[i1].z === zR, zR, z: R.stops[i1].z, sig: [cm.map.sig, r.map.sig], ot: JSON.stringify(otNodes()) === JSON.stringify(ot0), ot0, ot1: otNodes() };`);
+  if (f1.skip) check("Restructuring check had a route to try", false, f1);
+  else {
+    check("a revealed Hidden Replacement is not offered for reassignment, and a direct try is refused", !f1.offered && f1.refused && (f1.guard > 0 || !f1.canMove), f1);
+    check("another Restructuring keeps the revealed Hidden Replacement on the route", f1.kept, f1);
+    check("the run's Overtime Nodes stay where they were after the map changes", f1.ot && f1.sig[0] !== f1.sig[1], f1);
+  }
+
+  const errs = [A, B, C, X, E, F].map((x) => x.p.errors).flat();
   check("no page errors", errs.length === 0, errs.slice(0, 3));
   const failed = checks.filter((x) => !x).length;
   console.log(failed ? failed + " FAILED" : "all passed");

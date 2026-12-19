@@ -9,7 +9,8 @@
 //      the Lounge: a two-player split, a three-player majority and a guest-backed 2-2 (BBI-Planning-3-Handoff.md 17).
 //   4. Shared-run profile writes settle once, for the players who were there: a secret found, a Mystery profile change, an Overtime and a co-op run on the Personnel File (Task 16).
 //   5. A friend's command that reaches the game late (a replay) lands once.
-// Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/coop-services.cjs   (ONLY=host,friend,votes,profile,replay)
+//   6. Task 16's encounters in a shared run: drawn alike on every phone, the toucher's gift, per-player File settlement, the impostor, the elevator.
+// Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/coop-services.cjs   (ONLY=host,friend,votes,profile,replay,encounters)
 "use strict";
 const { lab } = require("./lab-kit.cjs");
 const ONLY = (process.env.ONLY || "").split(",").filter(Boolean);
@@ -292,6 +293,65 @@ async function start(n, o) {
     check("once confirmed it counts once on this player's Personnel File", J("pfProf().c.ot | 0") === ot0 + 1, J("pfProf().c"));
     const co = J("(() => { const a = pfProf().c.coop | 0; pfRunEnd(false); pfRunEnd(false); const P = pfProf(); return { a, b: P.c.coop | 0, h: P.hist.length ? P.hist[P.hist.length - 1].mode : null }; })()");
     check("the run's end counts one co-op run on this player's File, once, marked co-op", co.b === co.a + 1 && co.h === "co-op", co);
+    /* audit findings: the host's Review record rides on the live route; a save made inside a shared step keeps this player's own Workshop upgrades */
+    const rv = J("L.read(0, () => ({ book: !!g.route.rvBook, kd: Array.isArray(g.route.rkD), ot: Array.isArray(g.route.otIds) }))");
+    check("the live shared route keeps the host's Review record, Wager finds and Overtime Nodes (each phone no longer reads its own)", rv.book && rv.kd && rv.ot, rv);
+    J("window.__RS.ups = { vigor: 2 }; META.ups = {}; 0");
+    J("L.reach(L.at(0, () => { window.__upsIn = JSON.stringify(META.ups); saveMeta(); }))");
+    const ups = J("({ inStep: window.__upsIn, saved: JSON.parse(localStorage.getItem(SAVE_KEY)).ups, live: META.ups })");
+    check("a save inside a shared step writes this player's own upgrades, not the host's", ups.inStep === JSON.stringify({ vigor: 2 }) && JSON.stringify(ups.saved) === "{}" && JSON.stringify(ups.live) === "{}", ups);
+    T.P.close && T.P.close();
+  }
+
+  /* ======================= 6: Task 16's encounters in a shared run ======================= */
+  if (want("encounters")) {
+    section = "Encounters in a shared run";
+    const T = await start(2);
+    const { J, L } = T;
+    /* an Assignment in top view */
+    let i = -1;
+    for (let n = 0; n < 8 && i < 0; n++) { const k = J("__S.go('stretch', " + n + ")"); if (k < 0) break; if (J("L.read(0, () => g.view === 'top' && (g.scene === 'area' || g.scene === 'room') && !g.secRes && !g.secGlint)")) i = k; }
+    check("a shared run has an Assignment Room in top view to test", i >= 0, i);
+    if (i >= 0) {
+      const pf0 = J("JSON.parse(JSON.stringify(pfProf()))");
+      /* the seed decides where an encounter goes; for the test one is put in this Room (the shared gate and everything after it is real) */
+      J("L.reach(L.at(0, () => { const real = Personnel.encounter; Personnel.encounter = (c, P) => ({ room: 0, at: [0.5, 0.5], kind: 'mimic', temper: 'friendly', k: 'mimic:friendly', prop: 'vending', _blank: !P || !Object.keys(P.enc || {}).length }); try { g.pfRoomN = g.roomN; pfRoomSetup(); } finally { Personnel.encounter = real; } }))");
+      const e0 = J("L.read(0, () => g.pfE ? { kind: g.pfE.kind, temper: g.pfE.temper, blank: g.pfE._blank, x: g.pfE.x, z: g.pfE.z } : null)");
+      check("Task 16's encounters now appear in a shared run, drawn from a blank profile (the same on every phone)", e0 && e0.kind === "mimic" && e0.blank === true, e0);
+      if (e0) {
+        const g0 = J("__S.rec(0)").gold, g1 = J("__S.rec(1)").gold;
+        J("L.reach(L.at(0, () => { const q = L.hero(0); q.x = -3; q.z = 2; const f = L.hero(1); f.x = " + e0.x + "; f.z = " + e0.z + " + 0.5; f.vx = f.vz = 0; for (const pl of g.ps) pl.hp = pl.maxHp; }))");
+        L("__S.run(20)");
+        const t1 = J("L.read(0, () => ({ done: !!(g.pfE && g.pfE.done), ev: (g.wkEv || []).filter(e => e.t === 'pe').map(e => [e.op.o, e.ps]) }))");
+        const r0 = J("__S.rec(0)").gold, r1 = J("__S.rec(1)").gold;
+        check("the friend touches the friendly mimic: the gift is theirs (8 gold), the host's gold is untouched", t1.done && r1 === g1 + 8 && r0 === g0, { t1, g0, g1, r0, r1 });
+        check("what both saw waits as run events for both players (met, clue seen, clue found)", ["met", "seen", "clue"].every((o) => t1.ev.some((e) => e[0] === o && e[1].length === 2)), t1.ev);
+        J("wkFlush(window.__RS.T.conf())"); L("__S.run(30)"); J("wkFlush(window.__RS.T.conf())");
+        const pf1 = J("JSON.parse(JSON.stringify(pfProf()))");
+        check("once confirmed, this player's own File has the temperament met and learned, and the clue found", (pf1.enc["mimic:friendly"] | 0) === (pf0.enc["mimic:friendly"] | 0) + 1 && pf1.learned.friendly === 1 && !!pf1.cons.found["0"], { enc: pf1.enc, learned: pf1.learned, found: pf1.cons.found });
+        J("wkFlush(window.__RS.T.conf())");
+        check("settled once: flushing again adds nothing", (J("pfProf().enc['mimic:friendly'] | 0")) === (pf1.enc["mimic:friendly"] | 0));
+      }
+      /* the impostor: an unmasking makes the next Manager a stand-in for the group; the in-run reward is the same for each hero */
+      const m = J("L.read(0, () => { let k = -1; g.route.stops.forEach((s, j) => { if (s.t === 'mini' && k < 0 && g.route.done.indexOf(j) < 0 && j !== g.route.at) k = j; }); return k; })");
+      if (m >= 0) {
+        J("L.reach(L.at(0, () => { pfRun().unmask = true; pfStandIn(" + m + "); }))");
+        const st = J("L.read(0, () => { const S = g.route.stops[" + m + "]; return { sm: S.sm || null, from: S.smFrom || null, z: S.z }; })");
+        check("after an unmasking the next Manager is an impostor for the whole group", st.sm === "impostor" && st.from && st.from !== st.z, st);
+        const b0 = J("__S.rec(0)").gold, b1 = J("__S.rec(1)").gold;
+        J("L.reach(L.at(0, () => { const R = g.route; R.at = " + m + "; R.cm.run.cur = null; R.cm.run.at = R.stops[" + m + "].id; g.pfX = null; window.__q = pfMiniQueue(['gift']); window.__q2 = pfMiniQueue(['gift']); }))");
+        const q = J("({ q: window.__q, q2: window.__q2 })"), a0 = J("__S.rec(0)").gold, a1 = J("__S.rec(1)").gold;
+        check("beating the impostor: each hero gets 15 gold and a Charm pick, once (a second settle adds nothing)", a0 === b0 + 15 && a1 === b1 + 15 && q.q.join() === "gift,charm" && q.q2.join() === "gift", { q, b0, b1, a0, a1 });
+        J("wkFlush(window.__RS.T.conf())"); L("__S.run(30)"); J("wkFlush(window.__RS.T.conf())");
+        const pf2 = J("JSON.parse(JSON.stringify(pfProf()))");
+        check("the first time settles into this player's File: title, clue 4, the exclusive reward counted as pending", pf2.sm.impostor && pf2.sm.impostor.first === 1 && pf2.titles.indexOf("impostor") >= 0 && !!pf2.cons.found["3"] && (pf2.c.pending | 0) >= 1, { sm: pf2.sm, titles: pf2.titles, found: pf2.cons.found, pending: pf2.c.pending });
+      } else check("a Manager stop ahead to test the impostor", false, m);
+      /* the unmarked elevator: offered by the host's File (start message), never by each phone's own */
+      const x = J("L.read(0, () => { const R = g.route, S = R.stops[R.at]; const keep = [R.xOpen, g.roomWon, pfRun().xOffered, pfRun().xDone]; g.roomWon = true; pfRun().xOffered = false; pfRun().xDone = false; R.xOpen = false; const off = pfExtraDoor(R.at); pfRun().xOffered = false; R.xOpen = true; const on = pfExtraDoor(R.at); [R.xOpen, g.roomWon, pfRun().xOffered, pfRun().xDone] = keep; return { t: S && S.t, off: !!off, on: on ? on.kind : null }; })");
+      check("the unmarked elevator door follows the host's File: none when the host has not opened it, offered when they have", x.t !== "stretch" || (!x.off && x.on === "xmgr"), x);
+      const sv = J("L.read(0, () => { const B = Personnel.clean(null); return { draw: JSON.stringify(pfDrawProf()) === JSON.stringify(B), reg: pfCtx().regularOk }; })");
+      check("the custodian (a personal story) stays out of shared runs", sv.draw && sv.reg === false, sv);
+    }
     T.P.close && T.P.close();
   }
 

@@ -19987,6 +19987,10 @@ function routeStart(R) {
   const n = R.stops.filter(stopCounts).length;
   g.route = { v: 1, stops: JSON.parse(JSON.stringify(R.stops)), first: (R.first || [0]).slice(0, 3), len: Number.isInteger(R.len) && R.len > 0 ? R.len : n,
     at: -1, done: [], log: [], seen: [], hub: R.hub !== false, test: !!R.test, cm: R.cm ? JSON.parse(JSON.stringify(R.cm)) : null };   // cm: Task 6's map and its run
+  if (R.rvBook) g.route.rvBook = JSON.parse(JSON.stringify(R.rvBook));   // Task 17: a shared run's Review doors follow the host's record (rbMapRoute), not each phone's own
+  if (R.xOpen) g.route.xOpen = true;   // Task 17: the unmarked elevator, by the host's File
+  if (Array.isArray(R.rkD)) g.route.rkD = R.rkD.slice();   // Task 17: and its Wager combinations follow the host's discoveries
+  if (g.route.cm && g.route.cm.map && typeof OptionalRisk !== 'undefined') g.route.otIds = OptionalRisk.overtimeNodes(g.route.cm.map);   // Task 17: this run's Overtime Nodes, fixed
   g.stopNew = true;
   if (g.route.hub) { g.stage = 'merchant'; enterHub(true); } else enterStop(g.route.first[0]);
 }
@@ -22031,6 +22035,7 @@ let OT_CACHE = { id: '', list: [] };
 function otNodes() {
   const cm = mapCm(); if (!cm) return [];
   const key = cm.map.id + ':' + (cm.map.sig || '');
+  if (Array.isArray(g.route.otIds)) return g.route.otIds;   // Task 17: drawn once when the run starts, so a Restructuring (a new map signature) does not move Overtime on other Nodes
   if (OT_CACHE.id !== key) OT_CACHE = { id: key, list: OptionalRisk.overtimeNodes(cm.map) };
   return OT_CACHE.list;
 }
@@ -22177,6 +22182,7 @@ function wgHold(dt) {
    g.wgOffer, a friend in their own service record (svRec(pl).wg, shown on their own screen). Each answers alone; a stake and a payout
    only ever touch that hero's wallet (wgRoomEnd already settles per hero). Combinations follow the host's discoveries (riskDiscovered) */
 function svRec(q) { const nx = q && q.nx; if (!nx) return null; return nx.sv || (nx.sv = { ui: null, left: false, rnd: null, lng: null, lf: null, bm: '', mm: '', wg: null, ws: [], mat: false }); }
+function wgLapse() { if (g.wgOffer) wgDecline(); for (const pl of g.ps || []) { const sv = pl && pl.nx && pl.nx.sv; if (sv && sv.wg) sv.wg = null; } }
 function wgAny() { return !!g.wgOffer || (g.ps || []).some(pl => pl && pl.nx && pl.nx.sv && pl.nx.sv.wg); }
 function wgShared() {
   if (riskOff() || g.mode !== 'play') return false;
@@ -24129,6 +24135,7 @@ function netEnd(pl) {
 function tickDown(pl, dt) { if (pl.iframe > 0) pl.iframe -= dt; }
 function updateAreaScene(dt, c) {
   const A = curArea();
+  if (WKNET.on() && !(g.countT > 0) && wgAny()) wgLapse();   // Task 17: an offer still up once the fight is on lapses (no phone keeps a stale Wager screen)
   if (g.countT > 0) {
     if (wgAny() && wgHold(dt)) return;   // Task 14: the Room waits while a Wager is offered (Task 17: anyone's)
     const was = g.countT; g.countT -= dt;
@@ -24185,6 +24192,12 @@ function pfProf() { if (!META.pf || META.pf.v !== Personnel.VERSION) META.pf = P
 /* change the profile and save it at once (nothing changes when the save fails) */
 function pfSave(fn) { return metaTry(() => { const d = fn(Personnel.clean(pfProf())); if (!d) return false; META.pf = d; return true; }); }
 function pfLocal() { return secLocal() && (g.ps || []).length === 1 && !coopOn(); }
+/* Task 17: a shared co-op run (every phone plays it) has encounters too: drawn from a blank profile, the same on every phone; what a
+   player learns settles into their own Personnel File once confirmed (run event 'pe'); the custodian, a personal story, stays solo */
+function pfShared() { return !!(WKNET.on() && secLocal() && !(window.__RS && window.__RS.mw)); }   // WKNET.on(): a rollback room (inside its game step coopOn() reads as the host)
+function pfOn() { return pfLocal() || pfShared(); }
+function pfDrawProf() { return pfShared() ? Personnel.clean(null) : pfProf(); }
+function pfEv(op, tag) { wkEvent('pe', { x: tag || (op.o + ':' + (op.key || op.k || op.id || '')), op: JSON.parse(JSON.stringify(op)) }, secHeroes()); }
 function pfRec() { return !g.practice && !(g.route && g.route.test); }   // a practice room or a play-test route records no career counters
 function pfRun() { return g.pfRun || (g.pfRun = { unmask: false, smDone: false, xDone: false, met: false, fights: [], clues: [] }); }
 /* the item registry rewards are checked against */
@@ -24202,6 +24215,7 @@ function pfStats() {
 function pfAccName(id) { const a = Personnel.ACC.find(x => x.id === id); return a ? a.name : id; }
 /* grant every accomplishment the records now reach (once each, saved) and say so */
 function pfAward(quiet) {
+  if (pfShared() && window.__RS && window.__RS.sim) return [];   // Task 17: a shared run awards when its events settle
   let got = [];
   pfSave(d => { const r = Personnel.award(d, pfStats()); got = r.earned; return got.length ? r.prof : null; });
   if (got.length && !quiet && g.mode === 'play') g.pfQ = 'ACCOMPLISHMENT · ' + got.map(pfAccName).join(', ') + '. See your Personnel File.';
@@ -24211,11 +24225,12 @@ function pfAward(quiet) {
 function pfBump(stat, n, key) { let ok = false; pfSave(d => { const r = Personnel.bump(d, stat, n, key); ok = r.counted; return ok ? r.prof : null; }); return ok; }
 /* ----- clues ----- */
 function pfClue(k) {
+  if (pfShared()) { pfEv({ o: 'clue', k }, 'clue:' + k); return false; }   // Task 17: each player present finds it in their own File
   let first = false; pfSave(d => { const r = Personnel.clueFind(d, k, String(g.runId || '')); first = r.first; return first ? r.prof : null; });
   if (first) { const C = Personnel.CLUES[k]; g.pfQ = 'CLUE FOUND · ' + C.name + '. ' + C.text; pfAward(); }
   return first;
 }
-function pfClueSeen(k) { if (!pfProf().cons.found[String(k)]) pfSave(d => Personnel.clueSeen(d, k, String(g.runId || ''))); }
+function pfClueSeen(k) { if (pfShared()) { pfEv({ o: 'seen', k }, 'seen:' + k); return; } if (!pfProf().cons.found[String(k)]) pfSave(d => Personnel.clueSeen(d, k, String(g.runId || ''))); }
 /* ----- Room encounters ----- */
 function pfClear() {
   while (pfRG.children.length) { const m = pfRG.children[0]; pfRG.remove(m); if (m.userData && m.userData.vc) m.userData.vc.mat.dispose(); }
@@ -24223,17 +24238,17 @@ function pfClear() {
 }
 function pfCtx() {
   const S = curStop(), room = S ? secRoomIdx(S) : (g.area ? g.areaStep | 0 : g.step | 0);
-  if (S) return { stop: S.t, stage: g.stage, scene: g.scene, view: g.view, key: 'e:' + (g.runId || '') + ':' + S.id, rooms: S.n, room, noProp: false, regularOk: !pfRun().met && !pfRun().regHere };
+  if (S) return { stop: S.t, stage: g.stage, scene: g.scene, view: g.view, key: 'e:' + (g.runId || '') + ':' + S.id, rooms: S.n, room, noProp: false, regularOk: !pfShared() && !pfRun().met && !pfRun().regHere };
   if (g.route || g.stage === 'cross' || g.area === 'final' || g.mini) return { stop: 'none' };
   const zz = g.area || CRAWL;
-  return { stop: 'stretch', stage: g.stage, scene: g.scene, view: g.view, key: 'e:' + (g.runId || '') + ':' + zz, rooms: 3, room, regularOk: !pfRun().met && !pfRun().regHere };
+  return { stop: 'stretch', stage: g.stage, scene: g.scene, view: g.view, key: 'e:' + (g.runId || '') + ':' + zz, rooms: 3, room, regularOk: !pfShared() && !pfRun().met && !pfRun().regHere };
 }
 function pfRoomSetup() {
   pfClear();
-  if (!pfLocal() || g.view !== 'top' || g.mini || g.scene === 'boss' || (g.scene === 'area' && g.areaRoom >= 3) || g.pfX) return;
+  if (!pfOn() || g.view !== 'top' || g.mini || g.scene === 'boss' || (g.scene === 'area' && g.areaRoom >= 3) || g.pfX) return;
   if (g.secRes || g.secGlint) return;   // Task 15's stuck employee or glint has this Room
   { const S = curStop(), q = S && secPuzzleHere(); if (q && (q.puzzle === 'vent' || q.puzzle === 'glint') && q.room === secRoomIdx(S)) return; }   // or its vent cover
-  const c = pfCtx(), e = Personnel.encounter(c, pfProf()); if (!e) return;
+  const c = pfCtx(), e = Personnel.encounter(c, pfDrawProf()); if (!e) return;   // Task 17: a shared run draws from a blank profile
   if (pfRun().seenKeys && pfRun().seenKeys.indexOf(c.key) >= 0) return;   // met already this run (a Room is never played twice, but be sure)
   const at = secFree(e.at[0] * (W - 1.6), e.at[1] * (D - 2.0)); if (!at) return;
   const E = g.pfE = Object.assign({ key: c.key, x: at[0], z: at[1], t: 0, done: false }, e);
@@ -24248,7 +24263,7 @@ function pfRoomSetup() {
     E.home = [at[0], at[1]];
     const lab = Personnel.tellLabel(pfProf(), e.temper);
     E.sign = secSign('<b>' + pp.name.toUpperCase() + '</b>' + (lab ? '<span class="tg">' + lab + '</span>' : ''), at[0], pp.h + 0.5, at[1]);
-    if (e.temper === 'friendly' && !pfProf().cons.found['0']) pfClueSeen(0);
+    if (e.temper === 'friendly' && (pfShared() || !pfProf().cons.found['0'])) pfClueSeen(0);
   } else if (e.kind === 'disguise' || e.kind === 'regular') {
     const zk = zoneKey(); if (!NPCS[zk]) { g.pfE = null; return; }
     const h = Personnel.hash(c.key + ':who'), n = VC.npc(zk, 1 + (h % 7)); n.position.set(at[0], 0, at[1]); pfRG.add(n); E.n = n;
@@ -24281,6 +24296,7 @@ function pfSigns() {
 }
 function pfNear(E, q, pad) { const pp = E.pr ? Personnel.PROPS[E.prop] : { w: 0.3, d: 0.3 }; return Math.abs(q.x - E.x) < pp.w + (pad || 0.65) && Math.abs(q.z - E.z) < pp.d + (pad || 0.65); }
 function pfMet(E) {
+  if (pfShared()) { pfEv({ o: 'met', e: { kind: E.kind, temper: E.temper || '', k: E.k }, key: E.key }, 'met:' + E.key); return false; }   // Task 17
   let first = false; pfSave(d => { const r = Personnel.met(d, E, E.key); first = r.first; return r.prof; });
   return first;
 }
@@ -24310,22 +24326,23 @@ function pfRoomTick(dt) {
       }
     } else if (E.temper === 'hostile') { G.position.x = E.x; G.position.z = E.z; }
     if (q && E.temper === 'friendly') {
-      E.done = true; const first = pfMet(E), p = g.p, hurt = p.hp < p.maxHp * 0.8;
-      if (hurt) heal(Math.round(p.maxHp * Personnel.NUM.giftHeal)); else { g.gold += Personnel.NUM.giftGold; popMe('+' + Personnel.NUM.giftGold + ' gold', 'gold'); }
+      E.done = true; const first = pfMet(E), p = q, hurt = p.hp < p.maxHp * 0.8;   // Task 17: the hero who touched it (alone: you)
+      withP(q, () => { if (hurt) heal(Math.round(p.maxHp * Personnel.NUM.giftHeal)); else { g.gold += Personnel.NUM.giftGold; popMe('+' + Personnel.NUM.giftGold + ' gold', 'gold'); } });
       banner('FRIENDLY MIMIC', 'The ' + Personnel.PROPS[E.prop].name + ' was alive all along. It ' + (hurt ? 'patches you up' : 'gives you ' + Personnel.NUM.giftGold + ' gold') + '.' + (first ? ' Its tell is in your Training Manual.' : ''), 0, 2.6);
       sfx('coin'); pfClue(0); pfAward();
     }
     if (q && E.temper === 'mischievous') {
       if (!E.snatched) {
-        E.snatched = Math.min(g.gold | 0, Personnel.NUM.snatch); g.gold -= E.snatched; pfMet(E);
+        E.by = g.ps.indexOf(q); withP(q, () => { E.snatched = Math.min(g.gold | 0, Personnel.NUM.snatch); g.gold -= E.snatched; }); pfMet(E);   // Task 17: from the hero it touched
         const to = secFree(-E.x * 0.8, -E.z * 0.6) || [E.x, E.z];
         E.x = to[0]; E.z = to[1]; E.pr.x = to[0]; E.pr.z = to[1]; G.position.set(to[0], 0, to[1]);
-        if (E.sign) { E.sign.remove(); E.sign = secSign('<b>' + Personnel.PROPS[E.prop].name.toUpperCase() + '</b><span class="tg">Catch it!</span>', to[0], Personnel.PROPS[E.prop].h + 0.5, to[1]); }
+        if (E.sign && !pfShared()) { E.sign.remove(); E.sign = secSign('<b>' + Personnel.PROPS[E.prop].name.toUpperCase() + '</b><span class="tg">Catch it!</span>', to[0], Personnel.PROPS[E.prop].h + 0.5, to[1]); }
         banner('MISCHIEVOUS MIMIC', 'It snatched ' + E.snatched + ' gold and scuttled off. Catch it before you leave the Room.', 0, 2.6); sfx('nope');
         E.armed = false;
       } else if (E.armed) {
         E.done = true; const back = E.snatched + Personnel.NUM.snatchBonus;
-        g.gold += back; popMe('+' + back + ' gold', 'gold'); sfx('coin');
+        const rob = g.ps[E.by] && !g.ps[E.by].dead ? g.ps[E.by] : q;   // Task 17: the gold goes back to the hero it was taken from
+        withP(rob, () => { g.gold += back; popMe('+' + back + ' gold', 'gold'); }); sfx('coin');
         banner('CAUGHT IT', 'It gives your gold back, with ' + Personnel.NUM.snatchBonus + ' more for the trouble.', 0, 2.2);
         pfAward();
       }
@@ -24335,7 +24352,8 @@ function pfRoomTick(dt) {
     E.m.position.z = E.z + 0.5 * Math.sin(E.t * 0.7); E.m.material.opacity = 0.18 + 0.15 * Math.abs(Math.sin(E.t * 1.3));
     if (won && !E.done && hs.some(q => Math.hypot(q.x - E.x, q.z - E.m.position.z) < 0.7)) {
       E.done = true; pfRG.remove(E.m); E.m = null;
-      pfSave(d => Personnel.spiritSeen(d, E.key).prof); pfMet(E);
+      if (pfShared()) pfEv({ o: 'spirit', key: E.key }, 'spirit:' + E.key); else pfSave(d => Personnel.spiritSeen(d, E.key).prof);
+      pfMet(E);
       banner(Personnel.SPIRIT.name.toUpperCase(), 'A chill, a whisper, and it is gone.', 0, 2.4); pfClue(4); pfAward();
     }
   }
@@ -24343,7 +24361,7 @@ function pfRoomTick(dt) {
     if (E.tail) E.tail.visible = Math.floor(E.t * 2) % 3 !== 0;
     if (won && !E.done && hs.some(q => Math.hypot(q.x - E.x, q.z - E.z) < 0.9)) {
       E.done = true; pfMet(E);
-      let first = false; pfSave(d => { const r = Personnel.unmask(d, E.key); first = r.first; return r.prof; });
+      let first = false; if (pfShared()) pfEv({ o: 'unmask', key: E.key }, 'unmask:' + E.key); else pfSave(d => { const r = Personnel.unmask(d, E.key); first = r.first; return r.prof; });
       const R = pfRun(); R.unmask = true;
       const up = pfImpostorAhead();
       banner('UNMASKED', Personnel.DISGUISE.reveal + '. "' + (up ? 'Watch the next Manager. They are not who their sign says.' : 'You did not see me.') + '"', 0, 3);
@@ -24367,7 +24385,7 @@ function pfRoomTick(dt) {
 }
 /* ----- secret management: the impostor stands in for the next Manager ----- */
 function pfImpostorAhead() {
-  const R = g.route; if (!R || !pfLocal()) return false;
+  const R = g.route; if (!R || !pfOn()) return false;
   return R.stops.some((S, i) => S.t === 'mini' && R.done.indexOf(i) < 0 && i !== R.at);
 }
 /* the opponents a stand-in must not repeat: fights already met on this run and every fight still reachable from stop i */
@@ -24381,7 +24399,7 @@ function pfUsedZones(i, loose) {
 /* enterStop calls this for every stop it loads: a Manager after an unmasking becomes the impostor, once per run */
 function pfStandIn(i) {
   const R = g.route, S = R && R.stops[i], X = pfRun();
-  if (!S || S.t !== 'mini' || !X.unmask || X.smDone || !pfLocal() || (R.rv && R.rv[riskStopKey(i)])) return false;
+  if (!S || S.t !== 'mini' || !X.unmask || X.smDone || !pfOn() || (R.rv && R.rv[riskStopKey(i)])) return false;
   let z = Personnel.standIn(S.z, pfUsedZones(i), PFX.roster, (g.runId || '') + ':' + S.id);
   if (!z) { g.pfShort = (g.pfShort | 0) + 1; z = Personnel.standIn(S.z, pfUsedZones(i, true), PFX.roster, (g.runId || '') + ':' + S.id); }   // roster shortage: avoid only the fights already met
   if (!z) return false;
@@ -24392,7 +24410,7 @@ function pfStandIn(i) {
 /* the optional extra: one unmarked elevator per run, offered among the doors at the end of an Assignment once the profile knows of it */
 function pfExtraDoor(from) {
   const R = g.route, S = R && R.stops[from], X = pfRun();
-  if (!S || S.t !== 'stretch' || X.xDone || X.xOffered || !pfLocal() || g.view !== 'top' || !Personnel.extraOpen(pfProf()) || g.roomWon !== true) return null;
+  if (!S || S.t !== 'stretch' || X.xDone || X.xOffered || !pfOn() || g.view !== 'top' || !(pfShared() ? !!R.xOpen : Personnel.extraOpen(pfProf())) || g.roomWon !== true) return null;   // Task 17: a shared run goes by the host's File (voted like any door)
   const z = Personnel.standIn(S.z, pfUsedZones(from), PFX.roster, (g.runId || '') + ':' + S.id + ':x') || Personnel.standIn(S.z, pfUsedZones(from, true), PFX.roster, (g.runId || '') + ':' + S.id + ':x'); if (!z) return null;
   X.xOffered = true;
   return { kind: 'xmgr', mz: z, name: 'UNMARKED ELEVATOR', rule: 'Optional · a secret Manager · counts toward nothing', line: 'secret reward, then back to these doors', reward: null, from };
@@ -24411,12 +24429,14 @@ function pfMiniQueue(q) {
   const S = curStop();
   if (g.pfX) {
     const X = g.pfX; let r = null;
+    if (pfShared()) { pfRun().fights.push({ stop: 'x:' + X.key, tier: 'mini', extra: true }); return pfSharedGrant('elevator', 'Between Floors', X.key, []); }   // Task 17
     pfSave(d => { r = Personnel.settle(d, 'elevator', X.key); return r.counted ? r.prof : null; });
     pfRun().fights.push({ stop: 'x:' + X.key, tier: 'mini', extra: true });
     return pfGrant('Between Floors', r).concat([]);
   }
   if (S && S.sm === 'impostor') {
     let r = null; const key = (g.runId || '') + ':' + S.id;
+    if (pfShared()) { pfRun().fights.push({ stop: S.id, tier: 'mini' }); return pfSharedGrant('impostor', 'The Impostor Manager', key, q); }   // Task 17
     pfSave(d => { r = Personnel.settle(d, 'impostor', key); return r.counted ? r.prof : null; });
     pfRun().fights.push({ stop: S.id, tier: 'mini' });
     return q.concat(pfGrant('The Impostor Manager', r));
@@ -24425,6 +24445,20 @@ function pfMiniQueue(q) {
   return q;
 }
 /* apply a secret Manager's grants: live ones now (gold, titles, discoveries, clues, a Charm pick), pending ones only named */
+/* Task 17: a secret Manager beaten in a shared run. The in-run reward is the same for every hero (each phone cannot know the others'
+   Files): the repeat reward's gold for each hero and a Charm pick for each. What a first time unlocks (title, discovery, clue, the
+   exclusive reward on file) settles into each present player's own File once confirmed. Once per fight key */
+function pfSharedGrant(id, name, key, q) {
+  const X = pfRun(); X.sg = X.sg || []; if (X.sg.indexOf(key) >= 0) return q; X.sg.push(key);
+  const S = Personnel.SECRET_MGMT.find(s => s.id === id), out = q.slice(), said = [];
+  for (const x of (S ? S.repeat : [])) {
+    if (x.t === 'gold') { for (const pl of secHeroes()) withP(pl, () => { g.gold += x.n; }); popMe('+' + x.n + ' gold each', 'gold'); said.push(x.n + ' gold each'); }
+    else if (x.t === 'charm' && x.pool) { out.push('charm'); said.push('a Charm each'); }
+  }
+  pfEv({ o: 'settle', id, key }, 'sm:' + key);
+  g.pfQ = name + ': ' + (said.join(', ') || 'noted in your Personnel Files') + '. Each File records it.';
+  return out;
+}
 function pfGrant(name, r) {
   if (!r || !r.counted) return [];
   const G = Personnel.grantable(r.grant, pfReg()), out = [], said = [];
@@ -24478,6 +24512,25 @@ function pfRunEnd(win) {
     return Personnel.histAdd(P, { id, end: win ? 'win' : 'lose', n: META.runs | 0, rooms: g.roomsWon | 0, kills: g.kills | 0, reach: String(reach).slice(0, 40), mode: (g.ps || []).length > 1 || coopOn() ? 'co-op' : 'solo' }).prof;
   });
   pfAward(true);
+}
+/* Task 17: one shared-run Personnel File change, applied to this player's own File inside wkSettle's save (the same changes a solo run makes) */
+function wkSettlePf(op, notes) {
+  let P = Personnel.clean(pfProf()); const run = String(g.runId || '');
+  if (op.o === 'met' && op.e && op.key) P = Personnel.met(P, op.e, String(op.key)).prof;
+  else if (op.o === 'seen' && Number.isInteger(op.k)) P = Personnel.clueSeen(P, op.k, run);
+  else if (op.o === 'clue' && Number.isInteger(op.k)) { const r = Personnel.clueFind(P, op.k, run); P = r.prof; if (r.first && Personnel.CLUES[op.k]) notes.push('Clue found: ' + Personnel.CLUES[op.k].name); }
+  else if (op.o === 'unmask' && op.key) P = Personnel.unmask(P, String(op.key)).prof;
+  else if (op.o === 'spirit' && op.key) P = Personnel.spiritSeen(P, String(op.key)).prof;
+  else if (op.o === 'settle' && op.id && op.key) {
+    const r = Personnel.settle(P, String(op.id), String(op.key)); P = r.prof;
+    if (r.counted && r.first) {
+      const G = Personnel.grantable(r.grant, pfReg());
+      for (const x of G.live) if (x.t === 'clue') { const c = Personnel.clueFind(P, x.k, run); P = c.prof; }
+      P.c.pending = (P.c.pending | 0) + G.pending.length;
+      const S = Personnel.SECRET_MGMT.find(s => s.id === op.id); notes.push('First time: ' + (S ? S.name : op.id) + '. See your Personnel File');
+    }
+  } else return;
+  META.pf = Personnel.award(P, (() => { const keep = META.pf; META.pf = P; try { return pfStats(); } finally { META.pf = keep; } })()).prof;
 }
 function pfOt(key) {
   if (!pfRec()) return;
@@ -24700,7 +24753,8 @@ function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups
 function saveMeta() {
   if (WK_FAIL > 0) { WK_FAIL--; return false; }
   const W = META.wk; W.rev = (W.rev | 0) + 1; delete W.mig;
-  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), risk: OptionalRisk.bookClean(META.risk), pf: Personnel.clean(META.pf), at: Date.now() };
+  const RSx = typeof window !== 'undefined' && window.__RS, upsOwn = RSx && RSx.sim && RSx.sv ? RSx.sv[4] : META.ups;   // Task 17: inside a shared game step META.ups is the host's (rbEnter); save this player's own
+  const d = { shards: META.shards, ups: Object.assign({}, upsOwn), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), risk: OptionalRisk.bookClean(META.risk), pf: Personnel.clean(META.pf), at: Date.now() };
   let ok = false;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); ok = true; } catch (e) { /* private mode or full */ }
   if (SAVE.doc) {
@@ -24803,6 +24857,7 @@ function wkSettle(e) {
     else if (e.t === 'bp') { if (!e.pr && WK[e.id] && W.bp.indexOf(e.id) < 0 && !mlv(e.id)) { W.bp.push(e.id); notes.push('Blueprint found: ' + WK[e.id].name + '. Buy it in Character'); } }
     else if (e.t === 'sd') { if (!e.pr && e.op) wkSettleDisc(e.op, notes); }   // Task 17: a shared run's find, into this player's own profile
     else if (e.t === 'my') { if (!e.pr && e.d) wkSettleMys(e.d); }   // Task 17: this player's own Mystery profile change in a shared run
+    else if (e.t === 'pe') { if (!e.pr && e.op) wkSettlePf(e.op, notes); }   // Task 17: a shared run's encounter, into this player's own Personnel File
     else if (e.t === 'po') { if (!e.pr && e.s === 'ot' && e.id) { const r = Personnel.bump(pfProf(), 'ot', 1, String(e.id)); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; } }   // Task 17: a shared run's Overtime, into this player's own Personnel File
     if (e.rv && !e.pr && OptionalRisk.REVIEWS[e.rv] && (e.t === 'mini' || e.t === 'boss' || e.t === 'chair')) base = Math.round(base * (1 + OptionalRisk.REVIEWS[e.rv].pay.shards));   // Task 14: a Review pays extra (provisional)
     const n = base + firsts;
@@ -30133,6 +30188,7 @@ const NET = (function () {
     if (s.mw && !mw) return null;
     const map = s.map && typeof s.map === 'object' && !pr ? { w: int(s.map.w, 0, 1e6) } : null;   // Task 8: the host's map choice and victories
     if (map && Array.isArray(s.map.rv)) map.rv = s.map.rv.filter(k => typeof k === 'string' && hasO.call(OptionalRisk.REVIEWS, k)).slice(0, 8);   // Task 14: the host's Review record
+    if (map) map.x = s.map.x === 1 ? 1 : 0;   // Task 17: the host's File opens the unmarked elevator for the room
     if (map && Array.isArray(s.map.d)) map.d = s.map.d.filter((k, i, l) => (k === OptionalRisk.DISCOVERY.stack || k === OptionalRisk.DISCOVERY.overtime) && l.indexOf(k) === i);   // Task 17: the host's unlocked combinations
     if (map && Array.isArray(s.map.k)) { const ids = CampaignSecrets.SECRETS.map(x => x.id); map.k = s.map.k.filter((k, i, l) => typeof k === 'string' && ids.indexOf(k) >= 0 && l.indexOf(k) === i); }   // the host's learned secrets (Task 15): kept, so every phone opens the same ones
     return { sid, seed, lv, pr, ups, sl, bots: mw ? [] : bots, mw, map };
@@ -30188,6 +30244,7 @@ const NET = (function () {
   function rbMapRoute(st, tag) {
     const R = st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w, shared: true, secrets: st.mw ? undefined : m => secPlan(m, Array.isArray(st.map.k) ? st.map.k : []) }) : undefined;
     if (R && !st.mw) R.rvBook = OptionalRisk.bookClean({ beat: Array.isArray(st.map.rv) ? st.map.rv : [] });
+    if (R && !st.mw) R.xOpen = st.map.x === 1;   // Task 17
     if (R && !st.mw) R.rkD = Array.isArray(st.map.d) ? st.map.d.slice() : [];   // Task 17: Wager combinations follow the host's discoveries   // Task 14: Review doors from the host's record, the same on every phone
     return R;
   }   // Task 15: no secrets in campaign PvP
@@ -30196,7 +30253,7 @@ const NET = (function () {
     const tseed = window.__RB && window.__RB.seed;   /* tests only: a fixed start */
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: tseed != null ? tseed >>> 0 : (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: mwm ? null : pr || null, ups: Object.assign({}, META.ups), sl, bots };
     if (mwm) st.mw = { m: mwm, inv: RS.mwInv ? 1 : 0, sh: RS.mwSh ? 1 : 0, pr: [20, 10, 12, 8], pg: RS.mwPg, pz: RS.mwPz, ph: RS.mwPh };
-    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD() };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
+    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0 };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
     const peers = sl.map(k => S.gs[k].peer);
     rbBegin(st);
     if (!RS.on) return;
@@ -30207,7 +30264,7 @@ const NET = (function () {
   function rbLocalBegin(lv, pr) {
     const n = Math.max(1, Math.min(MAXG, RS.cbN | 0 || MAXG));
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: pr || null, ups: Object.assign({}, META.ups), sl: [], bots: [0, 1, 2].slice(0, n), local: 1 };
-    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD() };
+    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0 };
     RS.cbLocal = true;
     rbBegin(st);
     if (!RS.on) return;
@@ -33290,7 +33347,9 @@ const ROUTE_GUARDS = [
   // Task 15's secrets: the overlay must still pass its own checks on the changed map (sibling zones, depths, replacements)
   m => (m.sx && typeof CampaignSecrets !== 'undefined' && !CampaignSecrets.validate(m, m.sx).ok ? 'a secret on the route depends on it' : ''),
   // Task 13: a folder's Director and the Utility Closet a delivery needs stay as they are while those effects run
-  (m, run, mod) => mysGuard(m, run, mod)
+  (m, run, mod) => mysGuard(m, run, mod),
+  // Task 17: an Assignment a revealed Hidden Replacement changed keeps that zone (Restructuring would undo the secret)
+  (m, run, mod) => (mod && mod.k === 'zone' && run && run.sx && run.sx.repl && run.sx.repl[mod.id] ? 'a secret already changed it' : '')
 ];
 function loungeOptions() {
   const cm = mapCm(); if (!cm) return [];
@@ -33451,6 +33510,8 @@ function routeRevalidate(mod) {
   const cm = mapCm(); if (!cm) return false;
   const R2 = CampaignMap.toRoute(cm.map), R = g.route;
   R2.stops.forEach((S, i) => { if (R.stops[i] && R.stops[i].id === S.id && R.done.indexOf(i) < 0 && i !== R.at) R.stops[i] = Object.assign({}, S); });
+  const rp = cm.run && cm.run.sx && cm.run.sx.repl;   // Task 17: the map's own stops leave out a revealed Hidden Replacement: put it back
+  if (rp) for (const id in rp) { const i = secStopOf(id); if (i >= 0 && R.stops[i].t === 'stretch' && R.done.indexOf(i) < 0 && i !== R.at) R.stops[i].z = rp[id]; }
   const err = routeCheck(R); if (err) console.warn('route after restructuring: ' + err);
   g.vote = null;
   if (g.scene === 'hub' && g.stage !== 'clock' && g.doors && g.doors.some(d => d.kind === 'stop')) {   // Task 14: a time clock keeps its two gates
@@ -34109,6 +34170,7 @@ function update(dt) {
     }
     return;
   }
+  if (WKNET.on() && !(g.countT > 0) && wgAny()) wgLapse();   // Task 17: an offer still up once the fight is on lapses (no phone keeps a stale Wager screen)
   if (g.countT > 0) {
     if (wgAny() && wgHold(dt)) return;   // Task 14: the Room waits while a Wager is offered (Task 17: anyone's)
     const was = g.countT; g.countT -= dt;
