@@ -7551,7 +7551,7 @@ function tickDoors(dt) {
   if (g.doorTaken || g.trans > 0 || g.ui || doorGuest()) return;
   const V = voteVoters();
   if (V.length > 1) {   // Task 8: a shared run votes; a hero's pad counts once they have stepped away from it, as the old walk-in did
-    const ds = g.rdoors, v = voteOpen('r' + ds.map(d => d.kind + (d.stop === undefined ? '' : d.stop) + '@' + d.x.toFixed(2) + ',' + d.z.toFixed(2)).join('|'));
+    const ds = g.rdoors, v = voteOpen('r' + ds.map(d => d.kind + (d.stop === undefined ? '' : d.stop) + '@' + d.x.toFixed(2) + ',' + d.z.toFixed(2)).join('|') + voteRev(ds));   // Audit 2 08.06: bound to the map revision
     const at = q => {
       const id = voteId(q); let a = v.arm[id] | 0, hit = -1;
       ds.forEach((d, i) => { const dd = Math.hypot(q.x - d.x, q.z - d.z); if (dd > 0.9) a |= 1 << i; else if (dd < 0.55 && ((a >> i) & 1) && hit < 0 && !d.locked) hit = i; });   // a locked door takes no vote
@@ -20957,12 +20957,19 @@ const CampaignMap = (() => {
     return R;
   }
   // stop i is entered: refused (throws) unless it is a choice from where the run stands
-  // from: the node whose door offered stop i; a door left over from an earlier position is stale and refused
+  // from: the node whose door offered stop i; a door left over from an earlier position is stale and refused.
+  // Audit 2 06.22/08.06: from may also be the door's whole offer, { at, rev, sig }: the node, the run revision the choice was offered for
+  // (doors offered while a stop is still being played expect the revision after it settles) and the map's layout signature. A door
+  // offered before another choice, a settle or a Restructuring is refused, never quietly re-read against the current revision
   function enterStop(cm, route, i, from) {
     const id = nodeOfStop(route, i); check(id, 'no stop ' + i);
-    if (from !== undefined && from !== null) check(from === cm.run.at, 'stale door');
-    return { map: cm.map, run: choose(cm.map, cm.run, id, cm.run.rev) };
+    const f = from !== null && typeof from === 'object' ? from : { at: from };
+    if (f.at !== undefined && f.at !== null) check(f.at === cm.run.at, 'stale door');
+    if (f.sig !== undefined && f.sig !== null) check(f.sig === cm.map.sig, 'stale layout');
+    return { map: cm.map, run: choose(cm.map, cm.run, id, Number.isInteger(f.rev) ? f.rev : cm.run.rev) };
   }
+  // the offer a door carries (see enterStop): where it was offered, the revision it is good for and the layout it was read from
+  function offer(cm) { const r = cm.run; return { at: r.cur || r.at, rev: r.rev + (r.cur ? 1 : 0), sig: cm.map.sig || null }; }
   // stop i is finished: recorded once; a repeat, or a stop never entered, changes nothing
   function settleStop(cm, route, i, won) { const id = nodeOfStop(route, i); if (!id || cm.run.cur !== id) return cm; return { map: cm.map, run: finish(cm.map, cm.run, id, { won: won !== false }) }; }
   // a run's result goes into the save once: runs and wins count once per run id, practice never, a win only as 'win'
@@ -21052,7 +21059,7 @@ const CampaignMap = (() => {
   return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, SOLO_ONLY, ZONES, GAME_CATALOG, WORLD,
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
-    reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits,
+    reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,
     start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();
@@ -23646,8 +23653,12 @@ function mapEnter(i, from) {
   const cm = mapCm(); if (!cm) return true;
   try { g.route.cm = CampaignMap.enterStop(cm, g.route, i, from); return true; } catch (e) { console.warn('map: ' + e.message); return false; }
 }
-/* Task 10 (BBI-Planning-3-Handoff.md): the map's node a door is offered from, so a door left over from an earlier position is refused */
-function mapFrom() { const cm = mapCm(); return cm ? cm.run.cur || cm.run.at : undefined; }
+/* Task 10 (BBI-Planning-3-Handoff.md): the map's node a door is offered from, so a door left over from an earlier position is refused.
+   Audit 2 06.22/08.06: the whole offer, { at, rev, sig }: the node, the run revision the choice is good for and the map's layout. A door
+   kept from before another choice, a settle or a Restructuring is refused by the map, which never re-reads it against the current revision */
+function mapFrom() { const cm = mapCm(); return cm ? CampaignMap.offer(cm) : undefined; }
+/* a ballot's binding: the doors' offer (where, revision and layout), so a vote can only ever carry the doors it was cast on */
+function voteRev(ds) { const f = (ds || []).map(d => d && d.from).find(f => f && typeof f === 'object'); return f ? '#' + f.at + '@' + f.rev + ':' + (f.sig || '') : ''; }
 /* a zone's approved Profession, for labels: Barrage Halls (Policework), Crucible (Firefighting), Mothlight (Extermination) */
 function mapProf(z) { const Z = CampaignMap.zoneInfo(z); return Z && Z.professionName ? ' (' + Z.professionName + ')' : ''; }
 /* a Node's danger on the run's one difficulty curve (heatNow, 1 to 4): how deep it sits on the map, plus the fight's own step up */
@@ -23804,6 +23815,7 @@ function secReveal(sid, how) {
   if (!r.ok) { if (r.why === 'gate') banner('LOCKED', S.name + ' ' + CampaignSecrets.gateText(sid) + '.', 0, 2.6); return false; }
   g.route.cm = { map: cm.map, run: r.run };
   for (const id in r.run.sx.repl) { const i = secStopOf(id); if (i >= 0) g.route.stops[i].z = r.run.sx.repl[id]; }
+  routeReoffer();   // Audit 2 06.22: opening a secret moves the run's revision: the doors on offer here are offered again from it
   let first = false, pro = false;
   if (secLocal() && secShared()) discDo({ k: 'discover', sid });   // Task 17: each player present gets it in their own profile, once confirmed
   else if (secLocal()) discSave(d => { const x = CampaignSecrets.discover(d, sid, String(g.runId || '')); first = x.first; pro = x.nowProficient; return x.profile; });
@@ -34012,10 +34024,9 @@ function loungeRestructure(x) {
   if (!r.ok) { L.msg = 'That change is no longer legal: ' + r.why + '.'; L.rs = null; sfx('nope'); renderLounge(); return false; }
   const c = RndLounge.choosePriv(rl(), L.key, 'restructure');
   if (!c.ok) { L.msg = c.why; sfx('nope'); renderLounge(); return false; }
-  rlSet(c.s);
-  const t = loungeModText(x);
-  g.route.cm = { map: r.map, run: r.run };
-  routeRevalidate(r.mod);
+  const rl0 = rl(); rlSet(c.s);
+  const t = loungeModText(x), a = routeApply({ map: r.map, run: r.run }, r.mod);   // Audit 2 12.25/12.26: all of it or none of it
+  if (!a.ok) { rlSet(rl0); L.msg = 'That change was not made: ' + a.why + '. Your privilege was not used.'; L.rs = null; sfx('nope'); renderLounge(); return false; }
   L.rs = null; L.done = [t.n + ': ' + t.d, 'The map was checked again: every path keeps its Assignments and fights.'];
   sfx('buy'); renderLounge();
   return true;
@@ -34062,9 +34073,8 @@ function rsBallotTick(dt) {
   if (!yes) { banner('ROUTE KEPT', 'The group voted to keep the route as it is.', 0, 2.4); sfx('door'); return; }
   const cm = mapCm(), r = cm ? CampaignMap.restructure(cm.map, cm.run, x, { checks: ROUTE_GUARDS }) : null;
   if (!r || !r.ok) { banner('NO CHANGE', 'That change is no longer legal' + (r ? ': ' + r.why : '') + '.', 0, 2.6); return; }
-  const t = loungeModText(x);
-  g.route.cm = { map: r.map, run: r.run };
-  routeRevalidate(r.mod);
+  const t = loungeModText(x), a = routeApply({ map: r.map, run: r.run }, r.mod);   // Audit 2 12.25/12.26: all of it or none of it
+  if (!a.ok) { banner('NO CHANGE', 'The vote passed, but ' + a.why + '.', 0, 3); return; }
   banner('ROUTE RESTRUCTURED', t.n + ': ' + t.d, 0, 3.2); sfx('buy');
 }
 function rsBallotText() {
@@ -34093,26 +34103,68 @@ function closetRevalidate() {
     if (pl === g.p) { g.shopMsg = msg; mysToast(msg); } else if (pl.nx) pl.nx.msg = msg;
   });
 }
-function routeRevalidate(mod) {
-  const cm = mapCm(); if (!cm) return false;
-  const R2 = CampaignMap.toRoute(cm.map), R = g.route;
-  R2.stops.forEach((S, i) => { if (R.stops[i] && R.stops[i].id === S.id && R.done.indexOf(i) < 0 && i !== R.at) R.stops[i] = Object.assign({}, S); });
+function routeRevalidate(mod) { return routeApply(mapCm(), mod).ok; }
+/* Audit 2 06.22: the run's revision moved without moving the run (a secret opened here). The doors on offer at this place are offered
+   again from the new revision, so they stay good; a door kept from before (a stale ballot, an older offer) stays refused */
+function routeReoffer() {
+  const f = mapFrom(); if (!f) return;
+  const re = d => { if (d && d.from && typeof d.from === 'object' && d.from.at === f.at) d.from = Object.assign({}, f); };
+  for (const L of [g.doors, g.rdoors, g.nextDoors]) if (Array.isArray(L)) L.forEach(re);
+  re(g.secDoor); re(g.secRv);
+}
+/* the stop list a changed map gives: each stop not yet played follows the map, and a revealed Hidden Replacement is put back (Task 17) */
+function routeStopsFor(cm) {
+  const R = g.route, R2 = CampaignMap.toRoute(cm.map), out = R.stops.slice();
+  R2.stops.forEach((S, i) => { if (R.stops[i] && R.stops[i].id === S.id && R.done.indexOf(i) < 0 && i !== R.at) out[i] = Object.assign({}, S); });
   const rp = cm.run && cm.run.sx && cm.run.sx.repl;   // Task 17: the map's own stops leave out a revealed Hidden Replacement: put it back
-  if (rp) for (const id in rp) { const i = secStopOf(id); if (i >= 0 && R.stops[i].t === 'stretch' && R.done.indexOf(i) < 0 && i !== R.at) R.stops[i].z = rp[id]; }
-  const err = routeCheck(R); if (err) console.warn('route after restructuring: ' + err);
-  g.vote = null;
-  if (g.scene === 'hub' && g.stage !== 'clock' && g.doors && g.doors.some(d => d.kind === 'stop')) {   // Task 14: a time clock keeps its two gates
+  if (rp) for (const id in rp) { const i = secStopOf(id); if (i >= 0 && out[i].t === 'stretch' && R.done.indexOf(i) < 0 && i !== R.at) out[i] = Object.assign({}, out[i], { z: rp[id] }); }
+  return out;
+}
+/* Audit 2 12.25/12.26: a Restructuring is one transaction. The changed stop list is checked on a copy before anything changes. The later
+   systems (what each hero read about the way ahead, Mystery targets and payoffs, Closet reservations) then re-anchor on the new route; if
+   any of them fails, the map, the stop list, the ballot and every hero's run state (deals, reservations, payoffs, gold, picks, health) go
+   back exactly as they were, and nothing is reported as changed. The doors are rebuilt only once everything has held */
+function routeApply(next, mod) {
+  const R = g.route; if (!R || !next || !next.map || !routeOn()) return { ok: false, why: 'there is no campaign map' };
+  const was = R.cm; R.cm = next;
+  const stops = routeStopsFor(next), err = routeCheck(Object.assign({}, R, { stops }));
+  if (err) { R.cm = was; console.warn('route after restructuring: ' + err); return { ok: false, why: 'the changed route would break (' + err + ')' }; }
+  const snap = routeSnap(was);
+  try {
+    stops.forEach((S, i) => { R.stops[i] = S; });
+    g.vote = null;
+    for (const pl of g.ps) withP(pl, () => {
+      rlSet(RndLounge.staleIntel(rl()));
+      const sv = svc(); if (sv.board) { const o = JSON.parse(JSON.stringify(sv)); o.board = boardIntel(); svcSet(o); }
+    });
+    for (const f of ROUTE_AFTER) f(mod);
+  } catch (e) {
+    routeRestore(snap); console.warn('restructuring undone: ' + e.message);
+    return { ok: false, why: 'it could not be applied cleanly (' + e.message + '), so nothing changed' };
+  }
+  routeDoorsAgain();
+  return { ok: true };
+}
+function routeSnap(cm) {
+  const cp = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  return { cm, stops: g.route.stops.slice(), vote: g.vote, queue: cp(g.queue),
+    heroes: g.ps.map(pl => withP(pl, () => ({ pl, hp: pl.hp, maxHp: pl.maxHp, b: cp(Object.fromEntries(BKEYS.map(k => [k, g[k] === undefined ? null : g[k]]))) }))) };
+}
+function routeRestore(s) {
+  const R = g.route; R.cm = s.cm; s.stops.forEach((S, i) => { R.stops[i] = S; }); R.stops.length = s.stops.length;
+  g.vote = s.vote; g.queue = s.queue;
+  for (const h of s.heroes) withP(h.pl, () => { for (const k of BKEYS) g[k] = h.b[k]; h.pl.hp = h.hp; h.pl.maxHp = h.maxHp; });
+}
+/* the hub's doors after the map changed: every door (a side door too) carries the new offer, so one kept from before is refused */
+function routeDoorsAgain() {
+  const R = g.route;
+  if (g.scene !== 'hub' || g.stage === 'clock' || !g.doors) return;   // Task 14: a time clock keeps its two gates
+  if (g.doors.some(d => d.kind === 'stop')) {
     g.doors = routeHubDoors();
     gates.forEach((G, i) => setGate(i, false));
     g.doors.forEach(d => { if (!d.locked) setGate(GATE_X.indexOf(d.x), true, d.rv ? riskGateColor(d) : stopColor(R.stops[d.stop])); });
-    buildSigns();
   }
-  for (const pl of g.ps) withP(pl, () => {
-    rlSet(RndLounge.staleIntel(rl()));
-    const sv = svc(); if (sv.board) { const o = JSON.parse(JSON.stringify(sv)); o.board = boardIntel(); svcSet(o); }
-  });
-  for (const f of ROUTE_AFTER) try { f(mod); } catch (e) { console.warn('route after: ' + e.message); }
-  return !err;
+  enterHubDress();   // the signs and the side door (secSideDoor) are drawn again from the new offer
 }
 /* Preferential Treatment at a Closet: one exclusive charm, the rarest eligible, at the privilege's price; set aside before anything else */
 function prefDeal(avoid) {
@@ -34746,7 +34798,7 @@ function update(dt) {
     rsBallotTick(dt);   // Task 17: a Corporate Restructuring vote in the Lounge, beside the gates
     const V = g.mwFinal || doorGuest() ? [] : voteVoters();
     if (V.length > 1) {   // Task 8: a shared run votes at the gates
-      const v = voteOpen('h' + g.doors.map(d => d.x + d.kind + (d.stop === undefined ? '' : d.stop) + (d.area || '')).join('|') + (g.secDoor ? '|side' + g.secDoor.stop : '') + (g.secDoor && g.secRv ? '|siderv' : ''));
+      const v = voteOpen('h' + g.doors.map(d => d.x + d.kind + (d.stop === undefined ? '' : d.stop) + (d.area || '')).join('|') + (g.secDoor ? '|side' + g.secDoor.stop : '') + (g.secDoor && g.secRv ? '|siderv' : '') + voteRev(g.doors.concat(g.secDoor ? [g.secDoor] : [])));   // Audit 2 08.06: bound to the map revision
       const i = voteStep(v, V, hubGateAt, dt), door = i >= 0 ? g.doors[i] : null;
       if (i >= 0 && i === g.doors.length + 1 && g.secDoor && g.secRv) { const d = g.secRv; g.secDoor = null; g.secRv = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(d.stop, d.from, d.rv); }); if (g.trans > 0) g.vote = null; return; }   // Audit 2 14.12: the side door's Review
       if (i >= 0 && i === g.doors.length && g.secDoor) { const d = g.secDoor; g.secDoor = null; g.secRv = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(d.stop, d.from); }); if (g.trans > 0) g.vote = null; return; }   // Task 17: the group took the side door

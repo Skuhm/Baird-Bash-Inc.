@@ -172,7 +172,7 @@ const HELP = `window.MT = (() => {
     o.line = routeLine();
     return o;`);
   check("doors use the Planning 3 names, preview danger and the next opponents, and a stale door is refused",
-    dr.from.every((f) => f === dr.start) && dr.rules.every((r) => /^(Assignment · (\w+ · )?\d Rooms|Utility Closet|Break Room)/.test(r)) && dr.lines.every((l) => /Danger \d of 4/.test(l) && /then Manager /.test(l)) &&
+    dr.from.every((f) => f && f.at === dr.start && Number.isInteger(f.rev)) && dr.rules.every((r) => /^(Assignment · (\w+ · )?\d Rooms|Utility Closet|Break Room)/.test(r)) && dr.lines.every((l) => /Danger \d of 4/.test(l) && /then Manager /.test(l)) &&
       /^Manager · /.test(dr.mini) && /then Director /.test(dr.mini) && /^Director · /.test(dr.boss) && /^Chief Executive/.test(dr.chair) &&
       dr.staleRefused && dr.freshOk && / Assignments and fights · /.test(dr.line), dr);
 

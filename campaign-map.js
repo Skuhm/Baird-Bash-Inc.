@@ -825,12 +825,19 @@ const CampaignMap = (() => {
     return R;
   }
   // stop i is entered: refused (throws) unless it is a choice from where the run stands
-  // from: the node whose door offered stop i; a door left over from an earlier position is stale and refused
+  // from: the node whose door offered stop i; a door left over from an earlier position is stale and refused.
+  // Audit 2 06.22/08.06: from may also be the door's whole offer, { at, rev, sig }: the node, the run revision the choice was offered for
+  // (doors offered while a stop is still being played expect the revision after it settles) and the map's layout signature. A door
+  // offered before another choice, a settle or a Restructuring is refused, never quietly re-read against the current revision
   function enterStop(cm, route, i, from) {
     const id = nodeOfStop(route, i); check(id, 'no stop ' + i);
-    if (from !== undefined && from !== null) check(from === cm.run.at, 'stale door');
-    return { map: cm.map, run: choose(cm.map, cm.run, id, cm.run.rev) };
+    const f = from !== null && typeof from === 'object' ? from : { at: from };
+    if (f.at !== undefined && f.at !== null) check(f.at === cm.run.at, 'stale door');
+    if (f.sig !== undefined && f.sig !== null) check(f.sig === cm.map.sig, 'stale layout');
+    return { map: cm.map, run: choose(cm.map, cm.run, id, Number.isInteger(f.rev) ? f.rev : cm.run.rev) };
   }
+  // the offer a door carries (see enterStop): where it was offered, the revision it is good for and the layout it was read from
+  function offer(cm) { const r = cm.run; return { at: r.cur || r.at, rev: r.rev + (r.cur ? 1 : 0), sig: cm.map.sig || null }; }
   // stop i is finished: recorded once; a repeat, or a stop never entered, changes nothing
   function settleStop(cm, route, i, won) { const id = nodeOfStop(route, i); if (!id || cm.run.cur !== id) return cm; return { map: cm.map, run: finish(cm.map, cm.run, id, { won: won !== false }) }; }
   // a run's result goes into the save once: runs and wins count once per run id, practice never, a win only as 'win'
@@ -920,7 +927,7 @@ const CampaignMap = (() => {
   return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, SOLO_ONLY, ZONES, GAME_CATALOG, WORLD,
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
-    reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits,
+    reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,
     start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();

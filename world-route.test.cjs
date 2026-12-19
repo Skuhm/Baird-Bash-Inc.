@@ -265,6 +265,24 @@ test('a map saved before Task 10 (version 1) still resumes, keeping its path, cu
   assert.throws(() => M.resume(JSON.stringify(d)), 'a tampered old save is still refused');
 });
 
+test('Audit 2 06.22: a door carries its whole offer; an older revision or layout is refused, never re-read as current', () => {
+  const R = M.forGame({ runId: 'offer', wins: 2 });
+  let cm = R.cm;
+  const i = R.first[0], o0 = M.offer(cm);
+  assert.deepEqual(o0, { at: cm.run.at, rev: cm.run.rev, sig: cm.map.sig });
+  assert.throws(() => M.enterStop(cm, R, i, Object.assign({}, o0, { rev: o0.rev + 1 })), /stale choice/);
+  assert.throws(() => M.enterStop(cm, R, i, Object.assign({}, o0, { sig: 'other' })), /stale layout/);
+  cm = M.enterStop(cm, R, i, o0);
+  const mid = M.offer(cm);                                   // offered while the stop is played: good for the revision after it settles
+  assert.equal(mid.at, cm.run.cur); assert.equal(mid.rev, cm.run.rev + 1);
+  const nx = R.stops[i].next[0];
+  assert.throws(() => M.enterStop(cm, R, nx, mid), /finish the current stop first|stale/);
+  cm = M.settleStop(cm, R, i, true);
+  cm = M.enterStop(cm, R, nx, mid);
+  assert.equal(cm.run.cur, M.nodeOfStop(R, nx));
+  assert.throws(() => M.enterStop(cm, R, nx, o0), /stale/, 'the start offer is refused after moving on');
+});
+
 test('game side: a stale door from an earlier position is refused; the route carries node seeds', () => {
   const R = M.forGame({ runId: 'stale-door', wins: 2 });
   let cm = R.cm;

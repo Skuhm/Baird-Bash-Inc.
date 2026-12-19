@@ -66,7 +66,7 @@ const store = (p) => JSON.parse(p.ev("JSON.stringify(Object.fromEntries(Object.k
     g.charms[slot] = null;
     (g.route.ot || (g.route.ot = {}))['nX'] = 'on';
     const sid = Object.keys(g.route.cm.map.sx ? g.route.cm.map.sx.puzzles : {})[0] || '';
-    if (sid) { const r = CampaignSecrets.reveal(g.route.cm.map, g.route.cm.run, sid, 'test'); if (r.ok) g.route.cm = { map: g.route.cm.map, run: r.run }; }
+    if (sid) { const r = CampaignSecrets.reveal(g.route.cm.map, g.route.cm.run, sid, 'test'); if (r.ok) { g.route.cm = { map: g.route.cm.map, run: r.run }; routeReoffer(); } }
     Object.assign(pfRun(), { met: true, unmask: true, xDone: true });   // Task 16's run record: the custodian met, an unmasking, the elevator used
     runAuto(true);
     return { who: RT.who(), held: mysHeld(), rsv: svc().rsv.length, pass: g.lfPass.slice(), sid, open: sid ? secOpen(sid) : false, kind: JSON.parse(localStorage.getItem('bbi_run')).kind };`);
