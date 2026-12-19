@@ -509,6 +509,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
       <li><b>Dash:</b> DASH, or Shift. You can't be hit mid-dash. On PC, Space hops, and landing on a foe stomps it. Change PC keys in Settings.</li>
       <li><b>Areas:</b> pick a door at each crossroads. Each area has 3 to 5 rooms and a boss. Play alone or with up to 3 friends.</li>
     </ul>
+    <button class="btn" id="resumeRunBtn" hidden>Resume your run</button>
     <button class="btn" data-lv="1">Level 1 &middot; Easy</button>
     <button class="btn l2" data-lv="2">Level 2 &middot; Normal</button>
     <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
@@ -20002,6 +20003,7 @@ function enterStop(i, from, rv, ot) {
 function stopLoad(i) {
   const R = g.route, S = R && R.stops[i];
   if (!S) return false;
+  runSave('enter', { stop: i });   // Task 17: a refresh resumes this Node from its start
   g.stage = S.t === 'merchant' ? 'merchant' : S.t === 'break' ? 'break' : S.t === 'lostfound' ? 'lostfound' : S.t === 'rnd' ? 'rnd' : S.t === 'lounge' ? 'lounge' : S.t === 'mystery' ? 'mystery' : 'route';
   if (S.t === 'merchant') { enterHub(false); return true; }
   if (S.t === 'mystery') { enterHub(false); mysEnter(); return true; }
@@ -32827,6 +32829,106 @@ function reroll() {
   sfx('buy'); renderShop();
 }
 
+/* ================= Task 17: refresh and recovery for a solo map run (BBI-Planning-3-Handoff.md section 17) =================
+   A solo run on the branching map keeps one checkpoint on this device (localStorage bbi_run), so a refresh, a closed tab or Quit to menu
+   can resume the same run: the same run id, map, seed and random streams, build, gold, health, records (offer history, reservations,
+   R&D and Lounge, Mystery ledger, Wager and Review choices, Lost & Found passes, open secrets) and anything still owed.
+     'enter'  written as a Node's content loads (stopLoad): resuming loads that Node again from its start, from the same random streams,
+              so its Rooms, stock and rewards come out the same. What the Node paid before the refresh is not paid twice: the build and
+              gold come back as they were when it was entered, and shards settle once per event (the profile keeps each event's key).
+     'hub'    written every few seconds while the run stands in a hub, and when the page is hidden: resuming puts the run back in that
+              hub with its shelf, rerolls and heals, and a pick that was waiting (the opening inspiration, a Mystery's reward) comes back
+              with the same cards.
+   A new run from the title replaces the checkpoint; the run's end clears it. Co-op and online runs keep none: every phone plays them,
+   and a friend who drops rejoins with the next run (the room's rules). Practice and play-test routes keep none either. */
+const RUN_KEY = 'bbi_run', RUN_V = 1;
+const RUN_CK = { last: 0, resuming: false };
+const RUN_G = ['level', 'L', 'score', 'time', 'kills', 'hitsTaken', 'best', 'bossTime', 'bossStarted', 'roomN', 'runShards', 'lfPass', 'wgSeen', 'wgLog', 'rkEnv',
+  'secRun', 'secRoomN', 'memoQ', 'mysLog', 'clean', 'goldLog', 'metaDmg', 'metaBoss', 'healMul', 'shopMul', 'windLeft', 'wk', 'wkEv', 'bounty', 'bountyZ', 'wkRoomPick',
+  'soak', 'adren', 'overheal', 'extraShots', 'pickUp'];
+const RUN_P = ['hp', 'maxHp', 'dashMax', 'dashCharges', 'dice', 'ammoMax', 'ammo', 'firstRoll', 'wk'];
+const runCopy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+function runCkptOn() { return !!(routeOn() && !g.route.test && !g.practice && !versus && !g.pvp && !coopOn() && !WKNET.on() && g.mode === 'play' && g.runId && g.p && !g.p.dead); }
+function runSnap(kind, extra) {
+  const o = { v: RUN_V, kind, at: Date.now(), runId: g.runId, level: g.level, flow: flowSnap(), b: {}, slots: SLOTS, g: {}, p: {}, rw: RW.s >>> 0, rp: RP.s >>> 0 };
+  for (const k of BKEYS) o.b[k] = g[k] === undefined ? null : runCopy(g[k]);
+  for (const k of RUN_G) if (g[k] !== undefined) o.g[k] = runCopy(g[k]);
+  for (const k of RUN_P) if (g.p[k] !== undefined) o.p[k] = runCopy(g.p[k]);
+  return Object.assign(o, extra || {});
+}
+function runSave(kind, extra) {
+  if (!runCkptOn()) return false;
+  try { localStorage.setItem(RUN_KEY, JSON.stringify(runSnap(kind, extra))); RUN_CK.last = performance.now(); return true; } catch (e) { return false; }
+}
+function runClear() { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* storage blocked */ } RUN_CK.last = 0; runTitle(); }
+/* the saved run, checked: its own version, and a map and map run that CampaignMap accepts as they are (else it is dropped) */
+function runLoad() {
+  let o = null;
+  try { const t = localStorage.getItem(RUN_KEY); o = t ? JSON.parse(t) : null; } catch (e) { o = null; }
+  if (!o || o.v !== RUN_V || !o.flow || !o.flow.route || !o.flow.route.cm || typeof o.runId !== 'string' || !o.b || !o.g || !o.p) return null;
+  try { const R = o.flow.route; R.cm = CampaignMap.resume(CampaignMap.save(R.cm.map, R.cm.run)); } catch (e) { return null; }
+  return o;
+}
+/* a hub autosave (every 1.5 s at most, or at once when asked): the shelf, rerolls and heals, and a pick that is waiting */
+function runAuto(force) {
+  if (!g.route || g.scene !== 'hub' || g.trans > 0 || !runCkptOn()) return false;
+  if (!force && performance.now() - RUN_CK.last < 1500) return false;
+  const ex = { stop: g.route.at, hub: { stock: g.stock ? runCopy(g.stock) : null, rerolls: g.rerolls | 0, healBuys: runCopy(g.healBuys || {}), shopHealed: !!g.shopHealed }, queue: (g.queue || []).slice() };
+  if (g.ui === 'pick' && g.choices && g.choices.length) ex.pick = { k: g.pickKind, ids: g.choices.map(c => c && c.id) };
+  return runSave('hub', ex);
+}
+function runCard(kind, id) {
+  if (kind === 'bless' || kind === 'level' || kind === 'power') return PW[id] || null;
+  if (kind === 'charm') return CH[id] || null;
+  if (kind === 'insp') return INSPS.find(I => I.id === id) || null;
+  if (kind === 'mastery') return MASTERIES.find(M2 => M2.id === id) || null;
+  if (kind === 'gift') { const M3 = MASTERIES.find(M2 => M2.id === id), I3 = INSPS.find(I => I.id === id); return M3 ? Object.assign({}, M3, { gk: 'mastery' }) : I3 ? Object.assign({}, I3, { gk: 'insp' }) : null; }
+  if (kind === 'prize') return PRIZES.find(P2 => P2.id === id) || null;
+  return null;
+}
+/* resume: a run's scene and hero as a new run builds them, then the saved run put back on top, then its place: the Node from its start,
+   or the hub it stood in (with a waiting pick shown again). false when there is nothing to resume */
+function runResume(o) {
+  o = o || runLoad(); if (!o) { runClear(); return false; }
+  showScreen(null); HTML.classList.add('ingame'); $('hud').classList.remove('hidden'); releaseInputs();
+  Object.keys(hudCache).forEach(k => delete hudCache[k]);
+  RUN_CK.resuming = true;
+  try { newRun(o.level || 1, null, runCopy(o.flow.route)); } finally { RUN_CK.resuming = false; }
+  g.ui = null; g.choices = []; g.queue = []; showScreen(null);
+  flowLoad(o.flow);
+  g.route.cm = runCopy(o.flow.route.cm);
+  for (const k of BKEYS) g[k] = runCopy(o.b[k]) === null ? (k === 'gold' ? 0 : g[k]) : runCopy(o.b[k]);
+  SLOTS = Math.max(1, o.slots | 0 || SLOTS); while (g.charms.length < SLOTS) g.charms.push(null);
+  for (const k in o.g) g[k] = runCopy(o.g[k]);
+  for (const k in o.p) g.p[k] = runCopy(o.p[k]);
+  g.runId = o.runId; RW.s = o.rw >>> 0; RP.s = o.rp >>> 0;
+  try { syncMag(false); } catch (e) { /* no magazine change */ }
+  if (typeof o.p.ammo === 'number') g.p.ammo = Math.min(o.p.ammo, g.p.ammoMax);
+  g.mode = 'play'; g.trans = 0;
+  if (o.kind === 'enter' && Number.isInteger(o.stop) && g.route.stops[o.stop]) { g.route.at = o.stop; stopLoad(o.stop); }
+  else {
+    enterHub(false);
+    const H = o.hub || {}; if (H.stock) g.stock = runCopy(H.stock); g.rerolls = H.rerolls | 0; g.healBuys = runCopy(H.healBuys || {}); g.shopHealed = !!H.shopHealed;
+    g.queue = Array.isArray(o.queue) ? o.queue.slice() : [];
+    const cards = o.pick && Array.isArray(o.pick.ids) ? o.pick.ids.map(id => runCard(o.pick.k, id)) : [];
+    if (o.pick && cards.length && cards.every(Boolean)) showPick(o.pick.k, cards);
+    else if (g.queue.length) openNextPick();
+  }
+  try { wkFlush(); } catch (e) { /* the next settle carries them */ }
+  banner('RUN RESUMED', 'Back where you were, with your build, gold and records as they were then.', 0, 2.6);
+  runSave(o.kind, o.kind === 'enter' ? { stop: o.stop } : { stop: o.stop, hub: o.hub, queue: o.queue, pick: o.pick });
+  return true;
+}
+/* the title's Resume button: shown while a run waits */
+function runTitle() {
+  const b = typeof document !== 'undefined' && document.getElementById('resumeRunBtn'); if (!b) return;
+  const o = runLoad();
+  b.hidden = !o;
+  if (o) {
+    const R = o.flow.route, S = o.kind === 'enter' && R.stops[o.stop] ? R.stops[o.stop] : null, n = (R.done || []).length;
+    b.textContent = 'Resume your run · Level ' + (o.level || 1) + ' · ' + n + ' Node' + (n === 1 ? '' : 's') + ' cleared' + (S ? ' · ' + stopName(S) : '');
+  }
+}
 /* ================= MYSTERY NODES (Task 13 of BBI-Claude-Tasks-10-18.md, BBI-Planning-3-Handoff.md section 13) =================
    The rules are Mystery (mystery.js, above). Here the game side:
      mys()               the current hero's own Mystery ledger (g.mys, carried in each hero's build by BKEYS), bound to this run's id.
@@ -33106,6 +33208,7 @@ function update(dt) {
     if (!g.transDone && g.trans <= 0.35) { g.transDone = true; const f = g.transAt; g.transAt = null; if (f) f(); }
     return;
   }
+  runAuto();   // Task 17: a hub's checkpoint, every few seconds
   if (g.ui) return;
   if (g.hitstop > 0) { g.hitstop -= dt; return; }
   const p = g.p;
@@ -33320,6 +33423,7 @@ function updateHud() {
 }
 function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function startGame(level) {
+  runClear();   // Task 17: a new run replaces any saved one
   showScreen(null);
   HTML.classList.add('ingame');
   $('hud').classList.remove('hidden');
@@ -33366,7 +33470,7 @@ function toMenu() {
   HTML.classList.remove('ingame');
   $('hud').classList.add('hidden'); $('banner').classList.remove('show'); $('fade').style.opacity = 0; $('flash').style.opacity = 0;
   releaseInputs(); resetScene();
-  showScreen('title');
+  showScreen('title'); runTitle();   // Task 17: a saved run can be resumed
 }
 function buildText() {
   const pc = n => Math.round(n * 100) + '%', out = [];
@@ -33456,6 +33560,7 @@ function resumeGame() {
   last = performance.now();
 }
 function endRun(win) {
+  runClear();   // Task 17: the run is over: nothing to resume
   mysEnd();   // Task 13: every deposit comes back before the result is shown
   g.mode = win ? 'win' : 'lose';
   if (win) g.score += g.p.hp * 12;
@@ -33491,7 +33596,7 @@ document.addEventListener('keydown', e => {
   const c = e.code;
   if (KBSET.wait) { e.preventDefault(); e.stopPropagation(); kbCapture(c); return; }
   if (!$('heroMaker').classList.contains('hidden') || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || ''))) return;   /* typing in the hero creator */
-  if (g.mode === 'menu') { if (c === 'Enter') { ensureAudio(); startGame(1); } return; }
+  if (g.mode === 'menu') { if (c === 'Enter') { ensureAudio(); if (!runResume()) startGame(1); } return; }   // Task 17: Enter resumes a saved run first
   if (g.mode === 'win' || g.mode === 'lose') { if (c === 'Enter') { ensureAudio(); startGame(g.level); } return; }
   if (c === 'Escape' || c === 'KeyP') {
     if (g.ui === 'shop' && g.mode === 'play') { leaveShop(); e.preventDefault(); return; }
@@ -33717,6 +33822,10 @@ $('quitBtn').addEventListener('click', toMenu);
 $('againBtn').addEventListener('click', () => { ensureAudio(); startGame(g.level); });
 $('menuBtn').addEventListener('click', toMenu);
 $('leaveBtn').addEventListener('click', leaveShop);
+$('resumeRunBtn').addEventListener('click', () => { ensureAudio(); if (!runResume()) runTitle(); });   // Task 17
+addEventListener('pagehide', () => { try { runAuto(true); } catch (e) { /* ignore */ } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) try { runAuto(true); } catch (e) { /* ignore */ } });
+runTitle();
 $('brLeave').addEventListener('click', leaveBreak);
 $('wgNo').addEventListener('click', wgDecline);
 $('wgGo').addEventListener('click', () => { const O = wgMine(); if (O) wgTake(O.sel.slice()); });
