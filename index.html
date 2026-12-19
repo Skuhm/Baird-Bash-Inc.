@@ -7235,7 +7235,7 @@ function newRun(level, practice, route) {
     return;
   }
   g.secRun = { memo: false, res: [] }; g.secRoomN = -1; g.secPads = {}; g.memoQ = null; g.secMsg = '';   // Task 15: this run's memo, rescues and pads
-  g.pfRun = null; g.pfRoomN = -1; g.pfQ = null; g.pfSmMsg = null; g.pfX = null; g.pfE = null;   // Task 16: this run's encounters and secret Managers
+  g.pfRun = null; g.pfShort = 0; g.pfRoomN = -1; g.pfQ = null; g.pfSmMsg = null; g.pfX = null; g.pfE = null;   // Task 16: this run's encounters and secret Managers
   if (!route && mapWanted()) route = CampaignMap.forGame({ runId: g.runId, wins: META.wins, secrets: m => secPlan(m) });   // Task 6: a solo campaign walks the branching map (Task 15: with its secret overlay)
   if (route) routeStart(route);   // Task 5: a route (the map's, or a test's) in place of the crossroads
   else { g.stage = 'cross'; enterHub(true); }
@@ -24595,19 +24595,32 @@ function pfImpostorAhead() {
 }
 /* the opponents a stand-in must not repeat: fights already met on this run and every fight still reachable from stop i */
 function pfUsedZones(i, loose) {
-  const R = g.route, out = new Set(), seen = new Set(), todo = loose ? [] : [i];
+  const R = g.route, out = new Set(), seen = new Set(), todo = loose === true ? [] : [i];
   for (const L of R.log) if ((L.t === 'mini' || L.t === 'boss') && L.z) out.add(L.z);
   while (todo.length) { const j = todo.pop(); if (seen.has(j)) continue; seen.add(j); for (const k of stopNextOf(R, j)) todo.push(k); }
-  for (const j of seen) { const s = R.stops[j]; if (j !== i && s && (s.t === 'mini' || s.t === 'boss')) out.add(s.smFrom || s.z); }
+  // loose 'mgr' (Audit 2 16.10): the roster is short, so only the Managers still ahead are avoided with the fights already met
+  for (const j of seen) { const s = R.stops[j]; if (j !== i && s && (s.t === 'mini' || (s.t === 'boss' && loose !== 'mgr'))) out.add(s.smFrom || s.z); }
   return [...out];
+}
+/* the stand-in for a Manager stop: nowhere among the fights met or still reachable; when the roster is short, nowhere among the fights
+   met or the Managers still ahead (Audit 2 16.10: the same Manager is never met twice in one run while another zone is free); only
+   then the documented last resort, the fights already met */
+function pfPickStandIn(S, i, salt) {
+  const seed = (g.runId || '') + ':' + S.id + (salt || '');
+  let z = Personnel.standIn(S.z, pfUsedZones(i), PFX.roster, seed);
+  if (z) return { z, short: 0 };
+  z = Personnel.standIn(S.z, pfUsedZones(i, 'mgr'), PFX.roster, seed);
+  if (z) return { z, short: 1 };
+  z = Personnel.standIn(S.z, pfUsedZones(i, true), PFX.roster, seed);
+  return z ? { z, short: 2 } : null;
 }
 /* enterStop calls this for every stop it loads: a Manager after an unmasking becomes the impostor, once per run */
 function pfStandIn(i) {
   const R = g.route, S = R && R.stops[i], X = pfRun();
   if (!S || S.t !== 'mini' || !X.unmask || X.smDone || !pfOn() || (R.rv && R.rv[riskStopKey(i)])) return false;
-  let z = Personnel.standIn(S.z, pfUsedZones(i), PFX.roster, (g.runId || '') + ':' + S.id);
-  if (!z) { g.pfShort = (g.pfShort | 0) + 1; z = Personnel.standIn(S.z, pfUsedZones(i, true), PFX.roster, (g.runId || '') + ':' + S.id); }   // roster shortage: avoid only the fights already met
-  if (!z) return false;
+  const pk = pfPickStandIn(S, i); if (!pk) return false;
+  const z = pk.z; if (pk.short) g.pfShort = (g.pfShort | 0) + 1;   // roster shortage (see pfPickStandIn)
+  X.smShort = pk.short;   // this run's: 0 nowhere met or ahead, 1 the Managers ahead and fights met avoided, 2 only fights met
   X.smDone = true; S.smFrom = S.z; S.z = z; S.sm = 'impostor';
   g.pfSmMsg = 'SECRET MANAGEMENT · The sign said ' + stopMiniName(S.smFrom) + '. It is ' + stopMiniName(z) + '.';
   return true;
@@ -24616,7 +24629,7 @@ function pfStandIn(i) {
 function pfExtraDoor(from) {
   const R = g.route, S = R && R.stops[from], X = pfRun();
   if (!S || S.t !== 'stretch' || X.xDone || X.xOffered || !pfOn() || g.view !== 'top' || !(pfShared() ? !!R.xOpen : Personnel.extraOpen(pfProf())) || g.roomWon !== true) return null;   // Task 17: a shared run goes by the host's File (voted like any door)
-  const z = Personnel.standIn(S.z, pfUsedZones(from), PFX.roster, (g.runId || '') + ':' + S.id + ':x') || Personnel.standIn(S.z, pfUsedZones(from, true), PFX.roster, (g.runId || '') + ':' + S.id + ':x'); if (!z) return null;
+  const pk = pfPickStandIn(S, from, ':x'), z = pk && pk.z; if (!z) return null;
   X.xOffered = true;
   return { kind: 'xmgr', mz: z, name: 'UNMARKED ELEVATOR', rule: 'Optional · a secret Manager · counts toward nothing', line: 'secret reward, then back to these doors', reward: null, from };
 }
@@ -24685,12 +24698,33 @@ let pfHG = null;   // the Crossroads desk: its own group in the hub, apart from 
 function pfPad(x, z, col) { add(pfHG, geo.circle, basic(col, 0.3), PFX.pad, 1, PFX.pad, x, 0.021, z); add(pfHG, geo.outline, basic(col, 0.85), PFX.pad, 1, PFX.pad, x, 0.026, z); }
 function pfCrossBuild() {
   if (pfHG) while (pfHG.children.length) pfHG.remove(pfHG.children[0]); else { pfHG = new THREE.Group(); hubG.add(pfHG); }
-  if (!secCross() || !pfLocal()) return;
+  if (!secCross() || !(pfLocal() || pfShared())) return;   // Audit 2 16.22: a shared co-op run has the desk too (pfNetDesk)
   add(pfHG, geo.box, lam(0x5a4a6a), 0.7, 0.7, 0.4, PFX.desk[0], 0.35, PFX.desk[1] + 0.5);
   pfPad(PFX.desk[0], PFX.desk[1], 0xe2c8ff);
   secSign('<b>PERSONNEL FILE</b><span class="tg">Step here to read it</span>', PFX.desk[0], 0.05, PFX.desk[1]);
   const k = Personnel.clueRecover(pfProf());
   if (k >= 0) { pfPad(PFX.req[0], PFX.req[1], 0xffd166); secSign('<b>RECORDS REQUEST</b><span class="tg">A copy of a clue you missed</span>', PFX.req[0], 0.05, PFX.req[1]); }
+}
+/* Audit 2 16.22/16.24/16.27: in a shared co-op run the game goes on for everyone, so the desk is read on each phone for its own hero:
+   standing on it opens this phone's own File over the game (Performance Reviews, Management Directory and the rest, from this player's
+   profile), and the Records request copies a clue this player missed into their own File. Neither touches the shared game; a hero has
+   to step off a pad before it works again */
+const PF_NET = { desk: false, req: false };
+function pfNetDesk(me) {
+  if (!me || me.dead || !pfShared() || pfLocal() || !secCross() || g.trans > 0) { PF_NET.desk = PF_NET.req = false; return false; }
+  if (pfHG && !pfHG.children.length) pfCrossBuild();   // the opening hub can be dressed before the shared run is on: draw the desk now
+  const on = (x, z) => Math.hypot(me.x - x, me.z - z) < PFX.pad, off = (x, z) => Math.hypot(me.x - x, me.z - z) > PFX.pad * 1.6;
+  if (off(PFX.desk[0], PFX.desk[1])) PF_NET.desk = true;
+  if (off(PFX.req[0], PFX.req[1])) PF_NET.req = true;
+  const k = Personnel.clueRecover(pfProf());
+  if (k >= 0 && PF_NET.req && on(PFX.req[0], PFX.req[1])) {
+    PF_NET.req = false;
+    let first = false; pfSave(d => { const r = Personnel.clueFind(d, k, String(g.runId || '')); first = r.first; return first ? r.prof : null; });
+    if (first) { const C = Personnel.CLUES[k]; mysToast('Records request: a copy of clue ' + (k + 1) + ', ' + C.name + ', is in your Personnel File.'); }
+    return first;
+  }
+  if (PF_NET.desk && on(PFX.desk[0], PFX.desk[1])) { PF_NET.desk = false; pfOpen('net'); return true; }
+  return false;
 }
 function pfHubTick() {
   if (!secCross() || !pfLocal() || g.ui) return;
@@ -24829,11 +24863,13 @@ function pfOpen(from) {
   pfAward(true);
   PF_UI.from = from; PF_UI.q = '';
   if (from === 'hub') { g.ui = 'pf'; releaseInputs(); }
+  if (from === 'net') pauseGame();   // a shared run: like pausing, only this phone's presses stop while its own File is open
   showScreen('personnel'); pfRender();
 }
 function pfClose() {
   if (PF_UI.from === 'pause') { showScreen('pause'); fillPause(); }
   else if (PF_UI.from === 'title') showScreen('title');
+  else if (PF_UI.from === 'net') { PF_UI.from = null; resumeGame(); return; }
   else { g.ui = null; showScreen(null); }
   PF_UI.from = null;
 }
@@ -30454,6 +30490,7 @@ const NET = (function () {
     if (!RS.on) return;
     rbSend(now, false);
     rbUi(now);
+    if (!RS.mw && !RS.paused && !RS.fin) pfNetDesk(RS.lp || g.p);   // Audit 2 16.22: this phone's own File and Records request at the Crossroads
     if (RS.mw) mwHud(now);
     if (now - RS.tagAt > 250) { RS.tagAt = now; try { netTag(); } catch (e) { /* ignore */ } }
   }

@@ -3,6 +3,8 @@
         preview) record nothing
      2. 04.17: a hit that does not land never takes a center boss's kill credit (Arena, real match lab)
      3. 04.29: a milestone with no card left pays the usual 8 gold instead of an empty pick; a refused claim is said and recorded
+     6. 16.22/16.24/16.27: the Personnel File desk and Records request in a shared co-op run
+     5. 16.10: a short roster never makes the impostor a Manager still ahead while a free zone exists
    Run: NODE_PATH=<folder with jsdom and three@0.128.0> node tests/batch3.cjs */
 "use strict";
 const fs = require("fs"), path = require("path");
@@ -100,6 +102,53 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     check("a traveller's note carries their combat state (Soak, Adrenaline, chain, charge meter)", b && b.soak === 3 && b.adren === 2 && b.chain === 4 && b.cap === 0.7, b);
     const sb = T.J(`L.read(0, () => { const q = L.hero(2); return { lead: seatBit(g.p), mate: seatBit(q), seat: q.seat, slot: q.slot }; })`);
     check("in campaign PvP a hero's mark bit follows their seat, not the slot they arrived in", sb.lead === 1 && sb.mate === 1 << sb.seat && sb.seat === 2, sb);
+    T.P.close();
+  }
+  {
+    const p = await makePage(file, "b3i", { html });
+    await sleep(200);
+    // 16.10: a short roster never makes the impostor a Manager still ahead on this run while a free zone exists
+    const r = JSON.parse(p.ev(`JSON.stringify((() => {
+      const st = (t, z, nx) => Object.assign({ t, id: 's' + t + z }, z ? { z } : {}, t === 'stretch' ? { n: 3 } : {}, nx ? { next: nx } : {});
+      const route = { stops: [st('stretch', 'crawl', [1]), st('mini', 'swarm', [2]), st('boss', 'crucible', [3]), st('mini', 'trials', [4]), st('boss', 'bullet', [5]),
+        st('mini', 'drum', [6]), st('boss', 'vault', [7]), st('chair')], hub: true, test: true };
+      routeRun(1, route); while (g.ui === 'pick') choose(0); g.trans = 0;
+      const out = [];
+      for (let k = 0; k < 24; k++) { g.runId = 'imp' + k; const pk = pfPickStandIn(g.route.stops[1], 1); out.push(pk ? pk.z + ':' + pk.short : 'none'); }
+      return { out, strict: pfUsedZones(1).sort(), mgr: pfUsedZones(1, 'mgr').sort() };
+    })())`));
+    const zs = r.out.map((x) => x.split(":")[0]), shorts = r.out.map((x) => x.split(":")[1]);
+    check("16.10 a short roster: the impostor avoids the Managers still ahead (and the fights met) before the last resort",
+      zs.every((z) => ["crucible", "bullet", "vault"].indexOf(z) >= 0) && shorts.every((x) => x === "1") && new Set(zs).size >= 2, r);
+    check("no page errors", !p.errors.length, p.errors.slice(0, 3));
+    p.close();
+  }
+  {
+    // 16.22/16.24/16.27: a shared co-op run's Crossroads has the desk; this phone's hero opens its own File over the game, the run goes on
+    const T = await lab("coop", 2, {});
+    T.L("L.clearUi()");
+    T.L("L.step(2)");
+    const pre = T.J(`({ cross: secCross(), shared: pfShared(), local: pfLocal(), desk: !!pfHG && pfHG.children.length > 0, at: g.route ? g.route.at : null, stage: g.stage })`);
+    check("a shared co-op run's opening hub shows the Personnel File desk", pre.cross && pre.shared && !pre.local && pre.desk, pre);
+    const put = (x, z) => T.L(`L.reach(L.at(0, () => { const q = L.hero(0); q.x = ${x}; q.z = ${z}; q.vx = q.vz = 0; }))`);
+    put(0, 0); T.L("L.step(4)");
+    put("PFX.desk[0]", "PFX.desk[1]"); T.L("L.step(3)");
+    const op = T.J(`({ paused: window.__RS.paused, from: PF_UI.from, shown: !$('personnel').classList.contains('hidden'), simUi: (window.__RS.simV || {}).ui || null,
+      body: $('pfTabs').textContent, f: window.__RS.f })`);
+    T.L("L.step(20)");
+    const go = T.J(`({ f: window.__RS.f, local: !!window.__RS.local })`);   // a local room (this lab) holds its clock while paused; online the run goes on
+    check("standing on it opens this phone's own File over the game (only this phone's presses stop; the shared run is not held)",
+      op.paused && op.from === "net" && op.shown && op.simUi !== "pf" && (go.local || go.f > op.f), { op, go });
+    check("the File opened there has the Performance Reviews and Management Directory sections", /Performance Reviews/.test(op.body) && /Management Directory/.test(op.body), op.body.slice(0, 300));
+    const cl = T.J(`(() => { pfClose(); return { paused: window.__RS.paused, from: PF_UI.from }; })()`);
+    T.L("L.step(4)");
+    const again = T.J(`({ paused: window.__RS.paused })`);
+    check("closing it resumes this phone, and standing still on the desk does not reopen it", !cl.paused && cl.from === null && !again.paused, { cl, again });
+    T.J(`(() => { META.pf = Personnel.clean(META.pf); META.pf.cons.miss = [2]; delete META.pf.cons.found['2']; return 1; })()`);
+    put(0, 0); T.L("L.step(4)");
+    put("PFX.req[0]", "PFX.req[1]"); T.L("L.step(3)");
+    const rq = T.J(`({ found: !!pfProf().cons.found['2'], paused: window.__RS.paused, simUi: (window.__RS.simV || {}).ui || null })`);
+    check("the Records request copies the clue this player missed into their own File, without stopping the run", rq.found && !rq.paused && rq.simUi !== "pf", rq);
     T.P.close();
   }
   const fails = checks.filter((x) => !x).length;

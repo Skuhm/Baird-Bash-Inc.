@@ -178,7 +178,7 @@ const PFH = `window.PFT = (() => {
     if (mi < 0) return { early, unm, clue, flag, noMini: 1 };
     const target = R.stops[mi].id, orig = R.stops[mi].z;
     if (!ST.goTo(target)) return { early, unm, clue, flag, err: 'mini' };
-    const S = curStop(), others = (g.pfShort ? pfUsedZones(R.at, true) : pfUsedZones(R.at));
+    const S = curStop(), sh = g.pfRun.smShort | 0, others = sh === 2 ? pfUsedZones(R.at, true) : sh === 1 ? pfUsedZones(R.at, 'mgr') : pfUsedZones(R.at);
     const done0 = R.done.length, log0 = R.log.length, sm0 = META.pf.sm.impostor ? META.pf.sm.impostor.n : 0, gold0 = g.gold, beat0 = META.risk.beat.slice();
     ST.winRoom(); const q = g.queue.slice();
     ST.waitOut();
