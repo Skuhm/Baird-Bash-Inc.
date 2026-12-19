@@ -292,7 +292,8 @@ const check = (name, ok, info) => {
     await until(async () => (await pst(A)).plan.bought, 900000, "host buys a Bounty Notice");
     await until(async () => { const s = (await pst(A)).last; return s && !s.ui && s.home && s.trans <= 0; }, 120000, "host free to invade again");
     await until(() => rs(B, "g.scene !== 'hub' && !g.ui"), 300000, "guest in a fight");
-    await A.click('#mwHud button[data-c="V,1,1"]');
+    /* a Bounty Notice names its mark: its button carries the defender's seat (Task 2), so pick it by its words */
+    await A.locator('#mwHud button[data-c^="V,1,"]', { hasText: "Bounty" }).first().click();
     await until(async () => (await rs(A, "RS.wid")) === 1, 30000, "host in the guest's run again");
     await medic(two, [0]);
     await plan(B, { hold: true });
@@ -330,7 +331,7 @@ const check = (name, ok, info) => {
     await until(async () => (await pst(D)).plan.bought, 900000, "the guest buys a Bounty Notice");
     await until(async () => { const s = (await pst(D)).last; return s && !s.ui && s.home && s.trans <= 0; }, 120000, "guest free to invade");
     await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 300000, "room host in a fight");
-    await D.click('#mwHud button[data-c="V,0,1"]');
+    await D.locator('#mwHud button[data-c^="V,0,"]', { hasText: "Bounty" }).first().click();
     await until(async () => (await rs(D, "RS.wid")) === 0, 30000, "guest in the room host's run");
     await until(() => rs(C, "!!g.mwWarn"), 10000, "room host warned");
     check("duel 2: the room host is warned when the guest invades", await rs(C, "!!g.mwWarn"));

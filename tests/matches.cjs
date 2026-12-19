@@ -165,9 +165,10 @@ async function start(pages, check) {
       const R = await room(4, /Match: Teams/);
       pages = R.pages;
       check("the host can pick Teams", R.okPick);
-      if (shared) R.A.ev("document.getElementById('mwShBtn').click()");
+      if (shared && !/Teams share a run: on/.test(lobbyText(R.A))) R.A.ev("document.getElementById('mwShBtn').click()");
+      if (!shared && /Teams share a run: on/.test(lobbyText(R.A))) R.A.ev("document.getElementById('mwShBtn').click()");
       await sleep(400);
-      check("the rules name the teams and the shared-run setting", /P1 and P3 play against P2 and P4/.test(lobbyText(R.A)) && (shared ? /share one campaign run/ : /own campaign run/).test(lobbyText(R.A)), lobbyText(R.A).slice(-400));
+      check("the rules name the teams and the shared-run setting", /P1 and P3 play against P2 and P4/.test(lobbyText(R.A)) && (shared ? /shares? one campaign run/ : /own campaign run/).test(lobbyText(R.A)), lobbyText(R.A).slice(-400));
       const [A, B, C, D] = pages;
       await until(() => /P1 and P3 play against P2 and P4/.test(lobbyText(D)), 15000, "P4 sees the rules");
       const o = await start(pages, check);
@@ -182,7 +183,10 @@ async function start(pages, check) {
         pilots.push(pa, pbb, pc, pd);
         await until(() => (pa.plan.bought && pc.plan.bought) || pilots.some((p) => p.st.last && p.st.last.out), 900000, "P1 and P3 buy");
         await until(() => free(pa) && free(pc), 60000, "P1 and P3 free");
-        const btns = [...A.w.document.querySelectorAll("#mwHud button[data-c]")].map((b) => b.getAttribute("data-c"));
+        /* the match bar is redrawn on its own clock, so give it a moment to show the invade buttons */
+        const vbtns = () => [...A.w.document.querySelectorAll("#mwHud button[data-c]")].map((b) => b.getAttribute("data-c"));
+        await until(() => vbtns().some((c) => c.startsWith("V,")), 20000, "P1's invade buttons").catch(() => null);
+        const btns = vbtns();
         out.ev.p1Buttons = btns;
         check("P1 may invade P2's and P4's runs but not teammate P3's", btns.some((c) => c.startsWith("V,1,")) && btns.some((c) => c.startsWith("V,3,")) && !btns.some((c) => c.startsWith("V,2,")), btns);
         await until(() => rs(B, "g.scene !== 'hub' && !g.ui"), 120000, "P2 in a fight");
@@ -220,6 +224,7 @@ async function start(pages, check) {
         out.ev.result = res;
         check("every client agrees team 1 (P1 + P3) won", res.every((x) => x.win === 0) && /You win/.test(res[2].title) && /Team 1/.test(res[1].title), res);
       } else {
+        let r;
         check("two runs, one per team; each client in its team's run", o.every((x, i) => x.ws === 2 && x.wid === i % 2), o);
         const co = await at(pages, null, "g.ps.filter(q => q.seat >= 0).map(q => [q.seat, q.mwH, q.team])", "who is where");
         out.ev.sharedStart = [rec(co, 0), rec(co, 1)];
@@ -301,12 +306,15 @@ async function start(pages, check) {
       out.ev.builds = { P1: bA, P2: bB };
       check("the two runs built different characters", builds.same && bA && bB && JSON.stringify(bA) !== JSON.stringify(bB), out.ev.builds);
       pa.plan.hold = true; pb.plan.hold = true;
+      await sleep(1500);
+      /* the builds each side takes into the final, read before P1's run is marked cleared (a cleared run no longer steps) */
+      const late = await at(pages, null, "{ insp: g.insp, fams: (g.fams || []).slice(), charms: (g.charms || []).map(c => c && (c.id || c)), maxHp: g.p.maxHp }", "builds at the finish");
+      const lA = rec(late, 0);
       /* scripted: P1's run counts as cleared (a test aid standing in for the rest of the campaign) */
       await script(pages, 0, "if (g.mode === 'play') g.mode = 'win';", "P1 clears");
       await until(() => /wait here until the other sides finish/.test(hud(A)), 20000, "P1 waits");
       check("the first side to finish waits for the other", /wait here until the other sides finish/.test(hud(A)) && pages.every((P) => !rs(P, "RS.fin") && !rs(P, "MW.fin")), hud(A));
-      const late = await at(pages, null, "{ insp: g.insp, fams: (g.fams || []).slice(), charms: (g.charms || []).map(c => c && (c.id || c)), maxHp: g.p.maxHp }", "builds at the finish");
-      const lA = rec(late, 0), lB = rec(late, 1);
+      const lB = rec(late, 1);
       await script(pages, 1, "if (g.mode === 'play') g.mode = 'win';", "P2 clears");
       await until(() => pages.every((P) => rs(P, "!!MW.fin")), 30000, "the final confrontation opens");
       const fwi = rs(A, "MW.fin.i");

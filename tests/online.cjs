@@ -34,6 +34,13 @@ const until = async (p, expr) => {
     require("websocket-stream").createServer({ server: http }, broker.handle);
     http.listen(port + 1, "127.0.0.1");
   }
+  /* the page is served from a local address, so the browser lets it reach the local link server (Chromium's local network access
+     treats a page fulfilled by the test as public, and a public page may not open a loopback socket) */
+  const page = fs.readFileSync("index.html", "utf8")
+    .replace(/const RELAYS = \[.*?\];/, relay ? 'const RELAYS = ["ws://127.0.0.1:' + (port + 1) + '"];' : "const RELAYS = [];")
+    .replace("requestAnimationFrame(frame);\n\n/* ================= TEST HOOK", "/* ================= TEST HOOK");
+  const web = require("node:http").createServer((q, a) => { a.writeHead(q.url === "/" ? 200 : 404, { "content-type": "text/html" }); a.end(q.url === "/" ? page : ""); });
+  await new Promise((r) => web.listen(port + 2, "127.0.0.1", r));
   const b = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
     args: [
@@ -86,7 +93,7 @@ const until = async (p, expr) => {
         });
       return r.abort();
     });
-    await p.goto("http://localhost/");
+    await p.goto("http://127.0.0.1:" + (port + 2) + "/");
     await p.waitForFunction(() => !!window.__T);
     return p;
   }
@@ -207,6 +214,7 @@ const until = async (p, expr) => {
   } finally {
     await b.close();
     server.close?.();
+    web.close();
   }
 })()
   .then(() => process.exit(0))

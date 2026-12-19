@@ -28,7 +28,7 @@ const LOOK = `(() => {
     rivals: g.ps.filter(q => q !== me && q.seat >= 0 && q.team !== me.team && live(q)).map(q => [q.x, q.z, q.seat]),
     bag: (me.mwBag || []).slice(), nch: (g.choices || []).length, max: me.maxHp || 100, step: g.step | 0, areas: (g.areasDone || []).length,
     rdoors: g.exitOpen && g.rdoors ? g.rdoors.map(d => [d.x, d.z, d.kind, d.reward || '']) : [],
-    hearts: (g.hearts || []).map(h => [h.x, h.z]), coins: (g.coins || []).filter(c => !c.dead).map(c => [c.x, c.z]) };
+    hearts: (g.hearts || []).map(h => [h.x, h.z]), coins: (g.coins || []).filter(c => !c.dead).map(c => [c.x, c.z]), vote: g.vote ? g.vote.n | 0 : 0 };
 })()`;
 const { NAV } = require("./nav.cjs");
 /* what the pilot wants in its bag: plan.want (a count per ticket) or one of plan.buy */
@@ -155,7 +155,8 @@ function pilot(P, plan) {
         const d = s.rdoors.slice().sort((a, b) => (pref.indexOf(a[3]) < 0 ? 99 : pref.indexOf(a[3])) - (pref.indexOf(b[3]) < 0 ? 99 : pref.indexOf(b[3])))[0];
         /* a door arms only after the hero has stood clear of it once: if the pilot waits on a door that does not open, step back */
         if (Math.hypot(d[0] - s.x, d[1] - s.z) < 0.6) doorT++; else doorT = 0;
-        if (doorT > 15) { doorT = 0; detour = { x: d[0], z: d[1] + 1.8, t: 20 }; }
+        /* in a shared run a door is a vote with a countdown (Task 8): stay in it while the vote runs */
+        if (doorT > (s.vote > 1 ? 220 : 15)) { doorT = 0; detour = { x: d[0], z: d[1] + 1.8, t: 20 }; }
         go(s, d[0], d[1], false, false);
       } else if (s.exit) go(s, 0, -s.D - 1.5, false, false);
       else if (s.coins.length) { const [, c] = near(s.coins); go(s, c[0], c[1], false, false); }
