@@ -1,5 +1,183 @@
 # BBI Audit 2 · Remediation queue
 
+## Repair queue after ef05c3c
+
+[Current matrix](BBI-Audit-2.md) · [Testing gate](BBI-Testing-1-Handoff.md). Read the current status before acting on an archived job. Start each job from current main, preserve concurrent changes and record reproducible regressions. These are individual implementation prompts. Keep phase decisions and policy choices open.
+
+### P0 · Prevent profile erasure
+
+```text
+Repair mergeSave and initSaves in index.html 24723–24796. In a disposable profile set three friendly mimic encounters and clue 1. Load a valid legacy cloud record with a higher lifetime shard total and no pf, disc, mys or risk sections. Preserve earned progress, Workshop receipts, spent currency, unique grants and choice integrity. Distinguish missing legacy sections from explicit resets. Resolve conflicts by documented version and ownership rules. Test both merge orders, same totals, stale writes, retry and interrupted saves. Do not overwrite a real player profile during testing.
+```
+
+### P0 · Finish durable rewards and review credit
+
+```text
+Trace riskBeat, wkEvent, wkFlush, secRunEnd, toMenu and runResume. Persist confirmed defeats, Reviews, lifetime shortcut and cleared counts once even on Quit or refresh. Prevent unconfirmed rollback events from being saved. Verify Review → Quit → new run with and without a checkpoint, cloud sync, duplicate end and a failed write. Confirm pfSections shows only actual opponents beaten. Keep the impostor versus stand-in policy explicit.
+```
+
+### P0 · Reconcile map access and recovery
+
+```text
+Audit mapWanted, mapPref, rbMapRoute and runCkptOn. Expose the approved campaign route in ordinary navigation and keep saved classic choices. Isolate mode selection before changing defaults so Possession, competitive runs and co-op are never silently converted. Specify which modes may resume. Restore or safely reject invalid snapshots, joint ballots, pending choices, obligations, rewards and disconnects. Prove the live owed/paid path or remove duplicated bookkeeping after migration. Do not infer approval to flip every mode.
+```
+
+### P0 · Campaign parity and ownership
+
+```text
+Finish outstanding 01.11, 02.28–02.30 and 03.27–03.42 checks marked open in the current matrix. Trace hit effects and selected host options all the way into the campaign simulation. Preserve accepted-entry charging and current refund behavior. Let either eligible resident depart while another controls home. Require a personal ticket or an explicit lending grant. Test both seat orders, denial, stale targets, rollback and reconnect. Keep quick simulations out of campaign evidence.
+```
+
+### P1 · Personal prices and Mystery deposits
+
+```text
+In healBook 33559 use a stable side identity across arrival, departure and disconnection. Reproduce a snack price of 45 changing to 30 and back after roster changes. In mysGive 33938 use a value-preserving deposit return, including duplicate ownership, full inventory, discounts and sellValue caps. Test held-then-reacquired items and repeated cancellation. Revalidate the last reserved Closet after Restructuring and notify the owner of any unavailable reservation.
+```
+
+### P1 · Competitive record identity
+
+```text
+In pfMatch 24542 and mwFinish vicinity 30881 replace the empty run ID plus mode and rounded time with an authoritative match identifier shared by all peers. Two separate Duel wins at 120.1 and 120.4 must count twice. Redelivery of either result must not count again. Keep shard and campaign-win ledgers isolated. Verify reload and delayed profile settlement without assuming immediate PvP writes are approved.
+```
+
+### P1 · Shared choices and diagnostics
+
+```text
+Keep netCheckUi available after guest acceptance. Recheck host and guest reports for code and peer ID leaks. Verify shared service inputs while the lead holds a screen open. Separate intentional safety pauses from stalled peers. Preserve group voting for route-altering decisions and define dial and mixed-unlock behavior before changing it. Test a secret side entrance to an eligible Review, skipped rewards and stale votes after a route change. Preserve prior fixes for H-1 through H-3.
+```
+
+### P1 · Content and scope
+
+```text
+Inventory supported Reviews, corporate Director fixtures, identity and promotion usage, exclusive rewards and solo-only File interactions. Show actual reachable grants and display pending content honestly. Keep optional examples distinct from approved roster requirements. Do not invent final Founder content, end rewards, exact thresholds or balance targets. Confirm whether Refinement needs a property chooser beyond power level.
+```
+
+### P2 · Task 18 evidence
+
+```text
+Follow BBI-Planning-3-Handoff.md section 18. Repair nondeterministic full-slot and arena-prop fixtures, retain failed seeds, and investigate the remaining Duel and PvPvE stalls. Report clean and assisted short and long clears separately. Supply actual two-device public connection, room transition, vote and reconnect evidence for the pinned build. Include the prior browser suites and compare deployed dependencies. Mark unavailable hardware and unsupported modes explicitly. Keep comprehensive Testing 1 separate.
+```
+
+## Outstanding implementation inventory
+
+The job references below locate older prompts. Apply only the remaining gaps in the current index. For Tasks 10–17 use the revised jobs above first.
+
+| ID | Status | Check | Original job |
+|---|---|---|---|
+| 01.11 | 🟣 | Full build interactions against rival heroes | P0-01 |
+| 02.28 | 🟡 | Shared-home ticket ownership | P0-02 |
+| 02.30 | 🟣 | Any teammate can depart | P0-02 |
+| 02.32 | 🟡 | One traveling wallet and combat state | P0-02 |
+| 02.42 | 🟡 | Stable first-contact ownership across visitor changes | P0-02 |
+| 03.09 | 🟡 | Personal recovery spending in rival worlds | P0-03 |
+| 03.19 | 🟡 | Accurate campaign description | P0-03 |
+| 03.20 | 🟡 | Strict two-versus-two roster | P0-03 |
+| 03.27 | 🟠 | Campaign balanced preset | P1-04 |
+| 03.28 | 🟠 | Campaign unrestricted stacking | P1-04 |
+| 03.29 | 🟠 | Campaign base kits | P1-04 |
+| 03.30 | 🔴 | Campaign Choose option | P1-04 |
+| 03.31 | 🔴 | Campaign Random option | P1-04 |
+| 03.32 | 🔴 | Campaign Earn on Hit option | P1-04 |
+| 03.33 | 🔴 | Campaign PvP bot fill | P1-04 |
+| 03.34 | 🔴 | Host Workshop opt-out in campaign PvP | P1-04 |
+| 03.35 | 🟡 | Effective rules before play | P1-04 |
+| 03.36 | 🟡 | Waiting and forfeit explanation | P1-04 |
+| 03.39 | 🔴 | Intermittent host trial setting | P1-04 |
+| 03.40 | 🔴 | Nonlethal checkpoint return and normal winner pick | P1-04 |
+| 03.41 | 🟡 | Approximate rival progress | P1-04 |
+| 03.42 | 🟡 | Equal application of host Workshop bonuses | P1-04 |
+| 04.17 | 🟡 | Single last-killer award | P1-06 |
+| 04.18 | 🟡 | Elimination and last survivor | P1-06 |
+| 04.29 | 🟡 | Short hands and rejected milestone claims | P1-06 |
+| 05.01 | 🟠 | Separate 3–5 room stretches | P1-07 |
+| 05.02 | 🟠 | Standalone merchant stops | P1-07 |
+| 05.03 | 🟠 | Standalone minis | P1-07 |
+| 05.04 | 🟠 | Standalone main bosses | P1-07 |
+| 05.05 | 🟠 | Independent opponent draw | P1-07 |
+| 06.01 | 🟠 | Default seeded routing | P0-08 |
+| 06.02 | 🟠 | Frozen starting bracket | P0-08 |
+| 06.03 | 🟠 | Two to five ordinary lanes | P0-08 |
+| 06.04 | 🟠 | Three start exits | P0-08 |
+| 06.05 | 🟠 | Three exits per mini | P0-08 |
+| 06.06 | 🟠 | Three exits per main | P0-08 |
+| 06.07 | 🟠 | Chairman convergence | P0-08 |
+| 06.08 | 🟠 | Pause map and M shortcut | P0-08 |
+| 06.09 | 🟠 | 0–1 wins · 3 Assignments, 2 Managers, 2 Directors, 1 Chief | P0-08 |
+| 06.10 | 🟠 | 2–3 wins · 4 Assignments, 3 Managers, 2 Directors, 1 Chief | P0-08 |
+| 06.11 | 🟠 | 4–5 wins · 5 Assignments, 3 Managers, 3 Directors, 1 Chief | P0-08 |
+| 06.12 | 🟠 | 6–7 wins · 6 Assignments, 4 Managers, 3 Directors, 1 Chief | P0-08 |
+| 06.13 | 🟠 | 8–9 wins · 7 Assignments, 4 Managers, 4 Directors, 1 Chief | P0-08 |
+| 06.14 | 🟠 | 10+ wins · 8 Assignments, 5 Managers, 4 Directors, 1 Chief | P0-08 |
+| 06.15 | 🟡 | Reproducible node content | P0-08 |
+| 06.16 | 🟡 | Distinct usable preparation alternatives | P0-08 |
+| 06.20 | 🟡 | Map save and resume | P0-08 |
+| 06.21 | 🟠 | Map reward debt and claim API | P0-08 |
+| 06.22 | 🟡 | Stale choice rejection | P0-08 |
+| 07.106 | 🟡 | Duo seen state only for real offers | P1-11 |
+| 07.41 | 🟡 | Atomic encounter settlement | P0-09 |
+| 07.42 | 🟡 | Write failure retry through suspension | P0-09 |
+| 07.43 | 🟡 | Run end idempotence beyond retained history | P0-09 |
+| 07.89 | 🟡 | Personal combat counters | P1-11 |
+| 07.90 | 🟡 | Acquisition history reflects presented offers | P1-11 |
+| 08.06 | 🟡 | Revision-bound vote and one transition | P0-13 |
+| 10.07 | 🟡 | Ordinary and yōkai employee identities | P1-15 |
+| 10.08 | 🟡 | Independent species, job and seniority | P1-15 |
+| 10.09 | 🟡 | Promotion progression toward CEO | P1-15 |
+| 10.28 | 🟡 | No repeated same-tier opponent | P0-16 |
+| 10.32 | 🟠 | Alternative corporate Directors | P0-16 |
+| 11.24 | 🟡 | Personal merchant ownership | P1-18 |
+| 11.30 | 🟡 | Saved history | P0-19 |
+| 11.39 | 🟡 | Prevent resale and repeat value | P0-19 |
+| 12.11 | 🟡 | Refine chosen property | P1-20 |
+| 12.13 | 🟡 | Preserve caps and trigger limits | P1-20 |
+| 12.25 | 🟡 | Revalidate paths and counts | P1-21 |
+| 12.26 | 🟡 | Revalidate pending events, secret links and votes | P1-21 |
+| 13.18 | 🟡 | Persistent discovery or unlock | P1-22 |
+| 13.22 | 🟡 | Exactly-once resolution | P1-22 |
+| 13.24 | 🟣 | Return committed equipment | P1-22 |
+| 14.11 | 🟡 | Ordinary opponent defeat gate | P1-23 |
+| 14.12 | 🟡 | Review preview and opt-in | P1-23 |
+| 14.16 | 🟡 | Changed mechanics by opponent | P1-23 |
+| 14.22 | 🟡 | Exactly-once compensation | P1-23 |
+| 15.06 | 🟡 | Discovery retained on failure | P1-24 |
+| 15.16 | 🟡 | Detour with intended return | P1-24 |
+| 15.17 | 🟡 | Hidden Replacement with equivalent duties | P1-24 |
+| 15.19 | 🟡 | No skipped payout | P1-24 |
+| 15.20 | 🟡 | No skipped progression | P1-24 |
+| 15.21 | 🟡 | No skipped Wager | P1-24 |
+| 15.31 | 🟡 | Persistent environmental accomplishments | P1-25 |
+| 15.33 | 🟡 | Persistent discoveries in scenery | P1-25 |
+| 15.34 | 🟡 | Visible evolution across runs | P1-25 |
+| 16.03 | 🟡 | Recurring NPC progression | P1-26 |
+| 16.10 | 🟡 | Compatible replacement counts once | P1-26 |
+| 16.14 | 🟡 | Exclusive Power support | P1-26 |
+| 16.15 | 🟡 | Exclusive Charm support | P1-26 |
+| 16.17 | 🟡 | Permanent discoveries | P1-26 |
+| 16.22 | 🟡 | Crossroads entry | P1-27 |
+| 16.24 | 🟡 | Performance Reviews section | P1-27 |
+| 16.27 | 🟡 | Management Directory | P1-27 |
+| 16.42 | 🟡 | Management accomplishments | P1-27 |
+| 16.46 | 🟣 | Competitive accomplishments | P1-27 |
+| 16.47 | 🟡 | Content rewards by accomplishment | P1-27 |
+| 16.53 | 🟡 | Linked clues across runs | P1-28 |
+| 17.04 | 🟡 | Authoritative payment and offer identities | P0-29 |
+| 17.06 | 🟡 | Personal profile isolation | P0-29 |
+| 17.07 | 🟡 | Shared consequence votes | P0-29 |
+| 17.08 | 🟡 | Shared risk votes | P0-29 |
+| 17.10 | 🟡 | Stable unlock and event outcomes | P0-29 |
+| 17.11 | 🟡 | Mixed-progression access policy | P0-29 |
+| 17.12 | 🟡 | Refresh restores live campaign seed and position | P0-29 |
+| 17.13 | 🟡 | Recover pending offers and obligations | P0-29 |
+| 17.14 | 🟡 | Separate persistent discovery history | P0-29 |
+| 17.22 | 🟡 | New service UI and return paths | P1-30 |
+
+
+---
+
+## Archive through 3485b56
+
+These earlier findings, line numbers and instructions apply to previous revisions. Use the current index above or in [Audit 2](BBI-Audit-2.md) for status.
+
 ## Current priorities after f3cd6b7
 
 Use the [fix review](BBI-Audit-2.md) over earlier queue entries. Keep regression protection for 04.26, 04.27, 07.97, 02.31 and 02.44. The four old reproductions have passed. Do not reopen them solely from the older tables. Remaining jobs below can be assigned individually.

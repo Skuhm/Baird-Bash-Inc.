@@ -1,5 +1,87 @@
 # BBI Testing 1 · Handoff
 
+## Candidate gate after ef05c3c
+
+**Hold Testing 1.** This is a future checklist. The [audit](BBI-Audit-2.md) records targeted checks only. Use an isolated profile for every save test. Freeze the candidate SHA, record public asset hashes, browser, device, mode, map preference, seed and distinct seat ownership. Preserve sanitized evidence and report any injected wins, granted items, altered timers or forced positions.
+
+1. **Profile integrity.** Compare an older cloud payload one shard ahead against a local profile with clues, encounters, Reviews, discoveries and Workshop receipts. Reverse order, retry, reload and interrupt a write. Require no unintended erasure or double grants. Test a completed Review followed by Quit before another reward, then resume or start fresh.
+2. **Campaign routes.** On clean and migrated storage compare default, classic and map. Cross every bracket boundary, verify three usable choices and every management count. Distinguish generated, reachable and actually visited services. Test a hidden replacement plus Restructuring with Overtime, pending Mystery target, final Closet reservation and a stale vote.
+3. **Personal service flows.** Two players take different Break Room choices. Hold the lead screen open, then leave. Interrupt R&D at confirm. Reserve and buy back once. Enter Lost & Found by actual discovery. Reclaim a declined choice, rebuild, cancel, repeat and reload. Compare both inventories and permanent upgrades.
+4. **Economy.** Price a snack twice with and without an intruder. Compare personal and allied Heart Root, door, boss and shop benefits. Hold a discounted or capped Charm, reacquire it, fill all slots, cancel the deposit and confirm no windfall. Repeat after resume.
+5. **Risk and discovery.** Accept and decline personal Wagers, combine legal risks and reject contradictions. Test standard and side-door Reviews, detour payouts, discovery credit on defeat and shortcut exclusions. Try mixed progression, a single hero changing dials, divergent votes, paused services and all secret forms. Verify future visits reflect discoveries without losing ordinary exits.
+6. **File.** Meet each mimic and recurring employee, beat replacement and optional management, confirm no extra progression. Verify all File sections, hints, search and redaction totals. Recover missed clues across campaigns. Leave pending items unowned. Check that two distinct same-duration competitive wins survive and a repeated result is ignored.
+7. **Public clients.** Use two physical devices across Wi-Fi and cellular. Copy sanitized reports from both players before and after acceptance, join by code, clear a room, select different gates, interrupt a connection and restore it. Exercise touch controls, camera, safe areas, modal dismissal and background recovery. Repeat with three and four clients for tied ballots and teams.
+8. **Finals.** Reverse hosts in Duel, complete PvPvE and play natural short and longest routes through final confrontations without forced wins, healing or skipped bosses. Confirm combat, carried builds, matching results and rematch on all clients. Use the archived per-ID scenarios below, replacing any superseded claims with current expectations.
+
+## Runtime rows
+
+- [ ] 01.14 · Two independent browsers with roles reversed
+- [ ] 01.15 · Non-Crawl control and hazard fidelity
+- [ ] 01.16 · Both results and lobby rematch under lag
+- [ ] 02.36 · Boss death during transfer
+- [ ] 02.37 · Last defender falls with multiple visitors
+- [ ] 02.38 · Conflicting same-frame kills and retreat
+- [ ] 02.39 · Duplicate pickup or payout suppression
+- [ ] 02.40 · Every zone respects ticket allegiance
+- [ ] 02.41 · Connection loss mid-visit
+- [ ] 02.43 · Final and visitor guest shop exclusion
+- [ ] 03.21 · Survivor retains navigation after lead dies
+- [ ] 03.22 · Eligible co-op profiles credited once
+- [ ] 03.23 · Solo save isolation across rejoin
+- [ ] 04.24 · Boundary hit timing and simultaneous contested award
+- [ ] 04.25 · Host and guest results between frames
+- [ ] 04.28 · Simultaneous projectile credit and role continuity
+- [ ] 05.10 · Crawl standalone mini and main continuity
+- [ ] 05.12 · Barrage Hall standalone mini and main continuity
+- [ ] 05.14 · Crucible standalone mini and main continuity
+- [ ] 05.16 · Drum Vaults standalone mini and main continuity
+- [ ] 05.18 · Plunge standalone mini and main continuity
+- [ ] 05.20 · Mothlight Hollow standalone mini and main continuity
+- [ ] 05.22 · Trial Halls standalone mini and main continuity
+- [ ] 05.24 · Trap Vault standalone mini and main continuity
+- [ ] 05.27 · Camera and touch transitions
+- [ ] 05.28 · Attack telegraph readability and silhouette quality
+- [ ] 06.23 · Distinct usable paths across seeds and confirmed victory boundaries
+- [ ] 07.113 · Same-ID stale shop command after refresh
+- [ ] 07.114 · Guest Lucky Start and Second Draw
+- [ ] 07.44 · Remote merge conflicts
+- [ ] 07.45 · Unconfirmed rollback and interruption
+- [ ] 07.46 · Guest lifetime isolation
+- [ ] 07.58 · Bounty opportunity on shortest runs
+- [ ] 07.59 · All merchant skips and post-Drum standalone bosses
+- [ ] 07.60 · Twin Lessons after prior picks
+- [ ] 07.91 · First usable Duo on shortest route
+- [ ] 07.92 · Simultaneous statuses under rollback
+- [ ] 07.93 · Real offer exhaustion and duplicate rewards
+- [ ] 07.99 · Last frame and objective-specific deadline visibility
+- [ ] 08.07 · Rejoin during pending vote
+- [ ] 09.02 · Solo regressions
+- [ ] 09.03 · Workshop regressions
+- [ ] 09.04 · Charm and Duo regressions
+- [ ] 09.05 · Graph invariants and complete short run
+- [ ] 09.06 · Maximum run
+- [ ] 09.07 · Co-op and multiplayer regression matrix
+- [ ] 09.08 · Public guest joins and plays
+- [ ] 09.09 · Time to synergy and first Duo
+- [ ] 09.10 · Healing and damage
+- [ ] 09.11 · Fight duration
+- [ ] 09.12 · Shards per minute
+- [ ] 09.13 · Independent per-mode pass and failure report
+- [ ] 16.34 · No leaks via labels or totals
+- [ ] 17.15 · Campaign transport and relay fallback
+- [ ] 17.16 · Disconnect and rejoin continuity
+- [ ] 17.17 · Device synchronization without drift
+- [ ] 17.18 · Simultaneous independent routes under load
+- [ ] 17.23 · Physical mobile layout and performance
+- [ ] 17.24 · Camera, touch and focus recovery
+
+
+---
+
+## Archive through 3485b56
+
+These earlier findings, line numbers and instructions apply to previous revisions. Use the current index above or in [Audit 2](BBI-Audit-2.md) for status.
+
 ## Updated verification gate · f3cd6b7
 
 **Hold comprehensive testing.** Independent isolated and simulated checks are recorded in the [fix review](BBI-Audit-2.md). The earlier failed public join predates these changes. Test these cases on the eventual candidate.

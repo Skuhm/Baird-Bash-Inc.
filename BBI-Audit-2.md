@@ -1,5 +1,716 @@
 # BBI Audit 2 · Implementation review
 
+## Independent follow-up · hold Testing 1
+
+**402/567 (70.9%) strict implementation coverage.** This is a rolling implementation inventory, not a runtime pass rate. [Main reviewed at ef05c3c](https://github.com/Skuhm/Baird-Bash-Inc./commit/ef05c3c8561315ea51f1c1b266b855c26f45d682) includes the [attached handoff](BBI-Tasks-10-17-Audit-Handoff.md) byte for byte. Its final implementation reference is 2797def. I checked the repository revision itself. The [public page](https://skuhm.github.io/Baird-Bash-Inc./) matched index.html with SHA-256 `d24e54ce9d1815a4c0af7e628001217b6c77699014312fba70562c6b69212663`. HTML equality cannot identify a unique commit or establish device compatibility.
+
+[Current repair queue](BBI-Audit-2-Remediation.md) · [Testing 1 handoff](BBI-Testing-1-Handoff.md)
+
+### Scope and scoring
+
+Each of the 588 original IDs appears once in the current index. Only ✅ earns a point. ⚪ decisions leave the denominator. 🟡 partial, 🟠 disconnected, 🔴 missing, 🟣 incorrect and 🔵 requiring runtime verification earn zero. Keep original task weights of one point per requirement. The task and subsystem tables slice the same rows. This pass focuses on Tasks 10–17, regression fixes and their interactions. Unchanged earlier checks carry forward from the pinned audit, including the default-route access findings. An opt-in node can have working mechanics while its default navigation remains disconnected. This score must not be read as the proportion of a default run that is playable. Specific provisional numbers, future content and examples remain separate from requirements.
+
+Independent runs passed 157/157 standalone tests with `node --test *.test.cjs` and 398 assertions in 13 targeted scripts. From tests/ run each with Node, jsdom 26.1 and Three 0.128. Counts were audit2-cases 33, map 20, map-progression 33, services 29, rnd-lounge 29, mystery 20, risk 48, secrets 25, personnel 28, coop-services 68, coop-services-online 25, door-votes-online 19 and run-resume 21. These include extracted functions, forced stops, simulated links, scripted wins and stub rendering. Full device play, natural campaign finals, public join and Task 18 remain unverified. The prior intermittent test failures remain relevant even though this sample passed.
+
+### Evidence for the current index
+
+Line numbers below refer to [index.html at ef05c3c](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef05c3c8561315ea51f1c1b266b855c26f45d682/index.html) unless otherwise stated. Each letter groups checks sharing an execution path. Earlier source numbers below the archive heading apply only to their pinned builds.
+
+**A · Route and access.** newRun 7205, routeStart 19984, toRoute 20866, mapWanted/mapPref 23477–23489 and rbMapRoute 30244 select classic by default and map by saved preference or [map link](https://skuhm.github.io/Baird-Bash-Inc./?route=map). No automatic switch for all PvP modes was assumed. validate 20417, choices 20748, preview 20786 and mapInfo/mapDraw 23534–23547 connect route generation and previews. world-route.test.cjs 36–189 walks bracket boundaries, three exits, opponent forks and preparation. Corporate Directors are fixture-only (190). services 20795 counts generated, reachable and visited for analysis. Opening frequency ranges are hypotheses. The map's settle 20847 is separate from mapSettle 23518 calling settleStop. Existing route debt API use remains unproven. The title 505 and WORLD 20140 supply setting. Contrary to handoff L-9, career 20165 is called in pfSections 24564 and pfRender 24621. It shows seniority and bracket progress. No full promotion ladder or direct identity 20170 call found. Exact rank gates remain open.
+
+**B · Earlier systems.** Retain the matching ID and original E reference below for Tasks 1–9 where this review did not establish a change. Prior combat parity, campaign host settings, public rematch, device and reliability gaps remain. Startup, transport and lab evidence cannot close the full gameplay rows. Marketed campaign modes must use the campaign path, never the quick simulation as proof.
+
+**C · Break Room and Closet.** openStall 32884 dispatches by stage. breakArrive, safety, menu, choice and leave at 32868–32906 use personal visit state. closetStock 32959, buyBack 32995, buyHeal 33566, buy/sellSel/reroll 33707–33735 have live controls. svcCmd and svShop 32022–32051 validate stock identity. A future Closet can still disappear with an outstanding reservation. The previous intermittent full-slots test was green here.
+
+**D · History and respec.** histPick/histBuy 32849–32859 use run-services.js 41–82. Hidden stop 20031 now calls lfGrant 33008. openStall reaches lostFoundOpen 33057. lfCheck/lfApply 33025–33043 and lfDoReclaim/lfDoRebuild 33114–33180 consume visit state and validate the build. The old missing-entry finding is superseded. Checkpoint scope and the Mystery compensation issue limit persistence and value guarantees.
+
+**E · R&D.** openRnd 33239 → renderRnd 33260 → rndDo 33303. rnd-lounge.js 76–143 filters power caps, trigger survival, conversion, sacrifice and weighted outcomes. Refinement increases a selected power level. Property selection and every trigger-specific limit remain unproven. Transference, replication and fusion were not scored as missing.
+
+**F · Regression fixes.** stopSettle 20056–20063 and wkBossDepth 24972 use bossWon. pzEnd 31285–31294 consumes confirmed kills and the early finish fallback. mwGiveBack 30560 and mwCmd 30571–30600 preserve refused tickets but still allow implicit borrowing and block the resident leader from leaving. Three-seat FFA rules agree (invasion-rules.js 13–15, HTML 35328). healBook 33559 still switches keys with team composition. netCheckUi 28595, 28636 and 28645 still hides guest diagnostics after acceptance.
+
+**G · Lounge.** loungeEarn 33325, openLounge 33336, loungeOptions 33354 and loungeDo 33406 grant the pass and three choices. loungeIntel, loungeRestructure, rsBallotOn and prefDeal 33418–33531 perform the effects. routeRevalidate 33509 reapplies replacements and clears votes, but warns on errors and catches post-change failures. Exercise rollback of pending deals and obligations.
+
+**H · Mystery.** mystery.js 109–256 defines category content and gates, 285–345 prioritizes unseen options and records grants. mysCtx 33922, mysEnter 33961, mysDo 33996 and mysCancel through mysRevalidate 34025–34065 connect choices, later payoffs and invalidation. mysGive 33938–33944 converts duplicate or unreturnable deposits at full base price, ignoring the resale cap in sellValue 33616. The normal contract test returns the item and does not exclude this case.
+
+**I · Wager and Overtime.** wgRoomStart, wgTake, wgDecline and wgRoomEnd 22145–22245 attach personal choices to encounters. optional-risk.js 87–100 and 185–203 constrain combinations and placement. otNodes, otChoice and otGo 22035–22083 gate escalation. Host discoveries transfer at 19992 and 30248. Thresholds are provisional.
+
+**J · Reviews.** optional-risk.js 211–232 defines three live examples among 17 opponents. Further bespoke variants are coverage gaps, not fourteen new mandatory designs. riskStopDoors 22115 and riskBeat 22121–22132 gate and pay them. secSideDoor 23705 bypasses the ordinary offer. wkEvent 24809–24815 holds records, metaRunEnd 24905 and runResume 33827 flush, toMenu 34378 does not. A fresh run after quitting may lose credit.
+
+**K · Secrets.** plan 21093, validate 21183, reveal 21285 and secReveal 23646 feed secSideDoor 23705, secHubTick 23742 and secRoomSetup/secRoomTick 23820–23881. The four route forms are present. A replacement can change a shared destination without a ballot. Check detour reward entitlement and prove the skipped route never dispatches payout, credit or Wager events. A zero-valued rule result alone is insufficient.
+
+**L · Crossroads.** crossPick/crossNext/crossLook 21400–21407, secCrossBuild 23716, secRescueSetup 23843 and wkSettleDisc 23616 link variants, ordinary fallback and rescues. Quit and profile replacement complicate persistence. Existing Workshop refund evidence remains pinned to Task 7.
+
+**M · Encounters.** pfRoomSetup through pfRoomTick 24246–24386 drive the disguise, spirit and mimic tells. pfStandIn, pfExtraGo and grants 24400–24480 distinguish replacements and extra fights. Confirm real opponent credit for impostors. personnel.js 229–247 filters pending rewards. Forged Badge and Audit Trail have records but no playable registry entries. No invented items or fixed balancing decisions are assumed.
+
+**N · File.** pfCrossBuild 24481, pfSections 24563–24605 and pfOpen/pfRender 24607–24636 connect profile, reviews, manual, staff, management, recipes, assets, confidential entries and history. personnel.js 335–375 filters visibility. Co-op lacks the solo desk and Records interaction. Verify hidden totals and search across devices.
+
+**O · Accomplishments and investigation.** personnel.js 250–291 and 295–324 feed pfAward 24217 and pfClue 24227. pfMatch 24542–24546 is called at 30881. PvP clears runId at 30861 and 31045. In an isolated call with a blank profile, winning Duel at 120.1, 120.4 and 121.1 seconds gave cumulative credits 1, 1, 2. Rounded time plus mode collides without a match ID (personnel.js 109–114). This was a synthetic input test, not three live matches. Credit is held in memory. The investigation ending remains deferred.
+
+**P · Shared state.** rbCmd 29869, rbUi 30414 and guestSvcTick/svcCmd 32013–32034 route independent service inputs. tests/coop-services-online.cjs 1–10 and 36 onward inject stops and verify two rendered clients, temporary interruption, ballots and a mimic. The tests support regression closure for the earlier freezes and divergent doors within this scope. The lead's g.ui still stops update at 34122. A stalled client, mixed unlocks and public relay behavior need separate checks.
+
+**Q · Recovery and a newly reproduced data-loss risk.** runCkptOn 33761 limits checkpoints to non-practice solo map play. runSave/runLoad/runResume 33769–33827 restore selected snapshots. mergeSave 24723–24749 accepts a higher lifetime total and resets absent newer profile sections. In a disposable tests/net-lab.cjs page I set a valid friendly mimic count of three and a discovered clue, verified both survived Personnel.clean, then applied an older-format payload with total one higher, one shard, one run and no pf. mergeSave returned true. Both entries disappeared. initSaves 24775–24796 loads local first and conditionally applies a cloud document before saving. This confirms the merge hazard in isolation. No real save was touched. Public cloud availability and incidence remain unknown. This raises L-7 to a priority repair.
+
+## By task on the reviewed branch
+
+| Scope | ✅ | 🟡 | 🟠 | 🔴 | 🟣 | ⚪ | 🔵 | Credit | Strict |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 · Real campaign Duel | 12 | 0 | 0 | 0 | 1 | 0 | 3 | 12/16 | 75.0% |
+| 2 · Invasions | 33 | 3 | 0 | 0 | 1 | 0 | 7 | 33/44 | 75.0% |
+| 3 · Co-op and competitive modes | 20 | 7 | 3 | 7 | 0 | 2 | 3 | 20/40 | 50.0% |
+| 4 · Possession and Arena | 22 | 3 | 0 | 0 | 0 | 1 | 3 | 22/28 | 78.6% |
+| 5 · Encounters | 13 | 0 | 5 | 0 | 0 | 0 | 10 | 13/28 | 46.4% |
+| 6 · Branching map | 3 | 4 | 15 | 0 | 0 | 0 | 1 | 3/23 | 13.0% |
+| 7 · Progression and builds | 93 | 6 | 0 | 0 | 0 | 3 | 12 | 93/111 | 83.8% |
+| 8 · Votes | 5 | 1 | 0 | 0 | 0 | 1 | 1 | 5/7 | 71.4% |
+| 9 · Integrated proof | 1 | 0 | 0 | 0 | 0 | 0 | 12 | 1/13 | 7.7% |
+| 10 · World and routing | 24 | 4 | 1 | 0 | 0 | 5 | 0 | 24/29 | 82.8% |
+| 11 · Services and history | 38 | 3 | 0 | 0 | 0 | 0 | 0 | 38/41 | 92.7% |
+| 12 · R&D and Lounge | 21 | 4 | 0 | 0 | 0 | 4 | 0 | 21/25 | 84.0% |
+| 13 · Mystery | 24 | 2 | 0 | 0 | 1 | 0 | 0 | 24/27 | 88.9% |
+| 14 · Optional difficulty | 18 | 4 | 0 | 0 | 0 | 0 | 0 | 18/22 | 81.8% |
+| 15 · Discovery and Crossroads | 24 | 9 | 0 | 0 | 0 | 2 | 0 | 24/33 | 72.7% |
+| 16 · Encounters and records | 43 | 11 | 0 | 0 | 1 | 3 | 1 | 43/56 | 76.8% |
+| 17 · Integration and recovery | 8 | 10 | 0 | 0 | 0 | 0 | 6 | 8/24 | 33.3% |
+| **Overall** | 402 | 71 | 24 | 7 | 4 | 21 | 59 | 402/567 | 70.9% |
+
+## By subsystem on the reviewed branch
+
+| Scope | ✅ | 🟡 | 🟠 | 🔴 | 🟣 | ⚪ | 🔵 | Credit | Strict |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Campaign PvP | 12 | 0 | 0 | 0 | 1 | 0 | 3 | 12/16 | 75.0% |
+| Invasions | 33 | 3 | 0 | 0 | 1 | 0 | 7 | 33/44 | 75.0% |
+| Shared play | 17 | 3 | 0 | 0 | 0 | 0 | 3 | 17/23 | 73.9% |
+| Host rules | 3 | 4 | 3 | 7 | 0 | 2 | 0 | 3/17 | 17.6% |
+| Possession | 10 | 0 | 0 | 0 | 0 | 1 | 1 | 10/11 | 90.9% |
+| Arena | 12 | 3 | 0 | 0 | 0 | 0 | 2 | 12/17 | 70.6% |
+| Encounters | 13 | 0 | 5 | 0 | 0 | 0 | 10 | 13/28 | 46.4% |
+| Route graph | 3 | 4 | 15 | 0 | 0 | 0 | 1 | 3/23 | 13.0% |
+| Workshop | 40 | 3 | 0 | 0 | 0 | 0 | 3 | 40/46 | 87.0% |
+| Builds | 34 | 3 | 0 | 0 | 0 | 3 | 3 | 34/40 | 85.0% |
+| Discovery benefits | 17 | 0 | 0 | 0 | 0 | 0 | 5 | 17/22 | 77.3% |
+| Settlement | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 2/3 | 66.7% |
+| Navigation | 5 | 1 | 0 | 0 | 0 | 1 | 1 | 5/7 | 71.4% |
+| Verification | 1 | 0 | 0 | 0 | 0 | 0 | 12 | 1/13 | 7.7% |
+| World | 14 | 3 | 0 | 0 | 0 | 4 | 0 | 14/17 | 82.4% |
+| Hybrid routing | 10 | 1 | 1 | 0 | 0 | 1 | 0 | 10/12 | 83.3% |
+| Break Room | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11/11 | 100.0% |
+| Utility Closet | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 12/13 | 92.3% |
+| Respec | 15 | 2 | 0 | 0 | 0 | 0 | 0 | 15/17 | 88.2% |
+| R&D | 12 | 2 | 0 | 0 | 0 | 3 | 0 | 12/14 | 85.7% |
+| Lounge | 9 | 2 | 0 | 0 | 0 | 1 | 0 | 9/11 | 81.8% |
+| Mystery | 24 | 2 | 0 | 0 | 1 | 0 | 0 | 24/27 | 88.9% |
+| Escalation | 18 | 4 | 0 | 0 | 0 | 0 | 0 | 18/22 | 81.8% |
+| Secrets | 18 | 6 | 0 | 0 | 0 | 2 | 0 | 18/24 | 75.0% |
+| Crossroads | 6 | 3 | 0 | 0 | 0 | 0 | 0 | 6/9 | 66.7% |
+| Secret encounters | 13 | 5 | 0 | 0 | 0 | 0 | 0 | 13/18 | 72.2% |
+| Personnel File | 26 | 5 | 0 | 0 | 1 | 0 | 1 | 26/33 | 78.8% |
+| Investigation | 4 | 1 | 0 | 0 | 0 | 3 | 0 | 4/5 | 80.0% |
+| Recovery | 5 | 9 | 0 | 0 | 0 | 0 | 4 | 5/18 | 27.8% |
+| Controls | 3 | 1 | 0 | 0 | 0 | 0 | 2 | 3/6 | 50.0% |
+| **Overall** | 402 | 71 | 24 | 7 | 4 | 21 | 59 | 402/567 | 70.9% |
+
+## Current row index
+
+Each ID keeps its original definition. Trace letters refer to the evidence above. B and unchanged legacy items use the original pinned evidence. Read this index before historical tables.
+
+| ID | Status | Requirement | Trace |
+|---|---|---|---|
+| 01.01 | ✅ | Friends entry and room codes | B |
+| 01.02 | ✅ | Default Duel with exactly two seats | B |
+| 01.03 | ✅ | Real campaign opening per side | B |
+| 01.04 | ✅ | Independent room state and routes | B |
+| 01.05 | ✅ | Separate Duel builds and wallets | B |
+| 01.06 | ✅ | Real enemies, objectives and rewards | B |
+| 01.07 | ✅ | Completion wait instead of wave timer | B |
+| 01.08 | ✅ | Final confrontation carries builds | B |
+| 01.09 | ✅ | Result and draw display | B |
+| 01.10 | ✅ | No PvP shards or milestones | B |
+| 01.11 | 🟣 | Full build interactions against rival heroes | B |
+| 01.12 | ✅ | Fallback regression source | B |
+| 01.13 | ✅ | Host result regression source | B |
+| 01.14 | 🔵 | Two independent browsers with roles reversed | B |
+| 01.15 | 🔵 | Non-Crawl control and hazard fidelity | B |
+| 01.16 | 🔵 | Both results and lobby rematch under lag | B |
+| 02.01 | ✅ | Visitor Pass · 20 run gold | B |
+| 02.02 | ✅ | Visitor Pass · rivals | B |
+| 02.03 | ✅ | Visitor Pass · enemy targeting set to ignore | B |
+| 02.04 | ✅ | Visitor Pass · retreat free | B |
+| 02.05 | ✅ | Bounty Notice · 10 run gold | B |
+| 02.06 | ✅ | Bounty Notice · marked resident | B |
+| 02.07 | ✅ | Bounty Notice · enemy targeting set to attack | B |
+| 02.08 | ✅ | Bounty Notice · retreat free | B |
+| 02.09 | ✅ | Overtime Contract · 12 run gold | B |
+| 02.10 | ✅ | Overtime Contract · rivals | B |
+| 02.11 | ✅ | Overtime Contract · enemy targeting set to ignore | B |
+| 02.12 | ✅ | Overtime Contract · retreat locked while defended | B |
+| 02.13 | ✅ | Eviction Order · 8 run gold | B |
+| 02.14 | ✅ | Eviction Order · hostile invaders with three sides | B |
+| 02.15 | ✅ | Eviction Order · enemy targeting set to attack | B |
+| 02.16 | ✅ | Eviction Order · retreat free and automatic on clearance | B |
+| 02.17 | ✅ | No separate Duel allowance | B |
+| 02.18 | ✅ | Shop affordability and enable toggle | B |
+| 02.19 | ✅ | Attacked home departure block | B |
+| 02.20 | ✅ | Defender warning | B |
+| 02.21 | ✅ | Refused solo join keeps ticket | B |
+| 02.22 | ✅ | Consume once on accepted spawn | B |
+| 02.23 | ✅ | Empty home freeze | B |
+| 02.24 | ✅ | Restore lead position and damage | B |
+| 02.25 | ✅ | No stale attacks from absent fighters | B |
+| 02.26 | ✅ | Invader death eliminates | B |
+| 02.27 | ✅ | Visitor loot and pick suppression | B |
+| 02.28 | 🟡 | Shared-home ticket ownership | F |
+| 02.29 | ✅ | Any teammate can buy | B |
+| 02.30 | 🟣 | Any teammate can depart | F |
+| 02.31 | ✅ | Stale shared visit preserves original ownership | F |
+| 02.32 | 🟡 | One traveling wallet and combat state | B |
+| 02.33 | ✅ | Multiple simultaneous intruders | B |
+| 02.34 | ✅ | Three hostile sides | B |
+| 02.35 | ✅ | Occupied home continues under teammate | B |
+| 02.36 | 🔵 | Boss death during transfer | B |
+| 02.37 | 🔵 | Last defender falls with multiple visitors | B |
+| 02.38 | 🔵 | Conflicting same-frame kills and retreat | B |
+| 02.39 | 🔵 | Duplicate pickup or payout suppression | B |
+| 02.40 | 🔵 | Every zone respects ticket allegiance | B |
+| 02.41 | 🔵 | Connection loss mid-visit | B |
+| 02.42 | 🟡 | Stable first-contact ownership across visitor changes | B |
+| 02.43 | 🔵 | Final and visitor guest shop exclusion | B |
+| 02.44 | ✅ | Consistent three-way rule copies | F |
+| 03.01 | ✅ | Co-op campaign for two to four | B |
+| 03.02 | ✅ | Shared rooms, enemies and bosses | B |
+| 03.03 | ✅ | Separate fighter builds and reward queues | B |
+| 03.04 | ✅ | Individual shop stock and choices | B |
+| 03.05 | ✅ | Down and room rescue | B |
+| 03.06 | ✅ | No ordinary friendly fire or tickets | B |
+| 03.07 | ✅ | Personal co-op gold | B |
+| 03.08 | ✅ | Personal shop debits and sale proceeds | B |
+| 03.09 | 🟡 | Personal recovery spending in rival worlds | F |
+| 03.10 | ✅ | Campaign three-way | B |
+| 03.11 | ✅ | Campaign FFA | B |
+| 03.12 | ✅ | Teams paired co-op | B |
+| 03.13 | ✅ | Teams separate worlds | B |
+| 03.14 | ✅ | Alternating P1+P3 allegiance | B |
+| 03.15 | ✅ | Teams friendly-fire filter | B |
+| 03.16 | ✅ | Shared campaign PvPvE | B |
+| 03.17 | ✅ | Permanent shared elimination | B |
+| 03.18 | ✅ | Last surviving team wins | B |
+| 03.19 | 🟡 | Accurate campaign description | B |
+| 03.20 | 🟡 | Strict two-versus-two roster | B |
+| 03.21 | 🔵 | Survivor retains navigation after lead dies | B |
+| 03.22 | 🔵 | Eligible co-op profiles credited once | B |
+| 03.23 | 🔵 | Solo save isolation across rejoin | B |
+| 03.24 | ✅ | Normal campaign acquisition default | B |
+| 03.25 | ✅ | Independent mode invasions toggle | B |
+| 03.26 | ✅ | Shared-run setting broadcast | B |
+| 03.27 | 🟠 | Campaign balanced preset | B |
+| 03.28 | 🟠 | Campaign unrestricted stacking | B |
+| 03.29 | 🟠 | Campaign base kits | B |
+| 03.30 | 🔴 | Campaign Choose option | B |
+| 03.31 | 🔴 | Campaign Random option | B |
+| 03.32 | 🔴 | Campaign Earn on Hit option | B |
+| 03.33 | 🔴 | Campaign PvP bot fill | B |
+| 03.34 | 🔴 | Host Workshop opt-out in campaign PvP | B |
+| 03.35 | 🟡 | Effective rules before play | B |
+| 03.36 | 🟡 | Waiting and forfeit explanation | B |
+| 03.37 | ⚪ | Final cadence and checkpoint payouts as permanent design | B |
+| 03.38 | ⚪ | Legacy PvP scoring, sabotage, death options, timer and seed policies pending reconciliation | B |
+| 03.39 | 🔴 | Intermittent host trial setting | B |
+| 03.40 | 🔴 | Nonlethal checkpoint return and normal winner pick | B |
+| 03.41 | 🟡 | Approximate rival progress | B |
+| 03.42 | 🟡 | Equal application of host Workshop bonuses | B |
+| 04.01 | ✅ | Online selection | B |
+| 04.02 | ✅ | One hero plus up to three spirits | B |
+| 04.03 | ✅ | Live threat control | B |
+| 04.04 | ✅ | Credited lethal role transfer | B |
+| 04.05 | ✅ | Former hero returns to pool | B |
+| 04.06 | ✅ | Continuing dungeon and role state | B |
+| 04.07 | ✅ | Visible objective | B |
+| 04.08 | ✅ | Empty room and disconnect fallback | B |
+| 04.09 | ⚪ | Exact victory rule and advanced antagonist controls | B |
+| 04.10 | ✅ | Continuous circular world | B |
+| 04.11 | ✅ | Four random distinct sectors | B |
+| 04.12 | ✅ | Optional immediate rush | B |
+| 04.13 | ✅ | Immediate center combat | B |
+| 04.14 | ✅ | Rival locks until all bosses die | B |
+| 04.15 | ✅ | One or two boss draw | B |
+| 04.16 | ✅ | Three random options per milestone | B |
+| 04.17 | 🟡 | Single last-killer award | B |
+| 04.18 | 🟡 | Elimination and last survivor | B |
+| 04.19 | ✅ | Outer zone objective | B |
+| 04.20 | ✅ | Inner zone objective | B |
+| 04.21 | ✅ | Recognizable second-room mini | B |
+| 04.22 | ✅ | Hybrid mechanical identity | B |
+| 04.23 | ✅ | Combined center hazards | B |
+| 04.24 | 🔵 | Boundary hit timing and simultaneous contested award | B |
+| 04.25 | 🔵 | Host and guest results between frames | B |
+| 04.26 | ✅ | Boss objective uses confirmed defeats | F |
+| 04.27 | ✅ | Time-goal end when campaign finishes early | F |
+| 04.28 | 🔵 | Simultaneous projectile credit and role continuity | B |
+| 04.29 | 🟡 | Short hands and rejected milestone claims | B |
+| 05.01 | 🟠 | Separate 3–5 room stretches | A |
+| 05.02 | 🟠 | Standalone merchant stops | A |
+| 05.03 | 🟠 | Standalone minis | A |
+| 05.04 | 🟠 | Standalone main bosses | A |
+| 05.05 | 🟠 | Independent opponent draw | A |
+| 05.06 | ✅ | Separate Chairman | A |
+| 05.07 | ✅ | Existing room variants and modifiers | A |
+| 05.08 | ✅ | Build retention at zone change | A |
+| 05.09 | ✅ | Crawl mechanics | A |
+| 05.10 | 🔵 | Crawl standalone mini and main continuity | A |
+| 05.11 | ✅ | Barrage Hall mechanics | A |
+| 05.12 | 🔵 | Barrage Hall standalone mini and main continuity | A |
+| 05.13 | ✅ | Crucible mechanics | A |
+| 05.14 | 🔵 | Crucible standalone mini and main continuity | A |
+| 05.15 | ✅ | Drum Vaults mechanics | A |
+| 05.16 | 🔵 | Drum Vaults standalone mini and main continuity | A |
+| 05.17 | ✅ | Plunge mechanics | A |
+| 05.18 | 🔵 | Plunge standalone mini and main continuity | A |
+| 05.19 | ✅ | Mothlight Hollow mechanics | A |
+| 05.20 | 🔵 | Mothlight Hollow standalone mini and main continuity | A |
+| 05.21 | ✅ | Trial Halls mechanics | A |
+| 05.22 | 🔵 | Trial Halls standalone mini and main continuity | A |
+| 05.23 | ✅ | Trap Vault mechanics | A |
+| 05.24 | 🔵 | Trap Vault standalone mini and main continuity | A |
+| 05.25 | ✅ | Procedural enemy rig animation | A |
+| 05.26 | ✅ | Custom hero animation states | A |
+| 05.27 | 🔵 | Camera and touch transitions | A |
+| 05.28 | 🔵 | Attack telegraph readability and silhouette quality | A |
+| 06.01 | 🟠 | Default seeded routing | A |
+| 06.02 | 🟠 | Frozen starting bracket | A |
+| 06.03 | 🟠 | Two to five ordinary lanes | A |
+| 06.04 | 🟠 | Three start exits | A |
+| 06.05 | 🟠 | Three exits per mini | A |
+| 06.06 | 🟠 | Three exits per main | A |
+| 06.07 | 🟠 | Chairman convergence | A |
+| 06.08 | 🟠 | Pause map and M shortcut | A |
+| 06.09 | 🟠 | 0–1 wins · 3 Assignments, 2 Managers, 2 Directors, 1 Chief | A |
+| 06.10 | 🟠 | 2–3 wins · 4 Assignments, 3 Managers, 2 Directors, 1 Chief | A |
+| 06.11 | 🟠 | 4–5 wins · 5 Assignments, 3 Managers, 3 Directors, 1 Chief | A |
+| 06.12 | 🟠 | 6–7 wins · 6 Assignments, 4 Managers, 3 Directors, 1 Chief | A |
+| 06.13 | 🟠 | 8–9 wins · 7 Assignments, 4 Managers, 4 Directors, 1 Chief | A |
+| 06.14 | 🟠 | 10+ wins · 8 Assignments, 5 Managers, 4 Directors, 1 Chief | A |
+| 06.15 | 🟡 | Reproducible node content | A |
+| 06.16 | 🟡 | Distinct usable preparation alternatives | A |
+| 06.17 | ✅ | Campaign win recorded only at result | A |
+| 06.18 | ✅ | Practice and fixture victory exclusion | A |
+| 06.19 | ✅ | Recent duplicate result protection | A |
+| 06.20 | 🟡 | Map save and resume | A |
+| 06.21 | 🟠 | Map reward debt and claim API | A |
+| 06.22 | 🟡 | Stale choice rejection | A |
+| 06.23 | 🔵 | Distinct usable paths across seeds and confirmed victory boundaries | A |
+| 07.01 | ✅ | Character Workshop access | B |
+| 07.02 | ✅ | Three category headings | B |
+| 07.03 | ✅ | Single shard balance | B |
+| 07.04 | ✅ | Next effect and affordability | B |
+| 07.05 | ✅ | Results breakdown and discovery notices | B |
+| 07.06 | ✅ | Permanent cumulative purchases | B |
+| 07.07 | ✅ | Automatic start and retry | B |
+| 07.08 | ✅ | Legacy receipts and cheaper buyback | B |
+| 07.09 | ✅ | Equal-total revision protection | B |
+| 07.10 | ✅ | Failed synchronous save rollback | B |
+| 07.100 | ✅ | 60 percent normal multi cap and 85 with Deep Water | B |
+| 07.101 | ✅ | Direct hit versus echo separation | B |
+| 07.102 | ✅ | Growth counters and explicit trigger paths | B |
+| 07.103 | ✅ | Three base cards and dedicated 50 percent Duo roll | B |
+| 07.104 | ✅ | Current rarity and duplicate filters | B |
+| 07.105 | ✅ | Second Draw before dice | B |
+| 07.106 | 🟡 | Duo seen state only for real offers | B |
+| 07.107 | ✅ | Blueprint ownership after refund | B |
+| 07.108 | ✅ | Unknown recipe masking | B |
+| 07.109 | ✅ | First power hand width retained on reroll | B |
+| 07.11 | ✅ | Three distinct main boss refund gate | B |
+| 07.110 | ✅ | Skip already-wide and nonordinary hands | B |
+| 07.111 | ✅ | Better Finds 67-25-8 excludes starters | B |
+| 07.112 | ✅ | Backbeat separate from starter pool | B |
+| 07.113 | 🔵 | Same-ID stale shop command after refresh | B |
+| 07.114 | 🔵 | Guest Lucky Start and Second Draw | B |
+| 07.12 | ✅ | Exclude repeat, mini, Practice and Chairman marks | B |
+| 07.13 | ✅ | Refund preview and cancellation | B |
+| 07.14 | ✅ | Exact purchase-price refund | B |
+| 07.15 | ✅ | Keep blueprints and marks | B |
+| 07.16 | ✅ | Clear refunded Lucky Start preference | B |
+| 07.17 | ✅ | Tough Hide · 40, 180, 600, 1320, 2040 shards | B |
+| 07.18 | ✅ | Field Kit · 60, 480, 1440 shards | B |
+| 07.19 | ✅ | Second Wind · 1080 shards | B |
+| 07.20 | ✅ | Whetstone · 80, 300, 840, 1560, 2160 shards | B |
+| 07.21 | ✅ | Boss Bane · 160, 840, 1800 shards | B |
+| 07.22 | ✅ | Old Purse · 20, 360, 1080 shards | B |
+| 07.23 | ✅ | Lucky Start · 120 shards | B |
+| 07.24 | ✅ | Haggler · 240, 1200 shards | B |
+| 07.25 | ✅ | Spare Die · 60 shards | B |
+| 07.26 | ✅ | Wider Choice · 120 shards | B |
+| 07.27 | ✅ | Deep Shelves · 180 shards | B |
+| 07.28 | ✅ | Better Finds · 240 shards | B |
+| 07.29 | ✅ | Lost and Found · 40 shards | B |
+| 07.30 | ✅ | Bounty Doors · 80 shards | B |
+| 07.31 | ✅ | Backbeat · 120 shards | B |
+| 07.32 | ✅ | Twin Lessons · 160 shards | B |
+| 07.33 | ✅ | Room 4 plus clean 1 | B |
+| 07.34 | ✅ | First room bonus 16 | B |
+| 07.35 | ✅ | Mini 12 | B |
+| 07.36 | ✅ | Main 20 plus 5 per prior main | B |
+| 07.37 | ✅ | Distinct main bonus 10 | B |
+| 07.38 | ✅ | Chairman 100 | B |
+| 07.39 | ✅ | Practice 2, 4, Keeper 5, other boss 6 | B |
+| 07.40 | ✅ | Confirmed profile credit and settlement keys | B |
+| 07.41 | 🟡 | Atomic encounter settlement | B |
+| 07.42 | 🟡 | Write failure retry through suspension | B |
+| 07.43 | 🟡 | Run end idempotence beyond retained history | B |
+| 07.44 | 🔵 | Remote merge conflicts | B |
+| 07.45 | 🔵 | Unconfirmed rollback and interruption | B |
+| 07.46 | 🔵 | Guest lifetime isolation | B |
+| 07.47 | ✅ | Personal table flip reveal | B |
+| 07.48 | ✅ | Relic extraction reveal | B |
+| 07.49 | ✅ | Third-hit Drum reveal | B |
+| 07.50 | ✅ | Acquired Duo reveal | B |
+| 07.51 | ✅ | Recipe Book for actual acquisitions | B |
+| 07.52 | ✅ | Passed Charm fallback and fixed bonus listing | B |
+| 07.53 | ✅ | Only opened shop consumes benefit | B |
+| 07.54 | ✅ | Backbeat charge and nearest secondary hit | B |
+| 07.55 | ✅ | Bounty clean-room die | B |
+| 07.56 | ✅ | Twin Lessons pair selection and gold | B |
+| 07.57 | ✅ | First eligible wider offer per stretch | B |
+| 07.58 | 🔵 | Bounty opportunity on shortest runs | B |
+| 07.59 | 🔵 | All merchant skips and post-Drum standalone bosses | B |
+| 07.60 | 🔵 | Twin Lessons after prior picks | B |
+| 07.61 | ✅ | Five starting slots | B |
+| 07.62 | ✅ | Full reward row sells chosen Charm or declines | B |
+| 07.63 | ✅ | Shop requires sell first | B |
+| 07.64 | ✅ | Slot order affects hit | B |
+| 07.65 | ✅ | Stable original indices | B |
+| 07.66 | ✅ | Chosen or three-card opening Inspiration | B |
+| 07.67 | ✅ | First family influence | B |
+| 07.68 | ✅ | Additional Inspirations | B |
+| 07.69 | ✅ | Masteries | B |
+| 07.70 | ✅ | Power and level offers | B |
+| 07.71 | ✅ | Capped grants | B |
+| 07.72 | ✅ | Eligible evolution after rank three | B |
+| 07.73 | ✅ | 8 gold per unusable Trial level | B |
+| 07.74 | ✅ | Exhausted offer compensation | B |
+| 07.75 | ✅ | Rule changers | B |
+| 07.76 | ✅ | Pair-first Duo eligibility | B |
+| 07.77 | ✅ | One rank each | B |
+| 07.78 | ✅ | Both Duos possible per pair | B |
+| 07.79 | ✅ | Compatible synergy Charms | B |
+| 07.80 | ✅ | Mothlight fusion | B |
+| 07.81 | ✅ | Sale warning and retained unlock | B |
+| 07.82 | ✅ | Evolution hints | B |
+| 07.83 | ✅ | Room picks | B |
+| 07.84 | ✅ | Mini gifts | B |
+| 07.85 | ✅ | Main spoils | B |
+| 07.86 | ✅ | Activity rewards instead of upgrade nodes | B |
+| 07.87 | ✅ | Stretch completion log | B |
+| 07.88 | ✅ | Final payout | B |
+| 07.89 | 🟡 | Personal combat counters | B |
+| 07.90 | 🟡 | Acquisition history reflects presented offers | B |
+| 07.91 | 🔵 | First usable Duo on shortest route | B |
+| 07.92 | 🔵 | Simultaneous statuses under rollback | B |
+| 07.93 | 🔵 | Real offer exhaustion and duplicate rewards | B |
+| 07.94 | ⚪ | Sixth slot and midpoint experiments | B |
+| 07.95 | ⚪ | Phase 4.5 payout redesign | B |
+| 07.96 | ⚪ | Phase 5 balance changes | B |
+| 07.97 | ✅ | Distinguish attempted and defeated bosses for subsequent payout depth | F |
+| 07.98 | ✅ | Local room deadlines and failure penalty | B |
+| 07.99 | 🔵 | Last frame and objective-specific deadline visibility | B |
+| 08.01 | ✅ | Shared base map | A |
+| 08.02 | ✅ | Shared ordinary door selection | A |
+| 08.03 | ✅ | Two-seat guest tie | A |
+| 08.04 | ✅ | Three-seat majority | A |
+| 08.05 | ✅ | Four-seat guest-backed tie | A |
+| 08.06 | 🟡 | Revision-bound vote and one transition | A |
+| 08.07 | 🔵 | Rejoin during pending vote | A |
+| 08.08 | ⚪ | Equally supported guest ties and no-majority policy | A |
+| 09.01 | ✅ | Public HTML identity check | B |
+| 09.02 | 🔵 | Solo regressions | B |
+| 09.03 | 🔵 | Workshop regressions | B |
+| 09.04 | 🔵 | Charm and Duo regressions | B |
+| 09.05 | 🔵 | Graph invariants and complete short run | B |
+| 09.06 | 🔵 | Maximum run | B |
+| 09.07 | 🔵 | Co-op and multiplayer regression matrix | B |
+| 09.08 | 🔵 | Public guest joins and plays | B |
+| 09.09 | 🔵 | Time to synergy and first Duo | B |
+| 09.10 | 🔵 | Healing and damage | B |
+| 09.11 | 🔵 | Fight duration | B |
+| 09.12 | 🔵 | Shards per minute | B |
+| 09.13 | 🔵 | Independent per-mode pass and failure report | B |
+| 10.01 | ✅ | Baird Brawl Inc. identity | A |
+| 10.02 | ✅ | Win and defeat outcomes | A |
+| 10.03 | ✅ | Preserve profile keys | A |
+| 10.04 | ✅ | Retain Trial Halls and Trap Vault as zones | A |
+| 10.05 | ✅ | No forbidden standalone reward or obsolete nodes | A |
+| 10.06 | ✅ | Fortune 500 skyscraper framing | A |
+| 10.07 | 🟡 | Ordinary and yōkai employee identities | A |
+| 10.08 | 🟡 | Independent species, job and seniority | A |
+| 10.09 | 🟡 | Promotion progression toward CEO | A |
+| 10.10 | ✅ | Node and Assignment vocabulary | A |
+| 10.11 | ✅ | Policework mapping | A |
+| 10.12 | ✅ | Firefighting mapping | A |
+| 10.13 | ✅ | Extermination mapping | A |
+| 10.14 | ✅ | Manager tier presentation | A |
+| 10.15 | ✅ | Director tier presentation | A |
+| 10.16 | ✅ | Chief Executive designation for Chairman | A |
+| 10.17 | ✅ | Distinct reserved Founder tier | A |
+| 10.18 | ⚪ | Employee of the Month | A |
+| 10.19 | ⚪ | Drum profession choice | A |
+| 10.20 | ⚪ | Exact career gates | A |
+| 10.21 | ⚪ | Founder fight and ending | A |
+| 10.22 | ✅ | Branch between Managers | A |
+| 10.23 | ✅ | Branch or converge Directors | A |
+| 10.24 | ✅ | Choices matter beyond next fight | A |
+| 10.25 | ✅ | Meaningful preparation before first Director | A |
+| 10.26 | ✅ | Meaningful preparation before final | A |
+| 10.27 | ✅ | Profession-linked opponents | A |
+| 10.28 | 🟡 | No repeated same-tier opponent | A |
+| 10.29 | ✅ | Opening merchant access | A |
+| 10.30 | ✅ | Connected path and opponent preview | A |
+| 10.31 | ✅ | Danger preview | A |
+| 10.32 | 🟠 | Alternative corporate Directors | A |
+| 10.33 | ✅ | Separate generated, reachable and visited service accounting | A |
+| 10.34 | ⚪ | Exact opening service frequencies | A |
+| 11.01 | ✅ | Break Room Node | C |
+| 11.02 | ✅ | Unconditional safety | C |
+| 11.03 | ✅ | One partial heal | C |
+| 11.04 | ✅ | Exactly three activities | C |
+| 11.05 | ✅ | Always Take a Nap | C |
+| 11.06 | ✅ | Two rotating extras | C |
+| 11.07 | ✅ | Coffee temporary speed | C |
+| 11.08 | ✅ | Lunch run max HP | C |
+| 11.09 | ✅ | Bulletin Board intel | C |
+| 11.10 | ✅ | One choice or leave | C |
+| 11.11 | ✅ | Permanent amenity hooks | C |
+| 11.12 | ✅ | Merchant Powers | C |
+| 11.13 | ✅ | Merchant Charms | C |
+| 11.14 | ✅ | Consumables and recovery | C |
+| 11.15 | ✅ | Escalating reroll price | C |
+| 11.16 | ✅ | Charm sales | C |
+| 11.17 | ✅ | Inventory and affordability checks | C |
+| 11.18 | ✅ | Utility Closet identity | C |
+| 11.19 | ✅ | Eligible Inspiration stock | C |
+| 11.20 | ✅ | Eligible Mastery stock | C |
+| 11.21 | ✅ | One special under-counter deal | C |
+| 11.22 | ✅ | Later reservation | C |
+| 11.23 | ✅ | Buyback tracking | C |
+| 11.24 | 🟡 | Personal merchant ownership | C |
+| 11.25 | ✅ | Store real declined alternatives | D |
+| 11.26 | ✅ | Acquisition link | D |
+| 11.27 | ✅ | Personal source and cost | D |
+| 11.28 | ✅ | Tier and ownership | D |
+| 11.29 | ✅ | Dependencies and version | D |
+| 11.30 | 🟡 | Saved history | D |
+| 11.31 | ✅ | Secret or puzzle access | D |
+| 11.32 | ✅ | Reclaim against owned item | D |
+| 11.33 | ✅ | Rebuild equivalent quantity | D |
+| 11.34 | ✅ | Rebuild equivalent type | D |
+| 11.35 | ✅ | Rebuild cost budget | D |
+| 11.36 | ✅ | Preview and cancel | D |
+| 11.37 | ✅ | Family and Duo revalidation | D |
+| 11.38 | ✅ | Charm capacity validation | D |
+| 11.39 | 🟡 | Prevent resale and repeat value | D |
+| 11.40 | ✅ | Legacy rebuild without invented history | D |
+| 11.41 | ✅ | Isolate permanent refunds | D |
+| 12.01 | ✅ | R&D destination | E |
+| 12.02 | ✅ | Three distinct legal procedures when feasible | E |
+| 12.03 | ✅ | Fewer when constrained | E |
+| 12.04 | ✅ | Decline | E |
+| 12.05 | ✅ | One confirmed operation | E |
+| 12.06 | ✅ | No mandatory currency | E |
+| 12.07 | ✅ | Sacrifice destroys to strengthen | E |
+| 12.08 | ✅ | Equivalent cross-family Conversion | E |
+| 12.09 | ✅ | Compatible randomized Experimentation | E |
+| 12.10 | ✅ | Disclosed risk | E |
+| 12.11 | 🟡 | Refine chosen property | E |
+| 12.12 | ✅ | Consequence preview | E |
+| 12.13 | 🟡 | Preserve caps and trigger limits | E |
+| 12.14 | ✅ | Preserve Duo legality | E |
+| 12.15 | ⚪ | Transference | E |
+| 12.16 | ⚪ | Replication | E |
+| 12.17 | ⚪ | Fusion as R&D procedure | E |
+| 12.18 | ✅ | Restricted early Lounge | G |
+| 12.19 | ✅ | Visible locked access | G |
+| 12.20 | ✅ | Earned admission without consuming an exit | G |
+| 12.21 | ✅ | Exactly three privileges | G |
+| 12.22 | ✅ | Insider Information reveals rewards and encounters | G |
+| 12.23 | ✅ | Corporate Restructuring changes future options | G |
+| 12.24 | ✅ | Preferential Treatment exclusive benefit | G |
+| 12.25 | 🟡 | Revalidate paths and counts | G |
+| 12.26 | 🟡 | Revalidate pending events, secret links and votes | G |
+| 12.27 | ✅ | Protect settled Nodes | G |
+| 12.28 | ✅ | Personal versus group scope | G |
+| 12.29 | ⚪ | Exact Lounge career gate | G |
+| 13.01 | ✅ | Question-mark destination | H |
+| 13.02 | ✅ | Encounters | H |
+| 13.03 | ✅ | Dilemmas | H |
+| 13.04 | ✅ | Contracts | H |
+| 13.05 | ✅ | Discoveries | H |
+| 13.06 | ✅ | Wildcards | H |
+| 13.07 | ✅ | Prefer unseen | H |
+| 13.08 | ✅ | No same-run repeat | H |
+| 13.09 | ✅ | Remaining reachable targets | H |
+| 13.10 | ✅ | Capability and prior-choice checks | H |
+| 13.11 | ✅ | Decline material risk | H |
+| 13.12 | ✅ | Ability and Charm conditions | H |
+| 13.13 | ✅ | Resource conditions | H |
+| 13.14 | ✅ | Profession, rank and knowledge conditions | H |
+| 13.15 | ✅ | Immediate effect | H |
+| 13.16 | ✅ | Temporary effect | H |
+| 13.17 | ✅ | Run-long effect | H |
+| 13.18 | 🟡 | Persistent discovery or unlock | H |
+| 13.19 | ✅ | Stable effect ID and prerequisites | H |
+| 13.20 | ✅ | Expiration | H |
+| 13.21 | ✅ | Cancellation | H |
+| 13.22 | 🟡 | Exactly-once resolution | H |
+| 13.23 | ✅ | Invalid target recovery | H |
+| 13.24 | 🟣 | Return committed equipment | H |
+| 13.25 | ✅ | Delayed payoff | H |
+| 13.26 | ✅ | Recurring character | H |
+| 13.27 | ✅ | Brief skippable interaction | H |
+| 14.01 | ✅ | Wager from first eligible Room | I |
+| 14.02 | ✅ | Compatible achievable objective | I |
+| 14.03 | ✅ | Disclose stake and return | I |
+| 14.04 | ✅ | Personal acceptance and settlement | I |
+| 14.05 | ✅ | Overtime after first Assignment | I |
+| 14.06 | ✅ | Replace one Assignment | I |
+| 14.07 | ✅ | Keep three to five rooms | I |
+| 14.08 | ✅ | Profession-specific change | I |
+| 14.09 | ✅ | Preview danger and higher payout | I |
+| 14.10 | ✅ | Preserve normal alternative | I |
+| 14.11 | 🟡 | Ordinary opponent defeat gate | J |
+| 14.12 | 🟡 | Review preview and opt-in | J |
+| 14.13 | ✅ | Manager Review example | J |
+| 14.14 | ✅ | Director Review example | J |
+| 14.15 | ✅ | Chief Review example | J |
+| 14.16 | 🟡 | Changed mechanics by opponent | J |
+| 14.17 | ✅ | Compensation preview | J |
+| 14.18 | ✅ | Discovery combinations | I |
+| 14.19 | ✅ | Compatible stacking | I |
+| 14.20 | ✅ | Reject contradictions | I |
+| 14.21 | ✅ | Group escalation ballot | J |
+| 14.22 | 🟡 | Exactly-once compensation | J |
+| 15.01 | ✅ | Accessible secrets | K |
+| 15.02 | ✅ | Intermediate secrets | K |
+| 15.03 | ✅ | Obscure secrets | K |
+| 15.04 | ✅ | Knowledge-first access | K |
+| 15.05 | ✅ | Explicit progression gates | K |
+| 15.06 | 🟡 | Discovery retained on failure | K |
+| 15.07 | ✅ | Procedural Proficiency | K |
+| 15.08 | ✅ | Execution Mastery | K |
+| 15.09 | ✅ | Reachable clues and solutions | K |
+| 15.10 | ✅ | Solo alternative | K |
+| 15.11 | ✅ | Observation puzzle | K |
+| 15.12 | ✅ | Interaction or execution puzzle | K |
+| 15.13 | ✅ | Multi-run clue | K |
+| 15.14 | ✅ | Hidden Node reveal | K |
+| 15.15 | ✅ | Hidden Connection edge | K |
+| 15.16 | 🟡 | Detour with intended return | K |
+| 15.17 | 🟡 | Hidden Replacement with equivalent duties | K |
+| 15.18 | ✅ | Discovered Assignment shortcut | K |
+| 15.19 | 🟡 | No skipped payout | K |
+| 15.20 | 🟡 | No skipped progression | K |
+| 15.21 | 🟡 | No skipped Wager | K |
+| 15.22 | ✅ | Keep mandatory fights | K |
+| 15.23 | ✅ | Separate skipped and cleared counts | K |
+| 15.24 | ✅ | Reusable milestone hook | K |
+| 15.25 | ⚪ | Endless mode | K |
+| 15.26 | ⚪ | Formal speedrun categories | K |
+| 15.27 | ✅ | Mundane gateway and direct departure | L |
+| 15.28 | ✅ | Progression-gated permanent refunds | L |
+| 15.29 | ✅ | Multiple unlockable Crossroads variants | L |
+| 15.30 | ✅ | Mundane variant fallback after unlock | L |
+| 15.31 | 🟡 | Persistent environmental accomplishments | L |
+| 15.32 | ✅ | Rescued employees | L |
+| 15.33 | 🟡 | Persistent discoveries in scenery | L |
+| 15.34 | 🟡 | Visible evolution across runs | L |
+| 15.35 | ✅ | Retain exits without extra node or forced visit | L |
+| 16.01 | ✅ | Disguised employees | M |
+| 16.02 | ✅ | Supernatural encounters | M |
+| 16.03 | 🟡 | Recurring NPC progression | M |
+| 16.04 | ✅ | Friendly mimic | M |
+| 16.05 | ✅ | Mischievous mimic | M |
+| 16.06 | ✅ | Hostile mimic | M |
+| 16.07 | ✅ | Observable tells | M |
+| 16.08 | ✅ | Break Room exclusion | M |
+| 16.09 | ✅ | Secret management | M |
+| 16.10 | 🟡 | Compatible replacement counts once | M |
+| 16.11 | ✅ | Optional extra cannot double-count | M |
+| 16.12 | ✅ | Repeatable distinct reward | M |
+| 16.13 | ✅ | First-time unlock | M |
+| 16.14 | 🟡 | Exclusive Power support | M |
+| 16.15 | 🟡 | Exclusive Charm support | M |
+| 16.16 | ✅ | Cosmetic rewards | M |
+| 16.17 | 🟡 | Permanent discoveries | M |
+| 16.18 | ✅ | Live versus pending content inventory | M |
+| 16.19 | ✅ | Employee Profile | N |
+| 16.20 | ✅ | Recipe Book inside Personnel File | N |
+| 16.21 | ✅ | Employment History | N |
+| 16.22 | 🟡 | Crossroads entry | N |
+| 16.23 | ✅ | Pause entry | N |
+| 16.24 | 🟡 | Performance Reviews section | N |
+| 16.25 | ✅ | Training Manual | N |
+| 16.26 | ✅ | Employee Directory | N |
+| 16.27 | 🟡 | Management Directory | N |
+| 16.28 | ✅ | Corporate Assets | N |
+| 16.29 | ✅ | Confidential Files | N |
+| 16.30 | ✅ | Public visibility | N |
+| 16.31 | ✅ | Classified hints | N |
+| 16.32 | ✅ | Redactions | N |
+| 16.33 | ✅ | Unlisted entries | N |
+| 16.34 | 🔵 | No leaks via labels or totals | N |
+| 16.35 | ✅ | Career accomplishments | O |
+| 16.36 | ✅ | Combat accomplishments | O |
+| 16.37 | ✅ | Professional accomplishments | O |
+| 16.38 | ✅ | Experimental accomplishments | O |
+| 16.39 | ✅ | Exploration accomplishments | O |
+| 16.40 | ✅ | Investigation accomplishments | O |
+| 16.41 | ✅ | Social accomplishments | O |
+| 16.42 | 🟡 | Management accomplishments | O |
+| 16.43 | ✅ | Overtime accomplishments | O |
+| 16.44 | ✅ | Efficiency accomplishments | O |
+| 16.45 | ✅ | Cooperation accomplishments | O |
+| 16.46 | 🟣 | Competitive accomplishments | O |
+| 16.47 | 🟡 | Content rewards by accomplishment | O |
+| 16.48 | ✅ | Functionality rewards by accomplishment | O |
+| 16.49 | ✅ | Cosmetic awards | O |
+| 16.50 | ✅ | Prestige accolades | O |
+| 16.51 | ✅ | Permanent raw stats concentrated in Workshop | O |
+| 16.52 | ✅ | Optional investigation path | O |
+| 16.53 | 🟡 | Linked clues across runs | O |
+| 16.54 | ✅ | Visible progress | O |
+| 16.55 | ✅ | Recover missed clues | O |
+| 16.56 | ✅ | Progress without blocking promotions | O |
+| 16.57 | ⚪ | Founder explanation | O |
+| 16.58 | ⚪ | Investigation ending | O |
+| 16.59 | ⚪ | Final investigation reward | O |
+| 17.01 | ✅ | Frame rollback machinery | P |
+| 17.02 | ✅ | Temporary campaign link grace | P |
+| 17.03 | ✅ | Guest waits for next run when joining late | P |
+| 17.04 | 🟡 | Authoritative payment and offer identities | P |
+| 17.05 | ✅ | Map revision and transition continuity | P |
+| 17.06 | 🟡 | Personal profile isolation | P |
+| 17.07 | 🟡 | Shared consequence votes | P |
+| 17.08 | 🟡 | Shared risk votes | P |
+| 17.09 | ✅ | Personal respec, activity and Wager ownership | P |
+| 17.10 | 🟡 | Stable unlock and event outcomes | P |
+| 17.11 | 🟡 | Mixed-progression access policy | P |
+| 17.12 | 🟡 | Refresh restores live campaign seed and position | Q |
+| 17.13 | 🟡 | Recover pending offers and obligations | Q |
+| 17.14 | 🟡 | Separate persistent discovery history | Q |
+| 17.15 | 🔵 | Campaign transport and relay fallback | P |
+| 17.16 | 🔵 | Disconnect and rejoin continuity | P |
+| 17.17 | 🔵 | Device synchronization without drift | P |
+| 17.18 | 🔵 | Simultaneous independent routes under load | P |
+| 17.19 | ✅ | Existing keyboard input | P |
+| 17.20 | ✅ | Touch input and HUD | P |
+| 17.21 | ✅ | Pause return for existing play | P |
+| 17.22 | 🟡 | New service UI and return paths | P |
+| 17.23 | 🔵 | Physical mobile layout and performance | P |
+| 17.24 | 🔵 | Camera, touch and focus recovery | P |
+
+
+---
+
+## Archive through 3485b56
+
+These earlier findings, line numbers and instructions apply to previous revisions. Use the current index above or in [Audit 2](BBI-Audit-2.md) for status.
+
 ## Fix review · f3cd6b7 · Testing 1 still on hold
 
 [Reviewed source](https://github.com/Skuhm/Baird-Bash-Inc./commit/f3cd6b7326c423fd569b0eb79300a89c479a7bca) · [Implementation report](BBI-Audit-2-Fixes.md). This table supersedes corresponding historical rows below. All HTML lines here refer to this commit. Public index.html matched its SHA-256 `3f183a284e63b49e83af5747057b8c275d9f340a89231461aaa5970d9dddb7f8`. This establishes delivery of inline code only. No new public client session was attempted. Earlier percentages are historical. This targeted review does not rescore the full matrix.
