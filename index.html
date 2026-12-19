@@ -19587,7 +19587,7 @@ defArea({
 const ROOM_W = 6, ROOM_D = 8.5;
 /* co-op: each player can carry their own build (pl.B). While one player's code runs, their build sits in the usual globals */
 /* Task 3 (MULTIPLAYER.md, Dec 18): each hero also carries their own gold, so in a shared run every player has their own wallet and shop */
-const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn', 'gold', 'svc', 'rl', 'mys'];   // svc: Task 11's personal record (offer history, Closet and Break Room ledgers); rl: Task 12's (R&D visits, Executive Pass, Lounge privileges); mys: Task 13's Mystery ledger
+const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn', 'gold', 'svc', 'rl', 'mys', 'mysPf'];   // mysPf: Task 17's per-hero Mystery profile in a shared run   // svc: Task 11's personal record (offer history, Closet and Break Room ledgers); rl: Task 12's (R&D visits, Executive Pass, Lounge privileges); mys: Task 13's Mystery ledger
 function bSave(B) { for (const k of BKEYS) B[k] = g[k]; B.slots = SLOTS; }
 function bLoad(B) { for (const k of BKEYS) g[k] = B[k]; SLOTS = B.slots; g.curB = B; if (typeof g.gold !== 'number') g.gold = 0; }
 /* a hero's own gold, wherever it sits: in the globals while their build is the one loaded, in their saved build otherwise */
@@ -20100,8 +20100,9 @@ const CampaignMap = (() => {
   const SERVICES = Object.freeze(['merchant', 'breakroom', 'rnd']);   // what a restructured service Node may become (never the Lounge)
   // the services the live game places on its maps (Tasks 11 and 13). generate() alone still defaults to merchants only, for its fixtures
   const GAME_FILLERS = Object.freeze(['merchant', 'breakroom', 'mystery']);
-  // kinds that solo runs place but shared runs (co-op and online maps, forGame with shared) leave out until Task 17 brings their group rules
-  const SOLO_ONLY = Object.freeze(['mystery']);
+  // kinds that solo runs place but shared runs (co-op and online maps, forGame with shared) leave out. Task 17 gave Mystery its shared rules
+  // (each hero's own entry and choice), so none is left out now
+  const SOLO_ONLY = Object.freeze([]);
   const ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
   // The live game's catalog: eight zones, each with one Manager (mini) and one Director (main), keyed by zone id. No corporate Director
   // (one with no home zone) exists yet: the roster report names the shortage.
@@ -21994,6 +21995,7 @@ function riskFinds() {
   return { sec, mys, n: sec.length + mys.length, deep: sec.some(id => { const S = CampaignSecrets.SECRETS.find(x => x.id === id); return !!S && S.tier !== 'accessible'; }) };
 }
 function riskDiscovered(id) {
+  if (WKNET.on()) return !!(g.route && Array.isArray(g.route.rkD) && g.route.rkD.indexOf(id) >= 0);   // Task 17: a shared run uses the host's discoveries (same on every phone)
   if (riskBook().disc.indexOf(id) >= 0) return true;
   try { if (typeof riskDiscHook === 'function' && riskDiscHook(id)) return true; } catch (e) { /* a broken hook unlocks nothing */ }
   const F = riskFinds();
@@ -22072,6 +22074,7 @@ function rvAt(i) {
 }
 /* the host's beaten opponents that have a Review, for a shared co-op run (every phone must offer the same doors) */
 function riskShare() { return riskBook().beat.filter(k => OptionalRisk.REVIEWS[k]).slice(0, 8); }
+function riskShareD() { return [OptionalRisk.DISCOVERY.stack, OptionalRisk.DISCOVERY.overtime].filter(id => riskDiscovered(id)); }   // Task 17: the host's unlocked combinations, for a shared run
 function rvKeyNow() { const R = g.route, S = typeof curStop === 'function' && R ? curStop() : null; return S && routeOn() && R.rv ? R.rv[riskStopKey(R.at)] || '' : ''; }
 function rvOn(key) { return rvKeyNow() === key; }
 function rvTag() { const k = rvKeyNow(); return k ? { rv: k } : {}; }
@@ -22114,9 +22117,10 @@ function wgVoid(pl) { const r = OptionalRisk.voidRoom(pl.wg); if (r.settled) { p
 /* a Room starts: the counts a Wager reads start over; the offer comes when this Assignment has not had one */
 function wgRoomStart() {
   g.rkEnv = 0; g.wgOffer = null;
-  for (const pl of g.ps) { pl.rkHits = 0; if (pl.wg && pl.wg.on && pl.wg.on.k !== wgKey()) wgVoid(pl); }
+  for (const pl of g.ps) { pl.rkHits = 0; if (pl.wg && pl.wg.on && pl.wg.on.k !== wgKey()) wgVoid(pl); if (pl.nx && pl.nx.sv) pl.nx.sv.wg = null; }
+  if (WKNET.on()) return wgShared();   // Task 17: a shared run offers each hero their own Wager
   const pl = wgHero();
-  if (!pl || riskOff() || g.ui || g.mode !== 'play' || netGuest() || WKNET.on()) return false;
+  if (!pl || riskOff() || g.ui || g.mode !== 'play' || netGuest()) return false;
   const ctx = wgCtx(pl), offer = OptionalRisk.objectives(ctx, ctx.overtime);
   if (!offer.ok) return false;
   const v = wgVisit(); g.wgSeen = g.wgSeen || [];
@@ -22132,12 +22136,46 @@ function wgRoomStart() {
    The wait is game time, so pause holds it too */
 const WG_WAIT = 6;
 function wgHold(dt) {
-  const O = g.wgOffer; if (!O) return false;
-  const s0 = Math.ceil(O.t); O.t -= dt;
-  if (O.t <= 0) { wgDecline(); return true; }
-  if (Math.ceil(O.t) !== s0) { const el = $('wgT'); if (el) el.textContent = Math.ceil(O.t) + 's'; }
-  return true;
+  const O = g.wgOffer; let held = false;
+  if (O) {
+    held = true;
+    const s0 = Math.ceil(O.t); O.t -= dt;
+    if (O.t <= 0) wgDecline();
+    else if (!WKNET.on() && Math.ceil(O.t) !== s0) { const el = $('wgT'); if (el) el.textContent = Math.ceil(O.t) + 's'; }
+  }
+  /* Task 17: a friend's own offer in a shared run counts down the same way, in game time; the Room waits while anyone's is up */
+  for (const pl of g.ps || []) {
+    const sv = pl && pl.nx && pl.nx.sv, Q = sv && sv.wg; if (!Q) continue;
+    held = true; Q.t -= dt; if (Q.t <= 0 || pl.dead) sv.wg = null;
+  }
+  return held;
 }
+/* ---- Task 17: Wagers in a shared run (rollback co-op) ----
+   Every hero who lives in the run gets their own offer for the Room, from their own wallet, once per Assignment: the run's own hero in
+   g.wgOffer, a friend in their own service record (svRec(pl).wg, shown on their own screen). Each answers alone; a stake and a payout
+   only ever touch that hero's wallet (wgRoomEnd already settles per hero). Combinations follow the host's discoveries (riskDiscovered) */
+function svRec(q) { const nx = q && q.nx; if (!nx) return null; return nx.sv || (nx.sv = { ui: null, left: false, rnd: null, lng: null, lf: null, bm: '', mm: '', wg: null, ws: [], mat: false }); }
+function wgAny() { return !!g.wgOffer || (g.ps || []).some(pl => pl && pl.nx && pl.nx.sv && pl.nx.sv.wg); }
+function wgShared() {
+  if (riskOff() || g.mode !== 'play') return false;
+  const v = wgVisit(); let any = false;
+  for (const pl of g.ps || []) {
+    if (!pl || pl.dead || pl.bot || pl.down || pl.mwOut) continue;
+    const lead = pl === g.p, sv = lead ? null : svRec(pl); if (!lead && !sv) continue;
+    const ctx = wgCtx(pl), offer = OptionalRisk.objectives(ctx, ctx.overtime);
+    if (!offer.ok) continue;
+    if (ctx.overtime && !OptionalRisk.combine([{ kind: 'wager', id: offer.list[0].id }, { kind: 'overtime', id: ctx.overtime.id }], riskDiscovered).ok) continue;
+    const seen = lead ? (g.wgSeen || (g.wgSeen = [])) : sv.ws;
+    if (seen.indexOf(v) >= 0) continue;
+    seen.push(v); if (seen.length > 64) seen.shift();
+    const O = { k: ctx.k, list: offer.list, held: offer.held, sel: [], why: '', t: WG_WAIT };
+    if (lead) g.wgOffer = O; else sv.wg = O;
+    any = true;
+  }
+  return any;
+}
+
+function wgMine() { return g.wgOffer; }   // Task 17: the offer on this phone's screen (rollback co-op points it at your own hero)
 function wgTwo() { const O = g.wgOffer; return !!O && O.list.length > 1 && riskDiscovered(OptionalRisk.DISCOVERY.stack); }
 function renderWager() {
   const O = g.wgOffer; if (!O) return;
@@ -22984,9 +23022,10 @@ function voteName(d) {
 }
 /* the line over the controls while a vote is on: the count per door, who is still to vote, then the door it goes to */
 function voteText() {
+  const bt = rsBallotText(); if (bt) return bt;   // Task 17: a Restructuring vote first
   const v = g.vote, s = v && v.s;
   if (!s || g.mode !== 'play' || g.trans > 0 || v.n < 2) return '';
-  const ds = v.key[0] === 'h' ? g.doors : g.rdoors;
+  const ds = v.key[0] === 'h' ? (g.secDoor ? g.doors.concat([g.secDoor]) : g.doors) : g.rdoors;   // Task 17: with the side door
   if (!ds) return '';
   const cast = v.vs.filter(x => x.door >= 0).length;
   if (!cast) return '';
@@ -22998,6 +23037,7 @@ function voteText() {
 }
 /* which hub door hero q stands in: the gate mouth past the wall */
 function hubGateAt(q) {
+  if (g.secDoor && Math.hypot(q.x - g.secDoor.x, q.z - g.secDoor.z) < 0.55) return g.doors.length;   // Task 17: the secret side door is one more door to vote for
   if (!(q.z < -D - 0.6)) return -1;
   for (let i = 0; i < 3; i++) if (gates[i].open && Math.abs(q.x - GATE_X[i]) < GATE_HW) { const k = g.doors.findIndex(d => d.x === GATE_X[i]); return k; }
   return -1;
@@ -23132,6 +23172,33 @@ function secPlan(map, pro) {
 }
 /* change the profile and save it at once: false (nothing changed) when the save fails */
 function discSave(fn) { return metaTry(() => { const d = fn(CampaignSecrets.clean(secDisc())); if (!d) return false; META.disc = d; return true; }); }
+/* Task 17: a shared run (rollback co-op) plays the same game on every phone, replaying steps when a press arrives late, so a find there is no
+   phone's to write at once. It goes into the run's events and settles once it is confirmed (wkFlush), on the phone of each player who was
+   there, into that player's own profile (wkSettle 'sd'). Alone, it is written at once as before. One player's finds never touch another's
+   profile, and the game itself never reads a phone's profile in a shared run (secShared guards those reads). */
+function secShared() { return WKNET.on(); }
+function discApply(d, op) {
+  if (op.k === 'discover') return CampaignSecrets.discover(d, op.sid, String(op.run || g.runId || '')).profile;
+  if (op.k === 'env') return CampaignSecrets.envDone(d, op.key);
+  if (op.k === 'master') { const m = CampaignSecrets.master(d, op.p, op.secs); return m.ok && m.first ? CampaignSecrets.envDone(m.profile, op.p + 'Fast') : m.profile; }
+  if (op.k === 'rescue') return CampaignSecrets.rescue(d, op.who);
+  if (op.k === 'memo') { const k = CampaignSecrets.memoNext(d); return k < 0 ? d : CampaignSecrets.addMemo(d, k); }
+  return d;
+}
+function discDo(op, tag) {
+  if (!secShared()) return discSave(d => discApply(d, op));
+  const o = JSON.parse(JSON.stringify(op)); o.run = String(g.runId || '');
+  wkEvent('sd', { x: tag || op.k + ':' + (op.sid || op.key || op.p || ''), op: o }, secHeroes());
+  return true;
+}
+/* Task 17: settling a shared run's find on this phone (inside wkSettle's save): the same change the find makes alone, on this player's profile */
+function wkSettleDisc(op, notes) {
+  const d0 = CampaignSecrets.clean(secDisc()), S = op.sid ? CampaignSecrets.secretOf(op.sid) : null;
+  if (op.k === 'discover') { const x = CampaignSecrets.discover(d0, op.sid, String(op.run || '')); META.disc = x.profile; if (S && x.first) notes.push('New secret: ' + S.name); if (S && x.nowProficient) notes.push('Proficiency: ' + S.name + ' opens on arrival from now on'); return; }
+  if (op.k === 'memo') { const k = CampaignSecrets.memoNext(d0); if (k >= 0) { META.disc = CampaignSecrets.addMemo(d0, k); notes.push('Memo: ' + CampaignSecrets.memoText(k)); } return; }
+  META.disc = discApply(d0, op);
+}
+
 function secLocal() { return !versus && !g.pvp && !g.practice && g.mode === 'play'; }
 function secHeroes() { return (g.ps || []).filter(q => q && !q.dead && !q.down && !q.mwOut && !(g.pvp && q.mwH !== g.mwW)); }
 function secStopOf(id) { return g.route ? g.route.stops.findIndex(s => s.id === id) : -1; }
@@ -23162,7 +23229,8 @@ function secReveal(sid, how) {
   g.route.cm = { map: cm.map, run: r.run };
   for (const id in r.run.sx.repl) { const i = secStopOf(id); if (i >= 0) g.route.stops[i].z = r.run.sx.repl[id]; }
   let first = false, pro = false;
-  if (secLocal()) discSave(d => { const x = CampaignSecrets.discover(d, sid, String(g.runId || '')); first = x.first; pro = x.nowProficient; return x.profile; });
+  if (secLocal() && secShared()) discDo({ k: 'discover', sid });   // Task 17: each player present gets it in their own profile, once confirmed
+  else if (secLocal()) discSave(d => { const x = CampaignSecrets.discover(d, sid, String(g.runId || '')); first = x.first; pro = x.nowProficient; return x.profile; });
   g.secMsg = (first ? 'New secret: ' : 'Secret: ') + S.name + (pro ? ' · Proficiency: it opens on arrival from now on' : '');
   sfx('door'); shake(0.05);
   return true;
@@ -23189,6 +23257,7 @@ function secHub() {
   g.secPads = {};
   if (g.stage === 'lostfound') for (const s of g.signs) if (s.el.classList.contains('shop')) s.el.innerHTML = '<b>LOST &amp; FOUND</b>step on the mat';
   if (secCross()) secCrossBuild();
+  if (rsBallotOn()) rsDraw();   // Task 17: the YES and NO pads of a Restructuring vote
   const cm = secMap(); if (!cm) return;
   const sp = g.route.sp || (g.route.sp = { lampT: 0, lift: 0, liftT: 0, dials: [0, 0, 0] });
   const lamp = secPuzzleHere('lamp'), lift = secPuzzleHere('lift'), dials = secPuzzleHere('dials');
@@ -23223,7 +23292,7 @@ function secSideDoor() {
 }
 /* the Crossroads: its variant's dressing and the switch pad (only with a second variant unlocked) */
 function secCrossBuild() {
-  const D0 = secDisc(), look = CampaignSecrets.crossLook(D0), V = CampaignSecrets.variants(D0).filter(v => v.unlocked);
+  const D0 = secShared() ? CampaignSecrets.blank() : secDisc() /* Task 17: the plain Crossroads in a shared run */, look = CampaignSecrets.crossLook(D0), V = CampaignSecrets.variants(D0).filter(v => v.unlocked);
   if (V.length > 1) { secPad(SEC_SWITCH[0], SEC_SWITCH[1], 0x9ffcff, 0.45); secSign('<b>' + look.name.toUpperCase() + '</b><span class="tg">Step here to change the Crossroads (' + V.length + ' unlocked)</span>', SEC_SWITCH[0], 0.05, SEC_SWITCH[1]); }
   const box = (x, z, w, h, d, col, y) => add(secHG, geo.box, lam(col), w, h, d, x, (y || 0) + h / 2, z);
   if (look.id === 'records') {
@@ -23250,7 +23319,7 @@ function secStep(key, x, z, r) {
 /* every hub step: the puzzles here and the side door. true when a door was taken */
 function secHubTick(dt) {
   if (g.mwFinal || !secLocal()) return false;
-  if (secCross() && CampaignSecrets.variants(secDisc()).filter(v => v.unlocked).length > 1 && secStep('switch', SEC_SWITCH[0], SEC_SWITCH[1], 0.45)) {
+  if (!secShared() && secCross() && CampaignSecrets.variants(secDisc()).filter(v => v.unlocked).length > 1 && secStep('switch', SEC_SWITCH[0], SEC_SWITCH[1], 0.45)) {   // Task 17: a shared run shows the plain Crossroads
     if (discSave(d => CampaignSecrets.crossNext(d))) { const keep = g.secPads; enterHubDress(); g.secPads = keep; sfx('pick'); banner(CampaignSecrets.crossLook(secDisc()).name.toUpperCase(), 'The Crossroads looks different. Nothing else changes.', 0, 1.8); }
   }
   const cm = secMap();
@@ -23261,7 +23330,7 @@ function secHubTick(dt) {
       const L = HUB_LAMPS[lamp.lamp], P = CampaignSecrets.PUZZLES.lamp;
       if (secHeroes().some(q => Math.hypot(q.x - L.x, q.z - L.z) < P.radius + 0.4)) sp.lampT += dt; else sp.lampT = 0;
       if (sp.lampT >= P.dwell && secReveal(lamp.sid, 'lamp')) {
-        if (secLocal()) discSave(d => CampaignSecrets.envDone(d, 'lamp'));
+        if (secLocal()) discDo({ k: 'env', key: 'lamp' });
         banner('THE LAMP COMES ON', 'A side passage opens in the left wall. ' + (g.secMsg || ''), 0, 3); enterHubDress();
       }
     }
@@ -23279,7 +23348,7 @@ function secHubTick(dt) {
           const secs = g.time - sp.liftT;
           if (secReveal(lift.sid, 'lift')) {
             let fast = false;
-            if (secLocal()) { discSave(d => CampaignSecrets.envDone(d, 'lift')); discSave(d => { const m = CampaignSecrets.master(d, 'lift', secs); fast = m.ok; if (m.ok && m.first) return CampaignSecrets.envDone(m.profile, 'liftFast'); return m.profile; }); }
+            if (secLocal()) { discDo({ k: 'env', key: 'lift' }); fast = CampaignSecrets.master(CampaignSecrets.blank(), 'lift', secs).ok; discDo({ k: 'master', p: 'lift', secs }); }   // Task 17: the gold reads the time alone, so every phone pays the same
             if (fast) { g.gold += SEC.mastGold; popMe('+' + SEC.mastGold + ' gold', 'gold'); }
             banner('THE LIFT ARRIVES', (fast ? 'Mastery: ' + secs.toFixed(1) + ' s. ' : '') + 'It skips the next Assignment: no pay, no credit. ' + (g.secMsg || ''), 0, 3.2);
             enterHubDress();
@@ -23303,7 +23372,7 @@ function secHubTick(dt) {
     }
   }
   const d = g.secDoor, mv = moverP();
-  if (d && mv && !mv.dead && !mv.down && g.trans <= 0 && !g.ui) {
+  if (d && mv && !mv.dead && !mv.down && g.trans <= 0 && !g.ui && !(voteVoters().length > 1)) {   // Task 17: a shared run votes on it with the gates
     const dd = Math.hypot(mv.x - d.x, mv.z - d.z);
     if (!d.armed) { if (dd > 0.9) d.armed = true; }
     else if (dd < 0.55) { g.secDoor = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(d.stop, d.from); }); return true; }
@@ -23340,7 +23409,7 @@ function secRoomSetup() {
       } else if (at && q.puzzle === 'vent') {
         const sid = q.sid, side = q.side, vx = side * (W - 0.75), v = secFree(vx, at[1]) || at;
         addProp('crate', v[0], v[1], { w: 0.42, d: 0.42, h: 0.6, hp: 24, col: 0x8a96a8, top: 0xc8d0dc, onBreak: () => {
-          if (secReveal(sid, 'vent')) { if (secLocal()) discSave(d => CampaignSecrets.envDone(d, 'vent')); banner('A VENT CRAWL', 'Behind the cover: a way to one bonus Room after this Assignment. ' + (g.secMsg || ''), 0, 3); }
+          if (secReveal(sid, 'vent')) { if (secLocal()) discDo({ k: 'env', key: 'vent' }); banner('A VENT CRAWL', 'Behind the cover: a way to one bonus Room after this Assignment. ' + (g.secMsg || ''), 0, 3); }
         } });
       }
     }
@@ -23379,7 +23448,7 @@ function secRoomTick(dt) {
   if (Rs && g.roomDone && g.roomWon === true && secHeroes().some(q => Math.hypot(q.x - Rs.x, q.z - Rs.z) < 0.9)) {
     g.secRes = null; rm(Rs.ring); Rs.n.visible = false;
     (g.secRun || (g.secRun = { memo: false, res: [] })).res.push(Rs.key);
-    if (secLocal()) discSave(d => CampaignSecrets.rescue(d, Rs.who));
+    if (secLocal()) discDo({ k: 'rescue', who: Rs.who }, 'rescue:' + Rs.key);
     const Z = Rs.who.job ? CampaignMap.WORLD.professions[Rs.who.job] + ' ' : '';
     banner('RESCUED', 'A ' + Z + (Rs.who.sp === 'yokai' ? 'y\u014dkai' : 'employee') + ' from ' + stopZoneName(Rs.where) + '. HR at the Crossroads keeps a record.', 0, 2.8);
     sfx('coin');
@@ -23390,6 +23459,7 @@ function secMemoTick() {
   const R = g.secRun; if (!R || R.memo || !secLocal() || (g.route && g.route.test)) return;
   if (!(g.bossWon || []).some(z => z !== 'final')) return;
   R.memo = true;
+  if (secShared()) { discDo({ k: 'memo' }); g.memoQ = 'MEMO FOUND · it goes into your own Records at the Crossroads.'; return; }   // Task 17: which memo is yours to find depends on your profile, so it settles on your phone
   const k = CampaignSecrets.memoNext(secDisc()); if (k < 0) return;
   if (discSave(d => CampaignSecrets.addMemo(d, k))) g.memoQ = 'MEMO FOUND · ' + CampaignSecrets.memoText(k) + '. Records at the Crossroads keeps it.';
 }
@@ -23411,7 +23481,7 @@ function secRunEnd() {
 /* small reads for labels: a stop whose zone a secret changed, a stop where the profile already found a secret */
 function secRerouted(id) { const cm = secMap(); return !!(cm && cm.run.sx && cm.run.sx.repl[id]); }
 function secKnownAt(id) {
-  const cm = secMap(); if (!cm) return '';
+  const cm = secMap(); if (!cm || secShared()) return '';   // Task 17: a door's label is shared game state, so it never reads one phone's profile
   for (const sid in cm.map.sx.puzzles) if (cm.map.sx.puzzles[sid].host === id && CampaignSecrets.stage(secDisc(), sid) !== 'unknown' && !CampaignSecrets.isOpen(cm.run, sid)) return 'a secret you found before is here';
   return '';
 }
@@ -23643,7 +23713,7 @@ function tickDown(pl, dt) { if (pl.iframe > 0) pl.iframe -= dt; }
 function updateAreaScene(dt, c) {
   const A = curArea();
   if (g.countT > 0) {
-    if (g.wgOffer && wgHold(dt)) return;   // Task 14: the Room waits while a Wager is offered
+    if (wgAny() && wgHold(dt)) return;   // Task 14: the Room waits while a Wager is offered (Task 17: anyone's)
     const was = g.countT; g.countT -= dt;
     if (was > 0.5 && g.countT <= 0.5) sfx('beat');
     if (g.countT <= 0) sfx('go');
@@ -23882,6 +23952,8 @@ function wkSettle(e) {
     else if (e.t === 'rec') { if (!e.pr && W.rec.indexOf(e.id) < 0) { W.rec.push(e.id); notes.push('Recipe Book: ' + wkRecName(e.id)); } }
     else if (e.t === 'rk') { if (!e.pr) { const r = OptionalRisk.bookAdd(META.risk, e.id); if (r.added) { META.risk = r.book; if (/^rv:/.test(e.id)) notes.push('Performance Review passed: ' + OptionalRisk.REVIEWS[e.id.slice(3)].name); } } }   // Task 14: the profile's record
     else if (e.t === 'bp') { if (!e.pr && WK[e.id] && W.bp.indexOf(e.id) < 0 && !mlv(e.id)) { W.bp.push(e.id); notes.push('Blueprint found: ' + WK[e.id].name + '. Buy it in Character'); } }
+    else if (e.t === 'sd') { if (!e.pr && e.op) wkSettleDisc(e.op, notes); }   // Task 17: a shared run's find, into this player's own profile
+    else if (e.t === 'my') { if (!e.pr && e.d) wkSettleMys(e.d); }   // Task 17: this player's own Mystery profile change in a shared run
     if (e.rv && !e.pr && OptionalRisk.REVIEWS[e.rv] && (e.t === 'mini' || e.t === 'boss' || e.t === 'chair')) base = Math.round(base * (1 + OptionalRisk.REVIEWS[e.rv].pay.shards));   // Task 14: a Review pays extra (provisional)
     const n = base + firsts;
     META.shards += n; META.total += n;
@@ -25522,7 +25594,7 @@ const NET = (function () {
     if (S.role === 'host' && g.mode !== 'menu') for (const sl of S.gs) if (sl && sl.want && !sl.pl) addGuest(sl);
     if (g.ps.length > 1) reviveAll();
   }
-  const _enterHub = enterHub; enterHub = function (a) { preEnter(); for (const q of guestPls()) { const nx = q.nx; if (nx) { nx.stock = null; nx.rr = 0; nx.healed = false; nx.shop = false; nx.left = false; } } return _enterHub(a); };
+  const _enterHub = enterHub; enterHub = function (a) { preEnter(); for (const q of guestPls()) { const nx = q.nx; if (nx) { nx.stock = null; nx.rr = 0; nx.healed = false; nx.shop = false; nx.left = false; nx.sv = null; } } return _enterHub(a); };   // Task 17: and their service screen
   const _enterArea = enterArea; enterArea = function (a, b) { preEnter(); return _enterArea(a, b); };
   const _enterRoom = enterRoom; enterRoom = function (a) { preEnter(); return _enterRoom(a); };
   const _enterBoss = enterBoss; enterBoss = function () { preEnter(); return _enterBoss(); };
@@ -25750,7 +25822,7 @@ const NET = (function () {
     if (S.role === 'host' && anyGuest()) pollInputs();
     const fr = guestNxs();
     if (fr.length) {
-      for (const q of fr) { guestNext(q); guestShopTick(q); }
+      for (const q of fr) { guestNext(q); guestShopTick(q); guestSvcTick(q); }   // Task 17: their own service screens
       /* while a friend picks during a fight, the fight waits for them */
       const pend = pickPending();
       if (pend && !g.ui && g.mode === 'play' && g.trans <= 0 && g.enemies.some(e => !e.dead)) { waitHint(); return; }
@@ -25758,7 +25830,7 @@ const NET = (function () {
     }
     _update(dt);
     /* while the host shops or picks in the hub, friends can still walk around */
-    if (fr.length && (g.ui === 'shop' || g.ui === 'pick') && g.scene === 'hub' && g.mode === 'play' && g.trans <= 0) {
+    if (fr.length && (g.ui === 'shop' || g.ui === 'pick' || ['break', 'rnd', 'lounge', 'lf', 'mys'].indexOf(g.ui) >= 0) && g.scene === 'hub' && g.mode === 'play' && g.trans <= 0) {   // Task 17: and while the host is in a service screen
       for (const pl of g.ps) {
         if (pl === g.p || pl.dead) continue;
         withP(pl, () => { netPre(pl); const x0 = pl.x, z0 = pl.z; if (!pl.down) updatePlayer(dt, pl.ctl || NOCTL); netPost(pl, x0, z0, dt, !!pl.down); netEnd(pl); });
@@ -28558,7 +28630,7 @@ const NET = (function () {
     [() => TRS.hintT, v => { TRS.hintT = v; }], [() => S.hostOnly, v => { S.hostOnly = v; }], [() => S.gWait, v => { S.gWait = v; }],
     [() => H.gpn, v => { H.gpn = v; }], [() => H.hint, v => { H.hint = v; }]);
   /* keys of g that belong to this phone's view, never to the shared game: who "me" is, the camera, the shop tab and selection */
-  const RB_LK = new Set(['me', 'camX', 'camZ', 'camInit', 'shopTab', 'sel', 'cam']);
+  const RB_LK = new Set(['me', 'camX', 'camZ', 'camInit', 'shopTab', 'sel', 'cam', 'shopRsv']);   // Task 17: the Closet's reserve toggle is this phone's
   function rbView(o) {
     return !!(o.isObject3D || o.isMaterial || o.isBufferGeometry || o.isTexture || o.isBufferAttribute ||
       (typeof o.nodeType === 'number' && typeof o.nodeName === 'string') ||
@@ -28793,7 +28865,7 @@ const NET = (function () {
   const rbV0 = r => (typeof r === 'number' ? r : r.v) >>> 0;
   function rbSanC(c) {
     if (!Array.isArray(c) || c.length < 3) return null;
-    const t = str(c[0], 1); if (!t || 'qkbswrhxdVRTGF'.indexOf(t) < 0) return null;
+    const t = str(c[0], 1); if (!t || 'qkbswrhxdVRTGFU'.indexOf(t) < 0) return null;   // U: Task 17's service commands
     return [t, int(c[1], -1, 999), typeof c[2] === 'string' ? str(c[2], 40) : int(c[2], -1, 1e6)];
   }
   function rbSanR(r) {
@@ -28823,7 +28895,7 @@ const NET = (function () {
     if (rbLead()) return RS.simV.ui;
     const lp = RS.lp; if (!lp || lp.dead || g.ps.indexOf(lp) < 0 || !lp.nx) return null;
     const nx = lp.nx;
-    return nx.gpick ? 'pick' : (nx.shop && !nx.left ? 'shop' : null);
+    return nx.gpick ? 'pick' : (nx.shop && !nx.left ? 'shop' : (nx.sv && nx.sv.ui) || (nx.sv && nx.sv.wg ? 'wager' : null));   // Task 17: a friend's own service screen or Wager
   }
   function rbEnter() {
     RS.lcamY = g.camY; RS.lsel = g.sel; RS.ltab = g.shopTab; RS.camKey = rbRoomKey();
@@ -28895,6 +28967,7 @@ const NET = (function () {
       if (t === 'q') { if (p === 0) mwDrop(RS.slotIdx[a]); return; }
       if ('VRTGF'.indexOf(t) >= 0) { mwCmd(p, c); return; }
     }
+    if (t === 'U') { svcCmd(p, a, b); return; }   // Task 17: a service screen's click, for that seat's own hero
     if ((pzOn() ? !!g.p && p === g.p.seat : p === RS.own) && (!RS.mw || (g.p && g.p.seat === p && !g.p.mwOut))) {
       if (t === 'q') {
         const sl = RS.gs[a]; if (!sl) return;
@@ -29210,6 +29283,7 @@ const NET = (function () {
     if (s.mw && !mw) return null;
     const map = s.map && typeof s.map === 'object' && !pr ? { w: int(s.map.w, 0, 1e6) } : null;   // Task 8: the host's map choice and victories
     if (map && Array.isArray(s.map.rv)) map.rv = s.map.rv.filter(k => typeof k === 'string' && hasO.call(OptionalRisk.REVIEWS, k)).slice(0, 8);   // Task 14: the host's Review record
+    if (map && Array.isArray(s.map.d)) map.d = s.map.d.filter((k, i, l) => (k === OptionalRisk.DISCOVERY.stack || k === OptionalRisk.DISCOVERY.overtime) && l.indexOf(k) === i);   // Task 17: the host's unlocked combinations
     if (map && Array.isArray(s.map.k)) { const ids = CampaignSecrets.SECRETS.map(x => x.id); map.k = s.map.k.filter((k, i, l) => typeof k === 'string' && ids.indexOf(k) >= 0 && l.indexOf(k) === i); }   // the host's learned secrets (Task 15): kept, so every phone opens the same ones
     return { sid, seed, lv, pr, ups, sl, bots: mw ? [] : bots, mw, map };
   }
@@ -29263,7 +29337,8 @@ const NET = (function () {
   function rbMapOn() { try { return !!(window.__RB && window.__RB.map !== undefined ? window.__RB.map : mapPref()); } catch (e) { return false; } }
   function rbMapRoute(st, tag) {
     const R = st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w, shared: true, secrets: st.mw ? undefined : m => secPlan(m, Array.isArray(st.map.k) ? st.map.k : []) }) : undefined;
-    if (R && !st.mw) R.rvBook = OptionalRisk.bookClean({ beat: Array.isArray(st.map.rv) ? st.map.rv : [] });   // Task 14: Review doors from the host's record, the same on every phone
+    if (R && !st.mw) R.rvBook = OptionalRisk.bookClean({ beat: Array.isArray(st.map.rv) ? st.map.rv : [] });
+    if (R && !st.mw) R.rkD = Array.isArray(st.map.d) ? st.map.d.slice() : [];   // Task 17: Wager combinations follow the host's discoveries   // Task 14: Review doors from the host's record, the same on every phone
     return R;
   }   // Task 15: no secrets in campaign PvP
   function rbHostBegin(lv, pr) {
@@ -29271,7 +29346,7 @@ const NET = (function () {
     const tseed = window.__RB && window.__RB.seed;   /* tests only: a fixed start */
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: tseed != null ? tseed >>> 0 : (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: mwm ? null : pr || null, ups: Object.assign({}, META.ups), sl, bots };
     if (mwm) st.mw = { m: mwm, inv: RS.mwInv ? 1 : 0, sh: RS.mwSh ? 1 : 0, pr: [20, 10, 12, 8], pg: RS.mwPg, pz: RS.mwPz, ph: RS.mwPh };
-    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare() };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
+    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD() };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
     const peers = sl.map(k => S.gs[k].peer);
     rbBegin(st);
     if (!RS.on) return;
@@ -29282,7 +29357,7 @@ const NET = (function () {
   function rbLocalBegin(lv, pr) {
     const n = Math.max(1, Math.min(MAXG, RS.cbN | 0 || MAXG));
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: pr || null, ups: Object.assign({}, META.ups), sl: [], bots: [0, 1, 2].slice(0, n), local: 1 };
-    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare() };
+    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD() };
     RS.cbLocal = true;
     rbBegin(st);
     if (!RS.on) return;
@@ -29435,6 +29510,7 @@ const NET = (function () {
     let key = '';
     if (ui === 'pick') key = leader ? 'P0:' + (g.pickSer | 0) : 'PG:' + (lp && lp.nx && lp.nx.gpick ? lp.nx.gpick.n : -1);
     else if (ui === 'shop') key = 'S:' + rbShopKey();
+    else { const vk = svUiKey(); if (vk) key = 'V:' + vk; }   // Task 17: a service screen or a Wager, for this phone's own hero
     const H2 = RS.hide;
     if (H2) {
       if (now - H2.at < 1500 && (key === H2.key || (key[0] === 'S' && H2.key[0] === 'S'))) return;
@@ -29456,6 +29532,7 @@ const NET = (function () {
       }
       return;
     }
+    if (key[0] === 'V') { if (was[0] !== 'V') _rbRI(); svRender(); return; }   // Task 17
     if (was[0] !== 'S') _rbRI();
     if (leader) _renderShop();
     else {
@@ -30988,6 +31065,187 @@ const NET = (function () {
     RS.paused = false; RS.uiKey = '#'; _rbSS(null);
     try { last = performance.now(); } catch (e) { /* ignore */ }
   };
+
+  /* ================= Task 17: services, Wagers and Mystery in a shared run (BBI-Planning-3-Handoff.md section 17) =================
+     Every phone plays the whole game, so a service screen's every click is a command ('U') that rides along with the presses, like the
+     shop's: the run's own hero runs it in the game step; a friend runs it inside capture() with their own service state (svRec: the
+     screen open, R&D, Lounge and Lost & Found drafts, messages, their Wager offer). Screens are drawn on each phone from the game for
+     that phone's own hero (rbUi -> svRender). Builds, purchases, respec, the Break Room activity, privileges and Wagers stay personal;
+     only the route (doors, the secret side door, Corporate Restructuring) goes to a vote. */
+  const SVO = ['breakDo', 'leaveBreak', 'rndProc', 'rndOpt', 'rndDo', 'rndBack', 'rndCancel', 'leaveRnd',
+    'lfTab', 'lfPendReclaim', 'lfCancel', 'lfDoReclaim', 'lfDraftStart', 'lfDraftPick', 'lfDraftSkip', 'lfDraftCancel', 'lfDoRebuild', 'lostFoundLeave',
+    'loungeListRs', 'loungePend', 'loungeOpt', 'loungeDo', 'loungeBack', 'loungeCancel', 'leaveLounge',
+    'mysDo', 'leaveMystery', 'mysCancel', 'wgPick', 'wgTake', 'wgDecline', 'reserveItem', 'buyBack'];
+  /* the game's own functions, kept before this phone's buttons are pointed at commands */
+  const SV0 = { breakDo, leaveBreak, rndProc, rndOpt, rndDo, rndBack, rndCancel, leaveRnd, lfTab, lfPendReclaim, lfCancel, lfDoReclaim, lfDraftStart, lfDraftPick, lfDraftSkip,
+    lfDraftCancel, lfDoRebuild, lostFoundLeave, loungeListRs, loungePend, loungeOpt, loungeDo, loungeBack, loungeCancel, leaveLounge, mysDo, leaveMystery, mysCancel,
+    wgPick, wgTake, wgDecline, reserveItem, buyBack };
+  /* a command's one argument back to the call: a short string or number, checked again by the game function itself */
+  const SVA = {
+    breakDo: a => [String(a)], rndProc: a => [String(a)], rndOpt: a => [a | 0], lfTab: a => [String(a)],
+    lfPendReclaim: a => { const s = String(a), k = s.lastIndexOf('|'); return [s.slice(0, k), +s.slice(k + 1) | 0]; },
+    lfDraftPick: a => [String(a)], loungePend: a => [String(a)], loungeOpt: a => [a | 0], mysDo: a => [String(a)], mysCancel: a => [String(a)],
+    wgPick: a => [String(a)], wgTake: a => [String(a).split(',').filter(Boolean)]
+  };
+  const SV_UIS = { break: 'breakroom', rnd: 'rnd', lounge: 'lounge', lf: 'lostfound', mys: 'mystery', wager: 'wager' };
+  const SV_STAGE = { break: 1, rnd: 1, lounge: 1, mystery: 1, lostfound: 1 };
+  /* run fn as friend p2 with their own service state in g (and back) */
+  const SV_G = ['ui', 'rnd', 'lng', 'lf', 'breakMsg', 'mysMsg', 'wgOffer', 'wgSeen', 'me', 'onMat'];
+  function svIn(p2, sv) { g.ui = sv.ui; g.rnd = sv.rnd; g.lng = sv.lng; g.lf = sv.lf; g.breakMsg = sv.bm; g.mysMsg = sv.mm; g.wgOffer = sv.wg; g.wgSeen = sv.ws; g.me = p2; g.onMat = !!sv.mat; }
+  function svOut(sv) { sv.ui = g.ui || null; sv.rnd = g.rnd || null; sv.lng = g.lng || null; sv.lf = g.lf || null; sv.bm = g.breakMsg || ''; sv.mm = g.mysMsg || ''; sv.wg = g.wgOffer || null; sv.ws = g.wgSeen || []; sv.mat = !!g.onMat; }
+  function svCapture(p2, fn) {
+    const sv = svRec(p2); if (!sv) return;
+    return capture(p2, () => {
+      const keep = {}; for (const k of SV_G) keep[k] = g[k];
+      svIn(p2, sv);
+      try { return fn(sv); } finally { svOut(sv); for (const k of SV_G) g[k] = keep[k]; }
+    });
+  }
+  /* a friend's service screen opens when they stand on the hub's mat (their shop's mat, at a service stop) */
+  function guestSvcTick(p2) {
+    const nx = nxOf(p2); if (!nx || p2.bot) return;
+    const sv = svRec(p2);
+    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || !SV_STAGE[g.stage] || !routeOn() || g.mwFinal) { if (sv.ui) sv.ui = null; sv.left = false; return; }
+    const dm = Math.hypot(p2.x - STALL.x, p2.z - STALL.z);
+    if (dm < STALL.r) { if (!sv.ui && !sv.left) { svCapture(p2, () => openStall()); if (!sv.ui) sv.left = true; } }   // nothing opened (a locked Lounge): wait until they step off
+    else if (dm > STALL.r + 0.25) sv.left = false;
+  }
+  /* a command from seat p, in the game step: the run's own hero, or a friend in their own state */
+  function svcCmd(p, op, arg) {
+    const name = SVO[op]; if (!name) return;
+    const args = SVA[name] ? SVA[name](arg) : [];
+    const lead = (pzOn() ? !!g.p && p === g.p.seat : p === RS.own) && (!RS.mw || (g.p && g.p.seat === p && !g.p.mwOut));
+    if (lead) { svcLead(name, args); return; }
+    const pl = RS.mw ? rbHero(p) : RS.pls[p];
+    if (!pl || pl.dead || g.ps.indexOf(pl) < 0 || !pl.nx || (RS.mw && pl.mwOut)) return;
+    if (name === 'reserveItem' || name === 'buyBack') { svShop(pl, name, args); return; }
+    const sv = svRec(pl), was = sv.ui;
+    svCapture(pl, () => SV0[name].apply(null, args));
+    if (was && !sv.ui) sv.left = true;   // a screen closed by Leave stays closed until they step off the mat
+  }
+  /* the shop's two Closet actions check the stock item they meant (index and id), so a stale press does nothing */
+  function svStockOk(name, args, stock) {
+    const s = String(args[0] === undefined ? '' : args[0]), k = s.lastIndexOf('|'), i = +s.slice(0, k) | 0, id = s.slice(k + 1);
+    if (name === 'reserveItem') return stock && stock[i] && stock[i].id === id ? i : -1;
+    const x = RunServices.buybacks(svc(), svcVisit())[i]; return x && x.id === id ? i : -1;
+  }
+  function svcLead(name, args) {
+    if (name === 'reserveItem' || name === 'buyBack') { if (g.ui !== 'shop') return; const i = svStockOk(name, [args[0]], g.stock); if (i >= 0) SV0[name](i); return; }
+    SV0[name].apply(null, args);
+  }
+  function svShop(p2, name, args) {
+    const nx = p2.nx; if (!nx || !nx.shop || nx.left || !nx.stock) return;
+    capture(p2, () => {
+      g.ui = 'shop'; g.stock = nx.stock; g.rerolls = nx.rr; g.sel = -1; g.shopMsg = nx.msg;
+      const i = svStockOk(name, [args[0]], g.stock);
+      if (i >= 0) SV0[name](i);
+      nx.stock = g.stock; nx.rr = g.rerolls; nx.msg = g.shopMsg || '';
+    });
+  }
+  SVA.reserveItem = a => [String(a)]; SVA.buyBack = a => [String(a)];
+  RS.svo = SVO;   /* tests only: a command's number by name */
+  /* this phone's buttons: a command for the game, or the game function itself outside a shared run (or while the game steps) */
+  function svTap(name, args, arg) {
+    if (!rbV()) return SV0[name].apply(null, args);
+    if (RS.fin || RS.paused) return false;
+    rbCmdQ(['U', SVO.indexOf(name), arg === undefined ? -1 : arg]);
+    if (!rbLead()) _rbSfx('pick');
+    return true;
+  }
+  breakDo = function (act) { return svTap('breakDo', arguments, String(act)); };
+  leaveBreak = function () { return svTap('leaveBreak', arguments); };
+  rndProc = function (id) { return svTap('rndProc', arguments, String(id)); };
+  rndOpt = function (i) { return svTap('rndOpt', arguments, i | 0); };
+  rndDo = function () { return svTap('rndDo', arguments); };
+  rndBack = function () { return svTap('rndBack', arguments); };
+  rndCancel = function () { return svTap('rndCancel', arguments); };
+  leaveRnd = function () { return svTap('leaveRnd', arguments); };
+  lfTab = function (t) { return svTap('lfTab', arguments, String(t)); };
+  lfPendReclaim = function (eid, ai) { return svTap('lfPendReclaim', arguments, String(eid) + '|' + (ai | 0)); };
+  lfCancel = function () { return svTap('lfCancel', arguments); };
+  lfDoReclaim = function () { return svTap('lfDoReclaim', arguments); };
+  lfDraftStart = function () { return svTap('lfDraftStart', arguments); };
+  lfDraftPick = function (id) { return svTap('lfDraftPick', arguments, String(id)); };
+  lfDraftSkip = function () { return svTap('lfDraftSkip', arguments); };
+  lfDraftCancel = function () { return svTap('lfDraftCancel', arguments); };
+  lfDoRebuild = function () { return svTap('lfDoRebuild', arguments); };
+  lostFoundLeave = function () { return svTap('lostFoundLeave', arguments); };
+  loungeListRs = function () { return svTap('loungeListRs', arguments); };
+  loungePend = function (priv, x) { if (x !== undefined && rbV()) return false; return svTap('loungePend', arguments, String(priv)); };   // a Restructuring option goes by its place in the list (loungeOpt)
+  loungeOpt = function (i) { return svTap('loungeOpt', arguments, i | 0); };
+  loungeDo = function () { return svTap('loungeDo', arguments); };
+  loungeBack = function () { return svTap('loungeBack', arguments); };
+  loungeCancel = function () { return svTap('loungeCancel', arguments); };
+  leaveLounge = function () { return svTap('leaveLounge', arguments); };
+  mysDo = function (id) { return svTap('mysDo', arguments, String(id)); };
+  leaveMystery = function () { return svTap('leaveMystery', arguments); };
+  mysCancel = function (id) { return svTap('mysCancel', arguments, String(id)); };
+  wgPick = function (id) { return svTap('wgPick', arguments, String(id)); };
+  wgTake = function (ids) { return svTap('wgTake', arguments, (ids || []).join(',')); };
+  wgDecline = function () { return svTap('wgDecline', arguments); };
+  reserveItem = function (i) {
+    if (!rbV()) return SV0.reserveItem.apply(null, arguments);
+    const lp = RS.lp, stock = rbLead() ? g.stock : lp && lp.nx && lp.nx.stock, it = stock && stock[i];
+    if (!it) return false;
+    g.shopRsv = false; RS.uiKey = '#';
+    return svTap('reserveItem', arguments, (i | 0) + '|' + it.id);
+  };
+  buyBack = function (j) {
+    if (!rbV()) return SV0.buyBack.apply(null, arguments);
+    const lp = RS.lp; if (!lp) return false;
+    const x = withP(lp, () => RunServices.buybacks(svc(), svcVisit())[j]); if (!x) return false;
+    if (walletOf(lp) < x.value) { _rbSfx('nope'); return false; }
+    return svTap('buyBack', arguments, (j | 0) + '|' + x.id);
+  };
+  /* the offer on this phone's screen, for its own hero */
+  wgMine = function () {
+    if (!RS.on) return g.wgOffer;
+    const lp = RS.lp; if (!lp) return null;
+    if (rbLead()) return g.wgOffer;
+    const sv = lp.nx && lp.nx.sv; return (sv && sv.wg) || null;
+  };
+  const _mysKey = mysKey;
+  mysKey = function (i) {
+    if (!rbV()) return _mysKey(i);
+    const o = svLocal(); if (!o || o.ui !== 'mys') return;
+    const v = svView(o, () => mysView()); if (v && v.opts[i]) mysDo(v.opts[i].id);
+  };
+  /* drawing: never inside the game step (every phone steps every hero); this phone draws its own hero's screen from the game (svRender) */
+  const SV_R = { break: renderBreak, rnd: renderRnd, lounge: renderLounge, lf: renderLf, mys: renderMystery, wager: renderWager };
+  renderBreak = function () { if (RS.sim) return; if (RS.on) { RS.uiKey = '#'; return; } return SV_R.break.apply(this, arguments); };
+  renderRnd = function () { if (RS.sim) return; if (RS.on) { RS.uiKey = '#'; return; } return SV_R.rnd.apply(this, arguments); };
+  renderLounge = function () { if (RS.sim) return; if (RS.on) { RS.uiKey = '#'; return; } return SV_R.lounge.apply(this, arguments); };
+  renderLf = function () { if (RS.sim) return; if (RS.on) { RS.uiKey = '#'; return; } return SV_R.lf.apply(this, arguments); };
+  renderMystery = function () { if (RS.sim) return; if (RS.on) { RS.uiKey = '#'; return; } return SV_R.mys.apply(this, arguments); };
+  renderWager = function () { if (RS.sim) return; if (RS.on) { RS.uiKey = '#'; return; } return SV_R.wager.apply(this, arguments); };
+  /* the service screen this phone shows: { ui, lp, sv } for its own hero (sv: a friend's own state), or null */
+  function svLocal() {
+    const lp = RS.lp; if (!lp || lp.dead || g.ps.indexOf(lp) < 0) return null;
+    if (rbLead()) { const ui = RS.simV.ui; if (SV_UIS[ui] && ui !== 'wager') return { ui, lp, sv: null }; if (!ui && g.wgOffer && !RS.mw) return { ui: 'wager', lp, sv: null }; return null; }
+    const nx = lp.nx, sv = nx && nx.sv; if (!sv || nx.gpick || (nx.shop && !nx.left)) return null;
+    if (sv.ui && SV_UIS[sv.ui] && sv.ui !== 'wager') return { ui: sv.ui, lp, sv };
+    if (sv.wg) return { ui: 'wager', lp, sv };
+    return null;
+  }
+  function svView(o, fn) {
+    if (!o.sv) return withP(o.lp, () => { const u = g.ui; g.ui = o.ui === 'wager' ? u : o.ui; try { return fn(); } finally { g.ui = u; } });
+    const keep = {}; for (const k of SV_G) keep[k] = g[k];
+    return withP(o.lp, () => { svIn(o.lp, o.sv); try { return fn(); } finally { for (const k of SV_G) g[k] = keep[k]; } });
+  }
+  function svUiKey() {
+    const o = svLocal(); if (!o) return '';
+    return o.ui + ':' + svView(o, () => {
+      const S = curStop(), W = g.wgOffer;
+      return JSON.stringify([S && S.id, walletOf(o.lp), o.lp.hp | 0, o.lp.maxHp, g.svc, g.rl, g.mys, g.rnd, g.lng, g.lf, g.breakMsg, g.mysMsg,
+        W && [W.list.map(c => c.id), W.sel, W.why, Math.ceil(W.t)], g.charms, g.bl, g.insp, g.masts, SLOTS]);
+    });
+  }
+  function svRender() {
+    const o = svLocal(); if (!o) return;
+    svView(o, () => SV_R[o.ui]());
+    if (o.ui === 'lounge' || o.ui === 'lf' || o.ui === 'mys' || o.ui === 'wager') { /* their lines say whose screen it is already */ }
+    _rbSS(SV_UIS[o.ui]);
+  }
   startGame = function (level) {
     if (RB_WANT && S.role === 'host' && S.rm && mwPickM()) {
       const why = mwNeed(mwPickM(), rbLiveSlots().length + 1);
@@ -31701,7 +31959,7 @@ function histBuy(it, cost) {
 /* ----- the Break Room ----- */
 function breakSafe() { return g.scene === 'hub' && g.stage === 'break' && routeOn(); }
 function svcSweep() { if (g.enemies.length || g.bullets.length || g.hazards.length) { clearList(g.enemies); clearList(g.bullets); clearList(g.hazards); } }
-function breakMenuNow() { const S = curStop(); return RunServices.breakMenu(S && Number.isInteger(S.seed) ? S.seed : CampaignMap.hash(svcVisit()), META.wk); }
+function breakMenuNow() { const S = curStop(); return RunServices.breakMenu(S && Number.isInteger(S.seed) ? S.seed : CampaignMap.hash(svcVisit()), WKNET.on() ? null : META.wk); }   // Task 17: amenities are a profile's, so a shared run uses none
 /* arriving: each hero's partial recovery, once per Node for that hero (a reload or a replay of the arrival heals nothing more) */
 function breakArrive() {
   const key = svcVisit(), f = RunServices.BREAK.heal;
@@ -31916,7 +32174,7 @@ function renderLf() {
     const P = L.pend;
     box.appendChild(lfButton('<span class="k">PREVIEW</span><div class="n">' + P.title + '</div><div class="d">' + P.lines.join('<br>') + '</div>', () => {}, false));
     lfRowBtn('Confirm', () => (P.kind === 'rc' ? lfDoReclaim() : lfDoRebuild()));
-    lfRowBtn('Cancel', () => { L.pend = null; sfx('pick'); renderLf(); }, true);
+    lfRowBtn('Cancel', lfCancel, true);
     return;
   }
   if (L.tab === 'rc') {
@@ -31944,6 +32202,7 @@ function lfPendReclaim(eid, ai) {
       p.get.t === 'charm' ? 'It sells for at most ' + Math.max(1, Math.floor(p.cap * priceMul() / 2)) + ' gold.' : 'No gold changes hands.', 'This offer cannot be reclaimed again.'] };
   sfx('pick'); renderLf();
 }
+function lfCancel() { const L = g.lf; if (!L) return; L.pend = null; sfx('pick'); renderLf(); }   // Task 17: named, so a shared run sends it as a command
 function lfDoReclaim() {
   const L = g.lf, P = L && L.pend; if (!P || P.kind !== 'rc') return false;
   const r = RunServices.reclaim(svc(), lfBuild(), LF_CAT, P.eid, P.ai, L.key, L.key + ':rc:' + P.eid + ':' + P.ai);
@@ -32106,19 +32365,25 @@ function renderRnd() {
     lines.push('No gold. Charms, slots, Duos and every working trigger stay as they are.');
     box.appendChild(rndBtn('<span class="k">PREVIEW' + (X.risk ? ' &middot; RISK' : '') + '</span><div class="n">' + P[X.op.p].name + '</div><div class="d">' + lines.join('<br>') + '</div>', () => {}, false));
     rndRow('Confirm', rndDo);
-    rndRow('Cancel', () => { D.pend = null; sfx('pick'); renderRnd(); }, true);
+    rndRow('Cancel', rndCancel, true);
     return;
   }
   if (D.p) {
     const list = RndLounge.options(lfBuild(), RND_CAT)[D.p] || [];
-    list.slice(0, 9).forEach((x, i) => { const t = rndOptText(D.p, x); box.appendChild(rndBtn('<span class="k">' + P[D.p].name.toUpperCase() + '</span><div class="n">' + t.n + '</div><div class="d">' + t.d + '</div><div class="s">' + (i + 1) + '</div>', () => rndPend(rndOpOf(D.p, x)))); });
+    list.slice(0, 9).forEach((x, i) => { const t = rndOptText(D.p, x); box.appendChild(rndBtn('<span class="k">' + P[D.p].name.toUpperCase() + '</span><div class="n">' + t.n + '</div><div class="d">' + t.d + '</div><div class="s">' + (i + 1) + '</div>', () => rndOpt(i))); });
     if (!list.length) { const n = document.createElement('div'); n.className = 'small'; n.textContent = 'Nothing in your build fits this procedure now.'; box.appendChild(n); }
     rndRow('Back', rndBack, true);
     return;
   }
   if (!procs.length) { const n = document.createElement('div'); n.className = 'small'; n.textContent = 'The lab has nothing to work on: no Power in your build can be operated on legally.'; box.appendChild(n); return; }
-  procs.forEach((id, i) => box.appendChild(rndBtn('<span class="k">R&amp;D PROCEDURE</span><div class="n">' + P[id].name + '</div><div class="d">' + P[id].desc + '</div><div class="s">' + (i + 1) + '</div>', () => { D.p = id; sfx('pick'); renderRnd(); })));
+  procs.forEach((id, i) => box.appendChild(rndBtn('<span class="k">R&amp;D PROCEDURE</span><div class="n">' + P[id].name + '</div><div class="d">' + P[id].desc + '</div><div class="s">' + (i + 1) + '</div>', () => rndProc(id))));
 }
+/* Task 17: the screen's clicks as named steps (a shared run sends each one as a command, so every phone plays it the same way) */
+function rndProc(id) { const D = g.rnd; if (!D || D.pend || !RndLounge.PROC[id]) return false; D.p = id; sfx('pick'); renderRnd(); return true; }
+function rndOpt(i) { const D = g.rnd; if (!D || !D.p) return false; const x = (RndLounge.options(lfBuild(), RND_CAT)[D.p] || [])[i | 0]; return x ? rndPend(rndOpOf(D.p, x)) : false; }
+function rndCancel() { const D = g.rnd; if (!D) return; D.pend = null; sfx('pick'); renderRnd(); }
+function loungeOpt(i) { const L = g.lng; if (!L || !L.rs) return false; const x = L.rs[i | 0]; return x ? loungePend('restructure', x) : false; }
+function loungeCancel() { const L = g.lng; if (!L) return; L.pend = null; sfx('pick'); renderLounge(); }
 function rndPend(op) {
   const D = g.rnd; if (!D) return false;
   const p = RndLounge.preview(rl(), lfBuild(), RND_CAT, D.key, op);
@@ -32202,28 +32467,28 @@ function renderLounge() {
     const X = L.pend;
     box.appendChild(lfButton('<span class="k">PREVIEW &middot; ' + V[X.priv].scope.toUpperCase() + '</span><div class="n">' + V[X.priv].name + '</div><div class="d">' + X.lines.join('<br>') + '</div>', () => {}, false));
     lgRow('Confirm', loungeDo);
-    lgRow('Cancel', () => { L.pend = null; sfx('pick'); renderLounge(); }, true);
+    lgRow('Cancel', loungeCancel, true);
     return;
   }
   if (L.rs) {
-    L.rs.forEach((x, i) => { const t = loungeModText(x); box.appendChild(lfButton('<span class="k">RESTRUCTURING &middot; SHARED</span><div class="n">' + t.n + '</div><div class="d">' + t.d + '</div><div class="s">' + (i + 1) + '</div>', () => loungePend('restructure', x))); });
+    L.rs.forEach((x, i) => { const t = loungeModText(x); box.appendChild(lfButton('<span class="k">RESTRUCTURING &middot; SHARED</span><div class="n">' + t.n + '</div><div class="d">' + t.d + '</div><div class="s">' + (i + 1) + '</div>', () => loungeOpt(i))); });
     lgRow('Back', loungeBack, true);
     return;
   }
-  const shared = loungeShared(), rsOk = !shared && loungeOptions().length > 0;
+  const shared = loungeShared(), busy = shared && rsBallotOn(), rsOk = !busy && loungeOptions().length > 0;
   RndLounge.PRIVS.forEach((id, i) => {
     const off = !mine || (id === 'restructure' && !rsOk);
-    const why = id === 'restructure' && shared ? ' <b>In a shared run this changes everyone\u2019s route, so it goes to a group vote, which arrives with Task 17.</b>' : id === 'restructure' && !rsOk ? ' <b>No future route option can change legally from here.</b>' : '';
+    const why = id === 'restructure' && busy ? ' <b>A Restructuring vote is already open here.</b>' : id === 'restructure' && !rsOk ? ' <b>No future route option can change legally from here.</b>' : id === 'restructure' && shared ? ' <b>In a shared run this changes everyone\u2019s route: your pick goes to a group vote here (stand on YES or NO).</b>' : '';   // Task 17
     box.appendChild(lfButton('<span class="k">' + V[id].scope.toUpperCase() + ' PRIVILEGE</span><div class="n">' + V[id].name + '</div><div class="d">' + V[id].desc + why + '</div><div class="s">' + (i + 1) + '</div>',
       () => (id === 'restructure' ? loungeListRs() : loungePend(id)), off));
   });
 }
-function loungeListRs() { const L = g.lng; if (!L || loungeShared()) return false; L.rs = loungeOptions(); sfx('pick'); renderLounge(); return L.rs.length > 0; }
+function loungeListRs() { const L = g.lng; if (!L || (loungeShared() && rsBallotOn())) return false; /* Task 17: a shared run proposes it to a vote */ L.rs = loungeOptions(); sfx('pick'); renderLounge(); return L.rs.length > 0; }
 function loungePend(priv, x) {
   const L = g.lng; if (!L) return false;
   const lines = priv === 'insider' ? ['See the rewards and encounters ahead of you, up to your second fight from here. Only you see it.']
     : priv === 'preferred' ? ['The next Utility Closet you open (not this Node, and not one you skip) sets aside one exclusive offer for you, ' + Math.round((1 - RndLounge.LOUNGE.preferredOff) * 100) + '% off. Only you see it.']
-    : [loungeModText(x).d, 'This changes the route for everyone in this run. The doors on offer now and every settled Node stay as they are. The map is checked again: every path keeps its Assignments and fights.'];
+    : [loungeModText(x).d, 'This changes the route for everyone in this run. The doors on offer now and every settled Node stay as they are. The map is checked again: every path keeps its Assignments and fights.'].concat(loungeShared() ? ['In this shared run it goes to a vote: everyone here stands on YES or NO. Majority wins; a tie goes to the side with more guests.'] : []);   // Task 17
   lines.push('One privilege per visit: the other two close once you confirm.');
   L.pend = { priv, x: x || null, lines }; sfx('pick'); renderLounge();
   return true;
@@ -32250,7 +32515,7 @@ function loungeIntel() {
     else if (n.kind === 'main') out.push('Director ' + stopBossName(n.boss) + ' (' + stopZoneName(n.boss) + '), ' + dz + '. Boss spoils: ' + BOSS_GOLD + ' gold, ' + Math.round(BOSS_HEAL * 100) + '% healing, a power, a charm, a level-up, a mastery or inspiration, and a prize.');
     else if (n.kind === 'chairman') out.push('Chief Executive The Chairman: four phases. Beating him ends the run.');
     else if (n.kind === 'mystery') out.push('Mystery: something unexpected, drawn when you arrive. You can always walk away.');   // Task 13
-    else if (n.kind === 'breakroom') out.push('Break Room: ' + RunServices.breakMenu(n.seed, META.wk).acts.map(a => RunServices.ACTS[a].name).join(', ') + ', after a ' + Math.round(RunServices.BREAK.heal * 100) + '% rest.');
+    else if (n.kind === 'breakroom') out.push('Break Room: ' + RunServices.breakMenu(n.seed, WKNET.on() ? null : META.wk).acts.map(a => RunServices.ACTS[a].name).join(', ') + ', after a ' + Math.round(RunServices.BREAK.heal * 100) + '% rest.');
     else if (n.kind === 'rnd') { const p = RndLounge.draw(n.seed, lfBuild(), RND_CAT); out.push('R&D: ' + (p.length ? p.map(x => RndLounge.PROC[x].name).join(', ') : 'nothing it could do') + ' for your build as it is now.'); }
     else if (n.kind === 'merchant') out.push('Utility Closet: stock rolled when you arrive, plus one under-the-counter deal' + (svc().rsv.length ? ' and your reservation' : '') + (RndLounge.prefDue(rl(), 'next') ? ' and an exclusive offer for you' : '') + '.');
   }
@@ -32259,7 +32524,8 @@ function loungeIntel() {
 /* Corporate Restructuring: one future route change, solo runs only until Task 17's group vote */
 function loungeRestructure(x) {
   const L = g.lng, cm = mapCm();
-  if (!L || !cm || loungeShared()) return false;
+  if (!L || !cm) return false;
+  if (loungeShared()) return rsPropose(x);   // Task 17: a shared run votes on it
   const r = CampaignMap.restructure(cm.map, cm.run, x, { checks: ROUTE_GUARDS });
   if (!r.ok) { L.msg = 'That change is no longer legal: ' + r.why + '.'; L.rs = null; sfx('nope'); renderLounge(); return false; }
   const c = RndLounge.choosePriv(rl(), L.key, 'restructure');
@@ -32271,6 +32537,61 @@ function loungeRestructure(x) {
   L.rs = null; L.done = [t.n + ': ' + t.d, 'The map was checked again: every path keeps its Assignments and fights.'];
   sfx('buy'); renderLounge();
   return true;
+}
+/* Task 17: Corporate Restructuring in a shared run. The proposer (a hero with their own pass) picks the change and spends their privilege;
+   it then goes to the group under the existing vote rules (DoorVotes): everyone living in the run votes by standing on YES or NO in the
+   Lounge. A majority of the votes cast wins; a tie goes to the side with more guests; an open case waits for someone to switch. The
+   change is checked again when it is applied (CampaignMap.restructure and ROUTE_GUARDS), and leaving the Lounge drops the proposal. */
+const RS_PADS = [[-1.8, 3.2], [0.4, 3.2]], RS_PAD_R = 0.6;
+function rsBallotOn() { const B = g.rsBallot; return !!(B && routeOn() && g.scene === 'hub' && g.stage === 'lounge' && B.key === svcVisit()); }
+function rsPadAt(q) { for (let k = 0; k < 2; k++) if (Math.hypot(q.x - RS_PADS[k][0], q.z - RS_PADS[k][1]) < RS_PAD_R) return k; return -1; }
+function rsPropose(x) {
+  const L = g.lng, cm = mapCm(); if (!L || !cm || rsBallotOn()) return false;
+  const r = CampaignMap.restructure(cm.map, cm.run, x, { checks: ROUTE_GUARDS });
+  if (!r.ok) { L.msg = 'That change is no longer legal: ' + r.why + '.'; L.rs = null; sfx('nope'); renderLounge(); return false; }
+  const c = RndLounge.choosePriv(rl(), L.key, 'restructure');
+  if (!c.ok) { L.msg = c.why; sfx('nope'); renderLounge(); return false; }
+  rlSet(c.s);
+  const t = loungeModText(x);
+  g.rsBallot = { key: L.key, x: JSON.parse(JSON.stringify(x)), by: voteId(g.p), n: 0, s: null, vs: [], text: t.n + ': ' + t.d };
+  L.rs = null; L.done = [t.n + ': ' + t.d, 'Proposed to everyone here. Stand on YES or NO in the Lounge to vote. A majority of the votes cast wins; a tie goes to the side with more guests.'];
+  sfx('buy'); renderLounge();
+  if (g.scene === 'hub') enterHubDress();
+  return true;
+}
+function rsDraw() {
+  const B = g.rsBallot;
+  secPad(RS_PADS[0][0], RS_PADS[0][1], 0x7ef2c0, RS_PAD_R); secPad(RS_PADS[1][0], RS_PADS[1][1], 0xff8a9a, RS_PAD_R);
+  secSign('<b>YES</b><span class="tg">' + pauseEsc(B ? B.text : 'restructure') + '</span>', RS_PADS[0][0], 0.05, RS_PADS[0][1], '#7ef2c0');
+  secSign('<b>NO</b><span class="tg">keep the route as it is</span>', RS_PADS[1][0], 0.05, RS_PADS[1][1], '#ff8a9a');
+}
+function rsBallotTick(dt) {
+  const B = g.rsBallot; if (!B) return;
+  if (!rsBallotOn()) { g.rsBallot = null; return; }   // the group left the Lounge: the proposal lapses
+  const V = voteVoters(); if (!V.length) return;
+  const lead = moverP();
+  B.vs = V.map(q => ({ id: voteId(q), door: rsPadAt(q), guest: voteGuest(q), lead: q === lead }));
+  B.n = V.length;
+  B.s = DoorVotes.step(B.s, B.vs, dt);
+  if (!(B.s.take >= 0)) return;
+  const yes = B.s.take === 0, x = B.x;
+  g.rsBallot = null; enterHubDress();
+  (g.rsLog || (g.rsLog = [])).push({ key: B.key, yes, by: B.by, n: B.n });
+  if (!yes) { banner('ROUTE KEPT', 'The group voted to keep the route as it is.', 0, 2.4); sfx('door'); return; }
+  const cm = mapCm(), r = cm ? CampaignMap.restructure(cm.map, cm.run, x, { checks: ROUTE_GUARDS }) : null;
+  if (!r || !r.ok) { banner('NO CHANGE', 'That change is no longer legal' + (r ? ': ' + r.why : '') + '.', 0, 2.6); return; }
+  const t = loungeModText(x);
+  g.route.cm = { map: r.map, run: r.run };
+  routeRevalidate(r.mod);
+  banner('ROUTE RESTRUCTURED', t.n + ': ' + t.d, 0, 3.2); sfx('buy');
+}
+function rsBallotText() {
+  const B = g.rsBallot; if (!B || !rsBallotOn() || g.mode !== 'play' || g.trans > 0) return '';
+  const s = B.s, c = s && s.counts ? s.counts : {}, cast = (B.vs || []).filter(v => v.door >= 0).length, left = (B.n | 0) - cast;
+  const head = 'RESTRUCTURE VOTE · YES ' + (c[0] | 0) + ' · NO ' + (c[1] | 0);
+  if (s && s.door >= 0) return head + ' · GOING WITH ' + (s.door === 0 ? 'YES' : 'NO') + (s.why === 'guests' ? ' · TIE: GUESTS WIN' : '');
+  if (s && s.stuck) return head + ' · NO MAJORITY · SOMEONE NEEDS TO SWITCH';
+  return head + (left > 0 ? ' · ' + left + ' to vote' + (cast ? ' · ' + Math.ceil(s ? s.left || 0 : 0) + 's' : ': stand on YES or NO') : '');
 }
 /* after the map changes: the stop list follows the map, the doors are rebuilt (a pending vote on them is cleared), what anyone read
    about the way ahead is marked out of date, and later systems re-anchor their own pending state (ROUTE_AFTER) */
@@ -32521,10 +32842,48 @@ function reroll() {
      mysEnd              at the run's end: every deposit comes back, open contracts close
      mysPool             extra damage from temporary effects, and against the Director a folder names while you fight them there
      mysHeld             the Charm slots deposits hold: freeSlot, emptySlots, slot swaps and Lost & Found leave them alone
-   Shared runs (co-op and online) leave Mystery Nodes off their maps until Task 17 (CampaignMap.forGame with shared); a guest never
-   opens one. Stories are illustrative; every number is provisional (Mystery.NUM) pending Phase 4.5. */
+   Shared runs (co-op and online, Task 17): every hero walks to the mat for their own entry and choice, each with their own ledger and
+   a profile copy that starts blank in the run (mysProf); what each player finds settles into their own profile once confirmed. Stories are illustrative; every number is provisional (Mystery.NUM) pending Phase 4.5. */
 function mys() { const id = String(g.runId || ''); if (!g.mys || g.mys.v !== Mystery.VERSION || g.mys.run !== id) g.mys = Mystery.normRun(g.mys, id); return g.mys; }
-function mysProf() { if (!META.mys || META.mys.v !== Mystery.VERSION) META.mys = Mystery.normProf(META.mys); return META.mys; }
+function mysProf() {
+  if (WKNET.on()) { if (!g.mysPf || g.mysPf.v !== Mystery.VERSION) g.mysPf = Mystery.normProf(g.mysPf); return g.mysPf; }   // Task 17: each hero's own copy in a shared run
+  if (!META.mys || META.mys.v !== Mystery.VERSION) META.mys = Mystery.normProf(META.mys); return META.mys;
+}
+/* Task 17: what a profile change adds (seen counts, discoveries, recurring characters' progress, the keys of lasting grants) */
+function mysProfDiff(a, b) {
+  const o = { sn: {}, dc: [], cs: {}, dn: [] };
+  for (const k in b.seen) { const d = (b.seen[k] | 0) - (a.seen[k] | 0); if (d > 0) o.sn[k] = d; }
+  for (const k in b.disc) if (b.disc[k] && !a.disc[k]) o.dc.push(k);
+  for (const k in b.cast) { const x = b.cast[k] || {}, y = a.cast[k] || { n: 0, rep: 0, last: '' }, dn = (x.n | 0) - (y.n | 0), dr = (x.rep | 0) - (y.rep | 0); if (dn > 0 || dr > 0 || x.last !== y.last) o.cs[k] = [Math.max(0, dn), Math.max(0, dr), String(x.last || '')]; }
+  for (const k of b.done) if (a.done.indexOf(k) < 0) o.dn.push(k);
+  return o;
+}
+/* alone: the profile is saved at once, as before. A shared run keeps the hero's copy and sends the change into the run's events, settled once
+   on the phone of the player whose hero it was (wkSettle 'my') */
+function mysProfSet(p0, p1, changed, tag) {
+  if (!WKNET.on()) { META.mys = p1; if (changed) mysSaveProf(); return; }
+  g.mysPf = p1;
+  const d = mysProfDiff(p0, p1);
+  if (Object.keys(d.sn).length || d.dc.length || Object.keys(d.cs).length || d.dn.length) wkEvent('my', { x: tag, d }, [g.p]);
+}
+/* Task 17: in a shared run, the arrival and settling of a stop run once for every hero, each on their own ledger */
+function mysEach(fn) {
+  if (!WKNET.on() || g.mysEach) return false;
+  g.mysEach = true;
+  try { for (const pl of g.ps || []) if (pl && !pl.dead && !pl.mwOut && !(g.pvp && pl.mwH !== g.mwW)) withP(pl, fn); } finally { g.mysEach = false; }
+  return true;
+}
+/* Task 17: settling a shared run's Mystery change on this phone (inside wkSettle's save), into this player's own profile */
+function wkSettleMys(d) {
+  const P = Mystery.normProf(META.mys);
+  for (const k in d.sn || {}) P.seen[k] = Math.min(999, (P.seen[k] | 0) + (d.sn[k] | 0));
+  for (const k of d.dc || []) P.disc[k] = 1;
+  for (const k in d.cs || {}) { const c = d.cs[k] || [], x = P.cast[k] || (P.cast[k] = { n: 0, rep: 0, last: '' }); x.n = Math.min(99, (x.n | 0) + (c[0] | 0)); x.rep = Math.min(99, (x.rep | 0) + (c[1] | 0)); if (c[2]) x.last = String(c[2]).slice(0, 40); }
+  for (const k of d.dn || []) if (P.done.indexOf(k) < 0) P.done.push(k);
+  if (P.done.length > 256) P.done.splice(0, P.done.length - 256);
+  META.mys = Mystery.normProf(P);
+}
+
 function mysSaveProf() { try { saveMeta(); } catch (e) { /* the next profile save carries it */ } }
 function mysHeld() { return g.mys && g.mys.fx && g.mys.fx.length ? Mystery.heldSlots(g.mys) : []; }
 function mysId(i) { const S = g.route && g.route.stops[i]; return S ? String(S.id || 'stop' + i) : ''; }
@@ -32590,9 +32949,8 @@ function mysApply(list) {
 function mysEnter() {
   g.mysMsg = '';
   if (netGuest() || !routeOn()) return;
-  const r = Mystery.enter(mys(), mysProf(), mysCtx());
-  g.mys = r.run; META.mys = r.prof;
-  if (r.fresh) mysSaveProf();
+  const c = mysCtx(), p0 = mysProf(), r = Mystery.enter(mys(), p0, c);
+  g.mys = r.run; mysProfSet(p0, r.prof, r.fresh, c.visit + ':e');
 }
 function openMystery() {
   if (g.ui || netGuest() || !routeOn()) return;
@@ -32625,11 +32983,10 @@ function mysKey(i) { const v = mysView(); if (v && v.opts[i]) mysDo(v.opts[i].id
 /* one choice per visit, checked again now; its effects land at once, lasting ones go into the ledger */
 function mysDo(optId) {
   if (g.ui !== 'mys' || !optId) return false;
-  const c = mysCtx(), r = Mystery.choose(mys(), mysProf(), c, optId, c.visit + ':' + optId);
+  const c = mysCtx(), p0 = mysProf(), r = Mystery.choose(mys(), p0, c, optId, c.visit + ':' + optId);
   if (!r.ok) { sfx('nope'); g.mysMsg = r.why; renderMystery(); return false; }
-  g.mys = r.run; META.mys = r.prof;
+  g.mys = r.run; mysProfSet(p0, r.prof, r.profChanged, c.visit + ':' + optId);
   const notes = mysApply(r.apply);
-  if (r.profChanged) mysSaveProf();
   g.mysMsg = optId === 'leave' ? 'You walk away.' : notes.join(' ') || 'Done.';
   sfx(optId === 'leave' ? 'door' : 'pick'); renderMystery();
   return true;
@@ -32662,11 +33019,13 @@ function mysCancel(id) {
 }
 /* the lasting effects, as stops are entered and settled and as the run ends */
 function mysArrive() {
+  if (mysEach(mysArrive)) return;   // Task 17: in a shared run every hero's own ledger
   if (!g.mys || !routeOn() || !g.mys.fx.length) return;
   const r = Mystery.arrive(mys(), mysCtx()); g.mys = r.run;
   const n = mysApply(r.apply).concat(r.notes); if (n.length) mysToast(n.join(' '));
 }
 function mysTick(i, won) {
+  if (mysEach(() => mysTick(i, won))) return;   // Task 17
   if (!g.mys || !routeOn() || !g.mys.fx.length) return;
   const S = g.route.stops[i]; if (!S) return;
   const r = Mystery.tick(mys(), mysCtx({ here: { id: mysId(i), t: S.t }, won: won !== false, ahead: mysAhead(i) })); g.mys = r.run;
@@ -32780,10 +33139,12 @@ function update(dt) {
     if (breakSafe()) svcSweep();   // Task 11: nothing hostile lasts a moment in a Break Room
     if (dm < STALL.r && !g.mwFinal) { if (!g.onMat) { g.onMat = true; openStall(); } }
     else if (dm > STALL.r + 0.25) g.onMat = false;
+    rsBallotTick(dt);   // Task 17: a Corporate Restructuring vote in the Lounge, beside the gates
     const V = g.mwFinal || doorGuest() ? [] : voteVoters();
     if (V.length > 1) {   // Task 8: a shared run votes at the gates
-      const v = voteOpen('h' + g.doors.map(d => d.x + d.kind + (d.stop === undefined ? '' : d.stop) + (d.area || '')).join('|'));
+      const v = voteOpen('h' + g.doors.map(d => d.x + d.kind + (d.stop === undefined ? '' : d.stop) + (d.area || '')).join('|') + (g.secDoor ? '|side' + g.secDoor.stop : ''));
       const i = voteStep(v, V, hubGateAt, dt), door = i >= 0 ? g.doors[i] : null;
+      if (i >= 0 && i === g.doors.length && g.secDoor) { const d = g.secDoor; g.secDoor = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(d.stop, d.from); }); if (g.trans > 0) g.vote = null; return; }   // Task 17: the group took the side door
       if (door) { startTrans(() => hubGo(door)); if (g.trans > 0) g.vote = null; }
       return;
     }
@@ -32797,7 +33158,7 @@ function update(dt) {
     return;
   }
   if (g.countT > 0) {
-    if (g.wgOffer && wgHold(dt)) return;   // Task 14: the Room waits while a Wager is offered
+    if (wgAny() && wgHold(dt)) return;   // Task 14: the Room waits while a Wager is offered (Task 17: anyone's)
     const was = g.countT; g.countT -= dt;
     if (was > 0.5 && g.countT <= 0.5) sfx('beat');
     if (g.countT <= 0) sfx('go');
@@ -33135,7 +33496,7 @@ document.addEventListener('keydown', e => {
   if (c === 'Escape' || c === 'KeyP') {
     if (g.ui === 'shop' && g.mode === 'play') { leaveShop(); e.preventDefault(); return; }
     if (g.ui === 'break' && g.mode === 'play') { leaveBreak(); e.preventDefault(); return; }
-    if (g.wgOffer && !g.ui && g.mode === 'play') { wgDecline(); e.preventDefault(); return; }   // Task 14
+    if (wgMine() && (!g.ui || g.ui === 'wager') && g.mode === 'play') { wgDecline(); e.preventDefault(); return; }   // Task 14 (Task 17: your own offer)
     if (g.ui === 'rnd' && g.mode === 'play') { rndBack(); e.preventDefault(); return; }
     if (g.ui === 'lounge' && g.mode === 'play') { loungeBack(); e.preventDefault(); return; }
     if (g.ui === 'lf' && g.mode === 'play') { lostFoundLeave(); e.preventDefault(); return; }
@@ -33153,7 +33514,7 @@ document.addEventListener('keydown', e => {
   if (g.ui === 'shop') { if (c === 'Enter') leaveShop(); return; }
   if (g.ui === 'break') { const m = /^(?:Digit|Numpad)([123])$/.exec(c); if (m) breakDo(breakMenuNow().acts[+m[1] - 1]); else if (c === 'Enter') leaveBreak(); return; }
   if (g.ui === 'rnd' || g.ui === 'lounge') { const m = /^(?:Digit|Numpad)([1-9])$/.exec(c); if (m) { const b = $(g.ui === 'rnd' ? 'rdBody' : 'lgBody').children[+m[1] - 1]; if (b && b.tagName === 'BUTTON' && !b.disabled) b.click(); } return; }
-  if (g.wgOffer && !g.ui) { const m = /^(?:Digit|Numpad)([123])$/.exec(c); if (m && g.wgOffer && g.wgOffer.list[+m[1] - 1]) wgPick(g.wgOffer.list[+m[1] - 1].id); else if (c === 'Enter') { if (g.wgOffer && g.wgOffer.sel.length) wgTake(g.wgOffer.sel.slice()); else wgDecline(); } return; }   // Task 14
+  if (wgMine() && (!g.ui || g.ui === 'wager')) { const O = wgMine(), m = /^(?:Digit|Numpad)([123])$/.exec(c); if (m && O.list[+m[1] - 1]) wgPick(O.list[+m[1] - 1].id); else if (c === 'Enter') { if (O.sel.length) wgTake(O.sel.slice()); else wgDecline(); } return; }   // Task 14 (Task 17: your own offer)
   if (g.ui === 'lf') return;
   if (g.ui === 'mys') { const m = /^(?:Digit|Numpad)([1-5])$/.exec(c); if (m) mysKey(+m[1] - 1); else if (c === 'Enter') leaveMystery(); return; }
   if (kbAny(c)) e.preventDefault();
@@ -33358,7 +33719,7 @@ $('menuBtn').addEventListener('click', toMenu);
 $('leaveBtn').addEventListener('click', leaveShop);
 $('brLeave').addEventListener('click', leaveBreak);
 $('wgNo').addEventListener('click', wgDecline);
-$('wgGo').addEventListener('click', () => { if (g.wgOffer) wgTake(g.wgOffer.sel.slice()); });
+$('wgGo').addEventListener('click', () => { const O = wgMine(); if (O) wgTake(O.sel.slice()); });
 $('lfLeave').addEventListener('click', lostFoundLeave);
 $('myLeave').addEventListener('click', leaveMystery);
 $('rdLeave').addEventListener('click', leaveRnd);

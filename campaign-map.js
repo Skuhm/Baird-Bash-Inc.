@@ -28,8 +28,9 @@ const CampaignMap = (() => {
   const SERVICES = Object.freeze(['merchant', 'breakroom', 'rnd']);   // what a restructured service Node may become (never the Lounge)
   // the services the live game places on its maps (Tasks 11 and 13). generate() alone still defaults to merchants only, for its fixtures
   const GAME_FILLERS = Object.freeze(['merchant', 'breakroom', 'mystery']);
-  // kinds that solo runs place but shared runs (co-op and online maps, forGame with shared) leave out until Task 17 brings their group rules
-  const SOLO_ONLY = Object.freeze(['mystery']);
+  // kinds that solo runs place but shared runs (co-op and online maps, forGame with shared) leave out. Task 17 gave Mystery its shared rules
+  // (each hero's own entry and choice), so none is left out now
+  const SOLO_ONLY = Object.freeze([]);
   const ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
   // The live game's catalog: eight zones, each with one Manager (mini) and one Director (main), keyed by zone id. No corporate Director
   // (one with no home zone) exists yet: the roster report names the shortage.

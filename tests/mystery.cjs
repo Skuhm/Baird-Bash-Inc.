@@ -155,7 +155,7 @@ const HELP = `window.MY = (() => {
     const shared = CampaignMap.forGame({ runId: 'mq0', wins: 0, shared: true }); o.shared = shared.stops.some(s => s.t === 'mystery');
     return o;`);
   check("a solo map run: a ? Node is a legal choice (a stale door is refused), entered through the map's run state, drawn as ?, and opens its Mystery", a8.found && a8.walk && a8.stale === false && a8.enter && a8.stage === "mystery" && a8.cur && a8.look === "Mystery" && a8.svgQ && a8.key && a8.ui === "mys" && a8.title.length > 0, a8);
-  check("shared (co-op and online) maps hold no ? Node until Task 17", a8.shared === false, a8);
+  check("shared (co-op and online) maps hold ? Nodes too since Task 17 (each hero gets their own entry)", a8.shared === true, a8);
 
   /* ---------- 5. Task 12's Corporate Restructuring respects running Mystery effects ---------- */
   const a9 = J(`const R = CampaignMap.forGame({ runId: 'mq7', wins: 0 }); MY.fresh(R); const cm = g.route.cm, N = cm.map.nodes;

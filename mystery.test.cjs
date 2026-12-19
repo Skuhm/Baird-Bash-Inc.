@@ -247,8 +247,9 @@ test('saves: ledgers and profiles survive round trips, damage, older and newer b
   assert.deepEqual(p.seen, { report: 2 }); assert.equal(p.disc.future, 1); assert.equal(p.cast.whistle.n, 3); assert.deepEqual(p.done, ['a']);
 });
 
-test('the live map: solo runs place Mystery Nodes near the opening targets; shared maps leave them out; every map stays legal', () => {
+test('the live map: solo runs place Mystery Nodes near the opening targets; shared maps place them too since Task 17; every map stays legal', () => {
   const stats = {};
+  const sharedGen = [];
   for (const w of [0, 2, 4, 6, 8, 10]) {
     const gen = [];
     for (let i = 0; i < 80; i++) {
@@ -257,12 +258,14 @@ test('the live map: solo runs place Mystery Nodes near the opening targets; shar
       for (const s of R.stops) if (s.t === 'mystery') { assert.ok(Number.isInteger(s.seed), 'a Mystery stop carries its seed'); assert.ok(s.next.length >= 1, 'and a way on'); }
       gen.push((M.services(R.cm.map, null).mystery || {}).generated | 0);
       const S = M.forGame({ runId: 'mys' + w + ':' + i, wins: w, shared: true });
-      assert.ok(M.validate(S.cm.map).ok); assert.ok(S.stops.every(s => s.t !== 'mystery'), 'shared maps hold no Mystery Node until Task 17');
+      assert.ok(M.validate(S.cm.map).ok); assert.ok(S.stops.filter(s => s.t === 'mystery').every(s => Number.isInteger(s.seed) && s.next.length >= 1), 'a shared map\'s Mystery stop carries its seed and a way on (Task 17: every hero gets their own entry)');
+      sharedGen.push((M.services(S.cm.map, null).mystery || {}).generated | 0);
     }
     stats[w] = +(gen.reduce((a, b) => a + b, 0) / gen.length).toFixed(2);
     assert.ok(gen.every(n => n >= 1), 'every solo map has at least one Mystery Node at ' + w + ' wins');
   }
   assert.ok(stats[0] >= 3 && stats[0] <= 5.5, 'opening bracket near the 3-5 hypothesis: ' + stats[0]);
+  assert.ok(sharedGen.some(n => n >= 1), 'shared maps place Mystery Nodes since Task 17');
   if (process.env.SHOW) console.log(JSON.stringify(stats));
   // the generator on its own still places merchants only (Task 10 fixtures and saves are unchanged)
   assert.ok(Object.values(M.generate({ seed: 5, wins: 0 }).nodes).every(n => n.kind !== 'mystery'));
