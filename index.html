@@ -764,7 +764,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 <div class="fwRow"><button class="btn" id="coopBtn">Co-op run · online</button><p>Up to 4 players on phones or computers clear a run together. One hosts and shares a code. The host can fill empty seats with bots.</p></div>
 <div class="fwRow"><button class="btn" id="coopBotBtn">Co-op run · bots</button><p>You and up to 3 bot teammates clear a run together on this computer. No internet needed.</p></div>
 <div class="fwRow"><button class="btn" id="onlineBtn">PvP campaign · online</button><p>2 to 4 players, each in their own real campaign run from the same start: Duel, 3-way, free-for-all, Teams or PvPvE. Buy invasion items in your run's shop and use them to enter a rival's run.</p></div>
-<div class="fwRow"><button class="btn ghost" id="arenaOnlineBtn">Arena · online</button><p>The older quick PvP arena and quick fights with bots. They do not use the campaign yet. Duel is only in PvP campaign · online.</p></div>
+<div class="fwRow"><button class="btn ghost" id="arenaOnlineBtn">Arena · online</button><p>The older quick arena and quick fights with bots. They do not use the campaign. Every match on the campaign, Possession and Arena included, is in PvP campaign · online.</p></div>
 <div class="fwRow"><button class="btn" id="versusBtn">PvP · this computer</button><p>Fight bots, watch bots fight, or add a second player on the same keyboard.</p></div>
 <button class="btn ghost" id="friendsBack">Back</button>
 </dialog>
@@ -3830,6 +3830,8 @@ function tickFoe(e, DT) {
   }
   if (e.frozen > 0) { e.stag = Math.max(e.stag, e.frozen); return false; }
   if (e.stag > 0) { e.stag -= e.dt; return false; }
+  if (e.pzc) return false;   /* Possession: a spirit drives this foe */
+  if (e.arIdle) return false;   /* Arena: nobody is in this foe's sector, so it waits */
   return true;
 }
 /* foe HP scaled by level and how deep into the run you are */
@@ -8538,6 +8540,8 @@ function updateEnemies(DT) {
       if (g.view !== 'top') return;
     } else if (e.stag > 0) {
       e.stag -= dt;
+    } else if (e.pzc || e.arIdle) {
+      /* Possession: a spirit drives this foe. Arena: nobody is in this foe's sector, so it waits */
     } else if (e.type === 'grub') {
       if (e.st === 'walk') {
         e.face = turn(e.face, toP, 6 * dt);
@@ -14362,6 +14366,7 @@ function dr_onBeat(k) {
     const F = FOE[e.type]; if (!F || !F.beat) continue;
     if (restNow && !F.onRest) continue;
     if (e.drSkipK === k) continue;
+    if (e.pzc) { if (PZHOOK.beat) PZHOOK.beat(e, k); continue; }   /* Possession: a spirit moves this foe on the beat */
     if (e.stag > 0.05) { if (e.pend) { e.pend = null; e.tcx = e.tcz = null; e.st = 'idle'; } continue; }
     if (e.slowT > 0 && (k & 1)) continue;
     F.beat(e, k);
@@ -21818,6 +21823,58 @@ AREAS.final = {
 };
 const FB_HP_BASE = 1700;
 function enterFinal() { g.areaN = g.areasDone.length; g.areaPlan = [3]; g.areaStep = 0; g.mini = false; enterArea('final', 3); }   // v99: the last fight sits at the top of the curve
+/* ================= POSSESSION RULES (a copy of possession-rules.js; tests check they match) ================= */
+// Possession (MULTIPLAYER.md, "Required modes"): one hero and up to three spirits in one running campaign dungeon.
+// Spirits take control of eligible live foes. The role rules below are pure, so the same answers come out on every
+// phone that runs the shared dungeon; index.html carries a copy of this module.
+//   - A rival's killing blow makes that rival the hero; the former hero returns to the spirit pool.
+//   - A hero who falls to the dungeon itself (an ordinary foe, a trap, a pit, a failed room) is an uncredited death:
+//     the spirit who did the most damage to that hero during this life takes over; with none, the next seat in turn.
+//   - A disconnected player leaves the pool. If the hero disconnects, the role passes as an uncredited death.
+//   - Victory goes to the hero when the dungeon objective is met (the chosen number of zone bosses fall), or, with the
+//     hero-time goal, to the first player who has been the hero for the chosen number of seconds. If only one player
+//     is left connected, that player wins.
+const PossessionRules = (() => {
+  const GOALS = ['zones', 'time'];
+  /* who can take the hero role now */
+  function pool(s) { const out = []; for (let i = 0; i < s.n; i++) if (i !== s.hero && !s.out[i]) out.push(i); return out; }
+  /* seats in turn after the hero: hero+1, hero+2, ... */
+  function turn(s, list) { return list.slice().sort((a, b) => ((a - s.hero + s.n) % s.n) - ((b - s.hero + s.n) % s.n)); }
+  /* the hero went down this step: who plays the hero next, and why */
+  function next(s, by) {
+    const list = turn(s, pool(s));
+    if (!list.length) return { hero: s.out[s.hero] ? -1 : s.hero, how: 'none' };
+    if (Number.isInteger(by) && list.indexOf(by) >= 0) return { hero: by, how: 'blow' };
+    let best = -1, bd = 0;
+    for (const i of list) { const d = +s.dmg[i] || 0; if (d > bd) { bd = d; best = i; } }
+    if (best >= 0) return { hero: best, how: 'assist' };
+    return { hero: list[0], how: 'turn' };
+  }
+  /* a foe a spirit may take over: alive, out in the room, on foot in a top-down room, and not a boss, mini boss or big brute */
+  function eligible(e, ctx) {
+    if (!e || e.dead || e.off || e.side || e.spawnT > 0 || e.boss || e.mini || e.big || e.heavy || e.elite || e.type === 'keeper') return false;
+    if (ctx && (ctx.view !== 'top' || ctx.shaft)) return false;
+    return !(e.pz >= 0);
+  }
+  function standing(s) { let n = 0; for (let i = 0; i < s.n; i++) if (!s.out[i]) n++; return n; }
+  /* the match result, or -1 while it goes on */
+  function winner(s, view) {
+    if (standing(s) <= 1) { for (let i = 0; i < s.n; i++) if (!s.out[i]) return i; return -1; }
+    if (s.goal === 'time') { let best = -1, bt = -1; for (let i = 0; i < s.n; i++) if (!s.out[i] && s.ht[i] >= s.htGoal && s.ht[i] > bt) { bt = s.ht[i]; best = i; } return best; }
+    if (view && (view.zones >= s.zt || view.runWon)) return s.out[s.hero] ? -1 : s.hero;
+    return -1;
+  }
+  function start(n, o) {
+    o = o || {};
+    if (!(n >= 2 && n <= 4)) throw Error('Possession needs 2 to 4 players');
+    const goal = GOALS.indexOf(o.goal) >= 0 ? o.goal : 'zones';
+    return { n, hero: 0, out: new Array(n).fill(0), dmg: new Array(n).fill(0), ht: new Array(n).fill(0), goal,
+      zt: Math.max(1, Math.min(9, o.zt | 0 || 2)), htGoal: Math.max(30, Math.min(900, o.htGoal | 0 || 150)), lives: 1 };
+  }
+  return { GOALS, pool, turn, next, eligible, standing, winner, start };
+})();
+/* the Drum Vaults' beat asks this for a foe a Possession spirit has taken */
+const PZHOOK = { beat: null };
 /* ================= NET: two-player co-op over the artifact's live room, or peer to peer (PeerJS) outside Claude =================
    The host runs the whole game. The guest is a second player in g.ps: its controls arrive
    through room presence (no topic rights needed), and it draws a mirror of the host's scene,
@@ -25538,7 +25595,7 @@ const NET = (function () {
     own: 0, wid: 0, mw: null };
   /* the hero of seat p in the game being stepped: the world's own hero (g.p) or a friend or visitor */
   function rbHero(p) { if (g.p && g.p.seat === p) return g.p; for (const q of g.ps) if (q.seat === p) return q; return null; }
-  const rbLead = () => RS.me === RS.own;
+  const rbLead = () => RS.mw && RS.mw.m === 'poss' && g.pz ? !!(g.p && g.p.seat === RS.me) : RS.me === RS.own;   /* Possession: whoever plays the hero */
   /* state that lives outside g: the vault's seen list, the co-op slots the run uses, the hub's doors */
   RB_EXTRA.push(TV_SEEN, RS.gs, gates);
   /* shards and discoveries settle only once every phone's presses up to that step are known (WORKSHOP.md co-op) */
@@ -25844,7 +25901,7 @@ const NET = (function () {
     PLAT_IN.latch = false; PLAT_IN.prevBot = bot;
     if (g.scene === 'area' && g.area === 'drum' && RS.lp) { const d = _rbDRD(RS.lp, c); c.mx = d[0]; c.mz = d[1]; }
     const lp = RS.lp;
-    const neutral = RS.paused || g.mode !== 'play' || RS.fin || !!rbLocalUi() || !lp || lp.dead || RS.selfDropped || RS.dropF[me] < Infinity;
+    const neutral = RS.paused || g.mode !== 'play' || RS.fin || !!rbLocalUi() || (!lp && !(RS.mw && RS.mw.m === 'poss')) || (lp && lp.dead) || RS.selfDropped || RS.dropF[me] < Infinity;   /* a Possession spirit has no hero but presses all the same */
     const v = neutral ? RB_NEUTRAL : rbEnc(c);
     const cmds = RS.qcmd.splice(0);
     if (cmds.length < 4) for (const x of RS.cq.splice(0, 4 - cmds.length)) cmds.push(x);
@@ -25885,7 +25942,7 @@ const NET = (function () {
       if (t === 'q') { if (p === 0) mwDrop(RS.slotIdx[a]); return; }
       if ('VRTGF'.indexOf(t) >= 0) { mwCmd(p, c); return; }
     }
-    if (p === RS.own && (!RS.mw || (g.p && g.p.seat === p && !g.p.mwOut))) {
+    if ((pzOn() ? !!g.p && p === g.p.seat : p === RS.own) && (!RS.mw || (g.p && g.p.seat === p && !g.p.mwOut))) {
       if (t === 'q') {
         const sl = RS.gs[a]; if (!sl) return;
         dropGuest(sl); RS.gs[a] = null;
@@ -25984,17 +26041,21 @@ const NET = (function () {
     const recs = [];
     for (let p = 0; p < RS.n; p++) recs.push(rbRec(p, fr));
     if (RS.mw) mwArrive(fr);
-    for (let p = 0; p < RS.n; p++) RS.used[p].set(fr, RS.mw && !rbHero(p) ? null : recs[p]);
+    for (let p = 0; p < RS.n; p++) RS.used[p].set(fr, RS.mw && !rbHero(p) && !pzOn() ? null : recs[p]);   /* a Possession spirit's presses always count */
     for (let p = 0; p < RS.n; p++) { const r = recs[p]; if (typeof r === 'object') for (const c of r.c) if (!RS.mw || c[0] === 'q' || rbHero(p)) rbCmd(p, c); }
-    const ow = g.p;
-    RS.cc = rbDec(rbV0(RS.mw && (!ow || ow.mwOut || ow.dead || ow.seat !== RS.own) ? RB_NEUTRAL : recs[RS.own]));
+    const ow = g.p, own = pzOn() && ow ? ow.seat : RS.own;   /* Possession: the hero body takes the presses of whoever plays the hero */
+    RS.cc = rbDec(rbV0(RS.mw && (!ow || ow.mwOut || ow.dead || ow.seat !== own) ? RB_NEUTRAL : recs[own]));
     if (RS.mw) { for (const pl of g.ps) if (pl !== g.p && pl.seat >= 0 && pl.seat < RS.n && !pl.dead) pl.ctl = rbDec(rbV0(recs[pl.seat])); }
     else for (let p = 1; p < RS.n; p++) { const pl = RS.pls[p]; if (pl && !pl.dead) pl.ctl = rbDec(rbV0(recs[p])); }
     for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
     DRB.lastW = 0;
     if (g.mode === 'play') {
       if (RS.bots) cbTurn();
+      const pz = pzOn(), rt = g.roomT;
+      if (pz) { pzCtl(recs); pzPre(STEP); }
       _rbUpd(STEP);
+      if (pz && g.roomT !== rt) pzPost(STEP);
+      if (arOn() && g.area === 'arena') arStep();
       if (g.view === 'side' && g.mode === 'play' && g.p) { const look = g.p.y - (g.scene === 'boss' ? 2.6 : 2.0); g.camY += (look - g.camY) * 0.18; }
     }
     if (g.curB) bSave(g.curB);
@@ -26250,7 +26311,7 @@ const NET = (function () {
     const mwm = mwPickM(), sl = rbLiveSlots(), bots = RS.cbOn && !mwm ? [0, 1, 2].filter(k => sl.indexOf(k) < 0) : [];
     const tseed = window.__RB && window.__RB.seed;   /* tests only: a fixed start */
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: tseed != null ? tseed >>> 0 : (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: mwm ? null : pr || null, ups: Object.assign({}, META.ups), sl, bots };
-    if (mwm) st.mw = { m: mwm, inv: RS.mwInv ? 1 : 0, sh: RS.mwSh ? 1 : 0, pr: [20, 10, 12, 8] };
+    if (mwm) st.mw = { m: mwm, inv: RS.mwInv ? 1 : 0, sh: RS.mwSh ? 1 : 0, pr: [20, 10, 12, 8], pg: RS.mwPg, pz: RS.mwPz, ph: RS.mwPh };
     if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0 };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories
     const peers = sl.map(k => S.gs[k].peer);
     rbBegin(st);
@@ -26419,6 +26480,7 @@ const NET = (function () {
     if (H2) {
       if (now - H2.at < 1500 && (key === H2.key || (key[0] === 'S' && H2.key[0] === 'S'))) return;
       RS.hide = null;
+      if (key && key[0] === 'P' && key === H2.key) RS.uiKey = '';   /* the same pick is still open after the choice was sent: it did not land, so show it again */
     }
     if (key === RS.uiKey) return;
     const was = RS.uiKey; RS.uiKey = key;
@@ -26450,7 +26512,8 @@ const NET = (function () {
   /* the other heroes on this phone */
   function rbRenderOthers(now) {
     const used = new Set(), who = [];
-    if (RS.mw) { for (const q of g.ps) if (q !== RS.lp && q.seat >= 0 && q.mwOut !== 'away') who.push([q, mwShell(q)]); }
+    if (RS.mw && RS.mw.m === 'poss') { /* one hero body, drawn by the main model on every phone */ }
+    else if (RS.mw) { for (const q of g.ps) if (q !== RS.lp && q.seat >= 0 && q.mwOut !== 'away') who.push([q, mwShell(q)]); }
     else for (let i = 0; i < RS.n; i++) if (i !== RS.me) who.push([RS.pls[i], i === 0 ? RS.leadShell : HS[RS.pk[i]]]);
     if (RS.bots) for (const q of g.ps) if (q.bot) who.push([q, HS[q.slot]]);
     for (const [pl, V2] of who) {
@@ -26631,6 +26694,7 @@ const NET = (function () {
   }
   /* ---------- at the end of a step: deaths, a run that ended, visitors sent home, a run left empty ---------- */
   function mwPost(fr) {
+    if (pzOn()) { pzEnd(fr); return; }
     const W = RS.wid;
     for (const pl of g.ps.slice()) {
       if (!(pl.seat >= 0)) continue;
@@ -26689,6 +26753,7 @@ const NET = (function () {
   }
   function mwEval() {
     if (MW.res || !RS.mw) return;
+    if (RS.mw.m === 'poss') { pzEval(); return; }
     const M = RS.mw, st = mwState(), teams = new Set(st.alive.map(s => M.team[s]));
     if (teams.size <= 1) {
       let at = 0; for (const f of st.out.values()) at = Math.max(at, f);
@@ -26799,7 +26864,9 @@ const NET = (function () {
   function mwHere() { const q = rbHero(RS.me); return !!(q && !q.mwOut); }
   /* inside the step loop, after the run you are in has stepped */
   function mwAfterSim() {
-    mwBg(!mwHere() || !!MW.fin);
+    /* an ending (a player out, a Possession win) waits on the settled step: settle every step from then on, because a
+       client that has already finished stops sending presses and the 8-step batches would never fill */
+    mwBg(!mwHere() || !!MW.fin || MW.ev.some(e => e.f >= MW.lo && (e.t === 'w' || e.t === 'x')));
     mwEval();
     if (MW.res) return;
     const w = mwWhere();
@@ -26847,7 +26914,8 @@ const NET = (function () {
     HTML.classList.remove('ingame'); _rbRI();
     $('rTitle').textContent = R.win === null ? 'Draw!' : won ? 'You win the ' + mwLabel() + '!' : name(R.win) + ' wins the ' + mwLabel();
     const lines = [];
-    for (let s = 0; s < RS.n; s++) {
+    if (M.m === 'poss' && g.pz) for (let s = 0; s < RS.n; s++) lines.push('<b style="color:#' + mwCol(s).css + '">' + mwCol(s).n + '</b>' + (s === me ? ' (you)' : '') + ': ' + Math.floor(g.pz.ht[s]) + ' s as the hero' + (g.pz.out[s] ? ', left' : '') + (s === R.win ? ', the hero at the end' : ''));
+    else for (let s = 0; s < RS.n; s++) {
       const o = R.out.get(s);
       lines.push('<b style="color:#' + mwCol(s).css + '">' + mwCol(s).n + '</b>' + (s === me ? ' (you)' : '') + ': ' + (o === undefined ? 'standing at the end' : 'out after ' + Math.round(o / 60) + 's'));
     }
@@ -26856,7 +26924,7 @@ const NET = (function () {
     rbButtons(RS.me > 0);
     mwHud(performance.now(), true);
   }
-  function mwLabel() { const m = RS.mw && RS.mw.m; return m === 'duel' ? 'duel' : m === 'teams' ? 'team match' : m === 'pvpve' ? 'PvPvE match' : 'free-for-all'; }
+  function mwLabel() { const m = RS.mw && RS.mw.m; return m === 'duel' ? 'duel' : m === 'teams' ? 'team match' : m === 'pvpve' ? 'PvPvE match' : m === 'poss' ? 'Possession match' : m === 'arena' ? 'Arena' : 'free-for-all'; }
   /* seat colours: the host keeps the hero's own colours; friends take the co-op colours */
   function mwCol(s) {
     if (!(s > 0)) return { n: 'Blue', css: '59f0ff' };
@@ -26903,14 +26971,19 @@ const NET = (function () {
     const parts = [];
     let shopHtml = '';
     const tag = s => '<b style="color:#' + mwCol(s).css + '">' + mwCol(s).n + (s === me ? ' (you)' : '') + '</b>';
+    const who = mwWho();
+    if (M.m === 'poss' && g.pz) parts.push(...pzHudLines(tag));
+    else if (M.m === 'arena' && g.arn) parts.push(...arHudLines(tag));
+    else {
     parts.push('<div>' + ({ duel: 'Duel', ffa: RS.n > 3 ? 'Free-for-all' : '3-way', teams: 'Teams · ' + (M.sh ? 'shared runs' : 'separate runs'), pvpve: 'PvPvE · one shared run' })[M.m] + (M.inv ? ' · invasions on' : ' · invasions off') + ' · final fight when every side finishes</div>');
-    const where = [], who = mwWho();
+    const where = [];
     for (let s = 0; s < RS.n; s++) {
       if (s === me) continue;
       const out = st.out.has(s), done = st.done.has(s), Wh = MW.ws[who[s].w], away = Wh && Wh.res.indexOf(s) < 0 && !Wh.fin;
       where.push(tag(s) + (out ? ' out' : done ? ' finished' : away ? ' in ' + (Wh.own === me ? 'your' : mwCol(Wh.own).n + "'s") + ' run' : ''));
     }
     parts.push('<div class="small">' + where.join(' · ') + '</div>');
+    }
     if (st.out.has(me) && !RS.fin) parts.push('<div class="small" style="color:#ff8a7a">You are out of the match. You can watch until it ends.</div>');
     /* a phone went quiet: every run waits for it, for up to MW_HOLD, then that hero is out */
     if (RS.stallAt && now - RS.stallAt > 600) {
@@ -26968,22 +27041,25 @@ const NET = (function () {
     if (html !== MW.hudKey) { MW.hudKey = html; el.innerHTML = html; }
   }
   /* ---------- the match settings the room host picks (lobby), and what every phone works out from them ---------- */
+  const MW_MODES = ['duel', 'ffa', 'teams', 'pvpve', 'poss', 'arena'];
   function mwCfg(c, st, n) {
-    const m = ['duel', 'ffa', 'teams', 'pvpve'].indexOf(c.m) >= 0 ? c.m : 'duel';
+    const m = MW_MODES.indexOf(c.m) >= 0 ? c.m : 'duel';
     const team = [], worlds = [];
     for (let s = 0; s < n; s++) team.push(m === 'teams' ? s % 2 : s);
-    if (m === 'pvpve') { const res = []; for (let s = 0; s < n; s++) res.push(s); worlds.push({ own: 0, res, team: -1 }); }
+    if (m === 'pvpve' || m === 'poss' || m === 'arena') { const res = []; for (let s = 0; s < n; s++) res.push(s); worlds.push({ own: 0, res, team: -1 }); }   /* one shared world */
     else if (m === 'teams' && c.sh) for (const t of [0, 1]) { const res = []; for (let s = 0; s < n; s++) if (team[s] === t) res.push(s); if (res.length) worlds.push({ own: res[0], res, team: t }); }
     else for (let s = 0; s < n; s++) worlds.push({ own: s, res: [s], team: team[s] });
     const tseat = []; for (let s = 0; s < n; s++) if (tseat[team[s]] === undefined) tseat[team[s]] = s;
     const pr = Array.isArray(c.pr) && c.pr.length === 4 ? c.pr.slice() : [20, 10, 12, 8];
-    return { m, inv: m === 'pvpve' ? 0 : c.inv ? 1 : 0, sh: c.sh ? 1 : 0, pr, team, worlds, tseat, seed: st.seed >>> 0, lv: st.lv | 0 || 1 };
+    const one = m === 'pvpve' || m === 'poss' || m === 'arena';
+    return { m, inv: one ? 0 : c.inv ? 1 : 0, sh: c.sh ? 1 : 0, pr, team, worlds, tseat, seed: st.seed >>> 0, lv: st.lv | 0 || 1,
+      pg: c.pg === 'time' ? 'time' : 'zones', pz: Math.max(1, Math.min(9, c.pz | 0 || 2)), ph: Math.max(30, Math.min(900, c.ph | 0 || 150)) };
   }
   function mwSanSt(s) {
     if (!s || typeof s !== 'object') return null;
-    const m = ['duel', 'ffa', 'teams', 'pvpve'].indexOf(s.m) >= 0 ? s.m : null; if (!m) return null;
+    const m = MW_MODES.indexOf(s.m) >= 0 ? s.m : null; if (!m) return null;
     const pr = Array.isArray(s.pr) && s.pr.length === 4 ? s.pr.map(x => int(x, 0, 999)) : [20, 10, 12, 8];
-    return { m, inv: s.inv ? 1 : 0, sh: s.sh ? 1 : 0, pr };
+    return { m, inv: s.inv ? 1 : 0, sh: s.sh ? 1 : 0, pr, pg: s.pg === 'time' ? 'time' : 'zones', pz: int(s.pz, 1, 9), ph: int(s.ph, 30, 900) };
   }
   /* every run starts from the same saved game: the normal campaign opening, one per side */
   function mwBuild(st, base, me) {
@@ -26994,14 +27070,19 @@ const NET = (function () {
     M.worlds.forEach((w, i) => {
       rbLoad(base);
       for (let k = 0; k < RS.gs.length; k++) RS.gs[k] = null;
-      w.res.slice(1).forEach((s, j) => { RS.gs[j] = newSlot(j, null); });
+      const gst = M.m === 'poss' ? [] : w.res.slice(1);   /* Possession: one hero body; the others are spirits */
+      gst.forEach((s, j) => { RS.gs[j] = newSlot(j, null); });
       RW.s = st.seed >>> 0; RP.s = hash2(st.seed, 1) >>> 0;
       newRun(st.lv, undefined, rbMapRoute(st, 'w' + i));   /* each run its own map; a shared run (a Teams pair, PvPvE) votes on its doors */
       g.pvp = true; g.runId = ""; g.wkEv = []; g.mwW = i;   /* PvP pays no shards: no Workshop events */ g.mwFz = false; g.mwEnd = ''; g.mwFinal = false; g.mwNote = ''; g.mwWarn = null; g.mwAway = [];
       mwMark(g.p, w.own, i, M.team[w.own]);
-      w.res.slice(1).forEach((s, j) => { const pl = RS.gs[j] && RS.gs[j].pl; if (pl) mwMark(pl, s, i, M.team[s]); });
+      gst.forEach((s, j) => { const pl = RS.gs[j] && RS.gs[j].pl; if (pl) mwMark(pl, s, i, M.team[s]); });
       for (const q of g.ps) q.rbLag = RB_DELAY * STEP;
       if (g.curB) bSave(g.curB);
+      g.pz = null;
+      if (M.m === 'poss') pzBegin(M);
+      g.arn = null;
+      if (M.m === 'arena') arBegin(M);
       MW.ws.push({ i, own: w.own, team: w.team, res: w.res.slice(), live: rbSave(), lf: 0, fz: false, fin: false });
     });
     let cur = MW.ws.findIndex(W => W.res.indexOf(me) >= 0); if (cur < 0) cur = 0;
@@ -27010,7 +27091,7 @@ const NET = (function () {
     RS.pls = []; RS.lp = rbHero(me);
   }
   function mwReset() {
-    if (RS.mw && g) { g.pvp = false; g.mwFz = false; g.mwFinal = false; g.mwEnd = ''; g.mwNote = ''; g.mwWarn = null; }
+    if (RS.mw && g) { g.pvp = false; g.mwFz = false; g.mwFinal = false; g.mwEnd = ''; g.mwNote = ''; g.mwWarn = null; g.pz = null; g.arn = null; }
     RS.mw = null; RS.own = 0; RS.wid = 0;
     MW.ws = []; MW.pend = []; MW.ev = []; MW.res = null; MW.fin = null; MW.base = null; MW.dU = []; MW.dS = new Map(); MW.hudKey = '';
     const el = $('mwHud'); if (el) el.style.display = 'none';
@@ -27025,6 +27106,7 @@ const NET = (function () {
   /* the room host let a seat go (their phone stopped answering): their hero is out of the match in every run */
   function mwDrop(s) {
     if (!(s > 0)) return;
+    if (pzOn()) { pzDrop(s); return; }
     const pl = rbHero(s); if (!pl) return;
     if (pl === g.p) { if (!pl.mwOut && !pl.dead) { pl.down = true; pl.hp = 0; pl.mwOut = 'dead'; } return; }
     if (!pl.mwX) { pl.mwX = 1; mwEv(MW.f0, 'x', s); }
@@ -27048,6 +27130,7 @@ const NET = (function () {
   /* a hero going down in campaign PvP: a visitor's death is final; a resident with a standing teammate waits to be revived;
      a resident with rivals still standing in the same run is out but the run goes on; otherwise the run is lost */
   function mwDown(p) {
+    if (pzOn()) return pzKO(p);
     const W = g.mwW;
     if (p.mwH !== W) { p.dead = true; p.down = false; p.hp = 0; burst(p.x, 0.6, p.z, 26, 0xeef2ff, 6, 0.16); return true; }
     const ally = g.ps.some(q => q !== p && q.mwH === W && q.team === p.team && !q.dead && !q.down && !q.mwOut);
@@ -27072,6 +27155,713 @@ const NET = (function () {
     for (const q of g.ps) if (q !== p && q.mwH === W && !q.mwOut) { q.down = false; q.dead = true; }
     if (p !== g.p && g.p && !g.p.mwOut) { g.p.down = false; g.p.dead = true; g.p.hp = 0; g.deadT = 1.4; }
     return false;
+  }
+
+
+  /* ---------- Possession (MULTIPLAYER.md, "Required modes"; V, Dec 18): one hero and up to three spirits in one running dungeon ----------
+     The dungeon is the real campaign run, played by one hero body (g.p). Every other player is a spirit: their presses drive a live
+     foe of the room (they take it over), with a telegraphed strike, a spit shot and a jump to another foe. A spirit's killing blow
+     on the hero makes that player the hero: the hero body stays where it fell and takes on the new player's own build, health,
+     wallet and bag, and the former hero's build goes back to their seat. The room, its foes and the run carry on. Who plays the
+     hero, each seat's build and every spirit's foe are game state, so every phone steps the same dungeon (PossessionRules). */
+  const PZ = PossessionRules, PZ_HIT = 1.2, PZ_STRIKE_CD = 1.0, PZ_SHOT_CD = 1.5, PZ_SWITCH_CD = 0.6, PZ_WAIT = 1.2, PZ_LONE = 15;
+  /* hero fields that belong to the room the hero body stands in, never to a build: they stay with the body at a handoff */
+  const PZ_ROOM = ['gy', 'sy', 'grounded', 'ledge', 'dropT', 'dropL', 'hopT', 'hzSX', 'hzSZ', 'tvStun', 'bh', 'onIce', 'slipT', 'climb', 'angelK'];
+  const PZC = { by: -1, ctl: [] };   /* the spirit whose attack is landing inside this one call, and this step's spirit presses (rebuilt every step) */
+  const pzOn = () => !!(RS.mw && RS.mw.m === 'poss' && g && g.pz);
+  function pzBegin(M) {
+    const z = PZ.start(RS.n, { goal: M.pg, zt: M.pz, htGoal: M.ph });
+    const base = mwBlob(g.p);
+    z.b = []; z.sp = []; z.fresh = []; z.wind = [];
+    for (let i = 0; i < RS.n; i++) {
+      const b = mwJ(base); b.seat = i; b.team = i;
+      z.b.push(i === z.hero ? null : b);
+      z.sp.push({ e: null, w: 2.5, cd: 0, sc: 0, sw: 0, dq: 0 });
+      z.fresh.push(i === z.hero ? 0 : 1);
+      z.wind.push(g.windLeft | 0);
+    }
+    z.ko = null; z.won = -1; z.last = null; z.lone = 0;
+    g.pz = z;
+    banner('POSSESSION', z.goal === 'time' ? 'First to ' + z.htGoal + ' s as the hero wins.' : 'Be the hero when zone boss ' + z.zt + ' falls.', 0, 3.2);
+  }
+  function pzCtl(recs) {
+    const z = g.pz; PZC.ctl.length = 0;
+    for (let i = 0; i < RS.n; i++) PZC.ctl.push(i === z.hero || z.out[i] ? null : rbDec(rbV0(recs[i])));
+  }
+  const pzCtx = () => ({ view: g.view, shaft: !!(g.scene === 'area' && curArea() && curArea().sideShaft) });
+  function pzLetGo(i) {
+    const sp = g.pz.sp[i], e = sp && sp.e;
+    if (e && e.pz === i) { e.pz = -1; e.pzc = 0; if (e.pend && e.drCell) { e.pend = null; e.st = 'idle'; } }
+    if (sp) { sp.e = null; sp.dq = 0; }
+  }
+  function pzTake(i, e) {
+    const sp = g.pz.sp[i];
+    sp.e = e; e.pz = i; e.pzc = 1; e.vx = e.vz = 0;
+    if (e.drCell) { e.pend = null; e.st = 'idle'; e.tcx = e.tcz = null; }
+    for (const t of g.teles) if (t.owner === e && !t.live && !(t.pz >= 0)) cancelTele(t);   /* its own wind-up stops: the spirit drives it now */
+    pop(mwCol(i).n.toUpperCase() + ' SPIRIT', e.x, 2.0, e.z, 'word');
+  }
+  /* the next foe for a spirit: after `cur` in the room's own order, or (with none) the one farthest from the hero */
+  function pzNext(i, cur, ctx) {
+    const list = g.enemies.filter(e => e !== cur && PZ.eligible(e, ctx));
+    if (!list.length) return null;
+    if (cur) { const k = g.enemies.indexOf(cur); for (const e of g.enemies) if (g.enemies.indexOf(e) > k && list.indexOf(e) >= 0) return e; return list[0]; }
+    const h = g.p; let best = list[0], bd = -1;
+    for (const e of list) { const d = Math.hypot(e.x - h.x, e.z - h.z); if (d > bd) { bd = d; best = e; } }
+    return best;
+  }
+  /* before the dungeon steps: timers, keeping or changing each spirit's foe, and quieting that foe's own mind */
+  function pzPre(dt) {
+    const z = g.pz, ctx = pzCtx(), busy = g.scene === 'hub' || g.trans > 0 || !!g.ui || g.mode !== 'play';
+    for (let i = 0; i < RS.n; i++) {
+      const sp = z.sp[i], c = PZC.ctl[i];
+      if (!c) { if (sp.e) pzLetGo(i); continue; }
+      for (const k of ['w', 'cd', 'sc', 'sw']) if (sp[k] > 0) sp[k] = Math.max(0, sp[k] - dt);
+      let e = sp.e;
+      if (e && (e.dead || g.enemies.indexOf(e) < 0 || e.pz !== i || ctx.view !== 'top' || ctx.shaft || e.off)) { pzLetGo(i); e = null; sp.w = Math.max(sp.w, PZ_WAIT); }
+      if (busy) continue;
+      if (e && c.dash && sp.sw <= 0) { sp.sw = PZ_SWITCH_CD; const n = pzNext(i, e, ctx); if (n) { pzLetGo(i); pzTake(i, n); e = n; } }
+      else if (!e && sp.w <= 0) { const n = pzNext(i, null, ctx); if (n) { pzTake(i, n); e = n; } }
+      if (e) e.pzc = 1;
+    }
+  }
+  function pzStrike(i, e) {
+    g.pz.sp[i].cd = PZ_STRIKE_CD;
+    /* a strike turns the foe toward the hero when the hero is within reach (a spirit on a phone has no aim stick) */
+    const h = g.p; if (h && !h.down && Math.hypot(h.x - e.x, h.z - e.z) < e.r + TUNE.pR + 1.6) e.face = Math.atan2(h.x - e.x, h.z - e.z);
+    const t = tele({ shape: 'cone', x: e.x, z: e.z, face: e.face, half: 0.8, r: e.r + TUNE.pR + 1.0, time: wu(0.45), hold: 0.1, follow: e, aimFollow: true,
+      owner: e, dmg: PZ_HIT, color: parseInt(mwCol(i).css, 16) });
+    t.pz = i;
+  }
+  function pzShot(i, e) {
+    g.pz.sp[i].sc = PZ_SHOT_CD;
+    const a = e.face;
+    addBullet(e.x + Math.sin(a) * (e.r + 0.25), e.z + Math.cos(a) * (e.r + 0.25), a, 5.2 * eSpd(), false);
+    const b = g.bullets[g.bullets.length - 1]; if (b) b.pz = i;
+    sfx('spit');
+  }
+  /* the Drum Vaults: a taken foe still moves one tile per beat; ATTACK lights the tile in front, and the hit lands on the next beat */
+  function pzBeat(e, k) {
+    if (!pzOn() || !(e.pz >= 0)) return;
+    const i = e.pz, c = PZC.ctl[i], sp = g.pz.sp[i]; if (!c || !sp || sp.e !== e) return;
+    if (e.pend) { const pd = e.pend; e.pend = null; e.st = 'idle'; if (!(pd.t && pd.t.done && !pd.t.live)) dr_hop(e, pd.cx, pd.cz, true); return; }
+    if (sp.dq) {
+      sp.dq = 0;
+      const d = dr_card4(Math.sin(e.face), Math.cos(e.face)), cx = e.cx + d[0], cz = e.cz + d[1];
+      if (dr_inB(cx, cz)) { const t = dr_cellTele(cx, cz, PZ_HIT, e); if (t) t.pz = i; e.pend = { cx, cz, t }; e.st = 'wind'; }
+      return;
+    }
+    if (c.mag > 0.4) {
+      const d = dr_card4(c.mx, c.mz), cx = e.cx + d[0], cz = e.cz + d[1];
+      e.face = Math.atan2(d[0], d[1]);
+      if (dr_free(cx, cz, e) && !dr_pIn(cx, cz)) dr_hop(e, cx, cz);
+    }
+  }
+  PZHOOK.beat = pzBeat;
+  /* after the dungeon stepped: each spirit moves its foe and attacks; a lone taken foe cannot hide forever */
+  function pzPost(dt) {
+    const z = g.pz;
+    for (let i = 0; i < RS.n; i++) {
+      const sp = z.sp[i], c = PZC.ctl[i], e = sp.e;
+      if (!c || !e || e.dead || e.pz !== i) continue;
+      if (e.drCell) {   /* the Drum Vaults */
+        dr_move(e, dt);
+        if ((c.atkEdge || c.atkHeld) && sp.cd <= 0 && !e.pend) { sp.dq = 1; sp.cd = PZ_STRIKE_CD; }
+        continue;
+      }
+      if (e.stag > 0 || e.frozen > 0 || e.spawnT > 0) continue;   /* the hero's stagger and freeze still hold a taken foe */
+      const v = Math.max(1.6, (EN[e.type] && EN[e.type].speed) || 1.6) * eSpd() * 1.1;
+      if (c.mag > 0.15) { e.x += c.mx * v * dt; e.z += c.mz * v * dt; e.face = Math.atan2(c.mx, c.mz); }
+      if (c.aim && (c.ax || c.az)) e.face = Math.atan2(c.ax, c.az);
+      pushOutProps(e, e.r); clampEnt(e);
+      if ((c.atkEdge || c.atkHeld) && sp.cd <= 0) pzStrike(i, e);
+      if ((c.shoot || c.shootHeld) && sp.sc <= 0) pzShot(i, e);
+    }
+    const live = g.enemies.filter(e => !e.dead && !(e.spawnT > 0));
+    if (live.length && live.every(e => e.pz >= 0)) {
+      z.lone += dt;
+      if (z.lone >= PZ_LONE) { z.lone = 0; for (let i = 0; i < RS.n; i++) if (z.sp[i].e) { pzLetGo(i); z.sp[i].w = 8; } pop('THE SPIRITS LET GO', g.p.x, 2.2, g.p.z, 'word'); }
+    } else z.lone = 0;
+  }
+  /* the hero went down (knockOut, through mwDown): the body waits for the end of the step, then the role changes hands */
+  function pzKO(p) {
+    p.down = true; p.hp = 0; p.vx = p.vz = p.kvx = p.kvz = 0; p.dashT = 0; p.swingT = 0;
+    if (!g.pz.ko) g.pz.ko = { by: PZC.by };
+    return true;
+  }
+  function pzSwap(fr) {
+    const z = g.pz, ko = z.ko; z.ko = null;
+    const from = z.hero, r = PZ.next(z, ko.by), h = g.p;
+    if (r.hero < 0) return;
+    if (r.hero === from) { h.down = false; h.dead = false; h.hp = h.maxHp; h.iframe = 2; z.dmg.fill(0); return; }
+    const keep = {}; for (const k of PZ_ROOM) if (hasO.call(h, k)) keep[k] = h[k];
+    z.b[from] = mwBlob(h); z.wind[from] = g.windLeft | 0;
+    const b = z.b[r.hero]; z.b[r.hero] = null;
+    pzLetGo(r.hero);
+    mwPut(h, b);
+    for (const k of PZ_ROOM) { if (hasO.call(keep, k)) h[k] = keep[k]; else delete h[k]; }
+    g.windLeft = z.wind[r.hero] | 0;
+    h.hp = h.maxHp; h.down = false; h.dead = false; h.iframe = 2; h.vx = h.vz = h.vy = h.kvx = h.kvz = 0; h.dashT = 0; h.swingT = 0;
+    g.queue.length = 0; g.deadT = 0;
+    z.hero = r.hero; z.lives++; z.dmg.fill(0);
+    z.sp[from] = { e: null, w: PZ_WAIT + 1, cd: 0, sc: 0, sw: 0, dq: 0 };
+    z.last = { from, to: r.hero, how: r.how, by: ko.by, t: g.time };
+    mwEv(fr, 'h', r.hero);
+    const N = s => mwCol(s).n;
+    banner(N(r.hero).toUpperCase() + ' IS THE HERO', r.how === 'blow' ? N(r.hero) + ' struck ' + N(from) + ' down' : r.how === 'assist' ? N(from) + ' fell to the dungeon · ' + N(r.hero) + ' hurt them most'
+      : N(from) + (z.out[from] ? ' left' : ' fell to the dungeon') + ' · the role passes in turn', 0, 2.4);
+    sfx('roar'); burst(h.x, 0.6, h.z, 26, parseInt(mwCol(r.hero).css, 16), 6, 0.16);
+    if (z.fresh[r.hero]) { z.fresh[r.hero] = 0; if (!INSPS[mlv('_insp') - 1]) showPick('insp', shuffle(INSPS.slice()).slice(0, 3)); }
+  }
+  /* the end of every step in a Possession match */
+  function pzEnd(fr) {
+    const z = g.pz, h = g.p;
+    if (h && h.dead) { h.dead = false; g.deadT = 0; h.down = true; h.hp = 0; if (!z.ko) z.ko = { by: -1 }; }   /* a death by any other path is a fall to the dungeon */
+    if (z.ko) pzSwap(fr);
+    if (g.mode === 'play' && h && !h.down && !g.ui && !(g.trans > 0)) z.ht[z.hero] += STEP;
+    if (z.won < 0) {
+      let w = PZ.winner(z, { zones: (g.areasDone || []).length, runWon: g.mode === 'win' });
+      if (w < 0 && g.mode === 'lose') { let bt = -1; for (let i = 0; i < RS.n; i++) if (!z.out[i] && z.ht[i] > bt) { bt = z.ht[i]; w = i; } }
+      if (w >= 0) { z.won = w; mwEv(fr, 'w', w); }
+    }
+    g.mwFz = g.mode !== 'play';
+  }
+  /* a player left: out of the spirit pool; a hero who leaves hands the role on as an uncredited fall */
+  function pzDrop(s) {
+    const z = g.pz; if (z.out[s]) return;
+    z.out[s] = 1; pzLetGo(s); mwEv(MW.f0, 'x', s);
+    if (z.hero === s && !z.ko) z.ko = { by: -1 };
+  }
+  function pzEval() {
+    let w = -1, at = 0;
+    for (const e of MW.ev) if (e.f < MW.ok && e.t === 'w') { w = e.s; at = e.f; break; }
+    if (w < 0) return;
+    MW.res = { win: RS.mw.team[w], at, out: new Map() };
+    mwFinish();
+  }
+  /* credit: a spirit's strike or spit that lands on the hero, and the damage each spirit did to this life of the hero */
+  const _pzTS = teleStrike;
+  teleStrike = function (t) {
+    if (!(t && t.pz >= 0 && RS.on && pzOn())) return _pzTS.apply(this, arguments);
+    const o = PZC.by; PZC.by = t.pz;
+    try { return _pzTS.apply(this, arguments); } finally { PZC.by = o; }
+  };
+  const _pzHP = hurtPlayer;
+  hurtPlayer = function (n, sx, sz, shot) {
+    if (!(RS.on && RS.sim && pzOn())) return _pzHP.apply(this, arguments);
+    const o = PZC.by;
+    if (shot && o < 0) for (const b of g.bullets) if (!b.dead && b.pz >= 0 && b.x === sx && b.z === sz) { PZC.by = b.pz; break; }
+    const h = g.p, hp0 = h ? h.hp : 0;
+    try { return _pzHP.apply(this, arguments); }
+    finally { if (h && PZC.by >= 0 && h.hp < hp0 && g.pz) g.pz.dmg[PZC.by] += hp0 - Math.max(0, h.hp); PZC.by = o; }
+  };
+  /* ---------- Possession on this phone's screen: name tags and rings over taken foes, the hero's colours ---------- */
+  const PZV = { box: null, tags: [], rings: [], look: -2 };
+  function pzTag(k) {
+    if (!PZV.box) { PZV.box = document.createElement('div'); PZV.box.id = 'pzTags'; PZV.box.style.cssText = 'position:fixed;inset:0;z-index:12;pointer-events:none'; document.body.appendChild(PZV.box); }
+    let t = PZV.tags[k];
+    if (!t) { t = PZV.tags[k] = document.createElement('div'); t.style.cssText = 'position:absolute;transform:translate(-50%,-100%);padding:2px 6px;background:#17122bd0;border-radius:6px;font:700 12px system-ui;white-space:nowrap'; PZV.box.appendChild(t); }
+    return t;
+  }
+  function pzDraw() {
+    const on = RS.on && pzOn() && !RS.fin && g.mode === 'play';
+    for (let k = 0; k < PZV.tags.length; k++) if (PZV.tags[k]) PZV.tags[k].style.display = 'none';
+    for (const r of PZV.rings) if (r) r.visible = false;
+    if (!on) { if (PZV.look !== -2) { PZV.look = -2; try { twRecolorOwn(false); if (RS.on && RS.mw && RS.me > 0) mwRecolor(); } catch (e) { /* looks only */ } } return; }
+    const z = g.pz, h = g.p;
+    if (PZV.look !== z.hero) {
+      PZV.look = z.hero;
+      try { twRecolorOwn(false); if (z.hero > 0) { TW.slot = RS.pk[z.hero]; twRecolorOwn(true); } } catch (e) { /* looks only */ }
+    }
+    try { camera.updateMatrixWorld(); } catch (e) { /* no camera */ }
+    const put = (k, txt, css, x, y, zz) => {
+      const o = project(x, y, zz, { x: 0, y: 0, vis: true }), t = pzTag(k);
+      if (!o.vis) return;
+      t.style.display = ''; t.style.left = o.x + 'px'; t.style.top = o.y + 'px'; t.style.color = '#' + css;
+      if (t.textContent !== txt) t.textContent = txt;
+    };
+    if (h && !h.down) put(0, mwCol(z.hero).n + (z.hero === RS.me ? ' (you)' : '') + ' · HERO', mwCol(z.hero).css, h.x, (g.view === 'side' ? h.y : 0) + 2.3, g.view === 'side' ? 0 : h.z);
+    for (let i = 0; i < RS.n; i++) {
+      const e = z.sp[i] && z.sp[i].e; if (!e || e.dead) continue;
+      put(i + 1, mwCol(i).n + (i === RS.me ? ' (you)' : '') + ' · spirit', mwCol(i).css, e.x, 2.2, e.z);
+      let r = PZV.rings[i];
+      if (!r) { r = PZV.rings[i] = add(scene, geo.outline, basic(parseInt(mwCol(i).css, 16), 0.95), 1, 1, 1, 0, 0.03, 0); r.__rbView = true; }
+      r.visible = true; r.position.set(e.x, 0.03, e.z); r.scale.set(e.r * 1.35, 1, e.r * 1.35);
+    }
+  }
+  const _pzRender = render;
+  render = function () { const r = _pzRender.apply(this, arguments); try { pzDraw(); } catch (e) { /* looks only */ } return r; };
+  /* the match bar's Possession lines */
+  function pzHudLines(tag) {
+    const z = g.pz, me = RS.me, parts = [];
+    parts.push('<div>Possession · ' + (z.goal === 'time' ? 'first to ' + z.htGoal + ' s as the hero wins' : 'be the hero when zone boss ' + z.zt + ' falls (' + Math.min((g.areasDone || []).length, z.zt) + '/' + z.zt + ' down)') + '</div>');
+    const row = [];
+    for (let s = 0; s < RS.n; s++) row.push(tag(s) + (s === z.hero ? ' HERO' : '') + (z.out[s] ? ' left' : '') + ' ' + Math.floor(z.ht[s]) + 's');
+    parts.push('<div class="small">' + row.join(' · ') + '</div>');
+    if (z.out[me]) parts.push('<div class="small" style="color:#ff8a7a">You left the match.</div>');
+    else if (me === z.hero) parts.push('<div class="small">You are the hero. Rival spirits drive the foes: a killing blow from one makes them the hero.</div>');
+    else {
+      const e = z.sp[me] && z.sp[me].e;
+      parts.push('<div class="small">You are a spirit' + (e ? ' in a foe (ringed in your colour)' : ' waiting for a foe to take') + '. Move it · ATTACK strikes · SHOOT spits · DASH jumps to another foe. Strike the hero down to take over.</div>');
+    }
+    if (z.last && g.time - z.last.t < 6) parts.push('<div style="color:#ffd166">' + tag(z.last.to) + ' took the hero role' + (z.last.how === 'blow' ? ' with the killing blow' : z.last.how === 'assist' ? ' (most damage on a fall)' : ' (next in turn)') + '.</div>');
+    return parts;
+  }
+  function pzRulesText() {
+    return 'One real campaign dungeon and one hero. P1 starts as the hero; everyone else is a spirit who takes over a live foe in the room: move it, ATTACK to strike (a short warning first), SHOOT to spit, DASH to jump to another foe. ' +
+      'Land the killing blow on the hero and you become the hero, with your own build, health and gold; the old hero becomes a spirit and the dungeon carries on. ' +
+      'A hero who falls to the dungeon itself goes to the spirit who hurt them most, otherwise to the next player in turn. Bosses and mini bosses cannot be taken, and side-view rooms have no foes to take. ' +
+      'When every foe left in a room is taken, the spirits let go after 15 seconds so the hero can finish it. A player who leaves is out of the match; a hero who leaves passes the role on in turn. ' +
+      (RS.mwPg === 'time' ? 'Goal: the first to ' + RS.mwPh + ' seconds as the hero wins.' : 'Goal: whoever is the hero when zone boss ' + RS.mwPz + ' falls wins.') + ' If only one player is left, they win.';
+  }
+  /* ---------- Arena (MULTIPLAYER.md, "Required modes"; PVP.md, "Arena"; V, Dec 18) ----------
+     One continuous circular map on the real campaign engine: one shared world with every hero in it, their own builds and real
+     campaign power picks. Four sectors, each a zone drawn at random (ArenaRules.start), surround a contested center. Each
+     sector has an outer room and an inner room with the zone's own foes and its top-down hazard (the same zone attacks the
+     Chairman uses), and a mini boss guards the inner room's door to the center. Room 1, room 2 and the mini boss each give the
+     sector's owner one pick of three powers. The center is open from the start and PvP works there at once; rival sectors stay
+     walled off until every center boss is down (a hybrid of all four zones, or one champion each for two of them). The last
+     boss kill gives one contested pick of three. Any death is final; the last one standing wins. ArenaRules is the authority
+     for where a hero may stand, who may hit whom, milestone claims, boss credit and deaths. */
+  /* ArenaRules is defined further down the page, so it is looked up when used */
+  const AR = { start: (a, b) => ArenaRules.start(a, b), transition: (a, b) => ArenaRules.transition(a, b), canMove: (a, b, c) => ArenaRules.canMove(a, b, c), locate: a => ArenaRules.locate(a) };
+  const AR_R = 18, AR_C = 6, AR_S = 12, AR_K = 2;   /* rim, center and room radii in game units; rules units are twice as big */
+  const AR_ANG = [Math.PI, Math.PI / 2, 0, -Math.PI / 2];   /* each sector's axis as a facing (atan2(x, z)) */
+  /* zones whose foes play on their own outside their zone (checked in tests/arena.cjs). The Drum Vaults (whole-tile beat steps)
+     and the Plunge (a side-view shaft) are left out of the draw */
+  const AR_POOL = ['crawl', 'bullet', 'crucible', 'swarm', 'trials', 'vault'];
+  const AR_Z = {
+    crawl:    { name: 'The Crawl',        col: 0xffb84d, r1: ['grub', 'grub', 'grub', 'charger'], r2: ['spitter', 'bulwark', 'grub'], mini: 'charger', h1: 'charge', h2: 'charge', hc: 'charge' },
+    bullet:   { name: 'Barrage Hall',     col: 0xff4fd8, r1: ['bh_grunt', 'bh_grunt', 'bh_spread'], r2: ['bh_sniper', 'bh_bat', 'bh_grunt'], mini: 'bh_spread', h1: 'rings', h2: 'spiral', hc: 'rings' },
+    crucible: { name: 'The Crucible',     col: 0xff7b39, r1: ['cr_mite', 'cr_mite', 'cr_wader', 'cr_mite'], r2: ['cr_torch', 'cr_ram', 'cr_wader'], mini: 'cr_ram', h1: 'rails', h2: 'rails', hc: 'rails' },
+    swarm:    { name: 'Mothlight Hollow', col: 0xb39bff, r1: ['sw_mite', 'sw_mite', 'sw_crawler', 'sw_crawler', 'sw_mite'], r2: ['sw_drifter', 'sw_drifter', 'sw_brute'], mini: 'sw_brute', h1: 'brood', h2: 'darts', hc: 'brood' },
+    trials:   { name: 'Trial Halls',      col: 0x7fd8c0, r1: ['tr_shade', 'tr_shade', 'tr_lancer'], r2: ['tr_brute', 'tr_lancer', 'tr_shade'], mini: 'tr_brute', h1: 'charge', h2: 'links', hc: 'shade' },
+    vault:    { name: 'Trap Vault',       col: 0xd8b04a, r1: ['tv_spider', 'tv_float', 'tv_drone'], r2: ['tv_brute', 'tv_spider', 'tv_drone'], mini: 'tv_brute', h1: 'lanes', h2: 'lanes', hc: 'lanes' }
+  };
+  const AR_CRAWL = { grub: 1, charger: 1, spitter: 1, bomber: 1, bulwark: 1 };
+  const AR_BOSS_HP = [1000, 560], AR_MINI_HP = 4.5, AR_HZ = [6.5, 5.5], AR_CHZ = 7;
+  const arOn = () => !!(RS.mw && RS.mw.m === 'arena' && g && g.arn);
+  const arLoc = (x, z) => AR.locate({ x: x * AR_K, z: z * AR_K });
+  function arPolar(s, rho, phi) { const t = AR_ANG[s] + phi; return [Math.sin(t) * rho, Math.cos(t) * rho]; }
+  /* a spot in sector s, room 1 (outer) or 2 (inner), away from the walls */
+  function arSpot(s, room) { const r0 = room === 1 ? 13.2 : 7.4, r1 = room === 1 ? 16.6 : 10.8, rho = r0 + R() * (r1 - r0), m = 1.7 / rho; return arPolar(s, rho, (R() * 2 - 1) * (Math.PI / 4 - m)); }
+  const arHeroes = () => g.ps.filter(q => q.seat >= 0 && !q.dead && !q.down && !q.mwOut);
+  function arHeroIn(sec, room) { for (const q of arHeroes()) { const L = arLoc(q.x, q.z); if (L && L.sector === sec && (room === undefined || L.room === room)) return q; } return null; }
+  const arOwner = s => { const q = rbHero(s); return q && !q.dead && !q.mwOut ? q : null; };
+  /* the map: a round island, sector walls along the diagonals while the center holds, a wall between the outer and inner room
+     with a door on the sector's axis, and a ring round the center with a door per sector (where the mini boss stands) */
+  function arShape(locked) {
+    W = AR_R; D = AR_R;
+    const N = 2 * AR_R, X0 = -AR_R, Z0 = -AR_R, s = new Uint8Array(N * N), prot = new Uint8Array(N * N);
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x = X0 + i + 0.5, z = Z0 + j + 0.5, r = Math.hypot(x, z), ad = Math.abs(Math.abs(x) - Math.abs(z));
+      const ang = Math.atan2(x, z); let dm = 9; for (const a of AR_ANG) { let d = Math.abs(ang - a); if (d > Math.PI) d = 2 * Math.PI - d; if (d < dm) dm = d; }
+      let w = r > AR_R - 0.8;
+      if (locked && r > AR_C + 0.4 && ad < 1.0) w = true;
+      if (Math.abs(r - AR_S) < 0.6 && dm * r > 1.8) w = true;
+      if (Math.abs(r - AR_C) < 0.6 && dm * r > 2.1) w = true;
+      s[i + j * N] = w ? 1 : 0;
+    }
+    const pil = new Uint8Array(N * N), seen = new Uint8Array(N * N);
+    for (let q0 = 0; q0 < N * N; q0++) {
+      if (!s[q0] || seen[q0]) continue;
+      const comp = [], st = [q0]; seen[q0] = 1; let edge = false;
+      while (st.length) {
+        const q = st.pop(), i = q % N, j = (q - i) / N; comp.push(q);
+        if (i === 0 || j === 0 || i === N - 1 || j === N - 1) edge = true;
+        for (const o of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + o[0], b = j + o[1], k = a + b * N; if (a >= 0 && b >= 0 && a < N && b < N && s[k] && !seen[k]) { seen[k] = 1; st.push(k); } }
+      }
+      if (!edge) for (const q of comp) pil[q] = 1;
+    }
+    for (let k = g.props.length - 1; k >= 0; k--) if (g.props[k].shape) g.props.splice(k, 1);
+    g.shape = { nx: N, nz: N, cw: 1, cd: 1, x0: X0, z0: Z0, s, pil, prot, minF: 0.3, ck: 'arena' + (locked ? 1 : 0), drop: new Uint8Array(N * N), nDrop: 0 };
+    shapeBuild(s, N, N, 1, 1, X0, Z0, g.shape.drop);
+    buildFloor(AR_R, AR_R, g.shape);
+    for (const G of gates) { G.g.visible = false; G.glow.visible = false; }   /* the round map has no north gates */
+    for (const m of arenaG.children) if (!m.isInstancedMesh && m.position.z < -AR_R) m.visible = false;
+    dressZone();
+  }
+  function arSpawn(type, x, z, delay) {
+    const e = AR_CRAWL[type] ? spawnEnemy(type, x, z, delay) : spawnFoe(type, x, z, { delay });
+    return e;
+  }
+  /* a room's encounter: the zone's foes (and, in room 2, its mini boss at the door to the center) */
+  function arRoom(s, room) {
+    const S = g.arn.sec[s], Z = AR_Z[S.zone];
+    if (room === 1) {
+      S.r1 = 1; S.ids1 = [];
+      for (const t of Z.r1) { const p = arSpot(s, 1), e = arSpawn(t, p[0], p[1], 1.0 + R() * 0.6); e.arS = s; e.arR = 'room1'; S.ids1.push(e.id); }
+      return;
+    }
+    S.r2 = 1; S.ids2 = [];
+    for (const t of Z.r2) { const p = arSpot(s, 2), e = arSpawn(t, p[0], p[1], 0.8 + R() * 0.5); e.arS = s; e.arR = 'room2'; S.ids2.push(e.id); }
+    const p = arPolar(s, AR_C + 1.8, 0), m = arSpawn(Z.mini, p[0], p[1], 1.0);
+    m.hp = m.maxHp = m.maxHp * AR_MINI_HP; m.mini = true; m.heavy = true; m.msc = 1.6; m.r *= 1.6; m.boss = false; m.arS = s; m.arR = 'room2'; m.arMini = 1; m.arSlam = 4;
+    if (m.hb) m.hb.scale.set(m.r, 1, m.r); if (m.shadow) m.shadow.scale.set(m.r * 1.15, 1, m.r * 1.15);
+    S.miniId = m.id;
+    if (Z.h2 === 'links') {   /* Trial Halls: three links shield the mini boss until they are broken */
+      S.links = [];
+      for (let j = 0; j < 3; j++) { const q = arSpot(s, 2), L = spawnFoe('fb_link', q[0], q[1], { delay: 0.6, hp: foeHp(60) }); L.arS = s; L.arR = 'room2'; L.arAdd = 1; S.links.push(L.id); }
+    }
+    banner(Z.name.toUpperCase() + ' · INNER ROOM', 'Its mini boss guards the door to the center.', 0, 2);
+  }
+  const arById = id => g.enemies.find(e => e.id === id && !e.dead) || null;
+  /* a zone's top-down hazard, aimed into one region: a sector room (s, r0..r1) or the center (s = -1) */
+  function arRegion(s, room) { return s < 0 ? { s: -1, r0: 0, r1: AR_C - 0.5, a: R() * Math.PI } : { s, r0: room === 1 ? AR_S + 0.7 : AR_C + 0.7, r1: room === 1 ? AR_R - 1 : AR_S - 0.7, a: AR_ANG[s] }; }
+  function arHazard(kind, Rg, tgt, col) {
+    const ux = Math.sin(Rg.a), uz = Math.cos(Rg.a), vx = Math.cos(Rg.a), vz = -Math.sin(Rg.a);
+    const mid = (Rg.r0 + Rg.r1) / 2, cx = Rg.s < 0 ? 0 : ux * mid, cz = Rg.s < 0 ? 0 : uz * mid;
+    const half = t => Rg.s < 0 ? Math.sqrt(Math.max(1, Rg.r1 * Rg.r1 - t * t)) : Math.max(1.5, t - 1.2);   /* the room's half width at distance t */
+    const at = (t, o) => Rg.s < 0 ? [ux * t + vx * o, uz * t + vz * o] : [ux * t + vx * o, uz * t + vz * o];
+    const lo = Rg.s < 0 ? -Rg.r1 + 0.8 : Rg.r0, hi = Rg.r1 - 0.4;
+    const fxB = c => t => { burst(t.x, 0.35, t.z, 8, c, 4, 0.12); sfx('thud'); };
+    if (kind === 'rails') {   /* the Crucible's ram rails: bands sweep across the room one after another */
+      const n = 3, ts = [];
+      for (let k = 0; ts.length < n && k < 30; k++) { const t = lo + 0.8 + R() * (hi - lo - 1.6); if (ts.every(o => Math.abs(o - t) > 1.9)) ts.push(t); }
+      ts.forEach((t, i) => { const hw = half(t), p = at(t, -hw), side = i % 2 ? -1 : 1, st = side > 0 ? p : at(t, hw);
+        tele({ shape: 'rect', x: st[0], z: st[1], face: Math.atan2(vx * side, vz * side), len: 2 * hw, w: 1.5, time: wu(1.05) + i * 0.35, dmg: 1, fx: fxB(0xff9f1c) }); });
+      sfx('clink');
+    } else if (kind === 'lanes') {   /* Trap Vault's trap lanes: every lane but one or two slams down */
+      const n = 4, hw = half(mid), lw = 2 * hw / n, safe = Math.floor(R() * n);
+      for (let j = 0; j < n; j++) { if (j === safe) continue; const o = -hw + (j + 0.5) * lw, p = at(lo, o);
+        tele({ shape: 'rect', x: p[0], z: p[1], face: Rg.a, len: hi - lo, w: lw - 0.15, time: wu(1.25), dmg: 1, fx: fxB(0xcfd8e8) }); }
+      sfx('clink');
+    } else if (kind === 'charge') {   /* the Keeper's charge: a long lane straight through where you stand */
+      const q = tgt || { x: cx, z: cz }, a = Math.atan2(q.x - cx, q.z - cz) + (R() - 0.5) * 0.3, sx = q.x - Math.sin(a) * 5, sz = q.z - Math.cos(a) * 5;
+      tele({ shape: 'rect', x: sx, z: sz, face: a, len: 10, w: 2.1, time: wu(0.95), dmg: 1, hold: 0.2, fx: fxB(0xd9c7a0) });
+      sfx('roar');
+    } else if (kind === 'rings') {   /* Barrage Hall: a ring of shots from a lit point in the room */
+      const p = tgt ? [tgt.x + (R() - 0.5) * 6, tgt.z + (R() - 0.5) * 6] : [cx, cz], o = R();
+      const q = Rg.s >= 0 ? (arLoc(p[0], p[1]) && arLoc(p[0], p[1]).sector === Rg.s ? p : [cx, cz]) : (Math.hypot(p[0], p[1]) < AR_C - 1 ? p : [0, 0]);
+      tele({ shape: 'circle', x: q[0], z: q[1], r: 0.9, time: wu(0.7), dmg: 0, fx: t => { for (let i = 0; i < 12; i++) { const a = (i + o) / 12 * Math.PI * 2; addBullet(t.x + Math.sin(a) * 0.6, t.z + Math.cos(a) * 0.6, a, 3.2 * eSpd(), true); } sfx('spit'); } });
+    } else if (kind === 'spiral') {   /* Barrage Hall's spiral: three arms turning for a moment */
+      g.arn.fx.push({ k: 'spiral', x: cx, z: cz, t: 1.8, n: 0, a: R() * 6.28, wait: wu(0.6) });
+      tele({ shape: 'circle', x: cx, z: cz, r: 1.1, time: wu(0.6), dmg: 0 });
+    } else if (kind === 'brood') {   /* Mothlight Hollow: the swarm keeps hatching */
+      let n = 0; for (const e of g.enemies) if (!e.dead && e.arAdd && e.arHz === (Rg.s < 0 ? 'c' : Rg.s)) n++;
+      for (let j = 0; j < 3 && n < 6; j++, n++) { const p = Rg.s < 0 ? arPolar(Math.floor(R() * 4), 1.5 + R() * 3, (R() - 0.5) * 1.4) : arSpot(Rg.s, Rg.r0 > AR_S ? 1 : 2);
+        const e = spawnFoe(R() < 0.7 ? 'sw_mite' : 'sw_crawler', p[0], p[1], { delay: 0.7 }); e.arAdd = 1; e.arHz = Rg.s < 0 ? 'c' : Rg.s; if (Rg.s >= 0) { e.arS = Rg.s; e.arR = Rg.r0 > AR_S ? 'room1' : 'room2'; } }
+      sfx('roar');
+    } else if (kind === 'darts') {   /* Mothlight Hollow's dart lanes: a lit line, then darts fly down it */
+      const t = lo + 1 + R() * (hi - lo - 2), hw = half(t), side = R() < 0.5 ? 1 : -1, st = at(t, -hw * side), face = Math.atan2(vx * side, vz * side), tw = wu(1.1);
+      tele({ shape: 'rect', x: st[0], z: st[1], face, len: 2 * hw, w: 1.4, time: tw, dmg: 0 });
+      for (let k = 0; k < 8; k++) g.ad.q.push({ t: tw + k * 0.08, fn: () => {
+        const off = (R() - 0.5) * 1.0, e = spawnFoe('sw_dart', st[0] + Math.cos(face) * off, st[1] - Math.sin(face) * off, { delay: 0.05 });
+        e.face = face; e.lane = 2 * hw; e.arAdd = 1; e.arFree = 1; } });
+    } else if (kind === 'shade') {   /* Trial Halls: shades step in beside you */
+      for (let j = 0; j < 2; j++) { const q = tgt || { x: 0, z: 0 }, a = R() * 6.28, x = clamp(q.x + Math.sin(a) * 2.2, -AR_C + 1, AR_C - 1), z = clamp(q.z + Math.cos(a) * 2.2, -AR_C + 1, AR_C - 1);
+        const e = spawnFoe('tr_shade', x, z, { delay: 0.6 }); e.arAdd = 1; e.arHz = 'c'; }
+    }
+  }
+  /* the center bosses run the Chairman's own zone attacks, held inside the center */
+  defFoe('ar_boss', { hp: 900, r: 1.1, speed: 2.0, score: 3000, gold: 0, kb: 0,
+    build: () => FOE.fb_chair.build(), render(e, now) { if (FOE.fb_chair.render) FOE.fb_chair.render(e, now); },
+    ai(e, dt) { arBossAi(e, dt); } });
+  function arBossAi(e, dt) {
+    if (!g.arn) return;
+    if (e.order.length === 1) e.last = null;   /* a one-zone champion repeats its zone (the Chairman's pick never repeats the last) */
+    const w0 = W, d0 = D, bn = banner, n0 = g.enemies.length;
+    W = AR_C - 0.4; D = AR_C - 0.4;
+    banner = function (t, s, k, tm) { return bn.call(this, String(t || '').replace('THE CHAIRMAN', String(e.arName || 'CENTER BOSS').toUpperCase()), s, k, tm); };
+    try { fbAi(e, dt); }
+    finally {
+      W = w0; D = d0; banner = bn;
+      for (let k = n0; k < g.enemies.length; k++) {   /* what he calls in belongs to the center */
+        const o = g.enemies[k]; o.arHz = 'c';
+        const r = Math.hypot(o.x, o.z); if (r > AR_C - 1) { const f = (AR_C - 1.2) / r; o.x *= f; o.z *= f; if (o.mesh) o.mesh.position.set(o.x, 0, o.z); }
+      }
+    }
+  }
+  function arBosses(st) {
+    const out = [];
+    st.bosses.forEach((b, i) => {
+      const two = st.bosses.length > 1, x = two ? (i ? 2.6 : -2.6) : 0;
+      const e = spawnFoe('ar_boss', x, 0, { delay: 1.2, hp: foeHp(AR_BOSS_HP[two ? 1 : 0]) });
+      e.phase = 1; e.st = 'intro'; e.t = 2.2; e.hitCap = two ? 0.05 : 0.04; e.hpFloor = e.maxHp * FB_THR[0];
+      e.boss = true; e.heavy = true; e.noShove = true; e.noStag = true; e.arBoss = b.id; e.arX = x; e.arZ = 0;
+      e.order = b.influences.slice(); e.fresh = e.order.slice(0, 2); e.linkIds = []; e.life = 0; e.broken = 0;
+      e.arName = two ? AR_Z[b.influences[0]].name + ' champion' : 'Center boss: ' + b.influences.map(z => AR_Z[z].name).join(', ');
+      out.push({ id: e.id, rid: b.id, done: 0 });
+    });
+    return out;
+  }
+  /* the Arena starts: the map, every hero in their sector's outer room, the center bosses, and every room 1 at once */
+  function arBegin(M) {
+    const st = AR.start(AR_POOL.slice(), () => R());
+    for (let i = RS.n; i < 4; i++) st.players[i].alive = false;   /* an empty seat sits the match out; its sector stays shut */
+    if (g.area && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
+    clearWorld(); clearSigns();
+    g.area = 'arena'; g.areaRoom = 0; g.scene = 'area'; g.kind = 'area'; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
+    g.countT = 3; g.roomN = (g.roomN | 0) + 1; g.ad = { q: [], foes: [], eb: [], pb: [], em: [], fx: [], vis: [], hush: 0, hints: [] }; g.stage = 'arena'; g.mini = false; g.doors = [];
+    g.chain = 0; g.combo = 0; g.roomHits = 0; g.meter = 0; g.areaGoal = null;
+    hubG.visible = false; gates.forEach((G, k) => setGate(k, false));
+    setView('top');
+    g.arn = { st, sec: [0, 1, 2, 3].map(s => ({ zone: st.sectors[s].zone, r1: 0, r2: 0, mini: 0, ids1: [], ids2: [], miniId: -1, links: [], want: [], hz1: 3.5, hz2: 3 })),   /* each room's first hazard comes a few seconds after its owner is in it */
+      bosses: [], bk: [-1, -1], locked: true, hz: AR_CHZ, hzI: 0, fx: [], pq: [[], [], [], []], last: null, got: [[], [], [], []], fin: 0, up: 0 };
+    arShape(true);
+    for (const q of g.ps) if (q.seat >= 0) {
+      const p0 = st.players[q.seat].position; q.x = p0.x / AR_K; q.z = p0.z / AR_K; q.y = 0; q.vx = q.vz = q.kvx = q.kvz = 0; q.face = Math.atan2(-q.x, -q.z);
+    }
+    g.arn.bosses = arBosses(st);
+    for (let s = 0; s < RS.n; s++) arRoom(s, 1);
+    banner('ARENA', 'Clear your sector for picks, or rush the center now. Any death is final.', 0, 3.2);
+  }
+  /* a milestone: claimed through ArenaRules (the owner, in that room, once), then a pick of three powers for the owner alone */
+  function arClaim(s, src) {
+    const A = g.arn, S = A.sec[s], q = arOwner(s);
+    if (!q || S.want.indexOf(src) >= 0 || A.st.sectors[s].claimed.indexOf(src) >= 0) return;
+    S.want.push(src);
+  }
+  function arTryClaims() {
+    const A = g.arn;
+    for (let s = 0; s < 4; s++) {
+      const S = A.sec[s]; if (!S.want.length) continue;
+      const q = arOwner(s); if (!q) { S.want.length = 0; continue; }
+      for (let k = S.want.length - 1; k >= 0; k--) {
+        const src = S.want[k], L = arLoc(q.x, q.z);
+        if (!L || L.sector !== s || L.room !== (src === 'mini' ? 'room2' : src)) continue;   /* the owner claims it standing in that room (ArenaRules) */
+        const list = withP(q, () => pickList('bless')).slice(0, 3);
+        const opts = list.map(b => b.id); while (opts.length < 3) opts.push('none' + opts.length);
+        try { A.st.players[s].position = { x: q.x * AR_K, z: q.z * AR_K }; A.st = AR.transition(A.st, { type: 'clear', seat: s, source: src, options: opts }); }
+        catch (err) { S.want.splice(k, 1); continue; }
+        S.want.splice(k, 1);
+        A.pq[s].push({ src, list });
+        A.got[s].push(src);
+        pop((src === 'mini' ? 'MINI BOSS' : src === 'room1' ? 'OUTER ROOM' : 'INNER ROOM') + ' CLEAR · PICK A POWER', q.x, 2.2, q.z, 'gold');
+      }
+    }
+  }
+  /* open each seat's waiting pick when they have none open: the host through the run's own pick screen, a friend through theirs */
+  function arPicks() {
+    const A = g.arn;
+    for (let s = 0; s < RS.n; s++) {
+      if (!A.pq[s].length) continue;
+      const q = arOwner(s); if (!q) { A.pq[s].length = 0; continue; }
+      const P = A.pq[s][0];
+      if (q === g.p) {
+        if (g.ui || g.trans > 0) continue;
+        A.pq[s].shift(); S.hostOnly = (S.hostOnly | 0) + 1; showPick('bless', P.list);
+      } else if (q.nx && !q.nx.gpick) {
+        A.pq[s].shift(); capture(q, () => showPick('bless', P.list));
+      }
+    }
+  }
+  /* a center boss fell: credit through ArenaRules; the last one opens every sector and gives its killer one contested pick */
+  function arBossDown(B) {
+    const A = g.arn, killer = A.bk[B.rid] >= 0 ? A.bk[B.rid] : -1, q = killer >= 0 ? arOwner(killer) : null;
+    const last = A.st.bosses.length === 1;
+    let list = null;
+    if (q && last) list = withP(q, () => pickList('bless')).slice(0, 3);
+    const opts = list ? list.map(b => b.id) : []; while (opts.length < 3) opts.push('none' + opts.length);
+    try {
+      if (q) A.st.players[killer].position = { x: q.x * AR_K, z: q.z * AR_K };
+      A.st = AR.transition(A.st, { type: 'resolve', bossKills: [{ id: B.rid, killer, options: opts }] });
+      if (last) { A.last = { k: list ? killer : -1, t: g.time }; if (list) A.pq[killer].push({ src: 'boss', list }); }
+    } catch (err) {
+      /* the killer is out, or struck from outside the center: the boss still falls, and nobody takes its pick */
+      const st = JSON.parse(JSON.stringify(A.st)), i = st.bosses.findIndex(b => b.id === B.rid); if (i >= 0) st.bosses.splice(i, 1); A.st = st;
+      if (last) A.last = { k: -1, t: g.time };
+    }
+    if (!A.st.bosses.length && A.locked) {
+      A.locked = false; arShape(false); A.up = g.time;
+      banner('THE CENTER FALLS', 'Every sector is open. ' + (A.last && A.last.k >= 0 ? mwCol(A.last.k).n + ' takes the last pick.' : 'Nobody takes the last pick.'), 0, 3);
+      sfx('clear'); shake(0.5);
+    }
+  }
+  /* the Arena's own step (inside the area update): encounters, milestones, hazards and the center */
+  function arUpdate(dt) {
+    const A = g.arn; if (!A) return;
+    for (let k = g.ad.q.length - 1; k >= 0; k--) { const it = g.ad.q[k]; it.t -= dt; if (it.t <= 0) { g.ad.q.splice(k, 1); it.fn(); } }
+    for (let k = A.fx.length - 1; k >= 0; k--) {
+      const f = A.fx[k];
+      if (f.wait > 0) { f.wait -= dt; continue; }
+      f.t -= dt; f.n -= dt;
+      if (f.n <= 0) { f.n = 0.12; for (let arm = 0; arm < 3; arm++) { const a = f.a + arm * 2.094; addBullet(f.x + Math.sin(a) * 1.0, f.z + Math.cos(a) * 1.0, a, 3.0 * eSpd(), true); } f.a += 0.32; sfx('spit'); }
+      if (f.t <= 0) A.fx.splice(k, 1);
+    }
+    if (g.ad.eb.length) bh_updEB(dt);
+    for (let s = 0; s < RS.n; s++) {
+      const S = A.sec[s], Z = AR_Z[S.zone], own = arOwner(s);
+      /* room 2 starts when its owner walks in */
+      if (!S.r2 && own) { const L = arLoc(own.x, own.z); if (L && L.sector === s && L.room !== 'room1') arRoom(s, 2); }
+      if (S.r1 === 1 && S.ids1.every(id => !arById(id))) { S.r1 = 2; arClaim(s, 'room1'); }
+      if (S.r2 === 1 && S.ids2.every(id => !arById(id))) { S.r2 = 2; arClaim(s, 'room2'); }
+      const mini = S.miniId >= 0 ? arById(S.miniId) : null;
+      if (S.r2 && !S.mini && S.miniId >= 0 && !mini) { S.mini = 1; arClaim(s, 'mini'); for (const id of S.links) { const L = arById(id); if (L) kill(L, 'silent'); } }
+      if (mini) {
+        if (S.links.length) { const any = S.links.some(id => arById(id)); if (mini.shield && !any) { pop('SHIELD DOWN', mini.x, 2.6, mini.z, 'word'); sfx('brk'); } mini.shield = any; }
+        const tq = arHeroIn(s, 'room2');
+        mini.arSlam -= dt;
+        if (tq && mini.arSlam <= 0 && !(mini.spawnT > 0)) { mini.arSlam = mini.hp < mini.maxHp * 0.5 ? 4.5 : 6.5; tele({ shape: 'circle', x: tq.x, z: tq.z, r: 1.4, time: wu(1.0), dmg: 1, owner: mini, fx: t => { shake(0.25); sfx('boom'); burst(t.x, 0.3, t.z, 10, 0xffd166, 4, 0.12); } }); }
+      }
+      /* each live room's zone hazard, while someone stands in it */
+      for (const room of [1, 2]) {
+        const live = room === 1 ? S.r1 === 1 : (S.r2 === 1 || !!mini);
+        const who = arHeroIn(s, room === 1 ? 'room1' : 'room2');
+        const key = room === 1 ? 'hz1' : 'hz2';
+        if (!live || !who) continue;
+        S[key] -= dt;
+        if (S[key] <= 0) { S[key] = AR_HZ[room - 1] + R() * 1.5; S.hzN = (S.hzN | 0) + 1; arHazard(room === 1 ? Z.h1 : (Z.h2 === 'links' ? 'charge' : Z.h2), arRegion(s, room), who); }
+      }
+    }
+    /* the center: all four zones' hazards in turn, while a center boss stands and someone is in there */
+    const cq = arHeroIn(null, 'center');
+    if (!cq) A.hz = Math.min(A.hz, 3);   /* the first one comes 3 s after someone walks in */
+    if (A.st.bosses.length && cq) {
+      A.hz -= dt;
+      if (A.hz <= 0) { A.hz = AR_CHZ; const z = A.st.influences[A.hzI++ % A.st.influences.length]; if ((A.hzZ = A.hzZ || []).length < 8) A.hzZ.push(z); arHazard(AR_Z[z].hc, arRegion(-1), cq); }
+    }
+  }
+  /* every step of the shared game in an Arena match (after the update): who may stand where, deaths, the bosses, picks, and
+     which foes act next step */
+  function arStep() {
+    const A = g.arn, st = A.st;
+    /* ArenaRules says where a hero may stand: a move into a locked rival sector (or out of the map) is undone */
+    for (const q of g.ps) {
+      if (!(q.seat >= 0) || q.seat >= 4 || q.dead || q.mwOut) continue;
+      const P = st.players[q.seat]; if (!P || !P.alive) continue;
+      const to = { x: q.x * AR_K, z: q.z * AR_K };
+      if (Math.abs(to.x - P.position.x) < 1e-6 && Math.abs(to.z - P.position.z) < 1e-6) continue;
+      if (AR.canMove(st, q.seat, to)) P.position = to;
+      else { q.x = P.position.x / AR_K; q.z = P.position.z / AR_K; q.vx = q.vz = q.kvx = q.kvz = 0; }
+    }
+    /* deaths are final: the rules hear of each one */
+    const dead = [];
+    for (let s = 0; s < RS.n && s < 4; s++) { const q = rbHero(s); if (st.players[s].alive && (!q || q.dead || q.mwOut === 'dead')) dead.push(s); }
+    if (dead.length && A.st.phase === 'live') { try { A.st = AR.transition(A.st, { type: 'resolve', deaths: dead }); } catch (err) { /* already out */ } }
+    /* bosses */
+    for (const B of A.bosses) if (!B.done && !arById(B.id)) { B.done = 1; arBossDown(B); }
+    arTryClaims();
+    arPicks();
+    /* foes keep to their own room and act only while someone is in their sector (or in the center, for the center's) */
+    const inS = [false, false, false, false]; let inC = false;
+    for (const q of arHeroes()) { const L = arLoc(q.x, q.z); if (!L) continue; if (L.sector === null) inC = true; else inS[L.sector] = true; }
+    for (const e of g.enemies) {
+      if (e.dead) continue;
+      if (e.arS === undefined && e.arHz === undefined && e.arBoss === undefined && !e.arFree) {
+        const L = arLoc(e.x, e.z); if (L && L.sector !== null) { e.arS = L.sector; e.arR = L.room; } else e.arHz = 'c';
+      }
+      if (e.arFree) { e.arIdle = 0; continue; }
+      const home = e.arS !== undefined ? e.arS : null;
+      e.arIdle = home === null ? (inC ? 0 : 1) : (inS[home] ? 0 : 1);
+      const L = arLoc(e.x, e.z);
+      const ok = L && (home === null ? L.sector === null : L.sector === home && (!e.arR || L.room === e.arR));
+      if (ok) { e.arPx = e.x; e.arPz = e.z; }
+      else if (e.arPx !== undefined) { e.x = e.arPx; e.z = e.arPz; e.vx = e.vz = 0; e.kvx = e.kvz = 0; }
+    }
+  }
+  /* PvP: ArenaRules decides (while a center boss stands, both fighters must be in the center) */
+  const _arMCH = mpCanHit;
+  mpCanHit = function (a, b) {
+    if (!_arMCH.apply(this, arguments)) return false;
+    if (!(RS.on && arOn())) return true;
+    const st = g.arn.st;
+    if (!st.bosses.length) return true;
+    const la = arLoc(a.x, a.z), lb = arLoc(b.x, b.z);
+    return !!(la && lb && la.room === 'center' && lb.room === 'center');
+  };
+  /* who struck each center boss last (its kill credit): a hero's own hit, not a burn or a hazard */
+  const _arDE = damageEnemy;
+  damageEnemy = function (e) {
+    if (RS.on && RS.sim && arOn() && e && e.arBoss !== undefined && !envN && !e.dead && !(e.spawnT > 0) && g.p && g.p.seat >= 0 && !g.p.mwOut) g.arn.bk[e.arBoss] = g.p.seat;
+    return _arDE.apply(this, arguments);
+  };
+  /* foes in the Arena hunt the heroes in their own sector first (and the center's, the heroes in the center) */
+  const _arNP = nearestP;
+  nearestP = function (x, z) {
+    if (!(RS.on && RS.sim && arOn())) return _arNP.apply(this, arguments);
+    const L = arLoc(x, z); if (!L) return _arNP.apply(this, arguments);
+    let best = null, bd = 1e9;
+    for (const p of g.ps) { if (p.dead || p.down || p.mpIg || p.mwOut) continue; const q = arLoc(p.x, p.z); if (!q || q.sector !== L.sector) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
+    return best || _arNP.apply(this, arguments);
+  };
+  /* the area (not in the zone list, so never a door in a campaign run) */
+  AREAS.arena = { id: 'arena', name: 'The Arena', tag: 'Four sectors and a contested center', color: 0xffd166, view: 'top', noShape: true,
+    pal: [0x2d2a3a, 0x26232f, 0xffd166], size: [AR_R, AR_R], rooms: [], boss: { name: 'The center bosses' },
+    enter() {}, update(dt) { arUpdate(dt); },
+    goal() {
+      const A = g.arn; if (!A) return { lbl: 'ARENA', f: 0, boss: true };
+      const bs = A.bosses.map(B => arById(B.id)).filter(Boolean);
+      if (!bs.length) return { lbl: 'ARENA · EVERY SECTOR OPEN · LAST ONE STANDING WINS', f: 0, boss: false };
+      let hp = 0, mx = 0; for (const e of bs) { hp += e.hp; mx += e.maxHp; }
+      return { lbl: 'ARENA · ' + (bs.length > 1 ? bs.length + ' CENTER BOSSES' : String(bs[0].arName || 'CENTER BOSS').toUpperCase().slice(0, 40)) + ' · SECTORS LOCKED', f: mx ? hp / mx : 0, boss: true };
+    },
+    leave() { arHide(); }, clear() {} };
+  if (ZLOOK.final && !ZLOOK.arena) ZLOOK.arena = ZLOOK.final;
+  /* ---------- the Arena on this phone's screen: each sector's floor in its zone's colour and name ---------- */
+  const ARV = { rugs: [], tags: [], box: null, key: '' };
+  function arHide() { for (const m of ARV.rugs) if (m) m.visible = false; for (const m of ARV.bars || []) m.visible = false; for (const t of ARV.tags) if (t) t.style.display = 'none'; }
+  function arDraw() {
+    if (!(RS.on && arOn() && g.area === 'arena' && g.mode === 'play' && !RS.fin)) { arHide(); return; }
+    const A = g.arn, key = A.sec.map(S => S.zone).join(',');
+    if (ARV.key !== key) {
+      ARV.key = key;
+      for (const m of ARV.rugs) if (m && m.parent) m.parent.remove(m);
+      ARV.rugs = A.sec.map((S, s) => {
+        const th = [Math.PI / 2, 0, -Math.PI / 2, Math.PI][s] - Math.PI / 4;
+        const m = new THREE.Mesh(new THREE.RingGeometry(AR_C + 0.7, AR_R - 0.9, 32, 1, th, Math.PI / 2), basic(AR_Z[S.zone].col, 0.16));
+        m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.__rbView = true; scene.add(m); return m;
+      });
+    }
+    for (let s = 0; s < 4; s++) { const m = ARV.rugs[s]; if (m) m.visible = s < RS.n || !A.locked; }
+    /* a rival's door from the center glows red while it is shut to you */
+    if (!ARV.bars) ARV.bars = [0, 1, 2, 3].map(s => {
+      const p = arPolar(s, AR_C, 0), m = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.9, 0.18), basic(0xff4a5a, 0.35));
+      m.position.set(p[0], 0.45, p[1]); m.rotation.y = AR_ANG[s]; m.__rbView = true; scene.add(m); return m;
+    });
+    for (let s = 0; s < 4; s++) ARV.bars[s].visible = A.locked && s !== RS.me;
+    if (!ARV.box) { ARV.box = document.createElement('div'); ARV.box.style.cssText = 'position:fixed;inset:0;z-index:11;pointer-events:none'; document.body.appendChild(ARV.box); }
+    try { camera.updateMatrixWorld(); } catch (e) { /* no camera */ }
+    for (let s = 0; s < 4; s++) {
+      let t = ARV.tags[s];
+      if (!t) { t = ARV.tags[s] = document.createElement('div'); t.style.cssText = 'position:absolute;transform:translate(-50%,-50%);font:800 13px system-ui;letter-spacing:1px;text-shadow:0 1px 3px #000;white-space:nowrap;opacity:.85'; ARV.box.appendChild(t); }
+      const Z = AR_Z[A.sec[s].zone], p = arPolar(s, AR_S + 3, 0), o = project(p[0], 0.2, p[1], { x: 0, y: 0, vis: true });
+      if (!o.vis || (s >= RS.n && A.locked)) { t.style.display = 'none'; continue; }
+      t.style.display = ''; t.style.left = o.x + 'px'; t.style.top = o.y + 'px'; t.style.color = '#' + Z.col.toString(16).padStart(6, '0');
+      const txt = Z.name.toUpperCase() + (s < RS.n ? ' · ' + mwCol(s).n : '');
+      if (t.textContent !== txt) t.textContent = txt;
+    }
+  }
+  const _arRender = render;
+  render = function () { const r = _arRender.apply(this, arguments); try { arDraw(); } catch (e) { /* looks only */ } return r; };
+  /* tests only: put up the other center-boss configuration and lock the sectors again (run on every client at the same step) */
+  RB.arCfg = function (two) {
+    if (!arOn()) return;
+    const A = g.arn;
+    for (const B of A.bosses) { const e = arById(B.id); if (e) kill(e, 'silent'); B.done = 1; }
+    const st = JSON.parse(JSON.stringify(A.st));
+    st.bosses = two ? [0, 1].map(id => ({ id, influences: [st.influences[id]] })) : [{ id: 0, influences: st.influences.slice() }];
+    A.st = st; A.bk = [-1, -1]; A.last = null; A.bosses = arBosses(st);
+    if (!A.locked) { A.locked = true; arShape(true); }
+  };
+  function arRulesText() {
+    return 'One round map: four sectors around a contested center, each sector a zone drawn at random with its own foes and hazard. You start in your own sector. ' +
+      'Clear its outer room, its inner room and the mini boss guarding the inner door for three picks of three powers, or rush the center at any time. ' +
+      'Fighting other players works in the center from the start; their sectors stay walled off until every center boss is down (one boss with all four zones, or two zone champions). ' +
+      'The last center boss kill gives one more pick to whoever lands it. Any death is final. The last player standing wins.';
+  }
+  function arHudLines(tag) {
+    const A = g.arn, me = RS.me, st = mwState(), parts = [];
+    parts.push('<div>Arena · ' + (A.locked ? 'center ' + A.st.bosses.length + (A.st.bosses.length > 1 ? ' bosses' : ' boss') + ' · rival sectors locked' : 'every sector open') + ' · last one standing wins</div>');
+    const row = [];
+    for (let s = 0; s < RS.n; s++) row.push(tag(s) + ' ' + AR_Z[A.sec[s].zone].name + (st.out.has(s) ? ' out' : ''));
+    parts.push('<div class="small">' + row.join(' · ') + '</div>');
+    if (me < 4 && !st.out.has(me)) {
+      const got = A.got[me] || [], S = A.sec[me];
+      const mark = (k, n) => (got.indexOf(k) >= 0 ? '✓ ' : '· ') + n;
+      parts.push('<div class="small">Your picks: ' + mark('room1', 'outer room') + ' ' + mark('room2', 'inner room') + ' ' + mark('mini', 'mini boss') + (S.want.length ? ' · step back into the room you cleared to claim it' : '') + '</div>');
+    }
+    if (A.last && g.time - A.last.t < 8) parts.push('<div style="color:#ffd166">' + (A.last.k >= 0 ? tag(A.last.k) + ' landed the last center boss kill and takes the contested pick.' : 'The last center boss fell with no pick to give.') + '</div>');
+    return parts;
+  }
+
+  function pzLobbyBtns(box, first) {
+    const gb = mkBtn('Goal: ' + (RS.mwPg === 'time' ? 'hero time' : 'zone bosses'), 'ghost', () => { RS.mwPg = RS.mwPg === 'time' ? 'zones' : 'time'; hostPresence(); renderLobby(); });
+    gb.id = 'pzGoalBtn'; box.insertBefore(gb, first);
+    const nb = RS.mwPg === 'time'
+      ? mkBtn('Hero time to win: ' + RS.mwPh + ' s', 'ghost', () => { RS.mwPh = RS.mwPh >= 240 ? 90 : RS.mwPh >= 150 ? 240 : 150; renderLobby(); })
+      : mkBtn('Zone bosses: ' + RS.mwPz, 'ghost', () => { RS.mwPz = RS.mwPz % 3 + 1; renderLobby(); });
+    nb.id = 'pzGoalN'; box.insertBefore(nb, first);
   }
 
   /* ---------- hooks: while the shared game steps, it reads the step's presses instead of this phone's buttons ---------- */
@@ -27352,13 +28142,13 @@ const NET = (function () {
   }
   RS.cbN = MAXG; RS.cbOn = false;
   /* ---------- the match the room host picks: a co-op run, or a campaign PvP match (MULTIPLAYER.md) ---------- */
-  const MW_PICKS = [['coop', 'Co-op run'], ['duel', 'Duel (2 players)'], ['ffa', '3-way or free-for-all (3 to 4 players)'], ['teams', 'Teams (3 to 4 players)'], ['pvpve', 'PvPvE, one shared run (2 to 4 players)']];
+  const MW_PICKS = [['coop', 'Co-op run'], ['duel', 'Duel (2 players)'], ['poss', 'Possession (2 to 4 players)'], ['arena', 'Arena (2 to 4 players)'], ['ffa', '3-way or free-for-all (3 to 4 players)'], ['teams', 'Teams (3 to 4 players)'], ['pvpve', 'PvPvE, one shared run (2 to 4 players)']];
   /* a mode listed here stays out of the room host's list (testers reach it with ?mw=preview or window.__mwPreview = true).
      Empty since Task 3 (Dec 18): 3-way, free-for-all, Teams and PvPvE passed their checks (tests/group-modes.cjs) and are offered to everyone */
   const MW_PREVIEW = {};
   const mwShowPreview = () => /[?&]mw=preview/.test(location.search) || window.__mwPreview === true;
   const mwPicks = () => MW_PICKS.filter(x => !MW_PREVIEW[x[0]] || mwShowPreview());
-  RS.mwPick = 'coop'; RS.mwInv = true; RS.mwSh = false; RS.mwMsg = ''; RS.hostMw = null;
+  RS.mwPick = 'coop'; RS.mwInv = true; RS.mwSh = false; RS.mwMsg = ''; RS.hostMw = null; RS.mwPg = 'zones'; RS.mwPz = 2; RS.mwPh = 150;
   function mwPickM() { return RS.mwPick && RS.mwPick !== 'coop' ? RS.mwPick : null; }
   function mwNeed(m, n) {
     if (m === 'duel') return n === 2 ? '' : 'A duel needs exactly 2 players. ' + (n < 2 ? 'Share the room code first.' : 'Pick 3-way or free-for-all for more.');
@@ -27368,6 +28158,8 @@ const NET = (function () {
   function mwRules(m, inv, sh) {
     const t = [];
     if (m === 'pvpve') t.push('Everyone plays one shared campaign run and fights the monsters and each other, each with their own build, gold, picks and shop. The gold you earn is yours. Invasions are off. A player who falls is out for good, the run goes on for the rest, and the last player standing wins.');
+    else if (m === 'poss') t.push(pzRulesText());
+    else if (m === 'arena') t.push(arRulesText());
     else {
       t.push(m === 'teams' ? 'P1 and P3 play against P2 and P4. Teammates never hurt each other. ' + (sh ? 'Each team shares one campaign run, co-op style: each of you has your own build, gold and shop, and a fallen teammate gets back up when the room ends. P3 or P4 can go on a visit while their partner holds the run; P1 or P2 can leave once their partner is away.' : 'Each player plays their own campaign run; a teammate\'s run keeps going while you visit.')
         : 'Each player plays their own full campaign run from the same start, with their own build, gold and picks.');
@@ -27397,7 +28189,8 @@ const NET = (function () {
           });
           pk2.id = 'mwPickBtn'; box.insertBefore(pk2, first);
           if (m) {
-            if (m !== 'pvpve') { const iv = mkBtn('Invasions: ' + (RS.mwInv ? 'on' : 'off'), 'ghost', () => { RS.mwInv = !RS.mwInv; hostPresence(); renderLobby(); }); iv.id = 'mwInvBtn'; box.insertBefore(iv, first); }
+            if (m === 'poss') pzLobbyBtns(box, first);
+            if (m !== 'pvpve' && m !== 'poss' && m !== 'arena') { const iv = mkBtn('Invasions: ' + (RS.mwInv ? 'on' : 'off'), 'ghost', () => { RS.mwInv = !RS.mwInv; hostPresence(); renderLobby(); }); iv.id = 'mwInvBtn'; box.insertBefore(iv, first); }
             if (m === 'teams') { const sh = mkBtn('Teams share a run: ' + (RS.mwSh ? 'on' : 'off'), 'ghost', () => { RS.mwSh = !RS.mwSh; hostPresence(); renderLobby(); }); sh.id = 'mwShBtn'; box.insertBefore(sh, first); }
             box.insertBefore(mk('p', 'small', mwRules(m, RS.mwInv, RS.mwSh)), first);
             if (RS.mwMsg) { const w = mk('p', 'small', RS.mwMsg); w.style.color = '#c0392b'; box.insertBefore(w, first); }
