@@ -71,10 +71,16 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
     note("duel controls (host, Barrage Halls)", duelCtl);
     /* solo: a third browser plays the same zone alone */
     const S = await L.client("solo");
+    /* the solo crossroads offers its own zones, so the solo run walks straight into Barrage Halls the game's own way (startArea) */
     await S.evaluate(() => window.__T.start(1));
-    await L.pilot(S, { solo: true, pick: 0, route: "bullet", rewards: ["level", "bless", "heart"] });
+    await until(async () => (await J(S, "g.ui")) === "pick", 20000, "solo opening pick");
+    await ev(S, "choose(0); startArea('bullet', 3)");
     await until(async () => { const s = await J(S, "({ sc: g.scene, a: g.area || null, ui: g.ui, tr: g.trans })"); return s.sc === "area" && s.a === "bullet" && !s.ui && s.tr <= 0; }, 120000, "solo in Barrage Halls");
-    await sleep(3000);
+    /* solo rooms open with a Wager offer (Task 14) that holds the count-in until it is answered or lapses: let it lapse */
+    const wg = await J(S, "!!g.wgOffer");
+    await until(async () => (await J(S, "!(g.countT > 0) && !g.wgOffer")), 60000, "solo count-in over");
+    note("solo room opened with a Wager offer that lapsed first", wg);
+    await sleep(1500);
     const solo = await J(S, WORLD);
     const soloCtl = await ctl(S);
     note("solo Barrage Halls", { view: solo.view, rule: solo.rule, bh: solo.bh, en: solo.en.map((e) => e[1]), ctl: soloCtl });
