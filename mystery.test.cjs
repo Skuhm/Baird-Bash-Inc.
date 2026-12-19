@@ -271,6 +271,15 @@ test('the live map: solo runs place Mystery Nodes near the opening targets; shar
   assert.ok(Object.values(M.generate({ seed: 5, wins: 0 }).nodes).every(n => n.kind !== 'mystery'));
 });
 
+test('Audit 2 P0 merge: two Mystery profiles join in either order and never add a count twice', () => {
+  const a = Y.normProf({ seen: { folder: 2 }, disc: { elevator: 1 }, cast: { w: { n: 2, rep: 1, last: 'r2' } }, done: ['a'] });
+  const b = Y.normProf({ seen: { folder: 1, box: 1 }, disc: { lift: 1 }, cast: { w: { n: 1, rep: 3, last: 'r1' } }, done: ['b', 'a'] });
+  const ab = Y.mergeProf(a, b, 'a'), ba = Y.mergeProf(b, a, 'b');
+  assert.deepStrictEqual(ab, ba);
+  assert.deepStrictEqual(ab.seen, { folder: 2, box: 1 }); assert.deepStrictEqual(ab.cast.w, { n: 2, rep: 3, last: 'r2' }); assert.deepStrictEqual(ab.done.slice().sort(), ['a', 'b']);
+  assert.deepStrictEqual(Y.mergeProf(ab, b, 'a'), ab);
+});
+
 test('index.html carries this exact copy of mystery.js and of campaign-map.js', () => {
   const fs = require('fs'), path = require('path');
   const src = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');

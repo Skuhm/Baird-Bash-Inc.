@@ -412,6 +412,7 @@ function makePage(file, label, opts = {}) {
         w.mqtt = makeMqtt(w, label);
         if (opts.session) for (const [k, v] of Object.entries(opts.session)) w.sessionStorage.setItem(k, v);
         if (opts.local) for (const [k, v] of Object.entries(opts.local)) w.localStorage.setItem(k, v);
+        if (opts.before) opts.before(w); // a test's own setup before the page's scripts run (a stub account save, for example)
         w.addEventListener("error", (e) => errors.push("window error: " + ((e.error && e.error.stack) || e.message)));
       },
     });

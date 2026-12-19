@@ -21427,11 +21427,36 @@ const CampaignSecrets = (() => {
     return look;
   }
 
+  /* two copies of one profile (this device and the account, or a save from another build): what was found only grows, so the join keeps
+     the most of both, in either order. Counts take the larger side (never the sum), run lists, memo dials, rescues and counted milestones
+     join, a Mastery keeps the best time. The one free choice, the Crossroads look, follows `prefer` ('a' or 'b': the newer save).
+     Audit 2 P0, profile erasure */
+  function merge(a, b, prefer) {
+    const P = clean(prefer === 'b' ? b : a), Q = clean(prefer === 'b' ? a : b), o = clone(P);
+    const join = (x, y, cap) => { const out = x.slice(); for (const v of y) if (out.indexOf(v) < 0) out.push(v); return cap ? out.slice(-cap) : out; };
+    for (const k in Q.found) {
+      const x = o.found[k], y = Q.found[k];
+      o.found[k] = x ? { at: x.at && y.at ? Math.min(x.at, y.at) : x.at || y.at, n: Math.max(x.n, y.n) } : clone(y);
+    }
+    for (const k in Q.runs) o.runs[k] = join(o.runs[k] || [], Q.runs[k], CAP.runs);
+    for (const k in Q.mast) {
+      const x = o.mast[k], y = Q.mast[k];
+      o.mast[k] = x ? { n: Math.max(x.n, y.n), best: x.best && y.best ? Math.min(x.best, y.best) : x.best || y.best } : clone(y);
+    }
+    o.memo = join(o.memo, Q.memo);
+    for (const k in Q.env) o.env[k] = Math.max(o.env[k] | 0, Q.env[k] | 0);
+    const rk = x => x.z + '|' + x.run + '|' + x.vi;
+    o.rescued = Q.rescued.filter(x => !o.rescued.some(y => rk(y) === rk(x))).concat(o.rescued).slice(-CAP.rescued);
+    for (const bag of ['cleared', 'skipped']) for (const k in Q.tally[bag]) o.tally[bag][k] = Math.max(o.tally[bag][k] | 0, Q.tally[bag][k] | 0);
+    o.tally.ids = join(o.tally.ids, Q.tally.ids, 128);
+    return clean(o);
+  }
+
   return { VERSION, TIERS, FORMS, PUZZLES, SYMBOLS, SECRETS, CROSS, ENV,
     nodeOf, depths, plan, validate, pathCounts, secretOf, hostOf, sigOf,
     runBlank, gateOk, gateText, reveal, isOpen, zoneAt, exitsFrom, tally, milestone,
     blank, clean, discover, master, proficient, stage, known, preopen, memoNext, addMemo, memoText, dialsOk, envDone, rescue,
-    variants, crossPick, crossNext, crossLook, hash };
+    variants, crossPick, crossNext, crossLook, merge, hash };
 })();
 /* ================= RUN SERVICES (Task 11 of BBI-Claude-Tasks-10-18.md) =================
    run-services.js, copied here as is (node --test run-services.test.cjs checks the copy). BBI-Planning-3-Handoff.md, section 11. */
@@ -21972,6 +21997,13 @@ const OptionalRisk = (() => {
     o.mig = 1;
     return o;
   }
+  // two copies of the record (this device and the account, or a save from another build): entries only grow, so both lists join, in
+  // either order (Audit 2 P0, profile erasure)
+  function bookMerge(a, b) {
+    const A = bookClean(a), B = bookClean(b);
+    for (const k of ['beat', 'rv', 'disc']) { for (const x of B[k]) if (A[k].indexOf(x) < 0) A[k].push(x); A[k] = A[k].slice(-64); }
+    return A;
+  }
   // record an entry once: 'beat:mini:crawl', 'rv:main:crawl' or 'disc:risk:stack'
   function bookAdd(book, entry) {
     const B = bookClean(book), m = /^(beat|rv|disc):(.+)$/.exec(String(entry || ''));
@@ -21993,7 +22025,7 @@ const OptionalRisk = (() => {
     DISCOVERY, EXCLUSIVE, combine, blank, clean, accept, settle, voidRoom,
     OVERTIME, OT, overtimeFor, overtimeNodes, overtimeOpen, overtimeCount, before,
     REVIEWS, OPPONENTS, reviewKey, reviewFor, coverage,
-    bookBlank, bookClean, bookMigrate, bookAdd, payOnce, hash };
+    bookBlank, bookClean, bookMigrate, bookMerge, bookAdd, payOnce, hash };
 })();
 /* ----- Task 14 in the game: Wagers (a personal Room variant), Overtime (an Assignment variant), Performance Reviews -----
    BBI-Planning-3-Handoff.md section 14. The rules are OptionalRisk's (above); this part reads the Room, the route and the profile.
@@ -22580,6 +22612,22 @@ const Mystery = (() => {
     return o;
   }
 
+  // two copies of one profile (this device and the account, or a save from another build): entries seen, discoveries, recurring characters
+  // and lasting grants only grow, so the join keeps the most of both, in either order. A count takes the larger side (never the sum); a
+  // character's last appearance comes from the copy that has seen it more often (`prefer`, 'a' or 'b', the newer save, on a tie).
+  // Audit 2 P0, profile erasure
+  function mergeProf(a, b, prefer) {
+    const P = normProf(prefer === 'b' ? b : a), Q = normProf(prefer === 'b' ? a : b), o = clone(P);
+    for (const k in Q.seen) o.seen[k] = Math.max(o.seen[k] | 0, Q.seen[k]);
+    for (const k in Q.disc) o.disc[k] = 1;
+    for (const k in Q.cast) {
+      const x = o.cast[k], y = Q.cast[k];
+      o.cast[k] = x ? { n: Math.max(x.n, y.n), rep: Math.max(x.rep, y.rep), last: y.n > x.n ? y.last : x.last } : clone(y);
+    }
+    o.done = Q.done.filter(x => o.done.indexOf(x) < 0).concat(o.done).slice(-DONE);
+    return normProf(o);
+  }
+
   /* ----- the context the game hands in -----
      ctx = { runId, visit (the Node's key), seed (the Node's seed), done (stops settled this run), here: { id, t } (the stop now),
              hp, maxHp, gold, charms: [id or null per slot], fams: [family ids], rank (career bracket frozen at run start),
@@ -22937,7 +22985,7 @@ const Mystery = (() => {
   function entry(id) { const e = BY[id]; return e ? { id: e.id, cat: e.cat, title: e.title, cast: e.cast || null, fallback: !!e.fallback, opts: e.opts.map(o => o.id) } : null; }
 
   return { VERSION, CATS, CAT_NAME, NUM, ENTRIES: ENTRIES.map(e => e.id), FALLBACK: QUIET.id,
-    blankRun, blankProf, normRun, normProf, eligible, enter, view, choose, arrive, tick, revalidate, guard, cancel, endRun, bonus, heldSlots, active, entry, depositOf, hash };
+    blankRun, blankProf, normRun, normProf, mergeProf, eligible, enter, view, choose, arrive, tick, revalidate, guard, cancel, endRun, bonus, heldSlots, active, entry, depositOf, hash };
 })();
 /* ================= PERSONNEL (Task 16 of BBI-Claude-Tasks-10-18.md) =================
    personnel.js, copied here as is (node --test personnel.test.cjs checks the copy). BBI-Planning-3-Handoff.md, section 16. */
@@ -23327,10 +23375,45 @@ const Personnel = (() => {
     return { prof: P, added: true };
   }
 
+  /* ----- two copies of one profile (this device and the account, or a save from another build) -----
+     Progress here only grows, so the join keeps the most of both and is the same in either order: a count takes the larger side, never
+     the sum (one event recorded on both copies must not count twice); sets and counted keys join; the night custodian's stage moves with
+     the last choice made at that stage; a clue found on either copy is found. The one free choice, the title worn, follows `prefer`
+     ('a' or 'b': the newer save) when both copies wear one. Audit 2 P0, profile erasure */
+  function merge(a, b, prefer) {
+    const P = clean(prefer === 'b' ? b : a), Q = clean(prefer === 'b' ? a : b), o = clone(P);
+    const join = (x, y, cap) => { const out = x.slice(); for (const v of y) if (out.indexOf(v) < 0) out.push(v); return cap ? out.slice(-cap) : out; };
+    const max = (x, y) => { for (const k in y) x[k] = Math.max(x[k] | 0, y[k] | 0); };
+    max(o.enc, Q.enc); max(o.c, Q.c);
+    const rk = r => [r.stage, r.met, r.runs.length];
+    const ra = rk(o.reg), rb = rk(Q.reg), qAhead = rb[0] !== ra[0] ? rb[0] > ra[0] : rb[1] !== ra[1] ? rb[1] > ra[1] : rb[2] > ra[2];
+    const runs = qAhead ? join(Q.reg.runs, o.reg.runs, 32) : join(o.reg.runs, Q.reg.runs, 32);
+    if (qAhead) o.reg = clone(Q.reg);
+    o.reg.runs = runs;
+    o.unm = Math.max(o.unm, Q.unm); o.spirit = Math.max(o.spirit, Q.spirit);
+    for (const k in Q.sm) {
+      const x = o.sm[k], y = Q.sm[k];
+      o.sm[k] = x ? { first: x.first || y.first ? 1 : 0, n: Math.max(x.n, y.n), keys: join(x.keys, y.keys, 64) } : clone(y);
+    }
+    for (const k in Q.acc) o.acc[k] = 1;
+    for (const k in Q.learned) o.learned[k] = 1;
+    for (const k in Q.fn) o.fn[k] = 1;
+    o.ids = join(o.ids, Q.ids, 400);
+    o.titles = join(o.titles, Q.titles).slice(0, 64);
+    o.title = o.title && o.titles.indexOf(o.title) >= 0 ? o.title : Q.title && o.titles.indexOf(Q.title) >= 0 ? Q.title : '';
+    for (const k in Q.cons.found) if (!o.cons.found[k]) o.cons.found[k] = Q.cons.found[k];
+    for (const k in Q.cons.seen) if (!o.cons.seen[k]) o.cons.seen[k] = Q.cons.seen[k];
+    for (const k in o.cons.found) delete o.cons.seen[k];
+    o.cons.miss = join(o.cons.miss, Q.cons.miss).filter(x => !o.cons.found[x]);
+    // the preferred copy's runs count as the most recent ones when the history is full
+    o.hist = Q.hist.filter(h => !o.hist.some(x => x.id === h.id)).concat(o.hist).slice(-NUM.hist);
+    return clean(o);
+  }
+
   return { VERSION, VIS, SAFE, NUM, PROPS, TEMPER, TEMPERS, KINDS, DISGUISE, SPIRIT, REGULAR, SECRET_MGMT, TITLES, EXCLUSIVE, FAMS, FAM_NAME, ACC, CLUES, OPEN, SECTIONS, BAR,
     blank, clean, once, bump, safe, encounter, met, mimicAct, tellLabel, unmask, spiritSeen, meet, regularLine,
     standIn, tierCount, settle, smKnown, extraOpen, rewardStatus, inventory, grantable, award, setTitle,
-    clueFind, clueSeen, clueRunEnd, clueRecover, progress, entry, view, totals, search, accEntries, clueEntries, histAdd, hash, accIds: ACC_IDS };
+    clueFind, clueSeen, clueRunEnd, clueRecover, progress, entry, view, totals, search, accEntries, clueEntries, histAdd, merge, hash, accIds: ACC_IDS };
 })();
 /* ================= SHARED DOOR VOTES (Task 8 of BBI-Claude-Tasks.md) =================
    door-votes.js, copied here as is (node --test door-votes.test.cjs checks the copy). BBI-World-Map-Plan.md, "Shared choices". */
@@ -24718,14 +24801,46 @@ META.pf = Personnel.blank();   // Task 16
 const SAVE = { db: null, doc: null, ready: false, cloud: false, dirty: false };
 let WK_FAIL = 0;   // tests only: how many coming saves should fail
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
-/* a whole snapshot wins or loses as one: more lifetime shards wins; at equal lifetime the newer revision wins, so a stale
-   copy can never undo a purchase or a refund made here */
-function mergeSave(d) {
-  if (!d || typeof d !== 'object') return false;
+/* Saves meet from two places (this device and the account) and from different builds. Two groups, two rules (Audit 2 P0, profile erasure):
+   1. The economy (shards, Workshop ranks and receipts, lifetime counters, settled payout keys, counted run ids) moves as one snapshot, since
+      a balance and the receipts that spent it only make sense together. Between two copies with history this build wrote, more lifetime
+      shards wins; at equal lifetime the newer revision wins, then the newer write, so a stale copy can never undo a purchase or a refund
+      made here. Two legacy-like copies (a legacy save, a fresh migration of one, or nothing) compare the same way. When only one copy has
+      v2 history, its economy stays whichever is ahead, because only it holds receipts: the other copy raises the lifetime counters and adds
+      the lifetime shards it proves beyond it. Ranks only the legacy-like copy holds are not imported (they may have been bought with shards
+      the other copy also holds).
+   2. What the Workshop record proves rather than pays for (Recipe Book, revealed blueprints, zone bosses that open refunds) and the profile
+      sections (Personnel File, discoveries, Mystery, the Review record) only grow: they join with the other copy whichever economy won
+      (counts take the larger side, never the sum; sets join), in either order. A copy without a section comes from an older build: this
+      copy keeps its own. A deliberate reset is a higher reset epoch (ep.<section>): a higher epoch replaces the section, a lower one is a copy
+      from before the reset and is ignored. Nothing in the game resets a section yet; the rule is here so a stale copy could never bring one back.
+   true = the economy changed */
+const PROF_SECS = ['pf', 'disc', 'mys', 'risk'];
+META.ep = {};
+function wkLegacyLike(W, ups) {   // a Workshop record holding nothing a legacy save could not: a fresh migration of one (written once), or nothing at all
+  if (!W || (W.rev | 0) >= 2 || W.sk.length || W.rec.length || W.bp.length || W.run) return false;
+  for (const u of WORK) if (((ups && ups[u.id]) | 0) > (W.orig[u.id] | 0)) return false;
+  return true;
+}
+function mergeProfile(d, prefer) {
+  const n = v => (typeof v === 'number' && isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+  const pick = { pf: [Personnel.clean, (a, b) => Personnel.merge(a, b, prefer)], disc: [CampaignSecrets.clean, (a, b) => CampaignSecrets.merge(a, b, prefer)],
+    mys: [Mystery.normProf, (a, b) => Mystery.mergeProf(a, b, prefer)], risk: [OptionalRisk.bookClean, (a, b) => OptionalRisk.bookMerge(a, b)] };
+  let changed = false;
+  for (const k of PROF_SECS) {
+    let inc = d[k] && typeof d[k] === 'object' ? d[k] : null;
+    if (!inc && k === 'risk') inc = OptionalRisk.bookMigrate(d);   // an old save keeps what it proves: Directors from refund marks, the Chief from a win
+    if (!inc) continue;   // an older build's copy has no such section: keep this one
+    const de = n(d.ep && d.ep[k]), me = n(META.ep[k]), was = JSON.stringify(META[k] || null);
+    if (de < me) continue;
+    META[k] = de > me ? pick[k][0](inc) : pick[k][1](META[k], inc);
+    if (de > me) META.ep[k] = de;
+    if (JSON.stringify(META[k]) !== was) changed = true;
+  }
+  return changed;
+}
+function takeEconomy(d, dw) {
   const n = v => (typeof v === 'number' && isFinite(v) ? v : 0);
-  const dw = d.wk && typeof d.wk === 'object' && d.wk.v === 2 ? d.wk : null;
-  if (n(d.total) < META.total) return false;
-  if (n(d.total) === META.total && META.wk.rev > 0 && (!dw || n(dw.rev) < META.wk.rev)) return false;
   META.shards = Math.max(0, Math.floor(n(d.shards)));
   META.runs = n(d.runs); META.wins = n(d.wins); META.best = n(d.best); META.total = n(d.total);
   META.ended = Array.isArray(d.ended) ? d.ended.filter(x => typeof x === 'string').slice(-64) : [];
@@ -24741,11 +24856,38 @@ function mergeSave(d) {
   if (d.ups && typeof d.ups === 'object') for (const k of ['_insp', '_charm', '_redraw']) { const v = Math.floor(n(d.ups[k])); if (v > 0) META.ups[k] = v; }
   META.wk = dw ? wkClean(dw) : wkMigrate();
   wkFix();
-  META.risk = d.risk && typeof d.risk === 'object' ? OptionalRisk.bookClean(d.risk) : OptionalRisk.bookMigrate(META);   // Task 14: an old save keeps what it proves
-  META.disc = CampaignSecrets.clean(d.disc);   // Task 15: an older save has none: a blank profile
-  META.pf = Personnel.clean(d.pf);   // Task 16: encounters, accomplishments, the investigation; an older save has none: a blank profile
-  META.mys = Mystery.normProf(d.mys);   // Task 13: entries seen, Mystery discoveries and recurring characters; an older save has none
-  return true;
+  SAVE.at = n(d.at);
+}
+function mergeSave(d) {
+  if (!d || typeof d !== 'object') return false;
+  const n = v => (typeof v === 'number' && isFinite(v) ? v : 0);
+  const dw = d.wk && typeof d.wk === 'object' && d.wk.v === 2 ? d.wk : null;
+  const prefer = n(d.at) > (SAVE.at || 0) ? 'b' : 'a';   // free choices in the profile (the title worn, the Crossroads look) follow the newer write
+  const was = META.wk, mineV2 = !wkLegacyLike(META.wk, META.ups), theirsV2 = !!dw && !wkLegacyLike(wkClean(dw), d.ups);
+  let took = false;
+  if (mineV2 !== theirsV2) {
+    /* one copy has v2 history: its economy stays; the legacy-like copy adds only the lifetime it proves beyond it */
+    const mine = { shards: META.shards, total: META.total, runs: META.runs, wins: META.wins, best: META.best, ended: META.ended.slice() };
+    if (theirsV2) { takeEconomy(d, dw); took = true; }
+    const leg = theirsV2 ? mine : { total: n(d.total), runs: n(d.runs), wins: n(d.wins), best: n(d.best), ended: Array.isArray(d.ended) ? d.ended : [] };
+    if (leg.total > META.total) { META.shards = Math.max(0, Math.floor(META.shards + leg.total - META.total)); META.total = leg.total; took = true; }
+    for (const k of ['runs', 'wins', 'best']) if (leg[k] > META[k]) { META[k] = leg[k]; took = true; }
+    for (const x of leg.ended) if (typeof x === 'string' && META.ended.indexOf(x) < 0) META.ended.push(x);
+    META.ended = META.ended.slice(-64);
+  } else {
+    const dt = n(d.total), older = n(d.at) && SAVE.at && n(d.at) < SAVE.at;
+    took = dt > META.total || dt === META.total && (META.wk.rev === 0 || !!dw && (n(dw.rev) > META.wk.rev || n(dw.rev) === META.wk.rev && !older));
+    if (took) takeEconomy(d, dw);
+  }
+  /* proofs in the Workshop record join from the other copy; the first-time bonus and settled payout keys stay with the balance they paid into */
+  const other = META.wk !== was ? was : dw ? wkClean(dw) : n(d.wins) > 0 ? Object.assign(wkBlank(), { marks: WK_ZONES.slice() }) : null;   // a legacy win proves every zone, as wkMigrate
+  if (other) {
+    const W = META.wk, add = (a, b, cap) => { for (const x of b) if (a.indexOf(x) < 0) a.push(x); return a.slice(-cap); };
+    W.rec = add(W.rec, other.rec, 64); W.bp = add(W.bp, other.bp, 16); W.marks = add(W.marks, other.marks, 8);
+    if (W.marks.length >= 3) W.refund = 1;
+  }
+  mergeProfile(d, prefer);
+  return took;
 }
 function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended, disc: META.disc, mys: META.mys, risk: META.risk, pf: META.pf }); }
 function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.disc = d.disc; META.mys = d.mys; META.risk = d.risk; META.pf = d.pf; }
@@ -24754,7 +24896,8 @@ function saveMeta() {
   if (WK_FAIL > 0) { WK_FAIL--; return false; }
   const W = META.wk; W.rev = (W.rev | 0) + 1; delete W.mig;
   const RSx = typeof window !== 'undefined' && window.__RS, upsOwn = RSx && RSx.sim && RSx.sv ? RSx.sv[4] : META.ups;   // Task 17: inside a shared game step META.ups is the host's (rbEnter); save this player's own
-  const d = { shards: META.shards, ups: Object.assign({}, upsOwn), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), risk: OptionalRisk.bookClean(META.risk), pf: Personnel.clean(META.pf), at: Date.now() };
+  const d = { shards: META.shards, ups: Object.assign({}, upsOwn), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), risk: OptionalRisk.bookClean(META.risk), pf: Personnel.clean(META.pf), ep: Object.assign({}, META.ep), at: Date.now() };
+  SAVE.at = d.at;
   let ok = false;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); ok = true; } catch (e) { /* private mode or full */ }
   if (SAVE.doc) {

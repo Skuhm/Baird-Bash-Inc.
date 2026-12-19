@@ -253,6 +253,13 @@ const OptionalRisk = (() => {
     o.mig = 1;
     return o;
   }
+  // two copies of the record (this device and the account, or a save from another build): entries only grow, so both lists join, in
+  // either order (Audit 2 P0, profile erasure)
+  function bookMerge(a, b) {
+    const A = bookClean(a), B = bookClean(b);
+    for (const k of ['beat', 'rv', 'disc']) { for (const x of B[k]) if (A[k].indexOf(x) < 0) A[k].push(x); A[k] = A[k].slice(-64); }
+    return A;
+  }
   // record an entry once: 'beat:mini:crawl', 'rv:main:crawl' or 'disc:risk:stack'
   function bookAdd(book, entry) {
     const B = bookClean(book), m = /^(beat|rv|disc):(.+)$/.exec(String(entry || ''));
@@ -274,6 +281,6 @@ const OptionalRisk = (() => {
     DISCOVERY, EXCLUSIVE, combine, blank, clean, accept, settle, voidRoom,
     OVERTIME, OT, overtimeFor, overtimeNodes, overtimeOpen, overtimeCount, before,
     REVIEWS, OPPONENTS, reviewKey, reviewFor, coverage,
-    bookBlank, bookClean, bookMigrate, bookAdd, payOnce, hash };
+    bookBlank, bookClean, bookMigrate, bookMerge, bookAdd, payOnce, hash };
 })();
 if (typeof module !== 'undefined') module.exports = OptionalRisk;

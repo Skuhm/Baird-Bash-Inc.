@@ -352,11 +352,12 @@ const HELP = `window.ST = (() => {
 
   /* 12. an old save without a discovery profile; a co-op twin builds the same overlay */
   const old = J(`const d = JSON.parse(localStorage.getItem(SAVE_KEY)); delete d.disc; d.total = META.total; d.wk.rev = (META.wk.rev | 0) + 5;
-    const merged = mergeSave(d);
+    const before = JSON.stringify(CampaignSecrets.clean(META.disc)), merged = mergeSave(d), kept = JSON.stringify(META.disc) === before && before !== JSON.stringify(CampaignSecrets.blank());
+    META.disc = CampaignSecrets.blank(); d.wk.rev += 1; mergeSave(d);
     const a = CampaignMap.forGame({ runId: 'twin', wins: 3, secrets: m => secPlan(m, ['lift']) }), b = CampaignMap.forGame({ runId: 'twin', wins: 3, secrets: m => secPlan(m, ['lift']) });
-    return { merged, blank: JSON.stringify(META.disc) === JSON.stringify(CampaignSecrets.blank()), twin: a.cm.map.sx.sig === b.cm.map.sx.sig && JSON.stringify(a.cm.run.sx) === JSON.stringify(b.cm.run.sx), open: a.cm.run.sx.open };`);
-  check("an old save without discoveries loads as a blank profile; two twins build the same overlay and open the same learned secrets",
-    old.merged && old.blank && old.twin && old.open.includes("lift"), old);
+    return { merged, kept, blank: JSON.stringify(META.disc) === JSON.stringify(CampaignSecrets.blank()), twin: a.cm.map.sx.sig === b.cm.map.sx.sig && JSON.stringify(a.cm.run.sx) === JSON.stringify(b.cm.run.sx), open: a.cm.run.sx.open };`);
+  check("an old save without discoveries keeps this profile (Audit 2 P0) and loads blank on a blank one; two twins build the same overlay and open the same learned secrets",
+    old.merged && old.kept && old.blank && old.twin && old.open.includes("lift"), old);
 
   check("no page errors", p.errors.length === 0, p.errors.slice(0, 5));
   console.log(fails.length ? "\n" + fails.length + " failed: " + fails.join(" | ") : "\nall passed");

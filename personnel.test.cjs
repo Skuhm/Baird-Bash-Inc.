@@ -178,6 +178,20 @@ test('Employment History keeps each run once, newest last, capped', () => {
   assert.strictEqual(p.hist.length, P.NUM.hist); assert.strictEqual(p.hist[p.hist.length - 1].id, 'r29');
 });
 
+test('Audit 2 P0 merge: two copies join in either order, counts never add twice, the newer copy keeps the title worn', () => {
+  let a = P.blank(); a.enc['mimic:friendly'] = 3; a = P.clueFind(a, 1, 'r1').prof; a.titles = ['veteran']; a.title = 'veteran'; a.reg = { stage: 2, met: 2, last: 'x', choice: 'help', runs: ['r1'] };
+  let b = P.blank(); b.enc['mimic:friendly'] = 1; b.enc.spirit = 2; b = P.clueSeen(b, 1, 'r2'); b = P.clueFind(b, 3, 'r2').prof; b.titles = ['regular']; b.title = 'regular';
+  b.reg = { stage: 1, met: 5, last: 'y', choice: 'pass', runs: ['r2'] }; b.ids = ['c:kills:1'];
+  const ab = P.merge(a, b, 'a'), ba = P.merge(b, a, 'b');
+  assert.deepStrictEqual(ab, ba);
+  assert.strictEqual(ab.enc['mimic:friendly'], 3); assert.strictEqual(ab.enc.spirit, 2);
+  assert.deepStrictEqual(Object.keys(ab.cons.found).sort(), ['1', '3']); assert.ok(!ab.cons.seen['1']);
+  assert.strictEqual(ab.reg.stage, 2); assert.strictEqual(ab.reg.choice, 'help'); assert.deepStrictEqual(ab.reg.runs.sort(), ['r1', 'r2']);
+  assert.strictEqual(ab.title, 'veteran'); assert.strictEqual(P.merge(a, b, 'b').title, 'regular');
+  assert.deepStrictEqual(P.merge(ab, b, 'a'), ab);   // idempotent
+  assert.deepStrictEqual(P.merge(a, null, 'a'), P.clean(a));
+});
+
 test('index.html carries this exact copy of personnel.js', () => {
   const fs = require('fs'), path = require('path');
   const src = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');

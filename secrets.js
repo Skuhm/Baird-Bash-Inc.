@@ -412,10 +412,35 @@ const CampaignSecrets = (() => {
     return look;
   }
 
+  /* two copies of one profile (this device and the account, or a save from another build): what was found only grows, so the join keeps
+     the most of both, in either order. Counts take the larger side (never the sum), run lists, memo dials, rescues and counted milestones
+     join, a Mastery keeps the best time. The one free choice, the Crossroads look, follows `prefer` ('a' or 'b': the newer save).
+     Audit 2 P0, profile erasure */
+  function merge(a, b, prefer) {
+    const P = clean(prefer === 'b' ? b : a), Q = clean(prefer === 'b' ? a : b), o = clone(P);
+    const join = (x, y, cap) => { const out = x.slice(); for (const v of y) if (out.indexOf(v) < 0) out.push(v); return cap ? out.slice(-cap) : out; };
+    for (const k in Q.found) {
+      const x = o.found[k], y = Q.found[k];
+      o.found[k] = x ? { at: x.at && y.at ? Math.min(x.at, y.at) : x.at || y.at, n: Math.max(x.n, y.n) } : clone(y);
+    }
+    for (const k in Q.runs) o.runs[k] = join(o.runs[k] || [], Q.runs[k], CAP.runs);
+    for (const k in Q.mast) {
+      const x = o.mast[k], y = Q.mast[k];
+      o.mast[k] = x ? { n: Math.max(x.n, y.n), best: x.best && y.best ? Math.min(x.best, y.best) : x.best || y.best } : clone(y);
+    }
+    o.memo = join(o.memo, Q.memo);
+    for (const k in Q.env) o.env[k] = Math.max(o.env[k] | 0, Q.env[k] | 0);
+    const rk = x => x.z + '|' + x.run + '|' + x.vi;
+    o.rescued = Q.rescued.filter(x => !o.rescued.some(y => rk(y) === rk(x))).concat(o.rescued).slice(-CAP.rescued);
+    for (const bag of ['cleared', 'skipped']) for (const k in Q.tally[bag]) o.tally[bag][k] = Math.max(o.tally[bag][k] | 0, Q.tally[bag][k] | 0);
+    o.tally.ids = join(o.tally.ids, Q.tally.ids, 128);
+    return clean(o);
+  }
+
   return { VERSION, TIERS, FORMS, PUZZLES, SYMBOLS, SECRETS, CROSS, ENV,
     nodeOf, depths, plan, validate, pathCounts, secretOf, hostOf, sigOf,
     runBlank, gateOk, gateText, reveal, isOpen, zoneAt, exitsFrom, tally, milestone,
     blank, clean, discover, master, proficient, stage, known, preopen, memoNext, addMemo, memoText, dialsOk, envDone, rescue,
-    variants, crossPick, crossNext, crossLook, hash };
+    variants, crossPick, crossNext, crossLook, merge, hash };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignSecrets;

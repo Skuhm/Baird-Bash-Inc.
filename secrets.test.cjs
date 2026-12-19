@@ -244,6 +244,17 @@ test('Crossroads: mundane by default and as fallback, variants unlock and evolve
   assert.ok(m1.lamps > m0.lamps && m1.lift && !m0.lift, 'Maintenance lights more lamps and shows the fixed lift');
 });
 
+test('Audit 2 P0 merge: two discovery profiles join in either order; counts never add twice; the newer copy keeps the Crossroads look', () => {
+  const sid = X.SECRETS[0].id;
+  let a = X.discover(X.blank(), sid, 'r1').profile; a.env = { lamp: 2 }; a.memo = [0]; a.cross.pick = 'hr';
+  let b = X.discover(X.blank(), sid, 'r2').profile; b.env = { lamp: 1, vent: 1 }; b.memo = [1];
+  const ab = X.merge(a, b, 'a'), ba = X.merge(b, a, 'b');
+  assert.deepStrictEqual(ab, ba);
+  assert.deepStrictEqual(ab.env, { lamp: 2, vent: 1 }); assert.deepStrictEqual(ab.memo.slice().sort(), [0, 1]);
+  assert.strictEqual(ab.runs[X.SECRETS[0].puzzle].length, 2); assert.strictEqual(ab.cross.pick, 'hr'); assert.strictEqual(X.merge(a, b, 'b').cross.pick, 'mundane');
+  assert.deepStrictEqual(X.merge(ab, a, 'a'), ab);
+});
+
 test('index.html carries this exact copy of secrets.js', () => {
   const fs = require('fs'), path = require('path');
   const src = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');

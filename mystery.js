@@ -94,6 +94,22 @@ const Mystery = (() => {
     return o;
   }
 
+  // two copies of one profile (this device and the account, or a save from another build): entries seen, discoveries, recurring characters
+  // and lasting grants only grow, so the join keeps the most of both, in either order. A count takes the larger side (never the sum); a
+  // character's last appearance comes from the copy that has seen it more often (`prefer`, 'a' or 'b', the newer save, on a tie).
+  // Audit 2 P0, profile erasure
+  function mergeProf(a, b, prefer) {
+    const P = normProf(prefer === 'b' ? b : a), Q = normProf(prefer === 'b' ? a : b), o = clone(P);
+    for (const k in Q.seen) o.seen[k] = Math.max(o.seen[k] | 0, Q.seen[k]);
+    for (const k in Q.disc) o.disc[k] = 1;
+    for (const k in Q.cast) {
+      const x = o.cast[k], y = Q.cast[k];
+      o.cast[k] = x ? { n: Math.max(x.n, y.n), rep: Math.max(x.rep, y.rep), last: y.n > x.n ? y.last : x.last } : clone(y);
+    }
+    o.done = Q.done.filter(x => o.done.indexOf(x) < 0).concat(o.done).slice(-DONE);
+    return normProf(o);
+  }
+
   /* ----- the context the game hands in -----
      ctx = { runId, visit (the Node's key), seed (the Node's seed), done (stops settled this run), here: { id, t } (the stop now),
              hp, maxHp, gold, charms: [id or null per slot], fams: [family ids], rank (career bracket frozen at run start),
@@ -451,6 +467,6 @@ const Mystery = (() => {
   function entry(id) { const e = BY[id]; return e ? { id: e.id, cat: e.cat, title: e.title, cast: e.cast || null, fallback: !!e.fallback, opts: e.opts.map(o => o.id) } : null; }
 
   return { VERSION, CATS, CAT_NAME, NUM, ENTRIES: ENTRIES.map(e => e.id), FALLBACK: QUIET.id,
-    blankRun, blankProf, normRun, normProf, eligible, enter, view, choose, arrive, tick, revalidate, guard, cancel, endRun, bonus, heldSlots, active, entry, depositOf, hash };
+    blankRun, blankProf, normRun, normProf, mergeProf, eligible, enter, view, choose, arrive, tick, revalidate, guard, cancel, endRun, bonus, heldSlots, active, entry, depositOf, hash };
 })();
 if (typeof module !== 'undefined') module.exports = Mystery;

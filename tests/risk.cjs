@@ -341,8 +341,8 @@ async function solo() {
     const back = META.risk.beat.slice();
     const old = JSON.parse(JSON.stringify(saved)); delete old.risk; old.wins = 1; old.total = (old.total | 0) + 1; old.wk = Object.assign({}, old.wk, { marks: ['drum', 'crawl'], rev: (old.wk.rev | 0) + 1 }); mergeSave(old);
     return { back, migrated: META.risk.beat.slice().sort() };`);
-  check("the profile record is saved and loaded with the profile; an older save migrates its proven Directors and Chief, never a Manager",
-    sv.back.join() === "mini:crawl" && sv.migrated.join() === "chair:final,main:crawl,main:drum", sv);
+  check("the profile record is saved and loaded with the profile; an older save adds its proven Directors and Chief, never a Manager, and keeps what this profile beat (Audit 2 P0)",
+    sv.back.join() === "mini:crawl" && sv.migrated.join() === "chair:final,main:crawl,main:drum,mini:crawl", sv);
 
   const errs = J("return (window.__errs || []).slice(0, 5)");
   check("no page errors", !errs.length, errs);

@@ -310,9 +310,10 @@ const PFH = `window.PFT = (() => {
   const pro = J(`META.wins = 4; META.pf = Personnel.blank(); const a = ST.newMapRun(4).map.bracket;
     for (let k = 0; k < 5; k++) META.pf = Personnel.clueFind(META.pf, k, 'z').prof; const b = ST.newMapRun(4).map.bracket;
     const old = JSON.parse(localStorage.getItem(SAVE_KEY)); delete old.pf; old.total = META.total + 1; const ok = mergeSave(old);
-    return { a, b, same: JSON.stringify(a) === JSON.stringify(b), ok, pf: JSON.stringify(META.pf) === JSON.stringify(Personnel.blank()), career: JSON.stringify(CampaignMap.career(4)) };`);
-  check("16.56 the same promotion bracket with or without the investigation; an old save without a Personnel File loads with a blank one",
-    pro.same && pro.ok && pro.pf, pro);
+    const keptPf = Object.keys(META.pf.cons.found).length === 5; META.pf = Personnel.blank(); old.total += 1; mergeSave(old);
+    return { a, b, same: JSON.stringify(a) === JSON.stringify(b), ok, keptPf, pf: JSON.stringify(META.pf) === JSON.stringify(Personnel.blank()), career: JSON.stringify(CampaignMap.career(4)) };`);
+  check("16.56 the same promotion bracket with or without the investigation; an old save without a Personnel File keeps this profile (Audit 2 P0) and loads blank on a blank one",
+    pro.same && pro.ok && pro.keptPf && pro.pf, pro);
 
   /* 14. live versus pending content */
   const inv = J(`const L = Personnel.inventory(pfReg()); return { pending: L.filter(x => x.status === 'pending').map(x => x.src + ':' + x.id), live: L.filter(x => x.status === 'live').length };`);

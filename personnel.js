@@ -385,9 +385,44 @@ const Personnel = (() => {
     return { prof: P, added: true };
   }
 
+  /* ----- two copies of one profile (this device and the account, or a save from another build) -----
+     Progress here only grows, so the join keeps the most of both and is the same in either order: a count takes the larger side, never
+     the sum (one event recorded on both copies must not count twice); sets and counted keys join; the night custodian's stage moves with
+     the last choice made at that stage; a clue found on either copy is found. The one free choice, the title worn, follows `prefer`
+     ('a' or 'b': the newer save) when both copies wear one. Audit 2 P0, profile erasure */
+  function merge(a, b, prefer) {
+    const P = clean(prefer === 'b' ? b : a), Q = clean(prefer === 'b' ? a : b), o = clone(P);
+    const join = (x, y, cap) => { const out = x.slice(); for (const v of y) if (out.indexOf(v) < 0) out.push(v); return cap ? out.slice(-cap) : out; };
+    const max = (x, y) => { for (const k in y) x[k] = Math.max(x[k] | 0, y[k] | 0); };
+    max(o.enc, Q.enc); max(o.c, Q.c);
+    const rk = r => [r.stage, r.met, r.runs.length];
+    const ra = rk(o.reg), rb = rk(Q.reg), qAhead = rb[0] !== ra[0] ? rb[0] > ra[0] : rb[1] !== ra[1] ? rb[1] > ra[1] : rb[2] > ra[2];
+    const runs = qAhead ? join(Q.reg.runs, o.reg.runs, 32) : join(o.reg.runs, Q.reg.runs, 32);
+    if (qAhead) o.reg = clone(Q.reg);
+    o.reg.runs = runs;
+    o.unm = Math.max(o.unm, Q.unm); o.spirit = Math.max(o.spirit, Q.spirit);
+    for (const k in Q.sm) {
+      const x = o.sm[k], y = Q.sm[k];
+      o.sm[k] = x ? { first: x.first || y.first ? 1 : 0, n: Math.max(x.n, y.n), keys: join(x.keys, y.keys, 64) } : clone(y);
+    }
+    for (const k in Q.acc) o.acc[k] = 1;
+    for (const k in Q.learned) o.learned[k] = 1;
+    for (const k in Q.fn) o.fn[k] = 1;
+    o.ids = join(o.ids, Q.ids, 400);
+    o.titles = join(o.titles, Q.titles).slice(0, 64);
+    o.title = o.title && o.titles.indexOf(o.title) >= 0 ? o.title : Q.title && o.titles.indexOf(Q.title) >= 0 ? Q.title : '';
+    for (const k in Q.cons.found) if (!o.cons.found[k]) o.cons.found[k] = Q.cons.found[k];
+    for (const k in Q.cons.seen) if (!o.cons.seen[k]) o.cons.seen[k] = Q.cons.seen[k];
+    for (const k in o.cons.found) delete o.cons.seen[k];
+    o.cons.miss = join(o.cons.miss, Q.cons.miss).filter(x => !o.cons.found[x]);
+    // the preferred copy's runs count as the most recent ones when the history is full
+    o.hist = Q.hist.filter(h => !o.hist.some(x => x.id === h.id)).concat(o.hist).slice(-NUM.hist);
+    return clean(o);
+  }
+
   return { VERSION, VIS, SAFE, NUM, PROPS, TEMPER, TEMPERS, KINDS, DISGUISE, SPIRIT, REGULAR, SECRET_MGMT, TITLES, EXCLUSIVE, FAMS, FAM_NAME, ACC, CLUES, OPEN, SECTIONS, BAR,
     blank, clean, once, bump, safe, encounter, met, mimicAct, tellLabel, unmask, spiritSeen, meet, regularLine,
     standIn, tierCount, settle, smKnown, extraOpen, rewardStatus, inventory, grantable, award, setTitle,
-    clueFind, clueSeen, clueRunEnd, clueRecover, progress, entry, view, totals, search, accEntries, clueEntries, histAdd, hash, accIds: ACC_IDS };
+    clueFind, clueSeen, clueRunEnd, clueRecover, progress, entry, view, totals, search, accEntries, clueEntries, histAdd, merge, hash, accIds: ACC_IDS };
 })();
 if (typeof module !== 'undefined') module.exports = Personnel;

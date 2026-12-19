@@ -210,6 +210,13 @@ test('14.21 a shared escalation is a ballot under the door-vote rules (majority,
   assert.equal(DoorVotes.tally(V([0, 0, 1, 1])).door, 1);    // host and a guest against two guests: the guest-backed side of the 2-2 wins
 });
 
+test('Audit 2 P0 merge: two Review records join; nothing is lost and nothing repeats', () => {
+  const a = O.bookAdd(O.bookBlank(), 'beat:main:crawl').book, b = O.bookAdd(O.bookAdd(O.bookBlank(), 'rv:main:crawl').book, 'beat:main:crawl').book;
+  const ab = O.bookMerge(a, b);
+  assert.deepStrictEqual(ab.beat, ['main:crawl']); assert.deepStrictEqual(ab.rv, ['main:crawl']);
+  assert.deepStrictEqual(O.bookMerge(ab, b), ab); assert.deepStrictEqual(O.bookMerge(a, null), O.bookClean(a));
+});
+
 test('index.html carries this exact copy of optional-risk.js', () => {
   const fs = require('fs'), path = require('path');
   const src = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');

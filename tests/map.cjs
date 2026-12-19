@@ -128,15 +128,15 @@ const HELP = `window.MT = (() => {
   /* 4b. the list of counted runs is saved, loads from old saves as empty, and rolls back with a failed save */
   const sv = J(`const o = {};
     const old = { shards: 5, ups: {}, runs: 3, wins: 2, best: 10, total: 9999 };   /* a save from before the list existed */
-    o.merged = mergeSave(old); o.oldList = JSON.stringify(META.ended);
+    const had = JSON.stringify(META.ended); o.merged = mergeSave(old); o.oldList = JSON.stringify(META.ended); o.kept = o.oldList === had && had !== '[]';
     META.ended = ['a', 'b']; saveMeta(); o.stored = JSON.parse(localStorage.getItem(SAVE_KEY)).ended;
     const back = JSON.parse(localStorage.getItem(SAVE_KEY)); back.total = 10000; back.ended = ['c', 7, 'd']; o.loaded = (mergeSave(back), META.ended.slice());
     g.runId = 'rollback-test'; g.practice = null; g.route = null; WK_FAIL = 1; const w0 = META.wins; metaRunEnd(true);
     o.rolledBack = META.wins === w0 && META.ended.indexOf('rollback-test') < 0;
     metaRunEnd(true); o.retried = META.wins === w0 + 1 && META.ended.indexOf('rollback-test') >= 0;
     return o;`);
-  check("counted runs: saved, empty for an old save, kept on load, undone by a failed save and counted on the retry",
-    sv.merged && sv.oldList === "[]" && sv.stored.join() === "a,b" && sv.loaded.join() === "c,d" && sv.rolledBack && sv.retried, sv);
+  check("counted runs: saved, kept when an old save without the list loads (Audit 2 P0), kept on load, undone by a failed save and counted on the retry",
+    sv.merged && sv.kept && sv.stored.join() === "a,b" && sv.loaded.join() === "c,d" && sv.rolledBack && sv.retried, sv);
 
   /* 5. the pause screen draws the map: every stop, where you are, the choices */
   const pz = J(`localStorage.setItem('bbi_route', 'map'); META.wins = 10; startGame(1); MT.settleUi();
