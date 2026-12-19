@@ -559,6 +559,16 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
   </div>
 </div>
 
+<div id="wager" class="screen hidden">
+  <div class="panel">
+    <h2>Wager</h2>
+    <div id="wgMsg" class="small"></div>
+    <div id="wgCards" class="cards"></div>
+    <div id="wgNote" class="small"></div>
+    <button class="btn hidden" id="wgGo">Take these Wagers</button>
+    <button class="btn" id="wgNo">No Wager</button>
+  </div>
+</div>
 <div id="breakroom" class="screen hidden">
   <div class="panel">
     <h2>Break Room</h2>
@@ -3973,13 +3983,13 @@ function stepFrac() { return runProg(); }
 /* v99: one difficulty curve, no stars. The heat (kept in g.stars for the code that reads it: hazards, foe kinds, spawns,
    shot timers, the shaft) runs from 1 at the first room to 3 at the last zone. A mini boss is a set +0.5 over the rooms
    around it, a boss +1, so even the first zone's boss is a small step up, not a jump to the top. */
-function heatNow(kind) { return 1 + 2 * runProg() + (kind === 'boss' ? 1 : kind === 'mini' ? 0.5 : 0); }
+function heatNow(kind) { return 1 + 2 * runProg() + (kind === 'boss' ? 1 : kind === 'mini' ? 0.5 : 0) + otHeat(); }   // Task 14: Overtime turns the danger up
 /* foe health: x1 at the start of the run, x TUNE.runHpEnd at the last boss, growing the same share every zone, and
    x TUNE.runHpJump more once the first zone is beaten (its boss and rewards are where your build jumps the most) */
 function runHpMul() {
   if (g.practice) return 1 + 0.24 * visitFrac();
   const done = g.area ? (g.areaN || 0) : (g.areasDone ? g.areasDone.length : 0);
-  return Math.pow(TUNE.runHpEnd, runProg()) * (done >= 1 ? TUNE.runHpJump : 1);
+  return Math.pow(TUNE.runHpEnd, runProg()) * (done >= 1 ? TUNE.runHpJump : 1) * otHp();   // Task 14: Overtime's foes are tougher
 }
 /* foe damage: x1 at the start, x(1 + TUNE.runDmg) at the last boss */
 function runDmgMul() { return g.practice ? 1 : 1 + TUNE.runDmg * runProg(); }
@@ -7262,12 +7272,13 @@ function enterCrawlMini() {
   g.roomGrow = ROOM_GROW;
   setView('top'); arena(ROOM_W * ROOM_GROW, ROOM_D * ROOM_GROW); setPalette('brawl'); placeTopAll();
   roomShape(bossKeep(null, [[0, -2.6, 2.4]]));   // grows its own shape round an open middle, like every room
-  coverLayout(4);
+  coverLayout(rvOn('mini:crawl') ? 0 : 4);   // Task 14: the Haymaker's Review has no cover
   CRAWL_MINI.spawn();
   banner('MINI BOSS · ' + CRAWL_MINI.name.toUpperCase(), CRAWL_MINI.sub, 4, 3);
   hint('');
   sfx('roar');
   rollNextDoors();
+  wgRoomStart();   // Task 14: a mini boss offers no Wager; the counts start over
 }
 function enterHub(first) {
   stopLeave();
@@ -7276,9 +7287,9 @@ function enterHub(first) {
   setView('top'); if (Math.abs(W - HUB_W) > 1e-3 || Math.abs(D - HUB_D) > 1e-3 || floorCarve) buildFloor(HUB_W, HUB_D);
   setPalette('hub'); hubG.visible = true;
   placeTopAll();
-  g.doors = g.stage === 'merchant' || g.stage === 'break' || g.stage === 'lostfound' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
+  g.doors = g.stage === 'clock' ? otClockDoors() : g.stage === 'merchant' || g.stage === 'break' || g.stage === 'lostfound' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
   gates.forEach((G, i) => setGate(i, false));
-  g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); if (d.locked) return; setGate(i, true, d.kind === 'stop' ? stopColor(g.route.stops[d.stop]) : d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' || d.kind === 'final' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
+  g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); if (d.locked) return; setGate(i, true, d.rv || d.ot !== undefined ? riskGateColor(d) : d.kind === 'stop' ? stopColor(g.route.stops[d.stop]) : d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' || d.kind === 'final' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
   restock();
   g.onMat = false; g.shopHealed = false;
   buildSigns();
@@ -7286,6 +7297,7 @@ function enterHub(first) {
   if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? (g.route.test ? 'TEST ROUTE' : 'THE RUN STARTS') : 'UTILITY CLOSET', (g.route && g.route.at < 0 ? 'Shop on the right' : 'The shady merchant is on the right') + ', then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'lostfound') banner('LOST & FOUND', 'Your secret found it. The counter is on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'break') banner('BREAK ROOM', 'Safe here. Rest on the mat on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
+  else if (g.stage === 'clock') banner('TIME CLOCK', otClockText(), 0, 4);   // Task 14
   else if (g.stage === 'mystery') banner('MYSTERY ?', 'Step on the mat on the right to see what is here, or ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'rnd') banner('R&D', 'The lab bench is on the right: one procedure on your Powers, free, or none. Then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'lounge') banner('EXECUTIVE LOUNGE', 'Your pass works here. The concierge is on the right: one privilege. Then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
@@ -7317,6 +7329,7 @@ function enterRoom(door) {
   if (kind === 'storm') g.storm = { t: 1.6 };
   if (kind === 'hold') { newZone(); g.spawnT = 1.0; }
   rollNextDoors();
+  wgRoomStart();   // Task 14
 }
 function enterBoss() {
   stopLeave();
@@ -7327,7 +7340,7 @@ function enterBoss() {
   gates.forEach((G, i) => setGate(i, false));
   g.roomGrow = ROOM_GROW;
   setView('top'); arena(ROOM_W * ROOM_GROW, ROOM_D * ROOM_GROW); setPalette('boss'); placeTopAll();
-  [[-3.6, -4.2], [3.6, -4.2], [-3.6, 3.2], [3.6, 3.2]].forEach(q => addProp('pillar', q[0], q[1], { r: 0.55 }));
+  if (!rvOn('main:crawl')) [[-3.6, -4.2], [3.6, -4.2], [-3.6, 3.2], [3.6, 3.2]].forEach(q => addProp('pillar', q[0], q[1], { r: 0.55 }));   // Task 14: the Keeper's Review has no pillars
   roomShape(bossKeep(shapeKeepNear([], 0.8), [[0, -2.6, 2.6]]));   // grows its own shape round an open middle and the pillars
   g.stars = heatNow('boss');
   const e = spawnEnemy('keeper', 0, -2.6, 0);
@@ -7360,6 +7373,7 @@ function buildWaves() {
 function roomEnd(won, why) {
   if (g.roomDone) return;
   g.roomDone = true; g.roomWon = won;
+  wgRoomEnd(won);   // Task 14: each hero's Wager on this Room settles once
   const bty = g.bounty; g.bounty = false;
   for (const e of g.enemies) if (!e.dead && e.type !== 'keeper') kill(e, 'silent');
   clearList(g.bullets); clearList(g.hazards); clearList(g.rings); clearList(g.orbs);
@@ -7369,11 +7383,12 @@ function roomEnd(won, why) {
     if (g.roomHits === 0) g.clean++;
     if (!g.mini) loungeEarn();   // Task 12: a clean Assignment Room earns the Executive Pass
     g.score += (g.mini ? 1200 : 500) + Math.max(0, Math.round(600 - 12 * g.roomT));
-    if (g.mini) wkEvent('mini');
+    if (g.mini) { wkEvent('mini', rvTag()); riskBeat('mini:crawl'); }   // Task 14: a Review's extra pay, the profile's record
     else { wkEvent('room', { c: g.roomHits === 0 ? 1 : 0 }); g.wkRoomPick = g.roomN | 0; if (bty && g.roomHits === 0) wkBountyWin(); }
     if (g.mini) { banner(CRAWL_MINI.name.toUpperCase() + ' DOWN', '', g.stars, 1.6); }
     sfx('clear');
     g.queue = [g.reward || 'bless']; g.reward = null;   // v98: one pick per room, the reward on the door you took
+    otGift();   // Task 14: Overtime's bonus pick after its last Room
     g.outT = 1.2;
   } else {
     g.roomsLost++;
@@ -7394,7 +7409,7 @@ const doorG = new THREE.Group(); scene.add(doorG);
 const DOOR_COL = { bless: 0x9ffcff, level: 0x7dffa8, charm: 0xe2c8ff, gold: 0xffd166, heart: 0xff8a9a, mastery: 0xffb86b, gift: 0xff6b6b, boss: 0xffd166 };
 const DOOR_MAT = {}, DOOR_STONE = lam(0x6a6478);
 function doorMat(c) { return DOOR_MAT[c] || (DOOR_MAT[c] = { cap: lam(c), glow: basic(c, 0.3, true), pad: basic(c, 0.45, true) }); }
-function doorColor(d) { return d.kind === 'stop' ? stopColor(g.route && g.route.stops[d.stop]) : DOOR_COL[d.kind === 'boss' ? 'boss' : d.reward] || 0x9ffcff; }
+function doorColor(d) { return d.rv ? 0xff4fd8 : d.kind === 'stop' ? stopColor(g.route && g.route.stops[d.stop]) : DOOR_COL[d.kind === 'boss' ? 'boss' : d.reward] || 0x9ffcff; }
 /* a new power is always on offer; the rest differ door to door */
 function doorRewards(n, stepN) {
   const rw = ['bless'].concat(shuffle(['level', 'charm', 'gold', 'heart']).slice(0, Math.max(0, n - 1)));
@@ -7539,7 +7554,7 @@ function takeDoor(d) {
   if (g.doorTaken || g.trans > 0) return;
   if (d.locked) { if (!g.lockMsgT || g.t - g.lockMsgT > 1.5) { g.lockMsgT = g.t; popMe('LOCKED · ' + RndLounge.LOUNGE.pass.toUpperCase() + ' NEEDED', 'gold'); sfx('nope'); } return; }   // Task 12: a locked Lounge
   g.doorTaken = true; sfx('door');
-  if (d.kind === 'stop') { startTrans(() => enterStop(d.stop, d.from)); return; }   // Task 5: on to the next route stop
+  if (d.kind === 'stop' || d.kind === 'review') { startTrans(() => enterStop(d.stop, d.from, d.rv)); return; }   // Task 5: on to the next route stop (Task 14: rv, a Review door)
   if (g.scene === 'area') {
     const plan = g.areaPlan || (g.areaPlan = [0, 1, 2]), s = (g.areaStep || 0) + 1;
     if (d.kind === 'room' && s < plan.length) plan[s] = d.design;
@@ -8128,6 +8143,7 @@ function kill(e, quiet) {
   burst(ex, ey, ez, 14, col, 5, 0.14);
   rm(e.mesh); rm(e.shadow); rm(e.tl); rm(e.sr); rm(e.sw); rm(e.hb); rm(e.jc); rm(e.shb); rm(e.stp); e.tl = e.sr = e.sw = e.hb = e.jc = e.shb = e.stp = null;
   if (quiet === 'silent') return;
+  if (envN > 0) g.rkEnv = (g.rkEnv | 0) + 1;   // Task 14: a foe the Room itself beat (traps, fire, pits, blasts, foes' own strikes)
   if (lv('contag') || (lv('deathmark') && e.markT > 0)) spreadOnKill(e);
   if (!versus && e.markT > 0 && e.markOwner === g.p && hasCharm('pall')) pallbearer(e);
   g.score += EN[e.type].score; g.kills++;
@@ -8162,7 +8178,7 @@ function lastBreath(dmg) {
   if (p.hp - dmg <= 0 && p.hp > p.maxHp * 0.25 && g.t - g.lastBreath >= 45) { g.lastBreath = g.t; return p.hp - 1; }
   return dmg;
 }
-function gotHit() { g.hitsTaken++; g.roomHits++; g.chain = 0; g.clean = 0; g.adren = 0; }
+function gotHit() { g.hitsTaken++; g.roomHits++; g.chain = 0; g.clean = 0; g.adren = 0; if (g.p) g.p.rkHits = (g.p.rkHits | 0) + 1; }   // Task 14: each hero's own hits (Spotless)
 /* who is hurting you right now (a foe), so areas with bumpCap can stop throwing you up after a foe's first hits */
 let hurtSrc = null;
 function hurtFrom(src, n, sx, sz, shot, pl) { const o = hurtSrc; hurtSrc = src || null; try { return hurtPlayer(n, sx, sz, shot, pl); } finally { hurtSrc = o; } }
@@ -8776,7 +8792,10 @@ function updateKeeper(e, dt, ux, uz, dist) {
       mvx = Math.sin(e.aim) * v; mvz = Math.cos(e.aim) * v;
       e.t -= dt;
       if (!e.rushHit && dist < e.r + TUNE.pR + 0.05) { e.rushHit = true; hurtPlayer(L === 2 ? 2 : 1, e.x, e.z); }
-      if (e.t <= 0) { e.st = 'recover'; e.t = 0.7; }
+      if (e.t <= 0) {
+        if (rvOn('main:crawl') && !e.rv2) { e.rv2 = true; e.st = 'cwind'; e.t = e.tt = 0.5; }   // Task 14: the Keeper's Review turns and charges again
+        else { e.rv2 = false; e.st = 'recover'; e.t = 0.7; }
+      }
       break;
     }
     case 'stun':
@@ -9019,7 +9038,7 @@ function updateBrawl() {
     if (alive() === 0 && g.waveT > 0.8) g.waveT = 0.8;
     if (g.waveT <= 0) {
       if (alive() > TUNE.crowdCap[g.L]) g.waveT = 0.5;
-      else { spawnWave(g.waves[g.waveIdx++]); g.waveT = TUNE.waveGap[g.L]; }
+      else { spawnWave(g.waves[g.waveIdx++]); g.waveT = TUNE.waveGap[g.L] * (otZone(CRAWL) ? 0.5 : 1); }   // Task 14: Overtime's Rush Hour
     }
   } else if (alive() === 0) { roomEnd(true); return; }
   if (g.roomT >= TUNE.clearTime) roomEnd(false, 'TIME UP');
@@ -9845,7 +9864,7 @@ function bh_updEB(dt) {
     }
     if (b.life <= 0 || Math.abs(b.x) > W - 0.12 || Math.abs(b.z) > D - 0.12) { bh_killB(b, true); continue; }
     const pr = bh_block(b.x, b.z, b.hr * 0.8, 'e');
-    if (pr) { if (pr.hp) hitProp(pr, 6); else burst(b.x, 0.55, b.z, 2, 0xcfc8e0, 2, 0.07); bh_killB(b, true); continue; }
+    if (pr) { if (pr.hp) hitProp(pr, otZone('bullet') && pr.data && pr.data.table ? 18 : 6); else burst(b.x, 0.55, b.z, 2, 0xcfc8e0, 2, 0.07); bh_killB(b, true); continue; }   // Task 14: Overtime's Splintering Cover
     for (const p of g.ps) {
       if (b.dead || p.dead || p.down) continue;
       const d = Math.hypot(p.x - b.x, p.z - b.z);
@@ -11336,7 +11355,7 @@ function bh_nextHint(ad) {
       if (!F || CR.dep[i] > 0 || CR.shd[i] > 0) { CR.fs[i] = 0; continue; }
       CR.ft[i] -= dt;
       if (f === 1) {
-        if (CR.ft[i] <= 0 && burning < NUM.burnCap && (CR.fsure[i] || R() < F.chance)) { CR.fs[i] = 2; CR.ft[i] = F.burn; burning++; }
+        if (CR.ft[i] <= 0 && burning < NUM.burnCap && (CR.fsure[i] || R() < F.chance * otFireMul())) { CR.fs[i] = 2;   /* Task 14: Overtime's Dry Spell */ CR.ft[i] = F.burn; burning++; }
       } else {
         const own = CR.fown[i];
         nbrs(i, j => { if (!CR.fs[j] && flammable(j)) smolder(j, own, false); });
@@ -14931,7 +14950,7 @@ defArea({
   boss: { name: 'The Bonfire Drummer', sub: 'Hit it from the side or back. When it calls, hit it fast.', size: [7, 8.5] },
   enter(i) {
     const bump = Math.min(12, 4 * Math.max(0, (g.areaN || 0) - 1));
-    dr_reset(Math.min(124, DR_BPM[i] + bump), 4);
+    dr_reset(Math.min(124, DR_BPM[i] + bump) + (otZone('drum') && i < 3 ? 12 : 0), 4);   // Task 14: Overtime's Double Time
     g.countT = 4 * DRB.B + 0.02;                                   // a 4-beat count-in replaces the 1 s countdown
     S.last.beat = S.last.go = performance.now() + 1e7;             // mute the countdown blips; the count-in plays its own
     DRB.rest = i === 1; DRB.hush = i === 2;
@@ -16770,7 +16789,7 @@ defArea({
   boss: { name: 'Deep Maw', sub: 'Fall down the shaft to it. Shoot its eye while it is open and dodge the falling teeth. When it sinks, its floor breaks: fall after it', size: [8, 7.5] },
   enter(i) {
     const A = g.ad;
-    Object.assign(A, { i, isl: 0, n: i < 3 ? PL_N[i] : 1, sz0: (g.rs >>> 4) % PL_SZ.length, bio: i < 3 ? i : g.mini ? 2 : 0, fall: 0, mid: false, autoT: 0,
+    Object.assign(A, { i, isl: 0, n: i < 3 ? PL_N[i] + (otZone('plunge') ? 1 : 0) : 1,   /* Task 14: Overtime's Deeper Shaft */ sz0: (g.rs >>> 4) % PL_SZ.length, bio: i < 3 ? i : g.mini ? 2 : 0, fall: 0, mid: false, autoT: 0,
       islT: 0, brkT: 2.2, lamps: [], reds: [], pool: false, boss: i === 3 && !g.mini, phase: 1, mawId: 0, shaft: false });
     plVis();
     eachP(p => { p.sy = 0; p.svy = 0; p.sOn = -1; p.sCombo = 0; });
@@ -17058,7 +17077,7 @@ function swSpawnTick(dt) {
     sl.once.forEach((t, k) => swSpawnAt(t, sp[k][0], sp[k][1]));
   }
   A.spT -= dt; if (A.spT > 0) return;
-  A.spT = sl.iv;
+  A.spT = sl.iv * (otZone('swarm') ? 0.7 : 1);   // Task 14: Overtime's Infestation
   const n = swCount();
   if (n < sl.min) { for (let k = 0; k < Math.min(4, sl.min - n); k++) { const s = swEdgeSpot(6); swSpawnAt(pickOne(sl.types), s[0], s[1]); } }
   else if (n < Math.min(SWX.cap, sl.min * 1.5)) { const s = swEdgeSpot(6); swSpawnAt(pickOne(sl.types), s[0], s[1]); }
@@ -18014,8 +18033,11 @@ function trSpawn(type, x, z, o) {
   const e = spawnFoe(type, x, z, { delay: o.delay === undefined ? 0.9 : o.delay, hp: o.hp });
   e.st = 'idle'; e.cd = rnd(0.9, 1.6); e.sd = R() < 0.5 ? 1 : -1; e.atks = [];
   if (o.elite) trMakeElite(e, o.elite);
+  else if (otZone('trials') && g.areaRoom < 3 && !g.mini) trArmor(e, 2);   // Task 14: Overtime's Armored Audit
   return e;
 }
+/* armor without the elite's extra health and gold: break it to stun (Task 14, Overtime in the Trial Halls) */
+function trArmor(e, armor) { e.armored = true; e.guard = e.guardMax = armor + g.L; trBars(e, 1.6); }
 function trMakeElite(e, armor) {
   e.elite = true; e.armored = true;
   e.guard = e.guardMax = armor + g.L;
@@ -19451,6 +19473,7 @@ function tvRender(now) {
 }
 /* ---- the relic: lift it from the stand, carry it to the door ---- */
 const VAULT_LIMIT = 150;
+function vaultLimit() { return otZone('vault') ? 120 : VAULT_LIMIT; }   // Task 14: Overtime's Lockdown
 function tvLift() {
   const A = g.ad, i = A.i;
   pop('RELIC!', A.relic.x, 2, A.relic.z, 'gold'); sfx('pick');
@@ -19524,11 +19547,11 @@ defArea({
   },
   update(dt) {
     const A = g.ad; if (!A.spk) return;
-    if (A.relic && !A.warned && g.roomT >= VAULT_LIMIT - 15 && g.roomT < VAULT_LIMIT) {
+    if (A.relic && !A.warned && g.roomT >= vaultLimit() - 15 && g.roomT < vaultLimit()) {
       A.warned = true;
       banner('15 SECONDS LEFT', A.relic.st === 1 ? 'Reach the door!' : 'Get the relic to the door!', 0, 1.4);
     }
-    if (A.relic && g.roomT >= VAULT_LIMIT) { areaRoomEnd(false, 'TIME UP'); return; }
+    if (A.relic && g.roomT >= vaultLimit()) { areaRoomEnd(false, 'TIME UP'); return; }
     tvTraps(dt);
     const R = A.relic;
     if (R) {
@@ -19554,7 +19577,7 @@ defArea({
     const A = g.ad; if (!A || !A.spk || g.mini) return null;
     if (A.i === 3) { const b = g.enemies.find(e => e.id === A.slabId && !e.dead); return { lbl: 'THE SARCOPHAGUS · PHASE ' + (b ? b.phase : 3) + '/3', f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true }; }
     const R = A.relic, nm = ['DART HALL', 'SLIDE GALLERY', 'SKULL SHAFT'][A.i];
-    return { lbl: Math.max(0, Math.ceil(VAULT_LIMIT - g.roomT)) + 's · ' + nm + (R && R.st === 1 ? ' · EXIT' : ' · RELIC'), f: R && R.st === 1 ? 0.5 : 0, boss: false };
+    return { lbl: Math.max(0, Math.ceil(vaultLimit() - g.roomT)) + 's · ' + nm + (R && R.st === 1 ? ' · EXIT' : ' · RELIC'), f: R && R.st === 1 ? 0.5 : 0, boss: false };
   },
   clear() { if (TVV.G) TVV.G.visible = false; },
   leave() { if (TVV.G) TVV.G.visible = false; }
@@ -19589,6 +19612,7 @@ function earn(n) {
 }
 /* the gold a won room pays: its base, plus interest on what each hero holds (each hero's own interest when there are several) */
 function payRoom(base) {
+  if (otOn()) base = Math.round(base * OptionalRisk.OT.gold);   // Task 14: Overtime's Rooms pay more
   const one = q => base + Math.min(3, Math.floor(walletOf(q) / 5));
   if (!g.curB || g.ps.length < 2) { const b = one(g.p); g.gold += b; return b; }
   let first = 0;
@@ -19649,6 +19673,10 @@ function miniTick(dt) {
     const p = nearestP(e.x, g.view === 'side' ? e.y : e.z);
     if (p && !p.dead) {
       if (g.view === 'side') tele({ side: true, shape: 'circle', x: p.x, y: p.y + 0.6, r: 1.3, time: wu(1.0), dmg: 1, owner: e, fx: () => { shake(0.25); sfx('boom'); } });
+      else if (rvOn('mini:crawl') && g.scene !== 'area') {   // Task 14: the Haymaker's Review slams a line of three, along the way it faces you
+        const dx = p.x - e.x, dz = p.z - e.z, dd = Math.hypot(dx, dz) || 1;
+        for (const k of [-1, 0, 1]) tele({ shape: 'circle', x: clamp(p.x + dx / dd * 1.8 * k, -W + 0.7, W - 0.7), z: clamp(p.z + dz / dd * 1.8 * k, -D + 0.7, D - 0.7), r: 1.2, time: wu(1.0) + 0.18 * (k + 1), dmg: 1, owner: e, fx: t => { shake(0.2); sfx('boom'); burst(t.x, 0.3, t.z, 8, 0xff4fd8, 4, 0.12); } });
+      }
       else tele({ shape: 'circle', x: p.x, z: p.z, r: 1.4, time: wu(1.0), dmg: 1, owner: e, fx: t => { shake(0.25); sfx('boom'); burst(t.x, 0.3, t.z, 10, 0xffd166, 4, 0.12); } });
     }
   }
@@ -19697,11 +19725,13 @@ function enterArea(id, i) {
   syncMag(true);
   A.enter(i);
   rollNextDoors();
+  wgRoomStart();   // Task 14: a Wager's counts, and its offer
 }
 function areaRoomEnd(won, why) {
   if (g.roomDone) return;
   const A = curArea(), mini = !!g.mini, bossRoom = g.areaRoom === 3 && !mini;
   g.roomDone = true; g.roomWon = won;
+  wgRoomEnd(won);   // Task 14
   for (const e of g.enemies) if (!e.dead) kill(e, 'silent');
   clearList(g.bullets); clearList(g.hazards); clearList(g.rings); clearList(g.orbs); clearTeles();
   const bty = g.bounty; g.bounty = false;
@@ -19731,6 +19761,7 @@ function areaRoomEnd(won, why) {
     if (bossRoom) banner(A.boss.name.toUpperCase() + ' DOWN', '', 0, 1.8);
     sfx(bossRoom ? 'boom' : 'clear');
     g.queue = [g.reward || 'bless']; g.reward = null;   // v98: one pick per room, the reward on the door you took
+    if (!bossRoom) otGift();   // Task 14
     if (bossRoom) bossSpoils();
     g.outT = 1.2;
   } else {
@@ -19922,14 +19953,16 @@ function stopDoor(i) {
     : S.t === 'lostfound' ? 'Lost & Found · reclaim a pick you passed up, or rebuild, then go on' : S.t === 'detour' ? 'One bonus Room · ' + stopZoneName(S.z) + ' · no Assignment credit, then back to your choices'
     : S.t === 'merchant' ? 'Utility Closet · shady merchant, then go on' : S.t === 'break' ? 'Break Room · safe: rest, pick an activity, go on' : S.t === 'mystery' ? 'Mystery · something unexpected; you can always walk on' : S.t === 'rnd' ? 'R&D · one free procedure on your Powers, go on'
     : S.t === 'lounge' ? 'Executive Lounge · ' + (loungeOpen() ? 'your pass opens it: one privilege, go on' : 'LOCKED: needs an ' + RndLounge.LOUNGE.pass + ' (' + RndLounge.LOUNGE.earn + ')') : S.t === 'mini' ? 'Manager · ' + stopZoneName(S.z) + mapProf(S.z) : S.t === 'boss' ? 'Director · ' + stopZoneName(S.z) + mapProf(S.z) : 'Chief Executive · every zone at once';
-  const line = [S.t === 'boss' ? '+ boss spoils' : S.t === 'mini' ? '+ mastery or inspiration' : S.t === 'chair' ? '4 phases' : S.t === 'detour' ? '+ charm' : '', mapAhead(S.id), secKnownAt(S.id)].filter(Boolean).join(' · ');
+  const line = [S.t === 'boss' ? '+ boss spoils' : S.t === 'mini' ? '+ mastery or inspiration' : S.t === 'chair' ? '4 phases' : S.t === 'detour' ? '+ charm' : '', mapAhead(S.id), secKnownAt(S.id), otLine(i)].filter(Boolean).join(' · ');   // Task 14: Overtime's danger and pay before routing
   return { kind: 'stop', stop: i, name: stopName(S), rule, line, reward: null, from: mapFrom(), locked: S.t === 'lounge' && !loungeOpen() };
 }
 /* the opening hub and a merchant: the stall, and one gate per stop on offer */
 function routeHubDoors() {
   // the three gates: ordinary ways on (a hub's secret exit is its side door, Task 15)
-  const nx = routeOn() ? stopNextOf(g.route, g.route.at) : [], xs = nx.length === 1 ? [GATE_X[1]] : nx.length === 2 ? [GATE_X[0], GATE_X[2]] : GATE_X;
-  return nx.map((i, k) => ({ x: xs[k], kind: 'stop', stop: i, reward: null, from: mapFrom(), locked: g.route.stops[i].t === 'lounge' && !loungeOpen() }));
+  const nx = routeOn() ? stopNextOf(g.route, g.route.at) : [];
+  const ds = riskStopDoors(nx, i => ({ kind: 'stop', stop: i, reward: null, from: mapFrom(), locked: g.route.stops[i].t === 'lounge' && !loungeOpen() }));   // Task 14: plus a Review gate beside a fight's gate
+  const xs = ds.length === 1 ? [GATE_X[1]] : ds.length === 2 ? [GATE_X[0], GATE_X[2]] : GATE_X;
+  return ds.map((d, k) => Object.assign(d, { x: xs[k] }));
 }
 function routeStart(R) {
   const err = routeCheck(R);
@@ -19941,19 +19974,35 @@ function routeStart(R) {
   if (g.route.hub) { g.stage = 'merchant'; enterHub(true); } else enterStop(g.route.first[0]);
 }
 /* load stop i. Every run-wide field a zone visit uses starts over here; the enter functions close the last zone (g.stopNew, below) */
-function enterStop(i, from) {
+function enterStop(i, from, rv, ot) {
   const R = g.route, S = R && R.stops[i];
   if (!S) return false;
+  if (g.stage === 'clock' && g.scene === 'hub' && i === R.at) return otGo(i, !!ot);   // Task 14: a time clock gate (ordinary or Overtime)
   if (S.t === 'lounge' && !loungeOpen()) { g.doorTaken = false; return false; }   // Task 12: the Executive Lounge needs a pass
   if (!mapEnter(i, from)) { g.doorTaken = false; return false; }   // from: where the door was offered (Task 10: a stale door is refused)   // Task 6: only a choice from where the run stands
   R.at = i;
+  if (S.t === 'mini' || S.t === 'boss' || S.t === 'chair') {   // Task 14: the door taken says whether this fight is a Performance Review
+    const key = riskStopKey(i), v = rv ? rvAt(i) : null;
+    if (v && v.key === rv) (R.rv || (R.rv = {}))[key] = rv; else if (R.rv) delete R.rv[key];
+  }
   if (S.z && R.seen.indexOf(S.z) < 0) { g.stopPrimer = S.t === 'mini' || S.t === 'boss' ? STOP_PRIMER[S.z] || '' : ''; R.seen.push(S.z); } else g.stopPrimer = '';
   g.stopNew = true;
   g.mini = false; g.miniDone = false; g.afterBoss = false; g.winT = 0; g.queue = []; g.reward = null; g.bounty = false; g.doorTaken = false;
   g.twist = null; g.eliteDone = false; g.step = 0; g.areaStep = 0; g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.rvar = 0; g.crawlLen = 3; g.areaRoom = 0;   // areaRoom 3 left over would add boss health to Crawl foes
   g.areaN = g.areasDone.length;
-  g.stage = S.t === 'merchant' ? 'merchant' : S.t === 'break' ? 'break' : S.t === 'lostfound' ? 'lostfound' : S.t === 'rnd' ? 'rnd' : S.t === 'lounge' ? 'lounge' : S.t === 'mystery' ? 'mystery' : 'route';
+  for (const pl of g.ps) if (pl.wg && pl.wg.on) wgVoid(pl);   // Task 14: a Wager never outlives its Room
   mysArrive();   // Task 13: a delivery reaching its Utility Closet, a folder's Director coming up
+  if (S.t === 'stretch' && otClockDue(i)) { g.stage = 'clock'; enterHub(false); return true; }   // Task 14: the time clock first (ordinary or Overtime)
+  const ok = stopLoad(i);
+  if (rv && R.rv && R.rv[riskStopKey(i)] === rv) rvBanner(rv);
+  return ok;
+}
+/* load stop i's content: enterStop has checked the door, reset the per-stop fields and told Task 13 of the arrival (Task 14's time
+   clock comes back here once a gate is taken) */
+function stopLoad(i) {
+  const R = g.route, S = R && R.stops[i];
+  if (!S) return false;
+  g.stage = S.t === 'merchant' ? 'merchant' : S.t === 'break' ? 'break' : S.t === 'lostfound' ? 'lostfound' : S.t === 'rnd' ? 'rnd' : S.t === 'lounge' ? 'lounge' : S.t === 'mystery' ? 'mystery' : 'route';
   if (S.t === 'merchant') { enterHub(false); return true; }
   if (S.t === 'mystery') { enterHub(false); mysEnter(); return true; }
   if (S.t === 'lostfound') { lfGrant(svcVisit()); enterHub(false); return true; }   // Task 15: the hidden Lost & Found: Task 11's counter, with a pass for this visit
@@ -19983,7 +20032,7 @@ function stopLeave() {
 }
 function stopSettle(won) {
   const R = g.route, i = R ? R.at : -1, S = curStop();
-  if (!S || R.done.indexOf(i) >= 0) return false;
+  if (!S || R.done.indexOf(i) >= 0 || g.stage === 'clock') return false;   // Task 14: the time clock is the Assignment's way in, not its end
   R.done.push(i);
   mapSettle(i, won);   // Task 6
   R.log.push({ i, t: S.t, z: S.z || null, won: won !== false });
@@ -19998,7 +20047,7 @@ function stopClear(won) {
   const nx = routeNext();
   if (!nx.length) { startTrans(() => endRun(true)); return true; }
   const from = g.route.at;
-  g.nextDoors = nx.map(i => secTag(stopDoor(i), from));   // Task 15: a revealed secret exit is a fourth door
+  g.nextDoors = riskStopDoors(nx, i => secTag(stopDoor(i), from));   // Task 15: a revealed secret exit is a fourth door; Task 14: a Performance Review door beside a fight's door
   if (g.scene !== 'hub' && openRoomDoors()) return true;
   const go = nx.find(i => !(g.route.stops[i].t === 'lounge' && !loungeOpen()));   // Task 12: never straight into a locked Lounge
   startTrans(() => enterStop(go === undefined ? nx[0] : go));
@@ -21640,6 +21689,505 @@ const RunServices = (() => {
     reserve, due, unreserve, sold, buybacks, boughtBack, leaveCloset, underTaken, takeUnder,
     blankBuild, held, count, take, give, baseCheck, budget, worth, reclaimable, reclaimPreview, reclaim, rebuildCheck, rebuild, diff, opUsed, visitOpen, rng };
 })();
+/* ================= OPTIONAL RISK (Task 14 of BBI-Claude-Tasks-10-18.md) =================
+   optional-risk.js, copied here as is (node --test optional-risk.test.cjs checks the copy). BBI-Planning-3-Handoff.md, section 14. */
+'use strict';
+// Optional difficulty from BBI-Planning-3-Handoff.md section 14 (Task 14): Wagers, Overtime and Performance Reviews. Pure data and rules:
+// no DOM, no game globals (index.html carries a copy; node --test optional-risk.test.cjs checks the copy).
+//   Wager   a personal Room variant: in an eligible ordinary Room you may stake run gold on a challenge the Room can be won with
+//           (no hits, a deadline, foes beaten by the Room itself). The stake, the return and what losing costs show before you accept.
+//   Overtime an Assignment variant: the same map Node, the same 3 to 5 Rooms, played with that zone's own change, more danger and more
+//           pay. The ordinary version stays the default. It opens once the run has finished an Assignment.
+//   Review  a Performance Review: an opponent you have beaten before, fought with bespoke changes (patterns, arena, objectives) for
+//           extra pay. Only opponents with written changes have one; coverage() lists the rest.
+// Combinations (two Wagers in one Room, a Wager inside Overtime) unlock through Discovery, which comes from Tasks 13 and 15: the game
+// passes what the profile has discovered. Contradictory risks are refused. Every value marked provisional waits on Phase 4.5.
+const OptionalRisk = (() => {
+  const VERSION = 1;
+  function deepFreeze(o) { Object.values(o).forEach(v => { if (v && typeof v === 'object') deepFreeze(v); }); return Object.freeze(o); }
+  const ZONES = Object.freeze(['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault']);
+  const PROVISIONAL = 'provisional, pending Phase 4.5';
+
+  /* ----- Wagers ----- */
+  // stake: run gold taken from your own wallet when you accept. ret: run gold paid back to you when you win it (the stake included).
+  const WAGERS = deepFreeze({
+    flawless: { id: 'flawless', name: 'Spotless', goal: 'Take no hits in this Room.', stake: 10, ret: 25, tags: ['nohit'] },
+    deadline: { id: 'deadline', name: 'Deadline', goal: 'Clear this Room in {t} seconds or less.', stake: 10, ret: 22, tags: ['clock'] },
+    hazard: { id: 'hazard', name: 'Workplace Hazard', goal: 'Let the Room itself beat {n} foes: traps, fire, pits, live water, blasts.', stake: 10, ret: 22, tags: ['env'], n: 3 }
+  });
+  const WAGER_ORDER = Object.freeze(['flawless', 'deadline', 'hazard']);
+  const MAX_WAGERS = 2;
+  // Room designs: zone:design for a zone's three Rooms, crawl:kind for the Crawl's. What each design allows:
+  //   deadline  seconds (provisional), or null where the Room ends on its own clock (survive) or its pace is untested (the Plunge's falls)
+  //   flawless  false where the Room's own goal is already "take no hits" (Trial Halls' Spotless Trial)
+  //   hazard    true only where the Room's traps, fire, pits and blasts beat foes, and that is not already the Room's goal
+  const ROOMS = deepFreeze({
+    'crawl:brawl': { deadline: 45 }, 'crawl:hold': { deadline: null }, 'crawl:storm': { deadline: 50 },
+    'bullet:0': { deadline: 40 }, 'bullet:1': { deadline: 40 }, 'bullet:2': { deadline: 32 },
+    'drum:0': { deadline: 32 }, 'drum:1': { deadline: 30 }, 'drum:2': { deadline: null },
+    'plunge:0': { deadline: null }, 'plunge:1': { deadline: null }, 'plunge:2': { deadline: null },
+    'swarm:0': { deadline: null }, 'swarm:1': { deadline: 28 }, 'swarm:2': { deadline: 25 },
+    'trials:0': { deadline: 35 }, 'trials:1': { deadline: 35, flawless: false }, 'trials:2': { deadline: 35 },
+    'crucible:0': { deadline: 40, hazard: true }, 'crucible:1': { deadline: 45 }, 'crucible:2': { deadline: 40, hazard: true },
+    'vault:0': { deadline: 90, hazard: true }, 'vault:1': { deadline: 90, hazard: true }, 'vault:2': { deadline: 90, hazard: true }
+  });
+  // why an objective is not offered in a Room
+  const HELD = Object.freeze({ notRoom: 'not an ordinary Room', clock: 'this Room ends on its own clock', pace: 'no tested pace for this Room',
+    already: 'the Room already asks for it', noEnv: 'nothing in this Room beats foes', twoClocks: 'Overtime already puts this Room on a clock' });
+
+  // ctx: { zone, design (0 to 2) | kind ('brawl', 'hold', 'storm' in the Crawl), mini, boss, practice, pvp }
+  function roomKey(ctx) {
+    const c = ctx || {};
+    if (!c.zone) return null;
+    const k = c.zone + ':' + (c.zone === 'crawl' ? c.kind : c.design);
+    return ROOMS[k] ? k : null;
+  }
+  function roomOk(ctx) { const c = ctx || {}; return !!roomKey(c) && !c.mini && !c.boss && !c.practice && !c.pvp; }
+  function fill(text, o) { return text.replace('{t}', o.t).replace('{n}', o.n); }
+  function wagerCard(id, R) {
+    const W = WAGERS[id], o = { id, name: W.name, stake: W.stake, ret: W.ret, tags: W.tags.slice() };
+    if (id === 'deadline') o.t = R.deadline;
+    if (id === 'hazard') o.n = W.n;
+    o.goal = fill(W.goal, o);
+    o.lose = 'Lose: the ' + W.stake + ' gold is gone.';
+    o.win = 'Win: ' + W.ret + ' gold back (+' + (W.ret - W.stake) + ').';
+    return o;
+  }
+  // the Wagers this Room can offer: { ok, key, list (cards, in order), held: [{ id, why }] }. overtime: the Overtime rule in force, if any
+  function objectives(ctx, overtime) {
+    const out = { ok: false, key: roomKey(ctx), list: [], held: [] };
+    if (!roomOk(ctx)) { for (const id of WAGER_ORDER) out.held.push({ id, why: HELD.notRoom }); return out; }
+    const R = ROOMS[out.key], otTags = overtime && overtime.tags ? overtime.tags : [];
+    for (const id of WAGER_ORDER) {
+      let why = '';
+      if (id === 'flawless' && R.flawless === false) why = HELD.already;
+      if (id === 'deadline') { if (R.deadline === null) why = out.key.indexOf('plunge') === 0 ? HELD.pace : HELD.clock; else if (otTags.indexOf('clock') >= 0) why = HELD.twoClocks; }
+      if (id === 'hazard' && R.hazard !== true) why = HELD.noEnv;
+      if (why) out.held.push({ id, why }); else out.list.push(wagerCard(id, R));
+    }
+    out.ok = out.list.length > 0;
+    return out;
+  }
+
+  /* ----- combinations: what stacks, what contradicts, what needs Discovery ----- */
+  // Discovery ids that unlock combinations (granted by Tasks 13 and 15's discoveries; none ships in this task)
+  const DISCOVERY = deepFreeze({ stack: 'risk:stack', overtime: 'risk:overtime' });
+  const EXCLUSIVE = Object.freeze(['clock']);   // two risks with one of these tags contradict (two clocks on one Room)
+  // risks: [{ kind: 'wager' | 'overtime' | 'review', id, tags }], disc(id) -> true when the profile has discovered it
+  // -> { ok, why, need: the Discovery ids this combination uses }
+  function combine(risks, disc) {
+    const L = (Array.isArray(risks) ? risks : []).filter(Boolean), has = typeof disc === 'function' ? disc : () => false, need = [];
+    const wagers = L.filter(r => r.kind === 'wager'), ot = L.filter(r => r.kind === 'overtime'), rv = L.filter(r => r.kind === 'review');
+    if (wagers.length > MAX_WAGERS) return { ok: false, why: 'at most ' + MAX_WAGERS + ' Wagers in one Room', need };
+    if (new Set(wagers.map(w => w.id)).size !== wagers.length) return { ok: false, why: 'the same Wager twice', need };
+    if (ot.length > 1 || rv.length > 1) return { ok: false, why: 'one Overtime or Review at a time', need };
+    if (rv.length && (wagers.length || ot.length)) return { ok: false, why: 'Wagers are made in Rooms, not in management fights', need };
+    for (const t of EXCLUSIVE) {
+      const with_ = L.filter(r => (r.tags || []).indexOf(t) >= 0);
+      if (with_.length > 1) return { ok: false, why: 'contradiction: ' + with_.map(r => r.name || r.id).join(' and ') + (t === 'clock' ? ' both put the Room on a clock' : ' clash'), need };
+    }
+    if (wagers.length > 1) need.push(DISCOVERY.stack);
+    if (ot.length && wagers.length) need.push(DISCOVERY.overtime);
+    const missing = need.filter(d => !has(d));
+    if (missing.length) return { ok: false, why: 'unlocks through Discovery: ' + missing.join(', '), need };
+    return { ok: true, why: '', need };
+  }
+
+  /* ----- one hero's Wager in one Room: accept, settle once, void ----- */
+  // state: { on: null | { k, ids, stake, cards }, paid: [room keys settled] } (each hero keeps their own)
+  function blank() { return { on: null, paid: [] }; }
+  function clean(s) {
+    const o = blank(); if (!s || typeof s !== 'object') return o;
+    if (Array.isArray(s.paid)) o.paid = s.paid.filter(k => typeof k === 'string').slice(-64);
+    if (s.on && typeof s.on === 'object' && typeof s.on.k === 'string' && Array.isArray(s.on.ids)) o.on = JSON.parse(JSON.stringify(s.on));
+    return o;
+  }
+  // ctx: the Room (as objectives), plus k (a key unique to this Room in this run), gold (your wallet), overtime, disc
+  function accept(state, ids, ctx) {
+    const s = clean(state), c = ctx || {}, pick = (Array.isArray(ids) ? ids : [ids]).filter(x => typeof x === 'string');
+    const fail = why => ({ ok: false, why, state: s, stake: 0 });
+    if (typeof c.k !== 'string' || !c.k) return fail('no Room');
+    if (s.on) return fail('a Wager is already on');
+    if (s.paid.indexOf(c.k) >= 0) return fail('this Room is settled');
+    if (!pick.length) return fail('no Wager chosen');
+    const offer = objectives(c, c.overtime);
+    const cards = pick.map(id => offer.list.find(o => o.id === id));
+    if (cards.some(x => !x)) { const bad = pick.find(id => !offer.list.find(o => o.id === id)); const h = offer.held.find(x => x.id === bad); return fail(h ? h.why : 'not offered here'); }
+    const risks = cards.map(x => ({ kind: 'wager', id: x.id, name: x.name, tags: x.tags }));
+    if (c.overtime) risks.push({ kind: 'overtime', id: c.overtime.id, name: c.overtime.name, tags: c.overtime.tags || [] });
+    const cb = combine(risks, c.disc);
+    if (!cb.ok) return fail(cb.why);
+    const stake = cards.reduce((a, x) => a + x.stake, 0);
+    if (!((c.gold | 0) >= stake)) return fail('the stake is ' + stake + ' gold');
+    s.on = { k: c.k, ids: pick.slice(), stake, cards };
+    return { ok: true, why: '', state: s, stake };
+  }
+  // res: { k, won, hits (yours), time (seconds played), env (foes the Room beat) } -> { state, pay, results, settled }
+  // A Room settles once: a second call, a stale key or no Wager pays nothing
+  function settle(state, res) {
+    const s = clean(state), r = res || {};
+    if (!s.on || s.on.k !== r.k || s.paid.indexOf(r.k) >= 0) return { state: s, pay: 0, results: [], settled: false };
+    const results = s.on.cards.map(x => {
+      let ok = !!r.won;
+      if (x.id === 'flawless') ok = ok && (r.hits | 0) === 0;
+      if (x.id === 'deadline') ok = ok && typeof r.time === 'number' && r.time <= x.t;
+      if (x.id === 'hazard') ok = ok && (r.env | 0) >= x.n;
+      return { id: x.id, name: x.name, ok, pay: ok ? x.ret : 0 };
+    });
+    const pay = results.reduce((a, x) => a + x.pay, 0);
+    s.paid.push(s.on.k); if (s.paid.length > 64) s.paid.splice(0, s.paid.length - 64);
+    s.on = null;
+    return { state: s, pay, results, settled: true };
+  }
+  // the Room was never played to its end (the run ended, the stop was skipped): no completion, the stake comes back once
+  function voidRoom(state, k) {
+    const s = clean(state);
+    if (!s.on || (k !== undefined && s.on.k !== k) || s.paid.indexOf(s.on.k) >= 0) return { state: s, refund: 0, settled: false };
+    const refund = s.on.stake; s.paid.push(s.on.k); s.on = null;
+    return { state: s, refund, settled: true };
+  }
+
+  /* ----- Overtime ----- */
+  // the zone's own change (each a real mechanic, read by that zone's code in the game), plus the rules every Overtime shares
+  const OVERTIME = deepFreeze({
+    crawl: { id: 'crawl.rush', zone: 'crawl', name: 'Rush Hour', change: 'Waves arrive twice as fast.', tags: [] },
+    bullet: { id: 'bullet.cover', zone: 'bullet', name: 'Splintering Cover', change: 'Enemy fire breaks flipped tables three times as fast.', tags: [] },
+    crucible: { id: 'crucible.dry', zone: 'crucible', name: 'Dry Spell', change: 'Grass catches fire twice as easily.', tags: [] },
+    drum: { id: 'drum.tempo', zone: 'drum', name: 'Double Time', change: 'The beat runs 12 BPM faster.', tags: [] },
+    plunge: { id: 'plunge.deep', zone: 'plunge', name: 'Deeper Shaft', change: 'Every shaft has one more floor to fall through.', tags: [] },
+    swarm: { id: 'swarm.infest', zone: 'swarm', name: 'Infestation', change: 'The swarm spawns 40% more often.', tags: [] },
+    trials: { id: 'trials.audit', zone: 'trials', name: 'Armored Audit', change: 'Every guard comes armored: break the armor to stun it.', tags: [] },
+    vault: { id: 'vault.lock', zone: 'vault', name: 'Lockdown', change: 'The relic timer runs 120 seconds, not 150.', tags: ['clock'] }
+  });
+  // shared rules (provisional): foes' health x hp, the danger dial up by heat (one step on the map's 1 to 4 scale), room gold x gold,
+  // and one extra pick (an Inspiration or a Mastery) when the Assignment's last Room is won
+  const OT = deepFreeze({ hp: 1.15, heat: 0.5, danger: 1, gold: 1.5, gift: 1 });
+  function overtimeFor(zone) { return OVERTIME[zone] || null; }
+  function hash(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
+  function rng(seed) { let a = (seed >>> 0) || 0x9e3779b9; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  // Assignments met before each Node (the same on every path of a valid map: each gap holds the same number on every path)
+  function before(map) {
+    const N = map.nodes, d = {}; d[map.start] = 0;
+    for (const row of map.rows) for (const id of row) for (const t of N[id].next) if (d[t] === undefined) d[t] = d[id] + (N[id].kind === 'stretch' ? 1 : 0);
+    return d;
+  }
+  // how many Assignments of a map offer Overtime: 1 or 2 in the opening bracket, one more every two brackets (tuning hypothesis)
+  function overtimeTarget(map, r) { const b = map.bracket ? map.bracket.index | 0 : 0; return 1 + (r() < 0.5 ? 1 : 0) + Math.floor(b / 2); }
+  // the map's Nodes that offer Overtime: Assignments with at least one Assignment before them, spread over different rows,
+  // seeded by the map so a resumed run and every co-op phone get the same ones. The map itself is not changed
+  function overtimeNodes(map) {
+    if (!map || !map.nodes || !Array.isArray(map.rows)) return [];
+    const N = map.nodes, d = before(map), r = rng(hash('ot:' + (map.seed >>> 0) + ':' + (map.sig || map.id || '')));
+    const cand = [];
+    for (const row of map.rows) for (const id of row) if (N[id].kind === 'stretch' && d[id] >= 1 && OVERTIME[N[id].zone]) cand.push(id);
+    const want = Math.min(cand.length, overtimeTarget(map, r));
+    const pool = cand.slice(), out = [], rows = new Set();
+    while (out.length < want && pool.length) {
+      const fresh = pool.filter(id => !rows.has(N[id].row)), list = fresh.length ? fresh : pool;
+      const id = list[Math.floor(r() * list.length)];
+      out.push(id); rows.add(N[id].row); pool.splice(pool.indexOf(id), 1);
+    }
+    return out.sort((a, b) => N[a].row - N[b].row || N[a].lane - N[b].lane);
+  }
+  // can Overtime be chosen now: the run has finished at least one Assignment (a skipped one does not count)
+  function overtimeOpen(cleared) { return (cleared | 0) >= 1 ? { ok: true, why: '' } : { ok: false, why: 'Overtime opens after your first Assignment' }; }
+  // Overtime Nodes generated, still reachable, and visited, counted apart (route: { done: node ids, at, cur }, reach(id) -> Set)
+  function overtimeCount(map, run, reach) {
+    const ids = overtimeNodes(map), done = new Set(run && run.done ? run.done : []);
+    const ahead = run && typeof reach === 'function' ? reach(run.cur || run.at) : null;
+    return { generated: ids.length, reachable: ids.filter(id => !ahead || ahead.has(id) || (run && run.cur === id)).length, visited: ids.filter(id => done.has(id)).length, ids };
+  }
+
+  /* ----- Performance Reviews ----- */
+  // Written only where the changes are bespoke (pattern, arena, objective). A stronger stat line alone is never a Review.
+  // pay (provisional): extra shards on the fight's own shard payout (x 1 + shards) and extra run gold (x gold of its usual gold)
+  const REVIEWS = deepFreeze({
+    'mini:crawl': { id: 'mini:crawl', tier: 'mini', boss: 'crawl', name: 'The Haymaker', kinds: ['arena', 'pattern'],
+      changes: ['Arena: no cover to hide behind.', 'Pattern: every slam lands as a line of three circles.'], pay: { shards: 0.25, gold: 0.5 } },
+    'main:crawl': { id: 'main:crawl', tier: 'main', boss: 'crawl', name: 'The Belfry Keeper', kinds: ['arena', 'pattern'],
+      changes: ['Arena: the four pillars are gone.', 'Pattern: every charge turns at the end and charges again.'], pay: { shards: 0.25, gold: 0.5 } },
+    'chair:final': { id: 'chair:final', tier: 'chair', boss: 'final', name: 'The Chairman', kinds: ['pattern'],
+      changes: ['Pattern: from phase 2 on he often runs a second zone trick at the same time, as he does in phase 4.'], pay: { shards: 0.25, gold: 0 } }
+  });
+  const OPPONENTS = deepFreeze({ mini: ZONES.slice(), main: ZONES.slice(), chair: ['final'] });
+  const TIER_OF = Object.freeze({ mini: 'mini', main: 'main', boss: 'main', chairman: 'chair', chair: 'chair' });
+  // the Review key of an opponent: map kinds (mini, main, chairman) and game stops (mini, boss, chair) both work
+  function reviewKey(kind, boss) { const t = TIER_OF[kind]; return t ? t + ':' + (t === 'chair' ? 'final' : boss) : null; }
+  // is a Review open: one is written, and this profile has beaten the ordinary version
+  function reviewFor(key, book) {
+    const R = REVIEWS[key];
+    if (!R) return { ok: false, why: 'no Review written for this opponent yet', review: null };
+    const B = bookClean(book);
+    if (B.beat.indexOf(key) < 0) return { ok: false, why: 'beat the ordinary version first', review: R };
+    return { ok: true, why: '', review: R };
+  }
+  // every opponent by tier, with whether a Review exists and what kind of changes it has
+  function coverage() {
+    const out = [];
+    for (const t of ['mini', 'main', 'chair']) for (const b of OPPONENTS[t]) { const k = t + ':' + b, R = REVIEWS[k]; out.push({ key: k, tier: t, boss: b, review: !!R, kinds: R ? R.kinds.slice() : [] }); }
+    return out;
+  }
+
+  /* ----- the profile's record: opponents beaten, Reviews won, discoveries for combinations ----- */
+  function bookBlank() { return { v: VERSION, beat: [], rv: [], disc: [] }; }
+  function bookClean(s) {
+    const o = bookBlank(); if (!s || typeof s !== 'object') return o;
+    const ids = (a, cap) => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && x.length < 48).filter((x, i, l) => l.indexOf(x) === i).slice(-cap);
+    o.beat = ids(s.beat, 64); o.rv = ids(s.rv, 64); o.disc = ids(s.disc, 64);
+    return o;
+  }
+  // a save from before this record: Directors from the Workshop's refund marks, the Chief Executive from a recorded victory.
+  // Managers were never recorded, so none is invented
+  function bookMigrate(meta) {
+    const o = bookBlank(), m = meta || {};
+    const marks = m.wk && Array.isArray(m.wk.marks) ? m.wk.marks : [];
+    for (const z of marks) if (typeof z === 'string' && ZONES.indexOf(z) >= 0) o.beat.push('main:' + z);
+    if ((m.wins | 0) > 0) o.beat.push('chair:final');
+    o.mig = 1;
+    return o;
+  }
+  // record an entry once: 'beat:mini:crawl', 'rv:main:crawl' or 'disc:risk:stack'
+  function bookAdd(book, entry) {
+    const B = bookClean(book), m = /^(beat|rv|disc):(.+)$/.exec(String(entry || ''));
+    if (!m) return { book: B, added: false };
+    const list = B[m[1]];
+    if (list.indexOf(m[2]) >= 0) return { book: B, added: false };
+    list.push(m[2]);
+    return { book: B, added: true };
+  }
+
+  /* ----- run ledger: Overtime and Review pay settles once per Node ----- */
+  function payOnce(paid, key) {
+    const L = Array.isArray(paid) ? paid.slice() : [];
+    if (typeof key !== 'string' || !key || L.indexOf(key) >= 0) return { paid: L, ok: false };
+    L.push(key); return { paid: L, ok: true };
+  }
+
+  return { VERSION, PROVISIONAL, ZONES, WAGERS, WAGER_ORDER, MAX_WAGERS, ROOMS, HELD, roomKey, roomOk, objectives,
+    DISCOVERY, EXCLUSIVE, combine, blank, clean, accept, settle, voidRoom,
+    OVERTIME, OT, overtimeFor, overtimeNodes, overtimeOpen, overtimeCount, before,
+    REVIEWS, OPPONENTS, reviewKey, reviewFor, coverage,
+    bookBlank, bookClean, bookMigrate, bookAdd, payOnce, hash };
+})();
+/* ----- Task 14 in the game: Wagers (a personal Room variant), Overtime (an Assignment variant), Performance Reviews -----
+   BBI-Planning-3-Handoff.md section 14. The rules are OptionalRisk's (above); this part reads the Room, the route and the profile.
+   Wager    offered once per Assignment (once per zone visit on the crossroads run), in its first ordinary Room that has an achievable
+            objective. The local hero sees the cards before the Room's countdown; the stake leaves their own wallet; the Room's end
+            settles every hero's Wager once (pl.wg, pl.rkHits, g.rkEnv). Each hero's Wager is their own. The cards open for the solo
+            player and a co-op host; a guest's cards wait for Task 17 (their settlement already runs per hero).
+   Overtime a map Assignment that OptionalRisk.overtimeNodes names (the map is not changed). Its door shows the zone's change, the danger
+            and the pay before routing. Arriving, the run walks through a time clock with two gates, the ordinary shift and Overtime;
+            a shared run votes on the gates like any door. g.route.ot[node] keeps the choice; g.route.otPaid the one bonus pick.
+   Review   a second door beside a fight's door, for an opponent this profile has beaten whose Review is written. g.route.rv[node]
+            keeps the choice; the fight's shard payout and gold pay extra once (g.route.rvPaid, and the Workshop's settle-once events).
+   META.risk is the profile's record (opponents beaten, Reviews passed, discoveries), written through wkEvent('rk'), settled once. */
+function riskBook() { return META.risk || (META.risk = OptionalRisk.bookBlank()); }
+/* Discovery unlocks the combinations, from what the profile has found (design default, open for review; values provisional):
+     risk:stack     two Wagers in one Room: any discovery, a Task 15 secret (META.disc) or a Mystery discovery (META.mys)
+     risk:overtime  a Wager inside Overtime: an intermediate or obscure Task 15 secret, or two discoveries in all
+   META.risk.disc can also hold either id outright (riskBook().disc). A later task may add its own rule in riskDiscHook */
+let riskDiscHook = null;
+function riskFinds() {
+  let sec = [], mys = [];
+  try { const D = typeof secDisc === 'function' ? secDisc() : null; if (D && D.found) sec = Object.keys(D.found); } catch (e) { sec = []; }
+  try { const P = typeof mysProf === 'function' ? mysProf() : null; if (P && P.disc) mys = Object.keys(P.disc).filter(k => P.disc[k]); } catch (e) { mys = []; }
+  return { sec, mys, n: sec.length + mys.length, deep: sec.some(id => { const S = CampaignSecrets.SECRETS.find(x => x.id === id); return !!S && S.tier !== 'accessible'; }) };
+}
+function riskDiscovered(id) {
+  if (riskBook().disc.indexOf(id) >= 0) return true;
+  try { if (typeof riskDiscHook === 'function' && riskDiscHook(id)) return true; } catch (e) { /* a broken hook unlocks nothing */ }
+  const F = riskFinds();
+  if (id === OptionalRisk.DISCOVERY.stack) return F.n >= 1;
+  if (id === OptionalRisk.DISCOVERY.overtime) return F.deep || F.n >= 2;
+  return false;
+}
+function riskStopKey(i) { const S = g.route && g.route.stops[i]; return S ? (S.id || 's' + i) : ''; }
+function riskOff() { return !!(g.practice || versus || g.pvp); }
+/* ---- Overtime ---- */
+let OT_CACHE = { id: '', list: [] };
+function otNodes() {
+  const cm = mapCm(); if (!cm) return [];
+  const key = cm.map.id + ':' + (cm.map.sig || '');
+  if (OT_CACHE.id !== key) OT_CACHE = { id: key, list: OptionalRisk.overtimeNodes(cm.map) };
+  return OT_CACHE.list;
+}
+function otOffered(i) { const S = g.route && g.route.stops[i]; return !!(S && S.t === 'stretch' && S.id && routeOn() && !riskOff() && OptionalRisk.overtimeFor(S.z) && otNodes().indexOf(S.id) >= 0); }
+/* Assignments this run has finished (settled), not skipped */
+function otCleared() { const R = g.route; return R && Array.isArray(R.log) ? R.log.filter(x => x.t === 'stretch').length : 0; }
+function otChoice(i) { const R = g.route; return R && R.ot ? R.ot[riskStopKey(i)] : undefined; }
+function otOn() { const S = typeof curStop === 'function' && g.route ? curStop() : null; return !!(S && S.t === 'stretch' && routeOn() && otChoice(g.route.at) === 'on'); }
+function otRule() { return otOn() ? OptionalRisk.overtimeFor(curStop().z) : null; }
+function otZone(z) { return otOn() && curStop().z === z; }
+function otHeat() { return otOn() ? OptionalRisk.OT.heat : 0; }
+function otHp() { return otOn() ? OptionalRisk.OT.hp : 1; }
+function otFireMul() { return otZone('crucible') ? 2 : 1; }   // the Crucible's Dry Spell: grass catches twice as easily
+function otPay() { const O = OptionalRisk.OT; return 'Danger +' + O.danger + ' · Room gold +' + Math.round((O.gold - 1) * 100) + '% and a bonus pick'; }
+/* the door's line for an Assignment with Overtime: the zone's change, the danger and the pay, before the route is chosen */
+function otLine(i) {
+  if (!otOffered(i)) return '';
+  const T = OptionalRisk.overtimeFor(g.route.stops[i].z);
+  return OptionalRisk.overtimeOpen(otCleared()).ok ? 'OVERTIME open: ' + T.name + ' · ' + otPay() : 'Overtime here once you finish an Assignment';
+}
+/* the time clock: two gates on arriving at an Assignment with Overtime open, the ordinary shift (left) and Overtime (right) */
+function otClockDue(i) { return otOffered(i) && otChoice(i) === undefined && OptionalRisk.overtimeOpen(otCleared()).ok; }
+function otClockDoors() { const i = g.route.at, f = mapFrom(); return [{ x: GATE_X[0], kind: 'stop', stop: i, ot: 0, from: f, reward: null, name: 'ORDINARY SHIFT' }, { x: GATE_X[2], kind: 'stop', stop: i, ot: 1, from: f, reward: null, name: 'OVERTIME' }]; }
+function otClockText() {
+  const S = curStop(), T = S && OptionalRisk.overtimeFor(S.z); if (!T) return '';
+  return stopZoneName(S.z) + ', ' + S.n + ' Rooms. Left gate: the ordinary shift. Right gate: Overtime, ' + T.name + ': ' + T.change + ' ' + otPay() + '.' + (g.ps.length > 1 ? ' Stand in a gate to vote.' : '');
+}
+function otSign(d) {
+  const S = g.route.stops[d.stop], T = OptionalRisk.overtimeFor(S.z), O = OptionalRisk.OT;
+  return d.ot ? { name: 'OVERTIME · ' + T.name.toUpperCase(), rule: T.change + ' Foes +' + Math.round((O.hp - 1) * 100) + '% health, danger +' + O.danger + '.', line: 'Room gold +' + Math.round((O.gold - 1) * 100) + '% · a bonus Inspiration or Mastery after the last Room' }
+    : { name: 'ORDINARY SHIFT', rule: stopZoneName(S.z) + ', ' + S.n + ' Rooms as usual', line: 'The usual pay' };
+}
+function riskGateColor(d) { return d.ot === 0 ? stopColor(g.route.stops[d.stop]) : 0xff4fd8; }
+/* a time clock gate taken (enterStop on the stop being played, while at its time clock): the choice is kept for this Node (one choice,
+   a replay changes nothing), then the Assignment starts. A gate taken without saying which is the ordinary shift */
+function otGo(i, on) {
+  const R = g.route;
+  if (!R || i !== R.at || g.stage !== 'clock' || otChoice(i) !== undefined) return false;
+  (R.ot || (R.ot = {}))[riskStopKey(i)] = on ? 'on' : 'off';
+  stopLoad(i);
+  if (on) { const T = OptionalRisk.overtimeFor(R.stops[i].z); banner('OVERTIME · ' + T.name.toUpperCase(), T.change + ' ' + otPay() + '.', 0, 3.4); }
+  return true;
+}
+/* Overtime's bonus pick: once, after the Assignment's last Room is won */
+function otGift() {
+  if (!otOn()) return false;
+  const S = curStop(), last = S.z === CRAWL ? (g.step | 0) + 1 >= (g.crawlLen | 0) : (g.areaStep | 0) + 1 >= (g.areaLen | 0);
+  if (!last) return false;
+  const R = g.route, r = OptionalRisk.payOnce(R.otPaid, (g.runId || 'run') + ':' + riskStopKey(R.at) + ':ot');
+  if (!r.ok) return false;
+  R.otPaid = r.paid;
+  g.queue.push('gift');
+  popMe('OVERTIME BONUS', 'gold');
+  return true;
+}
+/* ---- Performance Reviews ---- */
+function rvAt(i) {
+  const R = g.route, S = R && R.stops[i];
+  if (!S || riskOff() || !routeOn() || !(S.t === 'mini' || S.t === 'boss' || S.t === 'chair')) return null;
+  const key = OptionalRisk.reviewKey(S.t, S.z), r = OptionalRisk.reviewFor(key, R.rvBook || riskBook());   // a shared co-op run goes by the host's record, carried in the run
+  return r.ok ? { key, review: r.review } : null;
+}
+/* the host's beaten opponents that have a Review, for a shared co-op run (every phone must offer the same doors) */
+function riskShare() { return riskBook().beat.filter(k => OptionalRisk.REVIEWS[k]).slice(0, 8); }
+function rvKeyNow() { const R = g.route, S = typeof curStop === 'function' && R ? curStop() : null; return S && routeOn() && R.rv ? R.rv[riskStopKey(R.at)] || '' : ''; }
+function rvOn(key) { return rvKeyNow() === key; }
+function rvTag() { const k = rvKeyNow(); return k ? { rv: k } : {}; }
+function rvDoorInfo(i, v) {
+  const R = v.review, S = g.route.stops[i];
+  return { name: 'PERFORMANCE REVIEW · ' + stopName(S), rule: R.changes.join(' '), line: 'You beat the ordinary version · shards +' + Math.round(R.pay.shards * 100) + '%' + (R.pay.gold ? ', gold +' + Math.round(R.pay.gold * 100) + '%' : '') };
+}
+function rvBanner(key) { const R = OptionalRisk.REVIEWS[key]; if (R) banner('PERFORMANCE REVIEW · ' + R.name.toUpperCase(), R.changes.join(' '), 0, 3.6); }
+/* the doors to the next stops: one each, plus a Review door beside a fight's door while a door is free (a fight is reached from a stop
+   with one exit, so there is always room) */
+function riskStopDoors(nx, make) {
+  const out = nx.map(make);
+  for (const i of nx) { if (out.length >= 3) break; const v = rvAt(i); if (v) out.push(Object.assign(make(i), rvDoorInfo(i, v), { kind: 'review', rv: v.key })); }
+  return out;
+}
+/* an opponent beaten: the profile's record, settled once per profile through the Workshop's events; a Review's gold once per Node */
+function riskBeat(key) {
+  if (versus || !g.runId) return;
+  const rec = !g.practice && !(g.route && g.route.test);   // a practice room or a play-test route records nothing (as its shards say)
+  if (rec) wkEvent('rk', { x: 'beat:' + key, id: 'beat:' + key }, undefined, true);
+  if (!rvOn(key)) return;
+  if (rec) wkEvent('rk', { x: 'rv:' + key, id: 'rv:' + key }, undefined, true);
+  const R = OptionalRisk.REVIEWS[key], RT = g.route, r = OptionalRisk.payOnce(RT.rvPaid, g.runId + ':' + riskStopKey(RT.at) + ':rv');
+  if (!R || !r.ok) return;
+  RT.rvPaid = r.paid;
+  const gold = Math.round((R.tier === 'mini' ? BOSS_GOLD / 2 : BOSS_GOLD) * R.pay.gold);
+  if (gold) { earn(gold); popMe('REVIEW PASSED · +' + gold + ' gold', 'gold'); } else popMe('REVIEW PASSED', 'word');
+}
+/* ---- Wagers ---- */
+function wgHero() { return g.me || g.p; }
+function wgKey() { return (g.runId || 'run') + ':' + (g.roomN | 0); }
+function wgCtx(pl) {
+  const zone = g.scene === 'area' ? g.area : g.scene === 'room' ? CRAWL : null;
+  return { zone, design: g.areaRoom, kind: g.kind, mini: !!g.mini, boss: g.scene === 'boss' || (g.scene === 'area' && (g.areaRoom === 3 || g.area === 'final')),
+    practice: !!g.practice, pvp: !!(g.pvp || versus), k: wgKey(), gold: walletOf(pl), overtime: otRule(), disc: riskDiscovered };
+}
+/* which Assignment (or zone visit) a Room belongs to: one offer each */
+function wgVisit() { return (g.runId || '') + ':' + (routeOn() ? 'r' + g.route.at : 'z' + (g.areasDone ? g.areasDone.length : 0) + ':' + (g.area || CRAWL)); }
+function wgVoid(pl) { const r = OptionalRisk.voidRoom(pl.wg); if (r.settled) { pl.wg = r.state; if (r.refund) walletAdd(pl, r.refund); } return r.settled; }
+/* a Room starts: the counts a Wager reads start over; the offer comes when this Assignment has not had one */
+function wgRoomStart() {
+  g.rkEnv = 0; g.wgOffer = null;
+  for (const pl of g.ps) { pl.rkHits = 0; if (pl.wg && pl.wg.on && pl.wg.on.k !== wgKey()) wgVoid(pl); }
+  const pl = wgHero();
+  if (!pl || riskOff() || g.ui || g.mode !== 'play' || netGuest() || WKNET.on()) return false;
+  const ctx = wgCtx(pl), offer = OptionalRisk.objectives(ctx, ctx.overtime);
+  if (!offer.ok) return false;
+  const v = wgVisit(); g.wgSeen = g.wgSeen || [];
+  if (g.wgSeen.indexOf(v) >= 0) return false;
+  // inside Overtime a Wager is a combination, so it is offered once Discovery has unlocked it
+  if (ctx.overtime && !OptionalRisk.combine([{ kind: 'wager', id: offer.list[0].id }, { kind: 'overtime', id: ctx.overtime.id }], riskDiscovered).ok) return false;
+  g.wgSeen.push(v); if (g.wgSeen.length > 64) g.wgSeen.shift();
+  g.wgOffer = { k: ctx.k, list: offer.list, held: offer.held, sel: [], why: '', t: WG_WAIT };
+  releaseInputs(); renderWager(); showScreen('wager');
+  return true;
+}
+/* the Room waits on its countdown while the cards are up (nothing moves); with no answer in WG_WAIT seconds it starts with no Wager.
+   The wait is game time, so pause holds it too */
+const WG_WAIT = 6;
+function wgHold(dt) {
+  const O = g.wgOffer; if (!O) return false;
+  const s0 = Math.ceil(O.t); O.t -= dt;
+  if (O.t <= 0) { wgDecline(); return true; }
+  if (Math.ceil(O.t) !== s0) { const el = $('wgT'); if (el) el.textContent = Math.ceil(O.t) + 's'; }
+  return true;
+}
+function wgTwo() { const O = g.wgOffer; return !!O && O.list.length > 1 && riskDiscovered(OptionalRisk.DISCOVERY.stack); }
+function renderWager() {
+  const O = g.wgOffer; if (!O) return;
+  const pl = wgHero(), gold = walletOf(pl), two = wgTwo();
+  $('wgMsg').innerHTML = 'Bet on this Room with your own gold (you have ' + gold + '). ' + (two ? 'Pick one, or two that go together, then take them.' : 'Pick one, or take no Wager.') + ' The Room starts in <b id="wgT">' + Math.ceil(O.t) + 's</b>.';
+  const box = $('wgCards'); box.innerHTML = '';
+  O.list.forEach((c, i) => {
+    const el = document.createElement('button'); el.className = 'card';
+    el.innerHTML = '<span class="k">WAGER &middot; STAKE ' + c.stake + ' GOLD</span><div class="n">' + c.name + '</div><div class="d">' + c.goal + '<br>' + c.win + '<br>' + c.lose + '</div><div class="s">' + (i + 1) + '</div>';
+    el.disabled = gold < c.stake;
+    if (O.sel.indexOf(c.id) >= 0) el.style.outline = '3px solid #ffd166';
+    el.addEventListener('click', () => wgPick(c.id));
+    box.appendChild(el);
+  });
+  const held = O.held.map(h => OptionalRisk.WAGERS[h.id].name + ' (' + h.why + ')');
+  $('wgNote').textContent = (O.why ? O.why + '. ' : '') + (held.length ? 'Not offered here: ' + held.join(', ') + '. ' : '') + 'Your Wager is yours alone. Values are provisional.';
+  $('wgGo').classList.toggle('hidden', !(two && O.sel.length));
+}
+function wgPick(id) {
+  const O = g.wgOffer; if (!O) return false;
+  if (!wgTwo()) return wgTake([id]);
+  const k = O.sel.indexOf(id);
+  if (k >= 0) O.sel.splice(k, 1); else { O.sel.push(id); if (O.sel.length > OptionalRisk.MAX_WAGERS) O.sel.shift(); }
+  O.why = ''; renderWager(); return true;
+}
+function wgTake(ids) {
+  const O = g.wgOffer, pl = wgHero(); if (!O || !pl) return false;
+  const ctx = wgCtx(pl); ctx.k = O.k;
+  const r = OptionalRisk.accept(pl.wg, ids, ctx);
+  if (!r.ok) { O.why = r.why; sfx('nope'); renderWager(); return false; }
+  walletAdd(pl, -r.stake); pl.wg = r.state;
+  g.wgOffer = null; showScreen(null);
+  hint('WAGER: ' + r.state.on.cards.map(c => c.name).join(' + ') + ' · ' + r.stake + ' gold staked');
+  sfx('coin');
+  return true;
+}
+function wgDecline() { if (!g.wgOffer) return; g.wgOffer = null; if (g.mode === 'play' && !g.ui) showScreen(null); }
+/* the Room ends: each hero's Wager on it settles once, into that hero's own wallet */
+function wgRoomEnd(won) {
+  const k = wgKey();
+  for (const pl of g.ps) {
+    if (!pl.wg || !pl.wg.on) continue;
+    const r = OptionalRisk.settle(pl.wg, { k, won: !!won, hits: pl.rkHits | 0, time: g.roomT, env: g.rkEnv | 0 });
+    if (!r.settled) continue;
+    pl.wg = r.state;
+    if (r.pay) walletAdd(pl, r.pay);
+    (g.wgLog || (g.wgLog = [])).push({ k, who: g.ps.indexOf(pl), res: r.results.map(x => x.id + (x.ok ? ':won' : ':lost')), pay: r.pay });
+    pop('WAGER ' + r.results.map(x => x.name.toUpperCase() + (x.ok ? ' WON' : ' LOST')).join(' · ') + (r.pay ? ' +' + r.pay + 'g' : ''), pl.x, (g.view === 'side' ? pl.y : 0) + 2.6, g.view === 'side' ? 0.5 : pl.z, r.pay ? 'gold' : 'word');
+  }
+}
 /* ================= R&D AND THE EXECUTIVE LOUNGE RULES (Task 12 of BBI-Claude-Tasks-10-18.md) =================
    rnd-lounge.js, copied here as is (node --test rnd-lounge.test.cjs checks the copy). BBI-Planning-3-Handoff.md, section 12. */
 // R&D and the Executive Lounge from BBI-Planning-3-Handoff.md section 12 (Task 12 of BBI-Claude-Tasks-10-18.md). Pure rules: no DOM, no game globals.
@@ -22456,7 +23004,7 @@ function hubGateAt(q) {
 }
 /* what a hub gate leads to (the run's own hero walking in, or a vote) */
 function hubGo(door) {
-  if (door.kind === 'stop') { stopSettle(); enterStop(door.stop, door.from); } else if (door.kind === 'boss') enterBoss(); else if (door.kind === 'final') enterFinal();
+  if (door.kind === 'stop' || door.kind === 'review') { stopSettle(); enterStop(door.stop, door.from, door.rv, door.ot); } else if (door.kind === 'boss') enterBoss(); else if (door.kind === 'final') enterFinal();
   else if (door.kind === 'crawl') startCrawl(door.len); else if (door.kind === 'area') { startArea(door.area, door.len); } else enterRoom(door);
 }
 /* A solo campaign run walks a seeded branching map. The map becomes the stop list above: one stop per map node, and the doors
@@ -22509,7 +23057,7 @@ function mapStockSeed() {
 function mapSettle(i, won) { const cm = mapCm(); if (cm) g.route.cm = CampaignMap.settleStop(cm, g.route, i, won); }
 function mapHex(c) { return '#' + (c >>> 0).toString(16).padStart(6, '0'); }
 function mapLook(n) {
-  if (n.kind === 'stretch') return { color: mapHex(stopColor({ t: 'stretch', z: n.zone })), name: 'Assignment: ' + stopZoneName(n.zone) + mapProf(n.zone) + ', ' + n.len + ' Rooms' + (n.replaced ? ' (rerouted from ' + stopZoneName(n.replaced) + ')' : '') };
+  if (n.kind === 'stretch') return { color: mapHex(stopColor({ t: 'stretch', z: n.zone })), name: 'Assignment: ' + stopZoneName(n.zone) + mapProf(n.zone) + ', ' + n.len + ' Rooms' + (n.replaced ? ' (rerouted from ' + stopZoneName(n.replaced) + ')' : '') + (otNodes().indexOf(n.id) >= 0 && !riskOff() ? ' · Overtime open' : '') };   // Task 14
   if (n.kind === 'lostfound') return { color: mapHex(stopColor({ t: 'lostfound' })), name: 'Lost & Found (secret)' };
   if (n.kind === 'detour') return { color: mapHex(stopColor({ t: 'stretch', z: n.zone })), name: 'Vent crawl: one bonus Room of ' + stopZoneName(n.zone) + ' (secret)' };
   if (n.kind === 'merchant') return { color: mapHex(stopColor({ t: 'merchant' })), name: 'Utility Closet' };
@@ -23095,6 +23643,7 @@ function tickDown(pl, dt) { if (pl.iframe > 0) pl.iframe -= dt; }
 function updateAreaScene(dt, c) {
   const A = curArea();
   if (g.countT > 0) {
+    if (g.wgOffer && wgHold(dt)) return;   // Task 14: the Room waits while a Wager is offered
     const was = g.countT; g.countT -= dt;
     if (was > 0.5 && g.countT <= 0.5) sfx('beat');
     if (g.countT <= 0) sfx('go');
@@ -23192,6 +23741,7 @@ function wkFix() {
   if (W.marks.length >= 3) W.refund = 1;
 }
 META.wk = wkBlank();
+META.risk = OptionalRisk.bookBlank();   // Task 14: opponents beaten, Reviews passed, discoveries for combinations
 META.disc = CampaignSecrets.blank();
 /* where saves live: your private save on this page when available, and this device as a backup */
 const SAVE = { db: null, doc: null, ready: false, cloud: false, dirty: false };
@@ -23220,17 +23770,18 @@ function mergeSave(d) {
   if (d.ups && typeof d.ups === 'object') for (const k of ['_insp', '_charm', '_redraw']) { const v = Math.floor(n(d.ups[k])); if (v > 0) META.ups[k] = v; }
   META.wk = dw ? wkClean(dw) : wkMigrate();
   wkFix();
+  META.risk = d.risk && typeof d.risk === 'object' ? OptionalRisk.bookClean(d.risk) : OptionalRisk.bookMigrate(META);   // Task 14: an old save keeps what it proves
   META.disc = CampaignSecrets.clean(d.disc);   // Task 15: an older save has none: a blank profile
   META.mys = Mystery.normProf(d.mys);   // Task 13: entries seen, Mystery discoveries and recurring characters; an older save has none
   return true;
 }
-function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended, disc: META.disc, mys: META.mys }); }
-function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.disc = d.disc; META.mys = d.mys; }
+function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended, disc: META.disc, mys: META.mys, risk: META.risk }); }
+function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.disc = d.disc; META.mys = d.mys; META.risk = d.risk; }
 /* one saved revision: every change in it lands on this device and in the account together. false = nothing was written */
 function saveMeta() {
   if (WK_FAIL > 0) { WK_FAIL--; return false; }
   const W = META.wk; W.rev = (W.rev | 0) + 1; delete W.mig;
-  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), at: Date.now() };
+  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), risk: OptionalRisk.bookClean(META.risk), at: Date.now() };
   let ok = false;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); ok = true; } catch (e) { /* private mode or full */ }
   if (SAVE.doc) {
@@ -23282,13 +23833,13 @@ function wkHash(a, b) { let h = Math.imul((a ^ 0x9e3779b9) >>> 0, 0x85ebca6b) ^ 
 /* a roll the Workshop adds runs on its own stream, so owning an upgrade never shifts the rolls that follow */
 function sideRoll(salt, fn) { const a = RW.s, b = RP.s; RW.s = wkHash(a, salt); RP.s = wkHash(b, salt + 0x51); try { return fn(); } finally { RW.s = a; RP.s = b; } }
 function wkCampaign() { return !versus && !g.practice; }
-function wkEvent(t, o, who) {
+function wkEvent(t, o, who, hold) {   // hold: queue it for the next settle (Task 14's records ride along without settling early)
   if (versus || !g.runId) return;
   const ps = (who || g.ps).map(p => typeof p === 'number' ? p : WKNET.idx(p)).filter((i, j, l) => i >= 0 && l.indexOf(i) === j);
   const e = Object.assign({ t, k: g.runId + ':' + g.areasDone.length + ':' + g.roomN + ':' + t + (o && o.x ? ':' + o.x : '') + (who ? ':' + ps.join('.') : ''), pr: g.practice || (g.route && g.route.test) ? 1 : 0, ps, f: WKNET.frame() }, o || {});   // a play-test route pays like practice
   delete e.x;
   (g.wkEv || (g.wkEv = [])).push(e);
-  if (!WKNET.on()) wkFlush();
+  if (!WKNET.on() && !hold) wkFlush();
 }
 /* settle every event older than `conf` (the first step not yet confirmed); stop at a failed save and try again later */
 function wkFlush(conf) {
@@ -23329,7 +23880,9 @@ function wkSettle(e) {
       }
     } else if (e.t === 'chair') base = e.pr ? 6 : 100;
     else if (e.t === 'rec') { if (!e.pr && W.rec.indexOf(e.id) < 0) { W.rec.push(e.id); notes.push('Recipe Book: ' + wkRecName(e.id)); } }
+    else if (e.t === 'rk') { if (!e.pr) { const r = OptionalRisk.bookAdd(META.risk, e.id); if (r.added) { META.risk = r.book; if (/^rv:/.test(e.id)) notes.push('Performance Review passed: ' + OptionalRisk.REVIEWS[e.id.slice(3)].name); } } }   // Task 14: the profile's record
     else if (e.t === 'bp') { if (!e.pr && WK[e.id] && W.bp.indexOf(e.id) < 0 && !mlv(e.id)) { W.bp.push(e.id); notes.push('Blueprint found: ' + WK[e.id].name + '. Buy it in Character'); } }
+    if (e.rv && !e.pr && OptionalRisk.REVIEWS[e.rv] && (e.t === 'mini' || e.t === 'boss' || e.t === 'chair')) base = Math.round(base * (1 + OptionalRisk.REVIEWS[e.rv].pay.shards));   // Task 14: a Review pays extra (provisional)
     const n = base + firsts;
     META.shards += n; META.total += n;
     W.run.b += base; W.run.f += firsts;
@@ -23368,6 +23921,7 @@ function applyMeta() {
   g.wk = { spare: on('spare'), wider: on('wider'), shelves: on('shelves'), finds: on('finds'), lost: on('lost'), bounty: on('bounty'), beat: on('beat'), twins: on('twins') };
   if (g.wk.spare) p.dice = (p.dice | 0) + 1;
   g.wkEv = []; g.bounty = false; g.bountyZ = -1; g.wkRoomPick = -1;
+  g.wgSeen = []; g.wgOffer = null; g.wgLog = []; g.rkEnv = 0;   // Task 14: a new run, a new offer per Assignment
   g.runId = 'r' + Date.now().toString(36) + (Math.random() * 1e9 | 0).toString(36) + '.' + (META.runs | 0);   // co-op replaces it with the shared run's id
 }
 function metaRunEnd(win) {
@@ -23518,9 +24072,9 @@ function wkGot(P) {
 }
 /* an area room won: its payout, a bounty, and the blueprints found there */
 function wkAreaWin(mini, bossRoom, bty) {
-  if (g.area === 'final') { wkEvent('chair'); return; }
-  if (mini) wkEvent('mini');
-  else if (bossRoom) wkEvent('boss', { z: g.area, d: wkBossDepth() });
+  if (g.area === 'final') { wkEvent('chair', rvTag()); riskBeat('chair:final'); return; }   // Task 14: a Review's extra pay, the profile's record
+  if (mini) { wkEvent('mini', rvTag()); riskBeat('mini:' + g.area); }
+  else if (bossRoom) { wkEvent('boss', Object.assign({ z: g.area, d: wkBossDepth() }, rvTag())); riskBeat('main:' + g.area); }
   else {
     wkEvent('room', { c: g.roomHits === 0 ? 1 : 0 });
     g.wkRoomPick = g.roomN | 0;
@@ -23955,7 +24509,8 @@ function fbAi(e, dt) {
         const k = fbPick(e);
         fbStart(e, k, p);
         /* phase 4: sometimes a second zone at the same time */
-        if (ph >= 4 && R() < 0.35) { const k2 = pickOne(fbPool(e).filter(z => z !== k && !FB_PUZZLE[z] && z !== 'crawl' && z !== 'bullet')); if (k2) fbOnce(e, k2, p); }
+        /* Task 14: the Chairman's Review doubles up from phase 2 */
+        if ((ph >= 4 || (ph >= 2 && rvOn('chair:final'))) && R() < 0.35) { const k2 = pickOne(fbPool(e).filter(z => z !== k && !FB_PUZZLE[z] && z !== 'crawl' && z !== 'bullet')); if (k2) fbOnce(e, k2, p); }
       }
       break;
     }
@@ -25044,7 +25599,7 @@ const NET = (function () {
   /* the friend's shop opens when they stand on the shop mat in the hub */
   function guestShopTick(p2) {
     const nx = nxOf(p2); if (!nx) return;
-    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || g.stage === 'break' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery') { nx.shop = false; nx.left = false; return; }
+    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || g.stage === 'break' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' || g.stage === 'clock') { nx.shop = false; nx.left = false; return; }
     const dm = Math.hypot(p2.x - STALL.x, p2.z - STALL.z);
     if (dm < STALL.r) {
       if (!nx.shop && !nx.left) {
@@ -28654,6 +29209,8 @@ const NET = (function () {
     const mw = s.mw ? mwSanSt(s.mw) : null;
     if (s.mw && !mw) return null;
     const map = s.map && typeof s.map === 'object' && !pr ? { w: int(s.map.w, 0, 1e6) } : null;   // Task 8: the host's map choice and victories
+    if (map && Array.isArray(s.map.rv)) map.rv = s.map.rv.filter(k => typeof k === 'string' && hasO.call(OptionalRisk.REVIEWS, k)).slice(0, 8);   // Task 14: the host's Review record
+    if (map && Array.isArray(s.map.k)) { const ids = CampaignSecrets.SECRETS.map(x => x.id); map.k = s.map.k.filter((k, i, l) => typeof k === 'string' && ids.indexOf(k) >= 0 && l.indexOf(k) === i); }   // the host's learned secrets (Task 15): kept, so every phone opens the same ones
     return { sid, seed, lv, pr, ups, sl, bots: mw ? [] : bots, mw, map };
   }
   function rbOnMsg(msg) {
@@ -28704,13 +29261,17 @@ const NET = (function () {
   /* Task 8: rollback runs walk the branching map when the room's host plays on it (?route=map), with one map per run, seeded from the
      run's id, so every phone builds the same one. The crossroads stays the default, as for solo */
   function rbMapOn() { try { return !!(window.__RB && window.__RB.map !== undefined ? window.__RB.map : mapPref()); } catch (e) { return false; } }
-  function rbMapRoute(st, tag) { return st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w, shared: true, secrets: st.mw ? undefined : m => secPlan(m, Array.isArray(st.map.k) ? st.map.k : []) }) : undefined; }   // Task 15: no secrets in campaign PvP
+  function rbMapRoute(st, tag) {
+    const R = st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w, shared: true, secrets: st.mw ? undefined : m => secPlan(m, Array.isArray(st.map.k) ? st.map.k : []) }) : undefined;
+    if (R && !st.mw) R.rvBook = OptionalRisk.bookClean({ beat: Array.isArray(st.map.rv) ? st.map.rv : [] });   // Task 14: Review doors from the host's record, the same on every phone
+    return R;
+  }   // Task 15: no secrets in campaign PvP
   function rbHostBegin(lv, pr) {
     const mwm = mwPickM(), sl = rbLiveSlots(), bots = RS.cbOn && !mwm ? [0, 1, 2].filter(k => sl.indexOf(k) < 0) : [];
     const tseed = window.__RB && window.__RB.seed;   /* tests only: a fixed start */
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: tseed != null ? tseed >>> 0 : (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: mwm ? null : pr || null, ups: Object.assign({}, META.ups), sl, bots };
     if (mwm) st.mw = { m: mwm, inv: RS.mwInv ? 1 : 0, sh: RS.mwSh ? 1 : 0, pr: [20, 10, 12, 8], pg: RS.mwPg, pz: RS.mwPz, ph: RS.mwPh };
-    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro() };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
+    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare() };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
     const peers = sl.map(k => S.gs[k].peer);
     rbBegin(st);
     if (!RS.on) return;
@@ -28721,7 +29282,7 @@ const NET = (function () {
   function rbLocalBegin(lv, pr) {
     const n = Math.max(1, Math.min(MAXG, RS.cbN | 0 || MAXG));
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: pr || null, ups: Object.assign({}, META.ups), sl: [], bots: [0, 1, 2].slice(0, n), local: 1 };
-    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro() };
+    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare() };
     RS.cbLocal = true;
     rbBegin(st);
     if (!RS.on) return;
@@ -30674,7 +31235,7 @@ const NET = (function () {
     const W = MW.ws[i], cur = rbSave(), me = g.me, p0 = g.p;
     try { rbLoad(W.live); g.me = g.p; const r = fn(); if (write) W.live = rbSave(); return r; } finally { rbLoad(cur); g.me = me; g.p = p0; }
   }
-  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh) => mwRules(m, inv, sh), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad };   /* tests only */
+  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh) => mwRules(m, inv, sh), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
     if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');
@@ -31154,7 +31715,7 @@ function breakArrive() {
   }
 }
 function coffeeNow() { return !!(g.svc && g.route && routeOn() && RunServices.coffeeOn(g.svc, g.route.done.length)); }
-function openStall() { if (g.stage === 'break' && routeOn()) openBreak(); else if (g.stage === 'lostfound' && routeOn()) lostFoundOpen(svcVisit()); else if (g.stage === 'rnd' && routeOn()) openRnd(); else if (g.stage === 'lounge' && routeOn()) openLounge(); else if (g.stage === 'mystery' && routeOn()) openMystery(); else openShop(); }
+function openStall() { if (g.stage === 'clock') return;   /* Task 14: the time clock has no stall */ if (g.stage === 'break' && routeOn()) openBreak(); else if (g.stage === 'lostfound' && routeOn()) lostFoundOpen(svcVisit()); else if (g.stage === 'rnd' && routeOn()) openRnd(); else if (g.stage === 'lounge' && routeOn()) openLounge(); else if (g.stage === 'mystery' && routeOn()) openMystery(); else openShop(); }
 function openBreak() {
   if (g.ui || netGuest()) return;
   g.ui = 'break'; releaseInputs();
@@ -31720,10 +32281,10 @@ function routeRevalidate(mod) {
   R2.stops.forEach((S, i) => { if (R.stops[i] && R.stops[i].id === S.id && R.done.indexOf(i) < 0 && i !== R.at) R.stops[i] = Object.assign({}, S); });
   const err = routeCheck(R); if (err) console.warn('route after restructuring: ' + err);
   g.vote = null;
-  if (g.scene === 'hub' && g.doors && g.doors.some(d => d.kind === 'stop')) {
+  if (g.scene === 'hub' && g.stage !== 'clock' && g.doors && g.doors.some(d => d.kind === 'stop')) {   // Task 14: a time clock keeps its two gates
     g.doors = routeHubDoors();
     gates.forEach((G, i) => setGate(i, false));
-    g.doors.forEach(d => { if (!d.locked) setGate(GATE_X.indexOf(d.x), true, stopColor(R.stops[d.stop])); });
+    g.doors.forEach(d => { if (!d.locked) setGate(GATE_X.indexOf(d.x), true, d.rv ? riskGateColor(d) : stopColor(R.stops[d.stop])); });
     buildSigns();
   }
   for (const pl of g.ps) withP(pl, () => {
@@ -32155,6 +32716,7 @@ function buildSigns() {
     if (d.kind === 'boss') el.innerHTML = '<b>THE BELFRY KEEPER</b>Guard, then light, then a storm';
     else if (d.kind === 'final') { el.style.borderColor = '#ffd166'; el.innerHTML = '<b style="color:#ffd166">THE CHAIRMAN</b><span class="tg">Final boss: every zone at once</span><i>4 phases</i>'; }
     else if (d.kind === 'mini') { el.style.borderColor = '#ff6b6b'; el.innerHTML = '<b style="color:#ff6b6b">MINI BOSS</b><span class="tg">' + CRAWL_MINI.name + ': beat it to go on</span><i class="r-charm">+ mastery or inspiration</i>'; }
+    else if (d.ot !== undefined || d.kind === 'review') { const D2 = d.ot !== undefined ? otSign(d) : d, c = mapHex(riskGateColor(d)); el.style.borderColor = c; el.innerHTML = '<b style="color:' + c + '">' + D2.name + '</b><span class="tg">' + D2.rule + '</span>' + (D2.line ? '<i>' + D2.line + '</i>' : ''); }   // Task 14
     else if (d.kind === 'stop') { const D2 = stopDoor(d.stop), c = '#' + stopColor(g.route.stops[d.stop]).toString(16).padStart(6, '0'); el.style.borderColor = c; el.innerHTML = '<b style="color:' + c + '">' + (D2.locked ? '&#128274; ' : '') + D2.name + '</b><span class="tg">' + D2.rule + '</span>' + (D2.line ? '<i>' + D2.line + '</i>' : ''); }
     else if (d.kind === 'crawl') { el.style.borderColor = '#ffb84d'; el.innerHTML = '<b style="color:#ffb84d">THE CRAWL</b><span class="tg">Pick doors room by room, then beat the Belfry Keeper</span><i>' + (d.len || '3 to 5') + ' rooms + the Belfry Keeper</i>'; }
     else if (d.kind === 'area') { const A = AREAS[d.area]; el.style.borderColor = '#' + A.color.toString(16).padStart(6, '0'); el.innerHTML = '<b style="color:#' + A.color.toString(16).padStart(6, '0') + '">' + A.name.toUpperCase() + '</b><span class="tg">' + A.tag + '</span><i>' + (d.len || '3 to 5') + ' rooms + ' + A.boss.name + '</i>'; }
@@ -32163,7 +32725,7 @@ function buildSigns() {
     g.signs.push({ el, x: d.x, y: 0.05, z: -D + 1.25, door: d.kind !== 'boss' });
   }
   const el = document.createElement('div');
-  el.className = 'sign shop'; el.innerHTML = g.stage === 'break' && routeOn() ? '<b>BREAK ROOM</b>step on the mat' : g.stage === 'mystery' && routeOn() ? '<b>MYSTERY ?</b>step on the mat' : g.stage === 'rnd' && routeOn() ? '<b>R&amp;D BENCH</b>step on the mat' : g.stage === 'lounge' && routeOn() ? '<b>CONCIERGE</b>step on the mat' : closetStage() ? '<b>UTILITY CLOSET</b>step on the mat' : '<b>SHOP</b>step on the mat';
+  el.className = 'sign shop'; el.innerHTML = g.stage === 'clock' ? '<b>TIME CLOCK</b>pick a gate' : g.stage === 'break' && routeOn() ? '<b>BREAK ROOM</b>step on the mat' : g.stage === 'mystery' && routeOn() ? '<b>MYSTERY ?</b>step on the mat' : g.stage === 'rnd' && routeOn() ? '<b>R&amp;D BENCH</b>step on the mat' : g.stage === 'lounge' && routeOn() ? '<b>CONCIERGE</b>step on the mat' : closetStage() ? '<b>UTILITY CLOSET</b>step on the mat' : '<b>SHOP</b>step on the mat';
   box.appendChild(el);
   g.signs.push({ el, x: STALL.x, y: 0.05, z: STALL.z + 1.35 });
 }
@@ -32194,7 +32756,7 @@ function update(dt) {
   if (g.winT > 0) {
     g.winT -= dt; const b = boss(); if (b) b.t -= dt;
     if (g.winT <= 0) {
-      wkEvent('boss', { z: 'crawl', d: wkBossDepth() });
+      wkEvent('boss', Object.assign({ z: 'crawl', d: wkBossDepth() }, rvTag())); riskBeat('main:crawl');   // Task 14
       if (g.practice || !AREA_LIST.length) endRun(true);
       else { g.afterBoss = true; earn(BOSS_GOLD); popMe('+' + BOSS_GOLD + ' gold', 'gold'); sfx('coin'); bossSpoils(); }
     }
@@ -32235,6 +32797,7 @@ function update(dt) {
     return;
   }
   if (g.countT > 0) {
+    if (g.wgOffer && wgHold(dt)) return;   // Task 14: the Room waits while a Wager is offered
     const was = g.countT; g.countT -= dt;
     if (was > 0.5 && g.countT <= 0.5) sfx('beat');
     if (g.countT <= 0) sfx('go');
@@ -32394,7 +32957,7 @@ function updateHud() {
   if (g.trans > 0) fo = g.trans > 0.35 ? (0.7 - g.trans) / 0.35 : g.trans / 0.35;
   $('fade').style.opacity = clamp(fo, 0, 1).toFixed(2);
 }
-function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'lostfound', 'rnd', 'lounge', 'mystery', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function startGame(level) {
   showScreen(null);
   HTML.classList.add('ingame');
@@ -32528,7 +33091,7 @@ function pauseGame() {
 function resumeGame() {
   if (g.mode !== 'pause') return;
   g.mode = 'play';
-  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : g.ui === 'break' ? 'breakroom' : g.ui === 'lf' ? 'lostfound' : g.ui === 'rnd' ? 'rnd' : g.ui === 'lounge' ? 'lounge' : g.ui === 'mys' ? 'mystery' : null);
+  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : g.ui === 'break' ? 'breakroom' : g.ui === 'lf' ? 'lostfound' : g.ui === 'rnd' ? 'rnd' : g.ui === 'lounge' ? 'lounge' : g.ui === 'mys' ? 'mystery' : g.wgOffer ? 'wager' : null);   // Task 14: a Wager's cards come back after a pause
   last = performance.now();
 }
 function endRun(win) {
@@ -32572,6 +33135,7 @@ document.addEventListener('keydown', e => {
   if (c === 'Escape' || c === 'KeyP') {
     if (g.ui === 'shop' && g.mode === 'play') { leaveShop(); e.preventDefault(); return; }
     if (g.ui === 'break' && g.mode === 'play') { leaveBreak(); e.preventDefault(); return; }
+    if (g.wgOffer && !g.ui && g.mode === 'play') { wgDecline(); e.preventDefault(); return; }   // Task 14
     if (g.ui === 'rnd' && g.mode === 'play') { rndBack(); e.preventDefault(); return; }
     if (g.ui === 'lounge' && g.mode === 'play') { loungeBack(); e.preventDefault(); return; }
     if (g.ui === 'lf' && g.mode === 'play') { lostFoundLeave(); e.preventDefault(); return; }
@@ -32589,6 +33153,7 @@ document.addEventListener('keydown', e => {
   if (g.ui === 'shop') { if (c === 'Enter') leaveShop(); return; }
   if (g.ui === 'break') { const m = /^(?:Digit|Numpad)([123])$/.exec(c); if (m) breakDo(breakMenuNow().acts[+m[1] - 1]); else if (c === 'Enter') leaveBreak(); return; }
   if (g.ui === 'rnd' || g.ui === 'lounge') { const m = /^(?:Digit|Numpad)([1-9])$/.exec(c); if (m) { const b = $(g.ui === 'rnd' ? 'rdBody' : 'lgBody').children[+m[1] - 1]; if (b && b.tagName === 'BUTTON' && !b.disabled) b.click(); } return; }
+  if (g.wgOffer && !g.ui) { const m = /^(?:Digit|Numpad)([123])$/.exec(c); if (m && g.wgOffer && g.wgOffer.list[+m[1] - 1]) wgPick(g.wgOffer.list[+m[1] - 1].id); else if (c === 'Enter') { if (g.wgOffer && g.wgOffer.sel.length) wgTake(g.wgOffer.sel.slice()); else wgDecline(); } return; }   // Task 14
   if (g.ui === 'lf') return;
   if (g.ui === 'mys') { const m = /^(?:Digit|Numpad)([1-5])$/.exec(c); if (m) mysKey(+m[1] - 1); else if (c === 'Enter') leaveMystery(); return; }
   if (kbAny(c)) e.preventDefault();
@@ -32792,6 +33357,8 @@ $('againBtn').addEventListener('click', () => { ensureAudio(); startGame(g.level
 $('menuBtn').addEventListener('click', toMenu);
 $('leaveBtn').addEventListener('click', leaveShop);
 $('brLeave').addEventListener('click', leaveBreak);
+$('wgNo').addEventListener('click', wgDecline);
+$('wgGo').addEventListener('click', () => { if (g.wgOffer) wgTake(g.wgOffer.sel.slice()); });
 $('lfLeave').addEventListener('click', lostFoundLeave);
 $('myLeave').addEventListener('click', leaveMystery);
 $('rdLeave').addEventListener('click', leaveRnd);
