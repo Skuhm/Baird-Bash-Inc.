@@ -59,6 +59,29 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     T.P.close();
   }
   {
+    /* 14.11 / 14.12: a secret side entrance to an opponent with an open Review offers the Review beside it */
+    const p = await makePage(file, "b3rv", { html, local: { bbi_route: "map" } });
+    await sleep(200);
+    const r = JSON.parse(p.ev(`JSON.stringify((() => { startGame(1); let n = 0; while (g.ui === 'pick' && n++ < 20) choose(0);
+      const R = g.route; let i = R.stops.findIndex(S => (S.t === 'mini' || S.t === 'boss') && OptionalRisk.REVIEWS[OptionalRisk.reviewKey(S.t, S.z)]);
+      if (i < 0) { const k0 = Object.keys(OptionalRisk.REVIEWS)[0], t0 = k0.split(':')[0]; i = R.stops.findIndex(S => S.t === t0); if (i < 0) return { err: 'no fight', k0 }; R.stops[i].z = k0.split(':')[1]; }
+      const S = R.stops[i], key = OptionalRisk.reviewKey(S.t, S.z);
+      META.risk = OptionalRisk.bookAdd(META.risk || OptionalRisk.bookBlank(), 'beat:' + key).book; R.rvBook = null;
+      const keep = secExits; secExits = () => [i];
+      const at0 = R.at; if (R.at < 0) R.at = 0;
+      try { secSideDoor(); } finally { secExits = keep; }
+      const d = g.secDoor, v = g.secRv;
+      const out = { side: !!d, rv: v && v.rv, name: v && v.name, key, stop: v && v.stop === i, plain: d && !d.rv };
+      if (v) { const es = enterStop; let got = null; enterStop = (a, b, c) => { got = [a, c]; }; try { v.armed = true; const m = moverP(); m.x = v.x; m.z = v.z; secHubTick(STEP); for (let k = 0; k < 90 && !got; k++) update(STEP); } finally { enterStop = es; } out.entered = got && got[0] === i ? got[1] : null; }
+      return out;
+    })())`));
+    check("a secret side door to an opponent whose Review is open offers the Review beside it, with its preview; the plain door stays ordinary",
+      r.side && r.rv === r.key && /PERFORMANCE REVIEW/.test(r.name || "") && r.stop && r.plain, r);
+    check("walking through the side Review door opts into the Review", r.entered === r.key, r);
+    check("no page errors", !p.errors.length, p.errors.slice(0, 3));
+    p.close();
+  }
+  {
     /* 07.89 / 02.32 / 02.42: personal combat counters, the state a traveller carries, a stable mark identity */
     const T = await lab("coop", 2, {});
     T.L("L.clearUi()");

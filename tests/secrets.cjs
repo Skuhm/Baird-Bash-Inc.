@@ -209,14 +209,18 @@ const HELP = `window.ST = (() => {
       for (const u of P) { ST.at(u[0], u[1], 2); ST.off(); }
       const open = secOpen('lift'), d = g.secDoor, mast = CampaignSecrets.stage(META.disc, 'lift'), mastN = (META.disc.mast.lift || {}).n | 0;
       if (!d) return { err: 'no lift door', open };
-      const skipId = e.skip[0], target = g.route.stops[d.stop].id;
+      const skipId = e.skip[0], target = g.route.stops[d.stop].id, skipIdx = g.route.stops.findIndex(s => s.id === skipId);
+      const ev0 = (g.wkEv || []).length;
       ST.at(d.x, d.z, 3); ST.settle();
+      const transit = (g.wkEv || []).slice(ev0).map(x => x.t);   /* Audit 2 15.19-15.21: the shortcut itself dispatches nothing */
       const run = ST.cm().run, skipped = run.sx.skipped.slice(), line = routeLine();
       const mode = ST.finish(), end = ST.cm().run, t2 = CampaignSecrets.tally(ST.cm().map, end);
+      const wgSkip = (g.wgSeen || []).concat((g.wgLog || []).map(x => x && (x.k || x.v || ''))).some(k => String(k).slice(-(':r' + skipIdx).length) === ':r' + skipIdx);
+      const logSkip = (g.route.log || []).filter(x => x.i === skipIdx).length;
       const fights = end.done.filter(id => cm.map.nodes[id] && ['mini', 'main', 'chairman'].indexOf(cm.map.nodes[id].kind) >= 0).length;
       const paidSkipped = end.done.indexOf(skipId) >= 0 || (g.route.log || []).some(x => g.route.stops[x.i].id === skipId);
       return { wrong, open, mast, mastN, target: target === e.to, skipped: skipped.join() === skipId, line, mode, cleared: t2.cleared, skippedN: t2.skipped, stretches: cm.map.bracket.stretches,
-        fights, want: cm.map.bracket.fights, paidSkipped, gold: g.gold - gold0, tally: META.disc.tally };`);
+        fights, want: cm.map.bracket.fights, paidSkipped, gold: g.gold - gold0, tally: META.disc.tally, transit, wgSkip, logSkip };`);
     if (r.skip) continue;
     lift = r;
   }
@@ -224,6 +228,8 @@ const HELP = `window.ST = (() => {
     lift && !lift.wrong && lift.open && lift.target, lift);
   check("lift: the shortcut skips one Assignment: never entered or paid, counted as skipped, cleared plus skipped is the bracket, every fight met",
     lift && lift.skipped && /skipped/.test(lift.line) && lift.mode === "win" && lift.skippedN === 1 && lift.cleared + 1 === lift.stretches && lift.fights === lift.want && !lift.paidSkipped, lift);
+  check("lift: the shortcut dispatches no payout, record or milestone event on the way, the skipped Assignment never gets a Wager offer, and the route log never settles it",
+    lift && lift.transit.length === 0 && !lift.wgSkip && lift.logSkip === 0, lift && { transit: lift.transit, wgSkip: lift.wgSkip, logSkip: lift.logSkip });
   check("lift: a fast solve is recorded for execution Mastery (provisional 3 s, it counts once proficient) and the run's skipped and cleared Assignments join the profile apart",
     lift && lift.mastN >= 1 && lift.mast === "discovery" && (lift.tally.skipped.assignment | 0) >= 1 && (lift.tally.cleared.assignment | 0) >= 1, lift && { mast: lift.mast, tally: lift.tally });
 

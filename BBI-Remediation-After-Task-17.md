@@ -108,3 +108,12 @@ The room host's settings for the campaign modes that play real runs (Duel, 3-way
 - **Stable first-contact ownership (02.42).** In campaign PvP a hero's marks on a foe (once-per-hero triggers, pins) follow their seat (`seatBit`), not the slot they arrived in, so a later visitor in the same slot inherits nothing. Co-op and solo are unchanged.
 
 **Checks:** `tests/batch3.cjs` 9/9 adds the three cases. Also run: coop-workshop, coop-charms, coop-duos, coop-bots 29, coop-services 68, group-modes 108, invasions 64, door-votes 60, pvp-settings 28, audit2-cases 33.
+
+## Shared choices and diagnostics (14.11, 14.12, 15.16, 15.19–15.21; Task 9 follow-up)
+
+- **Secret side entrance to a Review (14.11, 14.12).** The side door a solved secret opens used to lead only to the ordinary fight, skipping the Review offer the gates make. When the opponent behind it has an open Review (its ordinary version beaten before, by the same rule as the gates, `rvAt`), the Review now stands beside the side door with the same preview; walking through it (or voting for it in a shared run, as one more door) opts in. The plain side door stays the ordinary fight.
+- **Skipped routes dispatch nothing (15.19–15.21).** The shortcut check now records every run event dispatched while the hero takes the lift: none. The skipped Assignment never gets a Wager offer and never enters the route log (so no payout, record, milestone or Wager can name it). **Detour (15.16):** the existing check shows the bonus Room returns to the host's own choices and gives no Assignment credit; the bonus Room pays like any Room (no rule says otherwise).
+- **Connection report after joining (Task 9 follow-up).** A guest keeps the connection check line and the "Copy connection report" button after the host accepts them. The report (and the stage log in it) holds counts and fixed words only: no room code, no peer ids.
+- **Kept as a design decision, not changed:** whether a solved dial puzzle (Hidden Replacement) in a shared run changes the route at once (the current policy, like opening a door) or goes to a YES/NO vote like Corporate Restructuring (17.07, 15.17). The repair queue asks for this to be defined before changing it.
+
+**Checks:** `tests/batch3.cjs` 12/12 adds the side-door Review. `tests/secrets.cjs` 26/26 adds the shortcut proof. Also run: coop-services 68, door-votes 60, stops 99, map 20, risk 48.

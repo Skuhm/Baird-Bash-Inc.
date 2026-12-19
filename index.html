@@ -23576,7 +23576,7 @@ function voteText() {
   const bt = rsBallotText(); if (bt) return bt;   // Task 17: a Restructuring vote first
   const v = g.vote, s = v && v.s;
   if (!s || g.mode !== 'play' || g.trans > 0 || v.n < 2) return '';
-  const ds = v.key[0] === 'h' ? (g.secDoor ? g.doors.concat([g.secDoor]) : g.doors) : g.rdoors;   // Task 17: with the side door
+  const ds = v.key[0] === 'h' ? hubVoteDoors() : g.rdoors;   // Task 17: with the side door (and its Review)
   if (!ds) return '';
   const cast = v.vs.filter(x => x.door >= 0).length;
   if (!cast) return '';
@@ -23586,9 +23586,12 @@ function voteText() {
   const left = v.n - cast;
   return 'VOTE · ' + parts.join(' · ') + (left > 0 ? ' · ' + left + ' to vote · ' + Math.ceil(s.left || 0) + 's' : '');
 }
+/* the hub's doors a vote can choose: the gates, then the secret side door and its Review twin (Audit 2 14.11/14.12) */
+function hubVoteDoors() { const l = g.doors.slice(); if (g.secDoor) l.push(g.secDoor); if (g.secDoor && g.secRv) l.push(g.secRv); return l; }
 /* which hub door hero q stands in: the gate mouth past the wall */
 function hubGateAt(q) {
   if (g.secDoor && Math.hypot(q.x - g.secDoor.x, q.z - g.secDoor.z) < 0.55) return g.doors.length;   // Task 17: the secret side door is one more door to vote for
+  if (g.secDoor && g.secRv && Math.hypot(q.x - g.secRv.x, q.z - g.secRv.z) < 0.55) return g.doors.length + 1;   // Audit 2 14.12: and its Review
   if (!(q.z < -D - 0.6)) return -1;
   for (let i = 0; i < 3; i++) if (gates[i].open && Math.abs(q.x - GATE_X[i]) < GATE_HW) { const k = g.doors.findIndex(d => d.x === GATE_X[i]); return k; }
   return -1;
@@ -23813,6 +23816,7 @@ function secClearHub() {
   if (secHG) { while (secHG.children.length) { const m = secHG.children[0]; secHG.remove(m); if (m.userData && m.userData.vc) m.userData.vc.mat.dispose(); } }
   else { secHG = new THREE.Group(); hubG.add(secHG); }
   g.secDoor = null; if (g.secDoorM) { doorG.remove(g.secDoorM); g.secDoorM = null; }
+  g.secRv = null; if (g.secRvM) { doorG.remove(g.secRvM); g.secRvM = null; }
   for (const L of HUB_LAMPS) { L.bulb.material.color.setHex(0xffe08a); L.glow.visible = true; }
 }
 function secSign(html, x, y, z, col) {
@@ -23863,6 +23867,17 @@ function secSideDoor() {
   const c = '#' + doorColor(d).toString(16).padStart(6, '0');
   secSign('<b style="color:' + c + '">' + d.name + '</b><span class="tg">' + d.rule + '</span>' + (d.line ? '<i style="color:' + c + '">' + d.line + '</i>' : ''), d.x, 1.9, d.z, c);
   g.secDoor = d;
+  /* Audit 2 14.11/14.12: a secret side entrance to an opponent whose Review is open (the ordinary opponent beaten before) offers the
+     Review beside it, with the same preview as at the gates; the plain side door stays the ordinary fight */
+  const v = rvAt(nx[0]);
+  if (v) {
+    const r = Object.assign(secTag(stopDoor(nx[0]), R.at), rvDoorInfo(nx[0], v), { kind: 'review', rv: v.key });
+    r.x = SEC_SIDE[0]; r.z = SEC_SIDE[1] + 1.8; r.armed = false;
+    g.secRvM = doorMesh(r);
+    const c2 = '#' + doorColor(r).toString(16).padStart(6, '0');
+    secSign('<b style="color:' + c2 + '">' + r.name + '</b><span class="tg">' + (r.rule || '') + '</span>' + (r.line ? '<i style="color:' + c2 + '">' + r.line + '</i>' : ''), r.x, 1.9, r.z, c2);
+    g.secRv = r;
+  }
 }
 /* the Crossroads: its variant's dressing and the switch pad (only with a second variant unlocked) */
 function secCrossBuild() {
@@ -23950,7 +23965,13 @@ function secHubTick(dt) {
   if (d && mv && !mv.dead && !mv.down && g.trans <= 0 && !g.ui && !(voteVoters().length > 1)) {   // Task 17: a shared run votes on it with the gates
     const dd = Math.hypot(mv.x - d.x, mv.z - d.z);
     if (!d.armed) { if (dd > 0.9) d.armed = true; }
-    else if (dd < 0.55) { g.secDoor = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(d.stop, d.from); }); return true; }
+    else if (dd < 0.55) { g.secDoor = null; g.secRv = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(d.stop, d.from); }); return true; }
+    const r = g.secRv;   // Audit 2 14.12: the side door's Review twin, opted into by walking through it
+    if (r) {
+      const dr = Math.hypot(mv.x - r.x, mv.z - r.z);
+      if (!r.armed) { if (dr > 0.9) r.armed = true; }
+      else if (dr < 0.55) { g.secDoor = null; g.secRv = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(r.stop, r.from, r.rv); }); return true; }
+    }
   }
   return false;
 }
@@ -28977,8 +28998,8 @@ const NET = (function () {
       if (S.st === 'full') P('That room already has ' + (1 + MAXG) + ' players. Ask your friend for a fresh code.');
       else if (!S.sawHost) P(S.msg || 'Looking for the host…');
       else if (!S.accepted) P('Found the host. Joining…');
-      if (!S.accepted || !S.sawHost) netCheckUi(box);
-      else P('Joined. Waiting for your host to start a run. You play the ' + (GCOL[G.slot] || GCOL[0]).n + ' hero and pick your own powers and charms. You have your own wallet and shop: gold found or won in the run goes into each of your wallets, and you spend only your own.');
+      if (S.accepted && S.sawHost) P('Joined. Waiting for your host to start a run. You play the ' + (GCOL[G.slot] || GCOL[0]).n + ' hero and pick your own powers and charms. You have your own wallet and shop: gold found or won in the run goes into each of your wallets, and you spend only your own.');
+      netCheckUi(box);   // Audit 2 (Task 9 follow-up): the connection check and its report stay available after the host accepts you
       box.appendChild(mkBtn('Leave room', 'ghost', () => { leaveRoom(); S.st = 'idle'; renderLobby(); }));
       return;
     }
@@ -34725,9 +34746,10 @@ function update(dt) {
     rsBallotTick(dt);   // Task 17: a Corporate Restructuring vote in the Lounge, beside the gates
     const V = g.mwFinal || doorGuest() ? [] : voteVoters();
     if (V.length > 1) {   // Task 8: a shared run votes at the gates
-      const v = voteOpen('h' + g.doors.map(d => d.x + d.kind + (d.stop === undefined ? '' : d.stop) + (d.area || '')).join('|') + (g.secDoor ? '|side' + g.secDoor.stop : ''));
+      const v = voteOpen('h' + g.doors.map(d => d.x + d.kind + (d.stop === undefined ? '' : d.stop) + (d.area || '')).join('|') + (g.secDoor ? '|side' + g.secDoor.stop : '') + (g.secDoor && g.secRv ? '|siderv' : ''));
       const i = voteStep(v, V, hubGateAt, dt), door = i >= 0 ? g.doors[i] : null;
-      if (i >= 0 && i === g.doors.length && g.secDoor) { const d = g.secDoor; g.secDoor = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(d.stop, d.from); }); if (g.trans > 0) g.vote = null; return; }   // Task 17: the group took the side door
+      if (i >= 0 && i === g.doors.length + 1 && g.secDoor && g.secRv) { const d = g.secRv; g.secDoor = null; g.secRv = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(d.stop, d.from, d.rv); }); if (g.trans > 0) g.vote = null; return; }   // Audit 2 14.12: the side door's Review
+      if (i >= 0 && i === g.doors.length && g.secDoor) { const d = g.secDoor; g.secDoor = null; g.secRv = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(d.stop, d.from); }); if (g.trans > 0) g.vote = null; return; }   // Task 17: the group took the side door
       if (door) { startTrans(() => hubGo(door)); if (g.trans > 0) g.vote = null; }
       return;
     }
