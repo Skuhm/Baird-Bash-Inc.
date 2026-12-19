@@ -21,7 +21,10 @@ const CampaignMap = (() => {
   const FIGHT = { mini: 1, main: 1, chairman: 1 };
   // opponents on one fight row: Managers branch between up to three, Directors one (converge) or two (branch), one Chief Executive
   const WIDTH = Object.freeze({ mini: Object.freeze({ min: 1, max: 3 }), main: Object.freeze({ min: 1, max: 2 }), chairman: Object.freeze({ min: 1, max: 1 }) });
-  const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman'];
+  // Task 11 adds the Break Room (breakroom). The merchant keeps its id; players see it as the Utility Closet
+  const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman', 'breakroom'];
+  // the services the live game places on its maps (Task 11). generate() alone still defaults to merchants only, for its fixtures
+  const GAME_FILLERS = Object.freeze(['merchant', 'breakroom']);
   const ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
   // The live game's catalog: eight zones, each with one Manager (mini) and one Director (main), keyed by zone id. No corporate Director
   // (one with no home zone) exists yet: the roster report names the shortage.
@@ -32,7 +35,7 @@ const CampaignMap = (() => {
   const WORLD = deepFreeze({
     company: 'Baird Brawl Inc.',
     setting: 'a Fortune 500 skyscraper, staffed by ordinary employees and y\u014dkai',
-    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Merchant', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
+    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Utility Closet', breakroom: 'Break Room', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
     // the management ladder. The Founder sits above the executives: reserved, never generated, no fight yet
     tiers: [
       { kind: 'mini', id: 'manager', name: 'Manager', role: 'mini-boss', rank: 1 },
@@ -609,14 +612,14 @@ const CampaignMap = (() => {
 
   /* ----- the game's stop list (index.html, CAMPAIGN STOPS): { stops, first, len, hub } -----
      Each stop keeps the map node's id; next lists later stops by index. Only approved stops convert: a test fixture never reaches the game. */
-  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', mini: 'mini', main: 'boss', chairman: 'chair' };
+  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', mini: 'mini', main: 'boss', chairman: 'chair' };
   function toRoute(map) {
     const ids = [], at = {};
     map.rows.slice(1).forEach(row => row.forEach(id => { at[id] = ids.length; ids.push(id); }));
     const stops = ids.map(id => {
       const n = map.nodes[id], t = STOP_OF[n.kind];
       check(t, 'the game has no stop for ' + n.kind);
-      const s = { t, id, seed: n.seed };   // the seed binds the stop's content (a merchant's stock) to its node
+      const s = { t, id, seed: n.seed };   // the seed binds the stop's content (a Closet's stock, a Break Room's menu) to its node
       if (t === 'stretch') { s.z = n.zone; s.n = n.len; }
       if (t === 'mini' || t === 'boss') s.z = n.boss;
       if (t !== 'chair') s.next = n.next.map(x => at[x]);
@@ -632,7 +635,7 @@ const CampaignMap = (() => {
   function forGame(o) {
     check(o && typeof o.runId === 'string' && o.runId, 'a run needs an id');
     const seed = o.seed !== undefined ? u32(o.seed) : hash('map:' + o.runId);
-    const s = start({ seed, wins: o.wins, runId: o.runId });
+    const s = start({ seed, wins: o.wins, runId: o.runId, fillers: o.fillers || GAME_FILLERS });
     const R = toRoute(s.map); R.cm = { map: s.map, run: s.run };
     return R;
   }
@@ -657,7 +660,7 @@ const CampaignMap = (() => {
 
   /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
      look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
-  const GLYPH = { start: '\u2022', merchant: '$', mini: 'M', main: 'D', chairman: 'C' };
+  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mini: 'M', main: 'D', chairman: 'C' };
   function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function svg(map, run, look) {
     const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
@@ -707,7 +710,7 @@ const CampaignMap = (() => {
     return { map, run };
   }
 
-  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, ZONES, GAME_CATALOG, WORLD,
+  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, ZONES, GAME_CATALOG, WORLD,
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster,

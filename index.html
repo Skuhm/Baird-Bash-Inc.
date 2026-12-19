@@ -544,7 +544,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 
 <div id="shop" class="screen hidden">
   <div class="panel">
-    <h2>Shop</h2>
+    <h2 id="shopTitle">Shop</h2>
     <div id="shopGold"></div>
     <div id="shopTabs"><button class="btn ghost" data-t="hp">Support</button><button class="btn ghost" data-t="up">Upgrades</button><button class="btn ghost" data-t="ch">Charms</button></div>
     <div id="shopCharmBox">
@@ -552,10 +552,31 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <div id="shopSlots"></div>
     <div id="slotInfo">Tap a charm, then tap another slot to swap them. Put total boost % charms after + damage % ones.</div>
     </div>
-    <div id="shopRow"><button class="btn ghost" id="sellBtn" disabled>Sell</button><button class="btn ghost" id="rerollBtn">Reroll (3)</button></div>
+    <div id="shopRow"><button class="btn ghost" id="sellBtn" disabled>Sell</button><button class="btn ghost" id="rerollBtn">Reroll (3)</button><button class="btn ghost" id="rsvBtn" style="display:none">Reserve</button></div>
     <div class="sh" id="saleHead">FOR SALE</div>
     <div id="forSale" class="cards"></div>
     <button class="btn" id="leaveBtn">Leave</button>
+  </div>
+</div>
+
+<div id="breakroom" class="screen hidden">
+  <div class="panel">
+    <h2>Break Room</h2>
+    <div id="brMsg" class="small"></div>
+    <div id="brActs" class="cards"></div>
+    <div id="brNote" class="small"></div>
+    <button class="btn" id="brLeave">Leave</button>
+  </div>
+</div>
+
+<div id="lostfound" class="screen hidden">
+  <div class="panel">
+    <h2>Lost &amp; Found</h2>
+    <div id="lfHead" class="small"></div>
+    <div id="lfTabs"><button class="btn ghost" data-t="rc">Reclaim</button><button class="btn ghost" data-t="rb">Rebuild</button></div>
+    <div id="lfBody" class="cards"></div>
+    <div id="lfRow"></div>
+    <button class="btn" id="lfLeave">Leave</button>
   </div>
 </div>
 
@@ -7106,7 +7127,7 @@ function hasInsp(id) { return g.insp === id || !!(g.insps && g.insps.indexOf(id)
 function inspFams() { const o = []; for (const id of [g.insp].concat(g.insps || [])) { const I = id && INSPS.find(Q => Q.id === id); if (I && o.indexOf(I.fam) < 0) o.push(I.fam); } return o; }
 function isBossFoe(e) { return !!(e && (e.boss || e.mini || e.type === 'keeper' || (g.ad && g.ad.boss === e))); }
 function takeMul2() { return Math.max(0.3, 1 - 0.06 * lv('armor')) * (hasMast('iron') ? 0.85 : 1); }
-function speedMul() { return (1 + 0.08 * lv('swift')) * (hasMast('fleet') ? 1.12 : 1); }
+function speedMul() { return (1 + 0.08 * lv('swift')) * (hasMast('fleet') ? 1.12 : 1) * (coffeeNow() ? RunServices.BREAK.coffee : 1); }
 function dashCdMul() { return Math.max(0.3, 1 - 0.15 * lv('recover')) * (hasMast('quickdraw') ? 0.7 : 1); }
 function reachMul() { return (1 + 0.25 * lv('long')) * (hasMast('arc') ? 1.1 : 1); }
 function arcH() { return TUNE.arcHalf * (hasMast('arc') ? 1.25 : 1); }
@@ -7134,6 +7155,7 @@ function newRun(level, practice, route) {
   g.hitstop = 0; g.shake = 0; g.flash = 0; g.deadT = 0; g.winT = 0; g.trans = 0; g.ui = null; g.queue = [];
   g.chain = 0; g.combo = 0; g.last = null;
   g.insp = null; g.insps = []; g.fams = []; g.mast = null; g.masts = []; g.soak = 0; g.soakT = 0; g.adren = 0; g.overheal = 0; g.lastBreath = -99;
+  g.svc = RunServices.blank(); g.lfPass = []; g.lf = null; g.shopRsv = false;   // Task 11: a new run starts its own record
   g.clean = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.sparkN = 0; g.piggyN = 0; g.goldLog = []; g.rushT = 0;
   g.countT = 0; g.shopHealed = false; g.extraShots = 0;
   g.twist = null; g.eliteDone = false; g.areaStep = 0; g.areaLen = 3; g.areaPlan = [0, 1, 2]; g.rvar = 0; g.crawlLen = 4; g.mini = false; g.miniDone = false;
@@ -7216,13 +7238,14 @@ function enterHub(first) {
   setView('top'); if (Math.abs(W - HUB_W) > 1e-3 || Math.abs(D - HUB_D) > 1e-3 || floorCarve) buildFloor(HUB_W, HUB_D);
   setPalette('hub'); hubG.visible = true;
   placeTopAll();
-  g.doors = g.stage === 'merchant' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
+  g.doors = g.stage === 'merchant' || g.stage === 'break' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
   gates.forEach((G, i) => setGate(i, false));
   g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); setGate(i, true, d.kind === 'stop' ? stopColor(g.route.stops[d.stop]) : d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' || d.kind === 'final' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
   restock();
   g.onMat = false; g.shopHealed = false;
   buildSigns();
-  if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? (g.route.test ? 'TEST ROUTE' : 'THE RUN STARTS') : 'MERCHANT', 'Shop on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
+  if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? (g.route.test ? 'TEST ROUTE' : 'THE RUN STARTS') : 'UTILITY CLOSET', (g.route && g.route.at < 0 ? 'Shop on the right' : 'The shady merchant is on the right') + ', then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
+  else if (g.stage === 'break') banner('BREAK ROOM', 'Safe here. Rest on the mat on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'cross' && finalDue()) banner('FINAL BOSS', 'All ' + runLen() + ' zones beaten. Gear up at the stall, then take the gold door to the Chairman.', 0, 3.4);
   else if (g.stage === 'cross' && !g.areasDone.length) banner('FIRST AREA', (g.doors.length > 1 ? 'Pick where this run starts.' : 'Your run starts here.') + ' Shop on the right.', 0, 3.2);
   else if (crawlMiniDue()) banner('MINI BOSS', CRAWL_MINI.name + ' blocks the way. Shop first, then take the red door.', g.stars, 2.8);
@@ -8206,6 +8229,7 @@ function spawnEnemy(type, x, z, delay) {
   e.mesh.position.set(x, 0, z);
   e.shadow = add(scene, geo.circle, M.shadow, e.r * 1.15, 1, e.r * 1.15, x, 0.012, z);
   e.hb = add(scene, geo.outline, basic(0xffffff, 0.22), e.r, 1, e.r, x, 0.016, z); e.hb.visible = false;   // hidden until the foe warns of an attack
+  if (breakSafe()) { e.dead = true; e.mesh.visible = false; e.shadow.visible = false; }   // Task 11: the Break Room is always safe
   g.enemies.push(e);
   return e;
 }
@@ -19495,7 +19519,7 @@ defArea({
 const ROOM_W = 6, ROOM_D = 8.5;
 /* co-op: each player can carry their own build (pl.B). While one player's code runs, their build sits in the usual globals */
 /* Task 3 (MULTIPLAYER.md, Dec 18): each hero also carries their own gold, so in a shared run every player has their own wallet and shop */
-const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn', 'gold'];
+const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn', 'gold', 'svc'];   // svc: Task 11's personal record (offer history, Closet and Break Room ledgers)
 function bSave(B) { for (const k of BKEYS) B[k] = g[k]; B.slots = SLOTS; }
 function bLoad(B) { for (const k of BKEYS) g[k] = B[k]; SLOTS = B.slots; g.curB = B; if (typeof g.gold !== 'number') g.gold = 0; }
 /* a hero's own gold, wherever it sits: in the globals while their build is the one loaded, in their saved build otherwise */
@@ -19760,7 +19784,8 @@ function areaDoorColor(id) { return AREAS[id] ? AREAS[id].color : 0xffffff; }
    zone-by-zone run above (crossroads, 3 to 5 rooms, mini boss half way, zone boss). Only a route handed to routeStart (by the
    map or a test) takes this path; nothing here runs without g.route. A stop is plain JSON, saved and sent to co-op twins as it is:
      { t: 'stretch', z, n }   n (3 to 5) ordinary rooms of zone z, with its doors, rules, twists and room variants. No shop, no mini, no boss
-     { t: 'merchant' }        the stall (the hub and its shop) on its own, then the way on
+     { t: 'merchant' }        the Utility Closet (Task 11): the hub and its shady shop on its own, then the way on
+     { t: 'break' }           the Break Room (Task 11): the hub made safe, one partial recovery, an activity mat, then the way on
      { t: 'mini', z }         zone z's mini boss in its own arena, with its controls, tells and payout, whatever came before it
      { t: 'boss', z }         zone z's main boss, the same
      { t: 'chair' }           the Chairman; beating him ends the run
@@ -19779,7 +19804,7 @@ function areaDoorColor(id) { return AREAS[id] ? AREAS[id].color : 0xffffff; }
      stopSettle()         record the current stop as done, once (main bosses also go into g.areasDone, which the Workshop reads)
      stopClear()          settle, then open one door per routeNext() stop (in the room, or straight on when none fits) */
 const STOP_ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
-const STOP_T = { stretch: 1, merchant: 1, mini: 1, boss: 1, chair: 1 };
+const STOP_T = { stretch: 1, merchant: 1, break: 1, mini: 1, boss: 1, chair: 1 };
 /* what a player who has never been in the zone needs before its mini boss or boss (its controls), from the zone's own first-room hints */
 const STOP_PRIMER = {
   bullet: 'Hold ATTACK to shoot the way you face. DASH rolls through fire. DASH + ATTACK: blank.',
@@ -19809,7 +19834,7 @@ function routeCheck(R) {
     if ((S.t === 'stretch' || S.t === 'mini' || S.t === 'boss') && STOP_ZONES.indexOf(S.z) < 0) return 'stop ' + i + ': zone';
     if (S.t === 'stretch' && !(Number.isInteger(S.n) && S.n >= 3 && S.n <= 5)) return 'stop ' + i + ': 3 to 5 rooms';
     if (S.next !== undefined && (S.t === 'chair' || !Array.isArray(S.next) || !S.next.length || S.next.length > 3 || !S.next.every(v => okI(v, i)))) return 'stop ' + i + ': next';
-    if (S.t === 'merchant' && !stopNextOf(R, i).length) return 'stop ' + i + ': a merchant needs a way on';
+    if ((S.t === 'merchant' || S.t === 'break') && !stopNextOf(R, i).length) return 'stop ' + i + ': a ' + (S.t === 'break' ? 'Break Room' : 'merchant') + ' needs a way on';
   }
   return '';
 }
@@ -19817,20 +19842,21 @@ function stopZoneName(z) { return z === CRAWL ? 'The Crawl' : AREAS[z] ? AREAS[z
 function stopMiniName(z) { return z === CRAWL ? CRAWL_MINI.name : AREAS[z] && AREAS[z].mini ? AREAS[z].mini.name : 'Mini boss'; }
 function stopBossName(z) { return z === CRAWL ? 'The Belfry Keeper' : AREAS[z] && AREAS[z].boss ? AREAS[z].boss.name : 'Boss'; }
 function stopName(S) {
-  return S.t === 'merchant' ? 'MERCHANT' : S.t === 'chair' ? 'THE CHAIRMAN' : (S.t === 'mini' ? stopMiniName(S.z) : S.t === 'boss' ? stopBossName(S.z) : stopZoneName(S.z)).toUpperCase();
+  return S.t === 'merchant' ? 'UTILITY CLOSET' : S.t === 'break' ? 'BREAK ROOM' : S.t === 'chair' ? 'THE CHAIRMAN' : (S.t === 'mini' ? stopMiniName(S.z) : S.t === 'boss' ? stopBossName(S.z) : stopZoneName(S.z)).toUpperCase();
 }
 function stopColor(S) {
   if (!S) return 0x9ffcff;
   if (S.t === 'chair' || S.t === 'boss') return 0xffd166;
   if (S.t === 'mini') return 0xff6b6b;
   if (S.t === 'merchant') return 0x7ef2c0;
+  if (S.t === 'break') return 0x9fd8ff;
   return S.z === CRAWL ? 0xffb84d : areaDoorColor(S.z);
 }
 function stopDoor(i) {
   const S = g.route.stops[i];
   const pf = S.z ? CampaignMap.zoneInfo(S.z) : null, prof = pf && pf.professionName ? pf.professionName + ' · ' : '';
   const rule = S.t === 'stretch' ? 'Assignment · ' + prof + S.n + ' Rooms · ' + (S.z === CRAWL ? 'Brawl, Hold and Storm' : AREAS[S.z].tag)
-    : S.t === 'merchant' ? 'Merchant · shop, then go on' : S.t === 'mini' ? 'Manager · ' + stopZoneName(S.z) + mapProf(S.z) : S.t === 'boss' ? 'Director · ' + stopZoneName(S.z) + mapProf(S.z) : 'Chief Executive · every zone at once';
+    : S.t === 'merchant' ? 'Utility Closet · shady merchant, then go on' : S.t === 'break' ? 'Break Room · safe: rest, pick an activity, go on' : S.t === 'mini' ? 'Manager · ' + stopZoneName(S.z) + mapProf(S.z) : S.t === 'boss' ? 'Director · ' + stopZoneName(S.z) + mapProf(S.z) : 'Chief Executive · every zone at once';
   const line = [S.t === 'boss' ? '+ boss spoils' : S.t === 'mini' ? '+ mastery or inspiration' : S.t === 'chair' ? '4 phases' : '', mapAhead(S.id)].filter(Boolean).join(' · ');
   return { kind: 'stop', stop: i, name: stopName(S), rule, line, reward: null, from: mapFrom() };
 }
@@ -19842,7 +19868,7 @@ function routeHubDoors() {
 function routeStart(R) {
   const err = routeCheck(R);
   if (err) throw new Error('route: ' + err);
-  const n = R.stops.filter(S => S.t !== 'merchant').length;
+  const n = R.stops.filter(S => S.t !== 'merchant' && S.t !== 'break').length;
   g.route = { v: 1, stops: JSON.parse(JSON.stringify(R.stops)), first: (R.first || [0]).slice(0, 3), len: Number.isInteger(R.len) && R.len > 0 ? R.len : n,
     at: -1, done: [], log: [], seen: [], hub: R.hub !== false, test: !!R.test, cm: R.cm ? JSON.parse(JSON.stringify(R.cm)) : null };   // cm: Task 6's map and its run
   g.stopNew = true;
@@ -19859,8 +19885,9 @@ function enterStop(i, from) {
   g.mini = false; g.miniDone = false; g.afterBoss = false; g.winT = 0; g.queue = []; g.reward = null; g.bounty = false; g.doorTaken = false;
   g.twist = null; g.eliteDone = false; g.step = 0; g.areaStep = 0; g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.rvar = 0; g.crawlLen = 3; g.areaRoom = 0;   // areaRoom 3 left over would add boss health to Crawl foes
   g.areaN = g.areasDone.length;
-  g.stage = S.t === 'merchant' ? 'merchant' : 'route';
+  g.stage = S.t === 'merchant' ? 'merchant' : S.t === 'break' ? 'break' : 'route';
   if (S.t === 'merchant') { enterHub(false); return true; }
+  if (S.t === 'break') { enterHub(false); breakArrive(); return true; }
   if (S.t === 'chair') { enterFinal(); return true; }
   if (S.z === CRAWL) {
     g.miniDone = true;   // the Crawl's own mini door never opens inside a stop
@@ -19905,15 +19932,15 @@ function stopClear(won) {
 /* how far along the route: the non-merchant stops behind you, plus the share of the current stretch played; 1 at the Chairman */
 function routeProg() {
   const R = g.route, S = curStop();
-  let done = 0; for (const i of R.done) if (R.stops[i] && R.stops[i].t !== 'merchant') done++;
+  let done = 0; for (const i of R.done) if (R.stops[i] && R.stops[i].t !== 'merchant' && R.stops[i].t !== 'break') done++;
   let local = 0;
   if (S && S.t === 'stretch') local = S.z === CRAWL ? (g.step || 0) / Math.max(1, g.crawlLen || 3) : (g.areaStep || 0) / Math.max(1, g.areaLen || 3);
   return clamp((done + local) / Math.max(1, (R.len || 1) - 1), 0, 1);
 }
 function routeLine() {
   const R = g.route, S = curStop();
-  const n = R.done.filter(i => R.stops[i] && R.stops[i].t !== 'merchant').length;
-  const where = !S ? 'start' : S.t === 'merchant' ? 'Merchant' : S.t === 'chair' ? 'Chief Executive' : S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : S.t === 'boss' ? 'Director ' + stopBossName(S.z)
+  const n = R.done.filter(i => R.stops[i] && R.stops[i].t !== 'merchant' && R.stops[i].t !== 'break').length;
+  const where = !S ? 'start' : S.t === 'merchant' ? 'Utility Closet' : S.t === 'break' ? 'Break Room' : S.t === 'chair' ? 'Chief Executive' : S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : S.t === 'boss' ? 'Director ' + stopBossName(S.z)
     : stopZoneName(S.z) + ' Assignment, Room ' + ((S.z === CRAWL ? g.step : g.areaStep) + 1) + ' of ' + S.n;
   return n + ' of ' + R.len + ' Assignments and fights · ' + where;
 }
@@ -19941,7 +19968,10 @@ const CampaignMap = (() => {
   const FIGHT = { mini: 1, main: 1, chairman: 1 };
   // opponents on one fight row: Managers branch between up to three, Directors one (converge) or two (branch), one Chief Executive
   const WIDTH = Object.freeze({ mini: Object.freeze({ min: 1, max: 3 }), main: Object.freeze({ min: 1, max: 2 }), chairman: Object.freeze({ min: 1, max: 1 }) });
-  const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman'];
+  // Task 11 adds the Break Room (breakroom). The merchant keeps its id; players see it as the Utility Closet
+  const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman', 'breakroom'];
+  // the services the live game places on its maps (Task 11). generate() alone still defaults to merchants only, for its fixtures
+  const GAME_FILLERS = Object.freeze(['merchant', 'breakroom']);
   const ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
   // The live game's catalog: eight zones, each with one Manager (mini) and one Director (main), keyed by zone id. No corporate Director
   // (one with no home zone) exists yet: the roster report names the shortage.
@@ -19952,7 +19982,7 @@ const CampaignMap = (() => {
   const WORLD = deepFreeze({
     company: 'Baird Brawl Inc.',
     setting: 'a Fortune 500 skyscraper, staffed by ordinary employees and y\u014dkai',
-    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Merchant', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
+    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Utility Closet', breakroom: 'Break Room', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
     // the management ladder. The Founder sits above the executives: reserved, never generated, no fight yet
     tiers: [
       { kind: 'mini', id: 'manager', name: 'Manager', role: 'mini-boss', rank: 1 },
@@ -20529,14 +20559,14 @@ const CampaignMap = (() => {
 
   /* ----- the game's stop list (index.html, CAMPAIGN STOPS): { stops, first, len, hub } -----
      Each stop keeps the map node's id; next lists later stops by index. Only approved stops convert: a test fixture never reaches the game. */
-  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', mini: 'mini', main: 'boss', chairman: 'chair' };
+  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', mini: 'mini', main: 'boss', chairman: 'chair' };
   function toRoute(map) {
     const ids = [], at = {};
     map.rows.slice(1).forEach(row => row.forEach(id => { at[id] = ids.length; ids.push(id); }));
     const stops = ids.map(id => {
       const n = map.nodes[id], t = STOP_OF[n.kind];
       check(t, 'the game has no stop for ' + n.kind);
-      const s = { t, id, seed: n.seed };   // the seed binds the stop's content (a merchant's stock) to its node
+      const s = { t, id, seed: n.seed };   // the seed binds the stop's content (a Closet's stock, a Break Room's menu) to its node
       if (t === 'stretch') { s.z = n.zone; s.n = n.len; }
       if (t === 'mini' || t === 'boss') s.z = n.boss;
       if (t !== 'chair') s.next = n.next.map(x => at[x]);
@@ -20552,7 +20582,7 @@ const CampaignMap = (() => {
   function forGame(o) {
     check(o && typeof o.runId === 'string' && o.runId, 'a run needs an id');
     const seed = o.seed !== undefined ? u32(o.seed) : hash('map:' + o.runId);
-    const s = start({ seed, wins: o.wins, runId: o.runId });
+    const s = start({ seed, wins: o.wins, runId: o.runId, fillers: o.fillers || GAME_FILLERS });
     const R = toRoute(s.map); R.cm = { map: s.map, run: s.run };
     return R;
   }
@@ -20577,7 +20607,7 @@ const CampaignMap = (() => {
 
   /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
      look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
-  const GLYPH = { start: '\u2022', merchant: '$', mini: 'M', main: 'D', chairman: 'C' };
+  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mini: 'M', main: 'D', chairman: 'C' };
   function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function svg(map, run, look) {
     const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
@@ -20627,11 +20657,293 @@ const CampaignMap = (() => {
     return { map, run };
   }
 
-  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, ZONES, GAME_CATALOG, WORLD,
+  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, ZONES, GAME_CATALOG, WORLD,
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster,
     start, choices, nextFight, choose, finish, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng };
+})();
+/* ================= RUN SERVICES (Task 11 of BBI-Claude-Tasks-10-18.md) =================
+   run-services.js, copied here as is (node --test run-services.test.cjs checks the copy). BBI-Planning-3-Handoff.md, section 11. */
+// Services and build history from BBI-Planning-3-Handoff.md section 11 (Task 11 of BBI-Claude-Tasks-10-18.md). Pure rules: no DOM, no game globals.
+// One hero's run-services record (the game keeps one per hero, in that hero's own build, so a friend's record never mixes with yours):
+//   Break Room   always safe: one partial recovery on entry, then three activities (Take a Nap always, two of Coffee, Lunch and
+//                Bulletin Board by the Node's seed); choose one or leave. AMENITIES is the hook for later permanent amenities.
+//   Utility      the shady merchant: the game stocks it; this file keeps its personal ledgers: one reservation carried to a later
+//   Closet       Closet that is actually visited, a buyback list per visit (back for exactly what the sale paid), and the one
+//                under-the-counter deal per visit.
+//   history      every offer this hero was really shown and what they took from it, before the grant: source, cost, tier, owner,
+//                dependencies, version. A run without a record stays without one (legacy): nothing is made up.
+//   Lost & Found secret or puzzle-locked (the game opens it only with a pass; Task 15 grants the pass). Reclaim swaps an item still held
+//                for a genuine alternative declined on that same offer, once per offer. Rebuild redrafts the build within the counts,
+//                types and value budget already earned. Both are previewed first, refuse an illegal result and can be cancelled.
+//                One operation per visit; an operation id answered twice does nothing the second time. No gold, no Workshop refund.
+// A catalog from the game describes items: { typeOf(t, id), value(type, id), max(type, id), check(build) -> '' or why }.
+// A build here is plain: { pw: { id: level } (powers and boosts), ch: [charm id or null per slot], ms: [mastery ids], ins: [inspiration ids], slots }.
+const RunServices = (() => {
+  const VERSION = 1;
+  // provisional values, pending Phase 4.5 balance (reported as such)
+  const BREAK = { heal: 0.2, nap: 0.25, coffee: 1.15, lunch: 10 };
+  const ACTS = {
+    nap: { id: 'nap', name: 'Take a Nap', desc: 'Sleep it off: heal a further ' + Math.round(BREAK.nap * 100) + '% of your max HP.' },
+    coffee: { id: 'coffee', name: 'Coffee', desc: 'Move ' + Math.round((BREAK.coffee - 1) * 100) + '% faster through your next Node.' },
+    lunch: { id: 'lunch', name: 'Lunch', desc: '+' + BREAK.lunch + ' max HP for the rest of this run, and heal ' + BREAK.lunch + ' HP.' },
+    board: { id: 'board', name: 'Bulletin Board', desc: 'Read what is posted about the way ahead: the next opponents, Assignments and services.' }
+  };
+  const EXTRAS = ['coffee', 'lunch', 'board'];
+  // permanent amenity hooks: { id, owns(perm) -> bool, apply(menu) -> menu }. None ship yet; a later Workshop amenity registers here
+  const AMENITIES = [];
+  const CLOSET = { insp: 14, mast: 12, under: 0.75, reservations: 1 };   // base prices before the shop's x5; the deal's discount
+  const TYPES = ['power', 'boost', 'charm', 'mastery', 'insp'];
+  const HIST_MAX = 400;
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function u32(n) { return n >>> 0; }
+  function mix(h) { h = u32(h); h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16; return u32(h); }
+  function rng(seed) { let s = mix(seed) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+  const isStr = v => typeof v === 'string' && v.length > 0 && v.length <= 80;
+
+  /* ----- the record ----- */
+  function histBlank(legacy, from) { return { v: VERSION, n: 0, e: [], legacy: !!legacy, from: from | 0 }; }
+  function blank() { return { v: VERSION, hist: histBlank(false, 0), br: {}, rsv: [], bb: null, uc: {}, cof: -1, board: null, cap: {}, lf: { used: {}, ops: [] } }; }
+  // any stored value (missing, from an older build, damaged) to a working record. held: how many acquisitions the hero already holds;
+  // when the history itself is missing and the hero holds something, the history is marked legacy and starts empty
+  function normalize(s, held) {
+    const o = blank();
+    if (!s || typeof s !== 'object') { o.hist = histBlank((held | 0) > 0, held); return o; }
+    const h = s.hist;
+    if (h && typeof h === 'object' && Array.isArray(h.e)) {
+      o.hist = { v: VERSION, n: Math.max(h.n | 0, h.e.length), e: h.e.filter(x => x && isStr(x.id) && x.taken && isStr(x.taken.id)).slice(-HIST_MAX), legacy: !!h.legacy, from: h.from | 0 };
+      if (h.v !== undefined && h.v > VERSION) o.hist.legacy = true;   // written by a newer build: kept, but treated as incomplete
+    } else o.hist = histBlank((held | 0) > 0, held);
+    if (s.br && typeof s.br === 'object') for (const k in s.br) { const b = s.br[k]; if (b && typeof b === 'object') o.br[k] = { h: b.h ? 1 : 0, c: typeof b.c === 'string' ? b.c : null }; }
+    if (Array.isArray(s.rsv)) o.rsv = s.rsv.filter(r => r && isStr(r.t) && isStr(r.id) && r.price > 0).slice(0, CLOSET.reservations).map(r => ({ t: r.t, id: r.id, price: Math.round(r.price), from: String(r.from || '') }));
+    if (s.bb && typeof s.bb === 'object' && Array.isArray(s.bb.l)) o.bb = { visit: String(s.bb.visit || ''), l: s.bb.l.filter(x => x && isStr(x.id) && x.value >= 0).map(x => ({ id: x.id, value: Math.round(x.value) })) };
+    if (s.uc && typeof s.uc === 'object') for (const k in s.uc) if (s.uc[k]) o.uc[k] = 1;
+    o.cof = Number.isInteger(s.cof) ? s.cof : -1;
+    o.board = Array.isArray(s.board) ? s.board.filter(x => typeof x === 'string').slice(0, 12) : null;
+    if (s.cap && typeof s.cap === 'object') for (const k in s.cap) if (s.cap[k] >= 0) o.cap[k] = Math.round(s.cap[k]);
+    if (s.lf && typeof s.lf === 'object') {
+      if (s.lf.used && typeof s.lf.used === 'object') for (const k in s.lf.used) o.lf.used[k] = String(s.lf.used[k]);
+      if (Array.isArray(s.lf.ops)) o.lf.ops = s.lf.ops.filter(isStr).slice(-64);
+    }
+    return o;
+  }
+
+  /* ----- offer history ----- */
+  // e: { src: { k, at, room }, taken: { t, id, n }, alts: [{ t, id }], cost, tier, seat, deps }. Recorded before the grant.
+  function record(s, e) {
+    check(e && e.taken && isStr(e.taken.t) && isStr(e.taken.id), 'an acquisition needs what was taken');
+    const o = clone(s), h = o.hist;
+    h.n = (h.n | 0) + 1;
+    const alts = (Array.isArray(e.alts) ? e.alts : []).filter(a => a && isStr(a.t) && isStr(a.id) && !(a.t === e.taken.t && a.id === e.taken.id)).map(a => ({ t: a.t, id: a.id }));
+    const src = e.src || {};
+    h.e.push({ id: 'h' + h.n, v: VERSION, seat: e.seat === undefined ? 0 : e.seat, src: { k: String(src.k || 'pick'), at: src.at === undefined ? null : src.at, room: src.room | 0 },
+      taken: { t: e.taken.t, id: e.taken.id, n: Math.max(1, e.taken.n | 0) }, alts, cost: Math.max(0, Math.round(e.cost || 0)), tier: e.tier || null,
+      deps: Array.isArray(e.deps) ? e.deps.filter(isStr).slice(0, 8) : [], claimed: null });
+    if (h.e.length > HIST_MAX) h.e.splice(0, h.e.length - HIST_MAX);
+    return o;
+  }
+  // a later pick of the same offer (a die reroll replaces the hand before the choice): history keeps only the hand actually chosen from
+  function entries(s) { return s && s.hist ? s.hist.e : []; }
+
+  /* ----- Break Room ----- */
+  // the menu for one Break Room Node: Take a Nap and two of the other three, chosen by the Node's seed; amenities apply after
+  function breakMenu(seed, perm) {
+    const r = rng(u32(seed) ^ 0xB4EA7), pool = EXTRAS.slice(), out = ['nap'];
+    while (out.length < 3) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+    let menu = { acts: out, heal: BREAK.heal, amen: [] };
+    for (const A of AMENITIES) if (A && typeof A.owns === 'function' && A.owns(perm || {})) { menu = A.apply(clone(menu)) || menu; menu.amen.push(A.id); }
+    return menu;
+  }
+  // entering: the partial recovery is owed once per Node, whatever happens after (a reload or a second visit heals nothing more)
+  function breakEnter(s, key) {
+    const o = clone(s), b = o.br[key] || (o.br[key] = { h: 0, c: null });
+    const heal = !b.h; b.h = 1;
+    return { s: o, heal };
+  }
+  // one choice or leave, once per Node
+  function breakChoose(s, key, act, menu) {
+    const b = s.br[key];
+    if (!b) return { ok: false, s, why: 'not in this Break Room' };
+    if (b.c) return { ok: false, s, why: 'already chose ' + b.c };
+    if (act !== 'leave' && !(menu && menu.acts.indexOf(act) >= 0)) return { ok: false, s, why: 'not on the menu' };
+    const o = clone(s); o.br[key].c = act;
+    return { ok: true, s: o };
+  }
+  function breakChoice(s, key) { return s.br[key] ? s.br[key].c : null; }
+  // Coffee lasts through the next Node: given at a Break Room with d Nodes settled, it holds while at most d + 1 are settled
+  function coffeeGive(s, done) { const o = clone(s); o.cof = (done | 0) + 1; return o; }
+  function coffeeOn(s, done) { return !!s && s.cof >= 0 && (done | 0) <= s.cof; }
+
+  /* ----- Utility Closet ----- */
+  function reserve(s, item, price, visit) {
+    if (!item || !isStr(item.t) || !isStr(item.id) || !(price > 0)) return { ok: false, s, why: 'nothing to reserve' };
+    if (s.rsv.length >= CLOSET.reservations) return { ok: false, s, why: 'you already hold a reservation' };
+    const o = clone(s); o.rsv.push({ t: item.t, id: item.id, price: Math.round(price), from: String(visit) });
+    return { ok: true, s: o };
+  }
+  // what waits for you at this visit: reservations made at another Closet. A Closet you never open never receives them
+  function due(s, visit) { return s.rsv.filter(r => r.from !== String(visit)); }
+  function unreserve(s, t, id) { const o = clone(s); o.rsv = o.rsv.filter(r => !(r.t === t && r.id === id)); return o; }
+  // a sale at a Closet: back for exactly what it paid, at this visit only
+  function sold(s, visit, id, value) {
+    const o = clone(s);
+    if (!o.bb || o.bb.visit !== String(visit)) o.bb = { visit: String(visit), l: [] };
+    o.bb.l.push({ id, value: Math.max(0, Math.round(value)) });
+    return o;
+  }
+  function buybacks(s, visit) { return s.bb && s.bb.visit === String(visit) ? s.bb.l : []; }
+  function boughtBack(s, visit, i) {
+    const l = buybacks(s, visit); if (!l[i]) return { ok: false, s };
+    const o = clone(s); const it = o.bb.l.splice(i, 1)[0];
+    return { ok: true, s: o, item: it };
+  }
+  function leaveCloset(s, visit) { const o = clone(s); if (o.bb && o.bb.visit === String(visit)) o.bb = null; return o; }
+  function underTaken(s, visit) { return !!s.uc[String(visit)]; }
+  function takeUnder(s, visit) { const o = clone(s); o.uc[String(visit)] = 1; return o; }
+
+  /* ----- Lost & Found ----- */
+  function blankBuild(slots) { return { pw: {}, ch: new Array(slots || 5).fill(null), ms: [], ins: [], slots: slots || 5 }; }
+  function held(B, type, id) {
+    if (type === 'power' || type === 'boost') return B.pw[id] | 0;
+    if (type === 'charm') return B.ch.indexOf(id) >= 0 ? 1 : 0;
+    if (type === 'mastery') return B.ms.indexOf(id) >= 0 ? 1 : 0;
+    if (type === 'insp') return B.ins.indexOf(id) >= 0 ? 1 : 0;
+    return 0;
+  }
+  function count(B) { let n = 0; for (const k in B.pw) n += B.pw[k] | 0; return n + B.ch.filter(Boolean).length + B.ms.length + B.ins.length; }
+  function take(B, type, id, n) {
+    const o = clone(B); n = n || 1;
+    if (type === 'power' || type === 'boost') { o.pw[id] = (o.pw[id] | 0) - n; if (o.pw[id] <= 0) delete o.pw[id]; }
+    else if (type === 'charm') { const i = o.ch.indexOf(id); if (i >= 0) o.ch[i] = null; }
+    else if (type === 'mastery') o.ms = o.ms.filter(x => x !== id);
+    else if (type === 'insp') o.ins = o.ins.filter(x => x !== id);
+    return o;
+  }
+  function give(B, type, id, n, slot) {
+    const o = clone(B); n = n || 1;
+    if (type === 'power' || type === 'boost') o.pw[id] = (o.pw[id] | 0) + n;
+    else if (type === 'charm') { let i = slot !== undefined && slot >= 0 && !o.ch[slot] ? slot : o.ch.indexOf(null); if (i < 0) i = o.ch.length; o.ch[i] = id; }
+    else if (type === 'mastery') o.ms.push(id);
+    else if (type === 'insp') o.ins.push(id);
+    return o;
+  }
+  // the hard rules every resulting build keeps, whatever the catalog adds: capacity, no repeats, level caps
+  function baseCheck(B, C) {
+    const ch = B.ch.filter(Boolean);
+    if (B.ch.length > B.slots || ch.length > B.slots) return 'more charms than slots';
+    if (new Set(ch).size !== ch.length) return 'a charm twice';
+    if (new Set(B.ms).size !== B.ms.length) return 'a mastery twice';
+    if (new Set(B.ins).size !== B.ins.length) return 'an inspiration twice';
+    for (const id in B.pw) { const t = C.typeOf(null, id); if (t !== 'power' && t !== 'boost') return 'unknown power ' + id; if ((B.pw[id] | 0) > C.max(t, id)) return id + ' above its cap'; }
+    for (const id of ch) if (C.typeOf('charm', id) !== 'charm') return 'unknown charm ' + id;
+    for (const id of B.ms) if (C.typeOf('mastery', id) !== 'mastery') return 'unknown mastery ' + id;
+    for (const id of B.ins) if (C.typeOf('insp', id) !== 'insp') return 'unknown inspiration ' + id;
+    return C.check ? C.check(B) || '' : '';
+  }
+  function opUsed(s, opId) { return s.lf.ops.indexOf(String(opId)) >= 0; }
+  function visitOpen(s, visit) { return !s.lf.used[String(visit)]; }
+  // an item's worth here: the catalog's value, or less when it came from a Reclaim (its sale is capped at what was given up)
+  function worth(s, C, type, id) { const v = C.value(type, id); return type === 'charm' && s.cap[id] >= 0 ? Math.min(v, s.cap[id]) : v; }
+
+  // Reclaim: the offers you can still change, each declined alternative with its preview or the reason it is refused
+  function reclaimable(s, B, C) {
+    const out = [];
+    for (const e of entries(s)) {
+      if (e.claimed || !e.alts.length) continue;
+      const t = C.typeOf(e.taken.t, e.taken.id); if (!t || TYPES.indexOf(t) < 0) continue;
+      if (held(B, t, e.taken.id) < (t === 'power' || t === 'boost' ? e.taken.n : 1)) continue;
+      out.push({ entry: e, alts: e.alts.map((a, i) => Object.assign({ i }, a, reclaimPreview(s, B, C, e, i))) });
+    }
+    return out;
+  }
+  function reclaimPreview(s, B, C, e, i) {
+    const a = e.alts[i], t0 = C.typeOf(e.taken.t, e.taken.id), t1 = a && C.typeOf(a.t, a.id);
+    if (!a || !t1 || TYPES.indexOf(t1) < 0) return { ok: false, why: 'that alternative is not something a build holds' };
+    const n0 = t0 === 'power' || t0 === 'boost' ? e.taken.n : 1;
+    if (held(B, t0, e.taken.id) < n0) return { ok: false, why: 'you no longer hold ' + e.taken.id };
+    let mid = take(B, t0, e.taken.id, n0);
+    const slot = t0 === 'charm' ? B.ch.indexOf(e.taken.id) : -1;
+    const room = t1 === 'power' || t1 === 'boost' ? Math.max(0, C.max(t1, a.id) - held(mid, t1, a.id)) : held(mid, t1, a.id) ? 0 : 1;
+    if (!room) return { ok: false, why: 'you already hold ' + a.id + (t1 === 'power' || t1 === 'boost' ? ' at its cap' : '') };
+    const n1 = t1 === 'power' || t1 === 'boost' ? Math.min(room, n0) : 1;
+    const out = give(mid, t1, a.id, n1, t1 === 'charm' ? slot : undefined);
+    const why = baseCheck(out, C);
+    if (why) return { ok: false, why };
+    const cap = t1 === 'charm' ? Math.min(C.value('charm', a.id), t0 === 'charm' ? worth(s, C, 'charm', e.taken.id) : C.value(t0, e.taken.id) * n0) : null;
+    return { ok: true, give: { t: t0, id: e.taken.id, n: n0 }, get: { t: t1, id: a.id, n: n1 }, cap, build: out };
+  }
+  function reclaim(s, B, C, entryId, altIdx, visit, opId) {
+    if (opUsed(s, opId)) return { ok: false, dup: true, s, B, why: 'already done' };
+    if (!visitOpen(s, visit)) return { ok: false, s, B, why: 'one Lost & Found claim per visit' };
+    const e = entries(s).find(x => x.id === entryId);
+    if (!e) return { ok: false, s, B, why: 'no such offer' };
+    if (e.claimed) return { ok: false, s, B, why: 'that offer was already reclaimed' };
+    const p = reclaimPreview(s, B, C, e, altIdx);
+    if (!p.ok) return { ok: false, s, B, why: p.why };
+    let o = clone(s);
+    o.hist.e.find(x => x.id === entryId).claimed = String(opId);
+    if (p.get.t === 'charm') { o.cap[p.get.id] = p.cap; }
+    if (p.give.t === 'charm') delete o.cap[p.give.id];
+    o = record(o, { src: { k: 'reclaim', at: String(visit) }, taken: p.get, alts: [], cost: 0, tier: 'reclaim', seat: e.seat, deps: [e.id] });
+    o.hist.e[o.hist.e.length - 1].claimed = 'reclaimed';   // what a Reclaim gives can never be reclaimed again (no chains)
+    o.lf.used[String(visit)] = String(opId); o.lf.ops.push(String(opId));
+    return { ok: true, s: o, B: p.build, give: p.give, get: p.get, cap: p.cap };
+  }
+
+  // Rebuild: what has been earned, per type: how many (power levels count one each) and their worth
+  function budget(s, B, C) {
+    const out = {}; for (const t of TYPES) out[t] = { n: 0, v: 0 };
+    for (const id in B.pw) { const t = C.typeOf(null, id); if (!out[t]) continue; out[t].n += B.pw[id]; out[t].v += C.value(t, id) * B.pw[id]; }
+    for (const id of B.ch) if (id) { out.charm.n++; out.charm.v += worth(s, C, 'charm', id); }
+    for (const id of B.ms) { out.mastery.n++; out.mastery.v += C.value('mastery', id); }
+    for (const id of B.ins) { out.insp.n++; out.insp.v += C.value('insp', id); }
+    return out;
+  }
+  // a proposed build is fine when every type stays within its earned count and worth, and the build itself is legal
+  function rebuildCheck(s, B0, B1, C) {
+    const a = budget(s, B0, C);
+    const b = budget(Object.assign({}, s, { cap: keptCaps(s, B0, B1) }), B1, C);
+    for (const t of TYPES) {
+      if (b[t].n > a[t].n) return 'more ' + t + ' than earned (' + b[t].n + ' of ' + a[t].n + ')';
+      if (b[t].v > a[t].v) return t + ' worth more than earned (' + b[t].v + ' of ' + a[t].v + ')';
+    }
+    if (B1.slots !== B0.slots) return 'charm slots cannot change';
+    return baseCheck(B1, C);
+  }
+  // caps follow the charm they belong to while it stays; a charm drafted anew is priced at its own value
+  function keptCaps(s, B0, B1) { const o = {}; for (const id in s.cap) if (B1.ch.indexOf(id) >= 0 && B0.ch.indexOf(id) >= 0) o[id] = s.cap[id]; return o; }
+  function rebuild(s, B0, B1, C, visit, opId) {
+    if (opUsed(s, opId)) return { ok: false, dup: true, s, B: B0, why: 'already done' };
+    if (!visitOpen(s, visit)) return { ok: false, s, B: B0, why: 'one Lost & Found claim per visit' };
+    const why = rebuildCheck(s, B0, B1, C);
+    if (why) return { ok: false, s, B: B0, why };
+    let o = clone(s);
+    o.cap = keptCaps(s, B0, B1);
+    // the history keeps what happened: every offer stays as recorded; the rebuild is one more entry, never reclaimable
+    o = record(o, { src: { k: 'rebuild', at: String(visit) }, taken: { t: 'rebuild', id: 'build' }, alts: [], cost: 0, tier: 'rebuild', deps: [] });
+    o.hist.e[o.hist.e.length - 1].claimed = 'rebuilt';
+    o.hist.e[o.hist.e.length - 1].diff = diff(B0, B1);
+    o.lf.used[String(visit)] = String(opId); o.lf.ops.push(String(opId));
+    return { ok: true, s: o, B: clone(B1), diff: diff(B0, B1) };
+  }
+  // what a rebuild changes, for its preview: lost and gained, levels counted
+  function diff(B0, B1) {
+    const lost = [], got = [];
+    const ids = new Set(Object.keys(B0.pw).concat(Object.keys(B1.pw)));
+    for (const id of ids) { const d = (B1.pw[id] | 0) - (B0.pw[id] | 0); if (d < 0) lost.push({ k: 'pw', id, n: -d }); if (d > 0) got.push({ k: 'pw', id, n: d }); }
+    const set = (k, a, b) => { for (const id of a) if (id && b.indexOf(id) < 0) lost.push({ k, id, n: 1 }); for (const id of b) if (id && a.indexOf(id) < 0) got.push({ k, id, n: 1 }); };
+    set('ch', B0.ch, B1.ch); set('ms', B0.ms, B1.ms); set('ins', B0.ins, B1.ins);
+    return { lost, got };
+  }
+
+  function check(c, m) { if (!c) throw new Error(m); }
+  return { VERSION, BREAK, ACTS, EXTRAS, AMENITIES, CLOSET, TYPES,
+    blank, normalize, histBlank, record, entries,
+    breakMenu, breakEnter, breakChoose, breakChoice, coffeeGive, coffeeOn,
+    reserve, due, unreserve, sold, buybacks, boughtBack, leaveCloset, underTaken, takeUnder,
+    blankBuild, held, count, take, give, baseCheck, budget, worth, reclaimable, reclaimPreview, reclaim, rebuildCheck, rebuild, diff, opUsed, visitOpen, rng };
 })();
 /* ================= SHARED DOOR VOTES (Task 8 of BBI-Claude-Tasks.md) =================
    door-votes.js, copied here as is (node --test door-votes.test.cjs checks the copy). BBI-World-Map-Plan.md, "Shared choices". */
@@ -20818,7 +21130,8 @@ function mapSettle(i, won) { const cm = mapCm(); if (cm) g.route.cm = CampaignMa
 function mapHex(c) { return '#' + (c >>> 0).toString(16).padStart(6, '0'); }
 function mapLook(n) {
   if (n.kind === 'stretch') return { color: mapHex(stopColor({ t: 'stretch', z: n.zone })), name: 'Assignment: ' + stopZoneName(n.zone) + mapProf(n.zone) + ', ' + n.len + ' Rooms' };
-  if (n.kind === 'merchant') return { color: mapHex(stopColor({ t: 'merchant' })), name: 'Merchant' };
+  if (n.kind === 'merchant') return { color: mapHex(stopColor({ t: 'merchant' })), name: 'Utility Closet' };
+  if (n.kind === 'breakroom') return { color: mapHex(stopColor({ t: 'break' })), name: 'Break Room' };
   if (n.kind === 'mini') return { color: mapHex(stopColor({ t: 'mini' })), name: 'Manager ' + stopMiniName(n.boss) };
   if (n.kind === 'main') return { color: mapHex(stopColor({ t: 'boss' })), name: 'Director ' + stopBossName(n.boss) };
   if (n.kind === 'chairman') return { color: '#ffd166', name: 'Chief Executive The Chairman' };
@@ -20845,7 +21158,7 @@ function mapDraw() {
   $('pmHead').textContent = 'YOUR MAP · ' + B.stretches + ' ASSIGNMENTS · ' + B.minis + ' MANAGERS · ' + B.mains + ' DIRECTORS · THE CHIEF EXECUTIVE';
   sc.innerHTML = CampaignMap.svg(cm.map, cm.run, mapLook);
   sc.scrollTop = Math.max(0, CampaignMap.svgY(cm.map, here) - sc.clientHeight * 0.6);
-  $('pmInfo').textContent = mapInfo(here);
+  $('pmInfo').textContent = mapInfo(here) + (g.svc && g.svc.board && g.svc.board.length ? ' Bulletin Board: ' + g.svc.board.join(' ') : '');
 }
 /* practice: jump straight into any room of any area with a starter build */
 function starterBuild() {
@@ -22555,7 +22868,7 @@ const NET = (function () {
     const p2 = sl && sl.pl, nx = nxOf(p2);
     if (nx && nx.gpick) return { s: 'gp', n: nx.gpick.n, k: nx.gpick.k, l: nx.gpick.l.map(b => (b && b.id) || '') };
     if (nx && nx.shop && nx.stock) {
-      return { s: 'gs', gd: walletOf(p2), l: nx.stock.slice(0, 10).map(it => [it.t, it.id]), rr: nx.rr, hb: healBook(p2), sm: Math.round((g.shopMul || 1) * 100),
+      return { s: 'gs', gd: walletOf(p2), l: nx.stock.slice(0, 10).map(it => (it.b === 'uc' || it.b === 'rsv' ? [it.t, it.id, it.b, itemCost(it)] : [it.t, it.id])), rr: nx.rr, hb: healBook(p2), sm: Math.round((g.shopMul || 1) * 100),
         hp: [Math.max(0, Math.round(p2.hp)), Math.round(p2.maxHp)], hu: healMates(p2).some(pl => pl.hp < pl.maxHp) ? 1 : 0, m: nx.msg || '' };
     }
     if (g.ui === 'pick' && g.scene !== 'hub') return { s: 'pick', k: g.pickKind, l: (g.choices || []).slice(0, 4).map(b => (b && b.id) || '') };
@@ -22729,7 +23042,7 @@ const NET = (function () {
   function hideH2() { for (let k = 0; k < MAXG; k++) hideHk(k); }
   /* each friend has their own build and, since Task 3, their own gold (BKEYS carries it): they start with what the host started with.
      Pick numbers come from one host-wide count, so a friend re-added at a new run never gets a number they already answered */
-  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, insps: [], mast: null, masts: [], syn: {}, slots: 5, gold: TUNE.startGold + 10 * mlv('purse') }; }
+  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, insps: [], mast: null, masts: [], syn: {}, slots: 5, gold: TUNE.startGold + 10 * mlv('purse'), svc: RunServices.blank() }; }
   function addGuest(sl) {
     const h = g.p; if (!h || !sl || sl.pl) return;
     const p2 = newPlayer();
@@ -22995,6 +23308,7 @@ const NET = (function () {
     const b = P.l[i], k = P.k;
     nx.gpick = null;
     capture(p2, () => {
+      histPick(k, P.l, b, 0);   // Task 11: the friend's own offer, in the friend's own record
       if (p2.wk) p2.wk.wideNow = 0;
       if (k === 'insp') {
         g.insp = b.id; nx.stock = null;
@@ -23020,7 +23334,7 @@ const NET = (function () {
   /* the friend's shop opens when they stand on the shop mat in the hub */
   function guestShopTick(p2) {
     const nx = nxOf(p2); if (!nx) return;
-    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down) { nx.shop = false; nx.left = false; return; }
+    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || g.stage === 'break') { nx.shop = false; nx.left = false; return; }
     const dm = Math.hypot(p2.x - STALL.x, p2.z - STALL.z);
     if (dm < STALL.r) {
       if (!nx.shop && !nx.left) {
@@ -23640,7 +23954,9 @@ const NET = (function () {
       for (const it of L) {
         if (!Array.isArray(it)) continue;
         const t = it[0], id = it[1];
-        if ((t === 'charm' && hasOwn(CH, id)) || (t === 'power' && hasOwn(PW, id)) || (t === 'boost' && hasOwn(BO, id))) stock.push({ t, id });
+        if ((t === 'charm' && hasOwn(CH, id)) || (t === 'power' && hasOwn(PW, id)) || (t === 'boost' && hasOwn(BO, id)) || (t === 'insp' && INSPS.some(I => I.id === id)) || (t === 'mast' && MASTERIES.some(M2 => M2.id === id))) {
+          const o = { t, id }; if (it[2] === 'uc' || it[2] === 'rsv') { o.b = it[2]; if (it[2] === 'rsv') o.price = int(it[3], 1, 1e6); } stock.push(o);   /* Task 11: the Closet's kinds */
+        }
       }
       g.stock = stock; g.gold = int(u.gd, 0, 1e7); g.rerolls = int(u.rr, 0, 999); g.shopMul = int(u.sm, 10, 1000) / 100;
       const hb = {}; if (u.hb && typeof u.hb === 'object') for (const h of HEALS) hb[h.id] = int(u.hb[h.id], 0, 99);
@@ -26078,7 +26394,7 @@ const NET = (function () {
   /* ---------- a fingerprint of the game, to catch two phones drifting apart ----------
      Keys are sorted so two phones that built the same object in a different order still agree.
      Looks that differ by phone on purpose (shakes, flashes, the swing arc, who "me" is) are left out. */
-  const RB_HSKIP = new Set(['me', 'aimHeld', 'swV', 'shake', 'flash', 'arc', 'bannerT', 'bannerText', 'hintT', 'signs', 'onMat', 'sel', 'shopMsg', 'readT',
+  const RB_HSKIP = new Set(['shopRsv', 'me', 'aimHeld', 'swV', 'shake', 'flash', 'arc', 'bannerT', 'bannerText', 'hintT', 'signs', 'onMat', 'sel', 'shopMsg', 'readT',
     'rbLag', 'cam', 'lastW', 'drFxT', 'drFxOn', 'flashOn', 'hudStr', 'nHas', 'gHas', 'ctl', 'curB', 'last', 'best', 'camX', 'camZ', 'camInit', 'shopTab', 'netLag', 'hbWasRed', 'stpSpiky', 'openK', 'fx', 'dirty', 'drHop', 'redWas', 'html', 'globs', 'border', 'ping']);
   /* a list that holds only meshes (or nothing) is drawing, which each phone builds when it draws */
   function rbLooks(v, d) {
@@ -29004,6 +29320,7 @@ function choose(i) {
   if (freePowerRoll(g.p, k)) g.p.firstRoll = false;
   if (g.p && g.p.wk) g.p.wk.wideNow = 0;
   const prize=g.pickUp;
+  histPick(k, hand, b, prize && prize.lv);   // Task 11: the offer as shown, before anything is granted
   if(DICE_KINDS.includes(k))g.pickUp=null;
   g.ui = null; g.choices = [];
   showScreen(null);
@@ -29029,6 +29346,404 @@ function choose(i) {
       if (up > n) { g.gold += 8 * (up - n); popMe('+' + 8 * (up - n) + ' gold', 'gold'); }
     }
   }
+}
+
+/* ================= SERVICES (Task 11 of BBI-Claude-Tasks-10-18.md, BBI-Planning-3-Handoff.md section 11) =================
+   The rules are RunServices (run-services.js, above). Here the game side:
+     svc()               the current hero's own record (g.svc). BKEYS carries it in each hero's build, so a friend's history,
+                         reservation and buyback list never mix with yours. A record missing from an older save or build is rebuilt
+                         empty and, when the hero already holds things, marked legacy: no offer history is ever made up.
+     histPick/histBuy    write the offer as it was shown (and what was taken from it) before the grant
+     Break Room          the 'break' stop: the hub made safe (breakSafe, svcSweep), one partial recovery per hero on arrival,
+                         the activity mat (openBreak, breakDo): Take a Nap and two of Coffee, Lunch and Bulletin Board by the Node's seed
+     Utility Closet      a merchant stop's shop (closetHere): one eligible Inspiration and Mastery, one under-the-counter deal per visit,
+                         one personal reservation carried to the next Closet you actually open, a buyback list for this visit
+     Lost & Found        lostFoundOpen(key) opens only with a pass for that visit (lfGrant). Task 15's hidden access hands passes out;
+                         nothing in live generation does yet, so today only tests reach it. Reclaim and Rebuild as RunServices says.
+   Provisional numbers (RunServices.BREAK, RunServices.CLOSET) wait on Phase 4.5. Co-op friends get the Break Room's recovery and
+   their own Closet stock; their screens for the activity mat, reservations and buyback come with Task 17. */
+function netGuest() { try { const s = window.__NET && window.__NET.state && window.__NET.state(); return !!(s && s.role === 'guest'); } catch (e) { return false; } }
+function svcHeld() { let n = 0; for (const k in g.bl) n += g.bl[k] | 0; return n + (g.charms || []).filter(Boolean).length + (g.masts || []).length + (g.insp ? 1 : 0) + (g.insps || []).length; }
+function svc() { if (!g.svc || g.svc.v !== RunServices.VERSION || !g.svc.hist || !g.svc.lf) g.svc = RunServices.normalize(g.svc, svcHeld()); return g.svc; }
+function svcSet(s) { g.svc = s; }
+function svcSeat() { const p = g.p; return p && p.seat !== undefined && p.seat !== null ? p.seat : Math.max(0, g.ps.indexOf(p)); }
+function svcAt() { const R = g.route, S = curStop(); return S ? String(S.id || 'stop' + R.at) : R && R.at < 0 ? 'start' : String(g.area || g.stage || g.scene || '') + ':' + (g.step | 0); }
+function svcVisit() { return String(g.runId || 'run') + ':' + svcAt(); }
+function svcType(t, id) {
+  if (t === 'charm' || t === 'trade') return CH[id] ? 'charm' : null;
+  if (t === 'mastery' || t === 'mast') return MASTERIES.some(M2 => M2.id === id) ? 'mastery' : null;
+  if (t === 'insp') return INSPS.some(I => I.id === id) ? 'insp' : null;
+  if (t === 'prize' || t === 'rebuild') return null;
+  return PW[id] ? 'power' : BO[id] ? 'boost' : null;
+}
+function svcName(t, id) {
+  const k = svcType(t, id);
+  if (k === 'charm') return CH[id].name;
+  if (k === 'mastery') return MASTERIES.find(M2 => M2.id === id).name;
+  if (k === 'insp') return INSPS.find(I => I.id === id).name;
+  if (k === 'power') return PW[id].name;
+  if (k === 'boost') return BO[id].name;
+  const P = PRIZES.find(x => x.id === id); return P ? P.name : id === 'twins' ? 'Twin Lessons' : String(id);
+}
+
+/* ----- offer history ----- */
+function histKindType(kind, b) {
+  if (kind === 'insp') return 'insp';
+  if (kind === 'mastery') return 'mastery';
+  if (kind === 'gift') return b && b.gk === 'insp' ? 'insp' : 'mastery';
+  if (kind === 'charm') return 'charm';
+  if (kind === 'prize') return 'prize';
+  return b && BO[b.id] && !PW[b.id] ? 'boost' : 'power';
+}
+function histTier(t, id) {
+  const P = PW[id];
+  if (t === 'power' && P) return P.rule ? 'rule' : P.evo ? 'evolution' : P.duo ? 'duo' : 'power';
+  if (t === 'charm' && CH[id]) return RAR[CH[id].r] ? RAR[CH[id].r].n.toLowerCase() : CH[id].r;
+  return t;
+}
+function histDeps(t, id) {
+  const P = PW[id]; if (t !== 'power' || !P) return [];
+  if (P.duo) return P.fams.slice();
+  if (P.evo) return [P.base, P.charm];
+  return Array.isArray(P.req) ? P.req.filter(x => typeof x === 'string') : [];
+}
+/* a pick as it was shown: the card taken and the cards declined. A die reroll replaces the hand before the choice, so only the hand
+   chosen from is written. The row-full follow-up to a charm offer (trade) is part of that offer, not a new one */
+function histPick(kind, hand, b, up) {
+  if (!b || !b.id || kind === 'trade' || versus) return;
+  const t = histKindType(kind, b), P = PW[b.id];
+  let n = 1;
+  if ((kind === 'bless' || kind === 'level') && up && P && !P.duo && !P.evo && !P.rule) n += Math.max(0, Math.min(up | 0, (P.max || 1) - lv(b.id) - 1));
+  const alts = (hand || []).filter(x => x && x !== b && x.id).map(x => ({ t: histKindType(kind, x), id: x.id }));
+  try { svcSet(RunServices.record(svc(), { src: { k: kind, at: svcAt(), room: g.roomN | 0 }, taken: { t, id: b.id, n }, alts, cost: 0, tier: histTier(t, b.id), seat: svcSeat(), deps: histDeps(t, b.id) })); }
+  catch (e) { console.warn('history: ' + e.message); }
+}
+/* a purchase: an acquisition with its price and no alternatives (a shelf is not a choice of one) */
+function histBuy(it, cost) {
+  if (versus || !it) return;
+  const t = it.t === 'mast' ? 'mastery' : it.t;
+  const k = closetHere() ? (it.b === 'uc' ? 'under' : it.b === 'rsv' ? 'reserve' : it.b === 'buyback' ? 'buyback' : 'closet') : 'shop';
+  try { svcSet(RunServices.record(svc(), { src: { k, at: svcAt(), room: g.roomN | 0 }, taken: { t, id: it.id, n: 1 }, alts: [], cost, tier: histTier(t, it.id), seat: svcSeat(), deps: histDeps(t, it.id) })); }
+  catch (e) { console.warn('history: ' + e.message); }
+}
+
+/* ----- the Break Room ----- */
+function breakSafe() { return g.scene === 'hub' && g.stage === 'break' && routeOn(); }
+function svcSweep() { if (g.enemies.length || g.bullets.length || g.hazards.length) { clearList(g.enemies); clearList(g.bullets); clearList(g.hazards); } }
+function breakMenuNow() { const S = curStop(); return RunServices.breakMenu(S && Number.isInteger(S.seed) ? S.seed : CampaignMap.hash(svcVisit()), META.wk); }
+/* arriving: each hero's partial recovery, once per Node for that hero (a reload or a replay of the arrival heals nothing more) */
+function breakArrive() {
+  const key = svcVisit(), f = RunServices.BREAK.heal;
+  g.breakMsg = '';
+  for (const pl of g.ps) {
+    if (pl.dead || pl.mwOut) continue;
+    withP(pl, () => {
+      const r = RunServices.breakEnter(svc(), key); svcSet(r.s);
+      if (r.heal && pl.hp < pl.maxHp) { const was = pl.hp; heal(Math.round(pl.maxHp * f)); if (pl === g.me || pl === g.p) g.breakMsg = 'rested ' + Math.round(pl.hp - was) + ' HP'; }
+    });
+  }
+}
+function coffeeNow() { return !!(g.svc && g.route && routeOn() && RunServices.coffeeOn(g.svc, g.route.done.length)); }
+function openStall() { if (g.stage === 'break' && routeOn()) openBreak(); else openShop(); }
+function openBreak() {
+  if (g.ui || netGuest()) return;
+  g.ui = 'break'; releaseInputs();
+  renderBreak(); showScreen('breakroom'); sfx('door');
+}
+function leaveBreak() { if (g.ui !== 'break') return; g.ui = null; g.onMat = true; showScreen(null); }
+function renderBreak() {
+  const key = svcVisit(), menu = breakMenuNow(), c = RunServices.breakChoice(svc(), key), p = g.p, A = RunServices.ACTS;
+  $('brMsg').textContent = 'Safe here. ' + Math.max(0, Math.round(p.hp)) + '/' + p.maxHp + ' HP' + (g.breakMsg ? ' · ' + g.breakMsg : '') + '. ' + (c ? 'You chose ' + (c === 'leave' ? 'to skip the activities' : A[c].name) + ' here.' : 'Choose one activity, or leave.');
+  const box = $('brActs'); box.innerHTML = '';
+  menu.acts.forEach((id, i) => {
+    const el = document.createElement('button'); el.className = 'card';
+    el.innerHTML = '<span class="k">BREAK ROOM' + (id === 'nap' ? ' &middot; ALWAYS HERE' : '') + '</span><div class="n">' + A[id].name + '</div><div class="d">' + A[id].desc + '</div><div class="s">' + (i + 1) + '</div>';
+    el.disabled = !!c; if (c) el.style.opacity = c === id ? '1' : '0.4';
+    el.addEventListener('click', () => breakDo(id));
+    box.appendChild(el);
+  });
+  const sv = svc();
+  $('brNote').textContent = (c === 'board' && sv.board ? sv.board.join(' ') + ' ' : '') + (c === 'coffee' && coffeeNow() ? 'Coffee is on through your next Node. ' : '') + 'Your choice here is yours alone.';
+}
+/* one choice, once per Node, recorded before its effect */
+function breakDo(act) {
+  if (g.ui !== 'break' || !act) return false;
+  const key = svcVisit(), menu = breakMenuNow(), r = RunServices.breakChoose(svc(), key, act, menu);
+  if (!r.ok) { sfx('nope'); return false; }
+  svcSet(r.s);
+  const p = g.p, B = RunServices.BREAK;
+  if (act === 'nap') heal(Math.round(p.maxHp * B.nap));
+  else if (act === 'coffee') svcSet(RunServices.coffeeGive(svc(), g.route.done.length));
+  else if (act === 'lunch') { p.maxHp += B.lunch; heal(B.lunch); }
+  else if (act === 'board') { const s2 = JSON.parse(JSON.stringify(svc())); s2.board = boardIntel(); svcSet(s2); }
+  sfx('pick'); renderBreak();
+  return true;
+}
+/* the Bulletin Board: what lies between here and the next fight, and that fight's opponents */
+function boardIntel() {
+  const R = g.route, out = [], seen = new Set(), assign = [], svcs = { merchant: 0, break: 0 };
+  let front = routeNext().slice(), fights = [];
+  while (front.length) {
+    const nxt = [];
+    for (const i of front) {
+      if (seen.has(i)) continue; seen.add(i);
+      const S = R.stops[i]; if (!S) continue;
+      if (S.t === 'mini' || S.t === 'boss' || S.t === 'chair') { fights.push(i); continue; }
+      if (S.t === 'stretch') assign.push(stopZoneName(S.z) + mapProf(S.z) + ' (' + S.n + ' Rooms)');
+      else if (svcs[S.t] !== undefined) svcs[S.t]++;
+      for (const j of stopNextOf(R, i)) nxt.push(j);
+    }
+    front = nxt;
+  }
+  const fname = i => { const S = R.stops[i]; return S.t === 'chair' ? 'the Chief Executive' : (S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : 'Director ' + stopBossName(S.z)) + (S.id && mapCm() ? ' (' + mapDangerText(S.id) + ')' : ''); };
+  if (fights.length) out.push('Next fight: ' + fights.map(fname).join(' or ') + '.');
+  if (assign.length) out.push('Assignments on the way: ' + assign.slice(0, 5).join(', ') + '.');
+  const sv = [svcs.merchant ? svcs.merchant + ' Utility Closet' + (svcs.merchant > 1 ? 's' : '') : '', svcs.break ? svcs.break + ' Break Room' + (svcs.break > 1 ? 's' : '') : ''].filter(Boolean);
+  out.push(sv.length ? 'Services on the way: ' + sv.join(' and ') + '.' : 'No services before that fight.');
+  return out;
+}
+
+/* ----- the Utility Closet ----- */
+function closetHere() { const S = curStop(); return routeOn() && !!S && S.t === 'merchant'; }
+function closetStage() { return g.stage === 'merchant' && closetHere(); }
+function stockOwned(it) {
+  if (it.t === 'charm') return !!hasCharm(it.id);
+  if (it.t === 'insp') return hasInsp(it.id);
+  if (it.t === 'mast') return hasMast(it.id);
+  const d = PW[it.id] || BO[it.id]; return !d || lv(it.id) >= d.max;
+}
+function closetLine() {
+  const r = svc().rsv[0];
+  return r ? 'reserved: ' + svcName(r.t, r.id) + ' (' + r.price + ' gold)' : 'reserve one item for a later Closet';
+}
+/* the Closet's own stock on top of the usual: one eligible Inspiration and one Mastery each roll; on the first roll of a visit, any
+   reservation made at another Closet, and the visit's one under-the-counter deal. Both stay through rerolls (a tag in it.b) */
+function closetStock(st, first, keep) {
+  const all = () => st.concat(keep), have = (t, id) => all().some(it => it.t === t && it.id === id);
+  const I = shuffle(INSPS.filter(Q => !hasInsp(Q.id) && !have('insp', Q.id)))[0]; if (I) st.push({ t: 'insp', id: I.id });
+  const Ms = shuffle(MASTERIES.filter(Q => !hasMast(Q.id) && !have('mast', Q.id)))[0]; if (Ms) st.push({ t: 'mast', id: Ms.id });
+  if (!first) return;
+  const visit = svcVisit();
+  for (const r of RunServices.due(svc(), visit)) {
+    const it = { t: r.t, id: r.id, b: 'rsv', price: r.price };
+    if (stockOwned(it) || (r.t === 'power' && !PW[r.id]) || (r.t === 'boost' && !BO[r.id])) { svcSet(RunServices.unreserve(svc(), r.t, r.id)); g.shopMsg = 'your reservation of ' + svcName(r.t, r.id) + ' lapsed: you already have it'; continue; }
+    keep.push(it);
+  }
+  if (!RunServices.underTaken(svc(), visit)) { const d = underDeal(all()); if (d) keep.push(d); }
+}
+function underDeal(avoid) {
+  const busy = (t, id) => avoid.some(it => it.t === t && it.id === id), out = [];
+  const P = powerChoices(false).filter(Q => PW[Q.id] && !Q.duo && !Q.rule && !Q.evo && !busy('power', Q.id))[0]; if (P) out.push({ t: 'power', id: P.id });
+  const C = charmChoices(3, g.charms.concat(avoid.filter(it => it.t === 'charm').map(it => it.id)))[0]; if (C) out.push({ t: 'charm', id: C.id });
+  const I = shuffle(INSPS.filter(Q => !hasInsp(Q.id) && !busy('insp', Q.id)))[0]; if (I) out.push({ t: 'insp', id: I.id });
+  const Ms = shuffle(MASTERIES.filter(Q => !hasMast(Q.id) && !busy('mast', Q.id)))[0]; if (Ms) out.push({ t: 'mast', id: Ms.id });
+  if (!out.length) return null;
+  const d = out[Math.floor(R() * out.length)]; d.b = 'uc';
+  return d;
+}
+/* a reservation: the item leaves this shelf and waits, at this price, for the next Closet you open (not this one) */
+function reserveItem(i) {
+  if (g.ui !== 'shop' || !closetHere() || netGuest()) return false;
+  const it = g.stock[i]; if (!it || it.b || stockOwned(it)) { sfx('nope'); return false; }
+  const r = RunServices.reserve(svc(), { t: it.t, id: it.id }, itemCost(it), svcVisit());
+  if (!r.ok) { g.shopMsg = r.why; g.shopRsv = false; sfx('nope'); renderShop(); return false; }
+  svcSet(r.s); g.stock.splice(i, 1); g.shopRsv = false;
+  g.shopMsg = 'reserved ' + svcName(it.t, it.id) + ' for a later Closet';
+  sfx('buy'); renderShop();
+  return true;
+}
+function cancelReserve() { const r = svc().rsv[0]; if (!r) return false; svcSet(RunServices.unreserve(svc(), r.t, r.id)); return true; }
+function buyBack(j) {
+  if (g.ui !== 'shop' || !closetHere() || netGuest()) return false;
+  const visit = svcVisit(), x = RunServices.buybacks(svc(), visit)[j];
+  if (!x || freeSlot() >= SLOTS || hasCharm(x.id) || g.gold < x.value) { sfx('nope'); return false; }
+  const r = RunServices.boughtBack(svc(), visit, j); if (!r.ok) return false;
+  svcSet(r.s); g.gold -= x.value;
+  histBuy({ t: 'charm', id: x.id, b: 'buyback' }, x.value);
+  placeCharm(x.id);
+  sfx('buy'); renderShop();
+  return true;
+}
+
+/* ----- Lost & Found ----- */
+function lfGrant(key) { const k = String(key || svcVisit()); if (!Array.isArray(g.lfPass)) g.lfPass = []; if (g.lfPass.indexOf(k) < 0) g.lfPass.push(k); return k; }
+function lfCan(key) { return Array.isArray(g.lfPass) && g.lfPass.indexOf(String(key)) >= 0; }
+function lfBuild() {
+  const pw = {}; for (const k in g.bl) if ((g.bl[k] | 0) > 0 && (PW[k] || BO[k])) pw[k] = g.bl[k] | 0;
+  return { pw, ch: g.charms.slice(0, SLOTS), ms: (g.masts || []).slice(), ins: [g.insp].concat(g.insps || []).filter(Boolean), slots: SLOTS };
+}
+/* a plain build loaded into the globals for a check or an offer, then put back exactly */
+function lfWith(B, fn) {
+  const keep = { bl: g.bl, charms: g.charms, masts: g.masts, mast: g.mast, insp: g.insp, insps: g.insps, fams: g.fams };
+  try {
+    g.bl = Object.assign({}, B.pw); g.charms = B.ch.slice(); while (g.charms.length < SLOTS) g.charms.push(null);
+    g.masts = B.ms.slice(); g.mast = g.masts[0] || null; g.insp = B.ins[0] || null; g.insps = B.ins.slice(1);
+    g.fams = []; for (const P of POWERS) if (g.bl[P.id] && P.fam && g.fams.indexOf(P.fam) < 0) g.fams.push(P.fam);
+    return fn();
+  } finally { Object.assign(g, keep); }
+}
+/* the game's own requirements on a resulting build: every Duo keeps both its families, every evolution its Lv 3 base and its charm */
+function lfCheck(B) {
+  return lfWith(B, () => {
+    for (const id in B.pw) {
+      const P = PW[id]; if (!P) continue;
+      if (P.duo && !P.fams.every(f => famCount(f) > 0)) return P.name + ' needs a ' + P.fams.filter(f => !famCount(f)).map(f => FAM[f].name).join(' and a ') + ' power';
+      if (P.evo && (lv(P.base) < 3 || g.charms.indexOf(P.charm) < 0)) return P.name + ' needs ' + PW[P.base].name + ' Lv 3 and ' + CH[P.charm].name;
+    }
+    return '';
+  });
+}
+const LF_CAT = {
+  typeOf: (t, id) => svcType(t === null || t === undefined ? (PW[id] ? 'power' : 'boost') : t, id),
+  value: (type, id) => type === 'charm' ? CH[id].cost : type === 'boost' ? BO[id].cost : type === 'power' ? TUNE.shopPower : type === 'mastery' ? RunServices.CLOSET.mast : RunServices.CLOSET.insp,
+  max: (type, id) => (type === 'power' || type === 'boost') ? ((PW[id] || BO[id] || {}).max || 1) : 1,
+  check: B => lfCheck(B)
+};
+/* put a resulting build in place. Held effects follow what is held (Big Heart's and Stout's max HP, Dodge's dash charges, the
+   magazine), with no free healing; one-time gifts (Scholar's dice) are neither given again nor taken back */
+function lfApply(B1) {
+  const B0 = lfBuild(), p = g.p, hpOf = B => 20 * (B.pw.heart | 0) + (B.ms.indexOf('stout') >= 0 ? 40 : 0);
+  const d = hpOf(B1) - hpOf(B0);
+  g.bl = Object.assign({}, B1.pw);
+  g.charms = B1.ch.slice(0, SLOTS); while (g.charms.length < SLOTS) g.charms.push(null);
+  g.masts = B1.ms.slice(); g.mast = g.masts[0] || null;
+  g.insp = B1.ins[0] || null; g.insps = B1.ins.slice(1);
+  const fams = g.fams.filter(f => POWERS.some(P => P.fam === f && g.bl[P.id]));
+  for (const P of POWERS) if (g.bl[P.id] && P.fam && fams.indexOf(P.fam) < 0) fams.push(P.fam);
+  g.fams = fams;
+  p.maxHp = Math.max(1, p.maxHp + d); p.hp = Math.max(1, Math.min(p.hp, p.maxHp));
+  p.dashMax = 1 + lv('dodge'); p.dashCharges = Math.min(p.dashCharges, p.dashMax);
+  syncMag(false);
+}
+function lostFoundOpen(key) {
+  key = String(key || svcVisit());
+  if (!lfCan(key) || g.mode !== 'play' || g.ui || netGuest()) return false;
+  g.lf = { key, tab: 'rc', pend: null, draft: null, msg: '' };
+  g.ui = 'lf'; releaseInputs(); renderLf(); showScreen('lostfound'); sfx('door');
+  return true;
+}
+function lostFoundLeave() { if (g.ui !== 'lf') return; g.ui = null; g.lf = null; showScreen(null); }
+function lfTab(t) { if (g.ui !== 'lf' || g.lf.draft) return; g.lf.tab = t; g.lf.pend = null; sfx('pick'); renderLf(); }
+function lfSrc(e) {
+  const k = e.src.k;
+  return k === 'bless' ? 'a power pick' : k === 'level' ? 'a level-up pick' : k === 'charm' ? 'a charm offer' : k === 'mastery' ? 'a mastery pick' : k === 'gift' ? 'a boss gift'
+    : k === 'insp' ? 'your opening inspiration' : k === 'prize' ? 'a boss prize' : 'an offer';
+}
+function lfButton(html, fn, off) { const el = document.createElement('button'); el.className = 'card'; el.innerHTML = html; el.disabled = !!off; if (off) el.style.opacity = '0.5'; el.addEventListener('click', fn); return el; }
+function lfRowBtn(label, fn, ghost) { const b = document.createElement('button'); b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = label; b.addEventListener('click', fn); $('lfRow').appendChild(b); return b; }
+function renderLf() {
+  const L = g.lf, s = svc(), B = lfBuild(), open = RunServices.visitOpen(s, L.key);
+  for (const b of $('lfTabs').children) b.classList.toggle('on', b.dataset.t === L.tab);
+  $('lfTabs').style.display = L.draft ? 'none' : '';
+  const box = $('lfBody'); box.innerHTML = ''; $('lfRow').innerHTML = '';
+  $('lfHead').textContent = (L.msg ? L.msg + ' ' : '') + (open ? 'One claim per visit. Nothing here costs gold or touches the Workshop.' : 'You have made this visit\u2019s claim.');
+  if (L.draft) return renderLfDraft();
+  if (L.pend) {
+    const P = L.pend;
+    box.appendChild(lfButton('<span class="k">PREVIEW</span><div class="n">' + P.title + '</div><div class="d">' + P.lines.join('<br>') + '</div>', () => {}, false));
+    lfRowBtn('Confirm', () => (P.kind === 'rc' ? lfDoReclaim() : lfDoRebuild()));
+    lfRowBtn('Cancel', () => { L.pend = null; sfx('pick'); renderLf(); }, true);
+    return;
+  }
+  if (L.tab === 'rc') {
+    const list = RunServices.reclaimable(s, B, LF_CAT);
+    if (s.hist.legacy) { const n = document.createElement('div'); n.className = 'small'; n.textContent = 'This run started before offers were recorded, so earlier picks cannot be reclaimed. Rebuild still works.'; box.appendChild(n); }
+    if (!list.length) { const n = document.createElement('div'); n.className = 'small'; n.textContent = 'Nothing to reclaim: no recorded offer has an item you still hold and an alternative you passed on.'; box.appendChild(n); return; }
+    for (const r of list) for (const a of r.alts) {
+      box.appendChild(lfButton('<span class="k">RECLAIM &middot; ' + lfSrc(r.entry).toUpperCase() + '</span><div class="n">' + svcName(a.t, a.id) + '</div><div class="d">You took ' + svcName(r.entry.taken.t, r.entry.taken.id) + (r.entry.taken.n > 1 ? ' (' + r.entry.taken.n + ' levels)' : '') + ' instead.' + (a.ok ? '' : ' <b>' + a.why + '</b>') + '</div>',
+        () => lfPendReclaim(r.entry.id, a.i), !a.ok || !open));
+    }
+    return;
+  }
+  const bud = RunServices.budget(s, B, LF_CAT), T = { power: 'power levels', boost: 'boost levels', charm: 'charms', mastery: 'masteries', insp: 'inspirations' };
+  const n = document.createElement('div'); n.className = 'small';
+  n.textContent = 'Redraft your build within what you have earned: ' + RunServices.TYPES.filter(t => bud[t].n).map(t => bud[t].n + ' ' + T[t] + ' worth ' + bud[t].v).join(', ') + '. You can cancel at any point before confirming.';
+  box.appendChild(n);
+  lfRowBtn('Start a rebuild', lfDraftStart).disabled = !open || !RunServices.count(B);
+}
+function lfPendReclaim(eid, ai) {
+  const L = g.lf, s = svc(), e = RunServices.entries(s).find(x => x.id === eid); if (!e) return;
+  const p = RunServices.reclaimPreview(s, lfBuild(), LF_CAT, e, ai);
+  if (!p.ok) { L.msg = p.why; sfx('nope'); renderLf(); return; }
+  L.pend = { kind: 'rc', eid, ai, title: 'Swap ' + svcName(p.give.t, p.give.id) + ' for ' + svcName(p.get.t, p.get.id),
+    lines: ['Give up: ' + svcName(p.give.t, p.give.id) + (p.give.n > 1 ? ' (' + p.give.n + ' levels)' : '') + '.', 'Get: ' + svcName(p.get.t, p.get.id) + (p.get.n > 1 ? ' (' + p.get.n + ' levels)' : '') + '.',
+      p.get.t === 'charm' ? 'It sells for at most ' + Math.max(1, Math.floor(p.cap * priceMul() / 2)) + ' gold.' : 'No gold changes hands.', 'This offer cannot be reclaimed again.'] };
+  sfx('pick'); renderLf();
+}
+function lfDoReclaim() {
+  const L = g.lf, P = L && L.pend; if (!P || P.kind !== 'rc') return false;
+  const r = RunServices.reclaim(svc(), lfBuild(), LF_CAT, P.eid, P.ai, L.key, L.key + ':rc:' + P.eid + ':' + P.ai);
+  L.pend = null;
+  if (!r.ok) { L.msg = r.why; sfx('nope'); renderLf(); return false; }
+  svcSet(r.s); lfApply(r.B);
+  L.msg = 'Swapped ' + svcName(r.give.t, r.give.id) + ' for ' + svcName(r.get.t, r.get.id) + '.';
+  sfx('buy'); renderLf();
+  return true;
+}
+/* Rebuild as a draft: one card per earned acquisition, type by type (inspirations, masteries, power levels, boost levels, charms),
+   each offer within what is left of that type's count and worth. Nothing changes until the preview is confirmed */
+const LF_ORDER = ['insp', 'mastery', 'power', 'boost', 'charm'];
+function lfDraftStart() {
+  const L = g.lf, s = svc(), B0 = lfBuild(); if (!RunServices.visitOpen(s, L.key)) return;
+  const bud = RunServices.budget(s, B0, LF_CAT), plan = [];
+  for (const t of LF_ORDER) for (let i = 0; i < bud[t].n; i++) plan.push(t);
+  L.draft = { B0, B: RunServices.blankBuild(SLOTS), plan, at: 0, offer: null, seed: CampaignMap.hash(L.key + ':rebuild') };
+  lfDraftOffer(); sfx('pick'); renderLf();
+}
+function lfLeft(D, t) { const a = RunServices.budget(svc(), D.B0, LF_CAT)[t], b = RunServices.budget({ cap: {} }, D.B, LF_CAT)[t]; return { n: a.n - b.n, v: a.v - b.v }; }
+function lfDraftOffer() {
+  const D = g.lf.draft;
+  while (D.at < D.plan.length) {
+    const t = D.plan[D.at], left = lfLeft(D, t), fits = (tt, id) => left.n >= 1 && LF_CAT.value(tt, id) <= left.v && !RunServices.baseCheck(RunServices.give(D.B, tt, id, 1), Object.assign({}, LF_CAT, { check: null }));
+    const list = sideRoll(D.seed + D.at * 7919, () => lfWith(D.B, () => {
+      if (t === 'insp') return shuffle(INSPS.filter(I => !hasInsp(I.id))).map(I => I.id);
+      if (t === 'mastery') return shuffle(MASTERIES.filter(M2 => !hasMast(M2.id))).map(M2 => M2.id);
+      if (t === 'boost') return shuffle(BOOSTS.filter(b => lv(b.id) < b.max)).map(b => b.id);
+      if (t === 'charm') return charmChoices(8, g.charms).map(c => c.id);
+      const a = powerChoices(false).map(P => P.id), b = powerChoices(false).map(P => P.id);
+      return a.concat(b.filter(id => a.indexOf(id) < 0));
+    })).filter(id => fits(t, id)).slice(0, 3);
+    if (list.length) { D.offer = list; return; }
+    D.at++;
+  }
+  D.offer = null;
+}
+function lfDraftPick(id) {
+  const D = g.lf && g.lf.draft; if (!D || !D.offer || D.offer.indexOf(id) < 0) return false;
+  D.B = RunServices.give(D.B, D.plan[D.at], id, 1); D.at++; lfDraftOffer(); sfx('pick'); renderLf();
+  return true;
+}
+function lfDraftSkip() { const D = g.lf && g.lf.draft; if (!D) return; D.at++; lfDraftOffer(); renderLf(); }
+function lfDraftCancel() { if (!g.lf) return; g.lf.draft = null; g.lf.pend = null; g.lf.msg = 'Rebuild cancelled. Your build is as it was.'; sfx('pick'); renderLf(); }
+function renderLfDraft() {
+  const L = g.lf, D = L.draft, box = $('lfBody');
+  if (D.offer) {
+    const t = D.plan[D.at], left = lfLeft(D, t), K = { power: 'power', boost: 'boost', charm: 'charm', mastery: 'mastery', insp: 'gift' };
+    $('lfHead').textContent = 'Rebuild: pick ' + (D.at + 1) + ' of ' + D.plan.length + ' · ' + left.n + ' left of this kind, worth ' + left.v + '.';
+    for (const id of D.offer) {
+      const obj = t === 'charm' ? CH[id] : t === 'power' ? PW[id] : t === 'boost' ? BO[id] : t === 'mastery' ? MASTERIES.find(M2 => M2.id === id) : Object.assign({}, INSPS.find(I => I.id === id), { gk: 'insp' });
+      const el = lfWith(D.B, () => cardEl(obj, K[t]));
+      el.addEventListener('click', () => lfDraftPick(id));
+      box.appendChild(el);
+    }
+    lfRowBtn('Skip this pick', lfDraftSkip, true);
+    lfRowBtn('Cancel rebuild', lfDraftCancel, true);
+    return;
+  }
+  const why = RunServices.rebuildCheck(svc(), D.B0, D.B, LF_CAT), df = RunServices.diff(D.B0, D.B), nm = x => svcName(x.k === 'pw' ? null : x.k === 'ch' ? 'charm' : x.k === 'ms' ? 'mastery' : 'insp', x.id) + (x.n > 1 ? ' x' + x.n : '');
+  $('lfHead').textContent = 'Rebuild preview. Nothing has changed yet.';
+  box.appendChild(lfButton('<span class="k">PREVIEW</span><div class="n">Your rebuilt build</div><div class="d">Give up: ' + (df.lost.map(nm).join(', ') || 'nothing') + '.<br>Get: ' + (df.got.map(nm).join(', ') || 'nothing') + '.' + (why ? '<br><b>' + why + '</b>' : '') + '</div>', () => {}, false));
+  const c = lfRowBtn('Confirm rebuild', lfDoRebuild); c.disabled = !!why;
+  lfRowBtn('Cancel rebuild', lfDraftCancel, true);
+}
+function lfDoRebuild() {
+  const L = g.lf, D = L && L.draft; if (!D || D.offer) return false;
+  const r = RunServices.rebuild(svc(), D.B0, D.B, LF_CAT, L.key, L.key + ':rb');
+  if (!r.ok) { L.msg = r.why; sfx('nope'); renderLf(); return false; }
+  svcSet(r.s); lfApply(r.B); L.draft = null;
+  L.msg = 'Rebuilt: ' + r.diff.got.length + ' new, ' + r.diff.lost.length + ' given up.';
+  sfx('buy'); renderLf();
+  return true;
 }
 
 /* ================= SHOP ================= */
@@ -29083,9 +29798,15 @@ function rollStockNow() {
   if (pw) st.push({ t: 'power', id: pw.id });
   shuffle(BOOSTS.filter(b => lv(b.id) < b.max)).slice(0, 2).forEach(b => st.push({ t: 'boost', id: b.id }));
   if (first) wkBonusStock(st, keep);
+  if (closetHere()) closetStock(st, first, keep);   // Task 11: the Utility Closet's Inspiration, Mastery, deal and reservations
   g.stock = st.concat(keep);
 }
-function itemCost(it) { const c = it.t === 'heal' ? it.cost : it.t === 'charm' ? CH[it.id].cost : it.t === 'power' ? TUNE.shopPower : BO[it.id].cost; return Math.max(1, Math.round(c * priceMul())); }
+function itemCost(it) {
+  if (it.b === 'rsv' && it.price > 0) return it.price;   // a reservation keeps the price it was made at
+  const c = it.t === 'heal' ? it.cost : it.t === 'charm' ? CH[it.id].cost : it.t === 'power' ? TUNE.shopPower : it.t === 'insp' ? RunServices.CLOSET.insp : it.t === 'mast' ? RunServices.CLOSET.mast : BO[it.id].cost;
+  const v = Math.max(1, Math.round(c * priceMul()));
+  return it.b === 'uc' ? Math.max(1, Math.round(v * RunServices.CLOSET.under)) : v;
+}
 function openShop() {
   g.ui = 'shop'; g.sel = -1;
   releaseInputs();
@@ -29100,11 +29821,16 @@ function openShop() {
   showScreen('shop');
   sfx('door');
 }
-function leaveShop() { if (g.ui !== 'shop') return; g.ui = null; g.onMat = true; showScreen(null); }
-function sellValue(id) { return Math.max(1, Math.floor(CH[id].cost * priceMul() / 2)); }
+function leaveShop() { if (g.ui !== 'shop') return; g.ui = null; g.onMat = true; g.shopRsv = false; showScreen(null); }
+function sellValue(id) {
+  const v = Math.max(1, Math.floor(CH[id].cost * priceMul() / 2)), cap = g.svc && g.svc.cap ? g.svc.cap[id] : undefined;
+  return typeof cap === 'number' && cap >= 0 ? Math.min(v, Math.max(1, Math.floor(cap * priceMul() / 2))) : v;   // Task 11: a reclaimed charm sells for no more than what was given up
+}
 function renderShop() {
-  const tab = g.shopTab || 'up', p = g.p;
-  $('shopGold').textContent = g.gold + ' gold · ' + Math.max(0, p.hp) + '/' + p.maxHp + ' HP' + (g.shopMsg ? ' · ' + g.shopMsg : '');
+  const tab = g.shopTab || 'up', p = g.p, closet = closetHere();
+  $('shopTitle').textContent = closet ? 'Utility Closet' : 'Shop';
+  $('shopGold').textContent = g.gold + ' gold · ' + Math.max(0, p.hp) + '/' + p.maxHp + ' HP' + (g.shopMsg ? ' · ' + g.shopMsg : '') + (closet ? ' · ' + closetLine() : '');
+  const rb = $('rsvBtn'); rb.style.display = closet && tab !== 'hp' ? '' : 'none'; rb.textContent = g.shopRsv ? 'Reserving: tap an item' : 'Reserve for later'; rb.classList.toggle('on', !!g.shopRsv);
   for (const b of $('shopTabs').children) b.classList.toggle('on', b.dataset.t === tab);
   $('shopCharmBox').style.display = tab === 'ch' ? '' : 'none';
   $('sellBtn').style.display = tab === 'ch' ? '' : 'none';
@@ -29156,15 +29882,28 @@ function renderShop() {
       if (full) note += ' · Select a slot and sell first';
       else { const nx = g.charms.slice(); nx[freeSlot()] = it.id; note += ' · Plain ' + plain + ' &rarr; ' + plainHit(nx, Math.max(0, g.gold - cost)) + ' · Boss combo ' + Math.round(100 * best) + ' &rarr; ' + Math.round(100 * charmPreview(nx, Math.max(0, g.gold - cost))); }
     } else if (it.t === 'power') el = cardEl(PW[it.id], 'power');
+    else if (it.t === 'insp') el = cardEl(Object.assign({}, INSPS.find(I => I.id === it.id), { gk: 'insp' }), 'gift');
+    else if (it.t === 'mast') el = cardEl(MASTERIES.find(M2 => M2.id === it.id), 'mastery');
     else el = cardEl(BO[it.id], 'boost');
-    if (it.b) el.innerHTML = '<span class="k" style="color:#7ef2c0">BONUS &middot; ' + (it.b === 'lost' ? 'LOST AND FOUND' : 'WORKSHOP BLUEPRINT') + '</span>' + el.innerHTML;
-    el.innerHTML += '<div class="s">' + note + '</div>';
-    el.disabled = (it.t === 'charm' ? full || !!hasCharm(it.id) : lv(it.id)>=(PW[it.id]||BO[it.id]).max) || g.gold < cost;
+    if (it.b) el.innerHTML = '<span class="k" style="color:#7ef2c0">' + (it.b === 'uc' ? 'UNDER THE COUNTER &middot; ' + Math.round((1 - RunServices.CLOSET.under) * 100) + '% OFF' : it.b === 'rsv' ? 'RESERVED FOR YOU' : 'BONUS &middot; ' + (it.b === 'lost' ? 'LOST AND FOUND' : 'WORKSHOP BLUEPRINT')) + '</span>' + el.innerHTML;
+    el.innerHTML += '<div class="s">' + note + (g.shopRsv && closet ? (it.b ? ' · cannot be reserved' : ' · tap to reserve') : '') + '</div>';
+    el.disabled = g.shopRsv && closet ? !!it.b || stockOwned(it) : (it.t === 'charm' ? full || !!hasCharm(it.id) : stockOwned(it)) || g.gold < cost;
     if (el.disabled) el.style.opacity = '0.5';
-    el.addEventListener('click', () => buy(i));
+    el.addEventListener('click', () => (g.shopRsv && closetHere() ? reserveItem(i) : buy(i)));
     fs.appendChild(el);
   });
   if (!shown) { const e = document.createElement('div'); e.className = 'small'; e.textContent = 'Sold out. Reroll for more.'; fs.appendChild(e); }
+  if (tab === 'ch' && closet) {   /* Task 11: what you sold here, back for exactly what it paid, until you leave this Closet */
+    const l = RunServices.buybacks(svc(), svcVisit());
+    if (l.length) { const h = document.createElement('div'); h.className = 'sh'; h.textContent = 'BUY BACK · FOR WHAT YOU GOT, UNTIL YOU LEAVE'; fs.appendChild(h); }
+    l.forEach((x, j) => {
+      const el = cardEl(CH[x.id], 'charm');
+      el.innerHTML = '<span class="k" style="color:#7ef2c0">BUY BACK</span>' + el.innerHTML + '<div class="s">' + x.value + ' gold' + (full ? ' · Select a slot and sell first' : '') + '</div>';
+      el.disabled = full || !!hasCharm(x.id) || g.gold < x.value; if (el.disabled) el.style.opacity = '0.5';
+      el.addEventListener('click', () => buyBack(j));
+      fs.appendChild(el);
+    });
+  }
 }
 function tapSlot(i) {
   if (g.ui !== 'shop') return;
@@ -29176,14 +29915,19 @@ function tapSlot(i) {
 function buy(i) {
   if (g.ui !== 'shop') return false;
   const it = g.stock[i]; if (!it) return false;
-  if(it.t!=='charm' && lv(it.id)>=(PW[it.id]||BO[it.id]).max)return false;
+  if (it.t !== 'charm' && stockOwned(it)) return false;
   if (it.t === 'charm' && (freeSlot()>=SLOTS || hasCharm(it.id))) return false;
   const cost = itemCost(it);
   if (g.gold < cost) { sfx('nope'); return false; }
   g.gold -= cost;
+  histBuy(it, cost);   // Task 11: recorded before the grant
   const nf = g.fams.length;
-  if (it.t === 'charm') placeCharm(it.id);
+  if (it.t === 'charm') { placeCharm(it.id); if (g.svc && g.svc.cap) delete g.svc.cap[it.id]; }
+  else if (it.t === 'insp') gainInsp(it.id);
+  else if (it.t === 'mast') gainMast(it.id);
   else gainPower(it.id);
+  if (it.b === 'uc') svcSet(RunServices.takeUnder(svc(), svcVisit()));
+  if (it.b === 'rsv') svcSet(RunServices.unreserve(svc(), it.t, it.id));
   if (it.id === 'pockets') syncMag(false);
   g.stock.splice(i, 1);
   sfx('buy'); renderShop();
@@ -29191,7 +29935,9 @@ function buy(i) {
 }
 function sellSel() {
   if (g.ui !== 'shop' || g.sel < 0 || !g.charms[g.sel]) return;
-  g.gold += sellValue(g.charms[g.sel]); g.charms[g.sel] = null; g.sel = -1;
+  const sv = sellValue(g.charms[g.sel]);
+  if (closetHere()) svcSet(RunServices.sold(svc(), svcVisit(), g.charms[g.sel], sv));   // Task 11: the buyback ledger, this visit only
+  g.gold += sv; g.charms[g.sel] = null; g.sel = -1;
   sfx('coin'); renderShop();
 }
 function reroll() {
@@ -29220,7 +29966,7 @@ function buildSigns() {
     g.signs.push({ el, x: d.x, y: 0.05, z: -D + 1.25, door: d.kind !== 'boss' });
   }
   const el = document.createElement('div');
-  el.className = 'sign shop'; el.innerHTML = '<b>SHOP</b>step on the mat';
+  el.className = 'sign shop'; el.innerHTML = g.stage === 'break' && routeOn() ? '<b>BREAK ROOM</b>step on the mat' : closetStage() ? '<b>UTILITY CLOSET</b>step on the mat' : '<b>SHOP</b>step on the mat';
   box.appendChild(el);
   g.signs.push({ el, x: STALL.x, y: 0.05, z: STALL.z + 1.35 });
 }
@@ -29270,7 +30016,8 @@ function update(dt) {
     if (g.mwFinal) updateWorld(dt);   // the final confrontation is fought here: shots fly, fires and blasts land
     for (const h of g.hearts) h.life = 99;
     const dm = Math.hypot(p.x - STALL.x, p.z - STALL.z);
-    if (dm < STALL.r && !g.mwFinal) { if (!g.onMat) { g.onMat = true; openShop(); } }
+    if (breakSafe()) svcSweep();   // Task 11: nothing hostile lasts a moment in a Break Room
+    if (dm < STALL.r && !g.mwFinal) { if (!g.onMat) { g.onMat = true; openStall(); } }
     else if (dm > STALL.r + 0.25) g.onMat = false;
     const V = g.mwFinal || doorGuest() ? [] : voteVoters();
     if (V.length > 1) {   // Task 8: a shared run votes at the gates
@@ -29448,7 +30195,7 @@ function updateHud() {
   if (g.trans > 0) fo = g.trans > 0.35 ? (0.7 - g.trans) / 0.35 : g.trans / 0.35;
   $('fade').style.opacity = clamp(fo, 0, 1).toFixed(2);
 }
-function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'lostfound', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function startGame(level) {
   showScreen(null);
   HTML.classList.add('ingame');
@@ -29579,7 +30326,7 @@ function pauseGame() {
 function resumeGame() {
   if (g.mode !== 'pause') return;
   g.mode = 'play';
-  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : null);
+  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : g.ui === 'break' ? 'breakroom' : g.ui === 'lf' ? 'lostfound' : null);
   last = performance.now();
 }
 function endRun(win) {
@@ -29621,6 +30368,8 @@ document.addEventListener('keydown', e => {
   if (g.mode === 'win' || g.mode === 'lose') { if (c === 'Enter') { ensureAudio(); startGame(g.level); } return; }
   if (c === 'Escape' || c === 'KeyP') {
     if (g.ui === 'shop' && g.mode === 'play') { leaveShop(); e.preventDefault(); return; }
+    if (g.ui === 'break' && g.mode === 'play') { leaveBreak(); e.preventDefault(); return; }
+    if (g.ui === 'lf' && g.mode === 'play') { lostFoundLeave(); e.preventDefault(); return; }
     if (g.mode === 'play') pauseGame(); else if (g.mode === 'pause') resumeGame();
     e.preventDefault(); return;
   }
@@ -29632,6 +30381,8 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (g.ui === 'shop') { if (c === 'Enter') leaveShop(); return; }
+  if (g.ui === 'break') { const m = /^(?:Digit|Numpad)([123])$/.exec(c); if (m) breakDo(breakMenuNow().acts[+m[1] - 1]); else if (c === 'Enter') leaveBreak(); return; }
+  if (g.ui === 'lf') return;
   if (kbAny(c)) e.preventDefault();
   if (!e.repeat) kbPress(c);
   keys[c] = true;
@@ -29832,6 +30583,10 @@ $('quitBtn').addEventListener('click', toMenu);
 $('againBtn').addEventListener('click', () => { ensureAudio(); startGame(g.level); });
 $('menuBtn').addEventListener('click', toMenu);
 $('leaveBtn').addEventListener('click', leaveShop);
+$('brLeave').addEventListener('click', leaveBreak);
+$('lfLeave').addEventListener('click', lostFoundLeave);
+$('rsvBtn').addEventListener('click', () => { if (g.ui !== 'shop' || !closetHere()) return; g.shopRsv = !g.shopRsv; sfx('pick'); renderShop(); });
+for (const b of $('lfTabs').children) b.addEventListener('click', () => lfTab(b.dataset.t));
 $('diceBtn').addEventListener('click', () => diceTap());
 function buildPractice() {
   const box = $('practiceList'); box.innerHTML = '';
