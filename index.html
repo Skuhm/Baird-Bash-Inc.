@@ -7401,8 +7401,10 @@ function roomEnd(won, why) {
     if (g.roomHits === 0) g.clean++;
     if (!g.mini) loungeEarn();   // Task 12: a clean Assignment Room earns the Executive Pass
     g.score += (g.mini ? 1200 : 500) + Math.max(0, Math.round(600 - 12 * g.roomT));
-    if (g.mini) { wkEvent('mini', rvTag()); riskBeat('mini:crawl'); }   // Task 14: a Review's extra pay, the profile's record
-    else { wkEvent('room', { c: g.roomHits === 0 ? 1 : 0 }); g.wkRoomPick = g.roomN | 0; if (bty && g.roomHits === 0) wkBountyWin(); }
+    wkBatch(() => {   // 07.41: the encounter's events settle in one write
+      if (g.mini) { wkEvent('mini', rvTag()); riskBeat('mini:crawl'); }   // Task 14: a Review's extra pay, the profile's record
+      else { wkEvent('room', { c: g.roomHits === 0 ? 1 : 0 }); g.wkRoomPick = g.roomN | 0; if (bty && g.roomHits === 0) wkBountyWin(); }
+    });
     if (g.mini) { banner(CRAWL_MINI.name.toUpperCase() + ' DOWN', '', g.stars, 1.6); }
     sfx('clear');
     g.queue = [g.reward || 'bless']; g.reward = null;   // v98: one pick per room, the reward on the door you took
@@ -8075,15 +8077,34 @@ function updateStatus(e, dt) {
   }
   if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) e.slow = 0; }
   if (e.frozen > 0) e.frozen -= dt;
-  if(e.burn)withP(g.ps.includes(e.burnOwner)?e.burnOwner:g.p,()=>tickBurn(e,dt));
-  if(!e.dead && e.shock)withP(g.ps.includes(e.shockOwner)?e.shockOwner:g.p,()=>tickShock(e,dt));
+  if(e.burn){ if(e.burnD!==undefined && !g.ps.includes(e.burnOwner)) tickAway(e,dt,'burn'); else withP(g.ps.includes(e.burnOwner)?e.burnOwner:g.p,()=>tickBurn(e,dt)); }
+  if(!e.dead && e.shock){ if(e.shockD!==undefined && !g.ps.includes(e.shockOwner)) tickAway(e,dt,'shock'); else withP(g.ps.includes(e.shockOwner)?e.shockOwner:g.p,()=>tickShock(e,dt)); }
+}
+/* Audit 2 02.32 (re-audit): a burn or shock that travelled with a hero (an invasion visit) from a world where its owner stays behind keeps
+   ticking here with the amounts its owner's build gave it when the hero left (burnD, shockD), through the hero's own defenses. Only a
+   hero who travelled carries burnD or shockD; foes never do */
+function burnTickAmt(e) { return TUNE.burnDmg*e.burn+(hasCharm('kiln')?Math.floor((g.syn.kiln||0)/15):0); }
+function shockPulseAmt(e) {
+  let d = V3([0, 3, 5, 7], Math.max(1, famCount('volt'))) * 0.5 * e.shock;
+  d *= 1 + V3([0, 30, 50, 70], lv('overload')) / 100;
+  return d+(hasCharm('battery')?Math.floor((g.syn.battery||0)/25):0);
+}
+function tickAway(e, dt, k) {
+  if (k === 'burn') {
+    e.burnT -= dt; e.burnTick -= dt;
+    if (e.burnTick <= 1e-8) { e.burnTick += TUNE.burnTick; if (pvpHurt(e, e.burnD, 0, 0, null, true)) { const P = popAt(e); pop(fmt(PVP_LAST), P[0] + 0.3, P[1] - 0.2, P[2], 'ember'); } }
+    if (e.burnT <= 1e-8) { e.burn = 0; e.burnTick = 0; }
+  } else {
+    e.shockT -= dt; e.shockTick -= dt;
+    if (e.shockTick <= 1e-8) { e.shockTick += 0.5; if (pvpHurt(e, e.shockD, 0, 0, null, true)) { const P = popAt(e); pop(fmt(PVP_LAST), P[0] - 0.3, P[1] - 0.2, P[2], 'volt'); } }
+    if (e.shockT <= 1e-8) { e.shock = 0; e.shockTick = 0; }
+  }
 }
 function tickBurn(e,dt) {
     e.burnT -= dt; e.burnTick -= dt;
     if (e.burnTick <= 1e-8) {
       e.burnTick += TUNE.burnTick;
-      const extra=hasCharm('kiln')?Math.floor((g.syn.kiln||0)/15):0;
-      const tick=TUNE.burnDmg*e.burn+extra;
+      const tick=burnTickAmt(e);
       const twice=hasCharm('bellows')&&PR()<.25;
       damageEnemy(e,tick,0,0,0,null);
       const d=twice && !e.dead && damageEnemy(e,tick,0,0,0,null) ? tick*2 : tick;
@@ -8094,11 +8115,7 @@ function tickBurn(e,dt) {
 }
 function tickShock(e,dt) {
     e.shockT -= dt; e.shockTick -= dt;
-    const pulse=()=>{
-      let d = V3([0, 3, 5, 7], Math.max(1, famCount('volt'))) * 0.5 * e.shock;
-      d *= 1 + V3([0, 30, 50, 70], lv('overload')) / 100;
-      return d+(hasCharm('battery')?Math.floor((g.syn.battery||0)/25):0);
-    };
+    const pulse=()=>shockPulseAmt(e);
     if (e.shockTick <= 1e-8) {
       e.shockTick += 0.5;
       const d=pulse();
@@ -17083,7 +17100,7 @@ function swPickStep() {
   const it = swS.pendQ.shift();
   swS.blSum = swBlSum(); swS.lvlOpen = it.lvl;
   const ch = swChoices(it.k === 'level');
-  if (ch.length) showPick(it.k, ch);
+  if (ch.length) { duoSeenMark(ch); showPick(it.k, ch); }   // Audit 2 07.90 (re-audit): a hand shown here counts in the Duo rotation too
   else { g.queue.unshift(it.k); if (!openNextPick()) return false; }
   swS.picking = true;
   const t = $('pickTitle'), h = $('pickHint');
@@ -20974,13 +20991,37 @@ const CampaignMap = (() => {
   function offer(cm) { const r = cm.run; return { at: r.cur || r.at, rev: r.rev + (r.cur ? 1 : 0), sig: cm.map.sig || null }; }
   // stop i is finished: recorded once; a repeat, or a stop never entered, changes nothing
   function settleStop(cm, route, i, won) { const id = nodeOfStop(route, i); if (!id || cm.run.cur !== id) return cm; return { map: cm.map, run: finish(cm.map, cm.run, id, { won: won !== false }) }; }
-  // a run's result goes into the save once: runs and wins count once per run id, practice never, a win only as 'win'
+  // a run's result goes into the save once: runs and wins count once per run id, practice never, a win only as 'win'.
+  // Audit 2 07.43 (re-audit): ended keeps the newest 64 run ids in full; endH keeps a 9-character fingerprint of every run counted
+  // (END_H_MAX of them, about 90 KB at most), so a result replayed long after its id left ended still counts once. A run id still in
+  // ended is fingerprinted too as soon as another run is counted, so ids counted by an older build stay covered once they leave ended
+  const END_H = 9, END_H_MAX = 10000;
+  function endHash(id) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+    for (let i = 0; i < id.length; i++) { const c = id.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
+    return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(END_H, '0');
+  }
+  function endHList(t) {
+    if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return [];
+    const out = []; for (let i = 0; i + END_H <= t.length; i += END_H) out.push(t.slice(i, i + END_H));
+    return out;
+  }
+  // join two fingerprint lists (each only grows), oldest first, newest kept when over the cap
+  function endHJoin(a, b) {
+    const seen = new Set(), out = [];
+    for (const h of endHList(a).concat(endHList(b))) if (!seen.has(h)) { seen.add(h); out.push(h); }
+    return out.slice(-END_H_MAX).join('');
+  }
   function recordEnd(saveData, run) {
-    const d = saveData || {}, S = { runs: confirmedWins(d.runs), wins: confirmedWins(d.wins), ended: (Array.isArray(d.ended) ? d.ended : []).filter(x => typeof x === 'string').slice(-64) };
-    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0) return { save: S, counted: false, won: false };
+    const d = saveData || {}, S = { runs: confirmedWins(d.runs), wins: confirmedWins(d.wins), ended: (Array.isArray(d.ended) ? d.ended : []).filter(x => typeof x === 'string').slice(-64), endH: endHJoin(d.endH, '') };
+    const have = () => new Set(endHList(S.endH));
+    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0 || have().has(endHash(run.runId))) return { save: S, counted: false, won: false };
     const won = run.end === 'win';
     S.runs++; if (won) S.wins++;
     S.ended.push(run.runId); if (S.ended.length > 64) S.ended.splice(0, S.ended.length - 64);
+    const known = have(); let add = '';
+    for (const id of S.ended) { const h = endHash(id); if (!known.has(h)) { known.add(h); add += h; } }
+    S.endH = endHJoin(S.endH, add);
     return { save: S, counted: true, won };
   }
 
@@ -21062,7 +21103,7 @@ const CampaignMap = (() => {
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,
-    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng,
+    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHJoin, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();
 /* ================= SECRETS (Task 15 of BBI-Claude-Tasks-10-18.md) =================
@@ -23676,11 +23717,17 @@ function mapAhead(id) {
   const f = CampaignMap.fightsFrom(cm.map, id);
   return [mapDangerText(id), f.length ? 'then ' + f.map(x => mapLook(x).name).join(' or ') : ''].filter(Boolean).join(' · ');
 }
-/* a merchant's first stock on a solo map run comes from its node's seed: parallel merchants differ, a replayed run repeats it */
+/* a merchant's first stock on a map run comes from its node's seed: parallel merchants differ, a replayed run repeats it.
+   Audit 2 06.15 (re-audit): a shared run too (it used to roll ordinary stock there). Every phone plays the same shared step, so every
+   phone draws the same stock; the first hero's stock uses the node's seed as a solo run does, and each other hero gets their own stream
+   from it (their shelves differ, and each is the same on every replay). The roll runs on its own stream (sideRoll), so it never shifts
+   the rolls that follow */
 function mapStockSeed() {
-  if (coopOn() || WKNET.on()) return 0;
   const cm = mapCm(), S = curStop();
-  return cm && S && S.t === 'merchant' && Number.isInteger(S.seed) ? S.seed : 0;
+  if (!(cm && S && S.t === 'merchant' && Number.isInteger(S.seed))) return 0;
+  if (!(coopOn() || WKNET.on())) return S.seed;
+  const i = Math.max(0, WKNET.idx(g.p));
+  return i ? (wkHash(S.seed >>> 0, 0x5eed0 + i) || 1) : S.seed;
 }
 function mapSettle(i, won) { const cm = mapCm(); if (cm) g.route.cm = CampaignMap.settleStop(cm, g.route, i, won); }
 function mapHex(c) { return '#' + (c >>> 0).toString(16).padStart(6, '0'); }
@@ -24236,13 +24283,15 @@ function mwCpKo(b) {
    still (the existing stun), a mark makes them take more. Allies (mpCanHit) are never touched. Quick Online versus keeps its own rules */
 let PVP_LAST = 0;
 const HERO_ST = ['burn', 'burnT', 'burnTick', 'burnOwner', 'shock', 'shockT', 'shockTick', 'shockOwner', 'slow', 'slowT', 'slowOwner', 'chilled', 'stag', 'frozen',
-  'markT', 'markP', 'markOwner', 'heldMark', 'linger', 'pins', 'stBy'];
+  'markT', 'markP', 'markOwner', 'heldMark', 'linger', 'pins', 'stBy', 'burnD', 'shockD'];
+const HERO_ST_OWN = ['burnOwner', 'shockOwner', 'slowOwner', 'markOwner', 'stBy'];   // fields that point at a hero (they travel as that hero's seat)
 function pvpHero(e) { return !!(g.pvp && !versus && e && e.seat >= 0 && g.ps.indexOf(e) >= 0); }
 /* the hostile heroes the current hero's area payoffs can reach */
 function pvpFoes() { const a = g.p; return g.pvp && !versus && a ? g.ps.filter(q => q !== a && !q.dead && !q.down && mpCanHit(a, q)) : []; }
-function pvpHurt(b, dmg, kx, kz, x) {
-  const a = g.p, direct = !!x && x.src !== 'multi';   // an echo is a follow-up: it lands through hit protection and never sets it
-  if (!a || a === b || !mpCanHit(a, b)) return false;
+function pvpHurt(b, dmg, kx, kz, x, away) {
+  const a = g.p, direct = !away && !!x && x.src !== 'multi';   // an echo is a follow-up: it lands through hit protection and never sets it
+  if (away) { if (b.dead || b.down || b.mwOut || b.mwK || g.ps.indexOf(b) < 0) return false; }   // 02.32: a status whose owner stayed in another world
+  else if (!a || a === b || !mpCanHit(a, b)) return false;
   if (direct && (b.iframe > 0 || b.dashI > 0)) return false;
   const shot = direct && /shot|bolt|gun/.test(String(x.src || ''));
   let d = 0;
@@ -24835,21 +24884,26 @@ function pfOt(key) {
    delivered again counts once. PvP never writes the profile save itself (Task 16): the credit waits in its own small record on this device
    (PF_PVP) until the next save, so a reload before then keeps it; shards and campaign wins are untouched */
 const PF_PVP = 'bbi_pvp_pend';
-function pfPvpList() { try { const a = JSON.parse(localStorage.getItem(PF_PVP) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string' && x.length < 80).slice(-32) : []; } catch (e) { return []; } }
+/* Audit 2 16.46 (re-audit): the waiting list keeps every credit not yet in a save (it used to keep only the newest 32, so a 33rd unsaved win
+   pushed out the first before a reload). A credit leaves it only after a save that holds it: one put on the profile in memory on this page
+   (PF_PVP_ON) is in every save made after that, so the list never depends on the Personnel File's own key history, which keeps 400 */
+const PF_PVP_ON = new Set();
+function pfPvpList() { try { const a = JSON.parse(localStorage.getItem(PF_PVP) || '[]'); return Array.isArray(a) ? a.filter((x, i, l) => typeof x === 'string' && x.length < 80 && l.indexOf(x) === i) : []; } catch (e) { return []; } }
 function pfPvpApply() {   // the waiting credits onto the profile in memory; each counts once (Personnel keys)
-  for (const k of pfPvpList()) { const r = Personnel.bump(pfProf(), 'pvp', 1, k); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; }
+  for (const k of pfPvpList()) { const r = Personnel.bump(pfProf(), 'pvp', 1, k); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; PF_PVP_ON.add(k); }
 }
 function pfPvpPrune() {   // after a save that holds them, the waiting credits are done
   const L = pfPvpList(); if (!L.length) return;
-  const ids = (META.pf && META.pf.ids) || [], left = L.filter(k => ids.indexOf('c:pvp:' + k) < 0);
+  const ids = (META.pf && META.pf.ids) || [], left = L.filter(k => !PF_PVP_ON.has(k) && ids.indexOf('c:pvp:' + k) < 0);
   try { if (left.length) localStorage.setItem(PF_PVP, JSON.stringify(left)); else localStorage.removeItem(PF_PVP); } catch (e) { /* storage blocked */ }
 }
 function pfMatch(won, mode, matchId) {
   if (!won || !matchId) return;
   const k = 'm' + String(matchId).slice(0, 40) + ':' + String(mode || '').slice(0, 12);
-  const L = pfPvpList(); if (L.indexOf(k) < 0) { L.push(k); try { localStorage.setItem(PF_PVP, JSON.stringify(L.slice(-32))); } catch (e) { /* storage blocked: memory only */ } }
+  const L = pfPvpList(); if (L.indexOf(k) < 0) { L.push(k); try { localStorage.setItem(PF_PVP, JSON.stringify(L)); } catch (e) { /* storage blocked: memory only */ } }
   const r = Personnel.bump(pfProf(), 'pvp', 1, k);
   if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof;
+  PF_PVP_ON.add(k);
 }
 function pfTick(dt) {
   if ((g.scene === 'room' || g.scene === 'area') && g.roomN !== g.pfRoomN) { g.pfRoomN = g.roomN; pfRoomSetup(); }
@@ -24948,7 +25002,7 @@ function pfPickTitle(i) {
 }
 /* ================= SAVES: shards and permanent upgrades that carry between runs ================= */
 const SAVE_KEY = 'charmcrawl.save.v1';
-const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 }, wk: null, ended: [], disc: null, mys: null, pf: null };   // pf: Task 16's Personnel File profile (Personnel)   // disc: Task 15's discovery profile (CampaignSecrets)   // ended: the last 64 run ids whose result counted
+const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 }, wk: null, ended: [], endH: '', disc: null, mys: null, pf: null };   // pf: Task 16's Personnel File profile (Personnel)   // disc: Task 15's discovery profile (CampaignSecrets)   // ended: the last 64 run ids whose result counted
 /* ================= THE WORKSHOP (WORKSHOP.md rev 4) =================
    16 upgrades, 31 paid ranks, 19,000 shards in all. Every rank is permanent and works on its own from the next run:
    nothing to pick before a run. `old` is the price table before Dec 18 (241 shards): a rank owned then keeps that receipt,
@@ -25071,6 +25125,7 @@ function takeEconomy(d, dw) {
   META.shards = Math.max(0, Math.floor(n(d.shards)));
   META.runs = n(d.runs); META.wins = n(d.wins); META.best = n(d.best); META.total = n(d.total);
   META.ended = Array.isArray(d.ended) ? d.ended.filter(x => typeof x === 'string').slice(-64) : [];
+  META.endH = CampaignMap.endHJoin(d.endH, '');   // Audit 2 07.43 (mergeSave then joins the fingerprints this copy had)
   META.ups = {};
   if (d.ups && typeof d.ups === 'object') for (const w of WORK) { const v = Math.floor(n(d.ups[w.id])); if (v > 0) META.ups[w.id] = Math.min(w.max, v); }
   if (d.look && typeof d.look === 'object') for (const k of ['shell', 'glow', 'head']) { const v = Math.floor(n(d.look[k])); META.look[k] = v >= 0 && v < LOOK_OPT[k].length ? v : 0; }
@@ -25090,7 +25145,7 @@ function mergeSave(d) {
   const n = v => (typeof v === 'number' && isFinite(v) ? v : 0);
   const dw = d.wk && typeof d.wk === 'object' && d.wk.v === 2 ? d.wk : null;
   const prefer = n(d.at) > (SAVE.at || 0) ? 'b' : 'a';   // free choices in the profile (the title worn, the Crossroads look) follow the newer write
-  const was = META.wk, mineV2 = !wkLegacyLike(META.wk, META.ups), theirsV2 = !!dw && !wkLegacyLike(wkClean(dw), d.ups);
+  const was = META.wk, mineV2 = !wkLegacyLike(META.wk, META.ups), theirsV2 = !!dw && !wkLegacyLike(wkClean(dw), d.ups), endH0 = META.endH || '';
   let took = false;
   if (mineV2 !== theirsV2) {
     /* one copy has v2 history: its economy stays; the legacy-like copy adds only the lifetime it proves beyond it */
@@ -25113,17 +25168,20 @@ function mergeSave(d) {
     W.rec = add(W.rec, other.rec, 64); W.bp = add(W.bp, other.bp, 16); W.marks = add(W.marks, other.marks, 8);
     if (W.marks.length >= 3) W.refund = 1;
   }
+  /* Audit 2 07.43: the counted-run fingerprints only grow, whichever economy won and in either order (a copy from an older build has none),
+     so a run counted in either copy never counts again here */
+  META.endH = CampaignMap.endHJoin(CampaignMap.endHJoin(endH0, META.endH), d.endH);
   mergeProfile(d, prefer);
   return took;
 }
-function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended, disc: META.disc, mys: META.mys, risk: META.risk, pf: META.pf }); }
-function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.disc = d.disc; META.mys = d.mys; META.risk = d.risk; META.pf = d.pf; }
+function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended, endH: META.endH, disc: META.disc, mys: META.mys, risk: META.risk, pf: META.pf }); }
+function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.endH = d.endH || ''; META.disc = d.disc; META.mys = d.mys; META.risk = d.risk; META.pf = d.pf; }
 /* one saved revision: every change in it lands on this device and in the account together. false = nothing was written */
 function saveMeta() {
   if (WK_FAIL > 0) { WK_FAIL--; return false; }
   const W = META.wk; W.rev = (W.rev | 0) + 1; delete W.mig;
   const RSx = typeof window !== 'undefined' && window.__RS, upsOwn = RSx && RSx.sim && RSx.sv ? RSx.sv[4] : META.ups;   // Task 17: inside a shared game step META.ups is the host's (rbEnter); save this player's own
-  const d = { shards: META.shards, ups: Object.assign({}, upsOwn), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), risk: OptionalRisk.bookClean(META.risk), pf: Personnel.clean(META.pf), ep: Object.assign({}, META.ep), at: Date.now() };
+  const d = { shards: META.shards, ups: Object.assign({}, upsOwn), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), endH: META.endH || '', disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), risk: OptionalRisk.bookClean(META.risk), pf: Personnel.clean(META.pf), ep: Object.assign({}, META.ep), at: Date.now() };
   SAVE.at = d.at;
   let ok = false;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); ok = true; } catch (e) { /* private mode or full */ }
@@ -25187,7 +25245,16 @@ function wkEvent(t, o, who, hold) {   // hold: queue it for the next settle (Tas
   delete e.x;
   mapOwe(e);
   (g.wkEv || (g.wkEv = [])).push(e);
-  if (!WKNET.on() && !hold) wkFlush();
+  if (!WKNET.on() && !hold && !WK_HOLD) wkFlush();
+}
+/* Audit 2 07.41 (re-audit): one encounter's producers (its payout, the opponent's record, a Review, blueprints) all run inside one batch,
+   so alone every event of the encounter is queued first and settled together in one write. A failed write then keeps all of them waiting
+   (and retried), never a payout saved without its defeat record or the other way round */
+let WK_HOLD = 0;
+function wkBatch(fn) {
+  WK_HOLD++;
+  try { return fn(); }
+  finally { if (--WK_HOLD === 0 && !WKNET.on() && g.wkEv && g.wkEv.some(e => !WK_DONE.has(e.k))) wkFlush(); }
 }
 /* Audit 2 06.21: a solo map run's stop payouts are the map's reward debt. Each payout made while a stop is played is owed on the map run
    (CampaignMap.owe) and settled there once the save holds it (CampaignMap.settle), so the checkpoint knows what is still owed and a
@@ -25205,16 +25272,23 @@ function mapPay(key) { const cm = mapCm(); if (!key || !cm) return; const r = Ca
 function wkFlush(conf) {
   if (conf === undefined) conf = WKNET.conf();
   if (SAVE.dirty && SAVE.doc && Date.now() - (SAVE.tryAt || 0) > 3000) { SAVE.tryAt = Date.now(); saveMeta(); }
-  /* an event whose change itself faults (not a failed write) is set aside, so it can never hold up every payout after it */
-  const bad = e => metaTry.threw || (e.tries = (e.tries | 0) + 1) > 40;
+  /* an event whose change itself faults (not a failed write) is set aside, so it can never hold up every payout after it. A failed write
+     is never a reason to drop one (Audit 2 07.42 re-audit: after 40 failed writes an unsettled payout used to be thrown away): it waits,
+     on this page and on this device, however many writes fail, until one lands */
+  const me = WKNET.me(), ev = g.wkEv;
   if (WK_PEND.length) {
     const keep = [], n0 = WK_PEND.length;
-    for (const e of WK_PEND) { if (WK_DONE.has(e.k) || META.wk.sk.indexOf(e.k) >= 0) continue; if (wkSettle(e) || bad(e)) WK_DONE.add(e.k); else keep.push(e); }
-    WK_PEND = keep; if (keep.length !== n0) wkPendStore();
-    if (keep.length) return false;
+    for (const e of WK_PEND) { if (WK_DONE.has(e.k) || META.wk.sk.indexOf(e.k) >= 0) continue; if (wkSettle(e) || metaTry.threw) WK_DONE.add(e.k); else keep.push(e); }
+    WK_PEND = keep;
+    if (keep.length) {
+      /* the save still fails: this run's confirmed events wait behind the older ones, marked and kept on the device too */
+      for (const x of ev || []) if (x.f < conf && !WK_DONE.has(x.k) && x.ps.indexOf(me) >= 0 && META.wk.sk.indexOf(x.k) < 0) x.wf = 1;
+      wkPendStore();
+      return false;
+    }
+    if (keep.length !== n0) wkPendStore();
   }
-  const ev = g.wkEv; if (!ev || !ev.length) return true;
-  const me = WKNET.me();
+  if (!ev || !ev.length) return true;
   /* Audit 2 07.41: one encounter's events (its payout, a blueprint, a recipe, a record: the same run, zone count and room) settle in
      one write, so a failed write never leaves half of them saved */
   const enc = e => e.k.split(':').slice(0, 3).join(':');
@@ -25243,18 +25317,19 @@ const WK_PEND_KEY = 'bbi_wk_pend';
 function wkPendList() {
   const out = WK_PEND.slice();
   for (const e of g.wkEv || []) if (e.wf && !WK_DONE.has(e.k) && META.wk.sk.indexOf(e.k) < 0 && !out.some(x => x.k === e.k)) out.push(e);
-  return out.slice(-64);
+  return out;   // 07.42: every unsettled credit, never only the newest 64
 }
 function wkPendStore() { try { const l = wkPendList(); if (l.length) localStorage.setItem(WK_PEND_KEY, JSON.stringify(l)); else localStorage.removeItem(WK_PEND_KEY); } catch (e) { /* storage blocked */ } }
 function wkPendLoad() {
   let l = []; try { l = JSON.parse(localStorage.getItem(WK_PEND_KEY) || '[]'); } catch (e) { l = []; }
   if (!Array.isArray(l)) return;
-  for (const e of l.slice(-64)) {
+  for (const e of l) {
     if (!e || typeof e !== 'object' || typeof e.k !== 'string' || typeof e.t !== 'string' || e.k.length > 160) continue;
     if (WK_DONE.has(e.k) || META.wk.sk.indexOf(e.k) >= 0 || WK_PEND.some(x => x.k === e.k)) continue;
     e.ps = Array.isArray(e.ps) ? e.ps : [0]; e.f = -1; e.wf = 1;
     WK_PEND.push(e);
   }
+  if (WK_PEND.length !== l.length) wkPendStore();   // entries already settled (by another load) leave the device's list
 }
 /* Audit 2 07.43: the settled keys keep the newest 600; a run whose keys have all been retired is remembered by its id, so an event
    of that run replayed later (an old checkpoint, a resent result) still counts as settled. Policy: such an event is never paid */
@@ -25347,8 +25422,7 @@ function applyMeta() {
   if (g.wk.spare) p.dice = (p.dice | 0) + 1;
   /* Audit 2 P0: a confirmed event of the run before (alone: every event is) that could not be saved is not dropped with it */
   for (const e of g.wkEv || []) if (e.wf && e.f < 0 && !WK_DONE.has(e.k) && META.wk.sk.indexOf(e.k) < 0 && !WK_PEND.some(x => x.k === e.k)) WK_PEND.push(e);
-  WK_PEND = WK_PEND.slice(-64);
-  g.wkEv = []; g.bounty = false; g.bountyZ = -1; g.wkRoomPick = -1;
+  g.wkEv = []; g.bounty = false; g.bountyZ = -1; g.wkRoomPick = -1;   // 07.42: WK_PEND keeps every unsettled credit (no cut to the newest 64)
   g.wgSeen = []; g.wgOffer = null; g.wgLog = []; g.rkEnv = 0;   // Task 14: a new run, a new offer per Assignment
   g.runId = 'r' + Date.now().toString(36) + (Math.random() * 1e9 | 0).toString(36) + '.' + (META.runs | 0);   // co-op replaces it with the shared run's id
 }
@@ -25358,7 +25432,7 @@ function metaRunEnd(win) {
     metaTry(() => {   // Task 6: a result counts once per run id, so a repeated result never adds a second win (the map's bracket reads META.wins)
       const e = CampaignMap.recordEnd(META, { runId: g.runId || 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2), end: win ? 'win' : 'lose' });
       if (!e.counted) return false;
-      META.runs = e.save.runs; META.wins = e.save.wins; META.ended = e.save.ended; META.best = Math.max(META.best, Math.round(g.score)); return true;
+      META.runs = e.save.runs; META.wins = e.save.wins; META.ended = e.save.ended; META.endH = e.save.endH; META.best = Math.max(META.best, Math.round(g.score)); return true;
     });
   }
   const el = $('rShards');
@@ -25499,7 +25573,8 @@ function wkGot(P) {
   if (P.duo) wkEvent('bp', { x: 'twins', id: 'twins' }, [p]);
 }
 /* an area room won: its payout, a bounty, and the blueprints found there */
-function wkAreaWin(mini, bossRoom, bty) {
+function wkAreaWin(mini, bossRoom, bty) { return wkBatch(() => wkAreaWin1(mini, bossRoom, bty)); }
+function wkAreaWin1(mini, bossRoom, bty) {
   if (g.area === 'final') { wkEvent('chair', rvTag()); riskBeat('chair:final'); return; }   // Task 14: a Review's extra pay, the profile's record
   if (mini) { if (!g.pfX) { wkEvent('mini', rvTag()); riskBeat('mini:' + g.area); } }   // Task 16: an optional extra pays no shards and records no opponent
   else if (bossRoom) { wkEvent('boss', Object.assign({ z: g.area, d: wkBossDepth() }, rvTag())); riskBeat('main:' + g.area); }
@@ -30327,6 +30402,7 @@ const NET = (function () {
       if (c[0] !== 'q') continue;
       const x = RS.slotIdx[c[1]];
       if (!(x > 0)) continue;
+      if (x === RS.me && RS.rjGo && fr >= RS.dropF[x]) continue;   // 17.16: the step that let this seat go before it came back, not a new one
       if (fr < RS.dropF[x]) { RS.dropF[x] = fr; if (fr < RS.f) RS.rbTo = Math.min(RS.rbTo, fr); }
       if (x === RS.me) RS.selfDropped = true;
     }
@@ -30351,7 +30427,7 @@ const NET = (function () {
     for (let f = RS.dropF[x]; f < B2; f++) m.set(f, RB_NEUTRAL);
     for (const f of [...m.keys()]) if (f >= B2) m.delete(f);
     RS.known[x] = B2; RS.dropF[x] = Infinity; RS.backB[x] = Infinity; RS.lastV[x] = RB_NEUTRAL;
-    if (x === RS.me) { RS.rjGo = false; RS.ackFrom[0][x] = Math.min(RS.ackFrom[0][x], B); }
+    if (x === RS.me) { RS.rjGo = false; RS.ackFrom[0][x] = Math.min(RS.ackFrom[0][x], B); RS.pumpTo = performance.now() + 6000; }   /* the first frames of the game can take a while to draw */
   }
   /* the press records of seat p, one run-length list [record, count, ...] from step 0 to step H (the host's kept history and what it still holds) */
   function rbRleAdd(A, r) { const n = A.length; if (typeof r === 'number' && n >= 2 && A[n - 2] === r && A[n - 1] < 1e7) A[n - 1]++; else A.push(r, 1); }
@@ -30385,7 +30461,7 @@ const NET = (function () {
       const sl = S.gs[k];
       if (!sl || !sl.peer || sl.goneAt || !sl.tok || sl.w !== 1) continue;   /* the friend's phone is in the lobby, not still in the run on a cut link */
       const x = RS.tok.indexOf(sl.tok);
-      if (x <= 0 || !(RS.dropF[x] < Infinity) || RS.rj[x] || RS.dropQ.indexOf(x) >= 0 || now < (RS.rjOff[x] || 0)) continue;
+      if (x <= 0 || !(RS.dropF[x] < Infinity) || RS.known[0] <= RS.dropF[x] || RS.rj[x] || RS.dropQ.indexOf(x) >= 0 || now < (RS.rjOff[x] || 0)) continue;   /* the step that let the seat go is played first, so the run sent holds it */
       if (RS.peerOf.some((pp, q) => q > 0 && q !== x && pp === sl.peer && (rbLive(q) || RS.rj[q]))) continue;
       rbRejoinStart(x, sl, now);
     }
@@ -30462,25 +30538,39 @@ const NET = (function () {
     if (!RS.on || RS.me !== x) return;
     for (let p = 0; p < N; p++) { RS.inp[p] = M[p].m; RS.known[p] = H[p]; RS.lastV[p] = rbV0(M[p].last); RS.dropF[p] = D[p] < 0 ? Infinity : D[p]; }
     RS.ackFrom[0][x] = H[x];
-    RS.cu = true; RS.rjGo = true; RS.cuAt = performance.now();
+    RS.cu = true; RS.rjGo = true; RS.cuAt = performance.now(); RS.rjOldF = D[x];
     try { sessionStorage.setItem('bbi_inrun', S.code + ':' + sid); } catch (e) { /* storage blocked */ }
     rbRjMsg('Catching up with your run: 0%');
     try { renderLobby(); } catch (e) { /* ignore */ }
     _rbSS('lobby');
+    rbPump();
   }
-  /* the returning phone plays the run from its start up to what is final, without drawing, a slice each frame */
-  function rbCatchUp(now) {
+  /* until the friend's hero is back, the run is played on a timer too, not only on screen frames: a browser may draw few frames while
+     the lobby covers the game (a slow or busy device), and the host waits for this phone */
+  function rbPump() {
+    if (!RS.on || !(RS.cu || RS.rjGo || performance.now() < (RS.pumpTo || 0)) || RS.me <= 0) return;
+    try { rbFrame(performance.now()); } catch (e) { RS.err = 'pump: ' + String((e && e.stack) || e).slice(0, 400); }
+    setTimeout(rbPump, RS.cu ? 0 : 15);
+  }
+  /* the returning phone plays the run from its start up to what is final (every press known), without drawing, for up to ms each frame */
+  function rbCatchSteps(ms) {
     const t0 = performance.now(), goal = rbConf() - RB_DELAY;
+    if (RS.f >= goal) return true;
     rbEnter();
     try {
       RS.c0 = goal; RS.re = true;
-      while (RS.f < goal && performance.now() - t0 < 24) { rbSim(RS.f); RS.f++; }
+      while (RS.f < goal && performance.now() - t0 < ms) { rbSim(RS.f); RS.f++; }
     } catch (e) { RS.err = String((e && e.stack) || e).slice(0, 500); try { console.error(e); } catch (e2) { /* ignore */ } }
     finally { RS.re = false; rbExit(); }
+    return RS.f >= goal - 2;
+  }
+  function rbCatchUp(now) {
+    const goal = rbConf() - RB_DELAY, done = rbCatchSteps(40);
     if (RS.err) { rbHalt(true); rbToLobby('Could not rejoin your run just now. Your host tries again in a few seconds.'); return; }   // a fault while playing the run again: try again later
-    if (RS.f >= goal - 2) {
+    if (done) {
       RS.cu = false; RS.acc = 0; RS.lastT = now; RS.uiKey = ''; RS.lobbyMsg = '';
       RS.cuMs = Math.round(performance.now() - (RS.cuAt || now));
+      try { renderLobby(); } catch (e) { /* the lobby is hidden now; its catching-up line goes */ }
       _rbSS(null); HTML.classList.add('ingame'); $('hud').classList.remove('hidden');
       _banner('REJOINING', 'Your hero comes back in a moment.', 0, 2);
     } else rbRjMsg('Catching up with your run: ' + Math.min(99, Math.floor(RS.f * 100 / Math.max(1, goal))) + '%');
@@ -30661,6 +30751,7 @@ const NET = (function () {
     rbWatch(now);
     if (!RS.on) return;
     if (RS.cu) { rbCatchUp(now); rbAfter(now); return; }   // Audit 2 17.16: a returning phone plays the run so far first
+    if (RS.rjGo && RS.rbTo === Infinity && RS.f < rbConf() - RB_DELAY - 12) rbCatchSteps(20);   // still waiting to come back and fallen behind: catch up again
     if (RS.me === 0 && RS.dropQ.length) rbHostDrops();
     if (RS.me === 0 && RS.rj && !RS.mw && !RS.fin) rbRejoinTick(now);
     if (!RS.fin && !(RS.local && RS.paused)) RS.acc += dt * RS.speed;
@@ -30777,7 +30868,8 @@ const NET = (function () {
         ad: host ? RS.advE.map(x => Math.round((x || 0) * 10) / 10) : Math.round((RS.advE[0] || 0) * 10) / 10,
         H: Array.from(RS.finH).slice(RS.mw ? -8 : -3) };
       if (host && RS.st && RS.acked.some((a, q) => q > 0 && !a && rbLive(q))) d.st = RS.st;
-      if (!host && RS.rjGo && !RS.cu) d.rjr = 1;   // Audit 2 17.16: caught up with the run, ready to come back
+      if (host && !RS.mw) { const dq = []; for (let q = 1; q < n; q++) if (RS.dropF[q] < Infinity) dq.push([q, RS.dropF[q]]); if (dq.length) d.dq = dq; }   // 17.16: who the host let go (a friend whose link came back after that hears it even with no presses sent to it)
+      if (!host && RS.rjGo && !RS.cu && RS.f >= rbConf() - 12) d.rjr = 1;   // Audit 2 17.16: caught up with the run, ready to come back
       if (extra) Object.assign(d, extra);
       return d;
     };
@@ -30858,6 +30950,11 @@ const NET = (function () {
           if (st && st.sid === sid && st.sl.indexOf(G.slot) >= 0) rbBegin(st);
         }
         if (RS.on && sid === RS.sid) rbIn(0, d, now);
+        if (RS.on && sid === RS.sid && !RS.mw && Array.isArray(d.dq)) for (const x of d.dq.slice(0, 4)) {
+          /* the host let this seat go (Audit 2 17.16): leave the run, to come back into it as soon as the link holds. The drop this phone
+             is coming back from does not count */
+          if (Array.isArray(x) && int(x[0], -1, 9) === RS.me && !(RS.rjGo || int(x[1], -1, 5e7) === RS.rjOldF)) RS.selfDropped = true;
+        }
       } else if (S.role === 'host') {
         if (!RS.on || sid !== RS.sid) return;
         const q = RS.peerOf.indexOf(msg.peer), R = RS.rj && RS.rj[q];
@@ -30963,7 +31060,7 @@ const NET = (function () {
     RS.pls = []; RS.lp = null;
     RS.mw = null; RS.own = 0; RS.wid = 0;
     for (let k = 0; k < RS.gx.length; k++) RS.gx[k] = null;
-    RS.tok = null; RS.lk = null; RS.rj = null; RS.cu = false; RS.rjGo = false; RS.rjIn = null;
+    RS.tok = null; RS.lk = null; RS.rj = null; RS.cu = false; RS.rjGo = false; RS.rjIn = null; RS.rjOldF = -2;
     rbEnter();
     try {
       const base = RS.base || rbSave();
@@ -31178,10 +31275,41 @@ const NET = (function () {
     let B;
     if (pl === g.p) { B = {}; bSave(B); } else B = pl.B || freshB();
     B.gold = walletOf(pl);   /* the hero's own wallet goes with them (Task 3: every hero has one, in a shared run too) */
-    return { st, B: mwJ(B), bag: (pl.mwBag || [0, 0, 0, 0]).slice(), gold: B.gold | 0, seat: pl.seat, home: pl.mwH, team: pl.team };
+    return { st, hs: mwStOut(pl), B: mwJ(B), bag: (pl.mwBag || [0, 0, 0, 0]).slice(), gold: B.gold | 0, seat: pl.seat, home: pl.mwH, team: pl.team };
+  }
+  /* Audit 2 02.32 (re-audit, MULTIPLAYER.md: one authoritative copy of the visitor's build, health, cooldowns, status effects, wallet and bag):
+     the hero's statuses travel with them. A field that points at a hero (who put the status on) travels as that hero's seat and points at
+     them again where they are; a burn or shock whose owner is not in this world carries the per-tick amount its owner's build gives it now,
+     so it keeps hurting on the other side (tickAway) instead of being erased */
+  function mwStOut(pl) {
+    const hs = {};
+    for (const k of HERO_ST) {
+      if (!hasO.call(pl, k)) continue;
+      const v = pl[k];
+      if (HERO_ST_OWN.indexOf(k) >= 0) { if (v && typeof v === 'object' && v.seat >= 0) hs[k] = { s: v.seat }; }
+      else if (v === null || typeof v === 'number' || typeof v === 'boolean') hs[k] = v;
+      else if (v && typeof v === 'object' && !Array.isArray(v)) { const o = {}; for (const q in v) if (typeof v[q] === 'number') o[q] = v[q]; hs[k] = o; }
+    }
+    const own = o => o && g.ps.indexOf(o) >= 0 && o !== pl ? o : null;
+    if (pl.burn > 0) { const o = own(pl.burnOwner); hs.burnD = o ? withP(o, () => burnTickAmt(pl)) : (pl.burnD !== undefined ? pl.burnD : TUNE.burnDmg * pl.burn); }
+    if (pl.shock > 0) { const o = own(pl.shockOwner); hs.shockD = o ? withP(o, () => shockPulseAmt(pl)) : (pl.shockD !== undefined ? pl.shockD : 0.5 * 3 * pl.shock); }
+    return hs;
+  }
+  function mwStIn(pl, hs) {
+    for (const k of HERO_ST) delete pl[k];
+    if (!hs || typeof hs !== 'object') return;
+    for (const k in hs) {
+      if (HERO_ST.indexOf(k) < 0) continue;
+      const v = hs[k];
+      if (HERO_ST_OWN.indexOf(k) >= 0) { const o = v && g.ps.find(q => q !== pl && q.seat === v.s); if (o) pl[k] = o; }
+      else pl[k] = v && typeof v === 'object' ? mwJ(v) : v;
+    }
+    /* an owner who is here again ticks the status with their live build; burnD and shockD stay only for an owner who is not */
+    if (pl.burnOwner && g.ps.indexOf(pl.burnOwner) >= 0) delete pl.burnD;
+    if (pl.shockOwner && g.ps.indexOf(pl.shockOwner) >= 0) delete pl.shockD;
   }
   function mwPut(pl, b, keepGold) {
-    for (const k of HERO_ST) delete pl[k];   // Audit 2 01.11: statuses a rival put on a hero stay behind, like hit protection
+    mwStIn(pl, b.hs);   // 02.32: the statuses the hero carried (an older note with none clears them, as before)
     for (const k in b.st) { const v = b.st[k]; pl[k] = v && typeof v === 'object' ? mwJ(v) : v; }
     pl.mwBag = b.bag.slice(); pl.seat = b.seat; pl.mwH = b.home; pl.team = b.team; pl.dead = false; pl.down = false; pl.mwOut = null; pl.mwX = 0;
     if (pl === g.p) {
@@ -31214,6 +31342,14 @@ const NET = (function () {
   /* the hero leaves this run at step f for run `to` */
   function mwSend(f, pl, to, kind, tk, tg, own) {
     const b = mwBlob(pl), e = { f, from: RS.wid, to, seat: pl.seat, k: kind, tk: tk === undefined ? -1 : tk, tg: tg === undefined ? -1 : tg, b };
+    /* Audit 2 02.32: a burn or shock this hero put on another hero here keeps hurting after they leave, with the amount their build gives
+       it now (statuses already put on are damage that landed, unlike a shot still flying); the other fields stop pointing at them */
+    for (const q of g.ps) {
+      if (q === pl) continue;
+      if (q.burn > 0 && q.burnOwner === pl) { q.burnD = withP(pl, () => burnTickAmt(q)); q.burnOwner = null; }
+      if (q.shock > 0 && q.shockOwner === pl) { q.shockD = withP(pl, () => shockPulseAmt(q)); q.shockOwner = null; }
+      for (const k of ['slowOwner', 'markOwner', 'stBy']) if (q[k] === pl) q[k] = null;
+    }
     if (own >= 0 && own !== pl.seat) e.own = own;   /* Audit 2 02.28: a partner's ticket, reserved from its owner; it never enters the traveller's bag */
     MW.pend.push(e);
     /* a resident setting out on a visit is remembered by their home, so a teammate who falls there meanwhile does not end the run under them */
@@ -32424,9 +32560,9 @@ const NET = (function () {
       const P = A.pq[s][0];
       if (q === g.p) {
         if (g.ui || g.trans > 0) continue;
-        A.pq[s].shift(); S.hostOnly = (S.hostOnly | 0) + 1; showPick('bless', P.list);
+        A.pq[s].shift(); S.hostOnly = (S.hostOnly | 0) + 1; duoSeenMark(P.list); showPick('bless', P.list);   // Audit 2 07.90 (re-audit): the Duo rotation counts the hand shown, as an ordinary pick does
       } else if (q.nx && !q.nx.gpick) {
-        A.pq[s].shift(); capture(q, () => showPick('bless', P.list));
+        A.pq[s].shift(); capture(q, () => { duoSeenMark(P.list); showPick('bless', P.list); });
       }
     }
   }
@@ -32694,6 +32830,7 @@ const NET = (function () {
       rbFrame(now);
       const ms = performance.now() - now; RS.costMax = Math.max(RS.costMax || 0, ms); RS.costSum = (RS.costSum || 0) + ms; RS.costN = (RS.costN || 0) + 1;
       if (!RS.on) return _rbRender.apply(this, arguments);
+      if (RS.cu) return;   // Audit 2 17.16: catching up behind the lobby screen: nothing to draw, all the time goes to playing the run
       const t = this, a = arguments;
       return withP(RS.lp || g.p, () => _rbRender.apply(t, a));
     }
@@ -33284,7 +33421,7 @@ const NET = (function () {
     const W = MW.ws[i], cur = rbSave(), me = g.me, p0 = g.p;
     try { rbLoad(W.live); g.me = g.p; const r = fn(); if (write) W.live = rbSave(); return r; } finally { rbLoad(cur); g.me = me; g.p = p0; }
   }
-  RS.T = { back: x => { const B = RS.known[0] + 15; RS.qcmd.push(['j', RS.pk[x], B]); rbBackAt(x, B); return B; }, hist: (p, H) => rbHist(p, H), mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), arLoc: (x, z) => arLoc(x, z), blob: pl => mwBlob(pl), arClaims: () => arTryClaims(), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
+  RS.T = { back: x => { const B = RS.known[0] + 15; RS.qcmd.push(['j', RS.pk[x], B]); rbBackAt(x, B); return B; }, hist: (p, H) => rbHist(p, H), mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), arLoc: (x, z) => arLoc(x, z), blob: pl => mwBlob(pl), put: (pl, b) => mwPut(pl, b), arPicks: () => arPicks(), arClaims: () => arTryClaims(), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
     if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');
@@ -35087,7 +35224,7 @@ function update(dt) {
   if (g.winT > 0) {
     g.winT -= dt; const b = boss(); if (b) b.t -= dt;
     if (g.winT <= 0) {
-      wkEvent('boss', Object.assign({ z: 'crawl', d: wkBossDepth() }, rvTag())); riskBeat('main:crawl');   // Task 14
+      wkBatch(() => { wkEvent('boss', Object.assign({ z: 'crawl', d: wkBossDepth() }, rvTag())); riskBeat('main:crawl'); });   // Task 14; 07.41: one write
       if (g.practice || !AREA_LIST.length) endRun(true);
       else { g.afterBoss = true; earn(BOSS_GOLD); popMe('+' + BOSS_GOLD + ' gold', 'gold'); sfx('coin'); bossSpoils(); }
     }

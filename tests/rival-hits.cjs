@@ -4,7 +4,7 @@
      direct hit (damage, hit protection, the attacker's chain), the defender's Plating, Splash with Chill (tide damage and a slow),
      Flash Freeze (held still), Live Rounds on shots (shock that ticks as the attacker), a burn that ticks, Tag (a mark: the next hit
      lands harder), Ripple (a guaranteed echo that lands through hit protection), Snuff Out (a hero under 15% is knocked out),
-     allies never touched by area payoffs, and statuses never cross with a hero (the travel note)
+     allies never touched by area payoffs, and statuses travel with a hero as seats, never hero objects (the travel note, Audit 2 02.32)
    Run: NODE_PATH=<folder with jsdom and three@0.128.0> node tests/rival-hits.cjs */
 "use strict";
 const { lab } = require("./lab-kit.cjs");
@@ -49,8 +49,8 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
   const ally = run({}, {}, `b.team = L.hero(0).team; out.foes = withP(a, () => liveFoes().indexOf(b) >= 0); out.hit = vsHit(a, b, false, TUNE.base[0], 0, 0, false, 'slash');
     out.fam = withP(a, () => famHit(b, 'volt', 10)); b.team = 9; out.foes2 = withP(a, () => liveFoes().indexOf(b) >= 0)`);
   check("an ally is never a target: not in the area payoffs' list, no hit, no family damage; a rival is", !ally.foes && !ally.hit && !ally.fam && ally.foes2, ally);
-  const blob = T.J(`L.read(0, () => { const b = L.hero(2); b.burn = 2; b.burnOwner = L.hero(0); b.markT = 3; b.stBy = L.hero(0); const x = window.__RS.T.blob(b); const out = { burn: 'burn' in x.st, owner: 'burnOwner' in x.st, mark: 'markT' in x.st, stBy: 'stBy' in x.st }; for (const k of HERO_ST) delete b[k]; return out; })`);
-  check("statuses and their owners never cross with a hero", !blob.burn && !blob.owner && !blob.mark && !blob.stBy, blob);
+  const blob = T.J(`L.read(0, () => { const a = L.hero(0), b = L.hero(2); b.burn = 2; b.burnT = 2; b.burnOwner = a; b.markT = 3; b.markOwner = a; b.stBy = a; const x = window.__RS.T.blob(b); const out = { st: Object.keys(x.st).filter(k => HERO_ST.indexOf(k) >= 0), burn: x.hs.burn, owner: x.hs.burnOwner && x.hs.burnOwner.s, mark: x.hs.markT, stBy: x.hs.stBy && x.hs.stBy.s, d: x.hs.burnD > 0 }; for (const k of HERO_ST) delete b[k]; return out; })`);
+  check("statuses travel with a hero in its own field of the travel note (Audit 2 02.32), owners as seats, never as hero objects", !blob.st.length && blob.burn === 2 && blob.owner === 0 && blob.mark === 3 && blob.stBy === 0 && blob.d, blob);
   const snuff = run({ bl: { snuff: 1 } }, {}, `b.hp = 26; vsHit(a, b, false, TUNE.base[0], 0, 0, false, 'slash'); out.hp = b.hp`);
   check("Snuff Out: a hero left under 15% is knocked out (Second Wind used up)", snuff.hp === 0 || snuff.down || snuff.dead, snuff);
   T.P.close();

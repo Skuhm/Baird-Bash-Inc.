@@ -840,13 +840,37 @@ const CampaignMap = (() => {
   function offer(cm) { const r = cm.run; return { at: r.cur || r.at, rev: r.rev + (r.cur ? 1 : 0), sig: cm.map.sig || null }; }
   // stop i is finished: recorded once; a repeat, or a stop never entered, changes nothing
   function settleStop(cm, route, i, won) { const id = nodeOfStop(route, i); if (!id || cm.run.cur !== id) return cm; return { map: cm.map, run: finish(cm.map, cm.run, id, { won: won !== false }) }; }
-  // a run's result goes into the save once: runs and wins count once per run id, practice never, a win only as 'win'
+  // a run's result goes into the save once: runs and wins count once per run id, practice never, a win only as 'win'.
+  // Audit 2 07.43 (re-audit): ended keeps the newest 64 run ids in full; endH keeps a 9-character fingerprint of every run counted
+  // (END_H_MAX of them, about 90 KB at most), so a result replayed long after its id left ended still counts once. A run id still in
+  // ended is fingerprinted too as soon as another run is counted, so ids counted by an older build stay covered once they leave ended
+  const END_H = 9, END_H_MAX = 10000;
+  function endHash(id) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+    for (let i = 0; i < id.length; i++) { const c = id.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
+    return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(END_H, '0');
+  }
+  function endHList(t) {
+    if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return [];
+    const out = []; for (let i = 0; i + END_H <= t.length; i += END_H) out.push(t.slice(i, i + END_H));
+    return out;
+  }
+  // join two fingerprint lists (each only grows), oldest first, newest kept when over the cap
+  function endHJoin(a, b) {
+    const seen = new Set(), out = [];
+    for (const h of endHList(a).concat(endHList(b))) if (!seen.has(h)) { seen.add(h); out.push(h); }
+    return out.slice(-END_H_MAX).join('');
+  }
   function recordEnd(saveData, run) {
-    const d = saveData || {}, S = { runs: confirmedWins(d.runs), wins: confirmedWins(d.wins), ended: (Array.isArray(d.ended) ? d.ended : []).filter(x => typeof x === 'string').slice(-64) };
-    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0) return { save: S, counted: false, won: false };
+    const d = saveData || {}, S = { runs: confirmedWins(d.runs), wins: confirmedWins(d.wins), ended: (Array.isArray(d.ended) ? d.ended : []).filter(x => typeof x === 'string').slice(-64), endH: endHJoin(d.endH, '') };
+    const have = () => new Set(endHList(S.endH));
+    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0 || have().has(endHash(run.runId))) return { save: S, counted: false, won: false };
     const won = run.end === 'win';
     S.runs++; if (won) S.wins++;
     S.ended.push(run.runId); if (S.ended.length > 64) S.ended.splice(0, S.ended.length - 64);
+    const known = have(); let add = '';
+    for (const id of S.ended) { const h = endHash(id); if (!known.has(h)) { known.add(h); add += h; } }
+    S.endH = endHJoin(S.endH, add);
     return { save: S, counted: true, won };
   }
 
@@ -928,7 +952,7 @@ const CampaignMap = (() => {
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,
-    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng,
+    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHJoin, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignMap;
