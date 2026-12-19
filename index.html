@@ -524,7 +524,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <h2>Paused</h2>
     <div id="pcWrap">
       <div id="pcLeft"><canvas id="pauseCv" width="160" height="160"></canvas><div id="pauseGold"></div><div id="pcStats"></div>
-        <div id="pauseMap" class="hidden"><div class="sh" id="pmHead">YOUR MAP</div><div id="pmScroll"></div><div id="pmInfo" class="small"></div><div class="small" id="pmKey">Number: Rooms in an Assignment · $ Merchant · M Manager · D Director · C Chief Executive. Tap a Node to see it.</div></div></div>
+        <div id="pauseMap" class="hidden"><div class="sh" id="pmHead">YOUR MAP</div><div id="pmScroll"></div><div id="pmInfo" class="small"></div><div class="small" id="pmKey">Number: Rooms in an Assignment · $ Merchant · B Break Room · ? Mystery · M Manager · D Director · C Chief Executive. Tap a Node to see it.</div></div></div>
       <div id="pauseBuild"></div>
     </div>
     <div class="pcbtns"><button class="btn" id="resumeBtn">Resume</button><button class="btn ghost" id="musicBtn2">Music: On</button>
@@ -597,6 +597,18 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <div id="lfBody" class="cards"></div>
     <div id="lfRow"></div>
     <button class="btn" id="lfLeave">Leave</button>
+  </div>
+</div>
+
+<div id="mystery" class="screen hidden">
+  <div class="panel">
+    <h2 id="myTitle">Mystery</h2>
+    <div id="myKind" class="small"></div>
+    <p id="myText" class="small"></p>
+    <div id="myOpts" class="cards"></div>
+    <div id="myNote" class="small"></div>
+    <div id="myFx" class="small"></div>
+    <button class="btn" id="myLeave">Leave</button>
   </div>
 </div>
 
@@ -7092,7 +7104,7 @@ function clearWorld() {
 function alive() { let n = 0; for (const e of g.enemies) if (!e.dead) n++; return n; }
 function boss() { for (const e of g.enemies) if (e.type === 'keeper') return e; return null; }
 function hasCharm(id) { let n = 0; for (const c of g.charms) if (c === id) n++; return n; }
-function freeSlot() { for (let i = 0; i < SLOTS; i++) if (!g.charms[i]) return i; return SLOTS; }
+function freeSlot() { const h = mysHeld(); for (let i = 0; i < SLOTS; i++) if (!g.charms[i] && h.indexOf(i) < 0) return i; return SLOTS; }   // Task 13: a deposit's slot waits for it
 function charmProgress(id) {
   const n=g.syn?.[id]||0;
   switch(id){
@@ -7130,7 +7142,7 @@ function offerTrade(id,start=0) {
   for(let i=start;i<Math.min(SLOTS,start+2);i++) cards.push(tradeCard([id,'sell',i,g.charms[i]].join('.')));
   if(SLOTS>2) cards.push(tradeCard(id+'.page.'+(start+2<SLOTS?start+2:0)));
   cards.push(tradeCard(id+'.keep'));
-  showPick('trade',cards);
+  showPick('trade',cards.filter(Boolean));   // Task 13: a deposit's empty slot offers no sale
 }
 function takeCharmCard(kind,b) {
   if(kind==='charm'){
@@ -7156,7 +7168,7 @@ function reachMul() { return (1 + 0.25 * lv('long')) * (hasMast('arc') ? 1.1 : 1
 function arcH() { return TUNE.arcHalf * (hasMast('arc') ? 1.25 : 1); }
 /* Clover: +3 gold per copy, counted across every hero's charms (room gold goes to every ally's own wallet) */
 function cloverGold() { let n = 0; for (const pl of g.ps || []) n += pl === g.p || !pl.B ? hasCharm('clover') : ((pl.B.charms || []).filter(c => c === 'clover').length); return 3 * n; }
-function emptySlots() { let n = 0; for (let i = 0; i < SLOTS; i++) if (!g.charms[i]) n++; return n; }
+function emptySlots() { const h = mysHeld(); let n = 0; for (let i = 0; i < SLOTS; i++) if (!g.charms[i] && h.indexOf(i) < 0) n++; return n; }
 
 function newPlayer() {
   const L = g.L;
@@ -7179,6 +7191,7 @@ function newRun(level, practice, route) {
   g.chain = 0; g.combo = 0; g.last = null;
   g.insp = null; g.insps = []; g.fams = []; g.mast = null; g.masts = []; g.soak = 0; g.soakT = 0; g.adren = 0; g.overheal = 0; g.lastBreath = -99;
   g.svc = RunServices.blank(); g.lfPass = []; g.lf = null; g.shopRsv = false;   // Task 11: a new run starts its own record
+  g.mys = null; g.mysMsg = ''; g.mysLog = [];   // Task 13: the hero's Mystery ledger starts with the run (mys() binds it to the run id)
   g.rl = RndLounge.blank(); g.rnd = null; g.lng = null;   // Task 12: R&D and Lounge record, and their open screens
   g.clean = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.sparkN = 0; g.piggyN = 0; g.goldLog = []; g.rushT = 0;
   g.countT = 0; g.shopHealed = false; g.extraShots = 0;
@@ -7263,7 +7276,7 @@ function enterHub(first) {
   setView('top'); if (Math.abs(W - HUB_W) > 1e-3 || Math.abs(D - HUB_D) > 1e-3 || floorCarve) buildFloor(HUB_W, HUB_D);
   setPalette('hub'); hubG.visible = true;
   placeTopAll();
-  g.doors = g.stage === 'merchant' || g.stage === 'break' || g.stage === 'lostfound' || g.stage === 'rnd' || g.stage === 'lounge' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
+  g.doors = g.stage === 'merchant' || g.stage === 'break' || g.stage === 'lostfound' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
   gates.forEach((G, i) => setGate(i, false));
   g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); if (d.locked) return; setGate(i, true, d.kind === 'stop' ? stopColor(g.route.stops[d.stop]) : d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' || d.kind === 'final' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
   restock();
@@ -7273,6 +7286,7 @@ function enterHub(first) {
   if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? (g.route.test ? 'TEST ROUTE' : 'THE RUN STARTS') : 'UTILITY CLOSET', (g.route && g.route.at < 0 ? 'Shop on the right' : 'The shady merchant is on the right') + ', then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'lostfound') banner('LOST & FOUND', 'Your secret found it. The counter is on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'break') banner('BREAK ROOM', 'Safe here. Rest on the mat on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
+  else if (g.stage === 'mystery') banner('MYSTERY ?', 'Step on the mat on the right to see what is here, or ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'rnd') banner('R&D', 'The lab bench is on the right: one procedure on your Powers, free, or none. Then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'lounge') banner('EXECUTIVE LOUNGE', 'Your pass works here. The concierge is on the right: one privilege. Then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'cross' && finalDue()) banner('FINAL BOSS', 'All ' + runLen() + ' zones beaten. Gear up at the stall, then take the gold door to the Chairman.', 0, 3.4);
@@ -7608,7 +7622,7 @@ function calcHit(src, e, base, o) {
     guarded: !!(e && (e.guard > 0 || e.shield || e.boss || e.type === 'keeper' || (g.ad && g.ad.boss === e))), clean: g.clean || 0,
     full: !!(e && e.maxHp && e.hp >= e.maxHp - 0.01), low: !!(e && e.maxHp && e.hp < e.maxHp * 0.5), boss: isBossFoe(e), marked: !!(e && e.markT > 0),
     goldN: g.gold || 0, empty: emptySlots(), fullHp: p.hp >= p.maxHp };
-  let pool = sharedPool(e) + (g.metaDmg || 0);
+  let pool = sharedPool(e) + (g.metaDmg || 0) + mysPool(x.boss);   // Task 13: Mystery effects
   if (x.boss) pool += g.metaBoss || 0;
   if (f.still) pool += V3([0, 80, 100, 120], lv('still')) / 100;
   if (f.cap) pool += 1;
@@ -19550,7 +19564,7 @@ defArea({
 const ROOM_W = 6, ROOM_D = 8.5;
 /* co-op: each player can carry their own build (pl.B). While one player's code runs, their build sits in the usual globals */
 /* Task 3 (MULTIPLAYER.md, Dec 18): each hero also carries their own gold, so in a shared run every player has their own wallet and shop */
-const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn', 'gold', 'svc', 'rl'];   // svc: Task 11's personal record (offer history, Closet and Break Room ledgers); rl: Task 12's (R&D visits, Executive Pass, Lounge privileges)
+const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn', 'gold', 'svc', 'rl', 'mys'];   // svc: Task 11's personal record (offer history, Closet and Break Room ledgers); rl: Task 12's (R&D visits, Executive Pass, Lounge privileges); mys: Task 13's Mystery ledger
 function bSave(B) { for (const k of BKEYS) B[k] = g[k]; B.slots = SLOTS; }
 function bLoad(B) { for (const k of BKEYS) g[k] = B[k]; SLOTS = B.slots; g.curB = B; if (typeof g.gold !== 'number') g.gold = 0; }
 /* a hero's own gold, wherever it sits: in the globals while their build is the one loaded, in their saved build otherwise */
@@ -19838,7 +19852,7 @@ function areaDoorColor(id) { return AREAS[id] ? AREAS[id].color : 0xffffff; }
      stopSettle()         record the current stop as done, once (main bosses also go into g.areasDone, which the Workshop reads)
      stopClear()          settle, then open one door per routeNext() stop (in the room, or straight on when none fits) */
 const STOP_ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
-const STOP_T = { stretch: 1, merchant: 1, break: 1, mini: 1, boss: 1, chair: 1, lostfound: 1, detour: 1, rnd: 1, lounge: 1 };   // Task 15: two hidden stops, reached only by a revealed secret
+const STOP_T = { stretch: 1, merchant: 1, break: 1, mini: 1, boss: 1, chair: 1, lostfound: 1, detour: 1, rnd: 1, lounge: 1, mystery: 1 };   // Task 15: two hidden stops, reached only by a revealed secret; Task 13: the ? Node
 /* the service stops: no fight, no Rooms; they never count toward a route's Assignments and fights (Task 12 adds R&D and the Lounge) */
 const STOP_SVC = { merchant: 'Utility Closet', break: 'Break Room', rnd: 'R&D', lounge: 'Executive Lounge' };
 function stopSvc(S) { return !!(S && STOP_SVC[S.t]); }
@@ -19862,7 +19876,7 @@ function stopNextOf(R, i) {
 }
 function routeNext() { return routeOn() ? stopNextOf(g.route, g.route.at).concat(secExits(g.route.at)) : []; }   // Task 15: plus revealed secret exits
 /* stops that count toward the route's length (Assignments and fights); services and secret stops do not */
-function stopCounts(S) { return !!S && S.t !== 'merchant' && S.t !== 'break' && S.t !== 'lostfound' && S.t !== 'detour' && S.t !== 'rnd' && S.t !== 'lounge'; }   // Task 12: R&D and the Lounge are services too
+function stopCounts(S) { return !!S && S.t !== 'merchant' && S.t !== 'break' && S.t !== 'lostfound' && S.t !== 'detour' && S.t !== 'rnd' && S.t !== 'lounge' && S.t !== 'mystery'; }   // Task 12: R&D and the Lounge are services too; Task 13: the ? Node
 function routeCheck(R) {
   if (!R || !Array.isArray(R.stops) || !R.stops.length || R.stops.length > 96) return 'stops: 1 to 96';
   const n = R.stops.length, okI = (v, lo) => Number.isInteger(v) && v > lo && v < n;
@@ -19876,7 +19890,7 @@ function routeCheck(R) {
     // a secret stop (Task 15) sits after the ordinary ones, so its way on may point back up the list
     if (S.next !== undefined && (S.t === 'chair' || !Array.isArray(S.next) || !S.next.length || S.next.length > 3 || !S.next.every(v => okI(v, S.sec ? -1 : i) && v !== i))) return 'stop ' + i + ': next';
     if (S.sx !== undefined && (!Array.isArray(S.sx) || S.sx.length > 3 || !S.sx.every(e => e && okI(e.to, -1) && e.to !== i && typeof e.sid === 'string'))) return 'stop ' + i + ': secret exits';
-    if ((S.t === 'merchant' || S.t === 'break' || S.t === 'lostfound' || S.t === 'rnd' || S.t === 'lounge') && !stopNextOf(R, i).length) return 'stop ' + i + ': a ' + ({ merchant: 'merchant', break: 'Break Room', lostfound: 'Lost & Found', rnd: 'R&D', lounge: 'Executive Lounge' })[S.t] + ' needs a way on';
+    if ((S.t === 'merchant' || S.t === 'break' || S.t === 'lostfound' || S.t === 'rnd' || S.t === 'lounge' || S.t === 'mystery') && !stopNextOf(R, i).length) return 'stop ' + i + ': a ' + ({ merchant: 'merchant', break: 'Break Room', lostfound: 'Lost & Found', rnd: 'R&D', lounge: 'Executive Lounge', mystery: 'Mystery' })[S.t] + ' needs a way on';
   }
   return '';
 }
@@ -19886,6 +19900,7 @@ function stopBossName(z) { return z === CRAWL ? 'The Belfry Keeper' : AREAS[z] &
 function stopName(S) {
   if (S.t === 'lostfound') return 'LOST & FOUND';
   if (S.t === 'detour') return 'VENT CRAWL';
+  if (S.t === 'mystery') return 'MYSTERY ?';
   return S.t === 'merchant' ? 'UTILITY CLOSET' : S.t === 'break' ? 'BREAK ROOM' : S.t === 'rnd' ? 'R&D' : S.t === 'lounge' ? 'EXECUTIVE LOUNGE' : S.t === 'chair' ? 'THE CHAIRMAN' : (S.t === 'mini' ? stopMiniName(S.z) : S.t === 'boss' ? stopBossName(S.z) : stopZoneName(S.z)).toUpperCase();
 }
 function stopColor(S) {
@@ -19895,6 +19910,7 @@ function stopColor(S) {
   if (S.t === 'merchant') return 0x7ef2c0;
   if (S.t === 'break') return 0x9fd8ff;
   if (S.t === 'lostfound') return 0xe2c8ff;
+  if (S.t === 'mystery') return 0xd9a8ff;
   if (S.t === 'rnd') return 0xb98cff;
   if (S.t === 'lounge') return 0xe8c66a;
   return S.z === CRAWL ? 0xffb84d : areaDoorColor(S.z);
@@ -19904,7 +19920,7 @@ function stopDoor(i) {
   const pf = S.z ? CampaignMap.zoneInfo(S.z) : null, prof = pf && pf.professionName ? pf.professionName + ' · ' : '';
   const rule = S.t === 'stretch' ? 'Assignment · ' + prof + S.n + ' Rooms · ' + (S.z === CRAWL ? 'Brawl, Hold and Storm' : AREAS[S.z].tag) + (secRerouted(S.id) ? ' · rerouted' : '')
     : S.t === 'lostfound' ? 'Lost & Found · reclaim a pick you passed up, or rebuild, then go on' : S.t === 'detour' ? 'One bonus Room · ' + stopZoneName(S.z) + ' · no Assignment credit, then back to your choices'
-    : S.t === 'merchant' ? 'Utility Closet · shady merchant, then go on' : S.t === 'break' ? 'Break Room · safe: rest, pick an activity, go on' : S.t === 'rnd' ? 'R&D · one free procedure on your Powers, go on'
+    : S.t === 'merchant' ? 'Utility Closet · shady merchant, then go on' : S.t === 'break' ? 'Break Room · safe: rest, pick an activity, go on' : S.t === 'mystery' ? 'Mystery · something unexpected; you can always walk on' : S.t === 'rnd' ? 'R&D · one free procedure on your Powers, go on'
     : S.t === 'lounge' ? 'Executive Lounge · ' + (loungeOpen() ? 'your pass opens it: one privilege, go on' : 'LOCKED: needs an ' + RndLounge.LOUNGE.pass + ' (' + RndLounge.LOUNGE.earn + ')') : S.t === 'mini' ? 'Manager · ' + stopZoneName(S.z) + mapProf(S.z) : S.t === 'boss' ? 'Director · ' + stopZoneName(S.z) + mapProf(S.z) : 'Chief Executive · every zone at once';
   const line = [S.t === 'boss' ? '+ boss spoils' : S.t === 'mini' ? '+ mastery or inspiration' : S.t === 'chair' ? '4 phases' : S.t === 'detour' ? '+ charm' : '', mapAhead(S.id), secKnownAt(S.id)].filter(Boolean).join(' · ');
   return { kind: 'stop', stop: i, name: stopName(S), rule, line, reward: null, from: mapFrom(), locked: S.t === 'lounge' && !loungeOpen() };
@@ -19936,8 +19952,10 @@ function enterStop(i, from) {
   g.mini = false; g.miniDone = false; g.afterBoss = false; g.winT = 0; g.queue = []; g.reward = null; g.bounty = false; g.doorTaken = false;
   g.twist = null; g.eliteDone = false; g.step = 0; g.areaStep = 0; g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.rvar = 0; g.crawlLen = 3; g.areaRoom = 0;   // areaRoom 3 left over would add boss health to Crawl foes
   g.areaN = g.areasDone.length;
-  g.stage = S.t === 'merchant' ? 'merchant' : S.t === 'break' ? 'break' : S.t === 'lostfound' ? 'lostfound' : S.t === 'rnd' ? 'rnd' : S.t === 'lounge' ? 'lounge' : 'route';
+  g.stage = S.t === 'merchant' ? 'merchant' : S.t === 'break' ? 'break' : S.t === 'lostfound' ? 'lostfound' : S.t === 'rnd' ? 'rnd' : S.t === 'lounge' ? 'lounge' : S.t === 'mystery' ? 'mystery' : 'route';
+  mysArrive();   // Task 13: a delivery reaching its Utility Closet, a folder's Director coming up
   if (S.t === 'merchant') { enterHub(false); return true; }
+  if (S.t === 'mystery') { enterHub(false); mysEnter(); return true; }
   if (S.t === 'lostfound') { lfGrant(svcVisit()); enterHub(false); return true; }   // Task 15: the hidden Lost & Found: Task 11's counter, with a pass for this visit
   if (S.t === 'break') { enterHub(false); breakArrive(); return true; }
   if (S.t === 'rnd' || S.t === 'lounge') { enterHub(false); return true; }
@@ -19971,6 +19989,7 @@ function stopSettle(won) {
   R.log.push({ i, t: S.t, z: S.z || null, won: won !== false });
   if (S.t === 'boss') g.areasDone.push(S.z);   // the main bosses behind you, beaten or not: the route's progress and the danger read it
   if (S.t === 'boss' && won === true) (g.bossWon || (g.bossWon = [])).push(S.z);   // Audit 2 P0-05/P0-12: only a confirmed defeat counts (a failed or skipped boss does not)
+  mysTick(i, won);   // Task 13: temporary effects expire, contracts and payoffs settle once
   return true;
 }
 function stopClear(won) {
@@ -19997,7 +20016,7 @@ function routeProg() {
 function routeLine() {
   const R = g.route, S = curStop();
   const n = R.done.filter(i => stopCounts(R.stops[i])).length, sk = R.cm && R.cm.run.sx ? R.cm.run.sx.skipped.length : 0;
-  const where = !S ? 'start' : S.t === 'merchant' ? 'Utility Closet' : S.t === 'break' ? 'Break Room' : S.t === 'lostfound' ? 'Lost & Found' : S.t === 'rnd' ? 'R&D' : S.t === 'lounge' ? 'Executive Lounge' : S.t === 'detour' ? 'Vent crawl, ' + stopZoneName(S.z) : S.t === 'chair' ? 'Chief Executive' : S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : S.t === 'boss' ? 'Director ' + stopBossName(S.z)
+  const where = !S ? 'start' : S.t === 'merchant' ? 'Utility Closet' : S.t === 'break' ? 'Break Room' : S.t === 'mystery' ? 'Mystery' : S.t === 'lostfound' ? 'Lost & Found' : S.t === 'rnd' ? 'R&D' : S.t === 'lounge' ? 'Executive Lounge' : S.t === 'detour' ? 'Vent crawl, ' + stopZoneName(S.z) : S.t === 'chair' ? 'Chief Executive' : S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : S.t === 'boss' ? 'Director ' + stopBossName(S.z)
     : stopZoneName(S.z) + ' Assignment, Room ' + ((S.z === CRAWL ? g.step : g.areaStep) + 1) + ' of ' + S.n;
   return n + ' of ' + R.len + ' Assignments and fights' + (sk ? ' (' + sk + ' skipped)' : '') + ' · ' + where;
 }
@@ -20025,13 +20044,15 @@ const CampaignMap = (() => {
   const FIGHT = { mini: 1, main: 1, chairman: 1 };
   // opponents on one fight row: Managers branch between up to three, Directors one (converge) or two (branch), one Chief Executive
   const WIDTH = Object.freeze({ mini: Object.freeze({ min: 1, max: 3 }), main: Object.freeze({ min: 1, max: 2 }), chairman: Object.freeze({ min: 1, max: 1 }) });
-  // Task 11 adds the Break Room (breakroom). The merchant keeps its id; players see it as the Utility Closet
-  const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman', 'breakroom', 'rnd', 'lounge'];
+  // Task 11 adds the Break Room (breakroom), Task 13 the Mystery Node (mystery, shown as ?). The merchant keeps its id; players see it as the Utility Closet
+  const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman', 'breakroom', 'rnd', 'lounge', 'mystery'];
   // Task 12: R&D (rnd) and the Executive Lounge (lounge). forGame turns some of the fillers it placed into them (extras below): one or two
   // R&D, and at most one Lounge, early, beside another way on, so a locked Lounge never takes one of a fork's three exits
   const SERVICES = Object.freeze(['merchant', 'breakroom', 'rnd']);   // what a restructured service Node may become (never the Lounge)
-  // the services the live game places on its maps (Task 11). generate() alone still defaults to merchants only, for its fixtures
-  const GAME_FILLERS = Object.freeze(['merchant', 'breakroom']);
+  // the services the live game places on its maps (Tasks 11 and 13). generate() alone still defaults to merchants only, for its fixtures
+  const GAME_FILLERS = Object.freeze(['merchant', 'breakroom', 'mystery']);
+  // kinds that solo runs place but shared runs (co-op and online maps, forGame with shared) leave out until Task 17 brings their group rules
+  const SOLO_ONLY = Object.freeze(['mystery']);
   const ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
   // The live game's catalog: eight zones, each with one Manager (mini) and one Director (main), keyed by zone id. No corporate Director
   // (one with no home zone) exists yet: the roster report names the shortage.
@@ -20042,7 +20063,7 @@ const CampaignMap = (() => {
   const WORLD = deepFreeze({
     company: 'Baird Brawl Inc.',
     setting: 'a Fortune 500 skyscraper, staffed by ordinary employees and y\u014dkai',
-    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Utility Closet', breakroom: 'Break Room', rnd: 'R&D', lounge: 'Executive Lounge', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
+    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Utility Closet', breakroom: 'Break Room', mystery: 'Mystery', rnd: 'R&D', lounge: 'Executive Lounge', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
     // the management ladder. The Founder sits above the executives: reserved, never generated, no fight yet
     tiers: [
       { kind: 'mini', id: 'manager', name: 'Manager', role: 'mini-boss', rank: 1 },
@@ -20766,7 +20787,7 @@ const CampaignMap = (() => {
 
   /* ----- the game's stop list (index.html, CAMPAIGN STOPS): { stops, first, len, hub } -----
      Each stop keeps the map node's id; next lists later stops by index. Only approved stops convert: a test fixture never reaches the game. */
-  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', rnd: 'rnd', lounge: 'lounge', mini: 'mini', main: 'boss', chairman: 'chair', lostfound: 'lostfound', detour: 'detour' };
+  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', mystery: 'mystery', rnd: 'rnd', lounge: 'lounge', mini: 'mini', main: 'boss', chairman: 'chair', lostfound: 'lostfound', detour: 'detour' };
   function toRoute(map) {
     const ids = [], at = {};
     map.rows.slice(1).forEach(row => row.forEach(id => { at[id] = ids.length; ids.push(id); }));
@@ -20806,7 +20827,8 @@ const CampaignMap = (() => {
   function forGame(o) {
     check(o && typeof o.runId === 'string' && o.runId, 'a run needs an id');
     const seed = o.seed !== undefined ? u32(o.seed) : hash('map:' + o.runId);
-    const s = start({ seed, wins: o.wins, runId: o.runId, fillers: o.fillers || GAME_FILLERS, extras: o.extras === undefined ? true : o.extras });
+    const fillers = (o.fillers || GAME_FILLERS).filter(k => !o.shared || SOLO_ONLY.indexOf(k) < 0);   // shared: a co-op or online map (Task 13)
+    const s = start({ seed, wins: o.wins, runId: o.runId, fillers, extras: o.extras === undefined ? true : o.extras });
     // Task 15: o.secrets(map) -> { sx, open } lays the secret overlay (from the map alone) and the secrets this run opens on arrival
     if (typeof o.secrets === 'function') {
       const P = o.secrets(s.map) || {};
@@ -20836,7 +20858,7 @@ const CampaignMap = (() => {
 
   /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
      look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
-  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', rnd: 'R', lounge: 'E', mini: 'M', main: 'D', chairman: 'C', lostfound: 'L', detour: '~' };
+  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mystery: '?', rnd: 'R', lounge: 'E', mini: 'M', main: 'D', chairman: 'C', lostfound: 'L', detour: '~' };
   function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function svg(map, run, look) {
     const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
@@ -20908,7 +20930,7 @@ const CampaignMap = (() => {
     return { map, run };
   }
 
-  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, ZONES, GAME_CATALOG, WORLD,
+  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, SOLO_ONLY, ZONES, GAME_CATALOG, WORLD,
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits,
@@ -21847,6 +21869,462 @@ const RndLounge = (() => {
     blank, normalize, legal, equivalents, options, experimentOutcomes, feasible, draw, rndOpen, preview, rndApply, roll, diff,
     hasPass, grantPass, privChoice, choosePriv, setIntel, staleIntel, prefDue, prefUse, hash };
 })();
+/* ================= MYSTERY (Task 13 of BBI-Claude-Tasks-10-18.md) =================
+   mystery.js, copied here as is (node --test mystery.test.cjs checks the copy). BBI-Planning-3-Handoff.md, section 13. */
+// Mystery Nodes and lasting decisions from BBI-Planning-3-Handoff.md section 13 (Task 13 of BBI-Claude-Tasks-10-18.md). Pure rules: no DOM,
+// no game globals. The map shows a Mystery Node as ?. Entering one draws one entry from five categories (Encounters, Dilemmas, Contracts,
+// Discoveries, Wildcards): unseen entries first, never the same entry twice in a run, and only entries whose targets (a Director ahead, a Utility
+// Closet in reach) the run can still reach and whose needs (a Charm to deposit, a decision made earlier) the hero meets. Every entry can be left.
+// Two records:
+//   run    one hero's Mystery ledger for one run (the game keeps it in that hero's build, like Task 11's services record): the entries offered,
+//          each visit's entry and choice (one choice per visit, kept across reloads), the marks earlier choices left, and the lasting effects.
+//          An effect has a stable id, the entry and option that made it, its prerequisites, a kind and a state:
+//            temp      lasts a number of Nodes, then expires          contract  holds a deposit (a Charm) until it is delivered, runs late,
+//            payoff    pays later, at a target stop (a Director)                loses its target or is cancelled; the deposit always comes back
+//          States: active, done, expired, cancelled, void (its target went out of reach). Each settlement is keyed and happens once.
+//   prof   the profile's lasting record (the game keeps it in its save): how often each entry was seen (unseen first), discoveries and unlocks
+//          (knowledge that opens options in later runs), recurring characters' progress, and the keys of persistent grants already made.
+// The game describes the hero and the map in a context (ctx, below) and applies the plain effects these functions hand back.
+// The stories are illustrative examples (the handoff suggests a whistleblower, a delivery with temporary equipment and an unmarked elevator).
+// Every number in NUM is provisional, pending Phase 4.5 balance.
+const Mystery = (() => {
+  const VERSION = 1;
+  const CATS = Object.freeze(['encounter', 'dilemma', 'contract', 'discovery', 'wildcard']);
+  const CAT_NAME = Object.freeze({ encounter: 'Encounter', dilemma: 'Dilemma', contract: 'Contract', discovery: 'Discovery', wildcard: 'Wildcard' });
+  const NUM = Object.freeze({
+    file: 0.25, fileUp: 0.15, fileComp: 12, report: 20, lunch: 15, catchUp: 0.15, contactAt: 2,
+    deliverIn: 4, deliverPay: 30, favor: 15, hurtRide: 0.1, shred: 10,
+    ticket: 12, prizeGold: 40, prizeHeal: 0.2, buff: 0.15, buffNodes: 2, wheelGold: 25, wheelHp: 10, wheelHurt: 0.1,
+    spillHurt: 0.15, spillPay: 30, guideHp: 8, quietHeal: 0.1
+  });
+  const RUN_FX = 64, PAID = 256, DONE = 256;
+
+  /* ----- small helpers ----- */
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function hash(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
+  function rng(seed) { let a = (seed >>> 0) || 0x9e3779b9; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const isStr = (v, n) => typeof v === 'string' && v.length > 0 && v.length <= (n || 80);
+  function fail(m) { throw new Error('Mystery: ' + m); }
+  const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+
+  /* ----- records ----- */
+  function blankRun(runId) { return { v: VERSION, run: isStr(runId) ? runId : '', n: 0, offered: [], visits: {}, fx: [], marks: {}, paid: [] }; }
+  function blankProf() { return { v: VERSION, seen: {}, disc: {}, cast: {}, done: [] }; }
+  const FX_KINDS = ['temp', 'contract', 'payoff'], FX_STATES = ['active', 'done', 'expired', 'cancelled', 'void'];
+  function cleanFx(f) {
+    if (!f || !isStr(f.id, 40) || !isStr(f.e, 40) || FX_KINDS.indexOf(f.kind) < 0) return null;
+    const o = { id: f.id, e: f.e, opt: isStr(f.opt, 40) ? f.opt : '', kind: f.kind, state: FX_STATES.indexOf(f.state) >= 0 ? f.state : 'void',
+      made: f.made | 0, due: Number.isInteger(f.due) ? f.due : null, tk: isStr(f.tk, 16) ? f.tk : null, tgt: isStr(f.tgt) ? f.tgt : null,
+      val: typeof f.val === 'number' && isFinite(f.val) ? f.val : 0, pre: Array.isArray(f.pre) ? f.pre.filter(x => isStr(x, 40)).slice(0, 6) : [],
+      held: f.held && isStr(f.held.id, 40) && f.held.t === 'charm' ? { t: 'charm', id: f.held.id, slot: Number.isInteger(f.held.slot) ? f.held.slot : -1 } : null,
+      pay: Array.isArray(f.pay) ? f.pay.map(cleanEff).filter(Boolean).slice(0, 6) : [], comp: Array.isArray(f.comp) ? f.comp.map(cleanEff).filter(Boolean).slice(0, 6) : [],
+      why: isStr(f.why, 200) ? f.why : '', end: isStr(f.end, 80) ? f.end : '' };
+    // a deposit is never lost to a damaged save: an unfinished contract that still holds one stays active, so it can still come back
+    if (o.held && o.kind === 'contract' && o.state !== 'active' && !(f.back)) o.state = 'active';
+    if (f.back) o.back = 1;
+    return o;
+  }
+  const EFF = ['gold', 'heal', 'hurt', 'maxhp', 'pick', 'take', 'give', 'intel'];
+  function cleanEff(e) {
+    if (!e || EFF.indexOf(e.k) < 0) return null;
+    const o = { k: e.k };
+    if (e.k === 'gold' || e.k === 'maxhp') { const n = Math.round(Number(e.n)); if (!isFinite(n)) return null; o.n = n; }
+    if (e.k === 'heal' || e.k === 'hurt') { const f = Number(e.f); if (!(f > 0 && f <= 1)) return null; o.f = f; }
+    if (e.k === 'pick') { if (['gift', 'charm', 'bless'].indexOf(e.r) < 0) return null; o.r = e.r; }
+    if (e.k === 'take' || e.k === 'give') { if (e.t !== 'charm' || !isStr(e.id, 40)) return null; o.t = 'charm'; o.id = e.id; o.slot = Number.isInteger(e.slot) ? e.slot : -1; }
+    return o;
+  }
+  // any stored ledger (missing, from an older build, damaged, another run's) to a working one for this run. A ledger from another run keeps only
+  // the deposits still out, so they can come back; a ledger from a newer build keeps what this build understands
+  function normRun(s, runId) {
+    const o = blankRun(runId);
+    if (!s || typeof s !== 'object') return o;
+    const same = !isStr(runId) || s.run === runId;
+    const fx = (Array.isArray(s.fx) ? s.fx : []).map(cleanFx).filter(Boolean);
+    if (!same) { o.fx = fx.filter(f => f.held && f.state === 'active'); o.n = Math.max(s.n | 0, fx.length); return o; }
+    o.n = Math.max(s.n | 0, fx.length);
+    o.offered = (Array.isArray(s.offered) ? s.offered : []).filter(x => isStr(x, 40)).filter((x, i, l) => l.indexOf(x) === i).slice(-64);
+    if (s.visits && typeof s.visits === 'object') for (const k in s.visits) {
+      const v = s.visits[k]; if (!isStr(k, 120) || !v || !isStr(v.e, 40)) continue;
+      o.visits[k] = { e: v.e, pick: isStr(v.pick, 40) ? v.pick : null, tgt: isStr(v.tgt) ? v.tgt : null, out: isStr(v.out, 40) ? v.out : null, op: isStr(v.op, 160) ? v.op : null, at: v.at | 0 };
+    }
+    o.fx = fx.slice(-RUN_FX);
+    if (s.marks && typeof s.marks === 'object') for (const k in s.marks) if (isStr(k, 40) && s.marks[k]) o.marks[k] = 1;
+    o.paid = (Array.isArray(s.paid) ? s.paid : []).filter(x => isStr(x, 200)).slice(-PAID);
+    return o;
+  }
+  function normProf(s) {
+    const o = blankProf();
+    if (!s || typeof s !== 'object') return o;
+    if (s.seen && typeof s.seen === 'object') for (const k in s.seen) { const n = Math.floor(Number(s.seen[k])); if (isStr(k, 40) && n > 0) o.seen[k] = Math.min(n, 9999); }
+    if (s.disc && typeof s.disc === 'object') for (const k in s.disc) if (isStr(k, 40) && s.disc[k]) o.disc[k] = 1;   // unknown ids are kept: a newer build's discoveries survive
+    if (s.cast && typeof s.cast === 'object') for (const k in s.cast) {
+      const c = s.cast[k]; if (!isStr(k, 40) || !c || typeof c !== 'object') continue;
+      o.cast[k] = { n: Math.max(0, Math.min(99, c.n | 0)), rep: Math.max(0, Math.min(99, c.rep | 0)), last: isStr(c.last, 40) ? c.last : '' };
+    }
+    o.done = (Array.isArray(s.done) ? s.done : []).filter(x => isStr(x, 200)).filter((x, i, l) => l.indexOf(x) === i).slice(-DONE);
+    return o;
+  }
+
+  /* ----- the context the game hands in -----
+     ctx = { runId, visit (the Node's key), seed (the Node's seed), done (stops settled this run), here: { id, t } (the stop now),
+             hp, maxHp, gold, charms: [id or null per slot], fams: [family ids], rank (career bracket frozen at run start),
+             profs: [Profession ids of Assignments won this run], ahead: [{ id, t, z, d }] (stops still reachable; d = Nodes away, 1 = next),
+             nameOf(stopId) -> text, charmName(id) -> text, charmValue(id) -> number }
+     Stop kinds (t) are the game's: stretch, merchant, break, mystery, mini, boss (a Director), chair. */
+  const nm = (c, id) => (c && c.nameOf ? c.nameOf(id) : id) || id;
+  const cn = (c, id) => (c && c.charmName ? c.charmName(id) : id) || id;
+  const ahead = c => (c && Array.isArray(c.ahead) ? c.ahead : []);
+  const reach = (c, id) => ahead(c).some(a => a.id === id);
+  const within = (c, t, d) => ahead(c).filter(a => a.t === t && a.d <= d).sort((a, b) => a.d - b.d);
+  const fightAhead = c => ahead(c).some(a => a.t === 'mini' || a.t === 'boss');   // a Manager or Director: the Chief Executive ends the run
+  const charms = c => (c && Array.isArray(c.charms) ? c.charms : []);
+  const hasFam = (c, f) => !!(c && Array.isArray(c.fams) && c.fams.indexOf(f) >= 0);
+  const hasProf = (c, p) => !!(c && Array.isArray(c.profs) && c.profs.indexOf(p) >= 0);
+  const gold = c => (c && c.gold) | 0;
+  // the Charm a delivery would hold: the least valuable one equipped (the rightmost on a tie), so the deposit costs the least
+  function depositOf(c) {
+    let best = -1, bv = Infinity;
+    charms(c).forEach((id, i) => { if (!id) return; const v = c.charmValue ? Number(c.charmValue(id)) || 0 : 0; if (v <= bv) { bv = v; best = i; } });
+    return best < 0 ? null : { t: 'charm', id: charms(c)[best], slot: best };
+  }
+  const activeFx = (run, pred) => run.fx.filter(f => f.state === 'active' && (!pred || pred(f)));
+
+  /* ----- the entries (illustrative content; numbers in NUM are provisional) -----
+     Each: id, cat, title, cast (a recurring character, if any), need(c, run, prof) -> '' or why it can't be offered, target(c, rand) -> a stop id
+     it is about (bound at the first visit and kept), text(c, v, run, prof), opts: [{ id, label, desc, risk, hide, cond(c, run, prof, v) -> '' or why,
+     act(c, run, prof, v, R) }]. hide: an option behind knowledge stays out of sight until it opens. Every entry ends with Walk away (id leave),
+     which declines and changes nothing. */
+  const LEAVE = { id: 'leave', label: () => 'Walk away', desc: () => 'Decline. Nothing changes, and this one is settled.', risk: false, cond: () => '', act: () => {} };
+  const ENTRIES = [
+    { id: 'whistle', cat: 'dilemma', cast: 'whistle', title: 'The Whistleblower',
+      need: (c, run) => run.marks['whistle.reported'] ? 'you reported them this run' : ahead(c).some(a => a.t === 'boss') ? '' : 'no Director ahead',
+      target: (c, r) => { const ds = ahead(c).filter(a => a.t === 'boss'); if (!ds.length) return null; const m = Math.min(...ds.map(a => a.d)); const near = ds.filter(a => a.d === m); return near[Math.floor(r() * near.length)].id; },
+      text: (c, v, run, prof) => (prof.cast.whistle && prof.cast.whistle.n ? 'The same nervous employee from last time' : 'A nervous employee') + ' from ' + nm(c, v.tgt) + "'s floor holds out a folder. \"I can't be the one to use this.\"",
+      opts: [
+        { id: 'take', label: () => 'Take the folder', risk: false,
+          desc: (c, v) => 'When you face ' + nm(c, v.tgt) + ', deal +' + Math.round(NUM.file * 100) + '% damage to them. If your route leaves them behind, you sell the folder for ' + NUM.fileComp + ' gold instead.',
+          cond: (c, run, p, v) => reach(c, v.tgt) ? '' : nm(c, v.tgt) + ' is out of reach now',
+          act: (c, run, p, v, R) => { R.fx({ kind: 'payoff', tk: 'boss', tgt: v.tgt, val: NUM.file, comp: [{ k: 'gold', n: NUM.fileComp }], pre: ['reach:' + v.tgt], why: 'Folder on ' + nm(c, v.tgt) }); R.mark('whistle.helped'); R.cast('whistle', 1); } },
+        { id: 'notes', label: () => 'Ask what else they know', risk: false, hide: true,
+          desc: (c, v) => 'You know them now: take the folder (+' + Math.round(NUM.file * 100) + '% damage against ' + nm(c, v.tgt) + ') and hear what lies ahead.',
+          cond: (c, run, p, v) => !p.disc['whistle-contact'] ? 'needs a contact you have not made yet' : reach(c, v.tgt) ? '' : nm(c, v.tgt) + ' is out of reach now',
+          act: (c, run, p, v, R) => { R.fx({ kind: 'payoff', tk: 'boss', tgt: v.tgt, val: NUM.file, comp: [{ k: 'gold', n: NUM.fileComp }], pre: ['reach:' + v.tgt, 'disc:whistle-contact'], why: 'Folder on ' + nm(c, v.tgt) }); R.eff({ k: 'intel' }); R.mark('whistle.helped'); R.cast('whistle', 1); } },
+        { id: 'report', label: () => 'Report them to HR', risk: false, desc: () => '+' + NUM.report + ' gold now. They will not trust you again this run.', cond: () => '',
+          act: (c, run, p, v, R) => { R.eff({ k: 'gold', n: NUM.report }); R.mark('whistle.reported'); R.rep('whistle'); } },
+        LEAVE] },
+    { id: 'whistle-return', cat: 'encounter', cast: 'whistle', title: 'A Familiar Face',
+      need: (c, run, prof) => run.marks['whistle.reported'] ? 'you reported them this run' : run.marks['whistle.helped'] || (prof.cast.whistle && prof.cast.whistle.n >= 1) ? '' : 'you have not helped them yet',
+      target: () => null,
+      text: (c, v, run) => (run.marks['whistle.helped'] ? 'The employee who gave you the folder' : 'The employee you helped on an earlier run') + ' waves you over by the elevators.',
+      opts: [
+        { id: 'lunch', label: () => 'Buy them lunch (' + NUM.lunch + ' gold)', risk: false,
+          desc: () => 'Their extra notes add +' + Math.round(NUM.fileUp * 100) + '% to the folder you carry.',
+          cond: (c, run) => { const f = activeFx(run, x => x.e === 'whistle' && x.kind === 'payoff')[0]; return !f ? 'you are not carrying their folder' : !reach(c, f.tgt) ? 'the folder\'s Director is out of reach' : gold(c) < NUM.lunch ? 'needs ' + NUM.lunch + ' gold' : ''; },
+          act: (c, run, p, v, R) => { R.eff({ k: 'gold', n: -NUM.lunch }); R.bump(x => x.e === 'whistle' && x.kind === 'payoff', NUM.fileUp); R.cast('whistle', 1); } },
+        { id: 'chat', label: () => 'Catch up', risk: false,
+          desc: (c, v, run, p) => 'Heal ' + Math.round(NUM.catchUp * 100) + '% of your max HP.' + (!p.disc['whistle-contact'] && ((p.cast.whistle && p.cast.whistle.n) | 0) + 1 >= NUM.contactAt ? ' They trust you enough to stay in touch.' : ''),
+          cond: () => '',
+          act: (c, run, p, v, R) => { R.eff({ k: 'heal', f: NUM.catchUp }); R.cast('whistle', 1); if ((R.castN('whistle')) >= NUM.contactAt) R.disc('whistle-contact'); } },
+        LEAVE] },
+    { id: 'delivery', cat: 'contract', title: 'Interoffice Delivery',
+      need: c => !depositOf(c) ? 'no Charm to leave as a deposit' : within(c, 'merchant', NUM.deliverIn).length ? '' : 'no Utility Closet within ' + NUM.deliverIn + ' Nodes',
+      target: c => { const m = within(c, 'merchant', NUM.deliverIn); return m.length ? m[0].id : null; },
+      text: () => 'The mailroom has a sealed package for the Utility Closet. Couriers leave a Charm as a deposit until it arrives.',
+      opts: [
+        { id: 'carry', label: c => { const d = depositOf(c); return 'Carry it (deposit: ' + (d ? cn(c, d.id) : 'a Charm') + ')'; }, risk: true,
+          desc: c => { const d = depositOf(c), n = d ? cn(c, d.id) : 'your Charm'; return n + ' and its slot wait while you carry the package. Reach a Utility Closet within ' + NUM.deliverIn + ' Nodes: ' + n + ' back and +' + NUM.deliverPay + ' gold. Late, cancelled or no Closet left: ' + n + ' back, no pay.'; },
+          cond: c => !depositOf(c) ? 'needs a Charm to deposit' : !within(c, 'merchant', NUM.deliverIn).length ? 'no Utility Closet in reach' : '',
+          act: (c, run, p, v, R) => { const d = depositOf(c); R.eff({ k: 'take', t: 'charm', id: d.id, slot: d.slot }); R.fx({ kind: 'contract', tk: 'merchant', due: (c.done | 0) + NUM.deliverIn + 1, held: d, pay: [{ k: 'gold', n: NUM.deliverPay }], pre: ['deposit:' + d.id, 'reach:merchant'], why: 'Package for the Utility Closet' }); } },
+        LEAVE] },
+    { id: 'favor', cat: 'contract', title: 'A Favor Owed',
+      need: c => fightAhead(c) ? '' : 'no Manager or Director ahead',
+      target: () => null,
+      text: () => 'An assistant offers to "lose" some paperwork before your next fight. It costs a little up front.',
+      opts: [
+        { id: 'pay', label: () => 'Pay ' + NUM.favor + ' gold', risk: false,
+          desc: () => 'Win your next fight and pick a Mastery or Inspiration. If you lose it, or the run ends first, the ' + NUM.favor + ' gold comes back.',
+          cond: c => gold(c) < NUM.favor ? 'needs ' + NUM.favor + ' gold' : fightAhead(c) ? '' : 'no fight ahead',
+          act: (c, run, p, v, R) => { R.eff({ k: 'gold', n: -NUM.favor }); R.fx({ kind: 'contract', tk: 'fight', pay: [{ k: 'pick', r: 'gift' }], comp: [{ k: 'gold', n: NUM.favor }], pre: ['fight:next'], why: 'Favor for your next fight' }); } },
+        LEAVE] },
+    { id: 'elevator', cat: 'discovery', title: 'The Unmarked Elevator',
+      need: () => '', target: () => null,
+      text: (c, v, run, p) => p.disc.elevator ? 'The unmarked elevator again. You remember the floor it took you to.' : 'An elevator with no floor numbers stands open at the end of the hall.',
+      opts: [
+        { id: 'ride', label: () => 'Step in', risk: true,
+          desc: (c, v, run, p) => 'It drops fast: lose ' + Math.round(NUM.hurtRide * 100) + '% of your max HP. It opens on a forgotten stockroom: pick a Mastery or Inspiration.' + (p.disc.elevator ? '' : ' The elevator goes in your records for later runs.'),
+          cond: c => (c.hp | 0) <= Math.ceil((c.maxHp | 0) * NUM.hurtRide) + 1 ? 'too hurt to risk the drop' : '',
+          act: (c, run, p, v, R) => { R.eff({ k: 'hurt', f: NUM.hurtRide }); R.eff({ k: 'pick', r: 'gift' }); R.disc('elevator'); } },
+        { id: 'known', label: () => 'Ride to the floor you found', risk: false, hide: true, desc: () => 'You know the stop now: no drop. Pick a Mastery or Inspiration.',
+          cond: (c, run, p) => p.disc.elevator ? '' : 'you have not found its floor yet',
+          act: (c, run, p, v, R) => { R.eff({ k: 'pick', r: 'gift' }); } },
+        { id: 'code', label: () => 'Key in the floor from the report', risk: false, hide: true, desc: () => 'The confidential floor: pick a Charm.',
+          cond: (c, run, p) => p.disc.report ? '' : 'you do not know a floor code',
+          act: (c, run, p, v, R) => { R.eff({ k: 'pick', r: 'charm' }); } },
+        LEAVE] },
+    { id: 'report', cat: 'discovery', title: 'Misfiled Report',
+      need: () => '', target: () => null,
+      text: () => 'A report marked CONFIDENTIAL is jammed in the shredder, half readable.',
+      opts: [
+        { id: 'read', label: () => 'Read it', risk: false,
+          desc: (c, v, run, p) => 'Learn what lies before your next fight.' + (p.disc.report ? '' : ' It mentions a floor code; it goes in your records.'),
+          cond: () => '', act: (c, run, p, v, R) => { R.eff({ k: 'intel' }); R.disc('report'); } },
+        { id: 'shred', label: () => 'Finish shredding it', risk: false, desc: () => 'Someone leaves a tip for your discretion: +' + NUM.shred + ' gold.', cond: () => '',
+          act: (c, run, p, v, R) => { R.eff({ k: 'gold', n: NUM.shred }); } },
+        LEAVE] },
+    { id: 'raffle', cat: 'wildcard', title: 'Office Raffle',
+      need: () => '', target: () => null,
+      text: () => 'The office raffle is still selling tickets. The prizes are real; winning is not guaranteed.',
+      opts: [
+        { id: 'ticket', label: () => 'Buy a ticket (' + NUM.ticket + ' gold)', risk: false,
+          desc: () => 'Draw one: ' + NUM.prizeGold + ' gold (2 in 5), heal ' + Math.round(NUM.prizeHeal * 100) + '% (1 in 4), +' + Math.round(NUM.buff * 100) + '% damage for your next ' + NUM.buffNodes + ' Nodes (1 in 5), or nothing (3 in 20).',
+          cond: c => gold(c) < NUM.ticket ? 'needs ' + NUM.ticket + ' gold' : '',
+          act: (c, run, p, v, R) => {
+            R.eff({ k: 'gold', n: -NUM.ticket });
+            const x = R.roll();
+            if (x < 0.4) { R.eff({ k: 'gold', n: NUM.prizeGold }); R.out('gold'); }
+            else if (x < 0.65) { R.eff({ k: 'heal', f: NUM.prizeHeal }); R.out('heal'); }
+            else if (x < 0.85) { R.fx({ kind: 'temp', tk: 'dmg', val: NUM.buff, due: (c.done | 0) + NUM.buffNodes + 1, why: 'Raffle prize: +' + Math.round(NUM.buff * 100) + '% damage' }); R.out('buff'); }
+            else R.out('nothing');
+          } },
+        LEAVE] },
+    { id: 'wheel', cat: 'wildcard', title: 'Prize Wheel',
+      need: () => '', target: () => null,
+      text: () => 'Team-building left a prize wheel in the hall. One spin each.',
+      opts: [
+        { id: 'spin', label: () => 'Spin it', risk: true,
+          desc: () => 'One of four: +' + NUM.wheelHp + ' max HP for this run, +' + NUM.wheelGold + ' gold, +' + Math.round(NUM.buff * 100) + '% damage for your next ' + NUM.buffNodes + ' Nodes, or a trust fall that costs ' + Math.round(NUM.wheelHurt * 100) + '% of your max HP.',
+          cond: () => '',
+          act: (c, run, p, v, R) => {
+            const x = Math.floor(R.roll() * 4);
+            if (x === 0) { R.eff({ k: 'maxhp', n: NUM.wheelHp }); R.out('maxhp'); }
+            else if (x === 1) { R.eff({ k: 'gold', n: NUM.wheelGold }); R.out('gold'); }
+            else if (x === 2) { R.fx({ kind: 'temp', tk: 'dmg', val: NUM.buff, due: (c.done | 0) + NUM.buffNodes + 1, why: 'Prize wheel: +' + Math.round(NUM.buff * 100) + '% damage' }); R.out('buff'); }
+            else { R.eff({ k: 'hurt', f: NUM.wheelHurt }); R.out('hurt'); }
+          } },
+        LEAVE] },
+    { id: 'spill', cat: 'dilemma', title: 'Server Room Spill',
+      need: () => '', target: () => null,
+      text: () => 'Coffee is dripping into a server rack, and it has started to spark.',
+      opts: [
+        { id: 'fix', label: () => 'Pull the plug by hand', risk: true, desc: () => 'Lose ' + Math.round(NUM.spillHurt * 100) + '% of your max HP; Facilities pays +' + NUM.spillPay + ' gold.',
+          cond: () => '', act: (c, run, p, v, R) => { R.eff({ k: 'hurt', f: NUM.spillHurt }); R.eff({ k: 'gold', n: NUM.spillPay }); } },
+        { id: 'volt', label: () => 'Ground it with Volt', risk: false, desc: () => 'Your Volt powers take the charge: +' + NUM.spillPay + ' gold, no harm.',
+          cond: c => hasFam(c, 'volt') ? '' : 'needs a Volt power', act: (c, run, p, v, R) => { R.eff({ k: 'gold', n: NUM.spillPay }); } },
+        { id: 'fire', label: () => 'Handle it like a firefighter', risk: false, desc: () => 'Your Firefighting Assignment taught you this: +' + NUM.spillPay + ' gold, no harm.',
+          cond: c => hasProf(c, 'firefighting') ? '' : 'needs a Firefighting Assignment cleared this run', act: (c, run, p, v, R) => { R.eff({ k: 'gold', n: NUM.spillPay }); } },
+        LEAVE] },
+    { id: 'temp', cat: 'encounter', title: 'A Lost Temp',
+      need: () => '', target: () => null,
+      text: () => 'A y\u014dkai temp is lost between floors, holding a badge for a department nobody has heard of.',
+      opts: [
+        { id: 'guide', label: () => 'Walk them to their floor', risk: false, desc: () => 'They share their lunch: +' + NUM.guideHp + ' max HP for this run.',
+          cond: () => '', act: (c, run, p, v, R) => { R.eff({ k: 'maxhp', n: NUM.guideHp }); } },
+        { id: 'rank', label: () => 'Pull rank and sort it out', risk: false, desc: () => 'Your seniority opens doors: they thank you with a Charm pick.',
+          cond: c => (c.rank | 0) >= 1 ? '' : 'needs two campaign victories', act: (c, run, p, v, R) => { R.eff({ k: 'pick', r: 'charm' }); } },
+        LEAVE] },
+  ];
+  // when every entry has been offered this run or none fits: a quiet room (labeled as the fallback)
+  const QUIET = { id: 'quiet', cat: 'encounter', title: 'An Empty Conference Room', fallback: true, need: () => '', target: () => null,
+    text: () => 'Nobody has booked this room. It is quiet for once.',
+    opts: [{ id: 'rest', label: () => 'Sit for a minute', risk: false, desc: () => 'Heal ' + Math.round(NUM.quietHeal * 100) + '% of your max HP.', cond: () => '', act: (c, run, p, v, R) => { R.eff({ k: 'heal', f: NUM.quietHeal }); } }, LEAVE] };
+  const BY = {}; ENTRIES.concat([QUIET]).forEach(e => { BY[e.id] = e; });
+  (function selfCheck() {
+    for (const e of ENTRIES) {
+      if (CATS.indexOf(e.cat) < 0) fail('entry ' + e.id + ' has no category');
+      if (!e.opts.length || e.opts[e.opts.length - 1].id !== 'leave') fail('entry ' + e.id + ' cannot be left');
+      if (new Set(e.opts.map(o => o.id)).size !== e.opts.length) fail('entry ' + e.id + ' repeats an option');
+    }
+    for (const k of CATS) if (!ENTRIES.some(e => e.cat === k)) fail('no entry for ' + k);
+  })();
+
+  /* ----- drawing an entry for a visit ----- */
+  // the entries this visit could show, each with why not when it can't (for reports and tests)
+  function eligible(run, prof, c) {
+    return ENTRIES.map(e => ({ id: e.id, cat: e.cat, why: run.offered.indexOf(e.id) >= 0 ? 'already offered this run' : e.need(c, run, prof) }));
+  }
+  // first visit: unseen entries first (by the profile), then a category not offered yet this run, then the least seen; seeded among ties.
+  // Later visits to the same Node (a reload, a step back onto the mat) show the same entry and target
+  function enter(runIn, profIn, c) {
+    check(c && isStr(c.visit, 120), 'a visit needs a key');
+    const run = normRun(runIn, c.runId), prof = normProf(profIn);
+    if (run.visits[c.visit]) return { run, prof, entry: BY[run.visits[c.visit].e] ? run.visits[c.visit].e : 'quiet', fresh: false };
+    const r = rng(hash(String(c.seed >>> 0) + ':' + c.visit));
+    const cats = new Set(run.offered.map(id => BY[id] && BY[id].cat));
+    const cand = ENTRIES.filter(e => run.offered.indexOf(e.id) < 0 && !e.need(c, run, prof));
+    let e = QUIET;
+    if (cand.length) {
+      const key = x => [(prof.seen[x.id] | 0) > 0 ? 1 : 0, cats.has(x.cat) ? 1 : 0, prof.seen[x.id] | 0];
+      const cmp = (a, b) => { const A = key(a), B = key(b); for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return A[i] - B[i]; return 0; };
+      const best = cand.slice().sort(cmp), top = best.filter(x => cmp(x, best[0]) === 0);
+      e = top[Math.floor(r() * top.length)];
+    }
+    const tgt = e.target(c, r) || null;
+    run.visits[c.visit] = { e: e.id, pick: null, tgt, out: null, op: null, at: c.done | 0 };
+    if (!e.fallback) run.offered.push(e.id);
+    prof.seen[e.id] = (prof.seen[e.id] | 0) + 1;
+    if (e.cast) { const k = e.cast; prof.cast[k] = prof.cast[k] || { n: 0, rep: 0, last: '' }; prof.cast[k].last = String(c.runId || '').slice(0, 40); }
+    return { run, prof, entry: e.id, fresh: true };
+  }
+  function check(ok, m) { if (!ok) fail(m); }
+  // what the visit shows now: the entry, its text, and each option with whether it can be taken (and why not)
+  function view(runIn, profIn, c) {
+    const run = normRun(runIn, c.runId), prof = normProf(profIn), v = run.visits[c.visit];
+    if (!v) return null;
+    const e = BY[v.e] || QUIET;
+    return { id: e.id, cat: e.cat, catName: CAT_NAME[e.cat], title: e.title, fallback: !!e.fallback, text: e.text(c, v, run, prof), tgt: v.tgt, pick: v.pick, out: v.out,
+      // an option behind knowledge the profile lacks stays hidden (it would spoil the discovery); other closed options show why
+      opts: e.opts.filter(o => !o.hide || v.pick === o.id || !o.cond(c, run, prof, v)).map(o => { const why = v.pick ? (o.id === v.pick ? '' : 'you already chose here') : o.cond(c, run, prof, v) || ''; return { id: o.id, label: o.label(c, v, run, prof), desc: o.desc(c, v, run, prof), risk: !!o.risk, ok: !why && !v.pick, why, chosen: v.pick === o.id }; }) };
+  }
+
+  /* ----- choosing: once per visit; the conditions are checked again at the moment of choosing ----- */
+  function builder(run, prof, c, v, e, opt) {
+    const R = { apply: [], made: [], profChanged: false, out: null };
+    const base = String(c.runId || run.run) + ':' + c.visit + ':' + e.id + ':' + opt.id;
+    let rolls = 0;
+    R.eff = x => { const y = cleanEff(x); if (y) R.apply.push(y); };
+    R.fx = f => {
+      run.n++;
+      const o = cleanFx(Object.assign({ id: 'x' + run.n, e: e.id, opt: opt.id, state: 'active', made: c.done | 0, pre: [] }, f));
+      run.fx.push(o); R.made.push(o.id);
+      if (run.fx.length > RUN_FX) { const old = run.fx.findIndex(x => x.state !== 'active'); if (old >= 0) run.fx.splice(old, 1); }
+    };
+    R.mark = k => { run.marks[k] = 1; };
+    R.bump = (pred, d) => { activeFx(run, pred).forEach(f => { f.val = Math.round((f.val + d) * 1000) / 1000; }); };
+    R.roll = () => rng(hash(base + ':roll:' + (rolls++)))();
+    R.out = k => { R.out_ = k; };
+    // persistent grants: once each, keyed in the profile, so a reload or a replayed choice never grants twice
+    const once = (k, fn) => { const key = base + ':' + k; if (prof.done.indexOf(key) >= 0) return; fn(); prof.done.push(key); if (prof.done.length > DONE) prof.done.splice(0, prof.done.length - DONE); R.profChanged = true; };
+    R.disc = id => once('disc:' + id, () => { prof.disc[id] = 1; });
+    R.cast = (who, n) => once('cast:' + who, () => { const k = prof.cast[who] || (prof.cast[who] = { n: 0, rep: 0, last: '' }); k.n = Math.min(99, k.n + n); });
+    R.rep = who => once('rep:' + who, () => { const k = prof.cast[who] || (prof.cast[who] = { n: 0, rep: 0, last: '' }); k.rep = Math.min(99, k.rep + 1); });
+    R.castN = who => ((prof.cast[who] && prof.cast[who].n) | 0);
+    return R;
+  }
+  // op: an id for this attempt; the same op answered twice does nothing the second time
+  function choose(runIn, profIn, c, optId, op) {
+    const run = normRun(runIn, c.runId), prof = normProf(profIn), v = run.visits[c && c.visit];
+    const no = why => ({ ok: false, why, run, prof, apply: [], made: [], profChanged: false });
+    if (!v) return no('no Mystery here');
+    if (op && v.op === op) return no('already answered');
+    if (v.pick) return no('you already chose here');
+    const e = BY[v.e] || QUIET, o = e.opts.find(x => x.id === optId);
+    if (!o) return no('not an option here');
+    const why = o.cond(c, run, prof, v); if (why) return no(why);
+    const R = builder(run, prof, c, v, e, o);
+    o.act(c, run, prof, v, R);
+    v.pick = o.id; v.op = isStr(op, 160) ? op : null; v.out = R.out_ || null;
+    return { ok: true, why: '', run, prof, apply: R.apply, made: R.made, profChanged: R.profChanged || !!e.cast, out: v.out };
+  }
+
+  /* ----- lasting effects over the run ----- */
+  // settle an effect once: its key goes into run.paid; a second call finds it and returns nothing
+  function settleFx(run, f, state, effs, why) {
+    const key = run.run + ':' + f.id + ':' + state;
+    if (run.paid.indexOf(key) >= 0 || f.state !== 'active') return [];
+    f.state = state; if (why) f.end = why;   // why stays the effect's name; end says how it ended
+    run.paid.push(key); if (run.paid.length > PAID) run.paid.splice(0, run.paid.length - PAID);
+    const out = [];
+    if (f.held) { out.push({ k: 'give', t: 'charm', id: f.held.id, slot: f.held.slot }); f.back = 1; }
+    for (const x of effs || []) out.push(clone(x));
+    return out;
+  }
+  // a stop is entered: a delivery reaches its Utility Closet; the folder's Director is faced (the bonus applies through bonus() while there)
+  function arrive(runIn, c) {
+    const run = normRun(runIn, c.runId), apply = [], notes = [];
+    const here = c.here || {};
+    for (const f of activeFx(run)) {
+      if (f.kind === 'contract' && f.tk === 'merchant' && here.t === 'merchant' && (f.due === null || (c.done | 0) < f.due)) {
+        apply.push(...settleFx(run, f, 'done', f.pay, 'Delivered')); notes.push('Delivered: ' + f.why + '.');
+      }
+      if (f.kind === 'payoff' && f.tgt && here.id === f.tgt) notes.push('The folder pays off here: +' + Math.round(f.val * 100) + '% damage against this Director.');
+    }
+    return { run, apply, notes };
+  }
+  // a stop was settled (c.done counts it; c.here is the settled stop, c.won its result; c.ahead is what is still reachable from it):
+  // temporary effects expire, contracts run late or lose their target, payoffs pay at their target or turn into their fallback
+  function tick(runIn, c) {
+    const run = normRun(runIn, c.runId), apply = [], notes = [];
+    const done = c.done | 0, here = c.here || {}, fight = here.t === 'mini' || here.t === 'boss' || here.t === 'chair';
+    for (const f of activeFx(run)) {
+      if (f.kind === 'temp' && f.due !== null && done >= f.due) { apply.push(...settleFx(run, f, 'expired', [], 'Expired')); notes.push(f.why + ' wore off.'); continue; }
+      if (f.kind === 'payoff') {
+        if (here.id && here.id === f.tgt) { apply.push(...settleFx(run, f, 'done', f.pay, 'Paid off')); continue; }
+        if (f.tgt && !reach(c, f.tgt)) { apply.push(...settleFx(run, f, 'void', f.comp, 'Target out of reach')); notes.push(f.why + ': that Director is out of reach now, so you sell the folder.'); }
+        continue;
+      }
+      if (f.kind === 'contract' && f.tk === 'fight') {
+        if (fight) { apply.push(...(c.won === false ? settleFx(run, f, 'void', f.comp, 'Fight lost') : settleFx(run, f, 'done', f.pay, 'Paid'))); notes.push(c.won === false ? 'The favor fell through; your gold comes back.' : 'The favor pays off.'); }
+        continue;
+      }
+      if (f.kind === 'contract' && f.tk === 'merchant') {
+        if (f.due !== null && done >= f.due) { apply.push(...settleFx(run, f, 'expired', [], 'Too late')); notes.push(f.why + ': too late; the deposit comes back.'); continue; }
+        const left = f.due === null ? Infinity : f.due - done;   // Nodes still allowed, counting the arrival
+        if (!within(c, 'merchant', left).length) { apply.push(...settleFx(run, f, 'void', f.comp, 'No Utility Closet left in reach')); notes.push(f.why + ': no Utility Closet left in reach; the deposit comes back.'); }
+      }
+    }
+    return { run, apply, notes };
+  }
+  // the route itself changed (Task 12's Corporate Restructuring, after its guards): only targets are checked again, nothing expires or pays.
+  // A folder whose Director is out of reach turns into its fallback; a delivery with no Utility Closet left in time returns its deposit
+  function revalidate(runIn, c) {
+    const run = normRun(runIn, c.runId), apply = [], notes = [], done = c.done | 0;
+    for (const f of activeFx(run)) {
+      if (f.kind === 'payoff' && f.tgt && !reach(c, f.tgt) && !(c.here && c.here.id === f.tgt)) { apply.push(...settleFx(run, f, 'void', f.comp, 'Target out of reach')); notes.push(f.why + ': that Director is out of reach now, so you sell the folder.'); }
+      if (f.kind === 'contract' && f.tk === 'merchant' && !(c.here && c.here.t === 'merchant')) {
+        const left = f.due === null ? Infinity : f.due - done - 1;   // Nodes still allowed after the one you stand on
+        if (!within(c, 'merchant', left).length) { apply.push(...settleFx(run, f, 'void', f.comp, 'No Utility Closet left in reach')); notes.push(f.why + ': no Utility Closet left in reach; the deposit comes back.'); }
+      }
+    }
+    return { run, apply, notes };
+  }
+  // a planned route change (Task 12 asks before it applies one): '' when no running effect depends on what it changes, or why it would.
+  // mod: { k: 'zone' | 'service' | 'boss', id, to }; after: the context as it would be on the changed route
+  function guard(run, mod, after) {
+    if (!run || !Array.isArray(run.fx) || !mod) return '';
+    for (const f of run.fx) {
+      if (f.state !== 'active') continue;
+      if (f.kind === 'payoff' && f.tgt === mod.id) return 'a folder you carry names that Director';
+      if (f.kind === 'contract' && f.tk === 'merchant' && mod.k === 'service' && after) {
+        const left = f.due === null ? Infinity : f.due - ((after.done | 0)) - 1;
+        if (!within(after, 'merchant', left).length) return 'your delivery needs that Utility Closet';
+      }
+    }
+    return '';
+  }
+  // the player calls a contract off: its deposit comes back, nothing is paid; a refundable cost is not refunded (only a lost fight or the
+  // run's end refunds the favor)
+  function cancel(runIn, c, fxId) {
+    const run = normRun(runIn, c.runId), f = run.fx.find(x => x.id === fxId);
+    if (!f || f.state !== 'active' || f.kind !== 'contract') return { ok: false, why: 'nothing to cancel', run, apply: [] };
+    return { ok: true, why: '', run, apply: settleFx(run, f, 'cancelled', [], 'Cancelled') };
+  }
+  // the run ends: every deposit comes back, open payoffs and favors close (a refundable favor refunds), temporary effects end
+  function endRun(runIn, c) {
+    const run = normRun(runIn, c && c.runId), apply = [];
+    for (const f of activeFx(run)) apply.push(...settleFx(run, f, f.kind === 'temp' ? 'expired' : 'void', f.kind === 'contract' ? f.comp : [], 'Run ended'));
+    return { run, apply };
+  }
+  // live bonuses: extra damage from temporary effects, and against a Director while you stand at the stop a folder names
+  function bonus(run, c) {
+    let dmg = 0, boss = 0;
+    if (!run || !Array.isArray(run.fx)) return { dmg, boss };
+    const done = (c && c.done) | 0, here = (c && c.here) || {};
+    for (const f of run.fx) {
+      if (f.state !== 'active') continue;
+      if (f.kind === 'temp' && f.tk === 'dmg' && (f.due === null || done < f.due)) dmg += f.val;
+      if (f.kind === 'payoff' && f.tk === 'boss' && here.id && here.id === f.tgt) boss += f.val;
+    }
+    return { dmg, boss };
+  }
+  // the slots deposits hold (the game keeps them empty and closed to new Charms until the deposit comes back)
+  function heldSlots(run) { const out = []; if (run && Array.isArray(run.fx)) for (const f of run.fx) if (f.state === 'active' && f.held && f.held.slot >= 0) out.push(f.held.slot); return out; }
+  function active(run) { return run && Array.isArray(run.fx) ? run.fx.filter(f => f.state === 'active').map(f => clone(f)) : []; }
+  function entry(id) { const e = BY[id]; return e ? { id: e.id, cat: e.cat, title: e.title, cast: e.cast || null, fallback: !!e.fallback, opts: e.opts.map(o => o.id) } : null; }
+
+  return { VERSION, CATS, CAT_NAME, NUM, ENTRIES: ENTRIES.map(e => e.id), FALLBACK: QUIET.id,
+    blankRun, blankProf, normRun, normProf, eligible, enter, view, choose, arrive, tick, revalidate, guard, cancel, endRun, bonus, heldSlots, active, entry, depositOf, hash };
+})();
 /* ================= SHARED DOOR VOTES (Task 8 of BBI-Claude-Tasks.md) =================
    door-votes.js, copied here as is (node --test door-votes.test.cjs checks the copy). BBI-World-Map-Plan.md, "Shared choices". */
 // Shared door votes from BBI-World-Map-Plan.md ("Shared choices") and BBI-Claude-Tasks.md Task 8. Pure rules: no DOM, no game globals.
@@ -22036,6 +22514,7 @@ function mapLook(n) {
   if (n.kind === 'detour') return { color: mapHex(stopColor({ t: 'stretch', z: n.zone })), name: 'Vent crawl: one bonus Room of ' + stopZoneName(n.zone) + ' (secret)' };
   if (n.kind === 'merchant') return { color: mapHex(stopColor({ t: 'merchant' })), name: 'Utility Closet' };
   if (n.kind === 'breakroom') return { color: mapHex(stopColor({ t: 'break' })), name: 'Break Room' };
+  if (n.kind === 'mystery') return { color: mapHex(stopColor({ t: 'mystery' })), name: 'Mystery' };
   if (n.kind === 'rnd') return { color: mapHex(stopColor({ t: 'rnd' })), name: 'R&D' };
   if (n.kind === 'lounge') return { color: mapHex(stopColor({ t: 'lounge' })), name: 'Executive Lounge' + (loungeOpen() ? '' : ' (locked: ' + RndLounge.LOUNGE.pass + ' needed)') };
   if (n.kind === 'mini') return { color: mapHex(stopColor({ t: 'mini' })), name: 'Manager ' + stopMiniName(n.boss) };
@@ -22641,7 +23120,7 @@ function updateAreaScene(dt, c) {
 
 /* ================= SAVES: shards and permanent upgrades that carry between runs ================= */
 const SAVE_KEY = 'charmcrawl.save.v1';
-const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 }, wk: null, ended: [], disc: null };   // disc: Task 15's discovery profile (CampaignSecrets)   // ended: the last 64 run ids whose result counted
+const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 }, wk: null, ended: [], disc: null, mys: null };   // disc: Task 15's discovery profile (CampaignSecrets)   // ended: the last 64 run ids whose result counted
 /* ================= THE WORKSHOP (WORKSHOP.md rev 4) =================
    16 upgrades, 31 paid ranks, 19,000 shards in all. Every rank is permanent and works on its own from the next run:
    nothing to pick before a run. `old` is the price table before Dec 18 (241 shards): a rank owned then keeps that receipt,
@@ -22742,15 +23221,16 @@ function mergeSave(d) {
   META.wk = dw ? wkClean(dw) : wkMigrate();
   wkFix();
   META.disc = CampaignSecrets.clean(d.disc);   // Task 15: an older save has none: a blank profile
+  META.mys = Mystery.normProf(d.mys);   // Task 13: entries seen, Mystery discoveries and recurring characters; an older save has none
   return true;
 }
-function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended, disc: META.disc }); }
-function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.disc = d.disc; }
+function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended, disc: META.disc, mys: META.mys }); }
+function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.disc = d.disc; META.mys = d.mys; }
 /* one saved revision: every change in it lands on this device and in the account together. false = nothing was written */
 function saveMeta() {
   if (WK_FAIL > 0) { WK_FAIL--; return false; }
   const W = META.wk; W.rev = (W.rev | 0) + 1; delete W.mig;
-  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), at: Date.now() };
+  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), at: Date.now() };
   let ok = false;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); ok = true; } catch (e) { /* private mode or full */ }
   if (SAVE.doc) {
@@ -24272,7 +24752,7 @@ const NET = (function () {
   function hideH2() { for (let k = 0; k < MAXG; k++) hideHk(k); }
   /* each friend has their own build and, since Task 3, their own gold (BKEYS carries it): they start with what the host started with.
      Pick numbers come from one host-wide count, so a friend re-added at a new run never gets a number they already answered */
-  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, insps: [], mast: null, masts: [], syn: {}, slots: 5, gold: TUNE.startGold + 10 * mlv('purse'), svc: RunServices.blank() }; }
+  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, insps: [], mast: null, masts: [], syn: {}, slots: 5, gold: TUNE.startGold + 10 * mlv('purse'), svc: RunServices.blank(), mys: null }; }
   function addGuest(sl) {
     const h = g.p; if (!h || !sl || sl.pl) return;
     const p2 = newPlayer();
@@ -24564,7 +25044,7 @@ const NET = (function () {
   /* the friend's shop opens when they stand on the shop mat in the hub */
   function guestShopTick(p2) {
     const nx = nxOf(p2); if (!nx) return;
-    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || g.stage === 'break' || g.stage === 'rnd' || g.stage === 'lounge') { nx.shop = false; nx.left = false; return; }
+    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || g.stage === 'break' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery') { nx.shop = false; nx.left = false; return; }
     const dm = Math.hypot(p2.x - STALL.x, p2.z - STALL.z);
     if (dm < STALL.r) {
       if (!nx.shop && !nx.left) {
@@ -28224,7 +28704,7 @@ const NET = (function () {
   /* Task 8: rollback runs walk the branching map when the room's host plays on it (?route=map), with one map per run, seeded from the
      run's id, so every phone builds the same one. The crossroads stays the default, as for solo */
   function rbMapOn() { try { return !!(window.__RB && window.__RB.map !== undefined ? window.__RB.map : mapPref()); } catch (e) { return false; } }
-  function rbMapRoute(st, tag) { return st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w, secrets: st.mw ? undefined : m => secPlan(m, Array.isArray(st.map.k) ? st.map.k : []) }) : undefined; }   // Task 15: no secrets in campaign PvP
+  function rbMapRoute(st, tag) { return st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w, shared: true, secrets: st.mw ? undefined : m => secPlan(m, Array.isArray(st.map.k) ? st.map.k : []) }) : undefined; }   // Task 15: no secrets in campaign PvP
   function rbHostBegin(lv, pr) {
     const mwm = mwPickM(), sl = rbLiveSlots(), bots = RS.cbOn && !mwm ? [0, 1, 2].filter(k => sl.indexOf(k) < 0) : [];
     const tseed = window.__RB && window.__RB.seed;   /* tests only: a fixed start */
@@ -30674,7 +31154,7 @@ function breakArrive() {
   }
 }
 function coffeeNow() { return !!(g.svc && g.route && routeOn() && RunServices.coffeeOn(g.svc, g.route.done.length)); }
-function openStall() { if (g.stage === 'break' && routeOn()) openBreak(); else if (g.stage === 'lostfound' && routeOn()) lostFoundOpen(svcVisit()); else if (g.stage === 'rnd' && routeOn()) openRnd(); else if (g.stage === 'lounge' && routeOn()) openLounge(); else openShop(); }
+function openStall() { if (g.stage === 'break' && routeOn()) openBreak(); else if (g.stage === 'lostfound' && routeOn()) lostFoundOpen(svcVisit()); else if (g.stage === 'rnd' && routeOn()) openRnd(); else if (g.stage === 'lounge' && routeOn()) openLounge(); else if (g.stage === 'mystery' && routeOn()) openMystery(); else openShop(); }
 function openBreak() {
   if (g.ui || netGuest()) return;
   g.ui = 'break'; releaseInputs();
@@ -30711,7 +31191,7 @@ function breakDo(act) {
 }
 /* the Bulletin Board: what lies between here and the next fight, and that fight's opponents */
 function boardIntel() {
-  const R = g.route, out = [], seen = new Set(), assign = [], svcs = { merchant: 0, break: 0, rnd: 0, lounge: 0 };
+  const R = g.route, out = [], seen = new Set(), assign = [], svcs = { merchant: 0, break: 0, rnd: 0, lounge: 0, mystery: 0 };
   let front = routeNext().slice(), fights = [];
   while (front.length) {
     const nxt = [];
@@ -30729,7 +31209,7 @@ function boardIntel() {
   if (fights.length) out.push('Next fight: ' + fights.map(fname).join(' or ') + '.');
   if (assign.length) out.push('Assignments on the way: ' + assign.slice(0, 5).join(', ') + '.');
   const sv = [svcs.merchant ? svcs.merchant + ' Utility Closet' + (svcs.merchant > 1 ? 's' : '') : '', svcs.break ? svcs.break + ' Break Room' + (svcs.break > 1 ? 's' : '') : '',
-    svcs.rnd ? svcs.rnd + ' R&D' : '', svcs.lounge ? 'an Executive Lounge' : ''].filter(Boolean);
+    svcs.rnd ? svcs.rnd + ' R&D' : '', svcs.lounge ? 'an Executive Lounge' : '', svcs.mystery ? svcs.mystery + ' Mystery Node' + (svcs.mystery > 1 ? 's' : '') : ''].filter(Boolean);
   out.push(sv.length ? 'Services on the way: ' + sv.join(', ') + '.' : 'No services before that fight.');
   return out;
 }
@@ -30850,6 +31330,7 @@ function lfApply(B1) {
 function lostFoundOpen(key) {
   key = String(key || svcVisit());
   if (!lfCan(key) || g.mode !== 'play' || g.ui || netGuest()) return false;
+  if (mysHeld().length) { popMe('Deposit out: cancel the delivery in Pause first', 'gold'); return false; }   // Task 13: a deposit's slot is not yours to rebuild yet
   g.lf = { key, tab: 'rc', pend: null, draft: null, msg: '' };
   g.ui = 'lf'; releaseInputs(); renderLf(); showScreen('lostfound'); sfx('door');
   return true;
@@ -31130,7 +31611,9 @@ function lgRow(label, fn, ghost) { const b = document.createElement('button'); b
 /* later systems add guards here: (map, run, mod) -> '' or why. Task 13 protects pending event targets, Task 15 secret links, Task 17 votes */
 const ROUTE_GUARDS = [
   // Task 15's secrets: the overlay must still pass its own checks on the changed map (sibling zones, depths, replacements)
-  m => (m.sx && typeof CampaignSecrets !== 'undefined' && !CampaignSecrets.validate(m, m.sx).ok ? 'a secret on the route depends on it' : '')
+  m => (m.sx && typeof CampaignSecrets !== 'undefined' && !CampaignSecrets.validate(m, m.sx).ok ? 'a secret on the route depends on it' : ''),
+  // Task 13: a folder's Director and the Utility Closet a delivery needs stay as they are while those effects run
+  (m, run, mod) => mysGuard(m, run, mod)
 ];
 function loungeOptions() {
   const cm = mapCm(); if (!cm) return [];
@@ -31205,6 +31688,7 @@ function loungeIntel() {
     else if (n.kind === 'mini') out.push('Manager ' + stopMiniName(n.boss) + ' (' + stopZoneName(n.boss) + '), ' + dz + '. Pays a mastery or inspiration pick.');
     else if (n.kind === 'main') out.push('Director ' + stopBossName(n.boss) + ' (' + stopZoneName(n.boss) + '), ' + dz + '. Boss spoils: ' + BOSS_GOLD + ' gold, ' + Math.round(BOSS_HEAL * 100) + '% healing, a power, a charm, a level-up, a mastery or inspiration, and a prize.');
     else if (n.kind === 'chairman') out.push('Chief Executive The Chairman: four phases. Beating him ends the run.');
+    else if (n.kind === 'mystery') out.push('Mystery: something unexpected, drawn when you arrive. You can always walk away.');   // Task 13
     else if (n.kind === 'breakroom') out.push('Break Room: ' + RunServices.breakMenu(n.seed, META.wk).acts.map(a => RunServices.ACTS[a].name).join(', ') + ', after a ' + Math.round(RunServices.BREAK.heal * 100) + '% rest.');
     else if (n.kind === 'rnd') { const p = RndLounge.draw(n.seed, lfBuild(), RND_CAT); out.push('R&D: ' + (p.length ? p.map(x => RndLounge.PROC[x].name).join(', ') : 'nothing it could do') + ' for your build as it is now.'); }
     else if (n.kind === 'merchant') out.push('Utility Closet: stock rolled when you arrive, plus one under-the-counter deal' + (svc().rsv.length ? ' and your reservation' : '') + (RndLounge.prefDue(rl(), 'next') ? ' and an exclusive offer for you' : '') + '.');
@@ -31229,7 +31713,7 @@ function loungeRestructure(x) {
 }
 /* after the map changes: the stop list follows the map, the doors are rebuilt (a pending vote on them is cleared), what anyone read
    about the way ahead is marked out of date, and later systems re-anchor their own pending state (ROUTE_AFTER) */
-const ROUTE_AFTER = [];
+const ROUTE_AFTER = [() => mysRevalidate()];   // Task 13: Mystery targets checked again on the changed route
 function routeRevalidate(mod) {
   const cm = mapCm(); if (!cm) return false;
   const R2 = CampaignMap.toRoute(cm.map), R = g.route;
@@ -31422,6 +31906,7 @@ function tapSlot(i) {
   if (g.ui !== 'shop') return;
   if (g.sel < 0) { if (g.charms[i]) g.sel = i; }
   else if (g.sel === i) g.sel = -1;
+  else if (mysHeld().indexOf(i) >= 0) { sfx('nope'); g.sel = -1; }   // Task 13: a deposit's slot stays closed until it comes back
   else { const t = g.charms[i]; g.charms[i] = g.charms[g.sel]; g.charms[g.sel] = t; g.sel = -1; sfx('pick'); }
   renderShop();
 }
@@ -31460,6 +31945,205 @@ function reroll() {
   sfx('buy'); renderShop();
 }
 
+/* ================= MYSTERY NODES (Task 13 of BBI-Claude-Tasks-10-18.md, BBI-Planning-3-Handoff.md section 13) =================
+   The rules are Mystery (mystery.js, above). Here the game side:
+     mys()               the current hero's own Mystery ledger (g.mys, carried in each hero's build by BKEYS), bound to this run's id.
+                         A ledger from another run keeps only deposits still out, so they come back; nothing else carries over
+     mysProf()           the profile's lasting record (META.mys, saved with the profile by saveMeta): entries seen, discoveries,
+                         recurring characters' progress, and the keys of lasting grants already made (each is made once)
+     the 'mystery' stop  a quiet hub with no shop: the entry is drawn on arrival (mysEnter) and kept for the visit, so a reload or a
+                         second step onto the mat shows the same entry. The mat opens the Mystery screen: the entry, its options with
+                         what each costs and risks, Walk away (declines, settled), and Leave (close; the choice stays open)
+     mysArrive           on entering any stop: a delivery that reaches a Utility Closet pays and returns its deposit; a folder's Director
+     mysTick             on settling any stop: temporary effects expire, contracts run late or lose their Closet, payoffs pay at their
+                         target or turn into their fallback when the route leaves it behind; deposits always come back
+     mysEnd              at the run's end: every deposit comes back, open contracts close
+     mysPool             extra damage from temporary effects, and against the Director a folder names while you fight them there
+     mysHeld             the Charm slots deposits hold: freeSlot, emptySlots, slot swaps and Lost & Found leave them alone
+   Shared runs (co-op and online) leave Mystery Nodes off their maps until Task 17 (CampaignMap.forGame with shared); a guest never
+   opens one. Stories are illustrative; every number is provisional (Mystery.NUM) pending Phase 4.5. */
+function mys() { const id = String(g.runId || ''); if (!g.mys || g.mys.v !== Mystery.VERSION || g.mys.run !== id) g.mys = Mystery.normRun(g.mys, id); return g.mys; }
+function mysProf() { if (!META.mys || META.mys.v !== Mystery.VERSION) META.mys = Mystery.normProf(META.mys); return META.mys; }
+function mysSaveProf() { try { saveMeta(); } catch (e) { /* the next profile save carries it */ } }
+function mysHeld() { return g.mys && g.mys.fx && g.mys.fx.length ? Mystery.heldSlots(g.mys) : []; }
+function mysId(i) { const S = g.route && g.route.stops[i]; return S ? String(S.id || 'stop' + i) : ''; }
+/* the stops still reachable from stop i (the current one by default), each with how many Nodes away it is (1 = next).
+   Revealed secret exits count (Task 15's secExits): a shortcut or a hidden connection can bring a target nearer or keep it in reach */
+function mysAhead(from) {
+  const R = g.route, out = []; if (!R) return out;
+  const nextOf = i => stopNextOf(R, i).concat(typeof secExits === 'function' ? secExits(i) : []);
+  const seen = new Set(); let front = nextOf(from === undefined ? R.at : from), d = 1;
+  while (front.length && d < 96) {
+    const nx = [];
+    for (const i of front) { if (seen.has(i)) continue; seen.add(i); const S = R.stops[i]; if (!S) continue; out.push({ id: mysId(i), t: S.t, z: S.z || null, d }); for (const j of nextOf(i)) nx.push(j); }
+    front = nx; d++;
+  }
+  return out;
+}
+function mysName(id) {
+  const R = g.route, i = R ? R.stops.findIndex((S, k) => String(S.id || 'stop' + k) === id) : -1;
+  if (i < 0) return 'someone';
+  const S = R.stops[i];
+  return S.t === 'boss' ? 'Director ' + stopBossName(S.z) : S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : S.t === 'merchant' ? 'the Utility Closet' : S.t === 'chair' ? 'the Chief Executive' : stopName(S);
+}
+/* the hero and the map as Mystery reads them: Professions come from Assignments won this run; rank is the run's frozen bracket */
+function mysCtx(extra) {
+  const R = g.route, S = curStop(), p = g.p, cm = mapCm(), profs = [];
+  if (R) for (const L of R.log) if (L.t === 'stretch' && L.won && L.z) { const Z = CampaignMap.zoneInfo(L.z); if (Z && Z.profession && profs.indexOf(Z.profession) < 0) profs.push(Z.profession); }
+  return Object.assign({ runId: String(g.runId || ''), visit: svcVisit(), seed: S && Number.isInteger(S.seed) ? S.seed : CampaignMap.hash(svcVisit()), done: R ? R.done.length : 0,
+    here: S ? { id: mysId(R.at), t: S.t } : { id: 'start', t: 'start' }, hp: Math.max(0, Math.round(p.hp)), maxHp: Math.round(p.maxHp), gold: g.gold | 0,
+    charms: g.charms.slice(0, SLOTS), fams: Object.keys(FAM).filter(f => famCount(f) > 0), rank: cm ? (cm.run.bracket.index | 0) : CampaignMap.bracketFor(META.wins).index,
+    profs, ahead: mysAhead(), nameOf: mysName, charmName: id => (CH[id] ? CH[id].name : id), charmValue: id => (CH[id] ? CH[id].cost : 0) }, extra || {});
+}
+/* a short line over the hero, and the full note kept for the pause screen */
+function mysToast(t) {
+  if (!t) return;
+  (g.mysLog || (g.mysLog = [])).push(t); if (g.mysLog.length > 6) g.mysLog.shift();
+  g.mysMsg = t;
+  try { popMe(t.length > 40 ? t.slice(0, 38) + '…' : t, 'gold'); } catch (e) { /* no hero on screen */ }
+}
+/* a deposit coming back: to its own slot (held for it), else any free slot; if another copy was bought meanwhile, its full value in gold */
+function mysGive(x) {
+  const C = CH[x.id]; if (!C) return '';
+  if (hasCharm(x.id)) { const v = Math.max(1, Math.round(C.cost * TUNE.priceMul)); g.gold += v; return 'You carry another ' + C.name + ' now, so the deposit comes back as ' + v + ' gold.'; }
+  const s = x.slot >= 0 && x.slot < SLOTS && !g.charms[x.slot] ? x.slot : freeSlot();
+  if (s < SLOTS) { g.charms[s] = x.id; return C.name + ' is back in slot ' + (s + 1) + '.'; }
+  const v = Math.max(1, Math.round(C.cost * TUNE.priceMul)); g.gold += v; return 'No slot is free for ' + C.name + ', so it comes back as ' + v + ' gold.';
+}
+/* the plain effects Mystery hands back, on the current hero */
+function mysApply(list) {
+  const p = g.p, notes = [];
+  for (const x of list || []) {
+    if (x.k === 'gold') { g.gold = Math.max(0, (g.gold | 0) + x.n); notes.push((x.n >= 0 ? '+' : '') + x.n + ' gold.'); }
+    else if (x.k === 'heal') { const was = p.hp; heal(Math.round(p.maxHp * x.f)); notes.push('Healed ' + Math.round(p.hp - was) + ' HP.'); }
+    else if (x.k === 'hurt') { const n = Math.max(0, Math.min(Math.ceil(p.hp) - 1, Math.round(p.maxHp * x.f))); p.hp -= n; notes.push('Lost ' + n + ' HP.'); }
+    else if (x.k === 'maxhp') { p.maxHp += x.n; heal(x.n); notes.push('+' + x.n + ' max HP for this run.'); }
+    else if (x.k === 'pick') { g.queue.push(x.r); notes.push(x.r === 'charm' ? 'A Charm pick is waiting.' : x.r === 'gift' ? 'A Mastery or Inspiration pick is waiting.' : 'A power pick is waiting.'); }
+    else if (x.k === 'take') { const j = g.charms[x.slot] === x.id ? x.slot : g.charms.indexOf(x.id); if (j >= 0) g.charms[j] = null; notes.push((CH[x.id] ? CH[x.id].name : 'Your Charm') + ' is held as the deposit; its slot waits for it.'); }
+    else if (x.k === 'give') notes.push(mysGive(x));
+    else if (x.k === 'intel') { try { notes.push(boardIntel().join(' ')); } catch (e) { /* no route */ } }
+  }
+  return notes;
+}
+/* arriving at a Mystery Node: the entry is drawn now and kept for the visit */
+function mysEnter() {
+  g.mysMsg = '';
+  if (netGuest() || !routeOn()) return;
+  const r = Mystery.enter(mys(), mysProf(), mysCtx());
+  g.mys = r.run; META.mys = r.prof;
+  if (r.fresh) mysSaveProf();
+}
+function openMystery() {
+  if (g.ui || netGuest() || !routeOn()) return;
+  if (!mys().visits[svcVisit()]) mysEnter();
+  g.ui = 'mys'; releaseInputs();
+  renderMystery(); showScreen('mystery'); sfx('door');
+}
+function leaveMystery() { if (g.ui !== 'mys') return; g.ui = null; g.onMat = true; showScreen(null); if (g.queue && g.queue.length) openNextPick(); }
+function mysView() { return Mystery.view(mys(), mysProf(), mysCtx()); }
+function renderMystery() {
+  const v = mysView(), E = pauseEsc;
+  if (!v) { $('myTitle').textContent = 'Mystery'; $('myKind').textContent = ''; $('myText').textContent = 'Nothing here.'; $('myOpts').innerHTML = ''; $('myNote').textContent = ''; $('myFx').textContent = mysFxLine(); return; }
+  $('myTitle').textContent = v.title;
+  $('myKind').textContent = '? ' + v.catName.toUpperCase() + (v.fallback ? ' · NOTHING ELSE TURNED UP' : '');
+  $('myText').textContent = v.text;
+  const box = $('myOpts'); box.innerHTML = '';
+  v.opts.forEach((o, i) => {
+    const el = document.createElement('button'); el.className = 'card';
+    el.innerHTML = '<span class="k">' + (o.id === 'leave' ? 'DECLINE' : o.risk ? 'RISK' : v.catName.toUpperCase()) + '</span><div class="n">' + E(o.label) + '</div><div class="d">' + E(o.desc) +
+      (o.why && !o.chosen && !v.pick ? '<br><i>' + E(o.why) + '</i>' : '') + '</div><div class="s">' + (i + 1) + '</div>';
+    el.disabled = !o.ok;
+    if (v.pick) el.style.opacity = o.chosen ? '1' : '0.4'; else if (!o.ok) el.style.opacity = '0.5';
+    el.addEventListener('click', () => mysDo(o.id));
+    box.appendChild(el);
+  });
+  $('myNote').textContent = g.mysMsg || (v.pick ? 'You chose here.' : 'Choose one, or walk away. Leave closes this and keeps the choice open.');
+  $('myFx').textContent = mysFxLine();
+}
+function mysKey(i) { const v = mysView(); if (v && v.opts[i]) mysDo(v.opts[i].id); }
+/* one choice per visit, checked again now; its effects land at once, lasting ones go into the ledger */
+function mysDo(optId) {
+  if (g.ui !== 'mys' || !optId) return false;
+  const c = mysCtx(), r = Mystery.choose(mys(), mysProf(), c, optId, c.visit + ':' + optId);
+  if (!r.ok) { sfx('nope'); g.mysMsg = r.why; renderMystery(); return false; }
+  g.mys = r.run; META.mys = r.prof;
+  const notes = mysApply(r.apply);
+  if (r.profChanged) mysSaveProf();
+  g.mysMsg = optId === 'leave' ? 'You walk away.' : notes.join(' ') || 'Done.';
+  sfx(optId === 'leave' ? 'door' : 'pick'); renderMystery();
+  return true;
+}
+/* what is still running: one line on the Mystery screen, one card each on the pause screen */
+function mysLeft(f) { const R = g.route; return f.due === null || !R ? null : Math.max(0, f.due - R.done.length - 1); }
+function mysFxText(f) {
+  const n = mysLeft(f);
+  if (f.kind === 'temp') return f.why + (n !== null ? ' (this Node and ' + n + ' more)' : '');
+  if (f.kind === 'contract' && f.tk === 'merchant') return f.why + ': deposit ' + (f.held && CH[f.held.id] ? CH[f.held.id].name : 'a Charm') + (n !== null ? ', a Utility Closet within ' + n + ' more Node' + (n === 1 ? '' : 's') + ' after this one' : '');
+  if (f.kind === 'contract') return f.why;
+  return f.why + ' (+' + Math.round(f.val * 100) + '% damage there)';
+}
+function mysFxLine() { const a = g.mys ? Mystery.active(g.mys) : []; return a.length ? 'Running: ' + a.map(mysFxText).join(' · ') + '.' : ''; }
+function mysCards(card) {
+  if (!g.mys) return [];
+  const out = Mystery.active(g.mys).map(f => {
+    const html = card(f.why, f.kind === 'temp' ? 'Temporary' : f.kind === 'payoff' ? 'Pays later' : 'Contract', '', mysFxText(f), '#d9a8ff');
+    return f.kind === 'contract' && f.held ? html.replace(/<\/div>$/, '<button class="btn ghost" data-mysx="' + pauseEsc(f.id) + '">Cancel: take ' + pauseEsc(CH[f.held.id] ? CH[f.held.id].name : 'the deposit') + ' back</button></div>') : html;
+  });
+  if (g.mysLog && g.mysLog.length) out.push(card('Latest', 'Mystery', '', g.mysLog[g.mysLog.length - 1], '#d9a8ff'));
+  return out;
+}
+function mysCancel(id) {
+  if (!g.mys) return false;
+  const r = Mystery.cancel(mys(), { runId: String(g.runId || '') }, id);
+  if (!r.ok) return false;
+  g.mys = r.run; mysToast(['Contract cancelled.'].concat(mysApply(r.apply)).join(' '));
+  return true;
+}
+/* the lasting effects, as stops are entered and settled and as the run ends */
+function mysArrive() {
+  if (!g.mys || !routeOn() || !g.mys.fx.length) return;
+  const r = Mystery.arrive(mys(), mysCtx()); g.mys = r.run;
+  const n = mysApply(r.apply).concat(r.notes); if (n.length) mysToast(n.join(' '));
+}
+function mysTick(i, won) {
+  if (!g.mys || !routeOn() || !g.mys.fx.length) return;
+  const S = g.route.stops[i]; if (!S) return;
+  const r = Mystery.tick(mys(), mysCtx({ here: { id: mysId(i), t: S.t }, won: won !== false, ahead: mysAhead(i) })); g.mys = r.run;
+  const n = mysApply(r.apply).concat(r.notes); if (n.length) mysToast(n.join(' '));
+}
+function mysEnd() {
+  if (!g.mys || !g.mys.fx || !g.mys.fx.length) return;
+  const r = Mystery.endRun(mys(), { runId: String(g.runId || '') }); g.mys = r.run;
+  mysApply(r.apply);
+}
+/* Task 12's Corporate Restructuring: a planned route change is refused while a running effect depends on what it changes (ROUTE_GUARDS),
+   and after a change the targets are checked again (ROUTE_AFTER). Every hero's own ledger counts */
+const MYS_STOP = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', mystery: 'mystery', rnd: 'rnd', lounge: 'lounge', mini: 'mini', main: 'boss', chairman: 'chair' };
+function mysAheadMap(map, from) {
+  const N = map.nodes, out = [], seen = new Set(); let front = N[from] ? N[from].next.slice() : [], d = 1;
+  while (front.length && d < 96) { const nx = []; for (const id of front) { if (seen.has(id) || !N[id]) continue; seen.add(id); out.push({ id, t: MYS_STOP[N[id].kind] || N[id].kind, z: N[id].zone || N[id].boss || null, d }); for (const t of N[id].next) nx.push(t); } front = nx; d++; }
+  return out;
+}
+function mysLedgers() { const out = []; if (g.mys) out.push(g.mys); for (const pl of g.ps || []) if (pl.B && pl.B !== g.curB && pl.B.mys) out.push(pl.B.mys); return out; }
+function mysGuard(m2, run, mod) {
+  const after = { done: g.route ? g.route.done.length : 0, ahead: mysAheadMap(m2, run.cur || run.at) };
+  for (const L of mysLedgers()) { const why = Mystery.guard(L, mod, after); if (why) return why; }
+  return '';
+}
+function mysRevalidate() {
+  if (!routeOn()) return;
+  for (const pl of g.ps) withP(pl, () => {
+    if (!g.mys || !g.mys.fx || !g.mys.fx.length) return;
+    const r = Mystery.revalidate(mys(), mysCtx()); g.mys = r.run;
+    const n = mysApply(r.apply).concat(r.notes); if (n.length) mysToast(n.join(' '));
+  });
+}
+function mysPool(boss) {
+  if (!g.mys || !g.mys.fx || !g.mys.fx.length || !g.route) return 0;
+  const R = g.route, S = curStop(), b = Mystery.bonus(g.mys, { done: R.done.length, here: S ? { id: mysId(R.at), t: S.t } : null });
+  return b.dmg + (boss ? b.boss : 0);
+}
+
 /* ================= SIGNS AND SLOT FLASH ================= */
 function clearSigns() { $('signs').innerHTML = ''; g.signs = []; }
 function buildSigns() {
@@ -31479,7 +32163,7 @@ function buildSigns() {
     g.signs.push({ el, x: d.x, y: 0.05, z: -D + 1.25, door: d.kind !== 'boss' });
   }
   const el = document.createElement('div');
-  el.className = 'sign shop'; el.innerHTML = g.stage === 'break' && routeOn() ? '<b>BREAK ROOM</b>step on the mat' : g.stage === 'rnd' && routeOn() ? '<b>R&amp;D BENCH</b>step on the mat' : g.stage === 'lounge' && routeOn() ? '<b>CONCIERGE</b>step on the mat' : closetStage() ? '<b>UTILITY CLOSET</b>step on the mat' : '<b>SHOP</b>step on the mat';
+  el.className = 'sign shop'; el.innerHTML = g.stage === 'break' && routeOn() ? '<b>BREAK ROOM</b>step on the mat' : g.stage === 'mystery' && routeOn() ? '<b>MYSTERY ?</b>step on the mat' : g.stage === 'rnd' && routeOn() ? '<b>R&amp;D BENCH</b>step on the mat' : g.stage === 'lounge' && routeOn() ? '<b>CONCIERGE</b>step on the mat' : closetStage() ? '<b>UTILITY CLOSET</b>step on the mat' : '<b>SHOP</b>step on the mat';
   box.appendChild(el);
   g.signs.push({ el, x: STALL.x, y: 0.05, z: STALL.z + 1.35 });
 }
@@ -31710,7 +32394,7 @@ function updateHud() {
   if (g.trans > 0) fo = g.trans > 0.35 ? (0.7 - g.trans) / 0.35 : g.trans / 0.35;
   $('fade').style.opacity = clamp(fo, 0, 1).toFixed(2);
 }
-function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'lostfound', 'rnd', 'lounge', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'lostfound', 'rnd', 'lounge', 'mystery', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function startGame(level) {
   showScreen(null);
   HTML.classList.add('ingame');
@@ -31822,6 +32506,7 @@ function buildCards() {
   add('Combos and evolutions', DUOS.concat(EVOS).filter(P => lv(P.id)).map(P => card(P.name, '', vl(P, lv(P.id)), P.desc, '#b06bff')));
   add('Rule changers', RULES.filter(P => lv(P.id)).map(P => card(P.name, '', vl(P, lv(P.id)), P.desc, '#ff4d5e')));
   add('Boosts', BOOSTS.filter(b => lv(b.id)).map(b => card(b.name, (b.max > 1 ? lv(b.id) + '/' + b.max : ''), vl(b, lv(b.id)), b.desc, '#7ee081')));
+  add('Mystery commitments', mysCards(card));   // Task 13
   add('Charms, left to right', g.charms.filter(Boolean).map(id => { const C = CH[id]; return card(C.name, RAR[C.r] ? RAR[C.r].n : '', charmProgress(id), C.desc, C.fam ? FAM[C.fam].col : C.r === 'r' ? '#ffd166' : C.r === 'u' ? '#b06bff' : '#3aa0ff'); }));
   return groups.length ? groups.join('') : '<p class="small">No picks yet. Powers, boosts and charms you take show up here.</p>';
 }
@@ -31831,7 +32516,9 @@ function fillPause() {
   try { mapDraw(); } catch (e) { console.warn(e); }   // Task 6
 }
 $('pmScroll').addEventListener('click', e => { const n = e.target.closest && e.target.closest('.cmn'); if (n) $('pmInfo').textContent = mapInfo(n.getAttribute('data-id')); });
-$('pauseBuild').addEventListener('click', e => { const c = e.target.closest && e.target.closest('.pc'); if (c) c.classList.toggle('open'); });
+$('pauseBuild').addEventListener('click', e => {
+  const x = e.target.closest && e.target.closest('[data-mysx]'); if (x) { e.stopPropagation(); if (mysCancel(x.getAttribute('data-mysx'))) fillPause(); return; }   // Task 13: call a contract off
+  const c = e.target.closest && e.target.closest('.pc'); if (c) c.classList.toggle('open'); });
 function pauseGame() {
   if (versus?.online) { releaseInputs(); if (!document.hidden) Online.toggle(); return; }
   if (g.mode !== 'play') return;
@@ -31841,10 +32528,11 @@ function pauseGame() {
 function resumeGame() {
   if (g.mode !== 'pause') return;
   g.mode = 'play';
-  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : g.ui === 'break' ? 'breakroom' : g.ui === 'lf' ? 'lostfound' : g.ui === 'rnd' ? 'rnd' : g.ui === 'lounge' ? 'lounge' : null);
+  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : g.ui === 'break' ? 'breakroom' : g.ui === 'lf' ? 'lostfound' : g.ui === 'rnd' ? 'rnd' : g.ui === 'lounge' ? 'lounge' : g.ui === 'mys' ? 'mystery' : null);
   last = performance.now();
 }
 function endRun(win) {
+  mysEnd();   // Task 13: every deposit comes back before the result is shown
   g.mode = win ? 'win' : 'lose';
   if (win) g.score += g.p.hp * 12;
   HTML.classList.remove('ingame');
@@ -31887,6 +32575,7 @@ document.addEventListener('keydown', e => {
     if (g.ui === 'rnd' && g.mode === 'play') { rndBack(); e.preventDefault(); return; }
     if (g.ui === 'lounge' && g.mode === 'play') { loungeBack(); e.preventDefault(); return; }
     if (g.ui === 'lf' && g.mode === 'play') { lostFoundLeave(); e.preventDefault(); return; }
+    if (g.ui === 'mys' && g.mode === 'play') { leaveMystery(); e.preventDefault(); return; }
     if (g.mode === 'play') pauseGame(); else if (g.mode === 'pause') resumeGame();
     e.preventDefault(); return;
   }
@@ -31901,6 +32590,7 @@ document.addEventListener('keydown', e => {
   if (g.ui === 'break') { const m = /^(?:Digit|Numpad)([123])$/.exec(c); if (m) breakDo(breakMenuNow().acts[+m[1] - 1]); else if (c === 'Enter') leaveBreak(); return; }
   if (g.ui === 'rnd' || g.ui === 'lounge') { const m = /^(?:Digit|Numpad)([1-9])$/.exec(c); if (m) { const b = $(g.ui === 'rnd' ? 'rdBody' : 'lgBody').children[+m[1] - 1]; if (b && b.tagName === 'BUTTON' && !b.disabled) b.click(); } return; }
   if (g.ui === 'lf') return;
+  if (g.ui === 'mys') { const m = /^(?:Digit|Numpad)([1-5])$/.exec(c); if (m) mysKey(+m[1] - 1); else if (c === 'Enter') leaveMystery(); return; }
   if (kbAny(c)) e.preventDefault();
   if (!e.repeat) kbPress(c);
   keys[c] = true;
@@ -32103,6 +32793,7 @@ $('menuBtn').addEventListener('click', toMenu);
 $('leaveBtn').addEventListener('click', leaveShop);
 $('brLeave').addEventListener('click', leaveBreak);
 $('lfLeave').addEventListener('click', lostFoundLeave);
+$('myLeave').addEventListener('click', leaveMystery);
 $('rdLeave').addEventListener('click', leaveRnd);
 $('lgLeave').addEventListener('click', leaveLounge);
 $('rsvBtn').addEventListener('click', () => { if (g.ui !== 'shop' || !closetHere()) return; g.shopRsv = !g.shopRsv; sfx('pick'); renderShop(); });

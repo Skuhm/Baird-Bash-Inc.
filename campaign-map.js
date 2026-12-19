@@ -21,13 +21,15 @@ const CampaignMap = (() => {
   const FIGHT = { mini: 1, main: 1, chairman: 1 };
   // opponents on one fight row: Managers branch between up to three, Directors one (converge) or two (branch), one Chief Executive
   const WIDTH = Object.freeze({ mini: Object.freeze({ min: 1, max: 3 }), main: Object.freeze({ min: 1, max: 2 }), chairman: Object.freeze({ min: 1, max: 1 }) });
-  // Task 11 adds the Break Room (breakroom). The merchant keeps its id; players see it as the Utility Closet
-  const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman', 'breakroom', 'rnd', 'lounge'];
+  // Task 11 adds the Break Room (breakroom), Task 13 the Mystery Node (mystery, shown as ?). The merchant keeps its id; players see it as the Utility Closet
+  const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman', 'breakroom', 'rnd', 'lounge', 'mystery'];
   // Task 12: R&D (rnd) and the Executive Lounge (lounge). forGame turns some of the fillers it placed into them (extras below): one or two
   // R&D, and at most one Lounge, early, beside another way on, so a locked Lounge never takes one of a fork's three exits
   const SERVICES = Object.freeze(['merchant', 'breakroom', 'rnd']);   // what a restructured service Node may become (never the Lounge)
-  // the services the live game places on its maps (Task 11). generate() alone still defaults to merchants only, for its fixtures
-  const GAME_FILLERS = Object.freeze(['merchant', 'breakroom']);
+  // the services the live game places on its maps (Tasks 11 and 13). generate() alone still defaults to merchants only, for its fixtures
+  const GAME_FILLERS = Object.freeze(['merchant', 'breakroom', 'mystery']);
+  // kinds that solo runs place but shared runs (co-op and online maps, forGame with shared) leave out until Task 17 brings their group rules
+  const SOLO_ONLY = Object.freeze(['mystery']);
   const ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
   // The live game's catalog: eight zones, each with one Manager (mini) and one Director (main), keyed by zone id. No corporate Director
   // (one with no home zone) exists yet: the roster report names the shortage.
@@ -38,7 +40,7 @@ const CampaignMap = (() => {
   const WORLD = deepFreeze({
     company: 'Baird Brawl Inc.',
     setting: 'a Fortune 500 skyscraper, staffed by ordinary employees and y\u014dkai',
-    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Utility Closet', breakroom: 'Break Room', rnd: 'R&D', lounge: 'Executive Lounge', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
+    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Utility Closet', breakroom: 'Break Room', mystery: 'Mystery', rnd: 'R&D', lounge: 'Executive Lounge', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
     // the management ladder. The Founder sits above the executives: reserved, never generated, no fight yet
     tiers: [
       { kind: 'mini', id: 'manager', name: 'Manager', role: 'mini-boss', rank: 1 },
@@ -762,7 +764,7 @@ const CampaignMap = (() => {
 
   /* ----- the game's stop list (index.html, CAMPAIGN STOPS): { stops, first, len, hub } -----
      Each stop keeps the map node's id; next lists later stops by index. Only approved stops convert: a test fixture never reaches the game. */
-  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', rnd: 'rnd', lounge: 'lounge', mini: 'mini', main: 'boss', chairman: 'chair', lostfound: 'lostfound', detour: 'detour' };
+  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', mystery: 'mystery', rnd: 'rnd', lounge: 'lounge', mini: 'mini', main: 'boss', chairman: 'chair', lostfound: 'lostfound', detour: 'detour' };
   function toRoute(map) {
     const ids = [], at = {};
     map.rows.slice(1).forEach(row => row.forEach(id => { at[id] = ids.length; ids.push(id); }));
@@ -802,7 +804,8 @@ const CampaignMap = (() => {
   function forGame(o) {
     check(o && typeof o.runId === 'string' && o.runId, 'a run needs an id');
     const seed = o.seed !== undefined ? u32(o.seed) : hash('map:' + o.runId);
-    const s = start({ seed, wins: o.wins, runId: o.runId, fillers: o.fillers || GAME_FILLERS, extras: o.extras === undefined ? true : o.extras });
+    const fillers = (o.fillers || GAME_FILLERS).filter(k => !o.shared || SOLO_ONLY.indexOf(k) < 0);   // shared: a co-op or online map (Task 13)
+    const s = start({ seed, wins: o.wins, runId: o.runId, fillers, extras: o.extras === undefined ? true : o.extras });
     // Task 15: o.secrets(map) -> { sx, open } lays the secret overlay (from the map alone) and the secrets this run opens on arrival
     if (typeof o.secrets === 'function') {
       const P = o.secrets(s.map) || {};
@@ -832,7 +835,7 @@ const CampaignMap = (() => {
 
   /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
      look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
-  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', rnd: 'R', lounge: 'E', mini: 'M', main: 'D', chairman: 'C', lostfound: 'L', detour: '~' };
+  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mystery: '?', rnd: 'R', lounge: 'E', mini: 'M', main: 'D', chairman: 'C', lostfound: 'L', detour: '~' };
   function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function svg(map, run, look) {
     const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
@@ -904,7 +907,7 @@ const CampaignMap = (() => {
     return { map, run };
   }
 
-  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, ZONES, GAME_CATALOG, WORLD,
+  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, SOLO_ONLY, ZONES, GAME_CATALOG, WORLD,
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits,

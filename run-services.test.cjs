@@ -197,7 +197,7 @@ test('the live map places Utility Closets and Break Rooms; every service is gene
       const R = M.forGame({ runId: 'svc' + w + ':' + i, wins: w });
       const map = R.cm.map, v = M.validate(map);
       assert.ok(v.ok, v.errors.join('; '));
-      assert.ok(R.stops.some(st => st.t === 'merchant') && R.stops.every(st => ['stretch', 'merchant', 'break', 'rnd', 'lounge', 'mini', 'boss', 'chair'].includes(st.t)));
+      assert.ok(R.stops.some(st => st.t === 'merchant') && R.stops.every(st => ['stretch', 'merchant', 'break', 'rnd', 'lounge', 'mystery', 'mini', 'boss', 'chair'].includes(st.t)));   // Task 13 adds the Mystery Node
       const sv = M.services(map, null);
       tally.closet.push((sv.merchant || {}).generated | 0); tally.breakroom.push((sv.breakroom || {}).generated | 0);
       // every Break Room stop carries its node's seed (its menu) and a way on

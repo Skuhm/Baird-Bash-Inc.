@@ -229,7 +229,8 @@ test('vocabulary: Nodes, Assignments, Managers, Directors, the Chief Executive a
   for (const z of M.ZONES) assert.ok(M.zoneInfo(z), z);
   assert.ok(W.zones.trials && W.zones.vault, 'Trial Halls and Trap Vault stay zones');
   // Task 11 adds one approved service, the Break Room; every earlier id is unchanged (the merchant is shown as the Utility Closet)
-  assert.deepEqual(M.KINDS, ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman', 'breakroom', 'rnd', 'lounge'], 'stop ids are unchanged (Task 12 adds rnd and lounge at the end)');
+  assert.deepEqual(M.KINDS, ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman', 'breakroom', 'rnd', 'lounge', 'mystery'], 'stop ids are unchanged (Task 12 adds rnd and lounge, Task 13 mystery, at the end)');
+  assert.equal(M.term('mystery'), 'Mystery');
   assert.equal(M.term('merchant'), 'Utility Closet'); assert.equal(M.term('breakroom'), 'Break Room');
   for (const banned of ['cache', 'mentor', 'transformation', 'trial', 'shrine', 'vault', 'wager', 'founder']) assert.ok(!M.KINDS.includes(banned), banned);
   // no live map ever holds a Founder or a seventh kind of stop
