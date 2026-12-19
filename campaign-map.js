@@ -22,7 +22,10 @@ const CampaignMap = (() => {
   // opponents on one fight row: Managers branch between up to three, Directors one (converge) or two (branch), one Chief Executive
   const WIDTH = Object.freeze({ mini: Object.freeze({ min: 1, max: 3 }), main: Object.freeze({ min: 1, max: 2 }), chairman: Object.freeze({ min: 1, max: 1 }) });
   // Task 11 adds the Break Room (breakroom). The merchant keeps its id; players see it as the Utility Closet
-  const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman', 'breakroom'];
+  const KINDS = ['start', 'stretch', 'merchant', 'mini', 'main', 'chairman', 'breakroom', 'rnd', 'lounge'];
+  // Task 12: R&D (rnd) and the Executive Lounge (lounge). forGame turns some of the fillers it placed into them (extras below): one or two
+  // R&D, and at most one Lounge, early, beside another way on, so a locked Lounge never takes one of a fork's three exits
+  const SERVICES = Object.freeze(['merchant', 'breakroom', 'rnd']);   // what a restructured service Node may become (never the Lounge)
   // the services the live game places on its maps (Task 11). generate() alone still defaults to merchants only, for its fixtures
   const GAME_FILLERS = Object.freeze(['merchant', 'breakroom']);
   const ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
@@ -35,7 +38,7 @@ const CampaignMap = (() => {
   const WORLD = deepFreeze({
     company: 'Baird Brawl Inc.',
     setting: 'a Fortune 500 skyscraper, staffed by ordinary employees and y\u014dkai',
-    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Utility Closet', breakroom: 'Break Room', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
+    terms: { node: 'Node', start: 'Start', stretch: 'Assignment', merchant: 'Utility Closet', breakroom: 'Break Room', rnd: 'R&D', lounge: 'Executive Lounge', mini: 'Manager', main: 'Director', chairman: 'Chief Executive', room: 'Room' },
     // the management ladder. The Founder sits above the executives: reserved, never generated, no fight yet
     tiers: [
       { kind: 'mini', id: 'manager', name: 'Manager', role: 'mini-boss', rank: 1 },
@@ -374,6 +377,14 @@ const CampaignMap = (() => {
       }
       if (union.size !== nextRow.length || nextRow.some(t => !union.has(t))) err('the row after ' + frow[0] + ' is not exactly its choices');
     }
+    // Task 12: a Lounge is never one of a fork's three exits, and every stop that leads to it has another way on (a locked Lounge
+    // strands nobody and takes no usable exit)
+    for (const id of all) {
+      if (N[id].kind !== 'lounge') continue;
+      const ps = all.filter(p => N[p].next.indexOf(id) >= 0);
+      if (ps.some(p => p === map.start || FIGHT[N[p].kind])) err('the Lounge ' + id + ' is one of a fork\u2019s exits');
+      if (ps.some(p => !N[p].next.some(t => t !== id && N[t].kind !== 'lounge'))) err('a stop leads only to the Lounge ' + id);
+    }
     // sibling stretches are different zones
     for (const id of all) {
       const z = N[id].next.map(t => N[t]).filter(t => t && t.kind === 'stretch').map(t => t.zone);
@@ -494,11 +505,125 @@ const CampaignMap = (() => {
     return out;
   }
 
+  /* ----- Task 12: R&D and the Executive Lounge on the game's maps ----- */
+  // parents of every node
+  function parentsOf(map) { const P = {}; for (const id in map.nodes) P[id] = []; for (const id in map.nodes) for (const t of map.nodes[id].next) P[t].push(id); return P; }
+  // the game's maps (forGame): some fillers become R&D (one or two) and, where a place fits, one Executive Lounge. Each change is kept
+  // only when the map still passes every rule; the map is signed again afterwards. o: { seed, rnd: [min, max], lounge: true|false }
+  function extras(map, o) {
+    const N = map.nodes, r = rng(u32(o.seed !== undefined ? o.seed : map.seed) ^ 0xE47A5D11), P = parentsOf(map);
+    const rndWant = o.rnd ? o.rnd[0] + Math.floor(r() * (o.rnd[1] - o.rnd[0] + 1)) : 1 + (r() < 0.5 ? 1 : 0);
+    const tryKind = (id, kind) => { const was = N[id].kind; N[id].kind = kind; map.sig = signature(map); if (validate(map).ok) return true; N[id].kind = was; map.sig = signature(map); return false; };
+    const count = k => Object.keys(N).filter(id => N[id].kind === k).length;
+    const fillers = shuffled(r, Object.keys(N).filter(id => N[id].kind === 'merchant' || N[id].kind === 'breakroom'));
+    // the commoner filler goes first, so R&D thins whichever service the map holds most of
+    fillers.sort((a, b) => count(N[b].kind) - count(N[a].kind));
+    let placed = 0;
+    for (const id of fillers) { if (placed >= rndWant) break; if (tryKind(id, 'rnd')) placed++; }
+    let lounge = null;
+    if (o.lounge !== false) {
+      // early (before the second fight row), with at least two forks still ahead, beside another way on from every stop before it
+      const fr = map.fightRows.map(row => N[row[0]].row), limit = fr.length > 1 ? fr[1] : fr[0];
+      const cands = Object.keys(N).filter(id => (N[id].kind === 'merchant' || N[id].kind === 'breakroom') && N[id].row < limit &&
+        fr.filter(x => x > N[id].row).length >= 3 && P[id].length && P[id].every(p => p !== map.start && !FIGHT[N[p].kind] && N[p].next.length >= 2));
+      cands.sort((a, b) => N[a].row - N[b].row || N[a].lane - N[b].lane);
+      for (const id of cands) if (tryKind(id, 'lounge')) { lounge = id; break; }
+      // otherwise a Lounge beside a service: a new Node next to it, from one of the same stops and on to the same places, so every
+      // path count stays as it was and the stop before it keeps its other way on
+      if (!lounge) {
+        const near = Object.keys(N).filter(id => SERVICES.indexOf(N[id].kind) >= 0 && N[id].row < limit && fr.filter(x => x > N[id].row).length >= 3 && map.rows[N[id].row].length < LANES.max)
+          .sort((a, b) => N[a].row - N[b].row || N[a].lane - N[b].lane);
+        for (const sid of near) {
+          const S = N[sid], p = P[sid].find(q => q !== map.start && !FIGHT[N[q].kind]);
+          if (!p) continue;
+          const row = map.rows[S.row], id = 'n' + S.row + '.L', at = row.indexOf(sid) + 1;
+          const L = { id, row: S.row, lane: at, kind: 'lounge', next: S.next.slice(), seed: hash(map.seed + ':' + id) };
+          const keep = { row: row.slice(), pn: N[p].next.slice() };
+          N[id] = L; row.splice(at, 0, id); row.forEach((x, i) => { N[x].lane = i; });
+          N[p].next.splice(N[p].next.indexOf(sid) + 1, 0, id);
+          map.sig = signature(map);
+          if (validate(map).ok) { lounge = id; break; }
+          delete N[id]; map.rows[S.row] = keep.row; keep.row.forEach((x, i) => { N[x].lane = i; }); N[p].next = keep.pn;
+        }
+      }
+    }
+    map.sig = signature(map);
+    map.extras = { rnd: placed, lounge };
+    return map;
+  }
+  // a node is settled, or on offer now, when it sits at or before the row after where the run stands; restructuring never touches those
+  function settledRow(map, run) { const here = run.cur || run.at; return map.nodes[here].row + 1; }
+  // Corporate Restructuring: one change to a future route option. mod: { k: 'zone' | 'service' | 'boss', id, to }
+  //   zone     an Assignment works another zone (its Rooms stay)      service  a service Node becomes another service (never a Lounge)
+  //   boss     a Manager or Director row's opponent becomes one from the roster no map path meets yet
+  // The result must pass every map rule (paths, counts, forks, depths, repeats). opts.checks: extra guards from later systems (pending
+  // events, secret links): each (map, run, mod) -> '' or why. Returns { ok, map, run, why }. The map and run are signed again together.
+  function restructure(map, run, mod, opts) {
+    const o = opts || {}, N = map.nodes, n = mod && N[mod.id];
+    if (!n) return { ok: false, why: 'no such Node' };
+    if (run.end) return { ok: false, why: 'the run is over' };
+    const floor = settledRow(map, run);
+    if (n.row <= floor || run.done.indexOf(mod.id) >= 0 || run.cur === mod.id) return { ok: false, why: 'that Node is settled or already on offer' };
+    // Task 15's secret overlay: a Node a secret leads to, from or past (or replaces) is left alone, so every secret keeps its link
+    if (map.sx && JSON.stringify([map.sx.nodes, map.sx.edges, map.sx.replace, map.sx.puzzles]).indexOf('"' + mod.id + '"') >= 0) return { ok: false, why: 'a secret depends on that Node' };
+    const m2 = clone(map), t = m2.nodes[mod.id], C = o.catalog || GAME_CATALOG;
+    let from;
+    if (mod.k === 'zone') {
+      if (t.kind !== 'stretch' || C.zones.indexOf(mod.to) < 0 || t.zone === mod.to) return { ok: false, why: 'not a zone change' };
+      from = t.zone; t.zone = mod.to;
+    } else if (mod.k === 'service') {
+      if (SERVICES.indexOf(t.kind) < 0 || SERVICES.indexOf(mod.to) < 0 || t.kind === mod.to) return { ok: false, why: 'not a service change' };
+      from = t.kind; t.kind = mod.to;
+    } else if (mod.k === 'boss') {
+      if (t.kind !== 'mini' && t.kind !== 'main') return { ok: false, why: 'not a Manager or Director' };
+      const pool = t.kind === 'mini' ? C.minis : C.mains.concat(corpOf(C));
+      if (pool.indexOf(mod.to) < 0 || Object.keys(m2.nodes).some(id => m2.nodes[id].kind === t.kind && m2.nodes[id].boss === mod.to)) return { ok: false, why: 'that opponent is not free' };
+      from = t.boss; t.boss = mod.to;
+    } else return { ok: false, why: 'unknown restructuring' };
+    m2.sig = signature(m2);
+    const v = validate(m2, { allowKinds: o.allowKinds });
+    if (!v.ok) return { ok: false, why: v.errors[0] };
+    for (const g of o.checks || []) { const why = g(m2, run, mod); if (why) return { ok: false, why }; }
+    if (!m2.sig0) m2.sig0 = map.sig0 || map.sig;
+    m2.mods = (Array.isArray(map.mods) ? map.mods : []).concat([{ k: mod.k, id: mod.id, from, to: mod.to, row: floor - 1, rev: run.rev }]);
+    const r2 = clone(run); r2.sig = m2.sig;
+    return { ok: true, map: m2, run: r2, mod: m2.mods[m2.mods.length - 1] };
+  }
+  // up to three restructurings on offer, one of each kind where the map allows, drawn by seed; each already checked
+  function restructureOptions(map, run, opts) {
+    const o = opts || {}, N = map.nodes, C = o.catalog || GAME_CATALOG, r = rng(u32(o.seed) ^ 0x5EC7A11), floor = settledRow(map, run);
+    const ahead = reach(map, run.cur || run.at), out = [];
+    const future = shuffled(r, Object.keys(N).filter(id => N[id].row > floor && ahead.has(id))).sort((a, b) => N[a].row - N[b].row);
+    const tries = {
+      zone: () => { for (const id of future) if (N[id].kind === 'stretch') for (const z of shuffled(r, C.zones)) if (z !== N[id].zone) { const x = restructure(map, run, { k: 'zone', id, to: z }, o); if (x.ok) return { k: 'zone', id, from: N[id].zone, to: z }; } return null; },
+      service: () => { for (const id of future) if (SERVICES.indexOf(N[id].kind) >= 0) for (const k of shuffled(r, SERVICES)) if (k !== N[id].kind) { const x = restructure(map, run, { k: 'service', id, to: k }, o); if (x.ok) return { k: 'service', id, from: N[id].kind, to: k }; } return null; },
+      boss: () => { for (const id of future) if (N[id].kind === 'mini' || N[id].kind === 'main') { const pool = N[id].kind === 'mini' ? C.minis : C.mains.concat(corpOf(C)); for (const b of shuffled(r, pool)) { const x = restructure(map, run, { k: 'boss', id, to: b }, o); if (x.ok) return { k: 'boss', id, from: N[id].boss, to: b, tier: N[id].kind }; } } return null; }
+    };
+    for (const k of ['zone', 'service', 'boss']) { const x = tries[k](); if (x) out.push(Object.assign(x, { row: N[x.id].row })); }
+    return out;
+  }
+  // what lies ahead of a node, for Insider Information: every node reachable before and including the n-th fight row ahead
+  function ahead(map, id, fightRowsAhead) {
+    const N = map.nodes, want = fightRowsAhead || 2, out = [];
+    let front = N[id] ? N[id].next.slice() : [], rowsSeen = 0;
+    const seen = new Set();
+    while (front.length && rowsSeen < want) {
+      const nx = [];
+      for (const t of front) { if (seen.has(t)) continue; seen.add(t); out.push(t); }
+      if (front.some(t => FIGHT[N[t].kind])) rowsSeen++;
+      if (rowsSeen >= want) break;
+      for (const t of front) for (const x of N[t].next) if (!seen.has(x) && nx.indexOf(x) < 0) nx.push(x);
+      front = nx;
+    }
+    return out.sort((a, b) => N[a].row - N[b].row || N[a].lane - N[b].lane);
+  }
+
   /* ----- a run on a map: choose, play, finish, settle rewards, end ----- */
   function start(opts) {
     const o = opts || {};
     check(typeof o.runId === 'string' && o.runId, 'a run needs an id');
     const map = generate(o);
+    if (o.extras) extras(map, o.extras === true ? {} : o.extras);
     const v = validate(map, { allowKinds: o.allowKinds });
     check(v.ok, 'generated map failed: ' + v.errors.join('; '));
     const run = { v: VERSION, runId: o.runId, map: map.id, sig: map.sig, bracket: Object.assign({}, map.bracket), practice: !!o.practice,
@@ -637,7 +762,7 @@ const CampaignMap = (() => {
 
   /* ----- the game's stop list (index.html, CAMPAIGN STOPS): { stops, first, len, hub } -----
      Each stop keeps the map node's id; next lists later stops by index. Only approved stops convert: a test fixture never reaches the game. */
-  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', mini: 'mini', main: 'boss', chairman: 'chair', lostfound: 'lostfound', detour: 'detour' };
+  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', rnd: 'rnd', lounge: 'lounge', mini: 'mini', main: 'boss', chairman: 'chair', lostfound: 'lostfound', detour: 'detour' };
   function toRoute(map) {
     const ids = [], at = {};
     map.rows.slice(1).forEach(row => row.forEach(id => { at[id] = ids.length; ids.push(id); }));
@@ -677,7 +802,7 @@ const CampaignMap = (() => {
   function forGame(o) {
     check(o && typeof o.runId === 'string' && o.runId, 'a run needs an id');
     const seed = o.seed !== undefined ? u32(o.seed) : hash('map:' + o.runId);
-    const s = start({ seed, wins: o.wins, runId: o.runId, fillers: o.fillers || GAME_FILLERS });
+    const s = start({ seed, wins: o.wins, runId: o.runId, fillers: o.fillers || GAME_FILLERS, extras: o.extras === undefined ? true : o.extras });
     // Task 15: o.secrets(map) -> { sx, open } lays the secret overlay (from the map alone) and the secrets this run opens on arrival
     if (typeof o.secrets === 'function') {
       const P = o.secrets(s.map) || {};
@@ -707,7 +832,7 @@ const CampaignMap = (() => {
 
   /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
      look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
-  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mini: 'M', main: 'D', chairman: 'C', lostfound: 'L', detour: '~' };
+  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', rnd: 'R', lounge: 'E', mini: 'M', main: 'D', chairman: 'C', lostfound: 'L', detour: '~' };
   function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function svg(map, run, look) {
     const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
@@ -774,6 +899,8 @@ const CampaignMap = (() => {
     if (run.cur) check(exits(map, run, run.at).indexOf(run.cur) >= 0, 'saved current stop is not a choice from here');
     check(run.owed.every(k => run.paid.indexOf(k) < 0), 'a reward is both owed and paid');
     if (run.end === 'win') check(nodeOf(map, run.at).kind === 'chairman', 'saved win without the Chairman');
+    // Task 12: every restructuring touched only Nodes beyond the choices on offer when it was made
+    for (const m of Array.isArray(map.mods) ? map.mods : []) check(m && map.nodes[m.id] && map.nodes[m.id].row > m.row + 1, 'a restructuring touched a settled Node');
     return { map, run };
   }
 
@@ -781,6 +908,7 @@ const CampaignMap = (() => {
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits,
-    start, choices, nextFight, choose, finish, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng };
+    start, choices, nextFight, choose, finish, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng,
+    SERVICES, extras, restructure, restructureOptions, ahead };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignMap;

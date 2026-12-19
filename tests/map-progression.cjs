@@ -84,7 +84,7 @@ const HELP = `window.PT = (() => {
       const R = g.route;
       if (g.scene === 'hub' && g.trans <= 0) {
         if (o.hub) o.hub(R.at);
-        const doors = (g.doors || []).filter(d => d.kind === 'stop'); if (!doors.length) { out.err = 'no door at a hub'; break; }
+        const doors = (g.doors || []).filter(d => d.kind === 'stop' && !d.locked); if (!doors.length) { out.err = 'no door at a hub'; break; }
         const d = o.door ? o.door(doors, R.at) : doors[Math.floor(rnd() * doors.length)];
         startTrans(() => { stopSettle(); enterStop(d.stop); }); settle();
       } else if (inRoom()) {
@@ -110,7 +110,7 @@ const HELP = `window.PT = (() => {
         waitOut();
         if (g.mode !== 'play') break;
         if (g.rdoors) {
-          const stops = g.rdoors.filter(d => d.kind === 'stop'), rooms = g.rdoors.filter(d => d.kind !== 'stop');
+          const stops = g.rdoors.filter(d => d.kind === 'stop' && !d.locked), rooms = g.rdoors.filter(d => d.kind !== 'stop');
           const d = stops.length ? (o.door ? o.door(stops, R.at) : stops[Math.floor(rnd() * stops.length)]) : (o.room ? o.room(rooms) : rooms[Math.floor(rnd() * rooms.length)]);
           takeDoor(d); settle();
         } else settle();

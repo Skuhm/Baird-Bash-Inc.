@@ -100,7 +100,7 @@ const BOT = `window.MT = (() => {
       if (g.mode !== 'play') break;
       if (g.scene === 'hub' && g.trans <= 0) {
         const doors = g.doors || []; if (!doors.length) { for (let i = 0; i < 10; i++) step(); continue; }
-        const d = doors.find(x => x.kind === 'final' || x.kind === 'boss') || doors[Math.floor(rnd() * doors.length)];
+        const open = doors.filter(x => !x.locked), d = doors.find(x => x.kind === 'final' || x.kind === 'boss') || open[Math.floor(rnd() * open.length)];
         startTrans(() => hubGo(d));
         for (let i = 0; i < 200 && g.mode === 'play' && !inRoom(); i++) step();
       } else if (g.p && g.p.dead) step();
@@ -116,7 +116,7 @@ const BOT = `window.MT = (() => {
         M.fights.push({ kind, zone, view, secs: +((frames - f0) / 60).toFixed(1), byTest, healed: Math.round(M.healed - h0), taken: Math.round(M.taken - t0), dealt: Math.round(M.dealt - d0) });
         for (let i = 0; i < 2400 && g.mode === 'play' && !g.rdoors && !(g.scene === 'hub' && g.trans <= 0) && !(inRoom() && i > 2); i++) step();
         if (g.mode !== 'play') break;
-        if (g.rdoors && g.rdoors.length) { const stops = g.rdoors.filter(d => d.kind === 'stop'); const d = stops.length ? stops[Math.floor(rnd() * stops.length)] : g.rdoors[Math.floor(rnd() * g.rdoors.length)]; takeDoor(d); for (let i = 0; i < 200 && g.mode === 'play' && !inRoom() && !(g.scene === 'hub' && g.trans <= 0); i++) step(); }
+        if (g.rdoors && g.rdoors.length) { const stops = g.rdoors.filter(d => d.kind === 'stop' && !d.locked);   /* Task 12: a locked Executive Lounge door is not taken */ const d = stops.length ? stops[Math.floor(rnd() * stops.length)] : g.rdoors[Math.floor(rnd() * g.rdoors.length)]; takeDoor(d); for (let i = 0; i < 200 && g.mode === 'play' && !inRoom() && !(g.scene === 'hub' && g.trans <= 0); i++) step(); }
       } else step();
     }
     if (g.mode === 'play') M.err = 'run did not end: ' + JSON.stringify({ scene: g.scene, ui: g.ui, trans: g.trans, area: g.area, done: g.roomDone, rd: (g.rdoors || []).map(d => d.kind), doors: (g.doors || []).map(d => d.kind), step: g.step, crawl: g.crawl || null, en: live().length, exit: !!g.exitOpen });
