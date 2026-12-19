@@ -299,3 +299,10 @@ test('game side: a stale door from an earlier position is refused; the route car
   const merch = R.stops.filter(s => s.t === 'merchant');
   assert.equal(new Set(merch.map(s => s.seed)).size, merch.length);
 });
+
+test('Audit 2 10.28: no opponent appears twice in a tier on any map (so never twice on a route), across every bracket', () => {
+  for (let wins = 0; wins <= 12; wins += 2) for (let seed = 1; seed <= 30; seed++) {
+    const R = M.forGame({ runId: 'tier' + seed + ':' + wins, seed, wins }), N = R.cm.map.nodes, seen = new Set();
+    for (const id in N) { const n = N[id]; if (n.kind !== 'mini' && n.kind !== 'main') continue; const k = n.kind + ':' + n.boss; assert.ok(!seen.has(k), 'repeat ' + k + ' at seed ' + seed + ', ' + wins + ' wins'); seen.add(k); }
+  }
+});
