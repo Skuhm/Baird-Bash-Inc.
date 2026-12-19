@@ -34,7 +34,7 @@ function people(pages) {
       }
       I.attack = Math.random() < 0.45;
       I.shoot = Math.random() < 0.3;
-      if (t % 7 === 3) try { P.ev("(g.ui === 'pick' && choose(0), g.ui === 'shop' && leaveShop(), 0)"); } catch (e) { /* between screens */ }
+      if (t % 7 === 3) try { P.ev("(g.ui === 'pick' && choose(0), g.ui === 'shop' && leaveShop(), !document.getElementById('personnel').classList.contains('hidden') && pfClose(), 0)"); } catch (e) { /* between screens */ }   /* walking onto the Crossroads File desk opens the File (Audit 2 16.22): close it, as a player would */
       t++;
       await sleep(60 + k * 9);
     }

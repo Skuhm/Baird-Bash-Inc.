@@ -28789,11 +28789,20 @@ const NET = (function () {
     S.rm.presence({ cc: { r: 'h', k: S.code, v: V, ph: S.phase, gp, tw: TW.want ? 1 : 0 } }).catch(noop);
   }
   function gpList() { return S.gs.map(sl => sl ? sl.peer : null); }
+  /* Audit 2 17.16: this tab's seat token (kept in the tab's session store, so a reload or a dropped link that joins again is the same
+     friend), sent with the guest's presence; the host gives a seat that left back only to the tab that held it */
+  function seatTok() {
+    try {
+      let t = sessionStorage.getItem('bbi_seat');
+      if (!t || !/^[a-z0-9]{12,24}$/.test(t)) { t = ''; while (t.length < 16) t += Math.random().toString(36).slice(2); t = t.slice(0, 16); sessionStorage.setItem('bbi_seat', t); }
+      return t;
+    } catch (e) { return ''; }
+  }
   function guestPresence() {
     if (!S.rm) return;
     let asp = 0.46, sd = 18;
     try { asp = camera.aspect; sd = CAM.sd; } catch (e) { /* defaults */ }
-    S.rm.presence({ cc: { r: 'g', k: S.code, v: V, sy: G.sy, asp: Math.round(asp * 1000) / 1000, sd: Math.round(sd * 100) / 100 } }).catch(noop);
+    S.rm.presence({ cc: { r: 'g', k: S.code, v: V, sy: G.sy, asp: Math.round(asp * 1000) / 1000, sd: Math.round(sd * 100) / 100, t: seatTok(), w: RS.on ? 0 : 1 } }).catch(noop);   // w: in the lobby, so a run it held a seat in can take it back (17.16)
   }
   function onRoomErr(e) {
     const code = e && e.code;
@@ -29975,7 +29984,7 @@ const NET = (function () {
   const RBT = 'cc.rb', RB_DELAY = 3, RB_K = 4, RB_MAXP = 40, RB_WIN = 90;
   const RB_WANT = !/[?&]net=[12]/.test(location.search);
   const RB_NEUTRAL = 507375;   // stick and aim centred, nothing pressed
-  const RS = { hashEvery: 120, dbg: 0, dumps: new Map(), on: false, sim: false, re: false, base: null, gs: [null, null, null], sid: 0, me: 0, n: 1, pk: [-1], slotIdx: [-1, -1, -1], pls: [], lp: null,
+  const RS = { hashEvery: 120, dbg: 0, dumps: new Map(), on: false, sim: false, re: false, base: null, gs: [null, null, null], gx: [null, null, null], sid: 0, me: 0, n: 1, pk: [-1], slotIdx: [-1, -1, -1], pls: [], lp: null,
     simV: { p: null, ui: null, camY: 0 }, lcamY: 0, ups: {}, st: null, f: 0, known: [], inp: [], used: [], dropF: [], snaps: new Map(), loadF: -1, rbTo: Infinity,
     acc: 0, lastT: 0, endF: -1, fin: false, finAt: 0, paused: false, cq: [], dropQ: [], myH: new Map(), finH: new Map(), remH: new Map(), badH: new Set(),
     skew: [], skewE: 0, speed: 1, ackFrom: [], acked: [], lagSince: [], byeFrom: [], uiKey: '', hide: null, cc: null, msgAt: 0, sentAt: 0, emits: [], urgent: false,
@@ -29985,7 +29994,7 @@ const NET = (function () {
   function rbHero(p) { if (g.p && g.p.seat === p) return g.p; for (const q of g.ps) if (q.seat === p) return q; return null; }
   const rbLead = () => RS.mw && RS.mw.m === 'poss' && g.pz ? !!(g.p && g.p.seat === RS.me) : RS.me === RS.own;   /* Possession: whoever plays the hero */
   /* state that lives outside g: the vault's seen list, the co-op slots the run uses, the hub's doors */
-  RB_EXTRA.push(TV_SEEN, RS.gs, gates);
+  RB_EXTRA.push(TV_SEEN, RS.gs, gates, RS.gx);   // Audit 2 17.16: RS.gx keeps the hero of a friend who left, so they come back with it
   /* shards and discoveries settle only once every phone's presses up to that step are known (WORKSHOP.md co-op) */
   WKNET.on = () => RS.on; WKNET.frame = () => RS.on && RS.sim ? RS.simF | 0 : -1; WKNET.me = () => RS.on ? RS.me : 0;
   WKNET.idx = p => RS.on ? RS.pls.indexOf(p) : g.ps.indexOf(p); WKNET.conf = () => RS.on ? rbConf() : Infinity;
@@ -30228,7 +30237,7 @@ const NET = (function () {
   const rbV0 = r => (typeof r === 'number' ? r : r.v) >>> 0;
   function rbSanC(c) {
     if (!Array.isArray(c) || c.length < 3) return null;
-    const t = str(c[0], 1); if (!t || 'qkbswrhxdVRTGFUL'.indexOf(t) < 0) return null;   // U: Task 17's service commands; L: Audit 2's ticket loan
+    const t = str(c[0], 1); if (!t || 'qkbswrhxdVRTGFULj'.indexOf(t) < 0) return null;   // U: Task 17's service commands; L: Audit 2's ticket loan; j: Audit 2 17.16, a friend comes back
     return [t, int(c[1], -1, 999), typeof c[2] === 'string' ? str(c[2], 40) : int(c[2], -1, 1e6)];
   }
   function rbSanR(r) {
@@ -30273,7 +30282,7 @@ const NET = (function () {
     const sv = RS.sv; S.role = sv[0]; S.mirror = sv[1]; S.gs = sv[2]; S.phase = sv[3]; META.ups = sv[4]; S.cap = sv[5];
     RS.sim = false;
     if (RS.mw) RS.lp = rbHero(RS.me);
-    g.me = RS.lp || g.p;
+    g.me = RS.lp && (RS.mw || !RS.lp.dead) ? RS.lp : g.p;
     g.ui = rbLocalUi();
     g.camY = RS.camKey === rbRoomKey() ? RS.lcamY : RS.simV.camY;
     g.sel = RS.lsel; g.shopTab = RS.ltab;
@@ -30314,13 +30323,167 @@ const NET = (function () {
     RS.inp[p].set(fr, r); RS.known[p]++; RS.lastV[p] = rbV0(r);
     if (fr < RS.f && fr < RS.dropF[p]) { const u = RS.used[p].get(fr); if (u !== null && (u === undefined || !rbEqR(u, r))) RS.rbTo = Math.min(RS.rbTo, fr); }
     if (p === 0 && typeof r === 'object') for (const c of r.c) {
+      if (c[0] === 'j') { const x = RS.slotIdx[c[1]]; if (x > 0 && !RS.mw) rbBackAt(x, c[2]); continue; }   // Audit 2 17.16: a friend comes back
       if (c[0] !== 'q') continue;
       const x = RS.slotIdx[c[1]];
       if (!(x > 0)) continue;
       if (fr < RS.dropF[x]) { RS.dropF[x] = fr; if (fr < RS.f) RS.rbTo = Math.min(RS.rbTo, fr); }
       if (x === RS.me) RS.selfDropped = true;
     }
+    if (RS.backB && RS.backB[p] < Infinity) rbBack(p);
     return true;
+  }
+  /* ---------- Audit 2 17.16: a co-op friend who dropped out or reloaded comes back into the run under way ----------
+     The host keeps every step's presses of the run (RS.arch). When the tab that held a seat that left is in the room again (its seat
+     token, seatTok), the host sends it the run's start and every press so far (rbRejoinStart); that phone plays the run from its start
+     to now without drawing it (rbCatchUp), then says it is ready, and the host's next step carries ['j', slot, B]: the friend's hero
+     comes back at that step on every phone (rbRegain), and from step B on the seat is theirs again. Until B the seat presses nothing,
+     the same on every phone (rbBack writes those steps as presses of nothing, so a later replay plays them the same way). */
+  function rbBackAt(x, B) {
+    if (!(x > 0 && x < RS.n) || !(RS.dropF[x] < Infinity) || !(B >= RS.dropF[x])) return;
+    RS.backB[x] = B;
+    rbBack(x);
+  }
+  function rbBack(x) {
+    const B = RS.backB[x];
+    if (!(B < Infinity) || RS.known[x] < RS.dropF[x]) return;   /* every step before the seat left comes first */
+    const B2 = x === RS.me ? Math.max(B, RS.f + RB_DELAY) : B, m = RS.inp[x];
+    for (let f = RS.dropF[x]; f < B2; f++) m.set(f, RB_NEUTRAL);
+    for (const f of [...m.keys()]) if (f >= B2) m.delete(f);
+    RS.known[x] = B2; RS.dropF[x] = Infinity; RS.backB[x] = Infinity; RS.lastV[x] = RB_NEUTRAL;
+    if (x === RS.me) { RS.rjGo = false; RS.ackFrom[0][x] = Math.min(RS.ackFrom[0][x], B); }
+  }
+  /* the press records of seat p, one run-length list [record, count, ...] from step 0 to step H (the host's kept history and what it still holds) */
+  function rbRleAdd(A, r) { const n = A.length; if (typeof r === 'number' && n >= 2 && A[n - 2] === r && A[n - 1] < 1e7) A[n - 1]++; else A.push(r, 1); }
+  function rbArch(p, lo) {
+    const m = RS.inp[p], A = RS.arch[p];
+    let f = RS.archTo[p];
+    while (f < lo) { const r = m.get(f); if (r === undefined) break; rbRleAdd(A, r); m.delete(f); f++; }
+    RS.archTo[p] = f;
+  }
+  function rbHist(p, H) {
+    const A = RS.arch[p].slice(), m = RS.inp[p];
+    for (let f = RS.archTo[p]; f < H; f++) { const r = m.get(f); if (r === undefined) return null; rbRleAdd(A, r); }
+    return A;
+  }
+  /* host: a friend's tab is back in the room; send it the run so far */
+  function rbRejoinStart(x, sl, now) {
+    const H = RS.known.slice(), R = [];
+    for (let p = 0; p < RS.n; p++) { const a = rbHist(p, H[p]); if (!a) return; R.push(a); }
+    const body = JSON.stringify({ st: RS.st, x, H, D: RS.dropF.map(v => (v === Infinity ? -1 : v)), R });
+    const C = relayOn() ? 2400 : 12000, parts = [];
+    for (let i = 0; i < body.length; i += C) parts.push(body.slice(i, i + C));
+    RS.rj[x] = { peer: sl.peer, k: sl.k, id: 1 + Math.floor(Math.random() * 2e9), parts, i: 0, at: now, sentAt: 0, lastIn: now, live: false, ready: false };
+    RS.rjLog = { x, H, f: RS.f, n: parts.length };   // what the last rejoin sent (shown by tests)
+    RS.peerOf[x] = sl.peer; RS.lk[x] = sl.k;
+    for (let p = 0; p < RS.n; p++) RS.ackFrom[x][p] = H[p];
+    RS.acked[x] = false; RS.lastMsg[x] = now; RS.byeFrom[x] = false; RS.advE[x] = null; RS.tadv[x] = 0; RS.rtt[x] = 0;
+  }
+  function rbRejoinTick(now) {
+    if (!RS.tok || !RS.rj) return;
+    for (let k = 0; k < MAXG; k++) {
+      const sl = S.gs[k];
+      if (!sl || !sl.peer || sl.goneAt || !sl.tok || sl.w !== 1) continue;   /* the friend's phone is in the lobby, not still in the run on a cut link */
+      const x = RS.tok.indexOf(sl.tok);
+      if (x <= 0 || !(RS.dropF[x] < Infinity) || RS.rj[x] || RS.dropQ.indexOf(x) >= 0 || now < (RS.rjOff[x] || 0)) continue;
+      if (RS.peerOf.some((pp, q) => q > 0 && q !== x && pp === sl.peer && (rbLive(q) || RS.rj[q]))) continue;
+      rbRejoinStart(x, sl, now);
+    }
+    for (let x = 1; x < RS.n; x++) {
+      const R = RS.rj[x]; if (!R) continue;
+      const sl = S.gs[R.k];
+      const quiet = now - R.lastIn > (R.live ? 15000 : R.i >= R.parts.length ? 8000 : 30000);
+      if (!sl || sl.peer !== R.peer || (sl.goneAt && now - sl.goneAt > 3000) || quiet) { RS.rj[x] = null; RS.rjOff[x] = now + 3000; continue; }   // tried again shortly
+      if (R.i < R.parts.length && now - R.sentAt >= (relayOn() ? 140 : 24)) {
+        for (let j = 0, per = relayOn() ? 1 : 4; j < per && R.i < R.parts.length; j++, R.i++) {
+          try { const pr = S.rm.emit(RBT, { v: V, k: S.code, rb: 3, sid: RS.sid, fr: 0, rj: { to: R.peer, x, id: R.id, i: R.i, n: R.parts.length, s: R.parts[R.i] } }); if (pr && pr.catch) pr.catch(noop); } catch (e) { /* asked again */ }
+        }
+        R.sentAt = now; if (R.i >= R.parts.length) R.lastIn = now;
+      }
+      if (R.ready) {
+        /* the friend has played the run up to now: their hero comes back at the next step, and from step B the seat is theirs */
+        const lead = rbClamp(Math.round((RS.rtt[x] || 300) / (STEP * 1000)) + 12, 15, 120), B = RS.known[0] + lead;
+        RS.qcmd.push(['j', RS.pk[x], B]);
+        if (RS.rjLog) Object.assign(RS.rjLog, { B, jAt: RS.known[0], fB: RS.f });
+        rbBackAt(x, B);
+        RS.rj[x] = null; RS.acked[x] = true; RS.lastMsg[x] = now; RS.advE[x] = null;
+      }
+    }
+  }
+  /* the returning phone: the run's start and presses arrive in parts */
+  function rbRjPart(o, sid, now) {
+    if (!o || typeof o !== 'object' || o.to !== S.me || (RS.on && RS.sid === sid)) return;
+    const n = int(o.n, 1, 8000), i = int(o.i, 0, n - 1), id = int(o.id, 1, 4e9), x = int(o.x, 1, MAXG);
+    if (typeof o.s !== 'string' || !(x > 0)) return;
+    let A = RS.rjIn;
+    if (!A || A.id !== id || A.sid !== sid || A.n !== n) A = RS.rjIn = { id, sid, n, x, parts: new Array(n), got: 0, at: now, askAt: now };
+    if (A.parts[i] === undefined) { A.parts[i] = o.s; A.got++; }
+    A.at = now;
+    rbRjMsg('Rejoining your run: ' + Math.floor(A.got * 100 / n) + '%');
+    if (A.got < A.n) return;
+    RS.rjIn = null;
+    rbRejoin(A.parts.join(''), sid, A.x);
+  }
+  function rbRjMsg(t) {
+    if (RS.lobbyMsg === t) return;
+    RS.lobbyMsg = t;
+    const now = performance.now();
+    if (now - (RS.rjDrawAt || 0) > 250 || /100%|now$/.test(t)) { RS.rjDrawAt = now; try { renderLobby(); } catch (e) { /* ignore */ } }
+  }
+  /* a part went missing (the relay drops some): ask the host to send again from there */
+  function rbRjAsk(now) {
+    const A = RS.rjIn; if (!A || !S.rm || now - A.at < 2500 || now - A.askAt < 2500) return;
+    if (now - A.at > 40000) { RS.rjIn = null; return; }
+    A.askAt = now;
+    let m = 0; while (m < A.n && A.parts[m] !== undefined) m++;
+    try { const pr = S.rm.emit(RBT, { v: V, k: S.code, rb: 3, sid: A.sid, fr: A.x, rjq: { id: A.id, m } }); if (pr && pr.catch) pr.catch(noop); } catch (e) { /* asked again */ }
+  }
+  function rbRjDec(a, H) {
+    if (!Array.isArray(a)) return null;
+    const m = new Map(); let f = 0, last = RB_NEUTRAL;
+    for (let i = 0; i + 1 < a.length; i += 2) {
+      const r = rbSanR(a[i]); let c = int(a[i + 1], 1, 1e7); if (typeof r !== 'number') c = 1;
+      for (let j = 0; j < c && f < H; j++, f++) m.set(f, r);
+      last = r;
+    }
+    return f === H ? { m, last } : null;
+  }
+  function rbRejoin(body, sid, x0) {
+    let o = null;
+    try { o = JSON.parse(body); } catch (e) { o = null; }
+    const st = o && rbSanSt(o.st);
+    if (!st || st.sid !== sid || st.mw || st.local) return;
+    const N = st.sl.length + 1, x = int(o.x, 1, N - 1);
+    if (x !== x0 || !Array.isArray(o.H) || !Array.isArray(o.D) || !Array.isArray(o.R) || o.H.length !== N || o.D.length !== N || o.R.length !== N) return;
+    const H = o.H.map(v => int(v, 0, 5e7)), D = o.D.map(v => int(v, -1, 5e7)), M = [];
+    for (let p = 0; p < N; p++) { const d = rbRjDec(o.R[p], H[p]); if (!d || H[p] < RB_DELAY) return; M.push(d); }
+    if (!(D[x] >= 0) || D[0] >= 0) return;
+    rbBegin(st, x);
+    if (!RS.on || RS.me !== x) return;
+    for (let p = 0; p < N; p++) { RS.inp[p] = M[p].m; RS.known[p] = H[p]; RS.lastV[p] = rbV0(M[p].last); RS.dropF[p] = D[p] < 0 ? Infinity : D[p]; }
+    RS.ackFrom[0][x] = H[x];
+    RS.cu = true; RS.rjGo = true; RS.cuAt = performance.now();
+    try { sessionStorage.setItem('bbi_inrun', S.code + ':' + sid); } catch (e) { /* storage blocked */ }
+    rbRjMsg('Catching up with your run: 0%');
+    try { renderLobby(); } catch (e) { /* ignore */ }
+    _rbSS('lobby');
+  }
+  /* the returning phone plays the run from its start up to what is final, without drawing, a slice each frame */
+  function rbCatchUp(now) {
+    const t0 = performance.now(), goal = rbConf() - RB_DELAY;
+    rbEnter();
+    try {
+      RS.c0 = goal; RS.re = true;
+      while (RS.f < goal && performance.now() - t0 < 24) { rbSim(RS.f); RS.f++; }
+    } catch (e) { RS.err = String((e && e.stack) || e).slice(0, 500); try { console.error(e); } catch (e2) { /* ignore */ } }
+    finally { RS.re = false; rbExit(); }
+    if (RS.err) { rbHalt(true); rbToLobby('Could not rejoin your run just now. Your host tries again in a few seconds.'); return; }   // a fault while playing the run again: try again later
+    if (RS.f >= goal - 2) {
+      RS.cu = false; RS.acc = 0; RS.lastT = now; RS.uiKey = ''; RS.lobbyMsg = '';
+      RS.cuMs = Math.round(performance.now() - (RS.cuAt || now));
+      _rbSS(null); HTML.classList.add('ingame'); $('hud').classList.remove('hidden');
+      _banner('REJOINING', 'Your hero comes back in a moment.', 0, 2);
+    } else rbRjMsg('Catching up with your run: ' + Math.min(99, Math.floor(RS.f * 100 / Math.max(1, goal))) + '%');
   }
 
   /* ---------- one game step, the same on every phone ---------- */
@@ -30334,10 +30497,13 @@ const NET = (function () {
     if ((pzOn() ? !!g.p && p === g.p.seat : p === RS.own) && (!RS.mw || (g.p && g.p.seat === p && !g.p.mwOut))) {
       if (t === 'q') {
         const sl = RS.gs[a]; if (!sl) return;
+        const p2 = sl.pl;
         dropGuest(sl); RS.gs[a] = null;
+        if (p2 && !sl.bot && !RS.mw) RS.gx[a] = { sl, p2, rw: g.roomsWon | 0 };   // Audit 2 17.16: kept, so they can come back with it
         _banner('FRIEND LEFT', RS.gs.some(Boolean) ? 'The ' + GCOL[a].n + ' player left.' : 'You carry on alone.', 0, 2.6);
         return;
       }
+      if (t === 'j') { if (!RS.mw) rbRegain(a); return; }   // Audit 2 17.16
       if (t === 'k') { if (g.ui === 'pick' && (g.pickSer | 0) === b && g.choices && g.choices[a]) choose(a); return; }
       /* a lucky die: the same pick again with new cards. Friends already have their own copy of this pick, so none is added for them */
       if (t === 'd') { if (g.ui === 'pick' && (g.pickSer | 0) === b) { const h0 = S.hostOnly | 0; S.hostOnly = h0 + 1; try { rerollPick(); } finally { S.hostOnly = h0; } } return; }
@@ -30355,6 +30521,25 @@ const NET = (function () {
     if (t === 'k') guestChoose(pl, a, b);
     else if (t === 'd') guestDice(pl, b);
     else if ('bswrhx'.indexOf(t) >= 0) guestShopCmd(pl, t, a, b);
+  }
+  /* Audit 2 17.16: the friend's own hero comes back, as it was when they left (build, gold, health, picks still open), next to the
+     run's hero. They missed the rooms won while away, so, as for a friend who joins a run (addGuest), they get one power per such
+     room (at most 8) */
+  function rbRegain(k) {
+    const o = RS.gx[k], h = g.p;
+    if (!o || RS.gs[k] || !h || !o.p2 || !o.sl) return;
+    RS.gx[k] = null;
+    const sl = o.sl, p2 = o.p2;
+    if (!h.B) { h.B = {}; bSave(h.B); g.curB = h.B; }
+    p2.dead = false; p2.iframe = Math.max(p2.iframe || 0, 1.5);
+    const OFF = [[0.7, 0], [-0.7, 0], [0, 0.7]][k] || [0.7, 0];
+    p2.x = h.x + OFF[0]; p2.z = h.z + OFF[1]; p2.y = h.y; p2.vx = 0; p2.vz = 0; p2.face = h.face; p2.dir = h.dir;
+    p2.ctl = rbDec(RB_NEUTRAL);
+    const miss = Math.max(0, (g.roomsWon | 0) - (o.rw | 0));
+    if (p2.nx && miss) p2.nx.gq = (Array.isArray(p2.nx.gq) ? p2.nx.gq : []).concat(new Array(Math.min(8, miss)).fill('bless'));
+    g.ps.push(p2); sl.pl = p2; sl.want = false; RS.gs[k] = sl;
+    if (!HS[k]) HS[k] = buildH2(k);
+    _banner('FRIEND BACK', 'The ' + GCOL[k].n + ' player is back.', 0, 2.6);
   }
   /* ---------- bots in empty co-op seats (V, Dec 18) ----------
      Every phone steers them the same way, from the shared game alone: no random numbers, no clock, no screen,
@@ -30475,7 +30660,9 @@ const NET = (function () {
     if (!(dt > 0)) dt = 0; if (dt > 0.25) dt = 0.25;
     rbWatch(now);
     if (!RS.on) return;
+    if (RS.cu) { rbCatchUp(now); rbAfter(now); return; }   // Audit 2 17.16: a returning phone plays the run so far first
     if (RS.me === 0 && RS.dropQ.length) rbHostDrops();
+    if (RS.me === 0 && RS.rj && !RS.mw && !RS.fin) rbRejoinTick(now);
     if (!RS.fin && !(RS.local && RS.paused)) RS.acc += dt * RS.speed;
     let n = Math.floor(RS.acc / STEP);
     const maxS = RS.speed > 1.3 ? 20 : 8;
@@ -30485,7 +30672,7 @@ const NET = (function () {
     if (RS.fin) n = 0;
     if (room <= 0 && !RS.fin) { if (!RS.stallAt) RS.stallAt = now; } else RS.stallAt = 0;
     RS.acc -= n * STEP; if (RS.acc < 0) RS.acc = 0; if (RS.acc > 4 * STEP) RS.acc = 4 * STEP;
-    for (let i = 0; i < n; i++) rbSample();
+    for (let i = 0; i < n; i++) if (!(RS.dropF[RS.me] < Infinity) && RS.known[RS.me] <= RS.f + i + RB_DELAY) rbSample();   /* a seat that left presses nothing; a seat coming back starts at its step (17.16) */
     if (RS.rbTo >= RS.f) RS.rbTo = Infinity;
     if (n > 0 || RS.rbTo < RS.f || (RS.mw && !MW.res)) {
       rbEnter();
@@ -30521,11 +30708,12 @@ const NET = (function () {
     if (now - RS.pruneAt > 500) {
       RS.pruneAt = now;
       for (let p = 0; p < RS.n; p++) {
-        let lo = Math.min(conf, RS.known[p], RS.mw ? MW.lo : Infinity);
-        if (RS.me === 0) { for (let q = 1; q < RS.n; q++) if (q !== p && rbLive(q)) lo = Math.min(lo, RS.ackFrom[q][p]); }
+        let lo = Math.min(conf, RS.known[p], RS.f, RS.mw ? MW.lo : Infinity);   // never a step not played yet (a phone catching up, 17.16)
+        if (RS.me === 0) { for (let q = 1; q < RS.n; q++) if (q !== p && (rbLive(q) || (RS.rj && RS.rj[q]))) lo = Math.min(lo, RS.ackFrom[q][p]); }
         else if (p === RS.me) lo = Math.min(lo, RS.ackFrom[0][p]);
         lo -= 60;
-        for (const fr of RS.inp[p].keys()) if (fr < lo) RS.inp[p].delete(fr);
+        if (RS.arch) rbArch(p, lo);   // Audit 2 17.16: the host keeps the whole run's presses, for a friend who comes back
+        else for (const fr of RS.inp[p].keys()) if (fr < lo) RS.inp[p].delete(fr);
         for (const fr of RS.used[p].keys()) if (fr < conf - 10) RS.used[p].delete(fr);
       }
       const sk = Math.floor(Math.min(conf, RS.f, RS.mw ? MW.lo : Infinity) / RB_K) * RB_K;
@@ -30540,9 +30728,10 @@ const NET = (function () {
     RS.skewE = sk;
     RS.speed = Math.abs(sk) < 0.75 ? 1 : rbClamp(1 - sk * 0.04, 0.75, 2);
     if (!RS.fin && RS.endF >= 0 && conf > RS.endF && RS.f > RS.endF) rbFinish();
-    if (RS.on && RS.selfDropped && !RS.fin) { rbHalt(false); rbToLobby('Your link was too slow, so the run went on without you. You join at the next run.'); return; }
+    if (RS.on && RS.selfDropped && !RS.fin) { rbHalt(false); rbToLobby(RS.mw ? 'Your link was too slow, so the run went on without you. You join at the next run.' : 'Your link was too slow, so the run went on without you. You rejoin it as soon as your link is back.'); return; }
     if (!RS.on) return;
     rbSend(now, false);
+    if (RS.cu) return;   // Audit 2 17.16: catching up, nothing to show yet
     rbUi(now);
     if (!RS.mw && !RS.paused && !RS.fin) pfNetDesk(RS.lp || g.p);   // Audit 2 16.22: this phone's own File and Records request at the Crossroads
     if (RS.mw) mwHud(now);
@@ -30576,7 +30765,7 @@ const NET = (function () {
       if (host) {
         for (let p = 0; p < n; p++) {
           let from = Infinity;
-          for (let q = 1; q < n; q++) if (q !== p && rbLive(q)) from = Math.min(from, RS.ackFrom[q][p]);
+          for (let q = 1; q < n; q++) if (q !== p && (rbLive(q) || (RS.rj && RS.rj[q] && RS.rj[q].live))) from = Math.min(from, RS.ackFrom[q][p]);
           if (from === Infinity || from >= RS.known[p]) continue;
           I.push(rbRLE(p, from, Math.min(RS.known[p], from + span)));
         }
@@ -30588,6 +30777,7 @@ const NET = (function () {
         ad: host ? RS.advE.map(x => Math.round((x || 0) * 10) / 10) : Math.round((RS.advE[0] || 0) * 10) / 10,
         H: Array.from(RS.finH).slice(RS.mw ? -8 : -3) };
       if (host && RS.st && RS.acked.some((a, q) => q > 0 && !a && rbLive(q))) d.st = RS.st;
+      if (!host && RS.rjGo && !RS.cu) d.rjr = 1;   // Audit 2 17.16: caught up with the run, ready to come back
       if (extra) Object.assign(d, extra);
       return d;
     };
@@ -30614,7 +30804,7 @@ const NET = (function () {
     if (Array.isArray(d.I)) for (const run of d.I.slice(0, 8)) {
       if (!Array.isArray(run) || run.length < 4) continue;
       const p = int(run[0], -1, 9);
-      if (p < 0 || p >= RS.n || p === me || (host && p !== q)) continue;
+      if (p < 0 || p >= RS.n || p === me || (host && (p !== q || RS.dropF[p] < Infinity))) continue;
       let fr = int(run[1], 0, 1e9);
       runs: for (let i = 2; i + 1 < run.length; i += 2) {
         const r = rbSanR(run[i]); let c = int(run[i + 1], 1, 600);
@@ -30661,16 +30851,24 @@ const NET = (function () {
       if (S.role === 'guest') {
         if (msg.peer !== S.hostPeer || d.fr !== 0) return;
         RS.hostAt = now;
+        if (d.rj) { rbRjPart(d.rj, sid, now); return; }   // Audit 2 17.16
         if (d.bye) { if (RS.on && sid === RS.sid) rbHostBye(); return; }
-        if (d.st && sid !== RS.doneSid && !(RS.on && sid === RS.sid)) {
+        if (d.st && !RS.rjIn && sid !== RS.doneSid && !(RS.on && sid === RS.sid)) {
           const st = rbSanSt(d.st);
           if (st && st.sid === sid && st.sl.indexOf(G.slot) >= 0) rbBegin(st);
         }
         if (RS.on && sid === RS.sid) rbIn(0, d, now);
       } else if (S.role === 'host') {
         if (!RS.on || sid !== RS.sid) return;
-        const q = RS.peerOf.indexOf(msg.peer);
-        if (q <= 0 || d.fr !== q || RS.dropF[q] < Infinity) return;
+        const q = RS.peerOf.indexOf(msg.peer), R = RS.rj && RS.rj[q];
+        if (q <= 0 || d.fr !== q || (RS.dropF[q] < Infinity && !R)) return;
+        if (R) {   // Audit 2 17.16: the phone coming back into seat q
+          R.lastIn = now;
+          if (d.rjq && typeof d.rjq === 'object') { if (int(d.rjq.id, 0, 4e9) === R.id) R.i = Math.min(R.i, int(d.rjq.m, 0, R.parts.length)); return; }
+          if (d.bye) { RS.rj[q] = null; RS.rjOff[q] = now + 10000; return; }
+          rbIn(q, d, now); R.live = true; if (d.rjr === 1) R.ready = true;
+          return;
+        }
         if (d.bye) { RS.byeFrom[q] = true; return; }
         rbIn(q, d, now);
       }
@@ -30686,7 +30884,7 @@ const NET = (function () {
     if (RS.me === 0) {
       for (let q = 1; q < RS.n; q++) {
         if (!rbLive(q)) continue;
-        const sl = S.gs[RS.pk[q]];
+        const sl = S.gs[RS.lk ? RS.lk[q] : RS.pk[q]];
         const gone = !sl || sl.peer !== RS.peerOf[q] || (sl.goneAt && now - sl.goneAt > rbHold(5000)) || RS.byeFrom[q] ||
           (!RS.acked[q] && now - RS.beginAt > 6000) || (RS.acked[q] && now - RS.lastMsg[q] > rbHold(8000));
         if (gone) RS.dropQ.push(q);
@@ -30719,10 +30917,11 @@ const NET = (function () {
       if (!RS.mwWk) st.ups = {};
     }
     if (!st.pr && rbRouteMap(mwm)) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0 };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
-    const peers = sl.map(k => S.gs[k].peer);
+    const peers = sl.map(k => S.gs[k].peer), toks = sl.map(k => S.gs[k].tok || null);
     rbBegin(st);
     if (!RS.on) return;
     RS.st = st; RS.peerOf = [null].concat(peers);
+    if (!st.mw) { RS.tok = [null].concat(toks); RS.lk = RS.pk.slice(); RS.rj = new Array(RS.n).fill(null); RS.rjOff = new Array(RS.n).fill(0); }   // Audit 2 17.16
     rbSend(performance.now(), true);
   }
   /* co-op with bots on this computer: the same shared game with nobody else in it, so nothing goes online */
@@ -30739,12 +30938,12 @@ const NET = (function () {
     hideH2();
     const L = RS.leadShell; if (L) { L.G.visible = false; L.shadow.visible = false; L.arc.visible = false; }
   }
-  function rbBegin(st) {
+  function rbBegin(st, meSeat) {
     if (RS.on) rbHalt(false);
     const host = S.role === 'host' || !!st.local;
     const pk = [-1].concat(st.sl);
     const bots = (Array.isArray(st.bots) ? st.bots : []).filter(k => (k === 0 || k === 1 || k === 2) && st.sl.indexOf(k) < 0);
-    const me = host ? 0 : pk.indexOf(G.slot);
+    const me = host ? 0 : meSeat > 0 && meSeat < pk.length ? meSeat : pk.indexOf(G.slot);   // Audit 2 17.16: a returning phone takes the seat it held
     if (!host && me <= 0) return;
     RS.n = pk.length; RS.pk = pk; RS.slotIdx = [-1, -1, -1]; st.sl.forEach((k, i) => { RS.slotIdx[k] = i + 1; });
     RS.me = me; RS.sid = st.sid; RS.st = host ? st : null;
@@ -30753,7 +30952,7 @@ const NET = (function () {
     if (!host && !RS.leadShell) RS.leadShell = twBuildShell();
     for (const k of st.sl.concat(bots)) if (!HS[k]) HS[k] = buildH2(k);
     rbHideShells();
-    if (!host) { TW.slot = G.slot; twRecolorOwn(true); }
+    if (!host) { TW.slot = pk[me]; twRecolorOwn(true); if (!st.mw) try { sessionStorage.setItem('bbi_inrun', S.code + ':' + st.sid); } catch (e) { /* storage blocked */ } }
     RB_SKIPN = null;
     try { _rbSS(null); } catch (e) { /* ignore */ }
     HTML.classList.add('ingame'); $('hud').classList.remove('hidden');
@@ -30763,6 +30962,8 @@ const NET = (function () {
     RS.simV = { p: g.p, ui: g.ui, camY: g.camY };
     RS.pls = []; RS.lp = null;
     RS.mw = null; RS.own = 0; RS.wid = 0;
+    for (let k = 0; k < RS.gx.length; k++) RS.gx[k] = null;
+    RS.tok = null; RS.lk = null; RS.rj = null; RS.cu = false; RS.rjGo = false; RS.rjIn = null;
     rbEnter();
     try {
       const base = RS.base || rbSave();
@@ -30788,7 +30989,8 @@ const NET = (function () {
     const N = RS.n, now = performance.now();
     RS.f = 0; RS.known = new Array(N).fill(RB_DELAY); RS.inp = []; RS.used = [];
     for (let p = 0; p < N; p++) { const m = new Map(); for (let fr = 0; fr < RB_DELAY; fr++) m.set(fr, RB_NEUTRAL); RS.inp.push(m); RS.used.push(new Map()); }
-    RS.dropF = new Array(N).fill(Infinity); RS.lastV = new Array(N).fill(RB_NEUTRAL);
+    RS.dropF = new Array(N).fill(Infinity); RS.lastV = new Array(N).fill(RB_NEUTRAL); RS.backB = new Array(N).fill(Infinity);
+    RS.arch = host && !st.mw ? Array.from({ length: N }, () => []) : null; RS.archTo = new Array(N).fill(0);   // Audit 2 17.16
     RS.ackFrom = []; for (let q = 0; q < N; q++) RS.ackFrom.push(new Array(N).fill(RB_DELAY));
     RS.acked = new Array(N).fill(false); RS.acked[me] = true; RS.lastMsg = new Array(N).fill(0);
     RS.advE = new Array(N).fill(null); RS.tadv = new Array(N).fill(0); RS.byeFrom = new Array(N).fill(false); RS.rtt = new Array(N).fill(0);
@@ -30798,6 +31000,7 @@ const NET = (function () {
     RS.credited = false; RS.selfDropped = false; RS.rolls = 0; RS.reFrames = 0; RS.err = ''; RS.sendLog = []; RS.emits = []; RS.sentAt = 0;
     RS.pruneAt = now; RS.tagAt = 0; RS.lobbyMsg = ''; RS.c0 = 0;
     RS.view = !host; RS.local = !!st.local; RS.bots = RS.mw ? 0 : bots.length; RS.on = true;
+    if (!host && S.rm) try { guestPresence(); } catch (e) { /* the next presence carries it */ }
     if (RS.mw) { RS.credited = true; MW.hudKey = ''; RS.lp = rbHero(me); try { mwRecolor(); } catch (e) { /* looks only */ } }   /* PvP awards no shards */
   }
   function rbButtons(guest) {
@@ -30809,10 +31012,11 @@ const NET = (function () {
     if (!RS.on) return;
     if (bye) { try { rbSend(performance.now(), true, { bye: 1 }); } catch (e) { /* ignore */ } }
     RS.on = false; RS.doneSid = RS.sid;
+    if (S.role === 'guest' && S.rm) try { guestPresence(); } catch (e) { /* the next presence carries it */ }
     twRecolorOwn(false); rbHideShells();
     g.me = g.p;
     RS.inp = []; RS.used = []; RS.snaps = new Map(); RS.myH = new Map(); RS.remH = new Map(); RS.cq = []; RS.qcmd = []; RS.dropQ = [];
-    RS.paused = false; RS.cc = null;
+    RS.paused = false; RS.cc = null; RS.arch = null; RS.rj = null; RS.cu = false; RS.rjGo = false;
     mwReset();
     rbButtons(false);
   }
@@ -32494,6 +32698,7 @@ const NET = (function () {
       return withP(RS.lp || g.p, () => _rbRender.apply(t, a));
     }
     if (!RS.base && g.mode === 'menu') { try { RS.base = rbSave(); } catch (e) { /* the run starts from where the game is */ } }
+    if (RS.rjIn) rbRjAsk(performance.now());   // Audit 2 17.16
     return _rbRender.apply(this, arguments);
   };
 
@@ -32839,9 +33044,26 @@ const NET = (function () {
     } catch (e) { /* ignore */ }
     return _rbGP.apply(this, arguments);
   };
-  hostPeers = function () {
+  /* Audit 2 17.16: each guest tab's seat token, from its presence */
+  function rbTokOf(p) { const c = p && p.presence && p.presence.cc, t = c && c.t; return typeof t === 'string' && /^[a-z0-9]{12,24}$/.test(t) ? t : ''; }
+  function rbTokSlots(ps, pre) {
+    const run = RS.on && !RS.mw && RS.me === 0 && RS.tok;
+    for (const p of ps || []) {
+      if (!p || p.sameTab || p.kind !== 'viewer') continue;
+      const t = rbTokOf(p), x = run && t ? RS.tok.indexOf(t) : -1, k0 = x > 0 ? (RS.lk ? RS.lk[x] : RS.pk[x]) : -1;
+      if (pre) {   /* the tab that held a seat is back: its old lobby slot, left by its old link, is free for it at once */
+        const o = k0 >= 0 ? S.gs[k0] : null;
+        if (o && o.peer !== p.peer && o.goneAt && !S.gs.some(z => z && z.peer === p.peer)) S.gs[k0] = null;
+        continue;
+      }
+      const sl = S.gs.find(z => z && z.peer === p.peer); if (sl) { sl.tok = t; sl.w = p.presence.cc.w === 1 ? 1 : 0; }
+    }
+  }
+  hostPeers = function (ps) {
+    if (RB_WANT) try { rbTokSlots(ps, true); } catch (e) { /* ignore */ }
     const r = _rbHP.apply(this, arguments);
     if (RB_WANT) for (const sl of S.gs) if (sl) sl.want = false;
+    if (RB_WANT) try { rbTokSlots(ps, false); } catch (e) { /* ignore */ }
     return r;
   };
   enterMirror = function () { if (RS.hostRb || RS.on) return; return _rbEM.apply(this, arguments); };
@@ -33011,7 +33233,7 @@ const NET = (function () {
       for (const p of box.querySelectorAll('p')) {
         const t = p.textContent;
         if (RB_WANT && S.role === 'host' && t.indexOf('Start when you are ready.') === 0) p.textContent = 'Start when you are ready. Friends who join during a run come in at the next run.';
-        else if (S.role === 'guest' && RS.hostRb && S.hostPh === 'play' && !RS.on && t.indexOf('Joined.') === 0) p.textContent = 'Your host is in a run. You join at the next run.';
+        else if (S.role === 'guest' && RS.hostRb && S.hostPh === 'play' && !RS.on && t.indexOf('Joined.') === 0) p.textContent = rbWasIn() ? 'Your host is still in your run. You rejoin it in a moment.' : 'Your host is in a run. You join at the next run.';
       }
       if (RS.lobbyMsg && S.role === 'guest') box.insertBefore(mk('p', 'small', RS.lobbyMsg), box.firstChild);
       if (S.role === 'guest' && RS.hostMw) box.insertBefore(mk('p', 'small', 'Your host picked a PvP match. ' + mwRules(RS.hostMw[0], RS.hostMw[1], RS.hostMw[2], RS.hostMw[3])), box.firstChild);
@@ -33019,6 +33241,8 @@ const NET = (function () {
     } catch (e) { /* ignore */ }
     return r;
   };
+  /* Audit 2 17.16: this tab played a co-op run in this room (a reload keeps the tab's session store) */
+  function rbWasIn() { try { const v = sessionStorage.getItem('bbi_inrun') || ''; return !!S.code && v.split(':')[0] === S.code; } catch (e) { return false; } }
   /* the PvP campaign button opens the same room lobby with a match picked; the co-op button picks co-op */
   $('friendsPanel').addEventListener('click', e => { if (e.target.closest && e.target.closest('#coopBtn')) RS.mwPick = 'coop'; }, true);
   $('onlineBtn').addEventListener('click', () => {
@@ -33060,7 +33284,7 @@ const NET = (function () {
     const W = MW.ws[i], cur = rbSave(), me = g.me, p0 = g.p;
     try { rbLoad(W.live); g.me = g.p; const r = fn(); if (write) W.live = rbSave(); return r; } finally { rbLoad(cur); g.me = me; g.p = p0; }
   }
-  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), arLoc: (x, z) => arLoc(x, z), blob: pl => mwBlob(pl), arClaims: () => arTryClaims(), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
+  RS.T = { back: x => { const B = RS.known[0] + 15; RS.qcmd.push(['j', RS.pk[x], B]); rbBackAt(x, B); return B; }, hist: (p, H) => rbHist(p, H), mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), arLoc: (x, z) => arLoc(x, z), blob: pl => mwBlob(pl), arClaims: () => arTryClaims(), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
     if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');
