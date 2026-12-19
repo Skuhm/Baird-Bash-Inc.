@@ -151,6 +151,8 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     pa.plan.hold = true;
     await until(() => pa.st.last && !pa.st.last.ui && pa.st.last.home && pa.st.last.trans <= 0, 60000, "host free to invade again");
     await until(() => rs(B, "g.scene !== 'hub' && !g.ui"), 120000, "friend in a fight");
+    /* the match bar redraws on its own clock after the shop closes: wait for the button rather than read it once */
+    await until(() => { const x = tkBtn(A, 1, 1, 1); return !!x && !x.disabled; }, 30000, "host's Bounty button").catch(() => null);
     const ib2 = tkBtn(A, 1, 1, 1);
     check("the host can use the Bounty Notice on the friend's run", !!ib2 && !ib2.disabled, hud(A));
     if (ib2) ib2.click();
@@ -189,6 +191,7 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     pd.plan.hold = true;
     await until(() => pd.st.last && !pd.st.last.ui && pd.st.last.home && pd.st.last.trans <= 0, 60000, "guest free to invade");
     await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "host2 in a fight");
+    await until(() => { const x = tkBtn(D2, 0, 1, 0); return !!x && !x.disabled; }, 30000, "guest's Bounty button").catch(() => null);
     const gb = tkBtn(D2, 0, 1, 0);
     check("the guest can invade the room host's run", !!gb && !gb.disabled, hud(D2));
     if (gb) gb.click();

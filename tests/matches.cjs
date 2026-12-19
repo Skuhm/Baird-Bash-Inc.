@@ -35,7 +35,8 @@ async function script(pages, world, body, tag) {
   const now = Math.max(...pages.map((P) => rs(P, "RS.f")));
   const F = Math.ceil((now + 60) / 4) * 4;
   for (const P of pages) P.ev(`(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); if (${world === null ? "true" : "g.mwW === " + world}) { ${body} } }; })()`);
-  await until(() => pages.every((P) => rs(P, "Math.min(RS.f, MW.ok)") > F + 4), 40000, tag + " settle");
+  /* a scripted step that ends the match (both fall) stops the clock: a finished match counts as settled, as in possession.cjs */
+  await until(() => pages.every((P) => rs(P, "RS.fin") || rs(P, "Math.min(RS.f, MW.ok)") > F + 4), 40000, tag + " settle");
   return F;
 }
 const seatOf = (P) => rs(P, "RS.me");
