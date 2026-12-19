@@ -706,7 +706,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
 </div>
 
 <div id="nogl" class="screen hidden">
-  <div class="panel"><h2>Can't start</h2><p class="pitch">This page could not load its 3D engine. Check your connection and reload.</p><button class="btn" onclick="openArena()">Local PvP</button></div>
+  <div class="panel"><h2>Can't start</h2><p class="pitch" id="noglWhy">This page could not load its 3D engine. Check your connection and reload.</p><p class="small" id="noglCode"></p><button class="btn" onclick="openArena()">Local PvP</button></div>
 </div>
 
 <style>
@@ -996,7 +996,8 @@ function openArena(){
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>/* the same three.js r128 from this site, for networks or browsers that cannot reach the CDN */ window.THREE || document.write('<script src="lib/three.min.js"><\/script>');</script>
+<script>/* the same three.js r128 from this site, for networks or browsers that cannot reach the CDN. __bbiBoot records which one ran
+   (Audit 2 P1: a missing engine and a browser without 3D graphics are told apart) */ window.__bbiBoot = { three: window.THREE ? 'cdn' : 'site', gl: '' }; window.THREE || document.write('<script src="lib/three.min.js"><\/script>');</script>
 <script>
 (function () {
 'use strict';
@@ -1352,7 +1353,19 @@ function turn(a, b, max) { const d = angDiff(b, a); return a + clamp(d, -max, ma
 function fmt(n) { return n >= 100 ? String(Math.round(n)) : String(Math.round(n * 10) / 10); }
 const HTML = document.documentElement;
 
-if (typeof THREE === 'undefined') { $('nogl').classList.remove('hidden'); $('title').classList.add('hidden'); return; }
+/* Audit 2 P1 (startup errors): say which part failed. 'engine' = three.js came from neither the CDN nor this site; 'webgl' = three.js
+   loaded but this browser could not make a 3D drawing surface (WebGL off, blocked or unsupported) */
+function cantStart(kind, err) {
+  const B = window.__bbiBoot || (window.__bbiBoot = {});
+  if (kind === 'engine') B.three = 'none'; else B.gl = 'fail';
+  B.err = err ? String(err && err.message || err).slice(0, 160) : '';
+  $('noglWhy').textContent = kind === 'engine'
+    ? 'This page could not load its 3D engine from the internet or from this site. Check your connection, turn off anything that blocks scripts on this page, and reload.'
+    : 'This browser could not start 3D graphics (WebGL is turned off, blocked or not supported here). Try another browser, or turn on hardware acceleration in its settings, and reload.';
+  $('noglCode').textContent = 'Startup check: ' + (kind === 'engine' ? 'engine missing (CDN and site copy)' : '3D graphics unavailable · engine from ' + (B.three === 'site' ? 'this site' : 'CDN')) + (B.err ? ' · ' + B.err : '');
+  $('nogl').classList.remove('hidden'); $('title').classList.add('hidden');
+}
+if (typeof THREE === 'undefined') { cantStart('engine'); return; }
 
 /* ================= AUDIO ================= */
 const S = { on: true, ctx: null, master: null, nbuf: null, last: {} };
@@ -1585,8 +1598,8 @@ function musicFrame() { if (S.ctx) musPlay(musicKey()); }
 
 /* ================= THREE SETUP ================= */
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ antialias: false }); }
-catch (e) { $('nogl').classList.remove('hidden'); $('title').classList.add('hidden'); return; }
+try { renderer = new THREE.WebGLRenderer({ antialias: false }); if (window.__bbiBoot) window.__bbiBoot.gl = 'ok'; }
+catch (e) { cantStart('webgl', e); return; }
 renderer.setPixelRatio(1);
 $('game').appendChild(renderer.domElement);
 renderer.domElement.style.imageRendering = 'pixelated';
@@ -6857,7 +6870,7 @@ const g = {
   hitstop: 0, shake: 0, flash: 0, deadT: 0, winT: 0,
   score: 0, time: 0, kills: 0, hitsTaken: 0, best: null, roomsWon: 0, roomsLost: 0, bossTime: 0, bossStarted: false, eid: 0,
   bannerText: '', bannerT: 0, hintT: 0, arc: null, onMat: false, stock: [], sel: -1, syn: {}, last: null, readT: 0,
-  ps: [], me: null, props: [], teles: [], coins: [], area: null, areaRoom: 0, areaN: 0, areasDone: [], stage: 'floor', practice: null, ad: {}, runShards: 0, afterBoss: false
+  ps: [], me: null, props: [], teles: [], coins: [], area: null, areaRoom: 0, areaN: 0, areasDone: [], bossWon: [], stage: 'floor', practice: null, ad: {}, runShards: 0, afterBoss: false
 };
 const keys = {};
 const press = { attack: false, dash: false, shoot: false, jump: false };
@@ -7097,7 +7110,7 @@ function speedMul() { return (1 + 0.08 * lv('swift')) * (hasMast('fleet') ? 1.12
 function dashCdMul() { return Math.max(0.3, 1 - 0.15 * lv('recover')) * (hasMast('quickdraw') ? 0.7 : 1); }
 function reachMul() { return (1 + 0.25 * lv('long')) * (hasMast('arc') ? 1.1 : 1); }
 function arcH() { return TUNE.arcHalf * (hasMast('arc') ? 1.25 : 1); }
-/* Clover: +3 gold per copy, counted across every hero's charms (gold is shared) */
+/* Clover: +3 gold per copy, counted across every hero's charms (room gold goes to every ally's own wallet) */
 function cloverGold() { let n = 0; for (const pl of g.ps || []) n += pl === g.p || !pl.B ? hasCharm('clover') : ((pl.B.charms || []).filter(c => c === 'clover').length); return 3 * n; }
 function emptySlots() { let n = 0; for (let i = 0; i < SLOTS; i++) if (!g.charms[i]) n++; return n; }
 
@@ -7115,7 +7128,7 @@ function newRun(level, practice, route) {
   g.level = level; g.L = level - 1;
   g.pickUp = null; g.bl = {}; SLOTS = 5; g.charms = new Array(SLOTS).fill(null); g.gold = TUNE.startGold; g.syn = {};
   g.p = newPlayer(); g.ps = [g.p]; g.me = g.p;
-  g.area = null; g.areaRoom = 0; g.areaN = 0; g.areasDone = []; g.stage = 'floor'; g.practice = practice || null; g.runShards = 0; g.afterBoss = false;
+  g.area = null; g.areaRoom = 0; g.areaN = 0; g.areasDone = []; g.bossWon = []; g.stage = 'floor'; g.practice = practice || null; g.runShards = 0; g.afterBoss = false;
   g.step = 0; g.stars = 0;
   g.score = 0; g.time = 0; g.kills = 0; g.hitsTaken = 0; g.best = null; g.roomsWon = 0; g.roomsLost = 0; g.bossTime = 0; g.bossStarted = false;
   g.hitstop = 0; g.shake = 0; g.flash = 0; g.deadT = 0; g.winT = 0; g.trans = 0; g.ui = null; g.queue = [];
@@ -19523,7 +19536,7 @@ function placeTopAll(x, z) {
   g.ps.forEach((pl, i) => withP(pl, () => { placeTop(); if (x !== undefined) { pl.x = x + (g.ps.length > 1 ? (i ? 0.7 : -0.7) : 0); pl.z = z; } else if (g.ps.length > 1) pl.x = i ? 0.7 : -0.7; }));
 }
 /* co-op: the run facts every phone needs to build the same room (not anyone's own build, gold or screens) */
-const FLOW = ['level', 'L', 'step', 'stars', 'stage', 'area', 'areaRoom', 'areaN', 'areasDone', 'practice', 'crawlLen', 'areaStep', 'areaLen', 'areaPlan',
+const FLOW = ['level', 'L', 'step', 'stars', 'stage', 'area', 'areaRoom', 'areaN', 'areasDone', 'bossWon', 'practice', 'crawlLen', 'areaStep', 'areaLen', 'areaPlan',
   'rvar', 'twist', 'eliteDone', 'roomsWon', 'roomsLost', 'biome', 'afterBoss', 'doors', 'reward', 'kind', 'scene', 'shaftBoss', 'mini', 'miniDone', 'nextDoors',
   'route', 'stopNew', 'stopPrimer'];   // Task 5: a route's stops, and the two flags a new stop's first room reads
 function flowSnap() { const o = {}; for (const k of FLOW) { const v = g[k]; o[k] = v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; } return o; }
@@ -19625,6 +19638,7 @@ function areaRoomEnd(won, why) {
   const bty = g.bounty; g.bounty = false;
   if (won) wkAreaWin(mini, bossRoom, bty);
   if (won && g.area === 'final') {
+    if ((g.bossWon || (g.bossWon = [])).indexOf('final') < 0) g.bossWon.push('final');   // the Chairman down is a confirmed boss defeat
     g.roomsWon++; g.score += 8000;
     banner('THE CHAIRMAN DOWN', 'Baird Brawl Inc. is yours. Every zone beaten.', 5, 3);
     sfx('boom'); shake(0.6);
@@ -19684,6 +19698,7 @@ function areaNext() {
   if (A && A.leave) A.leave();
   if (g.practice) { startTrans(() => endRun(true)); return; }
   g.areasDone.push(g.area);
+  if (g.roomWon === true) (g.bossWon || (g.bossWon = [])).push(g.area);   // a zone boss that timed out still moves you on, but was not beaten
   startTrans(() => enterCrossroads());
 }
 /* the hub, reused between areas: the shop plus three doors to areas you haven't done */
@@ -19730,6 +19745,7 @@ function startCrawl(n) { g.stage = 'floor'; g.step = 0; g.stars = 0; g.area = nu
 function crawlDone() {
   if (routeOn()) { stopClear(true); return; }   // Task 5: the Belfry Keeper as a stop
   g.areasDone.push(CRAWL);
+  (g.bossWon || (g.bossWon = [])).push(CRAWL);   // crawlDone only follows the Belfry Keeper's defeat
   startTrans(() => enterCrossroads());
 }
 function enterCrossroads() {
@@ -19871,7 +19887,8 @@ function stopSettle(won) {
   R.done.push(i);
   mapSettle(i, won);   // Task 6
   R.log.push({ i, t: S.t, z: S.z || null, won: won !== false });
-  if (S.t === 'boss') g.areasDone.push(S.z);   // the count of main bosses behind you: shard payouts, the danger jump, refund marks read it
+  if (S.t === 'boss') g.areasDone.push(S.z);   // the main bosses behind you, beaten or not: the route's progress and the danger read it
+  if (S.t === 'boss' && won === true) (g.bossWon || (g.bossWon = [])).push(S.z);   // Audit 2 P0-05/P0-12: only a confirmed defeat counts (a failed or skipped boss does not)
   return true;
 }
 function stopClear(won) {
@@ -21142,6 +21159,9 @@ function wkAddCard(ch) {
 }
 /* Task 7: the zone a Workshop benefit counts by. The crossroads run counts zones finished (one per zone boss). A map run (Task 6)
    visits zones as stretches and meets bosses as stops of their own, so there each stretch is a zone: 0 in the first, 1 in the second */
+/* Audit 2 P0-12 (07.97): a zone boss pays by the zone bosses you actually beat before it this run. The danger and the
+   route's progress still count every boss behind you, beaten or not (g.areasDone) */
+function wkBossDepth() { return (g.bossWon || []).filter(z => z !== 'final').length; }
 function wkZoneIdx() {
   if (!routeOn()) return g.areasDone.length;
   let n = 0; for (const L of g.route.log) if (L.t === 'stretch') n++;
@@ -21223,7 +21243,7 @@ function wkGot(P) {
 function wkAreaWin(mini, bossRoom, bty) {
   if (g.area === 'final') { wkEvent('chair'); return; }
   if (mini) wkEvent('mini');
-  else if (bossRoom) wkEvent('boss', { z: g.area, d: g.areasDone.length });
+  else if (bossRoom) wkEvent('boss', { z: g.area, d: wkBossDepth() });
   else {
     wkEvent('room', { c: g.roomHits === 0 ? 1 : 0 });
     g.wkRoomPick = g.roomN | 0;
@@ -21859,11 +21879,25 @@ const PossessionRules = (() => {
   }
   function standing(s) { let n = 0; for (let i = 0; i < s.n; i++) if (!s.out[i]) n++; return n; }
   /* the match result, or -1 while it goes on */
+  /* the run ended short of the goal: most hero time among those still connected; ties to the hero, then in turn order */
+  function fallback(s) {
+    let bt = -1; for (let i = 0; i < s.n; i++) if (!s.out[i] && s.ht[i] > bt) bt = s.ht[i];
+    if (bt < 0) return -1;
+    const tied = []; for (let i = 0; i < s.n; i++) if (!s.out[i] && s.ht[i] === bt) tied.push(i);
+    if (tied.indexOf(s.hero) >= 0) return s.hero;
+    return turn(s, tied)[0];
+  }
+  /* view: { zones: bosses confirmed defeated so far, over: the campaign run has ended (won or lost) }. runWon alone no
+     longer meets the boss count (Audit 2 04.26): an ended run that fell short goes to the fallback above */
   function winner(s, view) {
     if (standing(s) <= 1) { for (let i = 0; i < s.n; i++) if (!s.out[i]) return i; return -1; }
-    if (s.goal === 'time') { let best = -1, bt = -1; for (let i = 0; i < s.n; i++) if (!s.out[i] && s.ht[i] >= s.htGoal && s.ht[i] > bt) { bt = s.ht[i]; best = i; } return best; }
-    if (view && (view.zones >= s.zt || view.runWon)) return s.out[s.hero] ? -1 : s.hero;
-    return -1;
+    const over = !!(view && (view.over || view.runWon));
+    if (s.goal === 'time') {
+      let best = -1, bt = -1; for (let i = 0; i < s.n; i++) if (!s.out[i] && s.ht[i] >= s.htGoal && s.ht[i] > bt) { bt = s.ht[i]; best = i; }
+      return best >= 0 ? best : over ? fallback(s) : -1;
+    }
+    if (view && view.zones >= s.zt && !s.out[s.hero]) return s.hero;
+    return over ? fallback(s) : -1;
   }
   function start(n, o) {
     o = o || {};
@@ -21872,7 +21906,7 @@ const PossessionRules = (() => {
     return { n, hero: 0, out: new Array(n).fill(0), dmg: new Array(n).fill(0), ht: new Array(n).fill(0), goal,
       zt: Math.max(1, Math.min(9, o.zt | 0 || 2)), htGoal: Math.max(30, Math.min(900, o.htGoal | 0 || 150)), lives: 1 };
   }
-  return { GOALS, pool, turn, next, eligible, standing, winner, start };
+  return { GOALS, pool, turn, next, eligible, standing, fallback, winner, start };
 })();
 /* the Drum Vaults' beat asks this for a foe a Possession spirit has taken */
 const PZHOOK = { beat: null };
@@ -22267,8 +22301,8 @@ const NET = (function () {
     const p2 = sl && sl.pl, nx = nxOf(p2);
     if (nx && nx.gpick) return { s: 'gp', n: nx.gpick.n, k: nx.gpick.k, l: nx.gpick.l.map(b => (b && b.id) || '') };
     if (nx && nx.shop && nx.stock) {
-      return { s: 'gs', gd: walletOf(p2), l: nx.stock.slice(0, 10).map(it => [it.t, it.id]), rr: nx.rr, hb: g.healBuys || {}, sm: Math.round((g.shopMul || 1) * 100),
-        hp: [Math.max(0, Math.round(p2.hp)), Math.round(p2.maxHp)], hu: g.ps.some(pl => !pl.dead && pl.hp < pl.maxHp) ? 1 : 0, m: nx.msg || '' };
+      return { s: 'gs', gd: walletOf(p2), l: nx.stock.slice(0, 10).map(it => [it.t, it.id]), rr: nx.rr, hb: healBook(p2), sm: Math.round((g.shopMul || 1) * 100),
+        hp: [Math.max(0, Math.round(p2.hp)), Math.round(p2.maxHp)], hu: healMates(p2).some(pl => pl.hp < pl.maxHp) ? 1 : 0, m: nx.msg || '' };
     }
     if (g.ui === 'pick' && g.scene !== 'hub') return { s: 'pick', k: g.pickKind, l: (g.choices || []).slice(0, 4).map(b => (b && b.id) || '') };
     return { s: 'play' };
@@ -23381,7 +23415,7 @@ const NET = (function () {
           const b = kind && lookCard(kind, it[1]); if (b) box.appendChild(roCard(b, kind));
         }
         $('pickTitle').textContent = 'Your host is shopping';
-        $('pickHint').textContent = 'You share gold and charms: ' + int(u.gd, 0, 1e7) + ' gold.';
+        $('pickHint').textContent = 'Your host shops with their own gold. Yours stays yours: ' + int(u.gd, 0, 1e7) + ' gold.';
       }
       showScreen('pick');
       HTML.classList.add('ingame');
@@ -24714,7 +24748,7 @@ const NET = (function () {
       if (S.st === 'full') P('That room already has ' + (1 + MAXG) + ' players. Ask your friend for a fresh code.');
       else if (!S.sawHost) P(S.msg || 'Looking for the host…');
       else if (!S.accepted) P('Found the host. Joining…');
-      else P('Joined. Waiting for your host to start a run. You play the ' + (GCOL[G.slot] || GCOL[0]).n + ' hero and pick your own powers and charms. Gold is shared.');
+      else P('Joined. Waiting for your host to start a run. You play the ' + (GCOL[G.slot] || GCOL[0]).n + ' hero and pick your own powers and charms. You have your own wallet and shop: gold found or won in the run goes into each of your wallets, and you spend only your own.');
       box.appendChild(mkBtn('Leave room', 'ghost', () => { leaveRoom(); S.st = 'idle'; renderLobby(); }));
       return;
     }
@@ -24730,7 +24764,7 @@ const NET = (function () {
       setTimeout(() => { try { inp.focus(); } catch (e) { /* ignore */ } }, 50);
       return;
     }
-    P('Play a run with up to 3 friends on other phones or computers. One of you hosts and gets a short code; the others join with it. Each of you picks your own powers and charms and has your own HP. Gold is shared.');
+    P('Play a run with up to 3 friends on other phones or computers. One of you hosts and gets a short code; the others join with it. Each of you picks your own powers and charms and has your own HP. Each of you also has your own wallet and shop: gold found or won in the run goes into everyone\'s wallet, and you spend only your own.');
     box.appendChild(mkBtn('Host a game', '', () => { startHost(); }));
     box.appendChild(mkBtn('Join with a code', 'l2', () => { S.st = 'join'; S.msg = ''; renderLobby(); }));
   }
@@ -26599,9 +26633,10 @@ const NET = (function () {
     const i = g.ps.indexOf(pl); if (i >= 0 && pl !== g.p) g.ps.splice(i, 1);
   }
   /* the hero leaves this run at step f for run `to` */
-  function mwSend(f, pl, to, kind, tk, tg) {
-    const b = mwBlob(pl);
-    MW.pend.push({ f, from: RS.wid, to, seat: pl.seat, k: kind, tk: tk === undefined ? -1 : tk, tg: tg === undefined ? -1 : tg, b });
+  function mwSend(f, pl, to, kind, tk, tg, own) {
+    const b = mwBlob(pl), e = { f, from: RS.wid, to, seat: pl.seat, k: kind, tk: tk === undefined ? -1 : tk, tg: tg === undefined ? -1 : tg, b };
+    if (own >= 0 && own !== pl.seat) e.own = own;   /* Audit 2 02.28: a partner's ticket, reserved from its owner; it never enters the traveller's bag */
+    MW.pend.push(e);
     /* a resident setting out on a visit is remembered by their home, so a teammate who falls there meanwhile does not end the run under them */
     if (kind === 'v' && pl.mwH === RS.wid) { const A = g.mwAway || (g.mwAway = []); if (A.indexOf(pl.seat) < 0) A.push(pl.seat); }
     /* shots still flying go with them: nothing they fired lands after they have left (no stale attacks) */
@@ -26612,6 +26647,18 @@ const NET = (function () {
   const mwRes = W => g.ps.filter(q => q.mwH === W && !q.dead && !q.mwOut);
   const mwVis = W => g.ps.filter(q => q.mwH !== W && q.seat >= 0 && !q.dead && !q.mwOut);
   function mwUnder(W) { return g.ps.some(q => q.mwH !== W && q.seat >= 0 && !q.dead && !q.mwOut); }
+  /* Audit 2 02.28/02.31: a reserved partner ticket comes back to its owner in this run; if the owner is away just then, it waits
+     here (g.mwOwed, part of the run's saved state) and joins their bag when they come home */
+  function mwGiveBack(own, tk) {
+    if (!(own >= 0) || !(tk >= 0 && tk < 4)) return;
+    const W = RS.wid, ow = g.p && g.p.seat === own && g.p.mwH === W && !g.p.mwOut ? g.p : g.ps.find(q => q.seat === own && q.mwH === W && !q.mwOut && !q.dead);
+    if (ow && ow.mwBag) { ow.mwBag[tk] = (ow.mwBag[tk] | 0) + 1; return; }
+    (g.mwOwed || (g.mwOwed = [])).push([own, tk]);
+  }
+  function mwOwedIn(pl) {
+    if (!g.mwOwed || !g.mwOwed.length || !pl || !pl.mwBag) return;
+    g.mwOwed = g.mwOwed.filter(o => { if (o[0] !== pl.seat) return true; pl.mwBag[o[1]] = (pl.mwBag[o[1]] | 0) + 1; return false; });
+  }
   /* ---------- a step's commands for the match: buy a ticket, invade, retreat ---------- */
   function mwCmd(p, c) {
     const t = c[0], a = c[1], W = RS.wid, pl = rbHero(p);
@@ -26632,15 +26679,17 @@ const NET = (function () {
       const mark = (b >> 2) - 1; b &= 3;
       const T = MW.ws[a]; if (!T || T.team === pl.team || T.fin) return;
       if (MW_TK[b] === 'bounty' ? !(mark >= 0 && T.res.indexOf(mark) >= 0) : mark >= 0) return;   /* a bounty names one defender of that run; nothing else names anyone */
-      /* a teammate's ticket can be used only while that teammate is here: the bag of a hero who is away travels with them */
-      let src = pl.mwBag[b] > 0 ? pl : (pl !== g.p && g.p && !g.p.mwOut && !g.p.dead && g.p.team === pl.team && g.p.mwBag && g.p.mwBag[b] > 0 ? g.p : null);
-      if (!src) return;
+      /* a teammate's ticket can be used only while that teammate is here: the bag of a hero who is away travels with them.
+         Audit 2 02.28: it stays the owner's. It is reserved at departure, spent only when the rival run lets the visitor in, and
+         goes back to its owner (not the traveller) when the visit is turned away or the traveller drops on the way */
+      let src = pl.mwBag[b] > 0 ? pl : (pl !== g.p && g.p && !g.p.mwOut && !g.p.dead && g.p.mwH === W && g.p.team === pl.team && g.p.mwBag && g.p.mwBag[b] > 0 ? g.p : null);
+      if (!src) { if (pl === g.p) g.mwNote = 'You have no ' + mwTk(b).name + '.'; else if (pl.nx) pl.nx.msg = 'You have no ' + mwTk(b).name + '.'; return; }
       if (mwUnder(W)) { g.mwNote = 'You cannot leave while your run is under attack.'; return; }
       if (pl === g.p && (g.ui || g.trans > 0)) return;
       if (pl !== g.p && pl.nx && (pl.nx.gpick || (pl.nx.shop && !pl.nx.left))) return;
       if (pl === g.p && g.ps.some(q => q !== g.p && q.mwH === W && !q.dead && !q.mwOut)) { g.mwNote = 'Your teammate holds this run while you are here.'; return; }
-      if (src !== pl) { src.mwBag[b]--; pl.mwBag[b]++; }
-      mwSend(MW.f0, pl, a, 'v', b, mark);
+      if (src !== pl) src.mwBag[b]--;   /* reserved: the owner's count drops now and comes back on a refusal */
+      mwSend(MW.f0, pl, a, 'v', b, mark, src.seat);
       return;
     }
     if (t === 'R') {                       /* retreat home */
@@ -26661,8 +26710,14 @@ const NET = (function () {
     const W = RS.wid; MW.f0 = fr;
     const list = MW.pend.filter(e => e.to === W && e.f === fr - 1).sort((x, y) => x.from - y.from || x.seat - y.seat);
     for (const e of list) {
-      const b = mwJ(e.b);
-      if (RS.dropF[e.seat] <= fr) { mwEv(fr, 'x', e.seat); continue; }
+      if (e.k === 'r') { mwGiveBack(e.own, e.tk); continue; }   /* a reserved partner ticket released by the run that did not take the visitor */
+      const b = mwJ(e.b), lent = e.k === 'v' && e.own >= 0 && e.own !== e.seat;
+      const back = () => { const r = { f: fr, from: W, to: e.from, seat: e.seat, k: 'b', tk: lent ? e.tk : -1, tg: -1, b }; if (lent) r.own = e.own; MW.pend.push(r); };
+      if (RS.dropF[e.seat] <= fr) {
+        mwEv(fr, 'x', e.seat);
+        if (lent) MW.pend.push({ f: fr, from: W, to: e.from, seat: e.seat, k: 'r', tk: e.tk, tg: -1, own: e.own, b: null });
+        continue;
+      }
       if (e.k === 'v') {
         const res = mwRes(W), tk = mwTk(e.tk), lead = res[0];
         const mk = tk.targets === 'mark' ? (e.tg >= 0 ? res.find(q => q.seat === e.tg) : lead) : null;
@@ -26670,10 +26725,10 @@ const NET = (function () {
         if (ok && tk.targets === 'mark' && (!mk || mk.down)) ok = false;   /* the marked defender has gone (away, out or down): the notice keeps */
         if (ok && tk.targets === 'invaders') ok = g.ps.some(q => q.mwH !== W && q.mwT >= 0 && !q.dead && !q.mwOut && q.team !== b.team && q.team !== lead.team && mwTk(q.mwT).targets === 'rivals');
         if (ok && res.some(q => q.team === b.team)) ok = false;
-        if (!ok) { MW.pend.push({ f: fr, from: W, to: e.from, seat: e.seat, k: 'b', tk: -1, tg: -1, b }); continue; }
-        b.bag[e.tk] = Math.max(0, (b.bag[e.tk] | 0) - 1);
+        if (!ok) { back(); continue; }
+        if (!lent) b.bag[e.tk] = Math.max(0, (b.bag[e.tk] | 0) - 1);   /* accepted entry: the ticket is spent (a lent one was already taken from its owner) */
         const pl = mwSpawn(b, mk || lead);
-        if (!pl) { b.bag[e.tk]++; MW.pend.push({ f: fr, from: W, to: e.from, seat: e.seat, k: 'b', tk: -1, tg: -1, b }); continue; }
+        if (!pl) { if (!lent) b.bag[e.tk]++; back(); continue; }
         pl.mwT = e.tk; pl.mwG = mk ? mk.seat : -1; pl.mpIg = !tk.mobs;
         mwEv(fr, 'a', e.seat, W, e.tk);
         g.mwWarn = { s: e.seat, k: e.tk, t: 3 };
@@ -26681,14 +26736,17 @@ const NET = (function () {
         continue;
       }
       /* home again (a retreat, a visit turned away, or a run that ended under them) */
+      if (e.k === 'b' && e.own >= 0 && e.own !== e.seat) mwGiveBack(e.own, e.tk);   /* turned away: the partner's ticket goes back to the partner */
       if (g.mwEnd === 'lose' || (g.p && g.p.seat === e.seat && g.p.dead)) { mwEv(fr, 'x', e.seat); continue; }
       let pl;
       if (g.p && g.p.seat === e.seat) { pl = g.p; mwPut(pl, b, true); pl.iframe = 1; pl.vx = pl.vz = pl.vy = pl.kvx = pl.kvz = 0; }
       else { pl = mwSpawn(b, mwRes(W)[0] || g.p); if (!pl) { mwEv(fr, 'x', e.seat); continue; } }
       pl.mwT = -1; pl.mwG = -1; pl.mpIg = false;
+      mwOwedIn(pl);
       if (g.mwAway) { const j = g.mwAway.indexOf(e.seat); if (j >= 0) g.mwAway.splice(j, 1); }
       if (g.mode === 'play') g.mwFz = false;
       if (e.k === 'b' && pl === g.p) g.mwNote = 'That run turned you away. Your ticket is safe.';
+      else if (e.k === 'b' && pl.nx) pl.nx.msg = e.own >= 0 && e.own !== e.seat ? 'That run turned you away. The ticket went back to ' + mwCol(e.own).n + '.' : 'That run turned you away. Your ticket is safe.';
       mwEv(fr, 'a', e.seat);
       if (g.mwEnd === 'win') mwEv(fr, 'd', e.seat);
     }
@@ -26781,7 +26839,7 @@ const NET = (function () {
     W.lf = to; W.live = rbSave(); W.fz = !!g.mwFz;
     MW.dS.clear(); for (const m of MW.dU) m.clear();
   }
-  const mwKey = e => e.f + '|' + e.from + '|' + e.to + '|' + e.seat + '|' + e.k + '|' + e.tk + '|' + JSON.stringify(e.b);
+  const mwKey = e => e.f + '|' + e.from + '|' + e.to + '|' + e.seat + '|' + e.k + '|' + e.tk + (e.own >= 0 ? '|o' + e.own : '') + '|' + JSON.stringify(e.b);
   function mwSig(test) { const a = []; for (const e of MW.pend) if (test(e)) a.push(mwKey(e)); a.sort(); return a.join('\n'); }
   const mwFok = () => Math.floor(Math.min(rbConf(), RS.f) / RB_K) * RB_K;
   function mwBg(force) {
@@ -27183,7 +27241,7 @@ const NET = (function () {
     }
     z.ko = null; z.won = -1; z.last = null; z.lone = 0;
     g.pz = z;
-    banner('POSSESSION', z.goal === 'time' ? 'First to ' + z.htGoal + ' s as the hero wins.' : 'Be the hero when zone boss ' + z.zt + ' falls.', 0, 3.2);
+    banner('POSSESSION', z.goal === 'time' ? 'First to ' + z.htGoal + ' s as the hero wins.' : 'Be the hero when boss ' + z.zt + ' is beaten.', 0, 3.2);
   }
   function pzCtl(recs) {
     const z = g.pz; PZC.ctl.length = 0;
@@ -27320,9 +27378,8 @@ const NET = (function () {
     if (h && h.dead) { h.dead = false; g.deadT = 0; h.down = true; h.hp = 0; if (!z.ko) z.ko = { by: -1 }; }   /* a death by any other path is a fall to the dungeon */
     if (z.ko) pzSwap(fr);
     if (g.mode === 'play' && h && !h.down && !g.ui && !(g.trans > 0)) z.ht[z.hero] += STEP;
-    if (z.won < 0) {
-      let w = PZ.winner(z, { zones: (g.areasDone || []).length, runWon: g.mode === 'win' });
-      if (w < 0 && g.mode === 'lose') { let bt = -1; for (let i = 0; i < RS.n; i++) if (!z.out[i] && z.ht[i] > bt) { bt = z.ht[i]; w = i; } }
+    if (z.won < 0) {   /* Audit 2 04.26/04.27: confirmed boss defeats only; an ended run that fell short settles once by hero time */
+      const w = PZ.winner(z, { zones: (g.bossWon || []).length, over: g.mode === 'win' || g.mode === 'lose' });
       if (w >= 0) { z.won = w; mwEv(fr, 'w', w); }
     }
     g.mwFz = g.mode !== 'play';
@@ -27395,7 +27452,7 @@ const NET = (function () {
   /* the match bar's Possession lines */
   function pzHudLines(tag) {
     const z = g.pz, me = RS.me, parts = [];
-    parts.push('<div>Possession · ' + (z.goal === 'time' ? 'first to ' + z.htGoal + ' s as the hero wins' : 'be the hero when zone boss ' + z.zt + ' falls (' + Math.min((g.areasDone || []).length, z.zt) + '/' + z.zt + ' down)') + '</div>');
+    parts.push('<div>Possession · ' + (z.goal === 'time' ? 'first to ' + z.htGoal + ' s as the hero wins' : 'be the hero when boss ' + z.zt + ' falls (' + Math.min((g.bossWon || []).length, z.zt) + '/' + z.zt + ' beaten)') + '</div>');
     const row = [];
     for (let s = 0; s < RS.n; s++) row.push(tag(s) + (s === z.hero ? ' HERO' : '') + (z.out[s] ? ' left' : '') + ' ' + Math.floor(z.ht[s]) + 's');
     parts.push('<div class="small">' + row.join(' · ') + '</div>');
@@ -27413,7 +27470,7 @@ const NET = (function () {
       'Land the killing blow on the hero and you become the hero, with your own build, health and gold; the old hero becomes a spirit and the dungeon carries on. ' +
       'A hero who falls to the dungeon itself goes to the spirit who hurt them most, otherwise to the next player in turn. Bosses and mini bosses cannot be taken, and side-view rooms have no foes to take. ' +
       'When every foe left in a room is taken, the spirits let go after 15 seconds so the hero can finish it. A player who leaves is out of the match; a hero who leaves passes the role on in turn. ' +
-      (RS.mwPg === 'time' ? 'Goal: the first to ' + RS.mwPh + ' seconds as the hero wins.' : 'Goal: whoever is the hero when zone boss ' + RS.mwPz + ' falls wins.') + ' If only one player is left, they win.';
+      (RS.mwPg === 'time' ? 'Goal: the first to ' + RS.mwPh + ' seconds as the hero wins.' : 'Goal: whoever is the hero when boss ' + RS.mwPz + ' is beaten wins (the Chairman counts; a failed boss does not).') + ' If the run ends first, the most time as the hero wins, and a tie goes to the hero. If only one player is left, they win.';
   }
   /* ---------- Arena (MULTIPLAYER.md, "Required modes"; PVP.md, "Arena"; V, Dec 18) ----------
      One continuous circular map on the real campaign engine: one shared world with every hero in it, their own builds and real
@@ -27977,7 +28034,7 @@ const NET = (function () {
   buyHeal = function (j) {
     if (!rbV()) return _rbHeal.apply(this, arguments);
     const h = HEALS[j]; if (!rbShopOn() || !h) return false;
-    if (walletOf(RS.lp) < healCost(h)) { _rbSfx('nope'); return false; }
+    if (walletOf(RS.lp) < healCost(h, RS.lp)) { _rbSfx('nope'); return false; }
     rbCmdQ(['h', j, -1]); if (!rbLead()) _rbSfx('buy');
     return true;
   };
@@ -28649,15 +28706,30 @@ const HEALS = [
 /* every shop price is TUNE.priceMul (x5) times its base, then the Haggle discount */
 function priceMul() { return TUNE.priceMul * (g.shopMul || 1); }
 function rerollCost(rr) { return Math.max(1, Math.round((TUNE.rerollBase + ((rr === undefined ? g.rerolls : rr) | 0)) * priceMul())); }
-function healCost(h) { return Math.max(1, Math.round(h.cost * (1 + 0.5 * ((g.healBuys && g.healBuys[h.id]) || 0)) * priceMul())); }
+/* Audit 2 P0-03 (03.09): who a recovery item bought by `me` reaches. The buyer and their allies living in the same run (co-op keeps
+   sharing the party heal, as before); never a rival, even one who shares the world or the shop. A visitor is never an ally here */
+function healMates(me) {
+  if (!me) return [];
+  return g.ps.filter(q => !q.dead && !q.mwOut && (q === me || (q.team === me.team && q.mwH === me.mwH)));
+}
+/* the recovery price ladder is the buyer's side's own: a rival's purchases never raise what you pay */
+function healBook(who) {
+  g.healBuys = g.healBuys || {};
+  const me = who || g.p, side = me && me.team !== undefined && me.team !== null && g.ps.some(q => q !== me && q.team !== me.team) ? 't' + me.team : '';
+  if (!side) return g.healBuys;
+  return g.healBuys[side] || (g.healBuys[side] = {});
+}
+function healCost(h, who) { return Math.max(1, Math.round(h.cost * (1 + 0.5 * (healBook(who)[h.id] || 0)) * priceMul())); }
 function buyHeal(j) {
   if (g.ui !== 'shop') return false;
   const h = HEALS[j]; if (!h) return false;
-  const cost = healCost(h), hurt = g.ps.some(pl => !pl.dead && pl.hp < pl.maxHp);
+  const mates = healMates(g.p);
+  const cost = healCost(h), hurt = mates.some(pl => pl.hp < pl.maxHp);   /* a healthy buyer with only a wounded rival has nobody to heal */
   if (g.gold < cost || (!h.up && !h.die && !hurt)) { sfx('nope'); return false; }
-  g.gold -= cost; g.healBuys = g.healBuys || {}; g.healBuys[h.id] = (g.healBuys[h.id] || 0) + 1;
+  const book = healBook();
+  g.gold -= cost; book[h.id] = (book[h.id] || 0) + 1;
   if (h.die) { g.p.dice = (g.p.dice | 0) + 1; sfx('buy'); renderShop(); return true; }
-  for (const pl of g.ps) if (!pl.dead) withP(pl, () => { if (h.up) { pl.maxHp += h.up; heal(h.up); } else heal(Math.ceil(pl.maxHp * h.f)); });
+  for (const pl of mates) withP(pl, () => { if (h.up) { pl.maxHp += h.up; heal(h.up); } else heal(Math.ceil(pl.maxHp * h.f)); });
   sfx('buy'); renderShop();
   return true;
 }
@@ -28717,7 +28789,7 @@ function renderShop() {
   const fs = $('forSale'); fs.innerHTML = '';
   const full = freeSlot() >= SLOTS;
   if (tab === 'hp') {
-    const hurt = g.ps.some(pl => !pl.dead && pl.hp < pl.maxHp);
+    const hurt = healMates(g.p).some(pl => pl.hp < pl.maxHp);   /* only you and your allies: a wounded rival does not open the heals */
     HEALS.forEach((h, j) => {
       const cost = healCost(h), el = document.createElement('button');
       el.className = 'card'; el.style.borderColor = '#ff6b8a';
@@ -28837,7 +28909,7 @@ function update(dt) {
   if (g.winT > 0) {
     g.winT -= dt; const b = boss(); if (b) b.t -= dt;
     if (g.winT <= 0) {
-      wkEvent('boss', { z: 'crawl', d: g.areasDone.length });
+      wkEvent('boss', { z: 'crawl', d: wkBossDepth() });
       if (g.practice || !AREA_LIST.length) endRun(true);
       else { g.afterBoss = true; earn(BOSS_GOLD); popMe('+' + BOSS_GOLD + ' gold', 'gold'); sfx('coin'); bossSpoils(); }
     }

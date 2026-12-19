@@ -11,7 +11,7 @@ const InvasionRules = (() => {
   }).map(([id,terms])=>[id,Object.freeze(terms)])));
   function check(ok,reason) { if(!ok) throw new Error(reason); }
   function start(mode,wallets,{sharedTeams=false,enabled=true}={}) {
-    check(['duel','ffa','teams'].includes(mode) && wallets.length===(mode==='duel'?2:4),
+    check(['duel','ffa','teams'].includes(mode) && (wallets.length===(mode==='duel'?2:4) || (mode==='ffa' && wallets.length===3)),
       'Expected duel, ffa or teams roster');
     check(!sharedTeams || mode==='teams','Shared homes need teams');
     const players=Array.from(wallets,(gold,id)=>{

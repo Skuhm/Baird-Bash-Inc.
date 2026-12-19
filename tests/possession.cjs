@@ -81,7 +81,7 @@ function spirit(P) {
     pages.push(A);
     const code = A.ev("window.__NET.S.code");
     check("the room host can pick Possession", await pickMatch(A, /Match: Possession/));
-    check("the host sees Possession's rules and goal before the start", /killing blow on the hero/.test(lobbyText(A)) && /zone boss 2 falls/.test(lobbyText(A)) && /PvP awards no shards/.test(lobbyText(A)), lobbyText(A).slice(0, 400));
+    check("the host sees Possession's rules and goal before the start", /killing blow on the hero/.test(lobbyText(A)) && /boss 2 is beaten/.test(lobbyText(A)) && /most time as the hero wins/.test(lobbyText(A)) && /PvP awards no shards/.test(lobbyText(A)), lobbyText(A).slice(0, 400));
     check("Possession has goal settings and no invasion toggle", lobbyBtns(A).some((b) => /Goal: zone bosses/.test(b.textContent)) && !lobbyBtns(A).some((b) => /Invasions:/.test(b.textContent)));
     lobbyBtn(A, /^Start/);
     check("Possession will not start alone", /at least 2 players/.test(lobbyText(A)) && !rs(A, "RS.on"));
@@ -99,7 +99,7 @@ function spirit(P) {
     check("the opening offers the hero an Inspiration", rs(A, "g.ui") === "pick" && rs(A, "g.pickKind") === "insp", rs(A, "g.ui"));
     A.ev("choose(0)");
     await until(() => /You are the hero/.test(hud(A)), 10000, "hero's bar");
-    check("the match bar names the goal and the roles", /Possession · be the hero when zone boss 2 falls/.test(hud(A)) && /You are the hero/.test(hud(A)) && /You are a spirit/.test(hud(pages[1])), [hud(A), hud(pages[1])]);
+    check("the match bar names the goal and the roles", /Possession · be the hero when boss 2 falls \(0\/2 beaten\)/.test(hud(A)) && /You are the hero/.test(hud(A)) && /You are a spirit/.test(hud(pages[1])), [hud(A), hud(pages[1])]);
 
     /* ---------- 2. the hero goes in; spirits take foes ---------- */
     const hp = pilot(A, { pick: 0, route: "crawl", stay: false });
@@ -186,8 +186,9 @@ function spirit(P) {
 
     /* ---------- 6. the dungeon goal decides it ---------- */
     const h6 = a5.hero;
-    /* test aid: the run's first two zone bosses count as fallen (a full zone takes far longer than this test) */
-    await script(pages, "if (g.pz) { g.areasDone.push('crawl', 'swarm'); }", "zones");
+    /* test aid: the run's first two zone bosses count as beaten (a full zone takes far longer than this test). Since Audit 2
+       04.26 the goal reads confirmed defeats (g.bossWon), not the route's progress (g.areasDone), so the aid sets both */
+    await script(pages, "if (g.pz) { g.areasDone.push('crawl', 'swarm'); g.bossWon.push('crawl', 'swarm'); }", "zones");
     await until(() => pages.every((P) => rs(P, "RS.fin")), 30000, "both see the result");
     const res = pages.map((P) => ({ me: rs(P, "RS.me"), title: P.ev("document.getElementById('rTitle').textContent"), win: rs(P, "MW.res && MW.res.win"), lines: P.ev("document.getElementById('rLines').textContent") }));
     check("the hero when the goal was met wins, the same winner on every client", res.every((r) => r.win === h6) && res.every((r) => (r.me === h6 ? /You win the Possession match/ : /wins the Possession match/).test(r.title)), res);

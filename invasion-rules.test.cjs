@@ -106,3 +106,14 @@ test('bag stacks; stale destinations cost nothing; valid arrival consumes one',(
   assert.ok(R.inventory(s,0,true).every(x=>!x.canBuy&&!x.destinations.length));
   assert.deepEqual(R.inventory(deaths(s,0),0,true),[]);
 });
+test('Audit 2 02.44: three-seat FFA is accepted the same way as the copy in index.html; other sizes stay refused',()=>{
+  const s=R.start('ffa',[40,40,40]);
+  assert.equal(s.players.length,3);
+  assert.deepEqual(s.players.map(p=>p.team),[0,1,2]);
+  const t=enter(buy(s,2),2,0).state;
+  assert.equal(t.players[2].visit.world,0);
+  assert.throws(()=>R.start('ffa',[40,40]));
+  assert.throws(()=>R.start('ffa',[40,40,40,40,40]));
+  assert.throws(()=>R.start('teams',[40,40,40]));
+  assert.throws(()=>R.start('duel',[40,40,40]));
+});
