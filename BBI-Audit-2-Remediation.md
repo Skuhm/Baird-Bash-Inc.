@@ -1,5 +1,35 @@
 # BBI Audit 2 · Remediation queue
 
+## Current priorities after f3cd6b7
+
+Use the [fix review](BBI-Audit-2.md) over earlier queue entries. Keep regression protection for 04.26, 04.27, 07.97, 02.31 and 02.44. The four old reproductions have passed. Do not reopen them solely from the older tables. Remaining jobs below can be assigned individually.
+
+### P0 · Shared departure and ticket authority
+
+```text
+Review index.html mwCmd 27336–27345 against MULTIPLAYER.md. Support either eligible teammate departing while the other stays in control. Preserve owner-aware refunds through refusal, disconnect and rollback. Make lending explicit or require the acting player's own pass pending an approved sharing policy. Verify both seat orders and exact balances on accepted and refused visits.
+```
+
+### P1 · Stable shop prices and clear benefits
+
+```text
+At index.html 29768–29774, healBook chooses a different ledger when a rival appears. With one prior snack, multiplier 5 and a resident team 0, healCost returned 45, then 30 after adding a team 1 visitor, then 45 after removing them in an isolated VM. Confirm whether a purchase is reachable during that transition. Use a stable side key throughout the run, migrate existing counts and test guest and host pricing through arrival, retreat and rollback. Label party healing and Heart Root's shared max HP explicitly. Keep door and boss rewards separate.
+```
+
+### P1 · Deterministic service coverage and access
+
+```text
+Separate exact funds from the full-slot assertion in tests/services.cjs 108–114. Supply an unowned eligible charm with five occupied slots and assert purchase rejection, unchanged funds and stock. Keep a separate generated-stock test. In Task 15 connect legitimate secret access to lfGrant and lostFoundOpen. Trace it from player input without test grants, then verify personal history, cancel, replay and reload.
+```
+
+### P1 · Finish network and end-state coverage
+
+```text
+Keep connection reports available to accepted guests while waiting in the lobby (index.html 25403). Verify direct and relay outcomes on separate devices without disclosing codes. Fix the remaining Duel and PvPvE pilot stalls with deterministic traces. Add natural campaign finishes through the final for Duel, 3-way, FFA and Teams without forced win states. Clarify the Possession fallback when the hero is outside the tied leaders.
+```
+
+## Historical evidence through 6627b92
+
 ## Task 9 follow-up at 6627b92
 
 All four isolated cases below reproduced unchanged with the new source. For the old probes add one to the cited index.html lines through buyHeal. The host issued a code on public Pages but the second tab failed to join. See the [evidence](BBI-Audit-2.md). Keep the original priorities and add these focused jobs.

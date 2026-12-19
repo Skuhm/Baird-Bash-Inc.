@@ -1,5 +1,18 @@
 # BBI Testing 1 · Handoff
 
+## Updated verification gate · f3cd6b7
+
+**Hold comprehensive testing.** Independent isolated and simulated checks are recorded in the [fix review](BBI-Audit-2.md). The earlier failed public join predates these changes. Test these cases on the eventual candidate.
+
+- On two physical devices host and join a public campaign. Compare player counts, transition a room, interrupt Wi-Fi, reconnect and reverse hosts. During any stall collect both reports before leaving. Check for code or peer ID leakage before sharing. Record if the guest copy button vanishes after acceptance.
+- Separate a missing engine from blocked WebGL. Check desktop and phone startup with the CDN available and unavailable.
+- Finish Possession below the time goal on win and loss. Test a unique leader, hero tied for first, two leaders excluding the hero, disconnected leader, replay and exactly one agreed winner. Fail, skip and beat bosses. Check Keeper and Chairman credit separately from depth-based payouts.
+- Compare ally, rival and visitor HP, maximum HP, wallet and next snack price before, during and after invasion. Check Heart Root, ordinary heals, heart door and Boss Feast separately. Exercise either partner leaving, refusal, drop in transit, absent owner and duplicate return.
+- Compare default and map starts at each bracket boundary. Verify visible career changes and roster previews. Visit Break Room and Closet, reserve across skipped branches, test exact funds and a known unowned charm with five occupied slots. Reach Lost & Found without injected passes and verify history persists through reload.
+- Retain natural finals and stalled Duel and PvPvE scenarios below. Simulated diagnostics and scripted finishes do not close them.
+
+## Historical evidence through 6627b92
+
 ## Task 9 follow-up at 6627b92
 
 Testing 1 remains blocked. The independent public lobby check reached code issuance but failed to join in two tabs. No campaign gameplay was attempted in that check. Use the [updated evidence](BBI-Audit-2.md) and preserve the original test cases below.

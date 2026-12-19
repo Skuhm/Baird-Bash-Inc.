@@ -1,5 +1,29 @@
 # BBI Audit 2 · Implementation review
 
+## Fix review · f3cd6b7 · Testing 1 still on hold
+
+[Reviewed source](https://github.com/Skuhm/Baird-Bash-Inc./commit/f3cd6b7326c423fd569b0eb79300a89c479a7bca) · [Implementation report](BBI-Audit-2-Fixes.md). This table supersedes corresponding historical rows below. All HTML lines here refer to this commit. Public index.html matched its SHA-256 `3f183a284e63b49e83af5747057b8c275d9f340a89231461aaa5970d9dddb7f8`. This establishes delivery of inline code only. No new public client session was attempted. Earlier percentages are historical. This targeted review does not rescore the full matrix.
+
+Independent Node runs passed 91/91 standalone checks, 33/33 extracted-function checks in tests/audit2-cases.cjs and 15/15 simulated checks across five conditions in tests/join-diag.cjs. Claude reports additional suite results. The updated 3-way and Teams pilots were not independently rerun here.
+
+| Requirement | Status | Trace and limit |
+|---|---|---|
+| 04.26, 07.97 kill credit and payout | ✅ | bossWon flows through FLOW (19563), Chairman, zone, Keeper and stop completion (19665, 19725, 19772, 19912–19919). wkBossDepth excludes final (21731, 21813, 30000). pzEnd reads defeats at 28035. Route advancement can still count a failed encounter. |
+| 04.27 early termination | ✅ | possession-rules.js 40–58 and inline fallback at 22449 choose the eligible time leader on a short run. pzEnd 28029–28038 guards the event. The hero wins only if among tied leaders, otherwise turn order breaks the tie. Lobby 28126 omits this latter case. MULTIPLAYER.md 33 leaves the policy open. |
+| 02.31 refusal, 02.28 ownership, 02.30 departure | ✅ refusal, 🟡 ownership, 🟣 departure | mwCmd 27336–27345 reserves the owner's pass and sends their seat. mwGiveBack and mwOwedIn 27305–27313 restore refused passes at 27366–27398. The partner can still spend the leader's pass without a separate grant. The leader still cannot leave with a live resident partner (27343). |
+| 02.44 three-seat FFA | ✅ | invasion-rules.js 13–15 and embedded start at 31163 now agree. This is rules parity only. |
+| 03.09 recovery purchases | 🟡 | healMates and buyHeal 29763–29786 exclude rival seats and preserve allied benefits. The price key changes with roster composition (see repair queue). Heart rewards and Boss Feast use separate paths at 23265–23275, 29137 and 29334. Do not extrapolate shop isolation to all healing. |
+| Public join diagnostics | ✅ waiting, 🔵 actual join | joinWhy 25273, netCheckLine 25299, netReport 25307–25312 and netCheckUi 25353–25362. Host 25394 and waiting guest 25403 have copy controls. An accepted guest who has seen the host loses the control. Simulated direct and relay reports excluded room codes and peer IDs. Reports include time and browser information. |
+| Boot errors and wallet copy | ✅ wiring, 🔵 device verification | 1020–1021, cantStart 1379–1389 and renderer 1622–1623 distinguish missing engine from WebGL failure. Updated guest wording at 25404. Claude attributes the earlier failure to unavailable graphics. |
+
+### Concurrent changes seen in this revision
+
+- 🟡 Task 10 now has live branching and previews. newRun 7173, mapWanted and mapPref 21088–21100, mapInfo and mapDraw 21140–21152, rbMapRoute 26997. The branching route still requires a preference such as `?route=map`. world-route.test.cjs 36–189 checks counts, exits, forks and previews. Corporate Directors in the fixture at 190 are not a shipped roster. 🟠 career and identity at 20009–20018 have no direct gameplay call sites found. Passing metadata tests at 240 does not establish player promotions.
+- 🟡 Task 11 now includes Break Room recovery and activities (29431–29477), Closet inventory, reservations and buybacks (29507–29560), personal offer records (23311, 29323, 29412–29422) and purchase history (29915–29930). 🟠 Lost & Found has a gated interface at 29618 and rebuild logic through 29741. No gameplay caller found for lfGrant (29569) or lostFoundOpen. Task 15 access remains pending. Service tests invoking the gate directly cannot establish discovery.
+- tests/services.cjs passed three of four unmodified runs. One failed because no eligible charm was listed. Exact funds succeeded even in that run. With one eligible charm supplied in a separate scratch fixture, the full inventory blocked purchase correctly. No game or repository test file was changed.
+
+## Historical evidence through 6627b92
+
 ## Task 9 follow-up · hold Testing 1
 
 This section updates the historical matrix below. Reviewed [6627b92](https://github.com/Skuhm/Baird-Bash-Inc./commit/6627b928fc860bea8d2c82054f8d2e0184ab80d7), which adds only [Claude’s report](BBI-Task-9-Audit.md) to ed33fc9. Line numbers here use 6627b92. Original evidence links remain pinned to 791ec17. The 38.1% figure is the original coverage baseline, not a new score or gameplay pass rate.
