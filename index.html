@@ -24857,7 +24857,7 @@ const WK_RANKS = WORK.reduce((s, w) => s + w.max, 0);
 /* the zone bosses that count toward refunds: the seven area bosses and the Belfry Keeper, once each */
 const WK_ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
 function mlv(id) { return META.ups[id] || 0; }
-function wkBlank() { return { v: 2, rev: 0, orig: {}, paid: {}, first: 0, marks: [], refund: 0, rec: [], bp: [], sk: [], run: null }; }
+function wkBlank() { return { v: 2, rev: 0, orig: {}, paid: {}, first: 0, marks: [], refund: 0, rec: [], bp: [], sk: [], oldR: [], run: null }; }
 function wkPriceAt(w, i) { const o = (META.wk && META.wk.orig[w.id]) | 0; return i < o && w.old ? Math.min(w.old[i], w.cost[i]) : w.cost[i]; }
 function wkPrice(id) { const w = WK[id], n = mlv(id); return w && n < w.max ? wkPriceAt(w, n) : 0; }
 function wkRevealed(id) { const w = WK[id]; return !!w && (w.cat !== 'disc' || mlv(id) > 0 || META.wk.bp.indexOf(id) >= 0); }
@@ -24873,7 +24873,8 @@ function wkClean(s) {
   w.refund = s.refund || w.marks.length >= 3 ? 1 : 0;
   w.rec = ids(s.rec, () => true, 64);           // unknown ids are kept, so a newer build's entries survive
   w.bp = ids(s.bp, x => !!WK[x] && WK[x].cat === 'disc', 16);
-  w.sk = ids(s.sk, () => true, 600);
+  w.sk = (Array.isArray(s.sk) ? s.sk : []).filter(x => typeof x === 'string' && x.length < 160).filter((x, i, l) => l.indexOf(x) === i).slice(-600);   // Audit 2 07.43: event keys run longer than other ids
+  w.oldR = ids(s.oldR, () => true, 300);   // Audit 2 07.43: runs whose settled keys have all been retired from sk
   if (s.run && typeof s.run === 'object' && typeof s.run.id === 'string') w.run = { id: s.run.id.slice(0, 40), pr: s.run.pr ? 1 : 0, b: Math.max(0, n(s.run.b)), f: Math.max(0, n(s.run.f)), d: ids(s.run.d, () => true, 24) };
   return w;
 }
@@ -25021,6 +25022,7 @@ function metaTry(fn) {
 async function initSaves() {
   mergeSave(loadLocal());
   pfPvpApply();   // Audit 2 P1: competitive credits still waiting from before a reload
+  wkPendLoad(); if (WK_PEND.length) wkFlush(0);   // Audit 2 07.42: payouts whose save failed before the page closed
   if (META.wk.mig) saveMeta();   // a migrated save is written once before any new shards are counted
   refreshMetaUi();
   try {
@@ -25082,65 +25084,117 @@ function wkFlush(conf) {
   /* an event whose change itself faults (not a failed write) is set aside, so it can never hold up every payout after it */
   const bad = e => metaTry.threw || (e.tries = (e.tries | 0) + 1) > 40;
   if (WK_PEND.length) {
-    const keep = [];
+    const keep = [], n0 = WK_PEND.length;
     for (const e of WK_PEND) { if (WK_DONE.has(e.k) || META.wk.sk.indexOf(e.k) >= 0) continue; if (wkSettle(e) || bad(e)) WK_DONE.add(e.k); else keep.push(e); }
-    WK_PEND = keep; if (keep.length) return false;
+    WK_PEND = keep; if (keep.length !== n0) wkPendStore();
+    if (keep.length) return false;
   }
   const ev = g.wkEv; if (!ev || !ev.length) return true;
   const me = WKNET.me();
-  for (const e of ev) {
+  /* Audit 2 07.41: one encounter's events (its payout, a blueprint, a recipe, a record: the same run, zone count and room) settle in
+     one write, so a failed write never leaves half of them saved */
+  const enc = e => e.k.split(':').slice(0, 3).join(':');
+  for (let i = 0; i < ev.length; i++) {
+    const e = ev[i];
+    if (WK_DONE.has(e.k) && e.mk && !mapPaid(e.mk) && META.wk.sk.indexOf(e.k) >= 0) mapPay(e.mk);   // settled on this page before the run came back (07.42)
     if (!(e.f < conf) || WK_DONE.has(e.k)) continue;
     if (e.ps.indexOf(me) < 0) { WK_DONE.add(e.k); continue; }   // you were not in that room
-    if (!wkSettle(e)) { if (metaTry.threw) { WK_DONE.add(e.k); continue; } e.wf = 1; return false; }   // wf: its write failed (it may ride into the next run)
-    WK_DONE.add(e.k);
+    const grp = [e];
+    for (let j = i + 1; j < ev.length && enc(ev[j]) === enc(e); j++) if (ev[j].f < conf && !WK_DONE.has(ev[j].k) && ev[j].ps.indexOf(me) >= 0) grp.push(ev[j]);
+    if (!wkSettleAll(grp)) {
+      if (metaTry.threw) { for (const x of grp) WK_DONE.add(x.k); continue; }
+      /* wf: its write failed. Every confirmed event still unsaved is marked, carried into the next run and kept on the device, so a
+         closed page or a refresh retries them (Audit 2 07.42) */
+      for (const x of ev) if (x.f < conf && !WK_DONE.has(x.k) && x.ps.indexOf(me) >= 0) x.wf = 1;
+      wkPendStore();
+      return false;
+    }
+    for (const x of grp) WK_DONE.add(x.k);
+    if (grp.some(x => x.wf)) wkPendStore();
   }
   return true;
+}
+/* Audit 2 07.42: confirmed events whose save failed, kept on this device until they land (loaded again by initSaves) */
+const WK_PEND_KEY = 'bbi_wk_pend';
+function wkPendList() {
+  const out = WK_PEND.slice();
+  for (const e of g.wkEv || []) if (e.wf && !WK_DONE.has(e.k) && META.wk.sk.indexOf(e.k) < 0 && !out.some(x => x.k === e.k)) out.push(e);
+  return out.slice(-64);
+}
+function wkPendStore() { try { const l = wkPendList(); if (l.length) localStorage.setItem(WK_PEND_KEY, JSON.stringify(l)); else localStorage.removeItem(WK_PEND_KEY); } catch (e) { /* storage blocked */ } }
+function wkPendLoad() {
+  let l = []; try { l = JSON.parse(localStorage.getItem(WK_PEND_KEY) || '[]'); } catch (e) { l = []; }
+  if (!Array.isArray(l)) return;
+  for (const e of l.slice(-64)) {
+    if (!e || typeof e !== 'object' || typeof e.k !== 'string' || typeof e.t !== 'string' || e.k.length > 160) continue;
+    if (WK_DONE.has(e.k) || META.wk.sk.indexOf(e.k) >= 0 || WK_PEND.some(x => x.k === e.k)) continue;
+    e.ps = Array.isArray(e.ps) ? e.ps : [0]; e.f = -1; e.wf = 1;
+    WK_PEND.push(e);
+  }
+}
+/* Audit 2 07.43: the settled keys keep the newest 600; a run whose keys have all been retired is remembered by its id, so an event
+   of that run replayed later (an old checkpoint, a resent result) still counts as settled. Policy: such an event is never paid */
+const wkRunOf = k => String(k).split(':')[0];
+function wkStale(e) { const W = META.wk; return !!(W.oldR && W.oldR.indexOf(wkRunOf(e.k)) >= 0 && wkRunOf(e.k) !== g.runId); }
+function wkTrim(W) {
+  if (W.sk.length <= 600) return;
+  const gone = W.sk.splice(0, W.sk.length - 600);
+  W.oldR = W.oldR || [];
+  for (const k of gone) { const r = wkRunOf(k); if (r && r !== g.runId && W.oldR.indexOf(r) < 0 && !W.sk.some(x => wkRunOf(x) === r)) W.oldR.push(r); }
+  if (W.oldR.length > 300) W.oldR.splice(0, W.oldR.length - 300);
 }
 function wkZoneName(z) { return z === 'crawl' ? 'The Crawl' : (AREAS[z] && AREAS[z].name) || z; }
 function wkBossName(z) { return z === 'crawl' ? 'The Belfry Keeper' : (AREAS[z] && AREAS[z].boss && AREAS[z].boss.name) || z; }
 function wkRecName(id) { const P = PW[id]; return P ? P.name : id; }
-function wkSettle(e) {
+function wkSettle(e) { return wkSettleAll([e]); }
+/* Audit 2 07.41: every event of one encounter in one write (metaTry): all of them are saved, or none */
+function wkSettleAll(list) {
   const W = META.wk;
-  if (W.sk.indexOf(e.k) >= 0) return true;   // this profile already has it
-  if (mapPaid(e.mk)) return true;   // Audit 2 06.21: the map run already settled this payout (a replayed claim)
-  let base = 0, firsts = 0; const notes = [];
+  const todo = list.filter((e, i) => W.sk.indexOf(e.k) < 0 && !mapPaid(e.mk) && !wkStale(e) && list.findIndex(x => x.k === e.k) === i);   // already had, paid on the map run, or a retired run's (07.43)
+  for (const e of list) if (e.mk && W.sk.indexOf(e.k) >= 0) mapPay(e.mk);   // the profile already holds it (settled on another load): the map run's debt is paid too
+  if (!todo.length) return true;
+  let total = 0; const notes = [];
   const ok = metaTry(() => {
-    if (!W.run || W.run.id !== g.runId) W.run = { id: g.runId, pr: g.practice ? 1 : 0, b: 0, f: 0, d: [] };
-    if (e.t === 'room') {
-      if (e.pr) base = 2;
-      else { base = 4 + (e.c ? 1 : 0); if (!W.first) { W.first = 1; firsts += 16; } }
-    } else if (e.t === 'mini') base = e.pr ? 4 : 12;
-    else if (e.t === 'boss') {
-      if (e.pr) base = e.z === 'crawl' ? 5 : 6;
-      else {
-        base = 20 + 5 * (e.d | 0);
-        if (WK_ZONES.indexOf(e.z) >= 0 && W.marks.indexOf(e.z) < 0) {
-          W.marks.push(e.z); firsts += 10;
-          notes.push('Refund mark: ' + wkBossName(e.z) + ' (' + Math.min(3, W.marks.length) + '/3)');
-          if (W.marks.length >= 3 && !W.refund) { W.refund = 1; notes.push('Workshop refunds unlocked'); }
+    for (const e of todo) {
+      let base = 0, firsts = 0;
+      if (!W.run || W.run.id !== g.runId) W.run = { id: g.runId, pr: g.practice ? 1 : 0, b: 0, f: 0, d: [] };
+      if (e.t === 'room') {
+        if (e.pr) base = 2;
+        else { base = 4 + (e.c ? 1 : 0); if (!W.first) { W.first = 1; firsts += 16; } }
+      } else if (e.t === 'mini') base = e.pr ? 4 : 12;
+      else if (e.t === 'boss') {
+        if (e.pr) base = e.z === 'crawl' ? 5 : 6;
+        else {
+          base = 20 + 5 * (e.d | 0);
+          if (WK_ZONES.indexOf(e.z) >= 0 && W.marks.indexOf(e.z) < 0) {
+            W.marks.push(e.z); firsts += 10;
+            notes.push('Refund mark: ' + wkBossName(e.z) + ' (' + Math.min(3, W.marks.length) + '/3)');
+            if (W.marks.length >= 3 && !W.refund) { W.refund = 1; notes.push('Workshop refunds unlocked'); }
+          }
         }
-      }
-    } else if (e.t === 'chair') base = e.pr ? 6 : 100;
-    else if (e.t === 'rec') { if (!e.pr && W.rec.indexOf(e.id) < 0) { W.rec.push(e.id); notes.push('Recipe Book: ' + wkRecName(e.id)); } }
-    else if (e.t === 'rk') { if (!e.pr) { const r = OptionalRisk.bookAdd(META.risk, e.id); if (r.added) { META.risk = r.book; const RV = /^rv:/.test(e.id) && OptionalRisk.REVIEWS[e.id.slice(3)]; if (RV) notes.push('Performance Review passed: ' + RV.name); } } }   // Task 14: the profile's record (a Review this build does not know still counts, without a notice)
-    else if (e.t === 'bp') { if (!e.pr && WK[e.id] && W.bp.indexOf(e.id) < 0 && !mlv(e.id)) { W.bp.push(e.id); notes.push('Blueprint found: ' + WK[e.id].name + '. Buy it in Character'); } }
-    else if (e.t === 'sd') { if (!e.pr && e.op) wkSettleDisc(e.op, notes); }   // Task 17: a shared run's find, into this player's own profile
-    else if (e.t === 'my') { if (!e.pr && e.d) wkSettleMys(e.d); }   // Task 17: this player's own Mystery profile change in a shared run
-    else if (e.t === 'pe') { if (!e.pr && e.op) wkSettlePf(e.op, notes); }   // Task 17: a shared run's encounter, into this player's own Personnel File
-    else if (e.t === 'po') { if (!e.pr && e.s === 'ot' && e.id) { const r = Personnel.bump(pfProf(), 'ot', 1, String(e.id)); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; } }   // Task 17: a shared run's Overtime, into this player's own Personnel File
-    if (e.rv && !e.pr && OptionalRisk.REVIEWS[e.rv] && (e.t === 'mini' || e.t === 'boss' || e.t === 'chair')) base = Math.round(base * (1 + OptionalRisk.REVIEWS[e.rv].pay.shards));   // Task 14: a Review pays extra (provisional)
-    const n = base + firsts;
-    META.shards += n; META.total += n;
-    W.run.b += base; W.run.f += firsts;
+      } else if (e.t === 'chair') base = e.pr ? 6 : 100;
+      else if (e.t === 'rec') { if (!e.pr && W.rec.indexOf(e.id) < 0) { W.rec.push(e.id); notes.push('Recipe Book: ' + wkRecName(e.id)); } }
+      else if (e.t === 'rk') { if (!e.pr) { const r = OptionalRisk.bookAdd(META.risk, e.id); if (r.added) { META.risk = r.book; const RV = /^rv:/.test(e.id) && OptionalRisk.REVIEWS[e.id.slice(3)]; if (RV) notes.push('Performance Review passed: ' + RV.name); } } }   // Task 14: the profile's record (a Review this build does not know still counts, without a notice)
+      else if (e.t === 'bp') { if (!e.pr && WK[e.id] && W.bp.indexOf(e.id) < 0 && !mlv(e.id)) { W.bp.push(e.id); notes.push('Blueprint found: ' + WK[e.id].name + '. Buy it in Character'); } }
+      else if (e.t === 'sd') { if (!e.pr && e.op) wkSettleDisc(e.op, notes); }   // Task 17: a shared run's find, into this player's own profile
+      else if (e.t === 'my') { if (!e.pr && e.d) wkSettleMys(e.d); }   // Task 17: this player's own Mystery profile change in a shared run
+      else if (e.t === 'pe') { if (!e.pr && e.op) wkSettlePf(e.op, notes); }   // Task 17: a shared run's encounter, into this player's own Personnel File
+      else if (e.t === 'po') { if (!e.pr && e.s === 'ot' && e.id) { const r = Personnel.bump(pfProf(), 'ot', 1, String(e.id)); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; } }   // Task 17: a shared run's Overtime, into this player's own Personnel File
+      if (e.rv && !e.pr && OptionalRisk.REVIEWS[e.rv] && (e.t === 'mini' || e.t === 'boss' || e.t === 'chair')) base = Math.round(base * (1 + OptionalRisk.REVIEWS[e.rv].pay.shards));   // Task 14: a Review pays extra (provisional)
+      const n = base + firsts;
+      META.shards += n; META.total += n; total += n;
+      W.run.b += base; W.run.f += firsts;
+      W.sk.push(e.k);
+    }
     for (const t of notes) W.run.d.push(t);
     W.run.d = W.run.d.slice(-24);
-    W.sk.push(e.k); if (W.sk.length > 600) W.sk.splice(0, W.sk.length - 600);
+    wkTrim(W);
     return true;
   });
   if (!ok) return false;
-  mapPay(e.mk);
-  const n = base + firsts, p = g.me || g.p;
-  if (n && p) pop('+' + n + ' shards', p.x, (g.view === 'side' ? p.y : 0) + 2.1, g.view === 'side' ? 0.5 : p.z, 'gold');
+  for (const e of todo) mapPay(e.mk);
+  const p = g.me || g.p;
+  if (total && p) pop('+' + total + ' shards', p.x, (g.view === 'side' ? p.y : 0) + 2.1, g.view === 'side' ? 0.5 : p.z, 'gold');
   if (notes.length) { WK_NOTE.push(...notes); if (p) pop(notes[notes.length - 1].toUpperCase(), p.x, (g.view === 'side' ? p.y : 0) + 2.7, g.view === 'side' ? 0.5 : p.z, 'word'); }
   return true;
 }
@@ -30532,8 +30586,8 @@ const NET = (function () {
     const tseed = window.__RB && window.__RB.seed;   /* tests only: a fixed start */
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: tseed != null ? tseed >>> 0 : (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: mwm ? null : pr || null, ups: Object.assign({}, META.ups), sl, bots };
     if (mwm) st.mw = { m: mwm, inv: RS.mwInv ? 1 : 0, sh: RS.mwSh ? 1 : 0, pr: [20, 10, 12, 8], pg: RS.mwPg, pz: RS.mwPz, ph: RS.mwPh };
-    if (mwm && MW_SET[mwm]) {   /* Audit 2 P1-04: the host's settings travel in the start packet; Workshop off means nobody's ranks, the host's included */
-      Object.assign(st.mw, { pw: RS.mwPw, aq: RS.mwAq, wk: RS.mwWk ? 1 : 0, sc: RT_MW[mwm] ? RS.mwSc : 'final' });
+    if (mwm) {   /* Audit 2 P1-04: the host's settings travel in the start packet; Workshop off means nobody's ranks, the host's included */
+      Object.assign(st.mw, MW_SET[mwm] ? { pw: RS.mwPw, aq: RS.mwAq } : {}, { wk: RS.mwWk ? 1 : 0, sc: RT_MW[mwm] ? RS.mwSc : 'final' });
       if (!RS.mwWk) st.ups = {};
     }
     if (!st.pr && rbRouteMap(mwm)) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0 };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
@@ -32010,13 +32064,21 @@ const NET = (function () {
         const src = S.want[k], L = arLoc(q.x, q.z);
         if (!L || L.sector !== s || L.room !== (src === 'mini' ? 'room2' : src)) continue;   /* the owner claims it standing in that room (ArenaRules) */
         const list = withP(q, () => pickList('bless')).slice(0, 3);
+        /* Audit 2 04.29: the rules record three options; places with no card are named 'none' there and never shown. A hand with
+           no card at all pays the usual empty-reward gold instead of opening an empty pick */
         const opts = list.map(b => b.id); while (opts.length < 3) opts.push('none' + opts.length);
+        const nm = src === 'mini' ? 'MINI BOSS' : src === 'room1' ? 'OUTER ROOM' : 'INNER ROOM';
         try { A.st.players[s].position = { x: q.x * AR_K, z: q.z * AR_K }; A.st = AR.transition(A.st, { type: 'clear', seat: s, source: src, options: opts }); }
-        catch (err) { S.want.splice(k, 1); continue; }
+        catch (err) {
+          /* a refused claim is settled once and said out loud, never dropped silently */
+          S.want.splice(k, 1); (A.rej || (A.rej = [])).push([s, src, String(err && err.message || err).slice(0, 80)]);
+          pop(nm + ' · NO PICK (' + String(err && err.message || 'refused').slice(0, 40).toUpperCase() + ')', q.x, 2.2, q.z, 'word');
+          continue;
+        }
         S.want.splice(k, 1);
-        A.pq[s].push({ src, list });
         A.got[s].push(src);
-        pop((src === 'mini' ? 'MINI BOSS' : src === 'room1' ? 'OUTER ROOM' : 'INNER ROOM') + ' CLEAR · PICK A POWER', q.x, 2.2, q.z, 'gold');
+        if (list.length) { A.pq[s].push({ src, list }); pop(nm + ' CLEAR · PICK A POWER', q.x, 2.2, q.z, 'gold'); }
+        else { withP(q, () => { g.gold += 8; }); pop(nm + ' CLEAR · NO CARDS LEFT · +8 GOLD', q.x, 2.2, q.z, 'gold'); }
       }
     }
   }
@@ -32045,7 +32107,7 @@ const NET = (function () {
     try {
       if (q) A.st.players[killer].position = { x: q.x * AR_K, z: q.z * AR_K };
       A.st = AR.transition(A.st, { type: 'resolve', bossKills: [{ id: B.rid, killer, options: opts }] });
-      if (last) { A.last = { k: list ? killer : -1, t: g.time }; if (list) A.pq[killer].push({ src: 'boss', list }); }
+      if (last) { A.last = { k: list ? killer : -1, t: g.time }; if (list && list.length) A.pq[killer].push({ src: 'boss', list }); else if (list) withP(q, () => { g.gold += 8; }); }   // Audit 2 04.29: no card left pays the usual gold
     } catch (err) {
       /* the killer is out, or struck from outside the center: the boss still falls, and nobody takes its pick */
       const st = JSON.parse(JSON.stringify(A.st)), i = st.bosses.findIndex(b => b.id === B.rid); if (i >= 0) st.bosses.splice(i, 1); A.st = st;
@@ -32152,8 +32214,14 @@ const NET = (function () {
   /* who struck each center boss last (its kill credit): a hero's own hit, not a burn or a hazard */
   const _arDE = damageEnemy;
   damageEnemy = function (e) {
-    if (RS.on && RS.sim && arOn() && e && e.arBoss !== undefined && !envN && !e.dead && !(e.spawnT > 0) && g.p && g.p.seat >= 0 && !g.p.mwOut) g.arn.bk[e.arBoss] = g.p.seat;
-    return _arDE.apply(this, arguments);
+    /* Audit 2 04.17: the credit is written before the hit lands (a killing hit settles the boss inside it) and taken back when the
+       hit does not land, so a refused hit never steals the last-killer award */
+    if (!(RS.on && RS.sim && arOn() && e && e.arBoss !== undefined && !envN && !e.dead && !(e.spawnT > 0) && g.p && g.p.seat >= 0 && !g.p.mwOut)) return _arDE.apply(this, arguments);
+    const A = g.arn, k = e.arBoss, was = A.bk[k];
+    A.bk[k] = g.p.seat;
+    const r = _arDE.apply(this, arguments);
+    if (!r && g.arn === A && !e.dead) A.bk[k] = was;
+    return r;
   };
   /* foes in the Arena hunt the heroes in their own sector first (and the center's, the heroes in the center) */
   const _arNP = nearestP;
@@ -32732,8 +32800,10 @@ const NET = (function () {
   function mwSetBtns(box, first, m) {
     const add = (id, txt, fn) => { const b = mkBtn(txt, 'ghost', () => { fn(); hostPresence(); renderLobby(); }); b.id = id; box.insertBefore(b, first); };
     const next = (L, v) => L[(L.findIndex(x => x[0] === v) + 1) % L.length][0];
-    add('mwPwBtn', 'Powers: ' + MW_PW.find(x => x[0] === RS.mwPw)[1], () => { RS.mwPw = next(MW_PW, RS.mwPw); });
-    add('mwAqBtn', 'Power rewards: ' + MW_AQ.find(x => x[0] === RS.mwAq)[1], () => { RS.mwAq = next(MW_AQ, RS.mwAq); });
+    if (MW_SET[m]) {
+      add('mwPwBtn', 'Powers: ' + MW_PW.find(x => x[0] === RS.mwPw)[1], () => { RS.mwPw = next(MW_PW, RS.mwPw); });
+      add('mwAqBtn', 'Power rewards: ' + MW_AQ.find(x => x[0] === RS.mwAq)[1], () => { RS.mwAq = next(MW_AQ, RS.mwAq); });
+    }
     add('mwWkBtn', 'Host Workshop upgrades: ' + (RS.mwWk ? 'for everyone' : 'off for everyone'), () => { RS.mwWk = !RS.mwWk; });
     if (RT_MW[m]) add('mwScBtn', 'Fights: ' + (RS.mwSc === 'inter' ? 'a nonlethal round after each zone, then the final' : 'final only'), () => { RS.mwSc = RS.mwSc === 'inter' ? 'final' : 'inter'; });
   }
@@ -32767,8 +32837,8 @@ const NET = (function () {
     if (MW_SET[m]) {
       t.push(({ normal: 'Powers follow the normal campaign limits.', balanced: 'Balanced: each power goes to one rank (unique upgrades); evolutions need rank 3, so none appear.', open: 'Unrestricted: a power with ranks stacks past its usual cap, up to rank ' + MW_OPEN_CAP + '.', base: 'Base kits: no power cards. Inspirations, Masteries, Charms and the shop work as normal, and an empty power reward pays 8 gold.' })[o.pw] || '');
       t.push(({ normal: 'Power rewards: pick one of three cards, as in the campaign.', choose: 'Power rewards: Choose, from every eligible power.', random: 'Power rewards: Random, one eligible power with no choice.', hit: 'Power rewards: Earn on Hit. A power reward pays 8 gold instead, and each hit you land on a rival hero gives a random power level, up to ' + MW_HIT_CAP + ' per hero.' })[o.aq] || '');
-      t.push(o.wk ? 'The host\'s Workshop upgrades apply to every hero equally (each hero has their own Second Wind).' : 'Workshop upgrades are off for everyone, the host included.');
     }
+    t.push(o.wk ? 'The host\'s Workshop upgrades apply to every hero equally. Each hero has their own Second Wind (if the host has it): it brings them back once at half health before a fall counts.' : 'Workshop upgrades are off for everyone, the host included, so nobody has a Second Wind.');
     t.push('If your connection drops for ' + Math.round(MW_HOLD / 1000) + ' seconds, or you leave the match, you are out (a forfeit). PvP awards no shards.');
     if (MW_PREVIEW[m]) t.push('This mode is a preview: it is still being finished and tested, so expect rough edges.');
     return t.join(' ');
@@ -32796,7 +32866,7 @@ const NET = (function () {
             if (m !== 'pvpve' && m !== 'poss' && m !== 'arena') { const iv = mkBtn('Invasions: ' + (RS.mwInv ? 'on' : 'off'), 'ghost', () => { RS.mwInv = !RS.mwInv; hostPresence(); renderLobby(); }); iv.id = 'mwInvBtn'; box.insertBefore(iv, first); }
             if (m === 'teams') { const sh = mkBtn('Teams share a run: ' + (RS.mwSh ? 'on' : 'off'), 'ghost', () => { RS.mwSh = !RS.mwSh; hostPresence(); renderLobby(); }); sh.id = 'mwShBtn'; box.insertBefore(sh, first); }
             if (RT_MW[m]) rtLobbyBtn(box, first);
-            if (MW_SET[m]) mwSetBtns(box, first, m);
+            mwSetBtns(box, first, m);
             box.insertBefore(mk('p', 'small', mwRules(m, RS.mwInv, RS.mwSh)), first);
             if (RS.mwMsg) { const w = mk('p', 'small', RS.mwMsg); w.style.color = '#c0392b'; box.insertBefore(w, first); }
           } else {
@@ -32861,7 +32931,7 @@ const NET = (function () {
     const W = MW.ws[i], cur = rbSave(), me = g.me, p0 = g.p;
     try { rbLoad(W.live); g.me = g.p; const r = fn(); if (write) W.live = rbSave(); return r; } finally { rbLoad(cur); g.me = me; g.p = p0; }
   }
-  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
+  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), arLoc: (x, z) => arLoc(x, z), arClaims: () => arTryClaims(), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
     if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');
@@ -32972,10 +33042,17 @@ function pickDuo(duos) {
   const pair = pairs[Math.floor(PR() * pairs.length)];
   const seen = (g.syn.duoSeen = g.syn.duoSeen || {}), had = seen[pair] || [];
   const cands = duos.filter(d => d.pair === pair), fresh = cands.filter(d => had.indexOf(d.id) < 0), from = fresh.length ? fresh : cands;
-  const D = from[Math.floor(PR() * from.length)];
-  const now = had.indexOf(D.id) < 0 ? had.concat(D.id) : had;
-  seen[pair] = DUOS.filter(d => d.pair === pair).every(d => now.indexOf(d.id) >= 0) ? [] : now;
-  return D;
+  return from[Math.floor(PR() * from.length)];
+}
+/* Audit 2 07.90/07.106: a Duo counts as seen only once it is on cards the hero is shown (a pick, or its reroll). Drawing one for a
+   list that is then cut (a shop shelf without Duos, a preview, a hand an evolution or rule-changer pushes it out of) records nothing */
+function duoSeenMark(list) {
+  for (const D of list || []) {
+    if (!D || !D.duo || !D.pair) continue;
+    const seen = (g.syn.duoSeen = g.syn.duoSeen || {}), had = seen[D.pair] || [];
+    const now = had.indexOf(D.id) < 0 ? had.concat(D.id) : had;
+    seen[D.pair] = DUOS.filter(d => d.pair === D.pair).every(d => now.indexOf(d.id) >= 0) ? [] : now;
+  }
 }
 /* three cards from any family. No families are set at the start: the ones you take powers from become your build.
    Every family is equally likely, at most 2 cards from one family.
@@ -33033,7 +33110,7 @@ function openNextPick() {
     }
     if (k === 'bless' || k === 'level' || k === 'charm' || k === 'mastery' || k === 'gift') {
       const ch = pickList(k);
-      if (ch.length) { showPick(k, ch); return true; }
+      if (ch.length) { duoSeenMark(ch); showPick(k, ch); return true; }
       const refund=8*(1+((k==='bless'||k==='level')?lvU:0));
       g.gold+=refund; popMe('No eligible cards · +'+refund+' gold','gold'); sfx('coin');
       g.pickUp=null;
@@ -33168,6 +33245,7 @@ function rerollPick() {
   const p = g.p;
   if (g.ui !== 'pick' || DICE_KINDS.indexOf(g.pickKind) < 0 || !p || (!freePowerRoll(p, g.pickKind) && (p.dice | 0) <= 0)) return false;
   const l = pickList(g.pickKind, true); if (!l.length) return false;
+  duoSeenMark(l);
   if (freePowerRoll(p, g.pickKind)) p.firstRoll = false; else p.dice--;
   showPick(g.pickKind, l);
   return true;

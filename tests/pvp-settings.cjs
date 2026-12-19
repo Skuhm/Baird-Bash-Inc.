@@ -18,15 +18,15 @@ const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   /* ---------- 1. lobby, start packet, rules ---------- */
   {
     const { P, J } = await lab("duel", 2, { set: { pw: "open", aq: "hit", wk: 1, sc: "inter" } });
-    const a = J(`({ btns: RS.T.setBtns('duel'), pv: RS.T.setBtns('pvpve').map(b => b[0]),
+    const a = J(`({ btns: RS.T.setBtns('duel'), pv: RS.T.setBtns('pvpve').map(b => b[0]), ar: RS.T.setBtns('arena').map(b => b[0]),
       san: RS.T.san({ sid: 3, seed: 4, lv: 1, ups: {}, sl: [0], bots: [], mw: { m: 'duel', pw: 'open', aq: 'choose', wk: 0, sc: 'inter', pr: [20, 10, 12, 8] } }).mw,
       bad: RS.T.san({ sid: 3, seed: 4, lv: 1, ups: {}, sl: [0], bots: [], mw: { m: 'duel', pw: 'x', aq: 7 } }).mw,
       opt: RS.T.opt(['teams', 1, 1, 'base', 'random', 0, 'inter']), old: RS.T.opt(['duel', 1, 0]),
       cfg: [RS.mw.pw, RS.mw.aq, RS.mw.wk, RS.mw.sc], g: [g.mwPw, g.mwAq],
       r1: RS.T.rules('duel', 1, 0, { pw: 'balanced', aq: 'choose', wk: 0, sc: 'inter' }), r2: RS.T.rules('teams', 1, 1, { pw: 'base', aq: 'hit', wk: 1, sc: 'final' }),
       need3: RS.T.need('teams', 3), need4: RS.T.need('teams', 4) })`);
-    check("the host has a button for each setting (powers, power rewards, Workshop, fights); PvPvE has no fight schedule",
-      a.btns.map((b) => b[0]).join() === "mwPwBtn,mwAqBtn,mwWkBtn,mwScBtn" && a.pv.join() === "mwPwBtn,mwAqBtn,mwWkBtn", a);
+    check("the host has a button for each setting (powers, power rewards, Workshop, fights); PvPvE has no fight schedule; Arena keeps its own rules but has the Workshop switch",
+      a.btns.map((b) => b[0]).join() === "mwPwBtn,mwAqBtn,mwWkBtn,mwScBtn" && a.pv.join() === "mwPwBtn,mwAqBtn,mwWkBtn" && a.ar.join() === "mwWkBtn", a);
     check("the start packet keeps valid settings and replaces anything else with the normal ones (Workshop on)",
       a.san.pw === "open" && a.san.aq === "choose" && a.san.wk === 0 && a.san.sc === "inter" && a.bad.pw === "normal" && a.bad.aq === "normal" && a.bad.wk === 1 && a.bad.sc === "final", a);
     check("a guest reads the host's settings from the room, and an older host's room reads as the normal settings",

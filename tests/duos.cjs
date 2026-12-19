@@ -197,7 +197,7 @@ const ROUTES = JSON.parse(fs.readFileSync("BBI-Duo-Routes.json", "utf8")).pairs.
       const w=saleWarn('ripple');return /Boilover/.test(w)&&/Wick/.test(w)&&/until you find another source/.test(w)`);
     await campaign("Duo cards pick a family pair evenly, then the pair's unseen Duo", `
       const n={},runs={};for(const k of FAM_PAIRS){n[k]=0;runs[k]=[];}
-      for(let i=0;i<1200;i++){const D=pickDuo(DUOS);n[D.pair]++;runs[D.pair].push(D.id);}
+      for(let i=0;i<1200;i++){const D=pickDuo(DUOS);duoSeenMark([D]);n[D.pair]++;runs[D.pair].push(D.id);}
       if(FAM_PAIRS.length!==6||DUOS.length!==12||!FAM_PAIRS.every(k=>DUOS.filter(d=>d.pair===k).length===2))return 'pairs';
       if(Object.values(n).some(v=>v<140||v>260))return n;
       for(const k of FAM_PAIRS)for(let i=0;i+1<runs[k].length;i+=2)if(runs[k][i]===runs[k][i+1])return 'repeat in '+k;

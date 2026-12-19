@@ -32,7 +32,7 @@ const HELP = `window.MD = (() => {
     return { owed: run.owed.length, paid: mine.length, gain: META.total - t0, cur: run.cur };`);
   check("a Room's payout is owed while the stop is played and settled on the map run once saved", r1.owed === 0 && r1.paid === 1 && r1.gain > 0, r1);
   const r2 = J(A, `if (!MD.next()) return { err: 'next room', scene: g.scene }; const t0 = META.total; WK_FAIL = 1; MD.win(); const run = g.route.cm.run;
-    const o = { owed: run.owed.length, gain: META.total - t0, ev: g.wkEv.filter(e => e.mk && !WK_DONE.has(e.k)).length };
+    const o = { owed: run.owed.length, gain: META.total - t0, ev: g.wkEv.filter(e => e.mk && !WK_DONE.has(e.k)).length, total: META.total };
     runSave('hub', { stop: g.route.at }); o.stored = JSON.parse(localStorage.getItem(RUN_KEY)).flow.route.cm.run.owed.length;
     o.store = JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])));
     return o;`);
@@ -40,7 +40,8 @@ const HELP = `window.MD = (() => {
   /* 3. refresh with the payout still owed */
   const B = await makePage(file, "md2", { html, local: JSON.parse(r2.store) });
   await sleep(200); B.ev(HELP);
-  const r3 = J(B, `const t0 = META.total; const ok = runResume(); wkFlush(); const run = g.route.cm.run; const once = META.total - t0; wkFlush(); wkFlush();
+  /* Audit 2 07.42: the unsaved payout is also kept on the device, so the page load itself may settle it before the resume; either way once */
+  const r3 = J(B, `const t0 = ${r2.total}; const ok = runResume(); wkFlush(); const run = g.route.cm.run; const once = META.total - t0; wkFlush(); wkFlush();
     return { ok, owed: run.owed.length, once, twice: META.total - t0 };`);
   check("after a refresh the resumed run settles what was owed once", r3.ok && r3.owed === 0 && r3.once > 0 && r3.twice === r3.once, r3);
   const r4 = J(B, `const run = g.route.cm.run, key = run.paid[run.paid.length - 1], e = g.wkEv.find(x => x.mk === key);
