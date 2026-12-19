@@ -1,6 +1,6 @@
 # BBI Audit 2 · Implementation review
 
-> **19 December 2026 · Hold Testing 1.** [Independent re-audit of c02c970](BBI-Audit-2-Reaudit.md) updates the 106 repair verdicts and Task 18 evidence. Of 106 items, 76 are verified, 23 partial, 2 missing and 5 incorrect. Rejoin and visitor projectiles remain open outside that total. The earlier baseline below is preserved for traceability.
+> **19 December 2026 · Hold Testing 1.** [Independent follow-up through 6b14f5b](BBI-Audit-2-Followup.md) supersedes the [previous 106-item review](BBI-Audit-2-Reaudit.md). Of 106 items, 79 are verified, 22 partial, 2 missing and 3 incorrect. See X1–X3 for reproducible failures and the browser evidence section for rejoin limits. The original baseline remains below.
 
 ## Independent follow-up · hold Testing 1
 
