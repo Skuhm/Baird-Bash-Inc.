@@ -228,11 +228,20 @@ const check = (name, ok, info) => {
     check("no practice, no old wave battle and no 180-second showdown after more than 3 minutes", reg.every((x) => x.sec > 180 && !x.fin && !x.final && !x.res && !x.practice && x.watch && x.watch.practice === 0 && x.watch.battle === 0), reg);
 
     /* ---------- 3. the invasion: into the guest's fight once the guest has hurt an enemy ---------- */
+    /* test aid: from here until the host's visit damage is read back, the medic heals only the guest's own run (seat 1), so the
+       host's health on coming home is what the visit left (the medic would otherwise top the host up below 60%) */
+    await medic(two, [1]);
     await until(async () => { const s = (await pst(A)).last; return s && !s.ui && s.home && s.trans <= 0 && s.scene === "hub"; }, 120000, "host free in the hub");
-    await until(() => rs(B, "g.scene !== 'hub' && !g.ui && g.enemies.some(e => !e.dead && e.hp < e.maxHp && !(e.spawnT > 0))"), 400000, "guest hurts an enemy");
-    await plan(B, { hold: true });
-    await sleep(400);
-    const hurt = await J(B, "g.enemies.filter(e => !e.dead && e.hp < e.maxHp).map(e => [e.id, e.type, Math.round(e.hp * 10) / 10, Math.round(e.maxHp)])");
+    /* the hurt enemy is read once the guest holds still; if it died in between, the guest fights on and it is read again */
+    let hurt = [];
+    for (let tryN = 0; tryN < 6 && !hurt.length; tryN++) {
+      if (tryN) await plan(B, { hold: false });
+      await until(() => rs(B, "g.scene !== 'hub' && !g.ui && g.enemies.some(e => !e.dead && e.hp < e.maxHp && !(e.spawnT > 0))"), 400000, "guest hurts an enemy");
+      await plan(B, { hold: true });
+      await sleep(400);
+      hurt = await J(B, "g.enemies.filter(e => !e.dead && e.hp < e.maxHp).map(e => [e.id, e.type, Math.round(e.hp * 10) / 10, Math.round(e.maxHp)])");
+      out.notes = out.notes || []; out.notes.push("hurt read " + (tryN + 1) + ": " + JSON.stringify(hurt));
+    }
     out.ev.enemyBeforeEntry = hurt;
     await shot(B, "05-guest-hurt-enemy-before-entry");
     const home0 = JSON.parse((await at(two, 0, WORLD, "home before leaving")).recs[0][0]);
@@ -282,6 +291,7 @@ const check = (name, ok, info) => {
     const same = (x) => JSON.stringify([x.scene, x.area, x.room, x.step, x.gold, x.en, x.hz, x.props, x.insp, x.powers, x.charms]);
     check("the host's home run resumes exactly as it was left (room, step, enemies, hazards, props, gold, build), with the ticket still spent", me0 && me0[4] === "0000" && !me0[3] && same(hh) === same(home0), { me0, before: same(home0), after: same(hh) });
     check("the damage the host took on the visit stays", sent.length && Math.abs(me0[2] - sent[sent.length - 1][1]) < 0.2, { me0, sent });
+    await medic(two, [0, 1]);
     check("no gold from the visit: the host's wallet is what they left with", hh.gold === afterBuy.gold, [afterBuy.gold, hh.gold]);
     check("the host is out of the guest's run, which keeps going", !gg.heroes.some((h) => h[0] === 0) && gg.heroes.some((h) => h[0] === 1 && !h[3]));
     await shot(A, "08-host-home-after-retreat");

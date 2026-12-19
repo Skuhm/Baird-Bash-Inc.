@@ -26,7 +26,10 @@ const HELP = `window.DL = (() => {
   function winRoom() { if (g.scene === 'area') areaRoomEnd(true); else if (g.scene === 'boss') { const b = boss(); if (b && !b.dead) bossDie(b); } else roomEnd(true); }
   function waitDoors(max) { for (let i = 0; i < (max || 1200); i++) { step(1); if (g.rdoors || g.trans > 0 || g.mode !== 'play') return true; } return false; }
   function hud() { const gi = goalInfo(); updateHud(); const L = document.getElementById('goalLbl'), F = document.getElementById('goalfill');
-    return { lbl: gi.lbl, f: +(+gi.f).toFixed(4), dom: L ? L.textContent : null, bar: F ? F.style.width : null, words: !document.documentElement.classList.contains('hoNoGoalTxt') }; }
+    /* the clock under the bar (added after f927f49): read it as the default display draws it, words off (html.hoNoGoalTxt) */
+    const C = document.getElementById('goalClock'), H = document.documentElement, had = H.classList.contains('hoNoGoalTxt');
+    let ck = null; if (C) { H.classList.add('hoNoGoalTxt'); ck = { txt: C.textContent, shown: getComputedStyle(C).display !== 'none', lblShown: L ? getComputedStyle(L).display !== 'none' : null }; if (!had) H.classList.remove('hoNoGoalTxt'); }
+    return { lbl: gi.lbl, f: +(+gi.f).toFixed(4), dom: L ? L.textContent : null, bar: F ? F.style.width : null, words: !had, ck }; }
   function read() { return { t: +g.roomT.toFixed(5), done: !!g.roomDone, won: !!g.roomWon, banner: g.bannerText || '', mode: g.mode, hud: hud() }; }
   function where() { return { scene: g.scene, area: g.area, room: g.areaRoom, mini: !!g.mini, kind: g.kind, plan: g.scene === 'area' && g.areaPlan ? g.areaPlan[g.areaStep] : null, view: g.view, stop: g.route ? g.route.stops[g.route.at] && g.route.stops[g.route.at].t : null }; }
   /* one probe from the snapshot S: set the clock to t, step n frames, read after each */
@@ -102,7 +105,9 @@ const HELP = `window.DL = (() => {
     if (!clock && !barEmpties) find.hidden.push([tag, before.hud, r.early && r.early.hud]);
     /* default Settings > Screen: goal words off (the bar alone), so only a bar that runs with the clock shows the deadline */
     const barRuns = r.early && Math.abs(r.early.hud.f - before.hud.f) > 0.01 && Math.abs(before.hud.f - (before.hud.f > 0.5 ? 1 : 0)) < 0.01;
-    if (!barRuns) find.defaultHidden.push([tag, "bar " + (r.early && r.early.hud.f) + " -> " + before.hud.f, before.hud.lbl]);
+    /* or a clock shown under the bar with the words off, ticking: shown on the last frame and earlier, digits that differ */
+    const ckRuns = !!(before.hud.ck && before.hud.ck.shown && /\d/.test(before.hud.ck.txt) && r.early && r.early.hud.ck && r.early.hud.ck.shown && r.early.hud.ck.txt !== before.hud.ck.txt);
+    if (!barRuns && !ckRuns) find.defaultHidden.push([tag, "bar " + (r.early && r.early.hud.f) + " -> " + before.hud.f, before.hud.lbl, "clock under bar " + JSON.stringify(r.early && r.early.hud.ck) + " -> " + JSON.stringify(before.hud.ck)]);
     if (!before.done && /(^|\D)0s\b|\b0:00\b/.test(before.hud.lbl)) find.zeroEarly.push([tag, before.pre, before.hud.lbl]);
     if (before.done) find.wrongWay.push([tag, "ended before its limit frame", before]);
     if (!at.done) find.noResolve.push([tag, at]);
@@ -120,7 +125,7 @@ const HELP = `window.DL = (() => {
   console.log("rooms", rooms.length, "with a deadline", withDl.length, "no deadline", rooms.filter((r) => !r.deadline).length);
   check("every zone was walked: rooms entered in all " + ZONES.length + " zones", new Set(rooms.map((r) => r.zone)).size === ZONES.length, [...new Set(rooms.map((r) => r.zone))]);
   check("every room with a deadline shows it while it runs (a clock in the goal words, or a goal bar that empties with time)", !find.hidden.length, find.hidden);
-  check("with the default goal display (bar only, words off), every deadline shows on the goal bar as it runs", !find.defaultHidden.length, find.defaultHidden);
+  check("with the default goal display (bar only, words off), every deadline shows on the goal bar or the clock under it as it runs", !find.defaultHidden.length, find.defaultHidden);
   check("at limit minus one frame no goal HUD already reads zero while the room is live", !find.zeroEarly.length, find.zeroEarly);
   check("no room ends on time before its limit frame", !find.wrongWay.length, find.wrongWay);
   check("every room resolves on its limit frame", !find.noResolve.length, find.noResolve);

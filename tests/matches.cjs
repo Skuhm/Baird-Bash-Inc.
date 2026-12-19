@@ -139,10 +139,10 @@ async function start(pages, check) {
       check("P2 enters on the Eviction Order, the ticket is used once and the monsters fight P2", evn.t === 3 && !evn.ig && evn.bag.join("") === "0100", evn);
       await medic(pages, [1, 2]);
       pc.plan.hold = true;
-      pb.plan.hold = false; pb.plan.hunt = true;
+      pb.plan.hold = false; pb.plan.hunt = true; pb.plan.target = 0;   /* the evictor hunts the invader P1 */
       await until(() => pages.every((P) => isOut(P, 0)), 240000, "P1 falls");
       check("the invader's death is final on every client", pages.every((P) => isOut(P, 0)));
-      pb.plan.hunt = false; pb.plan.hold = true;
+      pb.plan.hunt = false; pb.plan.hold = true; delete pb.plan.target;
       await until(() => wid(B) === 1, 30000, "P2 sent home when the threat clears");
       check("with the invader gone, the evictor goes home on its own", wid(B) === 1 && rs(B, "RS.lp && !RS.lp.mwOut"));
       try { await until(() => /You are out/.test(hud(A)), 5000, "P1 HUD"); } catch (e) { /* the check below records it */ }

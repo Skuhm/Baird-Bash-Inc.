@@ -136,8 +136,10 @@ function pilot(P, plan) {
       const near = (list) => list.map((q) => [Math.hypot(q[0] - s.x, q[1] - s.z), q]).sort((a, b) => a[0] - b[0])[0];
       const low = s.hp < s.max * 0.45;
       if (dashT > 0) { dashT--; I().dash = false; }
-      if (plan.hunt && s.rivals.length) {
-        const [d, q] = near(s.rivals);
+      /* plan.target: hunt only that seat (an evictor hunts the invader, not the defender it stands beside) */
+      const prey = plan.target == null ? s.rivals : s.rivals.filter((q) => q[2] === plan.target);
+      if (plan.hunt && prey.length) {
+        const [d, q] = near(prey);
         if (d < 1.0) go(s, q[0] + (q[1] - s.z) * 0.6, q[1] - (q[0] - s.x) * 0.6, true, false);
         else go(s, q[0], q[1], d < 1.8, d > 2.2 && t % 6 < 3);
       } else if (s.scene === "hub") {
