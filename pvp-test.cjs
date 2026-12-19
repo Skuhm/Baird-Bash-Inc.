@@ -50,7 +50,7 @@ const g={L:0,view:'top',scene:'room',t:0,bl:{},enemies:[],props:[],hitstop:0,bol
 const W=5,D=5,SLOTS=0,geo={},M={},scene={},add=()=>({position:{set(){}},rotation:{}});
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const noop=()=>{},burst=noop,pop=noop,sfx=noop,shake=noop,rm=noop;
-const sharedPool=()=>0,hasMast=()=>false,hasInsp=hasMast,critChance=()=>0,PR=()=>1;
+const sharedPool=()=>0,mysPool=()=>0,hasMast=()=>false,hasInsp=hasMast,critChance=()=>0,PR=()=>1;
 const isBossFoe=hasMast,emptySlots=()=>5,angDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 let versus={},wall=false;
 const propAt=()=>wall,hitProp=noop;
