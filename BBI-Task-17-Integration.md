@@ -66,7 +66,8 @@ Task 17 of BBI-Claude-Tasks-10-18.md, from BBI-Planning-3-Handoff.md section 17.
 | Crossroads in a shared run | plain (no personal variants); Break Room amenities: none |
 | Task 16 encounters | drawn from a blank profile (same on every phone); gifts to the toucher; what was seen settles to each present player's File |
 | Unmarked elevator | appears by the host's File; voted like any door; the in-run reward is the same for every hero |
-| Night custodian, File desk, Records request | solo only |
+| Night custodian | solo only |
+| File desk, Records request | each phone, for its own hero and its own File, without holding the run (Audit 2 16.22, after Task 17) |
 | Builds, purchases, respec, rewards, activities, Wagers | personal |
 
 ## Checks (jsdom; NODE_PATH = jsdom 24.1.3, three 0.128.0, peer 1.0.2, peerjs 1.5.5)
