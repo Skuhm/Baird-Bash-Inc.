@@ -130,8 +130,10 @@ const HELP = `window.ST = (() => {
         const from = ZONES[(ZONES.indexOf(z) + 3) % ZONES.length];
         const B = { t, z };
         /* the same stop loaded fresh, for comparison */
-        await ev(P, "ST.cap.snap = null; ST.cap.want = true; __T.route({ stops: [" + JSON.stringify(B) + ", { t: 'chair' }], hub: false }, 1); 1");
+        /* a run that starts at this stop opens with its first Inspiration pick: it is answered first, then the next playable frame is read */
+        await ev(P, "ST.cap.snap = null; ST.cap.want = false; __T.route({ stops: [" + JSON.stringify(B) + ", { t: 'chair' }], hub: false }, 1); 1");
         await waitRoom(30000, "fresh " + z + " " + t);
+        await ev(P, "ST.cap.want = true; 1");
         await until(() => J(P, "!!ST.cap.snap"), 5000, "fresh cap");
         const fresh = await J(P, "ST.cap.snap");
         /* the run under test */
@@ -165,38 +167,45 @@ const HELP = `window.ST = (() => {
         const view = await J(P, "g.view");
         const m = {};
         const pos = () => J(P, "[+g.p.x.toFixed(2), +(g.p.y || 0).toFixed(2), +g.p.z.toFixed(2)]");
-        let a = await pos(); await hold("KeyD", 650); let b = await pos(); m.right = +(b[0] - a[0]).toFixed(2);
-        a = await pos(); await hold("KeyA", 650); b = await pos(); m.left = +(b[0] - a[0]).toFixed(2);
-        if (view === "top") { a = await pos(); await hold("KeyW", 650); b = await pos(); m.up = +(b[2] - a[2]).toFixed(2); }
+        /* Drum Vaults moves on the beat, one tile a step: its keys are held long enough to span beats */
+        const HOLD = z === "drum" ? 1600 : 650, MIN = z === "drum" ? 0.9 : 0.4;
+        let a = await pos(); await hold("KeyD", HOLD); let b = await pos(); m.right = +(b[0] - a[0]).toFixed(2);
+        a = await pos(); await hold("KeyA", HOLD); b = await pos(); m.left = +(b[0] - a[0]).toFixed(2);
+        if (view === "top") { a = await pos(); await hold("KeyW", HOLD); b = await pos(); m.up = +(b[2] - a[2]).toFixed(2); }
         a = await pos(); await P.keyboard.down("Space"); await sleep(180); const top = await pos(); await P.keyboard.up("Space"); await sleep(500); m.jump = +(top[1] - a[1]).toFixed(2);
         const camNdc = await J(P, "ST.heroNdc()");
-        const s0 = await J(P, "({ shots: g.shots.length, n: window.__shotN | 0 })");
-        await ev(P, "window.__shotN = 0; window.__shotMax = 0; window.__shotT = setInterval(() => { window.__shotMax = Math.max(window.__shotMax, g.shots.length); }, 30); 1");
+        /* shots fired: the run's own shot counter (g.ad.shots, counted by every hero gun) and the hero bolts in flight */
+        const s0 = await J(P, "({ shots: (g.ad && g.ad.shots) | 0, bolts: g.bolts.length, ammo: g.p.ammo })");
+        await ev(P, "window.__shotMax = 0; window.__shotT = setInterval(() => { window.__shotMax = Math.max(window.__shotMax, g.bolts.length); }, 30); 1");
         await hold("KeyL", 900);
-        m.shotsMax = await J(P, "(clearInterval(window.__shotT), window.__shotMax)");
-        m.shots0 = s0.shots;
+        m.boltsMax = await J(P, "(clearInterval(window.__shotT), window.__shotMax)");
+        const s1 = await J(P, "({ shots: (g.ad && g.ad.shots) | 0, ammo: g.p.ammo })");
+        m.shotsFired = s1.shots - s0.shots; m.ammo = [s0.ammo, s1.ammo];
+        m.shotsMax = m.shotsFired; m.shots0 = 0;
         await hold("KeyJ", 400);
-        const moved = view === "top" ? Math.abs(m.right) > 0.4 && Math.abs(m.left) > 0.4 && Math.abs(m.up) > 0.4 && m.right > 0 && m.left < 0 : Math.abs(m.right) > 0.4 && Math.abs(m.left) > 0.4 && m.right > 0 && m.left < 0;
+        const moved = view === "top" ? Math.abs(m.right) >= MIN && Math.abs(m.left) >= MIN && Math.abs(m.up) >= MIN && m.right > 0 && m.left < 0 : Math.abs(m.right) >= MIN && Math.abs(m.left) >= MIN && m.right > 0 && m.left < 0;
         check(id, `${z} ${t}: the hero moves with the real keys (${view} view: D right ${m.right}, A left ${m.left}${view === "top" ? ", W " + m.up : ""}; Space height ${m.jump})`, moved, m);
         /* the default Screen setting is "clear": the health bar is hidden and health shows by the hero when it changes (HUDO.hp 0), so
            health is read from its text; the goal bar is always on (its words are off by default, gtxt 0) */
         check(id, `${z} ${t}: the HUD is up (goal bar with the stop's own goal, health readout)`, hud1.hud && hud1.goal && !!hud1.lbl && /HP/.test(hud1.hptxt), { hud0, hud1 });
         check(id, `${z} ${t}: the camera follows the hero after moving (screen position ${JSON.stringify(camNdc)})`, onScreen(camNdc), { camNdc, entryCam: await J(P, "ST.cap.cam") });
-        if (z === "bullet") check(id, `${z} ${t}: room-specific shooting: holding the shoot key fires shots (most on screen ${m.shotsMax})`, m.shotsMax > m.shots0, m);
-        else note(z + " " + t + " shooting", { shotsMax: m.shotsMax, before: m.shots0 });
+        if (z === "bullet") check(id, `${z} ${t}: room-specific shooting: holding the shoot key fires the zone's gun (${m.shotsFired} shots, ammo ${m.ammo.join(' to ')})`, m.shotsMax > m.shots0, m);
+        else note(z + " " + t + " shooting", { fired: m.shotsFired, boltsMax: m.boltsMax, ammo: m.ammo });
         /* a 15 s fight with the test player */
         const f0 = await J(P, "(() => { const e = ST.bossFoe(); return { hp: e ? e.hp : null, max: e ? e.maxHp : null, type: e ? e.type : null, x: g.p.x, z: g.p.z, rt: g.roomT }; })()");
         await ev(P, "window.__fx = { teles: 0, haz: 0, sts: {}, moved: 0, x0: g.p.x, z0: g.p.z }; window.__fxT = setInterval(() => { const F = window.__fx; const e = ST.bossFoe(); if (e) F.sts[String(e.st || e.phase)] = 1; F.teles = Math.max(F.teles, g.teles.length + g.bullets.length); F.haz = Math.max(F.haz, g.hazards.length + g.rings.length); F.moved = Math.max(F.moved, Math.hypot(g.p.x - F.x0, (g.view === 'side' ? (g.p.y || 0) : g.p.z) - F.z0)); }, 60); 1");
+        /* the fight runs until 10 s of game time have passed (25 s of wall time at most: a loaded machine slows the game clock) */
         await L.pilot(P, { solo: true, buy: -1 });
-        await sleep(15000);
+        const tEnd = Date.now() + 25000;
+        while (Date.now() < tEnd && (await J(P, "g.roomT - " + f0.rt)) < 10) await sleep(500);
         await L.stopPilots([P]);
         const fx = await J(P, "(clearInterval(window.__fxT), window.__fx)");
         const f1 = await J(P, "(() => { const e = ST.bossFoe(); return { hp: e ? e.hp : null, rt: g.roomT, done: !!g.roomDone, mode: g.mode, vault: typeof TVV !== 'undefined' && TVV.cracks ? TVV.cracks.length : null }; })()");
         await blank(id + "-" + z + "-" + t + "-2-fight");
         const met = { zone: z, t, view, boss: f0.type, dmg: f0.hp !== null && f1.hp !== null ? +(f0.hp - f1.hp).toFixed(1) : null, maxHp: f0.max, ran: +(f1.rt - f0.rt).toFixed(1), tells: fx.teles, hazards: fx.haz, states: Object.keys(fx.sts), moved: +fx.moved.toFixed(2), keys: m };
         out.metrics.push(met);
-        check(id, `${z} ${t}: the fight runs (15 s of wall time) with its boss acting (states ${met.states.join("/")}, tells ${met.tells}, hazards ${met.hazards}; test player moved ${met.moved}, damage ${met.dmg})`,
-          !!f0.type && met.ran >= 8 && (met.states.length > 1 || met.tells > 0 || met.hazards > 0) && f1.mode === "play", met);
+        check(id, `${z} ${t}: the fight runs 10 s of game time with its boss acting (states ${met.states.join("/")}, tells ${met.tells}, hazards ${met.hazards}; test player moved ${met.moved}, damage ${met.dmg})`,
+          !!f0.type && met.ran >= 9 && (met.states.length > 1 || met.tells > 0 || met.hazards > 0) && f1.mode === "play", met);
         /* the win and what it pays, read twice to see it pays once */
         await unheal();
         const p0 = await J(P, "({ gold: g.gold, ev: (g.wkEv || []).length, ad: g.areasDone.length, hp: (g.p.hp = Math.max(1, Math.round(g.p.maxHp / 2))) })");
@@ -219,12 +228,19 @@ const HELP = `window.ST = (() => {
           { gold: pay.gold, kinds: pay.kinds, evs: pay.evs, areasDone: pay.areasDone, healed: pay.healed, later: pay2 });
         /* the doors, and the walk on: the test player walks into the first door */
         await L.pilot(P, { solo: true, buy: -1, stops: [2] });
-        const at = await until(() => J(P, "g.route.at >= 2 ? g.route.at : 0"), 40000, "next stop").catch(() => 0);
+        let at = await until(() => J(P, "g.route.at >= 2 ? g.route.at : 0"), 40000, "next stop").catch(() => 0);
         await L.stopPilots([P]);
+        let byTest = false;
+        if (!at) {
+          /* the simple test player could not reach a door (Drum Vaults: it does not move on the beat): the door is taken by test call */
+          aid("a door taken by test call where the test player could not walk to one in 40 s");
+          byTest = true; await ev(P, "takeDoor(g.rdoors[0]); 1");
+          at = await until(() => J(P, "g.route.at >= 2 && g.trans <= 0 ? g.route.at : 0"), 20000, "next stop by test").catch(() => 0);
+        }
         const nx = await J(P, "({ at: g.route.at, s: ST.snap() })");
         const s = nx.s;
-        check(id, `${z} ${t}: three doors open in the arena and the hero walks through one cleanly (merchant hub, zone leftovers gone)`,
-          pay.doors.join() === "stop:2,stop:3,stop:4" && pay.free && pay.apart && at === 2 && s.scene === "hub" && s.area === null && s.floor && !s.crOn && !s.drLive && !s.plunge && !s.vault && !s.curse && s.sword,
+        check(id, `${z} ${t}: three doors open in the arena and the hero ${byTest ? "goes (door taken by test call)" : "walks"} through one cleanly (merchant hub, zone leftovers gone)`,
+          pay.doors.join() === "stop:2,stop:3,stop:4" && pay.free && pay.apart && [2, 3, 4].includes(at) && s.scene === "hub" && s.area === null && s.floor && !s.crOn && !s.drLive && !s.plunge && !s.vault && !s.curse && s.sword,
           { doors: pay.doors, free: pay.free, apart: pay.apart, at, next: s });
         const errs = P.errors.length;
         check(id, `${z} ${t}: no page error`, errs === 0, P.errors.slice(-3));

@@ -3,7 +3,8 @@
 // players join one room by its code with bots off. Stand-ins for this test machine's network only: a local PeerJS link server replaces
 // the public one and the public relay list is emptied, so browsers link directly over WebRTC on this computer.
 // Lab network shim (page code, labelled as a test aid wherever used): every outgoing WebRTC data channel message can be delayed (lag,
-// jitter) or dropped (a cut link), as tests/net-lab.cjs does for jsdom clients. Off unless a test turns it on.
+// jitter), or a page cut off (down: nothing out, deaf: nothing in), as tests/net-lab.cjs does for jsdom clients. During a cut a reliable channel
+// keeps its messages and delivers them in order afterwards, as a real reliable link does; the unreliable fast lane loses them. Off unless a test turns it on.
 // Usage from a test: const L = await require("./lab.cjs").lab({ out: "/tmp/x" }); ... await L.finish();
 "use strict";
 const fs = require("fs"), path = require("path");
@@ -13,13 +14,27 @@ const { PILOT } = require("../browser-pilot.cjs");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const NETSHIM = `(() => { if (window.__net) return; const S = RTCDataChannel.prototype.send;
-  const N = window.__net = { lag: 0, jit: 0, down: false, sent: 0, dropped: 0, delayed: 0 }; const last = new WeakMap();
+  /* down: nothing goes out; deaf: nothing comes in. As on a real cut link, a reliable (ordered, resending) channel keeps what it could not
+     deliver and hands it over in order once the link is back; an unreliable channel (the game's fast lane) loses it */
+  const N = window.__net = { lag: 0, jit: 0, down: false, deaf: false, sent: 0, dropped: 0, delayed: 0, unheard: 0, held: 0, heard: 0 }; const last = new WeakMap();
+  const rel = ch => ch.ordered !== false && ch.maxRetransmits === null && ch.maxPacketLifeTime === null;
+  const outQ = [], inQ = [];
+  setInterval(() => {
+    if (!N.down) while (outQ.length) { const [ch, d] = outQ.shift(); if (ch.readyState === 'open') { try { S.call(ch, d); N.sent++; } catch (e) { N.dropped++; } } }
+    if (!N.deaf) while (inQ.length) { const [ch, fn, ev] = inQ.shift(); try { fn.call(ch, ev); N.heard++; } catch (e) { /* the handler's own error */ } }
+  }, 20);
+  const OD = Object.getOwnPropertyDescriptor(RTCDataChannel.prototype, 'onmessage');
+  const hear = (ch, fn, ev) => { if (N.deaf || inQ.length) { if (rel(ch)) { inQ.push([ch, fn, ev]); N.held++; } else N.unheard++; return; } return fn.call(ch, ev); };
+  if (OD && OD.set) Object.defineProperty(RTCDataChannel.prototype, 'onmessage', { configurable: true, enumerable: OD.enumerable, get() { return OD.get.call(this); },
+    set(fn) { OD.set.call(this, typeof fn === 'function' ? function (ev) { return hear(this, fn, ev); } : fn); } });
+  const AE = RTCDataChannel.prototype.addEventListener;
+  RTCDataChannel.prototype.addEventListener = function (type, fn, o) { if (type === 'message' && typeof fn === 'function') { const f = fn; fn = function (ev) { return hear(this, f, ev); }; } return AE.call(this, type, fn, o); };
   RTCDataChannel.prototype.send = function (d) {
-    if (N.down) { N.dropped++; return; }
+    if (N.down || outQ.length) { if (rel(this)) { outQ.push([this, d]); N.held++; } else N.dropped++; return; }
     if (!N.lag && !N.jit) { N.sent++; return S.call(this, d); }
     const now = performance.now(), t = Math.max(last.get(this) || 0, now + N.lag + (Math.random() * 2 - 1) * N.jit); last.set(this, t);
     const ch = this; N.delayed++;
-    setTimeout(() => { if (N.down) { N.dropped++; return; } if (ch.readyState === 'open') { try { S.call(ch, d); N.sent++; } catch (e) { N.dropped++; } } }, Math.max(0, t - now));
+    setTimeout(() => { if (N.down) { if (rel(ch)) { outQ.push([ch, d]); N.held++; } else N.dropped++; return; } if (ch.readyState === 'open') { try { S.call(ch, d); N.sent++; } catch (e) { N.dropped++; } } }, Math.max(0, t - now));
   }; })();`;
 
 async function lab(opts = {}) {
