@@ -1893,6 +1893,7 @@ function setGate(i, open, color) {
 
 /* ----- hub props: the charm stall and lamps ----- */
 const hubG = new THREE.Group(); floorG.add(hubG);
+const HUB_LAMPS = [];
 const STALL = { x: W - 1.9, z: 1.6, r: 0.75 };
 {
   /* the stall itself is built from blocks in 2c-vc.js */
@@ -1900,8 +1901,9 @@ const STALL = { x: W - 1.9, z: 1.6, r: 0.75 };
   add(hubG, geo.outline, basic(0xffd166, 0.8), STALL.r, 1, STALL.r, STALL.x, 0.025, STALL.z);
   [[-W + 0.9, 2.5], [-W + 0.9, -2.5], [W - 0.9, -2.5]].forEach(p => {
     add(hubG, geo.cyl, lam(0x3a3450), 0.12, 1.4, 0.12, p[0], 0.7, p[1]);
-    add(hubG, geo.sphere, basic(0xffe08a), 0.2, 0.2, 0.2, p[0], 1.5, p[1]);
-    add(hubG, geo.circle, basic(0xffe08a, 0.12, true), 1.1, 1, 1.1, p[0], 0.015, p[1]);
+    const bulb = add(hubG, geo.sphere, basic(0xffe08a), 0.2, 0.2, 0.2, p[0], 1.5, p[1]);
+    const glow = add(hubG, geo.circle, basic(0xffe08a, 0.12, true), 1.1, 1, 1.1, p[0], 0.015, p[1]);
+    HUB_LAMPS.push({ x: p[0], z: p[1], bulb, glow });   // Task 15: one may be dark (the dark lamp puzzle)
   });
   add(hubG, geo.circle, basic(0x2a2240, 0.6), 1.6, 1, 1.6, 0, 0.012, 1.2);
   add(hubG, geo.outline, basic(0xb06bff, 0.5), 1.6, 1, 1.6, 0, 0.014, 1.2);
@@ -7064,6 +7066,7 @@ function clearWorld() {
   hero.arc.visible = false; g.arc = null;
   g.zone = null; g.meter = 0;
   if (!g.lamps) g.lamps = []; clearList(g.lamps); g.shaftBoss = false; g.biome = 0; g.chutes = []; g.storm = null;
+  secClear();   // Task 15: a Room's glint or stuck employee
   [zoneFill, zoneRing, zoneNext, zoneBeam].forEach(m => { m.visible = false; });
 }
 function alive() { let n = 0; for (const e of g.enemies) if (!e.dead) n++; return n; }
@@ -7170,7 +7173,8 @@ function newRun(level, practice, route) {
     else { const k = ['brawl', 'hold', 'storm', 'boss', 'mini'][practice.room]; if (k === 'boss') enterBoss(); else enterRoom({ kind: k, reward: null }); }
     return;
   }
-  if (!route && mapWanted()) route = CampaignMap.forGame({ runId: g.runId, wins: META.wins });   // Task 6: a solo campaign walks the branching map
+  g.secRun = { memo: false, res: [] }; g.secRoomN = -1; g.secPads = {}; g.memoQ = null; g.secMsg = '';   // Task 15: this run's memo, rescues and pads
+  if (!route && mapWanted()) route = CampaignMap.forGame({ runId: g.runId, wins: META.wins, secrets: m => secPlan(m) });   // Task 6: a solo campaign walks the branching map (Task 15: with its secret overlay)
   if (route) routeStart(route);   // Task 5: a route (the map's, or a test's) in place of the crossroads
   else { g.stage = 'cross'; enterHub(true); }
   if (mapCm()) hint('Pause (or M) shows your map');
@@ -7238,13 +7242,15 @@ function enterHub(first) {
   setView('top'); if (Math.abs(W - HUB_W) > 1e-3 || Math.abs(D - HUB_D) > 1e-3 || floorCarve) buildFloor(HUB_W, HUB_D);
   setPalette('hub'); hubG.visible = true;
   placeTopAll();
-  g.doors = g.stage === 'merchant' || g.stage === 'break' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
+  g.doors = g.stage === 'merchant' || g.stage === 'break' || g.stage === 'lostfound' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
   gates.forEach((G, i) => setGate(i, false));
   g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); setGate(i, true, d.kind === 'stop' ? stopColor(g.route.stops[d.stop]) : d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' || d.kind === 'final' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
   restock();
   g.onMat = false; g.shopHealed = false;
   buildSigns();
+  secHub();   // Task 15: the Crossroads variant, a hub puzzle and a revealed side door
   if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? (g.route.test ? 'TEST ROUTE' : 'THE RUN STARTS') : 'UTILITY CLOSET', (g.route && g.route.at < 0 ? 'Shop on the right' : 'The shady merchant is on the right') + ', then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
+  else if (g.stage === 'lostfound') banner('LOST & FOUND', 'Your secret found it. The counter is on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'break') banner('BREAK ROOM', 'Safe here. Rest on the mat on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'cross' && finalDue()) banner('FINAL BOSS', 'All ' + runLen() + ' zones beaten. Gear up at the stall, then take the gold door to the Chairman.', 0, 3.4);
   else if (g.stage === 'cross' && !g.areasDone.length) banner('FIRST AREA', (g.doors.length > 1 ? 'Pick where this run starts.' : 'Your run starts here.') + ' Shop on the right.', 0, 3.2);
@@ -7406,7 +7412,7 @@ function doorSpots(n) {
   const snap = A && A.doorSnap ? (x, z) => A.doorSnap(x, z) : (x, z) => [x, z];
   /* the doors stand at the far end of the room, the same spot on every player's screen (a friend sees the host walk into the same door) */
   const ax = 0, az = clamp(-D + 2.2, -D + 1.3, D - 1.3);
-  const pref = n === 1 ? [[ax, az]] : n === 2 ? [[ax - 1.5, az], [ax + 1.5, az]] : [[ax - 2.6, az + 0.4], [ax, az], [ax + 2.6, az + 0.4]];
+  const pref = n === 1 ? [[ax, az]] : n === 2 ? [[ax - 1.5, az], [ax + 1.5, az]] : [[ax - 2.6, az + 0.4], [ax, az], [ax + 2.6, az + 0.4]].concat(n >= 4 ? [[ax, az + 2.4]] : []);   // Task 15: a secret's fourth door stands nearer
   const out = [], far = (x, z) => out.every(o => Math.hypot(o[0] - x, o[1] - z) >= 1.7);
   for (const q of pref) {
     let best = null;
@@ -19804,7 +19810,7 @@ function areaDoorColor(id) { return AREAS[id] ? AREAS[id].color : 0xffffff; }
      stopSettle()         record the current stop as done, once (main bosses also go into g.areasDone, which the Workshop reads)
      stopClear()          settle, then open one door per routeNext() stop (in the room, or straight on when none fits) */
 const STOP_ZONES = ['crawl', 'swarm', 'crucible', 'trials', 'bullet', 'drum', 'plunge', 'vault'];
-const STOP_T = { stretch: 1, merchant: 1, break: 1, mini: 1, boss: 1, chair: 1 };
+const STOP_T = { stretch: 1, merchant: 1, break: 1, mini: 1, boss: 1, chair: 1, lostfound: 1, detour: 1 };   // Task 15: two hidden stops, reached only by a revealed secret
 /* what a player who has never been in the zone needs before its mini boss or boss (its controls), from the zone's own first-room hints */
 const STOP_PRIMER = {
   bullet: 'Hold ATTACK to shoot the way you face. DASH rolls through fire. DASH + ATTACK: blank.',
@@ -19823,7 +19829,9 @@ function stopNextOf(R, i) {
   if (!S || S.t === 'chair') return [];
   return (Array.isArray(S.next) ? S.next : i + 1 < R.stops.length ? [i + 1] : []).slice(0, 3);
 }
-function routeNext() { return routeOn() ? stopNextOf(g.route, g.route.at) : []; }
+function routeNext() { return routeOn() ? stopNextOf(g.route, g.route.at).concat(secExits(g.route.at)) : []; }   // Task 15: plus revealed secret exits
+/* stops that count toward the route's length (Assignments and fights); services and secret stops do not */
+function stopCounts(S) { return !!S && S.t !== 'merchant' && S.t !== 'break' && S.t !== 'lostfound' && S.t !== 'detour'; }
 function routeCheck(R) {
   if (!R || !Array.isArray(R.stops) || !R.stops.length || R.stops.length > 96) return 'stops: 1 to 96';
   const n = R.stops.length, okI = (v, lo) => Number.isInteger(v) && v > lo && v < n;
@@ -19833,8 +19841,11 @@ function routeCheck(R) {
     if (!S || !STOP_T[S.t]) return 'stop ' + i + ': type';
     if ((S.t === 'stretch' || S.t === 'mini' || S.t === 'boss') && STOP_ZONES.indexOf(S.z) < 0) return 'stop ' + i + ': zone';
     if (S.t === 'stretch' && !(Number.isInteger(S.n) && S.n >= 3 && S.n <= 5)) return 'stop ' + i + ': 3 to 5 rooms';
-    if (S.next !== undefined && (S.t === 'chair' || !Array.isArray(S.next) || !S.next.length || S.next.length > 3 || !S.next.every(v => okI(v, i)))) return 'stop ' + i + ': next';
-    if ((S.t === 'merchant' || S.t === 'break') && !stopNextOf(R, i).length) return 'stop ' + i + ': a ' + (S.t === 'break' ? 'Break Room' : 'merchant') + ' needs a way on';
+    if (S.t === 'detour' && (STOP_ZONES.indexOf(S.z) < 0 || S.n !== 1)) return 'stop ' + i + ': a detour is one Room of a zone';
+    // a secret stop (Task 15) sits after the ordinary ones, so its way on may point back up the list
+    if (S.next !== undefined && (S.t === 'chair' || !Array.isArray(S.next) || !S.next.length || S.next.length > 3 || !S.next.every(v => okI(v, S.sec ? -1 : i) && v !== i))) return 'stop ' + i + ': next';
+    if (S.sx !== undefined && (!Array.isArray(S.sx) || S.sx.length > 3 || !S.sx.every(e => e && okI(e.to, -1) && e.to !== i && typeof e.sid === 'string'))) return 'stop ' + i + ': secret exits';
+    if ((S.t === 'merchant' || S.t === 'break' || S.t === 'lostfound') && !stopNextOf(R, i).length) return 'stop ' + i + ': a ' + (S.t === 'break' ? 'Break Room' : S.t === 'lostfound' ? 'Lost & Found' : 'merchant') + ' needs a way on';
   }
   return '';
 }
@@ -19842,6 +19853,8 @@ function stopZoneName(z) { return z === CRAWL ? 'The Crawl' : AREAS[z] ? AREAS[z
 function stopMiniName(z) { return z === CRAWL ? CRAWL_MINI.name : AREAS[z] && AREAS[z].mini ? AREAS[z].mini.name : 'Mini boss'; }
 function stopBossName(z) { return z === CRAWL ? 'The Belfry Keeper' : AREAS[z] && AREAS[z].boss ? AREAS[z].boss.name : 'Boss'; }
 function stopName(S) {
+  if (S.t === 'lostfound') return 'LOST & FOUND';
+  if (S.t === 'detour') return 'VENT CRAWL';
   return S.t === 'merchant' ? 'UTILITY CLOSET' : S.t === 'break' ? 'BREAK ROOM' : S.t === 'chair' ? 'THE CHAIRMAN' : (S.t === 'mini' ? stopMiniName(S.z) : S.t === 'boss' ? stopBossName(S.z) : stopZoneName(S.z)).toUpperCase();
 }
 function stopColor(S) {
@@ -19850,25 +19863,28 @@ function stopColor(S) {
   if (S.t === 'mini') return 0xff6b6b;
   if (S.t === 'merchant') return 0x7ef2c0;
   if (S.t === 'break') return 0x9fd8ff;
+  if (S.t === 'lostfound') return 0xe2c8ff;
   return S.z === CRAWL ? 0xffb84d : areaDoorColor(S.z);
 }
 function stopDoor(i) {
   const S = g.route.stops[i];
   const pf = S.z ? CampaignMap.zoneInfo(S.z) : null, prof = pf && pf.professionName ? pf.professionName + ' · ' : '';
-  const rule = S.t === 'stretch' ? 'Assignment · ' + prof + S.n + ' Rooms · ' + (S.z === CRAWL ? 'Brawl, Hold and Storm' : AREAS[S.z].tag)
+  const rule = S.t === 'stretch' ? 'Assignment · ' + prof + S.n + ' Rooms · ' + (S.z === CRAWL ? 'Brawl, Hold and Storm' : AREAS[S.z].tag) + (secRerouted(S.id) ? ' · rerouted' : '')
+    : S.t === 'lostfound' ? 'Lost & Found · reclaim a pick you passed up, or rebuild, then go on' : S.t === 'detour' ? 'One bonus Room · ' + stopZoneName(S.z) + ' · no Assignment credit, then back to your choices'
     : S.t === 'merchant' ? 'Utility Closet · shady merchant, then go on' : S.t === 'break' ? 'Break Room · safe: rest, pick an activity, go on' : S.t === 'mini' ? 'Manager · ' + stopZoneName(S.z) + mapProf(S.z) : S.t === 'boss' ? 'Director · ' + stopZoneName(S.z) + mapProf(S.z) : 'Chief Executive · every zone at once';
-  const line = [S.t === 'boss' ? '+ boss spoils' : S.t === 'mini' ? '+ mastery or inspiration' : S.t === 'chair' ? '4 phases' : '', mapAhead(S.id)].filter(Boolean).join(' · ');
+  const line = [S.t === 'boss' ? '+ boss spoils' : S.t === 'mini' ? '+ mastery or inspiration' : S.t === 'chair' ? '4 phases' : S.t === 'detour' ? '+ charm' : '', mapAhead(S.id), secKnownAt(S.id)].filter(Boolean).join(' · ');
   return { kind: 'stop', stop: i, name: stopName(S), rule, line, reward: null, from: mapFrom() };
 }
 /* the opening hub and a merchant: the stall, and one gate per stop on offer */
 function routeHubDoors() {
-  const nx = routeNext(), xs = nx.length === 1 ? [GATE_X[1]] : nx.length === 2 ? [GATE_X[0], GATE_X[2]] : GATE_X;
+  // the three gates: ordinary ways on (a hub's secret exit is its side door, Task 15)
+  const nx = routeOn() ? stopNextOf(g.route, g.route.at) : [], xs = nx.length === 1 ? [GATE_X[1]] : nx.length === 2 ? [GATE_X[0], GATE_X[2]] : GATE_X;
   return nx.map((i, k) => ({ x: xs[k], kind: 'stop', stop: i, reward: null, from: mapFrom() }));
 }
 function routeStart(R) {
   const err = routeCheck(R);
   if (err) throw new Error('route: ' + err);
-  const n = R.stops.filter(S => S.t !== 'merchant' && S.t !== 'break').length;
+  const n = R.stops.filter(stopCounts).length;
   g.route = { v: 1, stops: JSON.parse(JSON.stringify(R.stops)), first: (R.first || [0]).slice(0, 3), len: Number.isInteger(R.len) && R.len > 0 ? R.len : n,
     at: -1, done: [], log: [], seen: [], hub: R.hub !== false, test: !!R.test, cm: R.cm ? JSON.parse(JSON.stringify(R.cm)) : null };   // cm: Task 6's map and its run
   g.stopNew = true;
@@ -19885,18 +19901,20 @@ function enterStop(i, from) {
   g.mini = false; g.miniDone = false; g.afterBoss = false; g.winT = 0; g.queue = []; g.reward = null; g.bounty = false; g.doorTaken = false;
   g.twist = null; g.eliteDone = false; g.step = 0; g.areaStep = 0; g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.rvar = 0; g.crawlLen = 3; g.areaRoom = 0;   // areaRoom 3 left over would add boss health to Crawl foes
   g.areaN = g.areasDone.length;
-  g.stage = S.t === 'merchant' ? 'merchant' : S.t === 'break' ? 'break' : 'route';
+  g.stage = S.t === 'merchant' ? 'merchant' : S.t === 'break' ? 'break' : S.t === 'lostfound' ? 'lostfound' : 'route';
   if (S.t === 'merchant') { enterHub(false); return true; }
+  if (S.t === 'lostfound') { lfGrant(svcVisit()); enterHub(false); return true; }   // Task 15: the hidden Lost & Found: Task 11's counter, with a pass for this visit
   if (S.t === 'break') { enterHub(false); breakArrive(); return true; }
   if (S.t === 'chair') { enterFinal(); return true; }
   if (S.z === CRAWL) {
     g.miniDone = true;   // the Crawl's own mini door never opens inside a stop
-    if (S.t === 'stretch') { g.crawlLen = S.n; enterRoom({ kind: 'brawl', reward: 'bless' }); }
+    if (S.t === 'stretch' || S.t === 'detour') { g.crawlLen = S.n; enterRoom({ kind: 'brawl', reward: S.t === 'detour' ? 'charm' : 'bless' }); }
     else if (S.t === 'mini') { g.crawlLen = 1; enterRoom({ kind: 'mini', reward: 'gift' }); }
     else { g.crawlLen = 1; enterBoss(); }
     return true;
   }
   if (S.t === 'stretch') { g.reward = 'bless'; g.areaPlan = areaPlan(S.n); }
+  else if (S.t === 'detour') { g.reward = 'charm'; g.areaPlan = [1]; }   // Task 15: one bonus Room, the zone's middle design
   else g.areaPlan = [S.t === 'mini' ? 4 : 3];
   g.areaLen = g.areaPlan.length;
   enterArea(S.z, g.areaPlan[0]);
@@ -19924,7 +19942,8 @@ function stopClear(won) {
   stopSettle(won);
   const nx = routeNext();
   if (!nx.length) { startTrans(() => endRun(true)); return true; }
-  g.nextDoors = nx.map(stopDoor);
+  const from = g.route.at;
+  g.nextDoors = nx.map(i => secTag(stopDoor(i), from));   // Task 15: a revealed secret exit is a fourth door
   if (g.scene !== 'hub' && openRoomDoors()) return true;
   startTrans(() => enterStop(nx[0]));
   return true;
@@ -19932,17 +19951,18 @@ function stopClear(won) {
 /* how far along the route: the non-merchant stops behind you, plus the share of the current stretch played; 1 at the Chairman */
 function routeProg() {
   const R = g.route, S = curStop();
-  let done = 0; for (const i of R.done) if (R.stops[i] && R.stops[i].t !== 'merchant' && R.stops[i].t !== 'break') done++;
+  let done = 0; for (const i of R.done) if (stopCounts(R.stops[i])) done++;
+  if (R.cm && R.cm.run.sx) done += R.cm.run.sx.skipped.length;   // Task 15: a skipped Assignment still moves the run along (it pays nothing)
   let local = 0;
   if (S && S.t === 'stretch') local = S.z === CRAWL ? (g.step || 0) / Math.max(1, g.crawlLen || 3) : (g.areaStep || 0) / Math.max(1, g.areaLen || 3);
   return clamp((done + local) / Math.max(1, (R.len || 1) - 1), 0, 1);
 }
 function routeLine() {
   const R = g.route, S = curStop();
-  const n = R.done.filter(i => R.stops[i] && R.stops[i].t !== 'merchant' && R.stops[i].t !== 'break').length;
-  const where = !S ? 'start' : S.t === 'merchant' ? 'Utility Closet' : S.t === 'break' ? 'Break Room' : S.t === 'chair' ? 'Chief Executive' : S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : S.t === 'boss' ? 'Director ' + stopBossName(S.z)
+  const n = R.done.filter(i => stopCounts(R.stops[i])).length, sk = R.cm && R.cm.run.sx ? R.cm.run.sx.skipped.length : 0;
+  const where = !S ? 'start' : S.t === 'merchant' ? 'Utility Closet' : S.t === 'break' ? 'Break Room' : S.t === 'lostfound' ? 'Lost & Found' : S.t === 'detour' ? 'Vent crawl, ' + stopZoneName(S.z) : S.t === 'chair' ? 'Chief Executive' : S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : S.t === 'boss' ? 'Director ' + stopBossName(S.z)
     : stopZoneName(S.z) + ' Assignment, Room ' + ((S.z === CRAWL ? g.step : g.areaStep) + 1) + ' of ' + S.n;
-  return n + ' of ' + R.len + ' Assignments and fights · ' + where;
+  return n + ' of ' + R.len + ' Assignments and fights' + (sk ? ' (' + sk + ' skipped)' : '') + ' · ' + where;
 }
 /* ================= BRANCHING CAMPAIGN MAP (Task 6 of BBI-Claude-Tasks.md) =================
    campaign-map.js, copied here as is (node --test campaign-map.test.cjs checks the copy). BBI-World-Map-Plan.md. */
@@ -20452,19 +20472,34 @@ const CampaignMap = (() => {
       at: map.start, cur: null, rev: 0, done: [], owed: [], paid: [], end: null };
     return { map, run };
   }
+  /* ----- the secret overlay (Task 15, secrets.js): map.sx holds hidden Nodes and secret edges outside the ordinary rows; run.sx holds
+     what this run has revealed (open), the Assignments a shortcut skipped and the zones a Hidden Replacement changed. Without map.sx
+     every function below behaves exactly as before. ----- */
+  function nodeOf(map, id) { return (map.nodes && map.nodes[id]) || (map.sx && map.sx.nodes && map.sx.nodes[id]) || null; }
+  function secretEdges(map, run, id) {
+    const sx = map.sx, open = run && run.sx && Array.isArray(run.sx.open) ? run.sx.open : null;
+    return sx && open ? sx.edges.filter(e => e.from === id && open.indexOf(e.sid) >= 0) : [];
+  }
+  // where a run may go from a node: its ordinary links, then the secret edges it has revealed
+  function exits(map, run, id) {
+    const n = nodeOf(map, id); if (!n) return [];
+    const out = n.next.slice();
+    for (const e of secretEdges(map, run, id)) if (out.indexOf(e.to) < 0) out.push(e.to);
+    return out;
+  }
   function choices(map, run) {
     if (run.end || run.cur) return [];
-    return map.nodes[run.at].next.map(id => map.nodes[id]);
+    return exits(map, run, run.at).map(id => nodeOf(map, id));
   }
   // the stops reachable from a node (not counting the node)
   function reach(map, id) {
-    const N = map.nodes, out = new Set(), stack = N[id] ? N[id].next.slice() : [];
-    while (stack.length) { const t = stack.pop(); if (out.has(t)) continue; out.add(t); N[t].next.forEach(x => stack.push(x)); }
+    const out = new Set(), n0 = nodeOf(map, id), stack = n0 ? n0.next.slice() : [];
+    while (stack.length) { const t = stack.pop(); if (out.has(t)) continue; out.add(t); nodeOf(map, t).next.forEach(x => stack.push(x)); }
     return out;
   }
   // the next fight row's opponents still reachable from a node (from a fight: the ones after it)
   function fightsFrom(map, id) {
-    const N = map.nodes; let front = N[id] ? N[id].next.slice() : [];
+    const N = map.nodes, n0 = nodeOf(map, id); let front = n0 ? n0.next.slice() : [];
     const seen = new Set(front);
     while (front.length) {
       const f = front.filter(t => FIGHT[N[t].kind]);
@@ -20478,7 +20513,7 @@ const CampaignMap = (() => {
   function nextFights(map, run) {
     if (run.end) return [];
     const N = map.nodes;
-    if (run.cur && FIGHT[N[run.cur].kind]) return [N[run.cur]];
+    if (run.cur && N[run.cur] && FIGHT[N[run.cur].kind]) return [N[run.cur]];
     return fightsFrom(map, run.cur || run.at);
   }
   function nextFight(map, run) { const f = nextFights(map, run); return f.length ? f[0] : null; }
@@ -20491,11 +20526,11 @@ const CampaignMap = (() => {
   // what a stop holds and where it leads, before it is chosen: its name, tier, zone and Profession, opponent, depth (danger) and the
   // opponents of the next fight it can reach
   function preview(map, id) {
-    const N = map.nodes, n = N[id]; if (!n) return null;
+    const n = nodeOf(map, id); if (!n) return null;
     const B = map.bracket;
     return { id, kind: n.kind, term: term(n.kind), tier: tierOf(n.kind), zone: n.zone ? zoneInfo(n.zone) : null, rooms: n.len || null,
       boss: n.boss || null, home: n.boss && FIGHT[n.kind] && n.kind !== 'chairman' ? zoneInfo(n.boss) : null,
-      depth: depths(map)[id], of: B.stretches + B.fights, next: n.next.slice(), fights: fightsFrom(map, id).map(f => f.id) };
+      depth: map.nodes[id] ? depths(map)[id] : n.depth, of: B.stretches + B.fights, secret: n.sid || null, next: n.next.slice(), fights: fightsFrom(map, id).map(f => f.id) };
   }
   // non-combat Nodes (the merchant, and later services): how many the map generated, how many are still reachable from where the run
   // stands (from the start without a run) and how many were visited. The three are counted apart
@@ -20507,6 +20542,13 @@ const CampaignMap = (() => {
       const k = N[id].kind; if (k === 'start' || k === 'stretch' || FIGHT[k]) continue;
       const o = out[k] || (out[k] = { generated: 0, reachable: 0, visited: 0 });
       o.generated++; if (ahead.has(id)) o.reachable++; if (done.has(id)) o.visited++;
+    }
+    // hidden Nodes (Task 15) counted apart: generated on the map, revealed this run, still reachable (revealed, host ahead) and visited
+    if (map.sx) for (const id in map.sx.nodes) {
+      const n = map.sx.nodes[id], o = (out.hidden || (out.hidden = {}))[n.kind] || (out.hidden[n.kind] = { generated: 0, revealed: 0, reachable: 0, visited: 0 });
+      const open = !!(run && run.sx && run.sx.open.indexOf(n.sid) >= 0), here = run ? (run.cur || run.at) : map.start;
+      o.generated++; if (open) o.revealed++; if (done.has(id)) o.visited++;
+      if (open && !done.has(id) && (n.host === here || ahead.has(n.host))) o.reachable++;
     }
     return out;
   }
@@ -20524,8 +20566,11 @@ const CampaignMap = (() => {
     check(!run.end, 'the run is over');
     check(rev === run.rev, 'stale choice');
     check(!run.cur, 'finish the current stop first');
-    check(map.nodes[run.at].next.indexOf(id) >= 0, 'not a choice from here');
-    const s = clone(run); s.cur = id; s.rev++; return s;
+    check(exits(map, run, run.at).indexOf(id) >= 0, 'not a choice from here');
+    const s = clone(run); s.cur = id; s.rev++;
+    // an Assignment shortcut: the Assignment it passes is recorded as skipped (never cleared, never paid)
+    if (nodeOf(map, run.at).next.indexOf(id) < 0) for (const e of secretEdges(map, run, run.at)) if (e.to === id) for (const k of e.skip) if (s.sx.skipped.indexOf(k) < 0) s.sx.skipped.push(k);
+    return s;
   }
   // rewards: names of what this stop pays (room clear, spoils, gift); they stay owed until settled once each
   function finish(map, run, id, result) {
@@ -20538,7 +20583,7 @@ const CampaignMap = (() => {
       const key = s.runId + ':' + id + ':' + name;
       if (s.owed.indexOf(key) < 0 && s.paid.indexOf(key) < 0) s.owed.push(key);
     }
-    if (map.nodes[id].kind === 'chairman' && res.won !== false) s.end = 'win';
+    if (nodeOf(map, id).kind === 'chairman' && res.won !== false) s.end = 'win';
     return s;
   }
   function settle(run, key) {
@@ -20559,7 +20604,7 @@ const CampaignMap = (() => {
 
   /* ----- the game's stop list (index.html, CAMPAIGN STOPS): { stops, first, len, hub } -----
      Each stop keeps the map node's id; next lists later stops by index. Only approved stops convert: a test fixture never reaches the game. */
-  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', mini: 'mini', main: 'boss', chairman: 'chair' };
+  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', mini: 'mini', main: 'boss', chairman: 'chair', lostfound: 'lostfound', detour: 'detour' };
   function toRoute(map) {
     const ids = [], at = {};
     map.rows.slice(1).forEach(row => row.forEach(id => { at[id] = ids.length; ids.push(id); }));
@@ -20572,6 +20617,23 @@ const CampaignMap = (() => {
       if (t !== 'chair') s.next = n.next.map(x => at[x]);
       return s;
     });
+    // Task 15: hidden Nodes go after every ordinary stop (marked sec), so ordinary indices never move; each stop lists its secret
+    // edges in sx (taken only once revealed). The ordinary next lists stay as they were
+    if (map.sx) {
+      for (const id in map.sx.nodes) { at[id] = ids.length; ids.push(id); }
+      for (const id in map.sx.nodes) {
+        const n = map.sx.nodes[id], t = STOP_OF[n.kind];
+        check(t, 'the game has no stop for ' + n.kind);
+        const s = { t, id, seed: n.seed, sec: n.sid, next: n.next.map(x => at[x]) };
+        if (t === 'detour') { s.z = n.zone; s.n = n.len; }
+        stops.push(s);
+      }
+      for (const e of map.sx.edges) {
+        const i = at[e.from];
+        if (i === undefined) continue;   // the start hosts no secret edge
+        const s = stops[i]; (s.sx || (s.sx = [])).push({ to: at[e.to], sid: e.sid, form: e.form, skip: e.skip.map(x => at[x]) });
+      }
+    }
     const B = map.bracket;
     return { stops, first: map.nodes[map.start].next.map(x => at[x]), len: B.stretches + B.fights, hub: true, map: map.id };
   }
@@ -20583,6 +20645,11 @@ const CampaignMap = (() => {
     check(o && typeof o.runId === 'string' && o.runId, 'a run needs an id');
     const seed = o.seed !== undefined ? u32(o.seed) : hash('map:' + o.runId);
     const s = start({ seed, wins: o.wins, runId: o.runId, fillers: o.fillers || GAME_FILLERS });
+    // Task 15: o.secrets(map) -> { sx, open } lays the secret overlay (from the map alone) and the secrets this run opens on arrival
+    if (typeof o.secrets === 'function') {
+      const P = o.secrets(s.map) || {};
+      if (P.sx) { s.map.sx = P.sx; s.run.sx = { open: (P.open || []).slice(), skipped: [], repl: {}, solved: {} }; }
+    }
     const R = toRoute(s.map); R.cm = { map: s.map, run: s.run };
     return R;
   }
@@ -20607,7 +20674,7 @@ const CampaignMap = (() => {
 
   /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
      look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
-  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mini: 'M', main: 'D', chairman: 'C' };
+  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mini: 'M', main: 'D', chairman: 'C', lostfound: 'L', detour: '~' };
   function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function svg(map, run, look) {
     const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
@@ -20615,16 +20682,35 @@ const CampaignMap = (() => {
     map.rows.forEach((row, i) => row.forEach((id, k) => { pos[id] = { x: Math.round(W * (k + 1) / (row.length + 1)), y: H - P - i * RH }; }));
     const done = new Set(run ? run.done : []), here = run ? (run.cur || run.at) : map.start;
     const ahead = new Set([here]);   // stops still reachable from where you are
-    for (let i = N[here].row; i < map.rows.length; i++) for (const id of map.rows[i]) if (ahead.has(id)) N[id].next.forEach(t => ahead.add(t));
-    const open = run && !run.cur && !run.end ? new Set(N[run.at].next) : new Set();
+    const hn = nodeOf(map, here); if (hn && !N[here]) hn.next.forEach(t => ahead.add(t));
+    for (let i = Math.ceil(hn ? hn.row : 0); i < map.rows.length; i++) for (const id of map.rows[i]) if (ahead.has(id)) N[id].next.forEach(t => ahead.add(t));
+    const open = run && !run.cur && !run.end ? new Set(exits(map, run, run.at)) : new Set();
     const walked = new Set(); { let prev = map.start; for (const id of (run ? run.done.concat(run.cur ? [run.cur] : []) : [])) { walked.add(prev + '>' + id); prev = id; } }
     let lines = '', dots = '';
+    // Task 15: the secrets this run has revealed, dashed: hidden Nodes between their host and the row they lead to
+    const sxOpen = map.sx && run && run.sx ? run.sx.open : [], shown = [];
+    if (map.sx) for (const id in map.sx.nodes) {
+      const n = map.sx.nodes[id]; if (sxOpen.indexOf(n.sid) < 0) continue;
+      const a = pos[n.host] || pos[map.start], b = pos[n.next[0]] || a;
+      pos[id] = { x: Math.round(Math.max(14, Math.min(W - 14, a.x + (b.x >= a.x ? -26 : 26)))), y: Math.round((a.y + b.y) / 2) };
+      shown.push(id);
+    }
+    const secLine = (a, b, w) => '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="#ffd166" stroke-opacity="' + (w ? 0.95 : 0.6) + '" stroke-width="2" stroke-dasharray="4 3"/>';
+    if (map.sx) for (const e of map.sx.edges) if (sxOpen.indexOf(e.sid) >= 0 && pos[e.from] && pos[e.to]) lines += secLine(pos[e.from], pos[e.to], walked.has(e.from + '>' + e.to));
+    for (const id of shown) for (const t of map.sx.nodes[id].next) if (pos[t]) lines += secLine(pos[id], pos[t], walked.has(id + '>' + t));
+    for (const id of shown) {
+      const n = map.sx.nodes[id], p = pos[id], L = (look && look(n)) || {}, col = L.color || '#ffd166', isHere = id === here, isOpen = open.has(id);
+      dots += '<g class="cmn sec" data-id="' + id + '">' + (isHere ? '<circle cx="' + p.x + '" cy="' + p.y + '" r="15" fill="none" stroke="#ffffff" stroke-width="2.5"/>' : '') +
+        '<circle cx="' + p.x + '" cy="' + p.y + '" r="10" fill="' + (done.has(id) || isHere ? col : '#1a1626') + '" stroke="' + col + '" stroke-width="' + (isOpen ? 4 : 2) + '" stroke-dasharray="3 2"/>' +
+        '<text x="' + p.x + '" y="' + (p.y + 4.5) + '" text-anchor="middle" font-size="12" font-weight="800" fill="' + (done.has(id) || isHere ? '#1a1626' : col) + '">' + esc(GLYPH[n.kind] || '?') + '</text><title>' + esc(L.name || n.kind) + '</title></g>';
+    }
     for (const row of map.rows) for (const id of row) for (const t of N[id].next) {
       const a = pos[id], b = pos[t], w = walked.has(id + '>' + t), live = ahead.has(id) && ahead.has(t) && !done.has(t);
       lines += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + (w ? '#ffffff' : '#ffffff') + '" stroke-opacity="' + (w ? 0.9 : live ? 0.35 : 0.1) + '" stroke-width="' + (w ? 3 : 2) + '"/>';
     }
     for (const row of map.rows) for (const id of row) {
-      const n = N[id], p = pos[id], L = (look && look(n)) || {}, col = L.color || '#9ffcff', big = !!FIGHT[n.kind] || n.kind === 'start';
+      const n0 = N[id], rz = run && run.sx && run.sx.repl && run.sx.repl[id], n = rz ? Object.assign({}, n0, { zone: rz, replaced: n0.zone }) : n0;
+      const p = pos[id], L = (look && look(n)) || {}, col = L.color || '#9ffcff', big = !!FIGHT[n.kind] || n.kind === 'start';
       const r = big ? 14 : 11, isHere = id === here, isOpen = open.has(id), dim = !ahead.has(id) && !done.has(id) && !isHere;
       const g = n.kind === 'stretch' ? String(n.len) : GLYPH[n.kind] || '?';
       dots += '<g class="cmn" data-id="' + id + '" opacity="' + (dim ? 0.28 : 1) + '">' +
@@ -20636,7 +20722,7 @@ const CampaignMap = (() => {
     return '<svg class="cmap" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + lines + dots + '</svg>';
   }
   // the y of a node in that drawing, so the game can scroll it into view
-  function svgY(map, id) { const n = map.nodes[id]; return n ? 22 + 44 * (map.rows.length - 1) - n.row * 44 : 0; }
+  function svgY(map, id) { const n = nodeOf(map, id); return n ? 22 + 44 * (map.rows.length - 1) - n.row * 44 : 0; }
 
   /* ----- saving and resuming ----- */
   function save(map, run) { return JSON.stringify({ v: VERSION, map, run }); }
@@ -20648,20 +20734,442 @@ const CampaignMap = (() => {
     check(run.map === map.id && run.sig === map.sig, 'saved run belongs to another map');
     check(JSON.stringify(run.bracket) === JSON.stringify(map.bracket), 'saved bracket changed');
     // the finished stops must be one legal path from the start, ending where the run stands
+    if (map.sx || run.sx) check(map.sx && run.sx && Array.isArray(run.sx.open) && Array.isArray(run.sx.skipped) && map.sx.map === map.id, 'saved secrets do not match the map');
     let at = map.start;
-    for (const id of run.done) { check(map.nodes[at].next.indexOf(id) >= 0, 'saved path is not on the map'); at = id; }
+    for (const id of run.done) { check(exits(map, run, at).indexOf(id) >= 0, 'saved path is not on the map'); at = id; }
     check(at === run.at, 'saved position does not match its path');
-    if (run.cur) check(map.nodes[run.at].next.indexOf(run.cur) >= 0, 'saved current stop is not a choice from here');
+    if (run.cur) check(exits(map, run, run.at).indexOf(run.cur) >= 0, 'saved current stop is not a choice from here');
     check(run.owed.every(k => run.paid.indexOf(k) < 0), 'a reward is both owed and paid');
-    if (run.end === 'win') check(map.nodes[run.at].kind === 'chairman', 'saved win without the Chairman');
+    if (run.end === 'win') check(nodeOf(map, run.at).kind === 'chairman', 'saved win without the Chairman');
     return { map, run };
   }
 
   return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, ZONES, GAME_CATALOG, WORLD,
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
-    reach, fightsFrom, nextFights, depths, preview, services, roster,
+    reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits,
     start, choices, nextFight, choose, finish, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng };
+})();
+/* ================= SECRETS (Task 15 of BBI-Claude-Tasks-10-18.md) =================
+   secrets.js, copied here as is (node --test secrets.test.cjs checks the copy). BBI-Planning-3-Handoff.md, section 15. */
+// Secrets, shortcuts and persistent Crossroads (BBI-Planning-3-Handoff.md, 15; Task 15). Pure data and rules: no DOM, no game globals.
+// A map (campaign-map.js) can carry a secret overlay, map.sx, kept outside its ordinary rows: CampaignMap.validate and every ordinary
+// path count stay exactly as they were. The overlay holds the four route forms and the Assignment shortcut:
+//   node         Hidden Node: an extra destination (Lost & Found when the game has it, otherwise a back-room merchant), offered from
+//                its host as one more way on, leading to stops at the same depth, so the path keeps every obligation
+//   connection   Hidden Connection: one more edge from the host to a stop in the next row it does not normally reach, same depth
+//   detour       Secret Detour: one bonus Room after the host, then back to the host's own choices (the intended route)
+//   replacement  Hidden Replacement: an Assignment's zone changes, keeping its Rooms, its Assignment credit and its place on the map
+//   shortcut     Assignment shortcut: an edge that skips one Assignment and lands on the stop after it. The skipped Assignment pays
+//                nothing, gives no progression credit and completes no Wager; skipped and cleared counts are kept apart (milestone)
+// Every secret is revealed in a run by a puzzle at its host (an in-world solution: knowing it is enough, on any seed, alone), and some
+// wait behind an explicit progression gate. A profile keeps what it discovered (also after a defeat), procedural Proficiency
+// (solved on separate runs), execution Mastery, memo fragments (a clue spread over runs), repairs, rescued employees and the
+// Crossroads variant it shows. Values marked provisional are tuning guesses pending balance (BBI-Planning-3-Handoff.md: Phase 4.5).
+const CampaignSecrets = (() => {
+  const VERSION = 1;
+  const FIGHT = { mini: 1, main: 1, chairman: 1 };
+  const TIERS = Object.freeze(['accessible', 'intermediate', 'obscure']);
+  const FORMS = Object.freeze({ node: 'Hidden Node', connection: 'Hidden Connection', detour: 'Secret Detour', replacement: 'Hidden Replacement', shortcut: 'Assignment shortcut' });
+  // Puzzles. type: observation (notice it), interaction or execution (do it), multi-run clue (put it together over runs).
+  // where: the host stop it appears at. Numbers are provisional.
+  const PUZZLES = Object.freeze({
+    lamp: Object.freeze({ name: 'The dark lamp', type: 'observation', where: 'hub', clue: 'One of the stall\u2019s three lamps is out.', solve: 'Stand where the dark lamp should light the floor.', dwell: 1.0, radius: 0.7 }),
+    glint: Object.freeze({ name: 'Something glints', type: 'observation', where: 'stretch', clue: 'Something small glints in a corner of one Room.', solve: 'Walk over the glint once the Room is won.' }),
+    vent: Object.freeze({ name: 'The rattling vent', type: 'interaction', where: 'stretch', clue: 'A vent cover rattles against one wall of one Room.', solve: 'Break the vent cover.' }),
+    lift: Object.freeze({ name: 'The service lift', type: 'execution', where: 'hub', clue: 'Three numbered call buttons on the floor by the stall.', solve: 'Step on 1, 2 and 3 in order, within the time.', window: 6, mastery: 3, proficiency: 3 }),
+    dials: Object.freeze({ name: 'The three dials', type: 'multi-run clue', where: 'start', clue: 'Memos found after beating a Director each give one dial.', solve: 'Set the three dials at the Crossroads to the code.', symbols: 4, code: Object.freeze([2, 0, 3]) }),
+  });
+  const SYMBOLS = Object.freeze(['\u25c6', '\u25cf', '\u25b2', '\u25a0']);   // diamond, circle, triangle, square
+  // The secrets. gate: an explicit progression gate (confirmed victories at run start, frozen with the bracket); null: knowledge alone.
+  const SECRETS = Object.freeze([
+    Object.freeze({ id: 'link', puzzle: 'lamp', tier: 'accessible', form: 'connection', gate: null, name: 'Side passage' }),
+    Object.freeze({ id: 'lost', puzzle: 'glint', tier: 'accessible', form: 'node', gate: null, name: 'Lost & Found', dest: 'lostfound', fallback: 'merchant' }),
+    Object.freeze({ id: 'vent', puzzle: 'vent', tier: 'intermediate', form: 'detour', gate: null, name: 'Vent crawl' }),
+    Object.freeze({ id: 'lift', puzzle: 'lift', tier: 'intermediate', form: 'shortcut', gate: Object.freeze({ wins: 1 }), name: 'Service lift' }),
+    Object.freeze({ id: 'dials', puzzle: 'dials', tier: 'obscure', form: 'replacement', gate: null, name: 'Rerouted Assignment' }),
+  ]);
+  const BY = {}; SECRETS.forEach(s => { BY[s.id] = s; });
+  // Crossroads variants (BBI-Planning-3-Handoff.md 15: Records, Maintenance and HR suggested). The mundane gateway is always there.
+  const CROSS = Object.freeze([
+    Object.freeze({ id: 'mundane', name: 'The Crossroads', unlock: null }),
+    Object.freeze({ id: 'records', name: 'Records', unlock: 'discover a secret or keep a memo' }),
+    Object.freeze({ id: 'maintenance', name: 'Maintenance', unlock: 'make a repair: relight a lamp, clear a vent or fix the lift' }),
+    Object.freeze({ id: 'hr', name: 'HR', unlock: 'rescue an employee' }),
+  ]);
+  const ENV = Object.freeze({ lamp: 'Relit a lamp', vent: 'Cleared a vent', lift: 'Fixed the service lift', liftFast: 'Ran the lift in record time' });
+  const CAP = { rescued: 48, runs: 32, found: 32 };
+
+  function fail(msg) { throw new Error('CampaignSecrets: ' + msg); }
+  function check(ok, msg) { if (!ok) fail(msg); }
+  function u32(n) { return (Number(n) >>> 0); }
+  function hash(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
+  function rng(seed) {   // mulberry32, as campaign-map.js
+    let a = u32(seed) || 0x9e3779b9;
+    return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function shuffled(r, list) { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  const isFight = n => !!(n && FIGHT[n.kind]);
+  const HUBS = { merchant: 1, breakroom: 1 };   // the Utility Closet (merchant) and the Break Room: hub stops a hub puzzle can sit in
+  const val = n => (n && (n.kind === 'stretch' || FIGHT[n.kind]) ? 1 : 0);
+
+  /* ----- reading a map with its overlay ----- */
+  function nodeOf(map, id) { return (map.nodes && map.nodes[id]) || (map.sx && map.sx.nodes && map.sx.nodes[id]) || null; }
+  function parents(map) { const P = {}; for (const id in map.nodes) P[id] = []; for (const id in map.nodes) for (const t of map.nodes[id].next) P[t].push(id); return P; }
+  function depths(map) {   // stretches and fights met before each ordinary stop (the same on every ordinary path; validate checks it)
+    const N = map.nodes, d = {}; d[map.start] = 0;
+    for (const row of map.rows) for (const id of row) for (const t of N[id].next) if (d[t] === undefined) d[t] = d[id] + val(N[id]);
+    return d;
+  }
+  function fightRowIdx(map) { return map.rows.map((row, i) => (row.length && isFight(map.nodes[row[0]]) ? i : -1)).filter(i => i >= 0); }
+  function zonesOf(map) { const z = new Set(); for (const id in map.nodes) if (map.nodes[id].zone) z.add(map.nodes[id].zone); return z; }
+
+  /* ----- placement: one overlay per map, from the map's seed only (every co-op twin builds the same one) -----
+     opts: lostfound (false: the game has no Lost & Found stop), zones (the catalog's zones, for replacements), only (a list of secret
+     ids), noRoom (zones whose Rooms cannot hold a floor puzzle: the side-on shaft, the beat grid) */
+  function plan(map, opts) {
+    const o = opts || {}, N = map.nodes, D = depths(map), P = parents(map), fr = new Set(fightRowIdx(map));
+    const r = rng(u32(map.seed) ^ 0x5EC12E7 ^ Math.imul((map.bracket && map.bracket.index) + 1 || 1, 0x27D4EB2F));
+    const zones = (o.zones && o.zones.length ? o.zones : Array.from(zonesOf(map))).slice();
+    const sx = { v: VERSION, map: map.id, nodes: {}, edges: [], replace: [], puzzles: {}, skipped: [] };
+    const usedHost = new Set();
+    const rowOf = id => N[id].row;
+    const nonFightRow = i => !fr.has(i);
+    const want = (o.only || SECRETS.map(s => s.id)).filter(id => BY[id]);
+    const ids = Object.keys(N).sort((a, b) => rowOf(a) - rowOf(b) || N[a].lane - N[b].lane);
+    const pick = list => (list.length ? list[Math.floor(r() * list.length)] : null);
+    const zoneSet = ids2 => new Set(ids2.map(t => N[t].zone).filter(Boolean));
+    for (const sid of want) {
+      const S = BY[sid], Z = PUZZLES[S.puzzle];
+      const hosts = ids.filter(id => !usedHost.has(id) && (Z.where === 'start' ? id === map.start : Z.where === 'hub' ? HUBS[N[id].kind] : N[id].kind === Z.where) &&
+        !(Z.where === 'stretch' && (o.noRoom || []).indexOf(N[id].zone) >= 0));   // a Room puzzle needs a walkable floor (the game names the zones without one)
+      let placed = null;
+      for (const h of shuffled(r, hosts)) {
+        const H = N[h], row = H.row;
+        if (S.form === 'connection') {
+          if (!N[h].next.length) continue;
+          const cand = (map.rows[row + 1] || []).filter(t => H.next.indexOf(t) < 0 && D[t] === D[h] + val(H) && !isFight(N[t]) &&
+            !(N[t].kind === 'stretch' && zoneSet(H.next).has(N[t].zone)));
+          const t = pick(cand); if (!t) continue;
+          sx.edges.push({ from: h, to: t, sid, form: 'connection', skip: [] });
+          placed = { host: h };
+        } else if (S.form === 'node') {
+          if (!nonFightRow(row + 1) || !map.rows[row + 2]) continue;
+          const cand = map.rows[row + 2].filter(t => D[t] === D[h] + val(H));
+          if (!cand.length) continue;
+          const start = Math.floor(r() * cand.length), next = [];
+          for (let k = 0; k < cand.length && next.length < 3; k++) { const t = cand[(start + k) % cand.length]; if (!(N[t].kind === 'stretch' && zoneSet(next).has(N[t].zone))) next.push(t); }
+          const kind = o.lostfound === false ? S.fallback : S.dest, id = 'x.' + sid;
+          sx.nodes[id] = { id, kind, row: row + 1, lane: -1, next, sid, form: 'node', seed: hash(map.seed + ':' + id), depth: D[h] + val(H), host: h };
+          sx.edges.push({ from: h, to: id, sid, form: 'node', skip: [] });
+          placed = { host: h, node: id };
+        } else if (S.form === 'detour') {
+          if (!H.next.length || !H.zone) continue;
+          const id = 'x.' + sid;
+          sx.nodes[id] = { id, kind: 'detour', row: row + 0.5, lane: -1, next: H.next.slice(), sid, form: 'detour', zone: H.zone, len: 1, seed: hash(map.seed + ':' + id), depth: D[h] + val(H), host: h };
+          sx.edges.push({ from: h, to: id, sid, form: 'detour', skip: [] });
+          placed = { host: h, node: id };
+        } else if (S.form === 'shortcut') {
+          const opts2 = [];
+          for (const b of H.next) if (N[b].kind === 'stretch' && nonFightRow(N[b].row)) for (const c of N[b].next) if (H.next.indexOf(c) < 0) opts2.push([b, c]);
+          const bc = pick(opts2); if (!bc) continue;
+          if (sx.edges.some(e => e.from === h && e.to === bc[1])) continue;
+          sx.edges.push({ from: h, to: bc[1], sid, form: 'shortcut', skip: [bc[0]] });
+          placed = { host: h, skip: bc[0] };
+        } else if (S.form === 'replacement') {
+          const targets = ids.filter(t => N[t].kind === 'stretch' && N[t].row > H.row);
+          for (const t of shuffled(r, targets)) {
+            const sib = new Set(); for (const p of P[t]) for (const c of N[p].next) if (c !== t && N[c].zone) sib.add(N[c].zone);
+            const zs = zones.filter(z => z !== N[t].zone && !sib.has(z));
+            const z = pick(zs); if (!z) continue;
+            sx.replace.push({ sid, node: t, zone: z, from: N[t].zone });
+            placed = { host: h, node: t };
+            break;
+          }
+          if (!placed) continue;
+        }
+        if (placed) break;
+      }
+      if (!placed) continue;
+      usedHost.add(placed.host);
+      sx.puzzles[sid] = puzzleAt(map, S, placed.host, r);
+    }
+    sx.sig = sigOf(sx);
+    return sx;
+  }
+  // where a puzzle sits at its host. Positions are fractions of the room's half sizes (-1..1); the game scales them
+  function puzzleAt(map, S, host, r) {
+    const N = map.nodes, Z = PUZZLES[S.puzzle], out = { sid: S.id, puzzle: S.puzzle, host, type: Z.type, tier: S.tier };
+    if (S.puzzle === 'lamp') out.lamp = Math.floor(r() * 3);
+    else if (S.puzzle === 'lift') {
+      const spots = [[-0.62, 0.55], [-0.15, 0.78], [0.3, 0.48], [-0.58, -0.05], [0.05, 0.12], [-0.3, 0.3]];
+      out.pads = shuffled(r, spots).slice(0, 3);
+    } else if (S.puzzle === 'glint' || S.puzzle === 'vent') {
+      const n = (N[host] && N[host].len) || 3;
+      out.room = Math.floor(r() * n);   // which Room of the Assignment (0 = the first)
+      out.side = r() < 0.5 ? -1 : 1;
+      out.at = [out.side * (0.55 + 0.3 * r()), -0.7 + 1.2 * r()];
+    }
+    return out;
+  }
+  function sigOf(sx) { return hash(JSON.stringify([sx.v, sx.map, sx.nodes, sx.edges, sx.replace, sx.puzzles])).toString(36); }
+  function secretOf(sid) { return BY[sid] || null; }
+  function hostOf(sx, sid) { return sx && sx.puzzles[sid] ? sx.puzzles[sid].host : null; }
+
+  /* ----- checking an overlay against its map: every rule above ----- */
+  function validate(map, sx) {
+    const errors = [], err = m => errors.push(m);
+    if (!sx) return { ok: true, errors, paths: null };
+    if (sx.map !== map.id) err('overlay belongs to another map');
+    if (sx.sig && sx.sig !== sigOf(sx)) err('overlay was changed after it was made');
+    const N = map.nodes, D = depths(map), fr = fightRowIdx(map), at = id => nodeOf(map, id);
+    const rowOf = id => at(id).row;
+    for (const id in sx.nodes) {
+      const n = sx.nodes[id];
+      if (N[id]) err('overlay node ' + id + ' clashes with the map');
+      if (!BY[n.sid]) err('unknown secret at ' + id);
+      if (!n.next.length || n.next.some(t => !N[t])) err('overlay node ' + id + ' leads nowhere on the map');
+      if (n.next.some(t => N[t].row <= n.row)) err('overlay node ' + id + ' leads backwards');
+      if (n.kind === 'detour' && !(n.len === 1 && n.zone)) err('detour ' + id + ' needs one Room of a zone');
+      const z = n.next.map(t => N[t].zone).filter(Boolean); if (new Set(z).size !== z.length) err('two choices from ' + id + ' are the same zone');
+    }
+    for (const e of sx.edges) {
+      const a = at(e.from), b = at(e.to), S = BY[e.sid];
+      if (!a || !b || !S) { err('broken secret edge ' + e.from + ' > ' + e.to); continue; }
+      if (S.form !== e.form) err('secret ' + e.sid + ' has the wrong form');
+      if (!(b.row > a.row)) err('secret edge goes backwards at ' + e.from);
+      for (const f of fr) if (a.row < f && f < Math.floor(rowOf(e.to) + 1e-9) && !(sx.nodes[e.to] && sx.nodes[e.to].next.every(t => N[t].row <= f))) err('secret edge ' + e.from + ' > ' + e.to + ' passes a fight');
+      for (const f of fr) if (a.row < f && f < b.row) err('secret edge ' + e.from + ' > ' + e.to + ' jumps a required fight');
+      if (isFight(a)) err('a fight hosts a secret edge');
+      if (a.next.indexOf(e.to) >= 0) err('secret edge ' + e.from + ' > ' + e.to + ' is already an ordinary link');
+      const dTo = sx.nodes[e.to] ? sx.nodes[e.to].depth : D[e.to];
+      if (e.form === 'shortcut') {
+        const B = e.skip.length === 1 ? N[e.skip[0]] : null;
+        if (!B || B.kind !== 'stretch' || a.next.indexOf(B.id) < 0 || B.next.indexOf(e.to) < 0) err('shortcut ' + e.from + ' > ' + e.to + ' must skip exactly one Assignment it passes');
+        if (dTo !== D[e.from] + val(a) + 1) err('shortcut ' + e.from + ' lands at the wrong depth');
+      } else {
+        if (e.skip.length) err('only a shortcut skips');
+        if (dTo !== D[e.from] + val(a)) err('secret edge ' + e.from + ' > ' + e.to + ' changes the depth');
+      }
+      if (e.form === 'connection' && (sx.nodes[e.to] || b.row !== a.row + 1)) err('a connection links to the next row of the map');
+      if (e.form === 'detour') { const n = sx.nodes[e.to]; if (!n || JSON.stringify(n.next) !== JSON.stringify(a.next)) err('a detour returns to its host\u2019s own choices'); }
+      if (e.form === 'node') { const n = sx.nodes[e.to]; if (!n || fr.indexOf(a.row + 1) >= 0 || n.next.some(t => D[t] !== D[e.from] + val(a))) err('a hidden node keeps its host\u2019s depth'); }
+    }
+    const zones = zonesOf(map);
+    for (const rp of sx.replace) {
+      const t = N[rp.node];
+      if (!t || t.kind !== 'stretch') { err('a replacement must change an Assignment'); continue; }
+      if (rp.zone === t.zone) err('a replacement changes nothing');
+      if (rp.from !== t.zone) err('a replacement does not match its Assignment');
+      if (typeof rp.zone !== 'string' || !rp.zone) err('a replacement needs a zone');
+      for (const pid in N) if (N[pid].next.indexOf(rp.node) >= 0) for (const c of N[pid].next) if (c !== rp.node && N[c].zone === rp.zone) err('a replacement repeats a sibling zone');
+      if (zones.size && !zones.has(rp.zone) && !(sx.zones && sx.zones.indexOf(rp.zone) >= 0)) { /* a zone the map does not use yet is fine */ }
+    }
+    for (const sid in sx.puzzles) { const q = sx.puzzles[sid]; if (!BY[sid] || !at(q.host)) err('puzzle ' + sid + ' has no host'); }
+    if (errors.length) return { ok: false, errors, paths: null };
+    const paths = pathCounts(map, sx, Object.keys(sx.puzzles));
+    if (!paths.fightsOk) err('a secret path skips a required fight');
+    if (!paths.countsOk) err('a secret path meets the wrong number of Assignments');
+    if (paths.ordinary !== paths.base) err('secrets changed the ordinary paths');
+    return { ok: !errors.length, errors, paths };
+  }
+
+  /* ----- path counts over the map plus the open secrets (exhaustive, dynamic programming) -----
+     ordinary: paths that use no secret; secret: paths that use at least one; every path must cross each fight row once and meet the
+     bracket's Assignments less the ones it skipped. base: the ordinary count with no overlay at all */
+  function pathCounts(map, sx, open) {
+    const N = map.nodes, O = new Set(open || []), B = map.bracket;
+    const ext = {};   // id -> [{ to, secret, skip }]
+    const ids = Object.keys(N).concat(sx ? Object.keys(sx.nodes).filter(id => O.has(sx.nodes[id].sid)) : []);
+    for (const id of ids) ext[id] = nodeOf(map, id).next.map(t => ({ to: t, secret: false, skip: 0 }));
+    if (sx) for (const e of sx.edges) if (O.has(e.sid) && ext[e.from] && ext[e.to] !== undefined) ext[e.from].push({ to: e.to, secret: true, skip: e.skip.length });
+    const order = ids.slice().sort((a, b) => nodeOf(map, a).row - nodeOf(map, b).row);
+    // state per node: map "s|f|k|used" -> BigInt count (s stretches met, f fights met, k Assignments skipped, used a secret edge)
+    const st = {}; for (const id of ids) st[id] = new Map();
+    st[map.start].set('0|0|0|0', 1n);
+    for (const id of order) {
+      const here = st[id], n = nodeOf(map, id);
+      for (const [key, c] of here) {
+        for (const e of ext[id]) {
+          const t = nodeOf(map, e.to), [s, f, k, u] = key.split('|').map(Number);
+          const k2 = k + e.skip, s2 = s + (t.kind === 'stretch' ? 1 : 0), f2 = f + (FIGHT[t.kind] ? 1 : 0), u2 = u || (e.secret ? 1 : 0);
+          const kk = s2 + '|' + f2 + '|' + k2 + '|' + u2, m = st[e.to];
+          m.set(kk, (m.get(kk) || 0n) + c);
+        }
+      }
+      if (n.kind === 'chairman') continue;
+    }
+    let ordinary = 0n, secret = 0n, fightsOk = true, countsOk = true, maxSkip = 0;
+    for (const [key, c] of st[map.end]) {
+      const [s, f, k, u] = key.split('|').map(Number);
+      if (u) secret += c; else ordinary += c;
+      if (f !== B.fights) fightsOk = false;
+      if (s + k !== B.stretches) countsOk = false;
+      if (!u && k) countsOk = false;
+      maxSkip = Math.max(maxSkip, k);
+    }
+    const base = (() => { const c = {}; c[map.start] = 1n; for (const row of map.rows) for (const id of row) for (const t of N[id].next) c[t] = (c[t] || 0n) + (c[id] || 0n); return c[map.end] || 0n; })();
+    // also: every fight row is crossed by every path (no secret edge may jump one): fights met equals the bracket's on every path
+    return { ordinary: Number(ordinary), secret: Number(secret), total: Number(ordinary + secret), base: Number(base), fightsOk, countsOk, maxSkip };
+  }
+
+  /* ----- a run's secrets: run.sx = { open, skipped, repl, solved } (CampaignMap reads open and skipped) ----- */
+  function runBlank(open) { return { open: (open || []).slice(), skipped: [], repl: {}, solved: {} }; }
+  function gateOk(sid, bracket) { const S = BY[sid]; return !!S && (!S.gate || ((bracket && bracket.wins) | 0) >= S.gate.wins); }
+  function gateText(sid) { const S = BY[sid]; return S && S.gate ? 'needs ' + S.gate.wins + ' confirmed ' + (S.gate.wins === 1 ? 'victory' : 'victories') : ''; }
+  // reveal a secret for this run (its puzzle was solved here, or the profile already knows it): refused when it has no place on this
+  // map or its gate is closed. Returns { run, ok, why }
+  function reveal(map, run, sid, how) {
+    const sx = map.sx;
+    if (!sx || !sx.puzzles[sid]) return { run, ok: false, why: 'not on this map' };
+    if (!gateOk(sid, run.bracket)) return { run, ok: false, why: 'gate' };
+    const s = clone(run); s.sx = s.sx || runBlank();
+    if (s.sx.open.indexOf(sid) >= 0) return { run, ok: false, why: 'already open' };
+    s.sx.open.push(sid); s.sx.solved[sid] = how || 'solved';
+    for (const rp of sx.replace) if (rp.sid === sid && s.done.indexOf(rp.node) < 0 && s.cur !== rp.node) s.sx.repl[rp.node] = rp.zone;
+    s.rev++;
+    return { run: s, ok: true, why: '' };
+  }
+  function isOpen(run, sid) { return !!(run && run.sx && run.sx.open.indexOf(sid) >= 0); }
+  function zoneAt(map, run, id) { const n = nodeOf(map, id); if (!n) return null; return run && run.sx && run.sx.repl[id] ? run.sx.repl[id] : n.zone || null; }
+  // the secret exits from a node for this run (revealed only): [{ to, sid, form, skip }]
+  function exitsFrom(map, run, id) { const sx = map.sx; if (!sx) return []; return sx.edges.filter(e => e.from === id && isOpen(run, e.sid)).map(e => ({ to: e.to, sid: e.sid, form: e.form, skip: e.skip.slice() })); }
+  // cleared and skipped Assignments on this run, counted apart
+  function tally(map, run) {
+    const N = map.nodes, out = { cleared: 0, skipped: (run.sx ? run.sx.skipped.length : 0), detours: 0 };
+    for (const id of run.done) { const n = nodeOf(map, id); if (n && n.kind === 'stretch') out.cleared++; if (n && n.kind === 'detour') out.detours++; }
+    return out;
+  }
+
+  /* ----- milestones: cleared versus skipped, reusable for later Endless milestones (Phase 7) -----
+     ev = { kind ('assignment' or any milestone name), id (unique per run), skipped, payout, credit, wager }.
+     A skipped milestone grants no payout, no progression credit and completes no Wager. Each id counts once. */
+  function milestone(ledger, ev) {
+    const L = ledger && typeof ledger === 'object' ? clone(ledger) : {};
+    L.cleared = L.cleared || {}; L.skipped = L.skipped || {}; L.ids = Array.isArray(L.ids) ? L.ids : [];
+    const e = ev || {}, kind = String(e.kind || 'assignment'), id = String(e.id || '');
+    const none = { payout: 0, credit: 0, wager: false };
+    if (!id || L.ids.indexOf(kind + ':' + id) >= 0) return { ledger: L, counted: false, grant: none };
+    L.ids.push(kind + ':' + id); if (L.ids.length > 128) L.ids.splice(0, L.ids.length - 128);
+    const bag = e.skipped ? L.skipped : L.cleared; bag[kind] = (bag[kind] | 0) + 1;
+    return { ledger: L, counted: true, grant: e.skipped ? none : { payout: +e.payout || 0, credit: +e.credit || 0, wager: !!e.wager } };
+  }
+
+  /* ----- the profile: what a player has found, kept between runs (META.disc in the game) ----- */
+  function blank() {
+    return { v: VERSION, found: {}, runs: {}, mast: {}, memo: [], env: {}, rescued: [], cross: { pick: 'mundane' }, tally: { cleared: {}, skipped: {}, ids: [] } };
+  }
+  function clean(d) {
+    const P = blank(); if (!d || typeof d !== 'object') return P;
+    const n = v => (typeof v === 'number' && isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+    if (d.found && typeof d.found === 'object') for (const k in d.found) if (BY[k]) { const f = d.found[k] || {}; P.found[k] = { at: n(f.at), n: n(f.n) }; }
+    if (d.runs && typeof d.runs === 'object') for (const k in d.runs) if (PUZZLES[k] && Array.isArray(d.runs[k])) P.runs[k] = d.runs[k].filter(x => typeof x === 'string' && x.length < 48).slice(-CAP.runs);
+    if (d.mast && typeof d.mast === 'object') for (const k in d.mast) if (PUZZLES[k]) { const m = d.mast[k] || {}; P.mast[k] = { n: n(m.n), best: typeof m.best === 'number' && isFinite(m.best) ? m.best : 0 }; }
+    if (Array.isArray(d.memo)) P.memo = d.memo.filter(k => Number.isInteger(k) && k >= 0 && k < PUZZLES.dials.code.length).filter((k, i, a) => a.indexOf(k) === i);
+    if (d.env && typeof d.env === 'object') for (const k in d.env) if (ENV[k]) P.env[k] = Math.min(99, n(d.env[k]));
+    if (Array.isArray(d.rescued)) P.rescued = d.rescued.filter(x => x && typeof x === 'object' && typeof x.z === 'string' && x.z.length < 16).map(x => ({ z: x.z, vi: n(x.vi) % 8, sp: x.sp === 'yokai' ? 'yokai' : 'employee', job: typeof x.job === 'string' && x.job.length < 24 ? x.job : null, run: typeof x.run === 'string' ? x.run.slice(0, 48) : '' })).slice(-CAP.rescued);
+    if (d.cross && typeof d.cross === 'object' && CROSS.some(c => c.id === d.cross.pick)) P.cross.pick = d.cross.pick;
+    if (d.tally && typeof d.tally === 'object') P.tally = { cleared: Object.assign({}, d.tally.cleared || {}), skipped: Object.assign({}, d.tally.skipped || {}), ids: Array.isArray(d.tally.ids) ? d.tally.ids.filter(x => typeof x === 'string').slice(-128) : [] };
+    return P;
+  }
+  // a puzzle solved in a run: Discovery the first time (kept, win or lose), Proficiency once solved on PUZZLES[x].proficiency separate runs
+  function discover(prof, sid, runId) {
+    const P = clean(prof), S = BY[sid]; check(S, 'unknown secret ' + sid);
+    const first = !P.found[sid];
+    const f = P.found[sid] || (P.found[sid] = { at: 0, n: 0 });
+    const runs = P.runs[S.puzzle] || (P.runs[S.puzzle] = []);
+    let newRun = false;
+    if (typeof runId === 'string' && runId && runs.indexOf(runId) < 0) { runs.push(runId); if (runs.length > CAP.runs) runs.splice(0, runs.length - CAP.runs); newRun = true; f.n++; }
+    if (first) f.at = Object.keys(P.found).length;
+    const need = PUZZLES[S.puzzle].proficiency || 0;
+    const proficient = !!need && runs.length >= need, nowProficient = proficient && newRun && runs.length === need;
+    return { profile: P, first, newRun, proficient, nowProficient };
+  }
+  // execution Mastery: the solve met the puzzle's execution bar (the lift: all three buttons within PUZZLES.lift.mastery seconds)
+  function master(prof, puzzle, secs) {
+    const P = clean(prof), Z = PUZZLES[puzzle]; check(Z, 'unknown puzzle ' + puzzle);
+    if (!Z.mastery || !(typeof secs === 'number' && secs >= 0 && secs <= Z.mastery)) return { profile: P, ok: false, first: false };
+    const m = P.mast[puzzle] || (P.mast[puzzle] = { n: 0, best: 0 }), first = !m.n;
+    m.n++; m.best = m.best ? Math.min(m.best, secs) : secs;
+    return { profile: P, ok: true, first };
+  }
+  // the stages in order: Discovery, Proficiency (solved on enough separate runs), Mastery (an execution solve, counted once proficient)
+  function proficient(prof, sid) {
+    const P = prof || blank(), S = BY[sid]; if (!S || !P.found || !P.found[sid]) return false;
+    const need = PUZZLES[S.puzzle].proficiency || 0;
+    return !!need && !!P.runs && (P.runs[S.puzzle] || []).length >= need;
+  }
+  function stage(prof, sid) {
+    const P = prof || blank(), S = BY[sid]; if (!S || !P.found || !P.found[sid]) return 'unknown';
+    if (!proficient(P, sid)) return 'discovery';
+    return P.mast && P.mast[S.puzzle] && P.mast[S.puzzle].n ? 'mastery' : 'proficiency';
+  }
+  function known(prof) { return Object.keys((prof && prof.found) || {}).filter(k => BY[k]); }
+  // at run start: the secrets a profile opens on arrival. Only a learned procedure (Proficiency) does, and never past a closed gate
+  function preopen(prof, sx, bracket) {
+    if (!sx) return [];
+    return Object.keys(sx.puzzles).filter(sid => proficient(prof, sid) && gateOk(sid, bracket));
+  }
+  // memo fragments: one per run, the first missing dial; returns { profile, k } (k = -1 when every dial is known)
+  function memoNext(prof) { const P = prof || blank(), c = PUZZLES.dials.code; for (let k = 0; k < c.length; k++) if ((P.memo || []).indexOf(k) < 0) return k; return -1; }
+  function addMemo(prof, k) { const P = clean(prof); if (Number.isInteger(k) && k >= 0 && k < PUZZLES.dials.code.length && P.memo.indexOf(k) < 0) P.memo.push(k); return P; }
+  function memoText(k) { const c = PUZZLES.dials.code; return k >= 0 && k < c.length ? 'Dial ' + (k + 1) + ' shows ' + SYMBOLS[c[k]] : ''; }
+  function dialsOk(set) { const c = PUZZLES.dials.code; return Array.isArray(set) && set.length === c.length && set.every((v, i) => v === c[i]); }
+  // a repair or other change to the building, counted per kind
+  function envDone(prof, key) { const P = clean(prof); if (ENV[key]) P.env[key] = Math.min(99, (P.env[key] | 0) + 1); return P; }
+  // a rescued employee: zone, model variant, species and job are independent fields (BBI-Planning-3-Handoff.md 10)
+  function rescue(prof, who) {
+    const P = clean(prof), w = who || {};
+    if (typeof w.z !== 'string' || !w.z) return P;
+    if (w.run && P.rescued.some(x => x.run === w.run && x.z === w.z && x.vi === ((w.vi | 0) % 8))) return P;
+    P.rescued.push({ z: w.z, vi: (w.vi | 0) % 8, sp: w.sp === 'yokai' ? 'yokai' : 'employee', job: w.job || null, run: String(w.run || '').slice(0, 48) });
+    if (P.rescued.length > CAP.rescued) P.rescued.splice(0, P.rescued.length - CAP.rescued);
+    return P;
+  }
+
+  /* ----- the Crossroads: a mundane gateway that can show an unlocked variant. Decoration only: travel and exits never change ----- */
+  function variants(prof) {
+    const P = prof || blank(), envN = Object.values(P.env || {}).reduce((a, b) => a + b, 0);
+    const ok = { mundane: true, records: known(P).length > 0 || (P.memo || []).length > 0, maintenance: envN > 0, hr: (P.rescued || []).length > 0 };
+    return CROSS.map(c => ({ id: c.id, name: c.name, unlocked: !!ok[c.id], unlock: c.unlock }));
+  }
+  // the variant shown: the player's pick when it is unlocked, otherwise the mundane Crossroads
+  function crossPick(prof) { const P = prof || blank(), v = variants(P), p = P.cross && P.cross.pick; return v.some(x => x.id === p && x.unlocked) ? p : 'mundane'; }
+  // cycle to the next unlocked variant (the mundane one included)
+  function crossNext(prof) {
+    const P = clean(prof), v = variants(P).filter(x => x.unlocked), i = v.findIndex(x => x.id === crossPick(P));
+    P.cross.pick = v[(i + 1) % v.length].id; return P;
+  }
+  // what the variant shows, growing with the profile (visible evolution across runs)
+  function crossLook(prof) {
+    const P = prof || blank(), id = crossPick(P), envN = Object.values(P.env || {}).reduce((a, b) => a + b, 0);
+    const look = { id, name: CROSS.find(c => c.id === id).name, level: 0, lines: [] };
+    if (id === 'records') {
+      const memo = PUZZLES.dials.code.map((_, k) => ((P.memo || []).indexOf(k) >= 0 ? SYMBOLS[PUZZLES.dials.code[k]] : '?'));
+      look.level = known(P).length + (P.memo || []).length;
+      look.cabinets = Math.min(6, 1 + look.level);
+      look.lines.push('Memos: ' + memo.join(' '));
+      look.lines.push(known(P).length + ' of ' + SECRETS.length + ' secrets on file');
+    } else if (id === 'maintenance') {
+      look.level = envN;
+      look.lamps = Math.min(8, envN);
+      look.lift = !!(P.env && P.env.lift);
+      look.fast = !!(P.mast && P.mast.lift && P.mast.lift.n);
+      look.lines.push(envN + ' repair' + (envN === 1 ? '' : 's') + ' logged');
+    } else if (id === 'hr') {
+      look.level = (P.rescued || []).length;
+      look.staff = (P.rescued || []).slice(-8);
+      look.lines.push(look.level + ' rescued employee' + (look.level === 1 ? '' : 's'));
+    }
+    return look;
+  }
+
+  return { VERSION, TIERS, FORMS, PUZZLES, SYMBOLS, SECRETS, CROSS, ENV,
+    nodeOf, depths, plan, validate, pathCounts, secretOf, hostOf, sigOf,
+    runBlank, gateOk, gateText, reveal, isOpen, zoneAt, exitsFrom, tally, milestone,
+    blank, clean, discover, master, proficient, stage, known, preopen, memoNext, addMemo, memoText, dialsOk, envDone, rescue,
+    variants, crossPick, crossNext, crossLook, hash };
 })();
 /* ================= RUN SERVICES (Task 11 of BBI-Claude-Tasks-10-18.md) =================
    run-services.js, copied here as is (node --test run-services.test.cjs checks the copy). BBI-Planning-3-Handoff.md, section 11. */
@@ -21109,14 +21617,14 @@ function mapFrom() { const cm = mapCm(); return cm ? cm.run.cur || cm.run.at : u
 function mapProf(z) { const Z = CampaignMap.zoneInfo(z); return Z && Z.professionName ? ' (' + Z.professionName + ')' : ''; }
 /* a Node's danger on the run's one difficulty curve (heatNow, 1 to 4): how deep it sits on the map, plus the fight's own step up */
 function mapDanger(id) {
-  const cm = mapCm(), n = cm && cm.map.nodes[id]; if (!n) return 0;
-  const d = CampaignMap.depths(cm.map)[id] || 0, len = Math.max(2, g.route.len || 2);
+  const cm = mapCm(), n = cm && CampaignMap.nodeOf(cm.map, id); if (!n) return 0;
+  const d = (cm.map.nodes[id] ? CampaignMap.depths(cm.map)[id] : n.depth) || 0, len = Math.max(2, g.route.len || 2);
   return 1 + 2 * Math.min(1, d / (len - 1)) + (n.kind === 'main' || n.kind === 'chairman' ? 1 : n.kind === 'mini' ? 0.5 : 0);
 }
 function mapDangerText(id) { const h = mapDanger(id); return h ? 'Danger ' + Math.max(1, Math.min(4, Math.round(h))) + ' of 4' : ''; }
 /* a door's preview: its danger and the opponents of the next fight it can reach */
 function mapAhead(id) {
-  const cm = mapCm(), n = cm && id && cm.map.nodes[id]; if (!n) return '';
+  const cm = mapCm(), n = cm && id && CampaignMap.nodeOf(cm.map, id); if (!n) return '';
   const f = CampaignMap.fightsFrom(cm.map, id);
   return [mapDangerText(id), f.length ? 'then ' + f.map(x => mapLook(x).name).join(' or ') : ''].filter(Boolean).join(' · ');
 }
@@ -21129,7 +21637,9 @@ function mapStockSeed() {
 function mapSettle(i, won) { const cm = mapCm(); if (cm) g.route.cm = CampaignMap.settleStop(cm, g.route, i, won); }
 function mapHex(c) { return '#' + (c >>> 0).toString(16).padStart(6, '0'); }
 function mapLook(n) {
-  if (n.kind === 'stretch') return { color: mapHex(stopColor({ t: 'stretch', z: n.zone })), name: 'Assignment: ' + stopZoneName(n.zone) + mapProf(n.zone) + ', ' + n.len + ' Rooms' };
+  if (n.kind === 'stretch') return { color: mapHex(stopColor({ t: 'stretch', z: n.zone })), name: 'Assignment: ' + stopZoneName(n.zone) + mapProf(n.zone) + ', ' + n.len + ' Rooms' + (n.replaced ? ' (rerouted from ' + stopZoneName(n.replaced) + ')' : '') };
+  if (n.kind === 'lostfound') return { color: mapHex(stopColor({ t: 'lostfound' })), name: 'Lost & Found (secret)' };
+  if (n.kind === 'detour') return { color: mapHex(stopColor({ t: 'stretch', z: n.zone })), name: 'Vent crawl: one bonus Room of ' + stopZoneName(n.zone) + ' (secret)' };
   if (n.kind === 'merchant') return { color: mapHex(stopColor({ t: 'merchant' })), name: 'Utility Closet' };
   if (n.kind === 'breakroom') return { color: mapHex(stopColor({ t: 'break' })), name: 'Break Room' };
   if (n.kind === 'mini') return { color: mapHex(stopColor({ t: 'mini' })), name: 'Manager ' + stopMiniName(n.boss) };
@@ -21139,15 +21649,16 @@ function mapLook(n) {
 }
 function mapInfo(id) {
   const cm = mapCm(); if (!cm) return '';
-  const M = cm.map, R = cm.run, here = R.cur || R.at, n = M.nodes[id];
-  if (!n) return '';
+  const M = cm.map, R = cm.run, here = R.cur || R.at, n0 = CampaignMap.nodeOf(M, id), rz = R.sx && R.sx.repl && R.sx.repl[id];
+  if (!n0) return '';
+  const n = rz ? Object.assign({}, n0, { zone: rz, replaced: n0.zone }) : n0;
   if (id === here) {
-    const nx = R.cur ? [] : M.nodes[R.at].next.map(t => mapLook(M.nodes[t]).name);
+    const nx = R.cur ? [] : CampaignMap.exits(M, R, R.at).map(t => mapLook(CampaignMap.nodeOf(M, t)).name);
     const f = CampaignMap.nextFights(M, R).filter(x => x.id !== id);
     return (n.kind === 'start' ? 'Start. ' : 'You are at ' + mapLook(n).name + '. ') + (nx.length ? 'Next: ' + nx.join(' / ') + '. ' : '') + (f.length ? 'Next fight: ' + f.map(x => mapLook(x).name).join(' or ') + '.' : '');
   }
-  const ahead = R.done.indexOf(id) < 0 ? mapAhead(id) : '';
-  return mapLook(n).name + (R.done.indexOf(id) >= 0 ? ' (done)' : '') + (ahead ? '. ' + ahead + '.' : '');
+  const ahead = R.done.indexOf(id) < 0 ? mapAhead(id) : '', known = secKnownAt(id);
+  return mapLook(n).name + (R.done.indexOf(id) >= 0 ? ' (done)' : '') + (ahead ? '. ' + ahead + '.' : '') + (known ? ' ' + known + '.' : '');
 }
 function mapDraw() {
   const box = $('pauseMap'), cm = mapCm();
@@ -21155,10 +21666,330 @@ function mapDraw() {
   box.classList.toggle('hidden', !cm);
   if (!cm) return;
   const sc = $('pmScroll'), here = cm.run.cur || cm.run.at, B = cm.map.bracket;
-  $('pmHead').textContent = 'YOUR MAP · ' + B.stretches + ' ASSIGNMENTS · ' + B.minis + ' MANAGERS · ' + B.mains + ' DIRECTORS · THE CHIEF EXECUTIVE';
+  const sk = cm.run.sx ? cm.run.sx.skipped.length : 0;
+  $('pmHead').textContent = 'YOUR MAP · ' + B.stretches + ' ASSIGNMENTS' + (sk ? ' (' + sk + ' SKIPPED)' : '') + ' · ' + B.minis + ' MANAGERS · ' + B.mains + ' DIRECTORS · THE CHIEF EXECUTIVE';
   sc.innerHTML = CampaignMap.svg(cm.map, cm.run, mapLook);
   sc.scrollTop = Math.max(0, CampaignMap.svgY(cm.map, here) - sc.clientHeight * 0.6);
   $('pmInfo').textContent = mapInfo(here) + (g.svc && g.svc.board && g.svc.board.length ? ' Bulletin Board: ' + g.svc.board.join(' ') : '');
+}
+/* ================= SECRETS, SHORTCUTS AND THE CROSSROADS (Task 15 of BBI-Claude-Tasks-10-18.md, BBI-Planning-3-Handoff.md 15) =================
+   The rules are CampaignSecrets (secrets.js, above). A map run's map carries the secret overlay (map.sx) and its run keeps what was
+   revealed (run.sx: open, skipped, repl); both travel inside g.route.cm, so co-op twins and saves keep them. Here the game side:
+     secPlan(map, pro)   the overlay, from the map's seed alone (every twin builds the same), and what the run opens on arrival: only a
+                         procedure learned to Proficiency (the host's, in co-op), never past its gate
+     hub puzzles         at a Utility Closet or Break Room that hosts one: the dark lamp (observation: stand where it should light the
+                         floor) or the service lift's call buttons 1, 2, 3 in order within the time (execution, behind a victory gate).
+                         At the map's opening hub: the three dials, set to the code that memos give one dial per run (multi-run clue)
+     Room puzzles        in one Room of an Assignment that hosts one: a glint to walk over (observation) or a rattling vent cover to
+                         break (interaction). Each puzzle is solved in the world by anyone who knows how, on any seed, alone
+     secReveal(sid)      opens a secret for this run and logs the discovery on the profile at once (kept even if the run is lost).
+                         A hub secret opens a side door; a Room secret adds a fourth door at the Assignment's end; the dials reroute a
+                         later Assignment to another zone (same Rooms, same credit)
+     routeNext()         adds the revealed secret exits. A shortcut lands past one Assignment: never entered, so it pays nothing, gives
+                         no Workshop or progression credit and completes no Wager; it is counted as skipped, apart from the cleared ones
+     META.disc           the profile (CampaignSecrets.blank): discoveries, Proficiency, Mastery, memos, repairs, rescued employees, the
+                         Crossroads variant, and lifetime cleared and skipped Assignments
+     the Crossroads      the crossroads hub, or a map run's opening hub, shows the picked variant (Records, Maintenance, HR or the
+                         mundane one); the switch pad on the left changes it. Decoration only: gates, exits and the stall stay as they are
+     rescues             in some Assignments one Room holds a stuck employee: win the Room, then walk to them
+   Provisional numbers: SEC here and CampaignSecrets.PUZZLES. Shared runs: the run's lead takes a side door (votes on secret doors come
+   with Task 17's integration); puzzles count every hero who lives in the run. */
+const SEC = { noRoom: ['plunge', 'drum'], rescueP: 40, pad: 0.5, mastGold: 10 };
+const secRG = new THREE.Group(); scene.add(secRG);   // a Room's glint or stuck employee
+let secHG = null;                                    // the hub's puzzle props and Crossroads dressing, rebuilt on every hub visit
+function secMap() { const cm = mapCm(); return cm && cm.map.sx && !g.pvp && !versus && !g.practice ? cm : null; }
+function secDisc() { if (!META.disc || META.disc.v !== CampaignSecrets.VERSION) META.disc = CampaignSecrets.clean(META.disc); return META.disc; }
+function secPro() { return CampaignSecrets.SECRETS.map(s => s.id).filter(id => CampaignSecrets.proficient(secDisc(), id)); }
+function secPlan(map, pro) {
+  const sx = CampaignSecrets.plan(map, { lostfound: !!STOP_T.lostfound, zones: STOP_ZONES, noRoom: SEC.noRoom });
+  const list = Array.isArray(pro) ? pro : secPro();
+  const open = Object.keys(sx.puzzles).filter(sid => list.indexOf(sid) >= 0 && CampaignSecrets.PUZZLES[CampaignSecrets.secretOf(sid).puzzle].proficiency && CampaignSecrets.gateOk(sid, map.bracket));
+  return { sx, open };
+}
+/* change the profile and save it at once: false (nothing changed) when the save fails */
+function discSave(fn) { return metaTry(() => { const d = fn(CampaignSecrets.clean(secDisc())); if (!d) return false; META.disc = d; return true; }); }
+function secLocal() { return !versus && !g.pvp && !g.practice && g.mode === 'play'; }
+function secHeroes() { return (g.ps || []).filter(q => q && !q.dead && !q.down && !q.mwOut && !(g.pvp && q.mwH !== g.mwW)); }
+function secStopOf(id) { return g.route ? g.route.stops.findIndex(s => s.id === id) : -1; }
+function secHere() { const cm = secMap(); return cm ? cm.run.cur || cm.run.at : null; }
+function secPuzzleHere(kind) {
+  const cm = secMap(), here = secHere(); if (!cm) return null;
+  for (const sid in cm.map.sx.puzzles) { const q = cm.map.sx.puzzles[sid]; if (q.host === here && (!kind || q.puzzle === kind)) return q; }
+  return null;
+}
+function secOpen(sid) { const cm = secMap(); return !!(cm && CampaignSecrets.isOpen(cm.run, sid)); }
+/* the revealed secret exits from stop i (stop indices) */
+function secExits(i) {
+  const cm = secMap(), S = cm && i >= 0 && g.route.stops[i];
+  return S && Array.isArray(S.sx) ? S.sx.filter(e => CampaignSecrets.isOpen(cm.run, e.sid)).map(e => e.to) : [];
+}
+/* a door that a secret opened says so; a shortcut's door names the Assignment it skips and what that costs */
+function secTag(d, from) {
+  const S = g.route && g.route.stops[from], e = S && Array.isArray(S.sx) ? S.sx.find(x => x.to === d.stop && secOpen(x.sid)) : null;
+  if (!e) return d;
+  d.sec = e.sid; d.rule = 'Secret · ' + CampaignSecrets.FORMS[e.form] + ' · ' + d.rule;
+  if (e.form === 'shortcut') { const B = g.route.stops[e.skip[0]]; d.line = 'skips ' + (B ? stopZoneName(B.z) : 'an') + ' Assignment: no pay, no credit' + (d.line ? ' · ' + d.line : ''); }
+  return d;
+}
+function secReveal(sid, how) {
+  const cm = secMap(); if (!cm) return false;
+  const S = CampaignSecrets.secretOf(sid), r = CampaignSecrets.reveal(cm.map, cm.run, sid, how);
+  if (!r.ok) { if (r.why === 'gate') banner('LOCKED', S.name + ' ' + CampaignSecrets.gateText(sid) + '.', 0, 2.6); return false; }
+  g.route.cm = { map: cm.map, run: r.run };
+  for (const id in r.run.sx.repl) { const i = secStopOf(id); if (i >= 0) g.route.stops[i].z = r.run.sx.repl[id]; }
+  let first = false, pro = false;
+  if (secLocal()) discSave(d => { const x = CampaignSecrets.discover(d, sid, String(g.runId || '')); first = x.first; pro = x.nowProficient; return x.profile; });
+  g.secMsg = (first ? 'New secret: ' : 'Secret: ') + S.name + (pro ? ' · Proficiency: it opens on arrival from now on' : '');
+  sfx('door'); shake(0.05);
+  return true;
+}
+/* ----- the hub ----- */
+function secClearHub() {
+  if (secHG) { while (secHG.children.length) { const m = secHG.children[0]; secHG.remove(m); if (m.userData && m.userData.vc) m.userData.vc.mat.dispose(); } }
+  else { secHG = new THREE.Group(); hubG.add(secHG); }
+  g.secDoor = null; if (g.secDoorM) { doorG.remove(g.secDoorM); g.secDoorM = null; }
+  for (const L of HUB_LAMPS) { L.bulb.material.color.setHex(0xffe08a); L.glow.visible = true; }
+}
+function secSign(html, x, y, z, col) {
+  const el = document.createElement('div'); el.className = 'sign'; if (col) el.style.borderColor = col; el.innerHTML = html;
+  $('signs').appendChild(el); g.signs.push({ el, x, y, z }); return el;
+}
+function secPad(x, z, col, r) {
+  add(secHG, geo.circle, basic(col, 0.3), r || SEC.pad, 1, r || SEC.pad, x, 0.021, z);
+  return add(secHG, geo.outline, basic(col, 0.85), r || SEC.pad, 1, r || SEC.pad, x, 0.026, z);
+}
+function secCross() { return g.scene === 'hub' && !g.mwFinal && secLocal() && (g.stage === 'cross' || (g.route && g.route.at < 0 && !g.route.test)); }
+const SEC_LIFT = [0x7ef2c0, 0xffd166, 0xff8a9a], SEC_DIALS = [[1.4, 4.4], [2.4, 4.9], [3.4, 4.4]], SEC_SWITCH = [-3.1, 4.7], SEC_SIDE = [-W + 1.0, 0];
+function secHub() {
+  secClearHub();
+  g.secPads = {};
+  if (g.stage === 'lostfound') for (const s of g.signs) if (s.el.classList.contains('shop')) s.el.innerHTML = '<b>LOST &amp; FOUND</b>step on the mat';
+  if (secCross()) secCrossBuild();
+  const cm = secMap(); if (!cm) return;
+  const sp = g.route.sp || (g.route.sp = { lampT: 0, lift: 0, liftT: 0, dials: [0, 0, 0] });
+  const lamp = secPuzzleHere('lamp'), lift = secPuzzleHere('lift'), dials = secPuzzleHere('dials');
+  if (lamp && !secOpen(lamp.sid)) { const L = HUB_LAMPS[lamp.lamp]; L.bulb.material.color.setHex(0x2a2440); L.glow.visible = false; }
+  if (lift) {
+    const gate = !CampaignSecrets.gateOk(lift.sid, cm.map.bracket);
+    lift.pads.forEach((u, k) => {
+      const x = u[0] * (W - 1.4), z = u[1] * (D - 1.4);
+      secPad(x, z, gate ? 0x6a6478 : SEC_LIFT[k]);
+      secSign('<b style="color:#' + (gate ? '9a94a8' : SEC_LIFT[k].toString(16)) + '">' + (k + 1) + '</b>', x, 0.05, z);
+    });
+    if (!secOpen(lift.sid)) { const u = lift.pads[0]; secSign('<b>SERVICE LIFT</b><span class="tg">' + (gate ? 'Out of order: ' + CampaignSecrets.gateText(lift.sid) : 'Call it: 1, 2, 3 within ' + CampaignSecrets.PUZZLES.lift.window + ' s') + '</span>', u[0] * (W - 1.4), 1.2, u[1] * (D - 1.4)); }
+  }
+  if (dials) secDialsBuild(sp);
+  secSideDoor();
+}
+function secDialsBuild(sp) {
+  const SY = CampaignSecrets.SYMBOLS, ok = secOpen('dials');
+  g.secDialEls = SEC_DIALS.map((q, k) => { secPad(q[0], q[1], ok ? 0xffd166 : 0xb06bff, 0.42); return secSign('<b style="font-size:18px">' + SY[sp.dials[k]] + '</b>', q[0], 0.05, q[1]); });
+  secSign('<b>THREE DIALS</b><span class="tg">' + (ok ? 'The route has changed' : 'Step on a dial to turn it') + '</span>', SEC_DIALS[1][0], 1.3, SEC_DIALS[1][1] - 0.6);
+}
+/* the side door a hub secret opens: in the left wall, between the lamps. It leads where the secret edge leads */
+function secSideDoor() {
+  const R = g.route, cm = secMap(); if (!cm || !R || R.at < 0) return;
+  const nx = secExits(R.at); if (!nx.length) return;
+  const d = secTag(stopDoor(nx[0]), R.at);
+  d.x = SEC_SIDE[0]; d.z = SEC_SIDE[1]; d.armed = false;
+  g.secDoorM = doorMesh(d);
+  const c = '#' + doorColor(d).toString(16).padStart(6, '0');
+  secSign('<b style="color:' + c + '">' + d.name + '</b><span class="tg">' + d.rule + '</span>' + (d.line ? '<i style="color:' + c + '">' + d.line + '</i>' : ''), d.x, 1.9, d.z, c);
+  g.secDoor = d;
+}
+/* the Crossroads: its variant's dressing and the switch pad (only with a second variant unlocked) */
+function secCrossBuild() {
+  const D0 = secDisc(), look = CampaignSecrets.crossLook(D0), V = CampaignSecrets.variants(D0).filter(v => v.unlocked);
+  if (V.length > 1) { secPad(SEC_SWITCH[0], SEC_SWITCH[1], 0x9ffcff, 0.45); secSign('<b>' + look.name.toUpperCase() + '</b><span class="tg">Step here to change the Crossroads (' + V.length + ' unlocked)</span>', SEC_SWITCH[0], 0.05, SEC_SWITCH[1]); }
+  const box = (x, z, w, h, d, col, y) => add(secHG, geo.box, lam(col), w, h, d, x, (y || 0) + h / 2, z);
+  if (look.id === 'records') {
+    for (let i = 0; i < look.cabinets; i++) { box(W - 0.45, -5.6 + i * 0.75, 0.5, 1.1, 0.6, 0x6a7894); add(secHG, geo.box, basic(0xd8dce8), 0.06, 0.08, 0.3, W - 0.72, 0.85, -5.6 + i * 0.75); }
+    secSign('<b>RECORDS</b>' + look.lines.map(t => '<span class="tg">' + t + '</span>').join(''), W - 1.0, 1.6, -2.0, '#9fb4d8');
+  } else if (look.id === 'maintenance') {
+    box(W - 0.3, -1.2, 0.18, 0.18, 9.6, 0x7a8288, 1.5); box(W - 0.3, -1.2, 0.12, 0.12, 9.6, 0x5a6268, 0.35);
+    for (let i = 0; i < 8; i++) add(secHG, geo.sphere, basic(i < look.lamps ? 0xffe08a : 0x2a2440), 0.13, 0.13, 0.13, W - 0.38, 1.25, -5.6 + i * 0.72);
+    box(W - 0.4, -5.9, 0.4, 1.7, 1.2, look.lift ? 0x8a96a8 : 0x4a4458);
+    add(secHG, geo.box, basic(look.lift ? (look.fast ? 0xffd166 : 0x7ef2c0) : 0x2a2440), 0.05, 1.2, 0.9, W - 0.62, 0.85, -5.9);
+    secSign('<b>MAINTENANCE</b>' + look.lines.map(t => '<span class="tg">' + t + '</span>').join('') + (look.lift ? '<span class="tg">Service lift: fixed' + (look.fast ? ', record run' : '') + '</span>' : ''), W - 1.0, 1.6, -2.0, '#9fd8c8');
+  } else if (look.id === 'hr') {
+    const spots = [[-W + 0.6, -5.2], [-W + 0.6, -4.2], [-W + 0.6, -1.3], [-W + 0.6, 1.3], [-W + 0.6, 3.6], [-W + 1.5, -5.6], [-W + 1.6, 5.6], [-W + 0.6, 4.8]];
+    look.staff.forEach((r, k) => { if (!NPCS[r.z] || !spots[k]) return; const n = VC.npc(r.z, 1 + (r.vi % 7)); n.position.set(spots[k][0], 0, spots[k][1]); n.rotation.y = Math.PI / 2; secHG.add(n); });
+    secSign('<b>HR</b>' + look.lines.map(t => '<span class="tg">' + t + '</span>').join(''), -W + 1.2, 1.8, -3.0, '#e2c8ff');
+  }
+}
+/* a hero steps onto a pad: true once per arrival (the pad needs everyone off it before it counts again) */
+function secStep(key, x, z, r) {
+  const inside = secHeroes().some(q => Math.hypot(q.x - x, q.z - z) < (r || SEC.pad));
+  const was = !!(g.secPads && g.secPads[key]); (g.secPads || (g.secPads = {}))[key] = inside;
+  return inside && !was;
+}
+/* every hub step: the puzzles here and the side door. true when a door was taken */
+function secHubTick(dt) {
+  if (g.mwFinal || !secLocal()) return false;
+  if (secCross() && CampaignSecrets.variants(secDisc()).filter(v => v.unlocked).length > 1 && secStep('switch', SEC_SWITCH[0], SEC_SWITCH[1], 0.45)) {
+    if (discSave(d => CampaignSecrets.crossNext(d))) { const keep = g.secPads; enterHubDress(); g.secPads = keep; sfx('pick'); banner(CampaignSecrets.crossLook(secDisc()).name.toUpperCase(), 'The Crossroads looks different. Nothing else changes.', 0, 1.8); }
+  }
+  const cm = secMap();
+  if (cm) {
+    const sp = g.route.sp || (g.route.sp = { lampT: 0, lift: 0, liftT: 0, dials: [0, 0, 0] });
+    const lamp = secPuzzleHere('lamp');
+    if (lamp && !secOpen(lamp.sid)) {
+      const L = HUB_LAMPS[lamp.lamp], P = CampaignSecrets.PUZZLES.lamp;
+      if (secHeroes().some(q => Math.hypot(q.x - L.x, q.z - L.z) < P.radius + 0.4)) sp.lampT += dt; else sp.lampT = 0;
+      if (sp.lampT >= P.dwell && secReveal(lamp.sid, 'lamp')) {
+        if (secLocal()) discSave(d => CampaignSecrets.envDone(d, 'lamp'));
+        banner('THE LAMP COMES ON', 'A side passage opens in the left wall. ' + (g.secMsg || ''), 0, 3); enterHubDress();
+      }
+    }
+    const lift = secPuzzleHere('lift');
+    if (lift && !secOpen(lift.sid)) {
+      const P = CampaignSecrets.PUZZLES.lift;
+      if (sp.lift > 0 && g.time - sp.liftT > P.window) { sp.lift = 0; hint('Too slow: the lift went back down. Start again at 1.'); sfx('nope'); }
+      lift.pads.forEach((u, k) => {
+        if (!secStep('lift' + k, u[0] * (W - 1.4), u[1] * (D - 1.4))) return;
+        if (!CampaignSecrets.gateOk(lift.sid, cm.map.bracket)) { banner('OUT OF ORDER', 'The service lift ' + CampaignSecrets.gateText(lift.sid) + '.', 0, 2.2); return; }
+        if (k !== sp.lift) { sp.lift = 0; sfx('nope'); hint('Wrong button: start again at 1.'); return; }
+        if (k === 0) sp.liftT = g.time;
+        sp.lift++; sfx('pick');
+        if (sp.lift === 3) {
+          const secs = g.time - sp.liftT;
+          if (secReveal(lift.sid, 'lift')) {
+            let fast = false;
+            if (secLocal()) { discSave(d => CampaignSecrets.envDone(d, 'lift')); discSave(d => { const m = CampaignSecrets.master(d, 'lift', secs); fast = m.ok; if (m.ok && m.first) return CampaignSecrets.envDone(m.profile, 'liftFast'); return m.profile; }); }
+            if (fast) { g.gold += SEC.mastGold; popMe('+' + SEC.mastGold + ' gold', 'gold'); }
+            banner('THE LIFT ARRIVES', (fast ? 'Mastery: ' + secs.toFixed(1) + ' s. ' : '') + 'It skips the next Assignment: no pay, no credit. ' + (g.secMsg || ''), 0, 3.2);
+            enterHubDress();
+          }
+          sp.lift = 0;
+        }
+      });
+    }
+    const dials = secPuzzleHere('dials');
+    if (dials && !secOpen('dials')) {
+      SEC_DIALS.forEach((q, k) => {
+        if (!secStep('dial' + k, q[0], q[1], 0.42)) return;
+        sp.dials[k] = (sp.dials[k] + 1) % CampaignSecrets.PUZZLES.dials.symbols; sfx('pick');
+        if (g.secDialEls && g.secDialEls[k]) g.secDialEls[k].innerHTML = '<b style="font-size:18px">' + CampaignSecrets.SYMBOLS[sp.dials[k]] + '</b>';
+      });
+      if (CampaignSecrets.dialsOk(sp.dials) && secReveal('dials', 'dials')) {
+        const rp = cm.map.sx.replace[0];
+        banner('THE ROUTE CHANGES', 'An Assignment ahead now runs ' + stopZoneName(rp.zone) + ' in place of ' + stopZoneName(rp.from) + '. Same Rooms, same credit. ' + (g.secMsg || ''), 0, 3.4);
+        enterHubDress();
+      }
+    }
+  }
+  const d = g.secDoor, mv = moverP();
+  if (d && mv && !mv.dead && !mv.down && g.trans <= 0 && !g.ui) {
+    const dd = Math.hypot(mv.x - d.x, mv.z - d.z);
+    if (!d.armed) { if (dd > 0.9) d.armed = true; }
+    else if (dd < 0.55) { g.secDoor = null; sfx('door'); startTrans(() => { stopSettle(); enterStop(d.stop, d.from); }); return true; }
+  }
+  return false;
+}
+/* rebuild the hub's dressing and signs in place (after a reveal or a variant change), keeping the run as it is */
+function enterHubDress() { buildSigns(); secHub(); }
+/* ----- Rooms: the glint, the vent cover and stuck employees ----- */
+function secClear() {
+  while (secRG.children.length) { const m = secRG.children[0]; secRG.remove(m); if (m.userData && m.userData.vc) m.userData.vc.mat.dispose(); }
+  g.secGlint = null; g.secRes = null;
+}
+function secFree(x0, z0) {   // open floor near (x0, z0): no wall, gap, prop or hazard
+  for (let r = 0; r <= 3; r += 0.5) {
+    const steps = r ? Math.max(8, Math.round(r * 10)) : 1;
+    for (let k = 0; k < steps; k++) { const a = k / steps * Math.PI * 2, x = clamp(x0 + Math.cos(a) * r, -W + 0.9, W - 0.9), z = clamp(z0 + Math.sin(a) * r, -D + 1.6, D - 1.6); if (doorFree(x, z, g.scene === 'area' ? curArea() : null)) return [x, z]; }
+  }
+  return null;
+}
+function secRoomIdx(S) { return S.z === CRAWL ? (g.step | 0) : (g.areaStep | 0); }
+function secRoomSetup() {
+  secClear();
+  if (!secLocal() || g.view !== 'top' || g.mini || g.scene === 'boss' || (g.scene === 'area' && g.areaRoom >= 3)) return;
+  const cm = secMap(), S = curStop();
+  if (cm && S && S.t === 'stretch') {
+    const q = secPuzzleHere();
+    if (q && (q.puzzle === 'glint' || q.puzzle === 'vent') && q.room === secRoomIdx(S) && !secOpen(q.sid)) {
+      const at = secFree(q.at[0] * (W - 1.2), q.at[1] * (D - 1.8));
+      if (at && q.puzzle === 'glint') {
+        const m = add(secRG, geo.box, basic(0xffe08a), 0.2, 0.2, 0.2, at[0], 0.35, at[1]); m.rotation.set(0.6, 0.6, 0);
+        add(secRG, geo.circle, basic(0xffe08a, 0.25, true), 0.45, 1, 0.45, at[0], 0.02, at[1]);
+        g.secGlint = { x: at[0], z: at[1], m, sid: q.sid };
+      } else if (at && q.puzzle === 'vent') {
+        const sid = q.sid, side = q.side, vx = side * (W - 0.75), v = secFree(vx, at[1]) || at;
+        addProp('crate', v[0], v[1], { w: 0.42, d: 0.42, h: 0.6, hp: 24, col: 0x8a96a8, top: 0xc8d0dc, onBreak: () => {
+          if (secReveal(sid, 'vent')) { if (secLocal()) discSave(d => CampaignSecrets.envDone(d, 'vent')); banner('A VENT CRAWL', 'Behind the cover: a way to one bonus Room after this Assignment. ' + (g.secMsg || ''), 0, 3); }
+        } });
+      }
+    }
+  }
+  secRescueSetup(S);
+}
+/* a stuck employee: in one Room of some Assignments (map runs) or zones (the crossroads run), the same Room on every twin */
+function secRescueSetup(S) {
+  if (g.scene !== 'room' && g.scene !== 'area') return;
+  let key = '', idx = -1, z = '';
+  if (S && S.t === 'stretch') { key = 'r:' + S.id + ':' + (S.seed >>> 0); idx = CampaignSecrets.hash(key) % S.n; z = S.z; }
+  else if (!S && !g.route && g.stage !== 'cross' && g.area !== 'final') { const zz = g.area || CRAWL; key = 'r:' + (g.runId || '') + ':' + zz; idx = CampaignSecrets.hash(key) % 3; z = zz; }
+  if (!key || CampaignSecrets.hash(key + ':p') % 100 >= SEC.rescueP) return;
+  const room = S ? secRoomIdx(S) : (g.area ? g.areaStep | 0 : g.step | 0);
+  if (room !== idx || (g.secRun && g.secRun.res.indexOf(key) >= 0)) return;
+  const zk = zoneKey(); if (!NPCS[zk]) return;
+  const h = CampaignSecrets.hash(key + ':who'), at = secFree((h % 2 ? 1 : -1) * (W - 1.4), ((h % 5) - 2) * 0.8); if (!at) return;   // by a side wall, away from the doors at the far end
+  const n = VC.npc(zk, 1 + (h % 7)); n.position.set(at[0], 0, at[1]); secRG.add(n);
+  const ring = add(secRG, geo.outline, basic(0x9ffcff, 0.7), 0.55, 1, 0.55, at[0], 0.03, at[1]);
+  const Z = CampaignMap.zoneInfo(z);
+  g.secRes = { key, x: at[0], z: at[1], where: z, who: { z: zk, vi: h % 8, sp: (h >> 3) % 2 ? 'yokai' : 'employee', job: Z && Z.profession ? Z.profession : null, run: String(g.runId || '') }, ring, n };
+  hint('Someone is stuck in here. Win the Room, then walk to them.');
+}
+function secRoomTick(dt) {
+  if ((g.scene === 'room' || g.scene === 'area') && g.roomN !== g.secRoomN) { g.secRoomN = g.roomN; secRoomSetup(); }
+  if (g.scene !== 'room' && g.scene !== 'area') { if (secRG.children.length) secClear(); return; }
+  const G = g.secGlint;
+  if (G) {
+    G.m.rotation.y += dt * 2.2; G.m.position.y = 0.35 + 0.08 * Math.sin(g.t * 4);
+    if (secHeroes().some(q => Math.hypot(q.x - G.x, q.z - G.z) < 0.55)) {
+      g.secGlint = null; secClear();
+      if (secReveal(G.sid, 'glint')) banner('A LOST KEY TAG', 'It opens Lost & Found: a fourth door at the end of this Assignment. ' + (g.secMsg || ''), 0, 3.2);
+    }
+  }
+  const Rs = g.secRes;
+  if (Rs && g.roomDone && g.roomWon === true && secHeroes().some(q => Math.hypot(q.x - Rs.x, q.z - Rs.z) < 0.9)) {
+    g.secRes = null; rm(Rs.ring); Rs.n.visible = false;
+    (g.secRun || (g.secRun = { memo: false, res: [] })).res.push(Rs.key);
+    if (secLocal()) discSave(d => CampaignSecrets.rescue(d, Rs.who));
+    const Z = Rs.who.job ? CampaignMap.WORLD.professions[Rs.who.job] + ' ' : '';
+    banner('RESCUED', 'A ' + Z + (Rs.who.sp === 'yokai' ? 'y\u014dkai' : 'employee') + ' from ' + stopZoneName(Rs.where) + '. HR at the Crossroads keeps a record.', 0, 2.8);
+    sfx('coin');
+  }
+}
+/* a memo after the run's first Director (or zone boss) beaten: one dial of the code, kept on the profile */
+function secMemoTick() {
+  const R = g.secRun; if (!R || R.memo || !secLocal() || (g.route && g.route.test)) return;
+  if (!(g.bossWon || []).some(z => z !== 'final')) return;
+  R.memo = true;
+  const k = CampaignSecrets.memoNext(secDisc()); if (k < 0) return;
+  if (discSave(d => CampaignSecrets.addMemo(d, k))) g.memoQ = 'MEMO FOUND · ' + CampaignSecrets.memoText(k) + '. Records at the Crossroads keeps it.';
+}
+function secTick(dt) {
+  secRoomTick(dt); secMemoTick();
+  if (g.memoQ && g.trans <= 0 && !(g.bannerT > 0.4)) { banner('MEMO', g.memoQ, 0, 3); g.memoQ = null; }
+}
+/* the run ends: its cleared and skipped Assignments join the profile's lifetime counts (the milestone rule) */
+function secRunEnd() {
+  const cm = mapCm(); if (!cm || !cm.map.sx || g.practice || versus || g.pvp || (g.route && g.route.test)) return;
+  const map = cm.map, run = cm.run;
+  discSave(d => {
+    let L = d.tally;
+    for (const id of run.done) { const n = CampaignMap.nodeOf(map, id); if (n && n.kind === 'stretch') L = CampaignSecrets.milestone(L, { kind: 'assignment', id: run.runId + ':' + id }).ledger; }
+    for (const id of (run.sx ? run.sx.skipped : [])) L = CampaignSecrets.milestone(L, { kind: 'assignment', id: run.runId + ':' + id, skipped: true }).ledger;
+    d.tally = L; return d;
+  });
+}
+/* small reads for labels: a stop whose zone a secret changed, a stop where the profile already found a secret */
+function secRerouted(id) { const cm = secMap(); return !!(cm && cm.run.sx && cm.run.sx.repl[id]); }
+function secKnownAt(id) {
+  const cm = secMap(); if (!cm) return '';
+  for (const sid in cm.map.sx.puzzles) if (cm.map.sx.puzzles[sid].host === id && CampaignSecrets.stage(secDisc(), sid) !== 'unknown' && !CampaignSecrets.isOpen(cm.run, sid)) return 'a secret you found before is here';
+  return '';
 }
 /* practice: jump straight into any room of any area with a starter build */
 function starterBuild() {
@@ -21413,7 +22244,7 @@ function updateAreaScene(dt, c) {
 
 /* ================= SAVES: shards and permanent upgrades that carry between runs ================= */
 const SAVE_KEY = 'charmcrawl.save.v1';
-const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 }, wk: null, ended: [] };   // ended: the last 64 run ids whose result counted
+const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 }, wk: null, ended: [], disc: null };   // disc: Task 15's discovery profile (CampaignSecrets)   // ended: the last 64 run ids whose result counted
 /* ================= THE WORKSHOP (WORKSHOP.md rev 4) =================
    16 upgrades, 31 paid ranks, 19,000 shards in all. Every rank is permanent and works on its own from the next run:
    nothing to pick before a run. `old` is the price table before Dec 18 (241 shards): a rank owned then keeps that receipt,
@@ -21485,6 +22316,7 @@ function wkFix() {
   if (W.marks.length >= 3) W.refund = 1;
 }
 META.wk = wkBlank();
+META.disc = CampaignSecrets.blank();
 /* where saves live: your private save on this page when available, and this device as a backup */
 const SAVE = { db: null, doc: null, ready: false, cloud: false, dirty: false };
 let WK_FAIL = 0;   // tests only: how many coming saves should fail
@@ -21512,15 +22344,16 @@ function mergeSave(d) {
   if (d.ups && typeof d.ups === 'object') for (const k of ['_insp', '_charm', '_redraw']) { const v = Math.floor(n(d.ups[k])); if (v > 0) META.ups[k] = v; }
   META.wk = dw ? wkClean(dw) : wkMigrate();
   wkFix();
+  META.disc = CampaignSecrets.clean(d.disc);   // Task 15: an older save has none: a blank profile
   return true;
 }
-function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended }); }
-function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; }
+function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended, disc: META.disc }); }
+function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.disc = d.disc; }
 /* one saved revision: every change in it lands on this device and in the account together. false = nothing was written */
 function saveMeta() {
   if (WK_FAIL > 0) { WK_FAIL--; return false; }
   const W = META.wk; W.rev = (W.rev | 0) + 1; delete W.mig;
-  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), at: Date.now() };
+  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), at: Date.now() };
   let ok = false;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); ok = true; } catch (e) { /* private mode or full */ }
   if (SAVE.doc) {
@@ -26994,13 +27827,13 @@ const NET = (function () {
   /* Task 8: rollback runs walk the branching map when the room's host plays on it (?route=map), with one map per run, seeded from the
      run's id, so every phone builds the same one. The crossroads stays the default, as for solo */
   function rbMapOn() { try { return !!(window.__RB && window.__RB.map !== undefined ? window.__RB.map : mapPref()); } catch (e) { return false; } }
-  function rbMapRoute(st, tag) { return st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w }) : undefined; }
+  function rbMapRoute(st, tag) { return st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w, secrets: st.mw ? undefined : m => secPlan(m, Array.isArray(st.map.k) ? st.map.k : []) }) : undefined; }   // Task 15: no secrets in campaign PvP
   function rbHostBegin(lv, pr) {
     const mwm = mwPickM(), sl = rbLiveSlots(), bots = RS.cbOn && !mwm ? [0, 1, 2].filter(k => sl.indexOf(k) < 0) : [];
     const tseed = window.__RB && window.__RB.seed;   /* tests only: a fixed start */
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: tseed != null ? tseed >>> 0 : (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: mwm ? null : pr || null, ups: Object.assign({}, META.ups), sl, bots };
     if (mwm) st.mw = { m: mwm, inv: RS.mwInv ? 1 : 0, sh: RS.mwSh ? 1 : 0, pr: [20, 10, 12, 8], pg: RS.mwPg, pz: RS.mwPz, ph: RS.mwPh };
-    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0 };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories
+    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro() };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
     const peers = sl.map(k => S.gs[k].peer);
     rbBegin(st);
     if (!RS.on) return;
@@ -27011,7 +27844,7 @@ const NET = (function () {
   function rbLocalBegin(lv, pr) {
     const n = Math.max(1, Math.min(MAXG, RS.cbN | 0 || MAXG));
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: pr || null, ups: Object.assign({}, META.ups), sl: [], bots: [0, 1, 2].slice(0, n), local: 1 };
-    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0 };
+    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro() };
     RS.cbLocal = true;
     rbBegin(st);
     if (!RS.on) return;
@@ -27113,7 +27946,7 @@ const NET = (function () {
       HTML.classList.remove('ingame'); _rbRI();
       const mm = Math.floor(g.time / 60), ss = Math.floor(g.time % 60);
       $('rTitle').textContent = win ? (g.practice ? 'Practice done!' : g.areasDone.length || g.route ? 'You cleared the run!' : 'You beat the Belfry Keeper!') : 'Knocked out';
-      if (typeof metaRunEnd === 'function') metaRunEnd(win);
+      if (typeof secRunEnd === 'function') secRunEnd(win); if (typeof metaRunEnd === 'function') metaRunEnd(win);   // Task 15: cleared and skipped Assignments
       const lines = [
         'Level <b>' + g.level + '</b> &middot; rooms won <b>' + g.roomsWon + '</b>, lost <b>' + g.roomsLost + '</b>',
         'Time <b>' + mm + ':' + String(ss).padStart(2, '0') + '</b> &middot; Score <b>' + Math.round(g.score) + '</b>',
@@ -29444,7 +30277,7 @@ function breakArrive() {
   }
 }
 function coffeeNow() { return !!(g.svc && g.route && routeOn() && RunServices.coffeeOn(g.svc, g.route.done.length)); }
-function openStall() { if (g.stage === 'break' && routeOn()) openBreak(); else openShop(); }
+function openStall() { if (g.stage === 'break' && routeOn()) openBreak(); else if (g.stage === 'lostfound' && routeOn()) lostFoundOpen(svcVisit()); else openShop(); }
 function openBreak() {
   if (g.ui || netGuest()) return;
   g.ui = 'break'; releaseInputs();
@@ -30010,9 +30843,11 @@ function update(dt) {
   if (g.rsOn) reseed(hash2(g.rs, ++g.rf));   // co-op: each frame's world numbers come from the room seed and the frame count
   if (g.scene !== 'hub' || g.mwFinal) tickBuffs(dt);
   updateEchoes(dt);
+  secTick(dt);   // Task 15: a Room's secret, a stuck employee, the run's memo
   if (g.scene === 'area') { updateAreaScene(dt, c); return; }
   if (g.scene === 'hub') {
     stepPlayers(dt, c);
+    if (secHubTick(dt)) return;   // Task 15: hub puzzles, the Crossroads switch and a secret side door
     if (g.mwFinal) updateWorld(dt);   // the final confrontation is fought here: shots fly, fires and blasts land
     for (const h of g.hearts) h.life = 99;
     const dm = Math.hypot(p.x - STALL.x, p.z - STALL.z);
@@ -30336,7 +31171,7 @@ function endRun(win) {
   releaseInputs();
   const mm = Math.floor(g.time / 60), ss = Math.floor(g.time % 60);
   $('rTitle').textContent = win ? (g.practice ? 'Practice done!' : g.areasDone.length || g.route ? 'You cleared the run!' : 'You beat the Belfry Keeper!') : 'Knocked out';
-  if (typeof metaRunEnd === 'function') metaRunEnd(win);
+  if (typeof secRunEnd === 'function') secRunEnd(win); if (typeof metaRunEnd === 'function') metaRunEnd(win);   // Task 15: cleared and skipped Assignments
   const lines = [
     'Level <b>' + g.level + '</b> &middot; rooms won <b>' + g.roomsWon + '</b>, lost <b>' + g.roomsLost + '</b>',
     'Time <b>' + mm + ':' + String(ss).padStart(2, '0') + '</b> &middot; Score <b>' + Math.round(g.score) + '</b>',

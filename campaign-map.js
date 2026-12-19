@@ -505,19 +505,34 @@ const CampaignMap = (() => {
       at: map.start, cur: null, rev: 0, done: [], owed: [], paid: [], end: null };
     return { map, run };
   }
+  /* ----- the secret overlay (Task 15, secrets.js): map.sx holds hidden Nodes and secret edges outside the ordinary rows; run.sx holds
+     what this run has revealed (open), the Assignments a shortcut skipped and the zones a Hidden Replacement changed. Without map.sx
+     every function below behaves exactly as before. ----- */
+  function nodeOf(map, id) { return (map.nodes && map.nodes[id]) || (map.sx && map.sx.nodes && map.sx.nodes[id]) || null; }
+  function secretEdges(map, run, id) {
+    const sx = map.sx, open = run && run.sx && Array.isArray(run.sx.open) ? run.sx.open : null;
+    return sx && open ? sx.edges.filter(e => e.from === id && open.indexOf(e.sid) >= 0) : [];
+  }
+  // where a run may go from a node: its ordinary links, then the secret edges it has revealed
+  function exits(map, run, id) {
+    const n = nodeOf(map, id); if (!n) return [];
+    const out = n.next.slice();
+    for (const e of secretEdges(map, run, id)) if (out.indexOf(e.to) < 0) out.push(e.to);
+    return out;
+  }
   function choices(map, run) {
     if (run.end || run.cur) return [];
-    return map.nodes[run.at].next.map(id => map.nodes[id]);
+    return exits(map, run, run.at).map(id => nodeOf(map, id));
   }
   // the stops reachable from a node (not counting the node)
   function reach(map, id) {
-    const N = map.nodes, out = new Set(), stack = N[id] ? N[id].next.slice() : [];
-    while (stack.length) { const t = stack.pop(); if (out.has(t)) continue; out.add(t); N[t].next.forEach(x => stack.push(x)); }
+    const out = new Set(), n0 = nodeOf(map, id), stack = n0 ? n0.next.slice() : [];
+    while (stack.length) { const t = stack.pop(); if (out.has(t)) continue; out.add(t); nodeOf(map, t).next.forEach(x => stack.push(x)); }
     return out;
   }
   // the next fight row's opponents still reachable from a node (from a fight: the ones after it)
   function fightsFrom(map, id) {
-    const N = map.nodes; let front = N[id] ? N[id].next.slice() : [];
+    const N = map.nodes, n0 = nodeOf(map, id); let front = n0 ? n0.next.slice() : [];
     const seen = new Set(front);
     while (front.length) {
       const f = front.filter(t => FIGHT[N[t].kind]);
@@ -531,7 +546,7 @@ const CampaignMap = (() => {
   function nextFights(map, run) {
     if (run.end) return [];
     const N = map.nodes;
-    if (run.cur && FIGHT[N[run.cur].kind]) return [N[run.cur]];
+    if (run.cur && N[run.cur] && FIGHT[N[run.cur].kind]) return [N[run.cur]];
     return fightsFrom(map, run.cur || run.at);
   }
   function nextFight(map, run) { const f = nextFights(map, run); return f.length ? f[0] : null; }
@@ -544,11 +559,11 @@ const CampaignMap = (() => {
   // what a stop holds and where it leads, before it is chosen: its name, tier, zone and Profession, opponent, depth (danger) and the
   // opponents of the next fight it can reach
   function preview(map, id) {
-    const N = map.nodes, n = N[id]; if (!n) return null;
+    const n = nodeOf(map, id); if (!n) return null;
     const B = map.bracket;
     return { id, kind: n.kind, term: term(n.kind), tier: tierOf(n.kind), zone: n.zone ? zoneInfo(n.zone) : null, rooms: n.len || null,
       boss: n.boss || null, home: n.boss && FIGHT[n.kind] && n.kind !== 'chairman' ? zoneInfo(n.boss) : null,
-      depth: depths(map)[id], of: B.stretches + B.fights, next: n.next.slice(), fights: fightsFrom(map, id).map(f => f.id) };
+      depth: map.nodes[id] ? depths(map)[id] : n.depth, of: B.stretches + B.fights, secret: n.sid || null, next: n.next.slice(), fights: fightsFrom(map, id).map(f => f.id) };
   }
   // non-combat Nodes (the merchant, and later services): how many the map generated, how many are still reachable from where the run
   // stands (from the start without a run) and how many were visited. The three are counted apart
@@ -560,6 +575,13 @@ const CampaignMap = (() => {
       const k = N[id].kind; if (k === 'start' || k === 'stretch' || FIGHT[k]) continue;
       const o = out[k] || (out[k] = { generated: 0, reachable: 0, visited: 0 });
       o.generated++; if (ahead.has(id)) o.reachable++; if (done.has(id)) o.visited++;
+    }
+    // hidden Nodes (Task 15) counted apart: generated on the map, revealed this run, still reachable (revealed, host ahead) and visited
+    if (map.sx) for (const id in map.sx.nodes) {
+      const n = map.sx.nodes[id], o = (out.hidden || (out.hidden = {}))[n.kind] || (out.hidden[n.kind] = { generated: 0, revealed: 0, reachable: 0, visited: 0 });
+      const open = !!(run && run.sx && run.sx.open.indexOf(n.sid) >= 0), here = run ? (run.cur || run.at) : map.start;
+      o.generated++; if (open) o.revealed++; if (done.has(id)) o.visited++;
+      if (open && !done.has(id) && (n.host === here || ahead.has(n.host))) o.reachable++;
     }
     return out;
   }
@@ -577,8 +599,11 @@ const CampaignMap = (() => {
     check(!run.end, 'the run is over');
     check(rev === run.rev, 'stale choice');
     check(!run.cur, 'finish the current stop first');
-    check(map.nodes[run.at].next.indexOf(id) >= 0, 'not a choice from here');
-    const s = clone(run); s.cur = id; s.rev++; return s;
+    check(exits(map, run, run.at).indexOf(id) >= 0, 'not a choice from here');
+    const s = clone(run); s.cur = id; s.rev++;
+    // an Assignment shortcut: the Assignment it passes is recorded as skipped (never cleared, never paid)
+    if (nodeOf(map, run.at).next.indexOf(id) < 0) for (const e of secretEdges(map, run, run.at)) if (e.to === id) for (const k of e.skip) if (s.sx.skipped.indexOf(k) < 0) s.sx.skipped.push(k);
+    return s;
   }
   // rewards: names of what this stop pays (room clear, spoils, gift); they stay owed until settled once each
   function finish(map, run, id, result) {
@@ -591,7 +616,7 @@ const CampaignMap = (() => {
       const key = s.runId + ':' + id + ':' + name;
       if (s.owed.indexOf(key) < 0 && s.paid.indexOf(key) < 0) s.owed.push(key);
     }
-    if (map.nodes[id].kind === 'chairman' && res.won !== false) s.end = 'win';
+    if (nodeOf(map, id).kind === 'chairman' && res.won !== false) s.end = 'win';
     return s;
   }
   function settle(run, key) {
@@ -612,7 +637,7 @@ const CampaignMap = (() => {
 
   /* ----- the game's stop list (index.html, CAMPAIGN STOPS): { stops, first, len, hub } -----
      Each stop keeps the map node's id; next lists later stops by index. Only approved stops convert: a test fixture never reaches the game. */
-  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', mini: 'mini', main: 'boss', chairman: 'chair' };
+  const STOP_OF = { stretch: 'stretch', merchant: 'merchant', breakroom: 'break', mini: 'mini', main: 'boss', chairman: 'chair', lostfound: 'lostfound', detour: 'detour' };
   function toRoute(map) {
     const ids = [], at = {};
     map.rows.slice(1).forEach(row => row.forEach(id => { at[id] = ids.length; ids.push(id); }));
@@ -625,6 +650,23 @@ const CampaignMap = (() => {
       if (t !== 'chair') s.next = n.next.map(x => at[x]);
       return s;
     });
+    // Task 15: hidden Nodes go after every ordinary stop (marked sec), so ordinary indices never move; each stop lists its secret
+    // edges in sx (taken only once revealed). The ordinary next lists stay as they were
+    if (map.sx) {
+      for (const id in map.sx.nodes) { at[id] = ids.length; ids.push(id); }
+      for (const id in map.sx.nodes) {
+        const n = map.sx.nodes[id], t = STOP_OF[n.kind];
+        check(t, 'the game has no stop for ' + n.kind);
+        const s = { t, id, seed: n.seed, sec: n.sid, next: n.next.map(x => at[x]) };
+        if (t === 'detour') { s.z = n.zone; s.n = n.len; }
+        stops.push(s);
+      }
+      for (const e of map.sx.edges) {
+        const i = at[e.from];
+        if (i === undefined) continue;   // the start hosts no secret edge
+        const s = stops[i]; (s.sx || (s.sx = [])).push({ to: at[e.to], sid: e.sid, form: e.form, skip: e.skip.map(x => at[x]) });
+      }
+    }
     const B = map.bracket;
     return { stops, first: map.nodes[map.start].next.map(x => at[x]), len: B.stretches + B.fights, hub: true, map: map.id };
   }
@@ -636,6 +678,11 @@ const CampaignMap = (() => {
     check(o && typeof o.runId === 'string' && o.runId, 'a run needs an id');
     const seed = o.seed !== undefined ? u32(o.seed) : hash('map:' + o.runId);
     const s = start({ seed, wins: o.wins, runId: o.runId, fillers: o.fillers || GAME_FILLERS });
+    // Task 15: o.secrets(map) -> { sx, open } lays the secret overlay (from the map alone) and the secrets this run opens on arrival
+    if (typeof o.secrets === 'function') {
+      const P = o.secrets(s.map) || {};
+      if (P.sx) { s.map.sx = P.sx; s.run.sx = { open: (P.open || []).slice(), skipped: [], repl: {}, solved: {} }; }
+    }
     const R = toRoute(s.map); R.cm = { map: s.map, run: s.run };
     return R;
   }
@@ -660,7 +707,7 @@ const CampaignMap = (() => {
 
   /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
      look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
-  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mini: 'M', main: 'D', chairman: 'C' };
+  const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mini: 'M', main: 'D', chairman: 'C', lostfound: 'L', detour: '~' };
   function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function svg(map, run, look) {
     const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
@@ -668,16 +715,35 @@ const CampaignMap = (() => {
     map.rows.forEach((row, i) => row.forEach((id, k) => { pos[id] = { x: Math.round(W * (k + 1) / (row.length + 1)), y: H - P - i * RH }; }));
     const done = new Set(run ? run.done : []), here = run ? (run.cur || run.at) : map.start;
     const ahead = new Set([here]);   // stops still reachable from where you are
-    for (let i = N[here].row; i < map.rows.length; i++) for (const id of map.rows[i]) if (ahead.has(id)) N[id].next.forEach(t => ahead.add(t));
-    const open = run && !run.cur && !run.end ? new Set(N[run.at].next) : new Set();
+    const hn = nodeOf(map, here); if (hn && !N[here]) hn.next.forEach(t => ahead.add(t));
+    for (let i = Math.ceil(hn ? hn.row : 0); i < map.rows.length; i++) for (const id of map.rows[i]) if (ahead.has(id)) N[id].next.forEach(t => ahead.add(t));
+    const open = run && !run.cur && !run.end ? new Set(exits(map, run, run.at)) : new Set();
     const walked = new Set(); { let prev = map.start; for (const id of (run ? run.done.concat(run.cur ? [run.cur] : []) : [])) { walked.add(prev + '>' + id); prev = id; } }
     let lines = '', dots = '';
+    // Task 15: the secrets this run has revealed, dashed: hidden Nodes between their host and the row they lead to
+    const sxOpen = map.sx && run && run.sx ? run.sx.open : [], shown = [];
+    if (map.sx) for (const id in map.sx.nodes) {
+      const n = map.sx.nodes[id]; if (sxOpen.indexOf(n.sid) < 0) continue;
+      const a = pos[n.host] || pos[map.start], b = pos[n.next[0]] || a;
+      pos[id] = { x: Math.round(Math.max(14, Math.min(W - 14, a.x + (b.x >= a.x ? -26 : 26)))), y: Math.round((a.y + b.y) / 2) };
+      shown.push(id);
+    }
+    const secLine = (a, b, w) => '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="#ffd166" stroke-opacity="' + (w ? 0.95 : 0.6) + '" stroke-width="2" stroke-dasharray="4 3"/>';
+    if (map.sx) for (const e of map.sx.edges) if (sxOpen.indexOf(e.sid) >= 0 && pos[e.from] && pos[e.to]) lines += secLine(pos[e.from], pos[e.to], walked.has(e.from + '>' + e.to));
+    for (const id of shown) for (const t of map.sx.nodes[id].next) if (pos[t]) lines += secLine(pos[id], pos[t], walked.has(id + '>' + t));
+    for (const id of shown) {
+      const n = map.sx.nodes[id], p = pos[id], L = (look && look(n)) || {}, col = L.color || '#ffd166', isHere = id === here, isOpen = open.has(id);
+      dots += '<g class="cmn sec" data-id="' + id + '">' + (isHere ? '<circle cx="' + p.x + '" cy="' + p.y + '" r="15" fill="none" stroke="#ffffff" stroke-width="2.5"/>' : '') +
+        '<circle cx="' + p.x + '" cy="' + p.y + '" r="10" fill="' + (done.has(id) || isHere ? col : '#1a1626') + '" stroke="' + col + '" stroke-width="' + (isOpen ? 4 : 2) + '" stroke-dasharray="3 2"/>' +
+        '<text x="' + p.x + '" y="' + (p.y + 4.5) + '" text-anchor="middle" font-size="12" font-weight="800" fill="' + (done.has(id) || isHere ? '#1a1626' : col) + '">' + esc(GLYPH[n.kind] || '?') + '</text><title>' + esc(L.name || n.kind) + '</title></g>';
+    }
     for (const row of map.rows) for (const id of row) for (const t of N[id].next) {
       const a = pos[id], b = pos[t], w = walked.has(id + '>' + t), live = ahead.has(id) && ahead.has(t) && !done.has(t);
       lines += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + (w ? '#ffffff' : '#ffffff') + '" stroke-opacity="' + (w ? 0.9 : live ? 0.35 : 0.1) + '" stroke-width="' + (w ? 3 : 2) + '"/>';
     }
     for (const row of map.rows) for (const id of row) {
-      const n = N[id], p = pos[id], L = (look && look(n)) || {}, col = L.color || '#9ffcff', big = !!FIGHT[n.kind] || n.kind === 'start';
+      const n0 = N[id], rz = run && run.sx && run.sx.repl && run.sx.repl[id], n = rz ? Object.assign({}, n0, { zone: rz, replaced: n0.zone }) : n0;
+      const p = pos[id], L = (look && look(n)) || {}, col = L.color || '#9ffcff', big = !!FIGHT[n.kind] || n.kind === 'start';
       const r = big ? 14 : 11, isHere = id === here, isOpen = open.has(id), dim = !ahead.has(id) && !done.has(id) && !isHere;
       const g = n.kind === 'stretch' ? String(n.len) : GLYPH[n.kind] || '?';
       dots += '<g class="cmn" data-id="' + id + '" opacity="' + (dim ? 0.28 : 1) + '">' +
@@ -689,7 +755,7 @@ const CampaignMap = (() => {
     return '<svg class="cmap" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + lines + dots + '</svg>';
   }
   // the y of a node in that drawing, so the game can scroll it into view
-  function svgY(map, id) { const n = map.nodes[id]; return n ? 22 + 44 * (map.rows.length - 1) - n.row * 44 : 0; }
+  function svgY(map, id) { const n = nodeOf(map, id); return n ? 22 + 44 * (map.rows.length - 1) - n.row * 44 : 0; }
 
   /* ----- saving and resuming ----- */
   function save(map, run) { return JSON.stringify({ v: VERSION, map, run }); }
@@ -701,19 +767,20 @@ const CampaignMap = (() => {
     check(run.map === map.id && run.sig === map.sig, 'saved run belongs to another map');
     check(JSON.stringify(run.bracket) === JSON.stringify(map.bracket), 'saved bracket changed');
     // the finished stops must be one legal path from the start, ending where the run stands
+    if (map.sx || run.sx) check(map.sx && run.sx && Array.isArray(run.sx.open) && Array.isArray(run.sx.skipped) && map.sx.map === map.id, 'saved secrets do not match the map');
     let at = map.start;
-    for (const id of run.done) { check(map.nodes[at].next.indexOf(id) >= 0, 'saved path is not on the map'); at = id; }
+    for (const id of run.done) { check(exits(map, run, at).indexOf(id) >= 0, 'saved path is not on the map'); at = id; }
     check(at === run.at, 'saved position does not match its path');
-    if (run.cur) check(map.nodes[run.at].next.indexOf(run.cur) >= 0, 'saved current stop is not a choice from here');
+    if (run.cur) check(exits(map, run, run.at).indexOf(run.cur) >= 0, 'saved current stop is not a choice from here');
     check(run.owed.every(k => run.paid.indexOf(k) < 0), 'a reward is both owed and paid');
-    if (run.end === 'win') check(map.nodes[run.at].kind === 'chairman', 'saved win without the Chairman');
+    if (run.end === 'win') check(nodeOf(map, run.at).kind === 'chairman', 'saved win without the Chairman');
     return { map, run };
   }
 
   return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, ZONES, GAME_CATALOG, WORLD,
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
-    reach, fightsFrom, nextFights, depths, preview, services, roster,
+    reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits,
     start, choices, nextFight, choose, finish, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, svg, svgY, hash, rng };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignMap;
