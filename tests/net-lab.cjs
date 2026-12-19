@@ -324,8 +324,10 @@ function makeMqtt(w, label) {
               w.console.error(label + " mqtt " + ev + " threw: " + (e.stack || e));
             }
         },
-        subscribe(t) {
+        subscribe(t, opts, cb) {
           MB.subs.push({ cl, url, t });
+          // as mqtt.js: the broker's grant comes back to the callback (qos 128 would be a refusal)
+          if (typeof cb === "function") setTimeout(() => cb(null, [{ topic: t, qos: NET.relaySubRefuse ? 128 : 0 }]), 10);
         },
         publish(t, str) {
           if (!this.connected) return;
@@ -348,7 +350,8 @@ function makeMqtt(w, label) {
         },
       };
       cl.label = label;
-      if (!NET.deadRelays || !NET.deadRelays.some((d) => url.includes(d)))
+      // deadRelays: servers nobody reaches; relayDown: labels (devices) that reach no relay server at all
+      if ((!NET.deadRelays || !NET.deadRelays.some((d) => url.includes(d))) && !(NET.relayDown && NET.relayDown.has(label)))
         setTimeout(() => {
           cl.connected = true;
           cl._emit("connect");

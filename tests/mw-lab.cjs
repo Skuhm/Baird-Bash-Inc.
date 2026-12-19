@@ -15,6 +15,13 @@ const J = (P, e) => JSON.parse(P.ev("JSON.stringify((()=>{const RS=window.__RS, 
 const hud = (P) => (P.w.document.getElementById("mwHud") || { textContent: "" }).textContent;
 const hudBtn = (P, c) => P.w.document.querySelector('#mwHud button[data-c="' + c + '"], #mwShop button[data-c="' + c + '"]');   /* match bar or, for purchases, the shop */
 const log = (...a) => { if (VERBOSE) console.log(new Date().toISOString().slice(14, 19), ...a); };
+/* a ticket's button for run `world`. A Bounty Notice names its mark (Task 2): its code is ticket + 4 * (mark seat + 1), so it is
+   found by its words, or by the mark's seat when given */
+const tkBtn = (P, world, k, mark) => {
+  if (k !== 1) return hudBtn(P, "V," + world + "," + k);
+  const all = [...P.w.document.querySelectorAll('#mwHud button[data-c^="V,' + world + ',"]')].filter((b) => /Bounty/.test(b.textContent));
+  return (mark === undefined ? all[0] : all.find((b) => b.getAttribute("data-c") === "V," + world + "," + (1 + 4 * (mark + 1)))) || null;
+};
 
 /* ---------- the pilot: plays one hero through the game's own input ---------- */
 const LOOK = `(() => {
@@ -28,7 +35,7 @@ const LOOK = `(() => {
     rivals: g.ps.filter(q => q !== me && q.seat >= 0 && q.team !== me.team && live(q)).map(q => [q.x, q.z, q.seat]),
     bag: (me.mwBag || []).slice(), nch: (g.choices || []).length, max: me.maxHp || 100, step: g.step | 0, areas: (g.areasDone || []).length,
     rdoors: g.exitOpen && g.rdoors ? g.rdoors.map(d => [d.x, d.z, d.kind, d.reward || '']) : [],
-    hearts: (g.hearts || []).map(h => [h.x, h.z]), coins: (g.coins || []).filter(c => !c.dead).map(c => [c.x, c.z]), vote: g.vote ? g.vote.n | 0 : 0 };
+    hearts: (g.hearts || []).map(h => [h.x, h.z]), coins: (g.coins || []).filter(c => !c.dead).map(c => [c.x, c.z]), vote: g.vote ? g.vote.n | 0 : 0, pz: !!g.pz };
 })()`;
 const { NAV } = require("./nav.cjs");
 /* what the pilot wants in its bag: plan.want (a count per ticket) or one of plan.buy */
@@ -38,7 +45,10 @@ function pilot(P, plan) {
   const hist = [];
   const st = { last: null, ticks: 0, picks: 0, shops: 0, buys: 0, uis: {} };
   const I = () => P.w.__T.input;
-  let detour = null, nstuck = 0, wp = null, wpT = 0, doorT = 0;
+  let detour = null, nstuck = 0, wp = null, wpT = 0, doorT = 0, hopAt = -99;
+  /* Audit 2: the pilot hops low walls (a hop clears a low wall or a pit) when no walking path exists. Never in Possession, whose
+     inputs stay as they were (a spirit's DASH jumps to another foe), and never when the plan says hop: false */
+  const canHop = (s) => plan.hop !== false && !s.pz && s.view === 'top';
   try { P.ev(NAV); } catch (e) { /* page not ready */ }
   let prog = null;   /* progress toward the current target: [tx, tz, best distance, tick of best] */
   const go = (s, tx, tz, attack, shoot) => {
@@ -61,9 +71,13 @@ function pilot(P, plan) {
       /* walk the found path: ask again every few ticks or when the waypoint is reached */
       if (!wp || --wpT <= 0 || Math.hypot(wp[0] - s.x, wp[1] - s.z) < 0.2 || wp[2] !== tx || wp[3] !== tz) {
         let n = null; try { n = JSON.parse(P.ev("JSON.stringify(window.__nav ? window.__nav(" + [s.x, s.z, tx, tz].join(",") + ") : null)")); } catch (e) { n = null; }
-        wp = n ? [n[0], n[1], tx, tz] : null; wpT = 5;
+        if (!n && canHop(s)) { try { n = JSON.parse(P.ev("JSON.stringify(window.__nav ? window.__nav(" + [s.x, s.z, tx, tz].join(",") + ",true) : null)")); } catch (e) { n = null; } }
+        wp = n ? [n[0], n[1], tx, tz, !!n[2]] : null; wpT = 5;
       }
       if (wp) { tx = wp[0]; tz = wp[1]; }
+      /* the way on crosses a low wall or a pit within the next steps: hop (a fresh press, so the game sees an edge) */
+      if (wp && wp[4] && canHop(s) && t - hopAt > 9) { I().jump = true; hopAt = t; st.hops = (st.hops || 0) + 1; }
+      else I().jump = false;
     }
     let dx = tx - s.x, dz = tz - s.z;
     const d = Math.hypot(dx, dz) || 1;
@@ -75,6 +89,7 @@ function pilot(P, plan) {
   const loop = async () => {
     while (on) {
       t++;
+      if (t - hopAt >= 2) { try { if (I().jump) I().jump = false; } catch (e) { /* page closing */ } }
       let s = null;
       try { s = JSON.parse(P.ev("JSON.stringify(" + LOOK + ")")); } catch (e) { s = null; }
       st.last = s; st.ticks++;
@@ -109,6 +124,7 @@ function pilot(P, plan) {
       if (hist.length === 14 && Math.hypot(hist[0][0] - s.x, hist[0][1] - s.z) < 0.35 && Math.hypot(I().moveX, I().moveY) > 0.5 && !(detour && detour.t > 0)) {
         /* stuck on a wall or cover: step aside and a little back, to alternating sides and farther each time */
         nstuck++; side = nstuck % 2 ? 1 : -1;
+        if (canHop(s) && nstuck % 3 === 1 && t - hopAt > 9) { I().jump = true; hopAt = t; st.hops = (st.hops || 0) + 1; hist.length = 0; await sleep(70); continue; }
         if (s.view === 'top' && wp && nstuck % 4) wpT = 0;   /* on a found path: ask for a new one first, blind side steps only now and then */
         else {
           const mx = I().moveX, mz = I().moveY, far = 1.6 + Math.min(3, nstuck * 0.5);
@@ -225,4 +241,4 @@ async function join(file, label, code) {
 }
 
 
-module.exports = { NAV, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, WORLD, host, join };
+module.exports = { tkBtn, NAV, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, WORLD, host, join };

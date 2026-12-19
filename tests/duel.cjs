@@ -14,7 +14,7 @@
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const SEED = 1022;   // this start offers the Crawl, Mothlight Hollow (swarm) and Barrage Hall
-const { setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, WORLD, host, join } = require("./mw-lab.cjs");
+const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, WORLD, host, join } = require("./mw-lab.cjs");
 
 (async () => {
   const out = { checks: [], errors: [], notes: [], ev: {} };
@@ -151,7 +151,7 @@ const { setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn
     pa.plan.hold = true;
     await until(() => pa.st.last && !pa.st.last.ui && pa.st.last.home && pa.st.last.trans <= 0, 60000, "host free to invade again");
     await until(() => rs(B, "g.scene !== 'hub' && !g.ui"), 120000, "friend in a fight");
-    const ib2 = hudBtn(A, "V,1,1");
+    const ib2 = tkBtn(A, 1, 1, 1);
     check("the host can use the Bounty Notice on the friend's run", !!ib2 && !ib2.disabled, hud(A));
     if (ib2) ib2.click();
     await until(() => rs(A, "RS.wid") === 1, 30000, "host in the friend's run again");
@@ -189,7 +189,7 @@ const { setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn
     pd.plan.hold = true;
     await until(() => pd.st.last && !pd.st.last.ui && pd.st.last.home && pd.st.last.trans <= 0, 60000, "guest free to invade");
     await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "host2 in a fight");
-    const gb = hudBtn(D2, "V,0,1");
+    const gb = tkBtn(D2, 0, 1, 0);
     check("the guest can invade the room host's run", !!gb && !gb.disabled, hud(D2));
     if (gb) gb.click();
     await until(() => rs(D2, "RS.wid") === 0, 30000, "guest in the host's run");

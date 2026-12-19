@@ -5,11 +5,16 @@
 const NAV = `window.__free = window.__free || function (x, z) { const r = TUNE.pR + 0.05; if (x < -W + r || x > W - r || z > D - r || z < -D + r) return false;
     for (const pr of g.props) { if (pr.dead || pr.walk) continue; if (pr.stand && pr.h <= ((g.p && g.p.gy) || 0) + 0.05) continue; if (propOverlap(pr, x, z, r)) return false; }
     return !(typeof shapeHit === 'function' && shapeHit(x, z, r)); };
-window.__nav = window.__nav || function (sx, sz, tx, tz) {
+/* hop (Audit 2, low walls): when no walking path exists, a second search may cross low walls and pits (a hop or a dash clears
+   them); the answer then carries a third value, true when that crossing is within the next steps, so the pilot hops there */
+window.__nav = window.__nav || function (sx, sz, tx, tz, hop) {
   const step = 0.3, r = TUNE.pR + 0.05, nx = Math.ceil(2 * W / step) + 1, nz = Math.ceil((2 * D + 3) / step) + 1;
   const X = (i) => -W + i * step, Z = (j) => -D - 2 + j * step;
+  const gy = (g.p && g.p.gy) || 0;
+  const hopAt = (x, z) => { for (const pr of g.props) if (!pr.dead && (pr.hop || pr.pit) && !(pr.stand && pr.h <= gy + 0.05) && propOverlap(pr, x, z, r)) return true; return false; };
   const free = (x, z) => { if (x < -W + r || x > W - r || z > D - r) return false; if (z < -D + r && !(Math.abs(x - tx) < 1.2 && tz < -D)) return false;
-    for (const pr of g.props) { if (pr.dead || pr.walk) continue; if (pr.stand && pr.h <= ((g.p && g.p.gy) || 0) + 0.05) continue; if (propOverlap(pr, x, z, r)) return false; }
+    for (const pr of g.props) { if (pr.dead || pr.walk) continue; if (pr.stand && pr.h <= gy + 0.05) continue; if (hop && pr.hop) continue; if (propOverlap(pr, x, z, r)) return false; }
+    if (hop) { for (const pr of g.props) if (!pr.dead && pr.shape && propOverlap(pr, x, z, r)) return false; return true; }
     return !(typeof shapeHit === 'function' && shapeHit(x, z, r)); };
   const ci = (x) => Math.max(0, Math.min(nx - 1, Math.round((x + W) / step))), cj = (z) => Math.max(0, Math.min(nz - 1, Math.round((z + D + 2) / step)));
   const s0 = ci(sx) + cj(sz) * nx, t0 = ci(tx) + cj(tz) * nx;
@@ -24,6 +29,8 @@ window.__nav = window.__nav || function (sx, sz, tx, tz) {
   if (!found) return null;
   const path = []; for (let c = t0; c !== s0; c = prev[c]) path.push(c); path.reverse();
   const k = path[Math.min(path.length - 1, 3)]; const i = k % nx;
-  return [X(i), Z((k - i) / nx)];
+  if (!hop) return [X(i), Z((k - i) / nx)];
+  let soon = false; for (let m = 0; m < Math.min(path.length, 4) && !soon; m++) { const c = path[m], ii = c % nx; soon = hopAt(X(ii), Z((c - ii) / nx)); }
+  return [X(i), Z((k - i) / nx), soon];
 };`;
 module.exports = { NAV };

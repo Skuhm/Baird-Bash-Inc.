@@ -22,7 +22,7 @@ const fs = require("fs");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const SEED = 1022;   // this start offers the Crawl, Mothlight Hollow (swarm) and Barrage Hall
 const MODE = process.env.MODE || "ffa3";
-const { setLink, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, pilot, at, medic, WORLD, host, join } = require("./mw-lab.cjs");
+const { tkBtn, setLink, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, pilot, at, medic, WORLD, host, join } = require("./mw-lab.cjs");
 
 const lobbyText = (P) => P.ev("document.getElementById('lobbyBody').textContent");
 async function pickMatch(A, re) {
@@ -98,9 +98,11 @@ async function start(pages, check) {
       await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "P3 in a fight");
 
       /* ---------- a failed entry keeps its ticket ---------- */
-      await until(() => !!hudBtn(B, "V,2,3") && !hudBtn(B, "V,2,3").disabled, 60000, "P2 offered an Eviction");
-      check("P2 is offered an Eviction into P3's run", true, hud(B));
-      hudBtn(B, "V,2,3").click();
+      /* the button is honest (Task 2): with nobody to evict it shows why and stays off. The attempt is still sent, as a stale or
+         raced press would be, to check the run's own refusal keeps the ticket */
+      await until(() => !!hudBtn(B, "V,2,3"), 60000, "P2 offered an Eviction");
+      check("P2's Eviction into P3's run is shown and says why it is off (nobody to evict)", hudBtn(B, "V,2,3").disabled && /no invader to evict/.test(hud(B)), hud(B));
+      { const eb = hudBtn(B, "V,2,3"); eb.disabled = false; eb.click(); }
       await until(() => /turned you away/.test(J(B, "g.mwNote || ''")) || wid(B) !== 1, 30000, "the Eviction attempt resolves");
       await sleep(1000);
       const fail = J(B, "{ wid: RS.wid, bag: RS.lp.mwBag.slice(), out: RS.lp.mwOut || null, note: g.mwNote || '' }");
@@ -149,8 +151,8 @@ async function start(pages, check) {
       pc.plan.hold = false;
       await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "P3 in a fight again");
       await until(() => free(pb), 60000, "P2 free");
-      await until(() => !!hudBtn(B, "V,2,1") && !hudBtn(B, "V,2,1").disabled, 20000, "Bounty offered");
-      hudBtn(B, "V,2,1").click();
+      await until(() => !!tkBtn(B, 2, 1) && !tkBtn(B, 2, 1).disabled, 20000, "Bounty offered");
+      tkBtn(B, 2, 1).click();
       await until(() => wid(B) === 2, 30000, "P2 in P3's run on the Bounty");
       check("on a Bounty Notice P2's mark is P3", rs(B, "RS.lp.mwG") === 2 && rs(B, "RS.lp.mwT") === 1);
       await medic(pages, [1]);
@@ -213,8 +215,8 @@ async function start(pages, check) {
         check("the visitors come home when the run they were in ends", wid(A) === 0 && wid(C) === 2);
         /* P1 takes the Bounty Notice to P4 */
         await until(() => rs(D, "g.scene !== 'hub' && !g.ui"), 120000, "P4 in a fight");
-        await until(() => free(pa) && !!hudBtn(A, "V,3,1"), 60000, "P1 free with a Bounty");
-        hudBtn(A, "V,3,1").click();
+        await until(() => free(pa) && !!tkBtn(A, 3, 1), 60000, "P1 free with a Bounty");
+        tkBtn(A, 3, 1).click();
         await until(() => wid(A) === 3, 30000, "P1 in P4's run");
         await medic(pages, [0, 2]);
         pd.plan.hold = true;

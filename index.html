@@ -24216,6 +24216,15 @@ const NET = (function () {
       const hostId = 'charmcrawl-v1-' + name;
       const pres = {}, conns = new Map(), remote = new Map(), peersCbs = [], errCbs = [], topics = {}, plinks = new Map();
       let dead = false, opened = false, retryT = null, stuckT = null, unavN = 0, stuckN = 0, pending = null, lastWhy = '';
+      /* Audit 2 P0 (public join diagnostics): each stage of a join, counted on its own, so a failure names the stage that failed.
+         No room code and no peer ids go in here: it is safe to show or copy. broker = the PeerJS link server; direct = WebRTC tries;
+         relay = the backup message servers (library, connected, subscribed, hellos, answers); ack = the other side was heard */
+      const D = { t0: performance.now(), role, log: [],
+        broker: { open: 0, drops: 0, err: '' },
+        direct: { tries: 0, timeouts: 0, unav: 0, opened: 0, inbound: 0, closes: 0 },
+        relay: { lib: '', servers: RELAYS.length, up: 0, sub: 0, errs: 0, hellos: 0, hellosIn: 0, answers: 0, opened: 0, startAt: 0 },
+        ack: { direct: 0, relay: 0 } };
+      const dlog = (k, x) => { const t = Math.round(performance.now() - D.t0); if (D.log.length >= 80) D.log.splice(1, 1); D.log.push(x === undefined ? [t, k] : [t, k, x]); };
       const peer = role === 'host' ? new Peer(hostId, { debug: 0, config: { iceServers: ICE } }) : new Peer({ debug: 0, config: { iceServers: ICE } });
       const openT = setTimeout(() => { if (!opened) { stopAll(); try { peer.destroy(); } catch (e) { /* ignore */ } reject({ code: 'timeout' }); } }, 20000);
       const merge = (cur, d) => { for (const k of Object.keys(d)) { if (d[k] === null || d[k] === undefined) delete cur[k]; else cur[k] = d[k]; } return cur; };
@@ -24233,6 +24242,7 @@ const NET = (function () {
          and uses whichever one that friend is sending on. */
       function linkOpen(c) {
         if (dead) { try { c.close(); } catch (e) { /* ignore */ } return; }
+        if (c.relay) { D.relay.opened++; dlog('relay-open'); } else { D.direct.opened++; dlog('direct-open'); }
         if (role === 'guest') {
           const cur = [...conns.values()].find(o => o !== c && o.open);
           if (cur) {
@@ -24261,6 +24271,7 @@ const NET = (function () {
       }
       function linkData(c, m) {
         if (!m || typeof m !== 'object') return;
+        if (c.relay ? !D.ack.relay++ : !D.ack.direct++) dlog(c.relay ? 'heard-relay' : 'heard-direct');
         if (role === 'host') { const set = plinks.get(c.peer); if (!set || !set.has(c)) return; if (conns.get(c.peer) !== c) { conns.set(c.peer, c); sendFull(c); } }
         else if (conns.get(c.peer) !== c) return;
         if (m.t === 'p' && m.d && typeof m.d === 'object') { remote.set(c.peer, merge(m.full ? {} : (remote.get(c.peer) || {}), m.d)); firePeers(); }
@@ -24276,7 +24287,7 @@ const NET = (function () {
           plinks.delete(c.peer); conns.delete(c.peer); remote.delete(c.peer); firePeers();
           return;
         }
-        if (conns.get(c.peer) === c) { lastWhy = c.why || (c.relay ? 'relay closed' : 'direct closed'); conns.delete(c.peer); remote.delete(c.peer); firePeers(); }
+        if (conns.get(c.peer) === c) { lastWhy = c.why || (c.relay ? 'relay closed' : 'direct closed'); D.direct.closes += c.relay ? 0 : 1; dlog('link-close', lastWhy); conns.delete(c.peer); remote.delete(c.peer); firePeers(); }
         if (!dead && !linked()) retry();
       }
       function wire(c) {
@@ -24290,8 +24301,9 @@ const NET = (function () {
         if (dead || linked()) return;
         if (peer.destroyed || peer.disconnected) { retry(); return; }
         const c = peer.connect(hostId, { serialization: 'json', reliable: true }); pending = c; wire(c);
+        D.direct.tries++; dlog('direct-try');
         clearTimeout(stuckT);
-        stuckT = setTimeout(() => { if (dead || c.open) return; stuckN++; try { c.close(); } catch (e) { /* ignore */ } retry(); }, 9000);
+        stuckT = setTimeout(() => { if (dead || c.open) return; stuckN++; D.direct.timeouts++; dlog('direct-timeout'); try { c.close(); } catch (e) { /* ignore */ } retry(); }, 9000);
       }
       function retry() { clearTimeout(retryT); if (!dead && !linked()) retryT = setTimeout(connectHost, 2000); }
       /* while the game runs on the relay, keep trying the direct link now and then, and switch to it once it opens */
@@ -24301,8 +24313,9 @@ const NET = (function () {
         if (pending && !pending.open && performance.now() - dirAt < 10000) return;
         dirAt = performance.now();
         const c = peer.connect(hostId, { serialization: 'json', reliable: true }); pending = c; wire(c);
+        D.direct.tries++; dlog('direct-retry');
         clearTimeout(stuckT);
-        stuckT = setTimeout(() => { if (dead || c.open) return; try { c.close(); } catch (e) { /* ignore */ } if (!linked()) retry(); }, 9000);
+        stuckT = setTimeout(() => { if (dead || c.open) return; D.direct.timeouts++; dlog('direct-timeout'); try { c.close(); } catch (e) { /* ignore */ } if (!linked()) retry(); }, 9000);
       }
 
       /* ---- the backup relay ----
@@ -24328,6 +24341,7 @@ const NET = (function () {
           if (!f) return;
           let L = R.links.get(f);
           if (o.k === 'hi') {
+            if (!D.relay.hellosIn++) dlog('relay-hello-in');
             if (L && L.cl !== cl) return;
             if (!L) { if (!conns.has(f) && conns.size >= 3) return; L = relayLink(cl, f, RB + '/g/' + f, ''); R.links.set(f, L); rpub(cl, RB + '/g/' + f, { k: 'hi' }); linkOpen(L); }
             else { rpub(cl, RB + '/g/' + f, { k: 'hi' }); sendFull(L); }
@@ -24340,6 +24354,7 @@ const NET = (function () {
         } else {
           let L = R.links.get(hostId);
           if (o.k === 'hi') {
+            if (!D.relay.answers++) dlog('relay-answer');
             if (L) return;
             if (linked()) { rpub(cl, RB + '/h', { f: peer.id, k: 'bye' }); return; }
             L = relayLink(cl, hostId, RB + '/h', peer.id); R.links.set(hostId, L); linkOpen(L); return;
@@ -24352,19 +24367,25 @@ const NET = (function () {
       }
       function relayStart() {
         if (R.on || dead || !peer.id) return;
-        R.on = true; R.since = now();
+        R.on = true; R.since = now(); D.relay.lib = 'loading'; D.relay.startAt = Math.round(now() - D.t0); dlog('relay-start');
         loadMqtt().then(ok => {
+          D.relay.lib = ok ? 'ok' : 'failed'; dlog(ok ? 'relay-lib' : 'relay-lib-failed');
           if (!ok || dead) return;
           const sub = role === 'host' ? RB + '/h' : RB + '/g/' + peer.id;
-          for (const url of RELAYS) {
+          const count = () => { D.relay.up = R.cls.filter(c => c.connected).length; D.relay.sub = R.cls.filter(c => c.connected && c.__sub).length; };
+          RELAYS.forEach((url, ri) => {
             let cl;
             try { cl = mqtt.connect(url, { clientId: 'cc_' + Math.random().toString(36).slice(2, 12), clean: true, keepalive: 20, connectTimeout: 8000, reconnectPeriod: 4000, queueQoSZero: false, protocolVersion: 4 }); }
-            catch (e) { continue; }
-            cl.on('connect', () => { try { cl.subscribe(sub, { qos: 0 }); } catch (e) { /* ignore */ } });
+            catch (e) { D.relay.errs++; dlog('relay-connect-throw', ri); return; }
+            cl.on('connect', () => {
+              cl.__sub = false; count(); dlog('relay-up', ri);
+              try { cl.subscribe(sub, { qos: 0 }, (err, granted) => { cl.__sub = !err && !!(granted && granted.length && granted[0].qos !== 128); count(); dlog(cl.__sub ? 'relay-sub' : 'relay-sub-refused', ri); }); } catch (e) { dlog('relay-sub-throw', ri); }
+            });
             cl.on('message', (t, raw) => relayMsg(cl, t, raw));
-            cl.on('error', () => { /* it retries by itself */ });
+            cl.on('error', () => { D.relay.errs++; count(); });   /* it retries by itself */
+            cl.on('close', () => { cl.__sub = false; count(); });
             R.cls.push(cl);
-          }
+          });
         });
       }
       /* every 2 s: keep relay links alive (and resend presence), drop silent ones, and a waiting guest says hello */
@@ -24377,7 +24398,7 @@ const NET = (function () {
           if (L.open && conns.get(key) === L) sendFull(L);
           else rpub(L.cl, role === 'host' ? RB + '/g/' + key : RB + '/h', role === 'host' ? { k: 'pg' } : { f: peer.id, k: 'pg' });
         });
-        if (role === 'guest' && !linked() && t - R.since > 6000) for (const cl of R.cls) rpub(cl, RB + '/h', { f: peer.id, k: 'hi' });
+        if (role === 'guest' && !linked() && t - R.since > 6000) { let sent = 0; for (const cl of R.cls) if (cl.connected) { rpub(cl, RB + '/h', { f: peer.id, k: 'hi' }); sent++; } if (sent && !D.relay.hellos++) dlog('relay-hello'); }
         if (role === 'guest' && linked() && ![...conns.values()].some(c => c.open && !c.relay) && t - dirAt > 15000) tryDirect();
       }
       const relayT = setInterval(relayTick, 2000);
@@ -24399,7 +24420,14 @@ const NET = (function () {
         on(k, cb, err) { (topics[k] = topics[k] || []).push(cb); if (err) errCbs.push(err); return () => { const a = topics[k] || [], i = a.indexOf(cb); if (i >= 0) a.splice(i, 1); }; },
         emit(k, d) { sendAll({ t: 'e', k, d }); return Promise.resolve(); },
         peers() { return list(); },
-        info() { return { unav: unavN, stuck: stuckN, broker: opened && !peer.disconnected && !peer.destroyed, relay: [...conns.values()].some(c => c.open && c.relay), why: lastWhy, trying: R.on && R.cls.some(cl => cl.connected) }; },
+        info() { return { unav: unavN, stuck: stuckN, broker: opened && !peer.disconnected && !peer.destroyed, relay: [...conns.values()].some(c => c.open && c.relay), why: lastWhy, trying: R.on && R.cls.some(cl => cl.connected), diag: api.diag() }; },
+        /* a copy of the stage counts, safe to show or paste: no room code, no peer ids */
+        diag() {
+          const o = JSON.parse(JSON.stringify(D));
+          o.age = Math.round(performance.now() - D.t0); o.linked = linked() ? ([...conns.values()].some(c => c.open && !c.relay) ? 'direct' : 'relay') : '';
+          o.peers = conns.size; o.brokerUp = !!(opened && !peer.disconnected && !peer.destroyed);
+          return o;
+        },
         leave() {
           conns.forEach(c => { try { c.close(); } catch (e) { /* ignore */ } });
           stopAll(); conns.clear(); remote.clear(); R.links.clear(); plinks.clear();
@@ -24408,16 +24436,18 @@ const NET = (function () {
         }
       };
       peer.on('open', () => {
+        D.broker.open++; dlog(D.broker.open > 1 ? 'broker-reopen' : 'broker-open');
         opened = true; clearTimeout(openT);
         relayStart();
         if (role === 'guest') connectHost();
         resolve(api);
       });
-      peer.on('connection', c => { if (role !== 'host' || dead) { try { c.close(); } catch (e) { /* ignore */ } return; } wire(c); });
-      peer.on('disconnected', () => { setTimeout(keepAlive, 500); });
+      peer.on('connection', c => { if (role !== 'host' || dead) { try { c.close(); } catch (e) { /* ignore */ } return; } if (!D.direct.inbound++) dlog('direct-in'); wire(c); });
+      peer.on('disconnected', () => { D.broker.drops++; dlog('broker-drop'); setTimeout(keepAlive, 500); });
       peer.on('error', e => {
         const t = e && e.type;
-        if (t === 'peer-unavailable') { if (role === 'guest') { unavN++; stuckN = 0; clearTimeout(stuckT); retry(); } return; }
+        D.broker.err = String(t || 'error').slice(0, 40); if (t !== 'peer-unavailable') dlog('peer-error', D.broker.err);
+        if (t === 'peer-unavailable') { if (role === 'guest') { unavN++; D.direct.unav++; dlog('host-unavailable'); stuckN = 0; clearTimeout(stuckT); retry(); } return; }
         if (!opened) { stopAll(); clearTimeout(openT); try { peer.destroy(); } catch (x) { /* ignore */ } reject({ code: t || 'error' }); return; }
         if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') return;   // the broker dropped; live links keep working
       });
@@ -24893,6 +24923,7 @@ const NET = (function () {
   function sessionFrame() {
     if (!S.rm) return;
     const now = performance.now();
+    if (now - (S.ncAt || 0) > 1000) { S.ncAt = now; const el = $('netCheck'); if (el && !$('lobby').classList.contains('hidden')) el.textContent = netCheckLine(); }
     if (S.role === 'host') {
       S.phase = g.mode === 'menu' ? 'lobby' : 'play';
       if (S.phase !== S.sentPhase || gpList().join(',') !== S.sentGp) hostPresence();
@@ -24915,15 +24946,54 @@ const NET = (function () {
       if (hostGone) hostLeft();
       else if (!S.sawHost && S.st === 'guest' && now - S.since > 9000) {
         const inf = S.rm && S.rm.info ? S.rm.info() : null;
-        let m = 'No host with code ' + S.code + ' yet. Check the code; your friend must keep the game open.';
-        if (inf && !inf.broker) m = 'Lost the link server. Reconnecting...';
-        else if (inf && inf.stuck >= 3) m = 'Found code ' + S.code + ' but cannot link up, even through the backup relay. Try again, or put one device on cell data.';
-        else if (inf && inf.stuck > 0) m = 'Found code ' + S.code + '. The direct link is blocked, so trying the backup relay...';
-        else if (inf && inf.unav > 0) m = 'No game with code ' + S.code + ' on this link. Your friend must host on this same web address and keep the game open.';
+        const m = joinWhy(inf);
         if (m !== S.msg) { S.msg = m; renderLobby(); }
       }
     }
   }
+  /* Audit 2 P0 (public join diagnostics): the guest's waiting message names the stage that is failing. A relay failure is said only
+     when the relay itself shows it (no server reached, nothing subscribed, or hellos sent with no answer), never from the count of
+     direct tries alone */
+  function joinWhy(inf) {
+    const code = S.code, d = inf && inf.diag;
+    if (inf && !inf.broker) return 'Lost the link server. Reconnecting...';
+    if (!d) {
+      if (inf && inf.stuck > 0) return 'Found code ' + code + '. The direct link is blocked, so trying the backup relay...';
+      if (inf && inf.unav > 0) return 'No game with code ' + code + ' on this link. Your friend must host on this same web address and keep the game open.';
+      return 'No host with code ' + code + ' yet. Check the code; your friend must keep the game open.';
+    }
+    const r = d.relay, relayAge = d.age - (r.startAt || 0);
+    if (d.linked && !d.ack.direct && !d.ack.relay) return 'Linked to the host. Waiting for the host to answer...';
+    if (r.answers > 0 && !r.opened) return 'The host answered on the backup relay. Opening the link...';
+    /* the link server says no device holds this code, and nothing else has heard a host: the code or the web address is wrong */
+    if (d.direct.unav > 0 && !d.direct.timeouts && !r.answers) return 'No game with code ' + code + ' on this link. Your friend must host on this same web address and keep the game open.';
+    if (d.direct.timeouts > 0 || (r.hellos > 0 && !d.direct.opened)) {
+      const head = 'Found code ' + code + '. The direct link did not open' + (d.direct.timeouts ? ' (' + d.direct.timeouts + ' tries timed out)' : '') + '. ';
+      if (r.lib === 'failed') return head + 'The backup relay could not load on this device (a blocked network or a script blocker). Try another network, or put one device on cell data.';
+      if (r.lib !== 'ok') return head + 'Starting the backup relay...';
+      if (!r.up) return head + (relayAge > 15000 ? 'This device cannot reach any of the ' + r.servers + ' backup relay servers. Try another network, or put one device on cell data.' : 'Reaching the backup relay servers...');
+      if (!r.sub) return head + 'Reached ' + r.up + ' of ' + r.servers + ' backup relay servers, signing in to them...';
+      if (r.hellos >= 3 && !r.answers) return head + 'This device is on the backup relay (' + r.sub + ' of ' + r.servers + ' servers), but the host has not answered there. Ask the host to reload the game, or put one device on cell data.';
+      return head + 'Asking the host through the backup relay (' + r.sub + ' of ' + r.servers + ' servers)...';
+    }
+    if (d.direct.unav > 0) return 'No game with code ' + code + ' on this link. Your friend must host on this same web address and keep the game open.';
+    return 'No host with code ' + code + ' yet. Check the code; your friend must keep the game open.';
+  }
+  /* one plain line of the same counts for the lobby, and the copyable report (no room code, no peer ids) */
+  function netCheckLine() {
+    const inf = S.rm && S.rm.info ? S.rm.info() : null, d = inf && inf.diag; if (!d) return '';
+    const r = d.relay;
+    return 'Connection check: link server ' + (d.brokerUp ? 'ok' : 'down') + (d.broker.drops ? ' (dropped ' + d.broker.drops + ')' : '') +
+      ' · direct ' + (d.direct.opened ? 'open' : d.role === 'host' ? (d.direct.inbound ? 'heard' : 'none yet') : d.direct.tries + ' tries, ' + d.direct.timeouts + ' timed out') +
+      ' · relay ' + (r.lib === 'failed' ? 'did not load' : r.lib !== 'ok' ? 'starting' : r.sub + ' of ' + r.servers + ' servers' + (d.role === 'host' ? ', ' + r.hellosIn + ' hellos heard' : ', ' + r.hellos + ' hellos, ' + r.answers + ' answers')) +
+      ' · ' + (d.linked ? 'linked by ' + d.linked + ', ' + d.peers + ' link' + (d.peers === 1 ? '' : 's') : 'not linked');
+  }
+  function netReport() {
+    const inf = S.rm && S.rm.info ? S.rm.info() : null, d = inf && inf.diag;
+    return JSON.stringify({ v: typeof V !== 'undefined' ? V : '', at: new Date().toISOString(), role: S.role, st: S.st, sawHost: !!S.sawHost, accepted: !!S.accepted,
+      players: S.role === 'host' ? 1 + S.gs.filter(Boolean).length : null, diag: d || null, boot: window.__bbiBoot || null, ua: navigator.userAgent.slice(0, 120) });
+  }
+  window.__bbiNet = () => { try { return JSON.parse(netReport()); } catch (e) { return null; } };   /* tests and support: the same report */
   function hostLeft() {
     let why = '';
     try { const inf = S.rm && S.rm.info ? S.rm.info() : null; if (inf) why = ' (' + (inf.why || (S.mirror ? 'no updates' : 'host missing')) + ')'; } catch (e) { /* ignore */ }
@@ -24963,6 +25033,17 @@ const NET = (function () {
   }
   function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
   function mkBtn(text, cls, fn) { const b = mk('button', 'btn' + (cls ? ' ' + cls : ''), text); b.addEventListener('click', fn); return b; }
+  /* the connection check line, and a button that copies the report (or shows it to copy by hand) */
+  function netCheckUi(box) {
+    const line = netCheckLine(); if (!line) return;
+    const p = mk('p', 'small', line); p.id = 'netCheck'; p.style.opacity = '0.75'; box.appendChild(p);
+    const b = mkBtn('Copy connection report', 'ghost', () => {
+      const txt = netReport();
+      const show = () => { let ta = $('netReportBox'); if (!ta) { ta = document.createElement('textarea'); ta.id = 'netReportBox'; ta.readOnly = true; ta.style.cssText = 'width:100%;height:7em;font:11px monospace'; box.appendChild(ta); } ta.value = txt; ta.select(); };
+      try { navigator.clipboard.writeText(txt).then(() => { b.textContent = 'Report copied'; }, show); } catch (e) { show(); }
+    });
+    b.id = 'netReportBtn'; box.appendChild(b);
+  }
   function renderLobby() {
     const box = $('lobbyBody'); if (!box) return;
     box.textContent = '';
@@ -24994,6 +25075,7 @@ const NET = (function () {
       box.appendChild(mkBtn('Start Level 2 · Normal', 'l2', () => { ensureAudio(); startGame(2); }));
       box.appendChild(mkBtn('Start Level 3 · Hard', 'l3', () => { ensureAudio(); startGame(3); }));
       box.appendChild(mkBtn('Practice a room', 'ghost', () => { buildPractice(); showScreen('practice'); }));
+      netCheckUi(box);
       box.appendChild(mkBtn('Leave room', 'ghost', () => { leaveRoom(); S.st = 'idle'; renderLobby(); }));
       return;
     }
@@ -25002,6 +25084,7 @@ const NET = (function () {
       if (S.st === 'full') P('That room already has ' + (1 + MAXG) + ' players. Ask your friend for a fresh code.');
       else if (!S.sawHost) P(S.msg || 'Looking for the host…');
       else if (!S.accepted) P('Found the host. Joining…');
+      if (!S.accepted || !S.sawHost) netCheckUi(box);
       else P('Joined. Waiting for your host to start a run. You play the ' + (GCOL[G.slot] || GCOL[0]).n + ' hero and pick your own powers and charms. You have your own wallet and shop: gold found or won in the run goes into each of your wallets, and you spend only your own.');
       box.appendChild(mkBtn('Leave room', 'ghost', () => { leaveRoom(); S.st = 'idle'; renderLobby(); }));
       return;
