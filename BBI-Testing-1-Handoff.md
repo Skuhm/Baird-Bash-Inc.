@@ -1,6 +1,6 @@
 # BBI Testing 1 · Handoff
 
-**Blocked. No scenarios executed by Audit 2.** Start after implementation re-audit. Source reviewed at `ef003e58c6f4aaa122b40148fd1dda86f748cd7b`. Pin a fresh SHA and verify served bytes before beginning. [Matrix](BBI-Audit-2.md) · [Remediation](BBI-Audit-2-Remediation.md)
+**Blocked. No scenarios executed by Audit 2.** Start after implementation re-audit. Source reviewed at `791ec17c33daf68d07fa75da2a373515f901a8cb`. Pin a fresh SHA and verify served bytes before beginning. [Matrix](BBI-Audit-2.md) · [Remediation](BBI-Audit-2-Remediation.md)
 
 ## Copy-paste kickoff
 
@@ -14,6 +14,10 @@ Start BBI Testing 1 only if the current implementation gate has cleared. Read BB
 - Use fresh storage first. Record bbi_route, no preview or lab hooks, bots off, normal damage, no healing aids. Compare opt-in and classic separately where supported. Repeat in independent browser processes, iPhone Safari and desktop Chromium on different networks, then test bots and fallback intentionally. Include touch, keyboard, app switching, rotation and dropped connections. Compare host and guest before input, after prediction and after confirmation.
 - All nonwhite matrix IDs are individual acceptance checks. Use each grouped scenario below for its listed checks. Green still needs execution. Negative cases must leave balances, pending state, opportunities and completed IDs unchanged. For absent paths record blocked until implementation exists. Stop phase promotion on failed ownership, progression, routing or data-integrity cases.
 - Capture sustained play and the final result for each host permutation. For every shared transition and economic change snapshot world ID, map signature and revision, active Node, choice ID, enemy IDs and HP, hazard positions, objective, clock, personal item IDs, status owner, gold, shards, receipts, event IDs and pending queues. Replay last command, reorder inputs, refresh, reconnect and confirm exactly one outcome.
+
+## Follow-up priorities
+
+Select Possession and Arena from PvP campaign → Match. The separate quick Arena does not establish campaign coverage. Compare clean storage and host-selected `?route=map`. Test all three voting splits on both. Run the new cases 04.26–29 before any long playthrough. tests/possession.cjs and tests/arena.cjs use three simulated clients. tests/door-votes-online.cjs scripts door positions. Require independent real inputs in addition.
 
 ## Mode ledger to complete
 
@@ -153,9 +157,9 @@ Cycle every setting as host. Compare guest summaries and effective authority aft
 - [ ] 03.41 · Approximate rival progress
 - [ ] 03.42 · Equal application of host Workshop bonuses
 
-### P0-05 · Online Possession
+### P0-05 · Possession objective and credit
 
-Two then four clients, real enemies and boss phases. Claim threats simultaneously, land direct and delayed lethal hits, change roles twice, disconnect a spirit and hero, exhaust enemies, die to a trap and verify identical objective progress.
+Two then four clients, real enemies and boss phases. Claim threats simultaneously, land direct and delayed lethal hits, change roles twice, disconnect a spirit and hero, exhaust enemies, die to a trap and verify identical objective progress. Try the time goal with no remaining rooms before expiry. Stay idle in the hub, fail a timed boss while surviving, request nine bosses on the first bracket and disconnect a damaging spirit. Capture simultaneous shot ownership, hero transfer, objective and end state.
 
 - [ ] 04.01 · Online selection
 - [ ] 04.02 · One hero plus up to three spirits
@@ -165,10 +169,13 @@ Two then four clients, real enemies and boss phases. Claim threats simultaneousl
 - [ ] 04.06 · Continuing dungeon and role state
 - [ ] 04.07 · Visible objective
 - [ ] 04.08 · Empty room and disconnect fallback
+- [ ] 04.26 · Boss objective uses confirmed defeats
+- [ ] 04.27 · Time-goal end when campaign finishes early
+- [ ] 04.28 · Simultaneous projectile credit and role continuity
 
-### P1-06 · Arena encounter fidelity
+### P1-06 · Campaign Arena integrity
 
-Rush center without kills, then clear each sector milestone in different orders. Fire across a locked boundary. Force both boss configurations, simultaneous final hits and killer death. Count each hand, contested pick and unlock. Eliminate during preparation and with bosses alive.
+Rush center without kills, then clear each sector milestone in different orders. Fire across a locked boundary. Force both boss configurations, simultaneous final hits and killer death. Count each hand, contested pick and unlock. Eliminate during preparation and with bosses alive. Use the campaign lobby, then compare the quick dialog separately. Try two and three occupied seats, cross-boundary and residual damage, a dead killer, Second Wind and partial card pools.
 
 - [ ] 04.10 · Continuous circular world
 - [ ] 04.11 · Four random distinct sectors
@@ -186,6 +193,7 @@ Rush center without kills, then clear each sector milestone in different orders.
 - [ ] 04.23 · Combined center hazards
 - [ ] 04.24 · Boundary hit timing and simultaneous contested award
 - [ ] 04.25 · Host and guest results between frames
+- [ ] 04.29 · Short hands and rejected milestone claims
 
 ### P1-07 · Independent encounters
 
@@ -303,6 +311,14 @@ Fresh, legacy win, legacy partial, full old and stale cloud profiles. Try 19 the
 
 Flip a table yourself versus enemy, extract relic, land third Drum hit and acquire a Duo by fusion. Compare failed and won rooms. Purchase, refund, reacquire. Skip merchants, refresh, fill slots, pass duplicate cards. Check clean and damaged bounty in stretches 2 and 5, one and multiple targets for Backbeat and capped Twin Lessons.
 
+- [ ] 07.107 · Blueprint ownership after refund
+- [ ] 07.108 · Unknown recipe masking
+- [ ] 07.109 · First power hand width retained on reroll
+- [ ] 07.110 · Skip already-wide and nonordinary hands
+- [ ] 07.111 · Better Finds 67-25-8 excludes starters
+- [ ] 07.112 · Backbeat separate from starter pool
+- [ ] 07.113 · Same-ID stale shop command after refresh
+- [ ] 07.114 · Guest Lucky Start and Second Draw
 - [ ] 07.47 · Personal table flip reveal
 - [ ] 07.48 · Relic extraction reveal
 - [ ] 07.49 · Third-hit Drum reveal
@@ -317,19 +333,18 @@ Flip a table yourself versus enemy, extract relic, land third Drum hit and acqui
 - [ ] 07.58 · Bounty opportunity on shortest runs
 - [ ] 07.59 · All merchant skips and post-Drum standalone bosses
 - [ ] 07.60 · Twin Lessons after prior picks
-- [ ] 07.107 · Blueprint ownership after refund
-- [ ] 07.108 · Unknown recipe masking
-- [ ] 07.109 · First power hand width retained on reroll
-- [ ] 07.110 · Skip already-wide and nonordinary hands
-- [ ] 07.111 · Better Finds 67-25-8 excludes starters
-- [ ] 07.112 · Backbeat separate from starter pool
-- [ ] 07.113 · Same-ID stale shop command after refresh
-- [ ] 07.114 · Guest Lucky Start and Second Draw
 
 ### P1-11 · Acquisition and event parity
 
 Use each catalog row below with a legal trigger and a control missing one prerequisite. Repeat in solo, guest and rival contexts. Run all 18 Duo fixtures, both acquisition orders per pair, automatic fusion, sale and reacquisition. Compare crit, echo, dash, status ownership, caps and no recursive procs.
 
+- [ ] 07.100 · 60 percent normal multi cap and 85 with Deep Water
+- [ ] 07.101 · Direct hit versus echo separation
+- [ ] 07.102 · Growth counters and explicit trigger paths
+- [ ] 07.103 · Three base cards and dedicated 50 percent Duo roll
+- [ ] 07.104 · Current rarity and duplicate filters
+- [ ] 07.105 · Second Draw before dice
+- [ ] 07.106 · Duo seen state only for real offers
 - [ ] 07.61 · Five starting slots
 - [ ] 07.62 · Full reward row sells chosen Charm or declines
 - [ ] 07.63 · Shop requires sell first
@@ -363,13 +378,6 @@ Use each catalog row below with a legal trigger and a control missing one prereq
 - [ ] 07.91 · First usable Duo on shortest route
 - [ ] 07.92 · Simultaneous statuses under rollback
 - [ ] 07.93 · Real offer exhaustion and duplicate rewards
-- [ ] 07.100 · 60 percent normal multi cap and 85 with Deep Water
-- [ ] 07.101 · Direct hit versus echo separation
-- [ ] 07.102 · Growth counters and explicit trigger paths
-- [ ] 07.103 · Three base cards and dedicated 50 percent Duo roll
-- [ ] 07.104 · Current rarity and duplicate filters
-- [ ] 07.105 · Second Draw before dice
-- [ ] 07.106 · Duo seen state only for real offers
 
 ### P0-12 · Encounter outcomes
 
@@ -379,9 +387,9 @@ Timeout a Crucible boss and Drum mini with HP to spare. Compare route log, next 
 - [ ] 07.98 · Local room deadlines and failure penalty
 - [ ] 07.99 · Last frame and objective-specific deadline visibility
 
-### P0-13 · Shared map and door votes
+### P0-13 · Shared navigation continuity
 
-Two split → guest. Three with host and one guest together → majority. Four split host plus guest against two guests → guest pair. Repeat at start, ordinary forks and every boss. Drop and restore a voter, send late duplicates and check independent worlds stay separate. Capture unresolved guest ties.
+Two split → guest. Three with host and one guest together → majority. Four split host plus guest against two guests → guest pair. Repeat at start, ordinary forks and every boss. Drop and restore a voter, send late duplicates and check independent worlds stay separate. Capture unresolved guest ties. Hold one vote for eight seconds with another seat idle. Compare an all-guest Teams pair, bot-only allies and a 2-1-1 split. Replay during the 0.6-second hold.
 
 - [ ] 08.01 · Shared base map
 - [ ] 08.02 · Shared ordinary door selection
@@ -814,9 +822,9 @@ A 100-point charged hit with three other marked enemies and the nearest among th
 Review each script header and dependency paths at the testing SHA. Record exact commands and failures. This is a command plan only. Use a disposable environment with compatible Node, jsdom, Three 0.128.0, Playwright, Chromium and peer dependencies. Confirm any required environment variables first.
 
 ~~~bash
-node --test campaign-map.test.cjs arena-rules.test.cjs invasion-rules.test.cjs
+node --test door-votes.test.cjs possession-rules.test.cjs campaign-map.test.cjs arena-rules.test.cjs invasion-rules.test.cjs
 node pvp-test.cjs
-for suite in solo-smoke progression workshop charm-balance duos stops map map-progression coop-workshop coop-charms coop-duos coop-bots duel-fallback result-sync duel invasions reconnect group-modes group-online battle-equiv authority online online-bots
+for suite in solo-smoke progression workshop charm-balance duos stops map map-progression coop-workshop coop-charms coop-duos coop-bots duel-fallback result-sync duel invasions reconnect group-modes group-online door-votes door-votes-online possession arena battle-equiv authority online online-bots
 do
   node "tests/$suite.cjs" || echo "FAILED $suite"
 done

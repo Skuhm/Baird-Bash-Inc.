@@ -1,8 +1,8 @@
 # BBI Audit 2 · Remediation queue
 
-[Implementation matrix](BBI-Audit-2.md) · [Future test cases](BBI-Testing-1-Handoff.md) · Baseline `ef003e58c6f4aaa122b40148fd1dda86f748cd7b`
+[Implementation matrix](BBI-Audit-2.md) · [Future test cases](BBI-Testing-1-Handoff.md) · Baseline `791ec17c33daf68d07fa75da2a373515f901a8cb`
 
-**Release hold.** Start with seat ownership and combat, then persistent state and map contracts. Keep one writer on index.html. Re-read main before each job and skip superseded findings only with new path evidence. The Task 3 group release and personal wallets are already included in this baseline.
+**Release hold.** Start with seat ownership and combat, then persistent state and map contracts. Keep one writer on index.html. Re-read main before each job and skip superseded findings only with new path evidence. Campaign Possession, Arena and door votes now exist. Repair their specific gaps without rebuilding them.
 
 ## Order and dependencies
 
@@ -96,15 +96,10 @@ Each entry maps to an individual matrix check with exact evidence. Only partial,
 - 🔴 **10.32** Alternative corporate Directors
 - 🔴 **10.33** Separate generated, reachable and visited service accounting
 
-### P0-13 · Shared map and door votes
+### P0-13 · Shared navigation continuity
 
-- 🟣 **08.01** Shared base map
-- 🟣 **08.02** Shared ordinary door selection
-- 🔴 **08.03** Two-seat guest tie
-- 🔴 **08.04** Three-seat majority
-- 🔴 **08.05** Four-seat guest-backed tie
-- 🔴 **08.06** Revision-bound vote and one transition
-- 🔴 **08.07** Rejoin during pending vote
+- 🟠 **08.01** Shared base map
+- 🟡 **08.06** Revision-bound vote and one transition
 
 ### P0-19 · History, Reclaim and Rebuild
 
@@ -126,16 +121,10 @@ Each entry maps to an individual matrix check with exact evidence. Only partial,
 - 🔴 **11.40** Legacy rebuild without invented history
 - 🔴 **11.41** Isolate permanent refunds
 
-### P0-05 · Online Possession
+### P0-05 · Possession objective and credit
 
-- 🔴 **04.01** Online selection
-- 🔴 **04.02** One hero plus up to three spirits
-- 🔴 **04.03** Live threat control
-- 🔴 **04.04** Credited lethal role transfer
-- 🔴 **04.05** Former hero returns to pool
-- 🔴 **04.06** Continuing dungeon and role state
-- 🔴 **04.07** Visible objective
-- 🔴 **04.08** Empty room and disconnect fallback
+- 🟣 **04.26** Boss objective uses confirmed defeats
+- 🟣 **04.27** Time-goal end when campaign finishes early
 
 ### P1-04 · Campaign settings and disclosure
 
@@ -154,13 +143,11 @@ Each entry maps to an individual matrix check with exact evidence. Only partial,
 - 🟡 **03.41** Approximate rival progress
 - 🟡 **03.42** Equal application of host Workshop bonuses
 
-### P1-06 · Arena encounter fidelity
+### P1-06 · Campaign Arena integrity
 
-- 🟣 **04.19** Outer zone objective
-- 🟣 **04.20** Inner zone objective
-- 🟣 **04.21** Recognizable second-room mini
-- 🟣 **04.22** Hybrid mechanical identity
-- 🟣 **04.23** Combined center hazards
+- 🟡 **04.17** Single last-killer award
+- 🟡 **04.18** Elimination and last survivor
+- 🟡 **04.29** Short hands and rejected milestone claims
 
 ### P1-07 · Independent encounters
 
@@ -172,9 +159,9 @@ Each entry maps to an individual matrix check with exact evidence. Only partial,
 
 ### P1-11 · Acquisition and event parity
 
+- 🟡 **07.106** Duo seen state only for real offers
 - 🟡 **07.89** Personal combat counters
 - 🟡 **07.90** Acquisition history reflects presented offers
-- 🟡 **07.106** Duo seen state only for real offers
 
 ### P1-15 · World identity and career
 
@@ -584,24 +571,19 @@ Enumerate every path per sampled seed and bracket. Show two different Managers a
 Preserve existing saves, prices, controls and unrelated work. Keep open design decisions explicit. Use real gameplay paths. Run focused regressions only, leave comprehensive testing to Testing 1. Commit verified changes to main without force. Report SHA, changed paths, exact commands, fixture limits and open issues.
 ~~~
 
-### P0-13 · Shared map and door votes
+### P0-13 · Shared navigation continuity
 
 ~~~text
 Work in Skuhm/Baird-Bash-Inc. on fresh main. Read BBI-Audit-2.md and BBI-Audit-2-Remediation.md for P0-13. Recheck each cited path against concurrent changes.
 
-Route shared runs through the campaign graph. Collect one eligible vote per seat per revision at ordinary doors and the map. Use majority then guest support. Expose unresolved cases for design. Commit exactly one authoritative transition.
+Keep DoorVotes and host-selected map support. Bind ballots to stable run, node and transition revisions. Preserve the three agreed results and observe unresolved ties without imposing a permanent outcome. Restore live voter state across interruption. Confirm timeout semantics.
 
 Required checks for this job
 - 08.01 Shared base map
-- 08.02 Shared ordinary door selection
-- 08.03 Two-seat guest tie
-- 08.04 Three-seat majority
-- 08.05 Four-seat guest-backed tie
 - 08.06 Revision-bound vote and one transition
-- 08.07 Rejoin during pending vote
 
 Targeted regression coverage to add or preserve
-Two split → guest. Three with host and one guest together → majority. Four split host plus guest against two guests → guest pair. Repeat at start, ordinary forks and every boss. Drop and restore a voter, send late duplicates and check independent worlds stay separate. Capture unresolved guest ties.
+Two split → guest. Three with host and one guest together → majority. Four split host plus guest against two guests → guest pair. Repeat at start, ordinary forks and every boss. Drop and restore a voter, send late duplicates and check independent worlds stay separate. Capture unresolved guest ties. Hold one vote for eight seconds with another seat idle. Compare an all-guest Teams pair, bot-only allies and a 2-1-1 split. Replay during the 0.6-second hold.
 
 Preserve existing saves, prices, controls and unrelated work. Keep open design decisions explicit. Use real gameplay paths. Run focused regressions only, leave comprehensive testing to Testing 1. Commit verified changes to main without force. Report SHA, changed paths, exact commands, fixture limits and open issues.
 ~~~
@@ -638,25 +620,19 @@ Decline real choices, reroll a hand, buy and sell, preview then cancel, exchange
 Preserve existing saves, prices, controls and unrelated work. Keep open design decisions explicit. Use real gameplay paths. Run focused regressions only, leave comprehensive testing to Testing 1. Commit verified changes to main without force. Report SHA, changed paths, exact commands, fixture limits and open issues.
 ~~~
 
-### P0-05 · Online Possession
+### P0-05 · Possession objective and credit
 
 ~~~text
 Work in Skuhm/Baird-Bash-Inc. on fresh main. Read BBI-Audit-2.md and BBI-Audit-2-Remediation.md for P0-05. Recheck each cited path against concurrent changes.
 
-Add an online match type in the real dungeon. Bind spirits to actual live threats and transfer hero authority on credited lethal events. Retain the same room and separate roles. Document environmental deaths, disconnect and empty rooms. Keep victory policy configurable pending review.
+Keep pzBegin, pzSwap and the real campaign. Count defeated bosses explicitly instead of using areasDone. Show the actual attainable objective before launch. Reconcile the time goal on campaign completion, hero credit during safe hubs and the host departure wording with design. Attribute shots by persistent source, including delayed damage.
 
 Required checks for this job
-- 04.01 Online selection
-- 04.02 One hero plus up to three spirits
-- 04.03 Live threat control
-- 04.04 Credited lethal role transfer
-- 04.05 Former hero returns to pool
-- 04.06 Continuing dungeon and role state
-- 04.07 Visible objective
-- 04.08 Empty room and disconnect fallback
+- 04.26 Boss objective uses confirmed defeats
+- 04.27 Time-goal end when campaign finishes early
 
 Targeted regression coverage to add or preserve
-Two then four clients, real enemies and boss phases. Claim threats simultaneously, land direct and delayed lethal hits, change roles twice, disconnect a spirit and hero, exhaust enemies, die to a trap and verify identical objective progress.
+Two then four clients, real enemies and boss phases. Claim threats simultaneously, land direct and delayed lethal hits, change roles twice, disconnect a spirit and hero, exhaust enemies, die to a trap and verify identical objective progress. Try the time goal with no remaining rooms before expiry. Stay idle in the hub, fail a timed boss while surviving, request nine bosses on the first bracket and disconnect a damaging spirit. Capture simultaneous shot ownership, hero transfer, objective and end state.
 
 Preserve existing saves, prices, controls and unrelated work. Keep open design decisions explicit. Use real gameplay paths. Run focused regressions only, leave comprehensive testing to Testing 1. Commit verified changes to main without force. Report SHA, changed paths, exact commands, fixture limits and open issues.
 ~~~
@@ -690,22 +666,20 @@ Cycle every setting as host. Compare guest summaries and effective authority aft
 Preserve existing saves, prices, controls and unrelated work. Keep open design decisions explicit. Use real gameplay paths. Run focused regressions only, leave comprehensive testing to Testing 1. Commit verified changes to main without force. Report SHA, changed paths, exact commands, fixture limits and open issues.
 ~~~
 
-### P1-06 · Arena encounter fidelity
+### P1-06 · Campaign Arena integrity
 
 ~~~text
 Work in Skuhm/Baird-Bash-Inc. on fresh main. Read BBI-Audit-2.md and BBI-Audit-2-Remediation.md for P1-06. Recheck each cited path against concurrent changes.
 
-Keep the continuous sector geometry, locks and milestone ledger. Give each sector two recognizable campaign objectives and a distinct guarding mini. Apply real zone hazards in the center and distinguish hybrid and multiple boss behavior. Preserve optional rush.
+Keep campaign Arena distinct from the legacy quick match. Preserve arRoom, center hazards and arShape. Use validated lethal-hit ownership, settle each eligible choice once and never drop claims silently. Resolve Workshop revival versus permanent elimination and disclose any exceptions.
 
 Required checks for this job
-- 04.19 Outer zone objective
-- 04.20 Inner zone objective
-- 04.21 Recognizable second-room mini
-- 04.22 Hybrid mechanical identity
-- 04.23 Combined center hazards
+- 04.17 Single last-killer award
+- 04.18 Elimination and last survivor
+- 04.29 Short hands and rejected milestone claims
 
 Targeted regression coverage to add or preserve
-Rush center without kills, then clear each sector milestone in different orders. Fire across a locked boundary. Force both boss configurations, simultaneous final hits and killer death. Count each hand, contested pick and unlock. Eliminate during preparation and with bosses alive.
+Rush center without kills, then clear each sector milestone in different orders. Fire across a locked boundary. Force both boss configurations, simultaneous final hits and killer death. Count each hand, contested pick and unlock. Eliminate during preparation and with bosses alive. Use the campaign lobby, then compare the quick dialog separately. Try two and three occupied seats, cross-boundary and residual damage, a dead killer, Second Wind and partial card pools.
 
 Preserve existing saves, prices, controls and unrelated work. Keep open design decisions explicit. Use real gameplay paths. Run focused regressions only, leave comprehensive testing to Testing 1. Commit verified changes to main without force. Report SHA, changed paths, exact commands, fixture limits and open issues.
 ~~~
@@ -753,9 +727,9 @@ Work in Skuhm/Baird-Bash-Inc. on fresh main. Read BBI-Audit-2.md and BBI-Audit-2
 Audit per-seat transient combat counters and eligible offer generation across shared worlds, sale and travel. Keep five slots, four evolutions, 12 Duos and existing caps. Preserve normal activity rewards. Add regression coverage for dormant triggers and unintended offer history changes.
 
 Required checks for this job
+- 07.106 Duo seen state only for real offers
 - 07.89 Personal combat counters
 - 07.90 Acquisition history reflects presented offers
-- 07.106 Duo seen state only for real offers
 
 Targeted regression coverage to add or preserve
 Use each catalog row below with a legal trigger and a control missing one prerequisite. Repeat in solo, guest and rival contexts. Run all 18 Duo fixtures, both acquisition orders per pair, automatic fusion, sale and reacquisition. Compare crit, echo, dash, status ownership, caps and no recursive procs.

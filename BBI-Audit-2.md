@@ -1,27 +1,29 @@
 # BBI Audit 2 · Implementation review
 
-**Hold Testing 1.** Audited [main at ef003e58c6f4aaa122b40148fd1dda86f748cd7b](https://github.com/Skuhm/Baird-Bash-Inc./commit/ef003e58c6f4aaa122b40148fd1dda86f748cd7b). Read-only inspection of source, public artifact and test code on December 18, 2026 Pacific time. No game execution or gameplay testing. Findings stop at this revision. Work in other sessions, local edits and later commits are outside this snapshot.
+**Hold Testing 1.** Audited [main at 791ec17c33daf68d07fa75da2a373515f901a8cb](https://github.com/Skuhm/Baird-Bash-Inc./commit/791ec17c33daf68d07fa75da2a373515f901a8cb). Read-only inspection of source, public artifact and test code on December 18, 2026 Pacific time. No game execution or gameplay testing. Findings stop at this revision. Work in other sessions, local edits and later commits are outside this snapshot.
 
 [Repair queue](BBI-Audit-2-Remediation.md) · [Testing 1 handoff](BBI-Testing-1-Handoff.md)
 
 ## What the player can reach
 
-1. **Duel now starts two campaigns.** Friends → PvP campaign → room → rbHostBegin → rbBegin → mwBuild → newRun. Each world gets an independent snapshot. In contrast, Arena → startMatch → Battle.create → begin still starts the quick simulation. The old Duel option is disabled. Audit 1’s blanket conclusion is obsolete. Rival attacks still bypass the full enemy-hit pipeline.
-2. **Group modes now reach the campaign.** The current menu exposes Co-op, Duel, 3-way, FFA, Teams and PvPvE. Its text still implies fully independent runs even for shared play. The similarly named quick choices use a separate 20-gold ledger, waves and perks. No online Possession entry exists. The local crown sandbox cannot satisfy it.
-3. **The new map is opt-in solo.** With clean storage the default runs through crossDoors. `?route=map` persists a preference, so a returning reviewer can see a different campaign from a new player. `?route=classic` selects the older route. All shared modes are excluded. Each generated management row still has a single opponent.
-4. **Wallets are now personal.** The initial f4e5206 snapshot gated group modes and shared gold. During review ef003e5 removed that gate, added per-seat wallets, guest ticket buying and survivor movement. The revised source and public bytes were rechecked. Recovery purchases still apply across rival seats. Shared tickets can move before acceptance. Check those paths before expanding multiplayer.
-5. **Permanent progression is substantially wired.** The 31 rank prices total 19,000 shards. Workshop refunds are real. They cannot substitute for historical run respec. The profile persists earnings but lacks a resumable campaign transaction.
-6. **The expansion is largely absent at this revision.** Six graph kinds including Start. No player path through the new services, risk systems, secret routing, dossier or investigation. Treat this as outstanding work. No inference about who is currently writing it.
+**Follow-up to ef003e5.** The previous audit commit was 27d6598. This pass compared the full tree and public artifact, traced changed gameplay and mapped unchanged evidence to the new source. ONLINE-PVP.md changed. The other design sources and Planning 3 scope are unchanged. Four additional checks 04.26–29 cover new edge cases. Previous scores used 563 eligible checks.
+
+1. **Use Friends → PvP campaign → Match.** MW_PICKS at 28145 includes Duel, Co-op, 3-way, FFA, Teams, PvPvE, Possession and Arena. The separate Arena button at 767 and 30823 still opens the quick simulation. Testers can easily enter the wrong Arena. Campaign Duel uses newRun, but rival hits still bypass much of strike.
+2. **Possession now controls actual enemies.** A killing blow can transfer the hero body and retained room. Boss counts can include failed encounters. Time mode has no terminal result if a campaign ends before any seat reaches its target. These are code-path findings. Reproduce them before attributing a live failure.
+3. **Campaign Arena has real encounters.** Four distinct sectors draw from six supported zones. Drum and Plunge are excluded. The inner rooms have minis and the center uses Chairman attack logic with selected influences. Kill attribution and reward fallback still need work.
+4. **Shared choices are wired.** On the classic route and the host-selected branching map, room pads and gates feed DoorVotes. Guest-supported splits and strict majorities are handled. The 8-second participation deadline, 0.6-second confirmation, host-sized bracket and all-guest ties are implementation choices for review. A fresh profile still takes classic routing. The host must use `?route=map` or its saved preference. All generated management rows still funnel to single opponents.
+5. **Personal wallets remain connected.** Healing can affect rival seats. Tickets can move before acceptance. No complete persisted campaign transaction was found. Workshop still has 31 ranks totaling 19,000 shards.
+6. **Planning 3 remains the largest gap.** KINDS at 19921 still contains only Start, stretch, merchant, mini, main and Chairman. No added services, escalation, secret routing, dossier or investigation reached the player.
 
 ## Deployment identity and scope
 
 | Check | Observation |
 |---|---|
 | Source | GitHub main resolved through the connector. All extracted blobs verified against the recursive tree by Git object hash. |
-| [Public game](https://skuhm.github.io/Baird-Bash-Inc./) | GET of the root returned the same 1,863,686 bytes as index.html. Network build 3 at line 737. SHA-256 `3d78d3c3e9e7776407992c2f476508dd12d9513c2b267dd28a238240aa593a6e`. |
+| [Public game](https://skuhm.github.io/Baird-Bash-Inc./) | GET of the root returned the same 1,933,926 bytes as index.html. Network build 3 at line 740. SHA-256 `6d68f071fa870151f6d7c468b4548159b814de2e2308b99e9cd8078c09437065`. |
 | What that proves | All inline code described below was served, including disabled, opt-in and legacy paths. The HTML alone cannot identify a unique commit if only tests or docs changed. No public client, device, signaling, CDN availability or room outcome verified. |
-| Assets | Inline procedural geometry and poses, SVG map and DOM menus. Three.js r128 from cdnjs at 995. PeerJS 1.5.5 and MQTT 5.17.0 dynamically loaded at 23699–23708. No separate production game bundle. Screen recording and test pilots are not runtime assets. No playable asset bindings found for missing P3 content. |
-| Duplicated rules | The CampaignMap and ArenaRules bodies match campaign-map.js and arena-rules.js. Inline InvasionRules permits three FFA seats where invasion-rules.js line 14 does not. Active campaign travel uses mwCmd and mwArrive. Independent module tests cannot certify that path. |
+| Assets | Inline procedural geometry and poses, SVG map and DOM menus. Three.js r128 from cdnjs at 998. PeerJS 1.5.5 and MQTT 5.17.0 dynamically loaded at 23909–23918. No separate production game bundle. Screen recording and test pilots are not runtime assets. No playable asset bindings found for missing P3 content. |
+| Duplicated rules | CampaignMap, ArenaRules, DoorVotes and PossessionRules bodies match campaign-map.js, arena-rules.js, door-votes.js and possession-rules.js. Inline InvasionRules permits three FFA seats where invasion-rules.js line 14 does not. Active campaign travel uses mwCmd and mwArrive. Independent module tests cannot certify that path. |
 
 ## Source decisions
 
@@ -58,11 +60,11 @@ Each numbered check has one classification. Strict credit equals green checks di
 | 1 · Real campaign Duel | 12 | 0 | 0 | 0 | 1 | 0 | 3 | 12/16 | 75.0% |
 | 2 · Invasions | 31 | 2 | 0 | 0 | 4 | 0 | 7 | 31/44 | 70.5% |
 | 3 · Co-op and competitive modes | 20 | 6 | 3 | 7 | 1 | 2 | 3 | 20/40 | 50.0% |
-| 4 · Possession and Arena | 9 | 0 | 0 | 8 | 5 | 1 | 2 | 9/24 | 37.5% |
+| 4 · Possession and Arena | 20 | 3 | 0 | 0 | 2 | 1 | 3 | 20/28 | 71.4% |
 | 5 · Encounters | 13 | 0 | 5 | 0 | 0 | 0 | 10 | 13/28 | 46.4% |
 | 6 · Branching map | 3 | 3 | 16 | 0 | 0 | 0 | 1 | 3/23 | 13.0% |
 | 7 · Progression and builds | 92 | 7 | 0 | 0 | 0 | 3 | 12 | 92/111 | 82.9% |
-| 8 · Votes | 0 | 0 | 0 | 5 | 2 | 1 | 0 | 0/7 | 0.0% |
+| 8 · Votes | 4 | 1 | 1 | 0 | 0 | 1 | 1 | 4/7 | 57.1% |
 | 9 · Integrated proof | 1 | 0 | 0 | 0 | 0 | 0 | 12 | 1/13 | 7.7% |
 | 10 · World and routing | 5 | 0 | 4 | 15 | 5 | 5 | 0 | 5/29 | 17.2% |
 | 11 · Services and history | 6 | 2 | 0 | 33 | 0 | 0 | 0 | 6/41 | 14.6% |
@@ -72,7 +74,7 @@ Each numbered check has one classification. Strict credit equals green checks di
 | 15 · Discovery and Crossroads | 2 | 0 | 0 | 31 | 0 | 2 | 0 | 2/33 | 6.1% |
 | 16 · Encounters and records | 1 | 7 | 0 | 48 | 0 | 3 | 0 | 1/56 | 1.8% |
 | 17 · Integration and recovery | 6 | 3 | 0 | 9 | 0 | 0 | 6 | 6/24 | 25.0% |
-| **All** | 201 | 30 | 28 | 230 | 18 | 21 | 56 | 201/563 | 35.7% |
+| **All** | 216 | 34 | 29 | 217 | 13 | 21 | 58 | 216/567 | 38.1% |
 
 ## By subsystem
 
@@ -82,15 +84,15 @@ Each numbered check has one classification. Strict credit equals green checks di
 | Invasions | 31 | 2 | 0 | 0 | 4 | 0 | 7 | 31/44 | 70.5% |
 | Shared play | 17 | 2 | 0 | 0 | 1 | 0 | 3 | 17/23 | 73.9% |
 | Host rules | 3 | 4 | 3 | 7 | 0 | 2 | 0 | 3/17 | 17.6% |
-| Possession | 0 | 0 | 0 | 8 | 0 | 1 | 0 | 0/8 | 0.0% |
-| Arena | 9 | 0 | 0 | 0 | 5 | 0 | 2 | 9/16 | 56.2% |
+| Possession | 8 | 0 | 0 | 0 | 2 | 1 | 1 | 8/11 | 72.7% |
+| Arena | 12 | 3 | 0 | 0 | 0 | 0 | 2 | 12/17 | 70.6% |
 | Encounters | 13 | 0 | 5 | 0 | 0 | 0 | 10 | 13/28 | 46.4% |
 | Route graph | 3 | 3 | 16 | 0 | 0 | 0 | 1 | 3/23 | 13.0% |
 | Workshop | 40 | 3 | 0 | 0 | 0 | 0 | 3 | 40/46 | 87.0% |
-| Discovery benefits | 17 | 0 | 0 | 0 | 0 | 0 | 5 | 17/22 | 77.3% |
 | Builds | 34 | 3 | 0 | 0 | 0 | 3 | 3 | 34/40 | 85.0% |
+| Discovery benefits | 17 | 0 | 0 | 0 | 0 | 0 | 5 | 17/22 | 77.3% |
 | Settlement | 1 | 1 | 0 | 0 | 0 | 0 | 1 | 1/3 | 33.3% |
-| Navigation | 0 | 0 | 0 | 5 | 2 | 1 | 0 | 0/7 | 0.0% |
+| Navigation | 4 | 1 | 1 | 0 | 0 | 1 | 1 | 4/7 | 57.1% |
 | Verification | 1 | 0 | 0 | 0 | 0 | 0 | 12 | 1/13 | 7.7% |
 | World | 5 | 0 | 0 | 12 | 0 | 4 | 0 | 5/17 | 29.4% |
 | Hybrid routing | 0 | 0 | 4 | 3 | 5 | 1 | 0 | 0/12 | 0.0% |
@@ -108,7 +110,7 @@ Each numbered check has one classification. Strict credit equals green checks di
 | Investigation | 0 | 0 | 0 | 5 | 0 | 3 | 0 | 0/5 | 0.0% |
 | Recovery | 3 | 3 | 0 | 8 | 0 | 0 | 4 | 3/18 | 16.7% |
 | Controls | 3 | 0 | 0 | 1 | 0 | 0 | 2 | 3/6 | 50.0% |
-| **All** | 201 | 30 | 28 | 230 | 18 | 21 | 56 | 201/563 | 35.7% |
+| **All** | 216 | 34 | 29 | 217 | 13 | 21 | 58 | 216/567 | 38.1% |
 
 ## Implementation matrix
 
@@ -135,12 +137,12 @@ Every L reference points into the pinned index.html unless a different path is n
 | 01.15 | 🔵 | Non-Crawl control and hazard fidelity | E1.6 | P0-01 |
 | 01.16 | 🔵 | Both results and lobby rematch under lag | E1.6 | P0-01 |
 
-- **E1.1** [L763,24230–24281,27060–27082,27195–27204,27265–27271](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L763) · onlineBtn opens room lobby. mwNeed checks count before rbHostBegin.
-- **E1.2** [L26091–26099,26141–26144,26811–26851,7106–7137,26561–26632](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26091) · mwCfg assigns one world each. mwBuild calls newRun, snapshots and swaps whole games via rbSave and rbLoad. Both start from one seed.
-- **E1.3** [L26530–26544,26650–26697,26838–26842,20832–20833](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26530) · mwEval waits for all survivors or one team. mwFinal imports blobs. mwFinish bypasses metaRunEnd. Empty runId blocks wkEvent.
-- **E1.4** [L3756–3758,8426–8427,20514–20526,7518–7542,7724–7789](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L3756) · vsHit uses calcHit and subtracts HP. It bypasses strike, directCharms, synDebit, synResolve and status follow-ups. Ordered multipliers survive, trigger chains do not follow this path.
-- **E1.5** [L30701–30713,26682–26697](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L30701) · Immediate result handling. tests/duel-fallback.cjs lines 1–3 and tests/result-sync.cjs lines 1–6 target both defects.
-- **E1.6** [L26220–26233,26682–26697](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26220) · tests/duel-browser.cjs lines 1–18,120,230–49,357 uses local signaling, pilots and optional healing enabled by default. Live evidence outstanding.
+- **E1.1** [L766,24440–24491,28010–28032,28145–28154,28218–28224](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L766) · onlineBtn opens room lobby. mwNeed checks count before rbHostBegin.
+- **E1.2** [L26310–26319,26362–26365,27045–27092,7111–7142,26786–26857](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26310) · mwCfg assigns one world each. mwBuild calls newRun, snapshots and swaps whole games via rbSave and rbLoad. Both start from one seed.
+- **E1.3** [L26754–26769,26877–26925,27075–27079,20990–20991](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26754) · mwEval waits for all survivors or one team. mwFinal imports blobs. mwFinish bypasses metaRunEnd. Empty runId blocks wkEvent.
+- **E1.4** [L3759–3761,8443–8444,20672–20684,7535–7559,7741–7806](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L3759) · vsHit uses calcHit and subtracts HP. It bypasses strike, directCharms, synDebit, synResolve and status follow-ups. Ordered multipliers survive, trigger chains do not follow this path.
+- **E1.5** [L31663–31675,26909–26925](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L31663) · Immediate result handling. tests/duel-fallback.cjs lines 1–3 and tests/result-sync.cjs lines 1–6 target both defects.
+- **E1.6** [L26441–26454,26909–26925](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26441) · tests/duel-browser.cjs lines 1–18,120,230–249,357 uses local signaling, pilots and optional healing enabled by default. Live evidence outstanding.
 
 ### 2 · Invasions
 
@@ -191,18 +193,18 @@ Every L reference points into the pinned index.html unless a different path is n
 | 02.43 | 🔵 | Final and visitor guest shop exclusion | E2.11 | P0-02 |
 | 02.44 | 🟣 | Consistent three-way rule copies | E2.12 | P0-02 |
 
-- **E2.1** [L29023–29027,26095,26392–26405,26423–26458,20500–20509,3696,26487–26497](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L29023) · mwCmd and mwArrive apply ticket rules, mpAllows filters damage, nearest-player selection skips mpIg. Scope is eligible campaign worlds.
-- **E2.2** [L29023–29027,26095,26392–26405,26423–26458,20500–20509,3696,26487–26497](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L29023) · mwCmd and mwArrive apply ticket rules, mpAllows filters damage, nearest-player selection skips mpIg. Requires three surviving sides in campaign FFA.
-- **E2.3** [L26765–26776,26392–26425,26442–26458](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26765) · Shop sends T. V checks home, bag and team. Arrival validates resident and slot, decrements, compensates spawn failure and sets mwWarn.
-- **E2.4** [L26378–26389,26459–26499,20505–20509,26890–26893,3712,8044](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26378) · mwSend snapshots home, mwPut restores lead, mwPost clears visitor picks. mpCanHit checks membership and mwDown kills visitors.
-- **E2.5** [L26397–26419,26768–26782,26449–26465](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26397) · Purchase is personal, but the secondary may take the lead ticket before acceptance. Lead departure is blocked with a live partner. Rejection returns the secondary blob without reversing the bag transfer.
-- **E2.6** [L19463–19500,22233,22470–22477,26397–26403,26763–26774,27807–27827](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19463) · BKEYS now includes gold. withP swaps wallets. freshB initializes each seat. mwCmd validates the lead or guest shop and charges walletOf via walletAdd.
-- **E2.7** [L26330–26355,19463–19500,7525–7526](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26330) · mwBlob carries B.gold and bag. MW_SKIP excludes capF and current dash and swing timers. Verify retained versus reset state at each crossing.
-- **E2.8** [L26811–26821,27195–27200,26473–26499](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26811) · mwCfg creates separate or paired worlds. mwPost freezes only homes without residents. Campaign groups are enabled.
-- **E2.9** [L26436–26499,26561–26632,26070–26089](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26436) · Frame queue and rollback require interleaving proof. tests/invasions.cjs and tests/reconnect.cjs lines 1–10 are simulated.
-- **E2.10** [L7576–7577,7616–7618,26358–26368](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7576) · seatBit uses local slot or array position. mwSpawn takes first free slot. A later visitor can inherit a prior mask or pins. Carry stable identity across swaps.
-- **E2.11** [L22522–22536,22671–22681,26473–26481,26665–26675,27899–27905](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L22522) · Lead stall checks mwFinal. guestShopTick checks hub and down status but lacks the same condition. Probe before and after guest shop commands.
-- **E2.12** [L29023–29034](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L29023) · invasion-rules.js lines 5–14 rejects three wallets while inline InvasionRules accepts trio. Quick rules differ. Campaign uses mwCmd, not that ledger.
+- **E2.1** [L29985–29989,26314,26615–26628,26646–26681,20658–20667,3699,26711–26721](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L29985) · mwCmd and mwArrive apply ticket rules, mpAllows filters damage, nearest-player selection skips mpIg. Scope is eligible campaign worlds.
+- **E2.2** [L29985–29989,26314,26615–26628,26646–26681,20658–20667,3699,26711–26721](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L29985) · mwCmd and mwArrive apply ticket rules, mpAllows filters damage, nearest-player selection skips mpIg. Requires three surviving sides in campaign FFA.
+- **E2.3** [L26998–27009,26615–26648,26665–26681](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26998) · Shop sends T. V checks home, bag and team. Arrival validates resident and slot, decrements, compensates spawn failure and sets mwWarn.
+- **E2.4** [L26601–26612,26682–26723,20663–20667,27132–27136,3715,8061](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26601) · mwSend snapshots home, mwPut restores lead, mwPost clears visitor picks. mpCanHit checks membership and mwDown kills visitors.
+- **E2.5** [L26620–26642,27001–27015,26672–26688](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26620) · Purchase is personal, but the secondary may take the lead ticket before acceptance. Lead departure is blocked with a live partner. Rejection returns the secondary blob without reversing the bag transfer.
+- **E2.6** [L19483–19520,22443,22680–22687,26620–26626,26996–27007,28761–28781](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19483) · BKEYS now includes gold. withP swaps wallets. freshB initializes each seat. mwCmd validates the lead or guest shop and charges walletOf via walletAdd.
+- **E2.7** [L26553–26578,19483–19520,7542–7543](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26553) · mwBlob carries B.gold and bag. MW_SKIP excludes capF and current dash and swing timers. Verify retained versus reset state at each crossing.
+- **E2.8** [L27045–27057,28145–28150,26696–26723](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L27045) · mwCfg creates separate or paired worlds. mwPost freezes only homes without residents. Campaign groups are enabled.
+- **E2.9** [L26659–26723,26786–26857,26285–26304](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26659) · Frame queue and rollback require interleaving proof. tests/invasions.cjs and tests/reconnect.cjs lines 1–10 are simulated.
+- **E2.10** [L7593–7594,7633–7635,26581–26591](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7593) · seatBit uses local slot or array position. mwSpawn takes first free slot. A later visitor can inherit a prior mask or pins. Carry stable identity across swaps.
+- **E2.11** [L22732–22746,22881–22891,26696–26705,26892–26902,28853–28866](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L22732) · Lead stall checks mwFinal. guestShopTick checks hub and down status but lacks the same condition. Probe before and after guest shop commands.
+- **E2.12** [L29985–29996](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L29985) · invasion-rules.js lines 5–14 rejects three wallets while inline InvasionRules accepts trio. Quick rules differ. Campaign uses mwCmd, not that ledger.
 
 ### 3 · Co-op and competitive modes
 
@@ -251,57 +253,71 @@ Every L reference points into the pinned index.html unless a different path is n
 | 03.41 | 🟡 | Approximate rival progress | E3.14 | P1-04 |
 | 03.42 | 🟡 | Equal application of host Workshop bonuses | E3.15 | P1-04 |
 
-- **E3.1** [L26091–26099,26146–26156,22268–22297,22470–22549,25742–25758,20510–20515](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26091) · rbBegin builds residents in one newRun. withP and capture swap builds and queues. Guest mat creates nx.stock. Co-op leaves g.pvp false and RS.mw unset.
-- **E3.2** [L19463–19500,22233,22470–22477,26397–26403,26763–26774,27807–27827](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19463) · BKEYS now includes gold. withP swaps wallets. freshB initializes each seat. mwCmd validates the lead or guest shop and charges walletOf via walletAdd.
-- **E3.3** [L19463–19500,22470–22477,22522–22548,27699–27707,27807–27832](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19463) · buyHeal debits personal gold but increments world healBuys and heals or raises max HP for all nondead g.ps, including rivals.
-- **E3.4** [L27195–27200,26811–26821,20500–20509,26890–26913,26530–26542](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L27195) · MW_PREVIEW is empty. mwCfg builds real worlds, mwDown handles teams and elimination, mwEval resolves survivors. Arena quick choices are separate.
-- **E3.5** [L763–64,27195–27207](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L763) · Friends still describes every player in a separate run even for shared modes. The lobby explanation is more accurate.
-- **E3.6** [L763–64,27195–27207](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L763) · mwNeed accepts three for Teams. PvPvE accepts fewer than four. Confirm the extra sizes. Four-seat configurations exist.
-- **E3.7** [L26898–26913,27899–27910,26193–26220,20841–20854,7420–7434,26879–26886](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26898) · moverP supplies a survivor for doors and openNextPick forwards rewards after lead elimination. Check control, personal credits and rematch.
-- **E3.8** [L27108,27208–27242,27259,26091–26097](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L27108) · mwRules and presence carry invasion and pairing flags. newRun uses ordinary power choices.
-- **E3.9** [L739–44,26822–26827,29434–29443](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L739) · netGrowth changes quick Battle perks only. mwSanSt has no growth field.
-- **E3.10** [L26091–26096,26135,25670,27238–27248](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26091) · rbHostBegin excludes bots with mwm and copies host ranks unconditionally. No campaign acquisition policy in start packet.
-- **E3.11** [L27208–27219,27259,26070–26088](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L27208) · mwRules covers tickets and finals, omits rank sharing and drop conditions.
-- **E3.12** [L26530–26544,26811–26827](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26530) · Final-only wait is implemented. No intermittent alternative, nonlethal award or legacy policy controls. Confirm trial scope against PVP.md lines 51–67 and MULTIPLAYER.md host defaults.
-- **E3.13** [L26530–26544,26822–26827,27208–27219](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26530) · Requested prototype option absent. Final-only is the sole schedule. This does not fix the cadence or balance decision.
-- **E3.14** [L26747–26755](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L26747) · mwHud shows finished, away or out, without incremental route depth.
-- **E3.15** [L25670,26135,22234–22243,20902–20918,8114–8115](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L25670) · Shared ranks are installed but addGuest initializes vigor and spare without the same Lucky Start or firstRoll path. Second Wind is a world counter. Clarify shared versus per-seat revives.
+- **E3.1** [L26310–26319,26367–26377,22478–22507,22680–22759,25952–25968,20668–20673](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26310) · rbBegin builds residents in one newRun. withP and capture swap builds and queues. Guest mat creates nx.stock. Co-op leaves g.pvp false and RS.mw unset.
+- **E3.2** [L19483–19520,22443,22680–22687,26620–26626,26996–27007,28761–28781](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19483) · BKEYS now includes gold. withP swaps wallets. freshB initializes each seat. mwCmd validates the lead or guest shop and charges walletOf via walletAdd.
+- **E3.3** [L19483–19520,22680–22687,22732–22758,28653–28661,28761–28786](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19483) · buyHeal debits personal gold but increments world healBuys and heals or raises max HP for all nondead g.ps, including rivals.
+- **E3.4** [L28145–28150,27045–27057,20658–20667,27132–27156,26754–26767](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L28145) · MW_PREVIEW is empty. mwCfg builds real worlds, mwDown handles teams and elimination, mwEval resolves survivors. Arena quick choices are separate.
+- **E3.5** [L766–767,28145–28157](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L766) · Friends still describes every player in a separate run even for shared modes. The lobby explanation is more accurate.
+- **E3.6** [L766–767,28145–28157](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L766) · mwNeed accepts three for Teams. PvPvE accepts fewer than four. Confirm the extra sizes. Four-seat configurations exist.
+- **E3.7** [L27141–27156,28853–28871,26414–26441,20999–21012,7425–7451,27121–27128](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L27141) · moverP supplies a survivor for doors and openNextPick forwards rewards after lead elimination. Check control, personal credits and rematch.
+- **E3.8** [L28058,28158–28195,28212,26310–26317](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L28058) · mwRules and presence carry invasion and pairing flags. newRun uses ordinary power choices.
+- **E3.9** [L742–747,27058–27063,30396–30405](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L742) · netGrowth changes quick Battle perks only. mwSanSt has no growth field.
+- **E3.10** [L26310–26316,26356,25880,28190–28201](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26310) · rbHostBegin excludes bots with mwm and copies host ranks unconditionally. No campaign acquisition policy in start packet.
+- **E3.11** [L28158–28171,28212,26285–26303](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L28158) · mwRules covers tickets and finals, omits rank sharing and drop conditions.
+- **E3.12** [L26754–26769,27045–27063](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26754) · Final-only wait is implemented. No intermittent alternative, nonlethal award or legacy policy controls. Confirm trial scope against PVP.md lines 51–67 and MULTIPLAYER.md host defaults.
+- **E3.13** [L26754–26769,27058–27063,28158–28171](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26754) · Requested prototype option absent. Final-only is the sole schedule. This does not fix the cadence or balance decision.
+- **E3.14** [L26979–26988](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26979) · mwHud shows finished, away or out, without incremental route depth.
+- **E3.15** [L25880,26356,22444–22453,21060–21076,8131–8132](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L25880) · Shared ranks are installed but addGuest initializes vigor and spare without the same Lucky Start or firstRoll path. Second Wind is a world counter. Clarify shared versus per-seat revives.
 
 ### 4 · Possession and Arena
 
 | ID | Status | Requirement | Trace | Job |
 |---|---|---|---|---|
-| 04.01 | 🔴 | Online selection | E4.1 | P0-05 |
-| 04.02 | 🔴 | One hero plus up to three spirits | E4.1 | P0-05 |
-| 04.03 | 🔴 | Live threat control | E4.1 | P0-05 |
-| 04.04 | 🔴 | Credited lethal role transfer | E4.1 | P0-05 |
-| 04.05 | 🔴 | Former hero returns to pool | E4.1 | P0-05 |
-| 04.06 | 🔴 | Continuing dungeon and role state | E4.1 | P0-05 |
-| 04.07 | 🔴 | Visible objective | E4.1 | P0-05 |
-| 04.08 | 🔴 | Empty room and disconnect fallback | E4.1 | P0-05 |
-| 04.09 | ⚪ | Exact victory rule and advanced antagonist controls | E4.2 | P0-05 |
-| 04.10 | ✅ | Continuous circular world | E4.3 | P1-06 |
-| 04.11 | ✅ | Four random distinct sectors | E4.3 | P1-06 |
-| 04.12 | ✅ | Optional immediate rush | E4.3 | P1-06 |
-| 04.13 | ✅ | Immediate center combat | E4.3 | P1-06 |
-| 04.14 | ✅ | Rival locks until all bosses die | E4.3 | P1-06 |
-| 04.15 | ✅ | One or two boss draw | E4.3 | P1-06 |
-| 04.16 | ✅ | Three random options per milestone | E4.3 | P1-06 |
-| 04.17 | ✅ | Single last-killer award | E4.3 | P1-06 |
-| 04.18 | ✅ | Elimination and last survivor | E4.3 | P1-06 |
-| 04.19 | 🟣 | Outer zone objective | E4.4 | P1-06 |
-| 04.20 | 🟣 | Inner zone objective | E4.4 | P1-06 |
-| 04.21 | 🟣 | Recognizable second-room mini | E4.4 | P1-06 |
-| 04.22 | 🟣 | Hybrid mechanical identity | E4.4 | P1-06 |
-| 04.23 | 🟣 | Combined center hazards | E4.4 | P1-06 |
-| 04.24 | 🔵 | Boundary hit timing and simultaneous contested award | E4.5 | P1-06 |
-| 04.25 | 🔵 | Host and guest results between frames | E4.5 | P1-06 |
+| 04.01 | ✅ | Online selection | E4.1 | P0-05 |
+| 04.02 | ✅ | One hero plus up to three spirits | E4.1 | P0-05 |
+| 04.03 | ✅ | Live threat control | E4.1 | P0-05 |
+| 04.04 | ✅ | Credited lethal role transfer | E4.2 | P0-05 |
+| 04.05 | ✅ | Former hero returns to pool | E4.2 | P0-05 |
+| 04.06 | ✅ | Continuing dungeon and role state | E4.2 | P0-05 |
+| 04.07 | ✅ | Visible objective | E4.3 | P0-05 |
+| 04.08 | ✅ | Empty room and disconnect fallback | E4.3 | P0-05 |
+| 04.09 | ⚪ | Exact victory rule and advanced antagonist controls | E4.4 | P0-05 |
+| 04.10 | ✅ | Continuous circular world | E4.5 | P1-06 |
+| 04.11 | ✅ | Four random distinct sectors | E4.5 | P1-06 |
+| 04.12 | ✅ | Optional immediate rush | E4.5 | P1-06 |
+| 04.13 | ✅ | Immediate center combat | E4.5 | P1-06 |
+| 04.14 | ✅ | Rival locks until all bosses die | E4.5 | P1-06 |
+| 04.15 | ✅ | One or two boss draw | E4.5 | P1-06 |
+| 04.16 | ✅ | Three random options per milestone | E4.6 | P1-06 |
+| 04.17 | 🟡 | Single last-killer award | E4.7 | P1-06 |
+| 04.18 | 🟡 | Elimination and last survivor | E4.8 | P1-06 |
+| 04.19 | ✅ | Outer zone objective | E4.9 | P1-06 |
+| 04.20 | ✅ | Inner zone objective | E4.9 | P1-06 |
+| 04.21 | ✅ | Recognizable second-room mini | E4.9 | P1-06 |
+| 04.22 | ✅ | Hybrid mechanical identity | E4.10 | P1-06 |
+| 04.23 | ✅ | Combined center hazards | E4.10 | P1-06 |
+| 04.24 | 🔵 | Boundary hit timing and simultaneous contested award | E4.11 | P1-06 |
+| 04.25 | 🔵 | Host and guest results between frames | E4.11 | P1-06 |
+| 04.26 | 🟣 | Boss objective uses confirmed defeats | E4.12 | P0-05 |
+| 04.27 | 🟣 | Time-goal end when campaign finishes early | E4.13 | P0-05 |
+| 04.28 | 🔵 | Simultaneous projectile credit and role continuity | E4.14 | P0-05 |
+| 04.29 | 🟡 | Short hands and rejected milestone claims | E4.15 | P1-06 |
 
-- **E4.1** [L793–806,927–86,27195,26811–26827,739](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L793) · Possession exists in local minigame controls. Neither online selector nor mwCfg supports a spirit controller.
-- **E4.2** [L27195](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L27195) · Earlier PVP.md describes hero time, summoning, traps and divided bosses. MULTIPLAYER.md leaves victory details open. Review extended scope.
-- **E4.3** [L29173–29276,29368–29396,29434–29443,29548–29564,30567–30599](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L29173) · ArenaRules draws sectors and validates moves, hits and claims. strikeFoe dispatches clear or resolve. One Battle world renders concentric rings.
-- **E4.4** [L29369–29396,29691–29719](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L29369) · create places three mob instances per sector at radii 14, 10.5 and 8 with 34, 48 and 86 life. Zone indices vary projectile timing and spread. No area objective or hazard loaders.
-- **E4.5** [L29548–29564,30699–30713](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L29548) · Check last-kill order against display and resends.
+- **E4.1** [L28145–28150,27045–27085,26044–26058,27172–27285](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L28145) · MW_PICKS → mwBuild → pzBegin. One hero, up to three spirit controls. pzPre takes eligible enemies and pzPost moves and attacks. Eligible top-down foes only, see 21854–21858.
+- **E4.2** [L21844–21853,27133,27287–27315,27343–27356](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21844) · pzKO captures attacker. pzSwap saves outgoing build and wallet, applies incoming blob to the same body, restores room fields, resets HP and returns former hero to spirits. Verify projectile attribution separately.
+- **E4.3** [L26975,27278–27285,27317–27341,27395–27415](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26975) · pzHudLines shows target, waiting spirits and roles. Occupied last enemies release after 15 seconds. pzDrop removes departing seats and hands off hero through PZ.next.
+- **E4.4** [L21861–21865,27055–27056,28158–28164](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21861) · Boss-count and hero-time options exist. Final policy and advanced antagonist abilities remain design questions.
+- **E4.5** [L27085,27427–27454,27560–27608,27717–27726,27754–27762](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L27085) · arBegin builds one circular world with four distinct draws from six eligible zones. arBosses supplies hybrid or two champions. Movement checks ArenaRules, mpCanHit checks both center positions. Rush does not require milestones.
+- **E4.6** [L27610–27648,27683–27692](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L27610) · arClaim → arTryClaims → arPicks queues a personal bless hand once per source. Ordinary legal picks are sliced to three. Validate shortages and catches separately.
+- **E4.7** [L27650–27670,27732–27735,27763–27767](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L27650) · arBossDown queues only the last boss reward, but damageEnemy writes killer before checking damage. Rejected resolution manually removes the boss without a pick. Inspect delayed kills and center exits.
+- **E4.8** [L8131–8137,21069,26754–26766,27132–27155,27729–27733](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L8131) · mwEval checks last survivor. knockOut can spend shared Second Wind before mwDown. Arena residents satisfy the revival guard. Confirm intended Workshop exemption.
+- **E4.9** [L27432–27442,27489–27555,27672–27706](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L27432) · arRoom draws different enemy sets and zone hazards, including Trial shield links. Inner room adds a heavy enhanced foe with a timed slam. Objectives remain combat clears, not full campaign zone replicas.
+- **E4.10** [L27560–27588,27707–27714](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L27560) · arBossAi passes chosen influences to fbAi. arUpdate cycles hazards from all four selected zones while a boss stands.
+- **E4.11** [L26754–26766,26909–26926,27650–27670,27754–27767](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L26754) · Observe both clients across boundary hits, simultaneous boss deaths, elimination and rollback. tests/arena.cjs uses simulated links.
+- **E4.12** [L19618–19677,19867–19874,21861–21865,27317–27327](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19618) · pzEnd passes areasDone.length to winner. A failed timed main can be appended on settlement despite won=false. Run victory also satisfies an unreached boss count.
+- **E4.13** [L21861–21865,26038,26754–26757,27317–27341](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21861) · Time mode returns no winner below threshold even on runWon. pzEnd freezes nonplaying worlds and only has a loss fallback. With multiple survivors, a win below threshold can strand the match.
+- **E4.14** [L27343–27356,27292–27314](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L27343) · hurtPlayer infers spirit from live bullet position. Check overlapping and already removed shots and role changes before impact.
+- **E4.15** [L27615–27648,27650–27665](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L27615) · arTryClaims pads the rules request with none IDs but displays the original shorter list. A caught transition drops the pending claim. Prove whether these states are reachable.
 
 ### 5 · Encounters
 
@@ -336,26 +352,26 @@ Every L reference points into the pinned index.html unless a different path is n
 | 05.27 | 🔵 | Camera and touch transitions | E5.20 | P1-07 |
 | 05.28 | 🔵 | Attack telegraph readability and silhouette quality | E5.20 | P1-07 |
 
-- **E5.1** [L7132–7134,19804–19840,19979–19983,20027–20036,20374–20382](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7132) · enterStop dispatches dedicated plans only on the opted-in route. Classic startArea and startCrawl at 19702–19708 retain embedded fights.
-- **E5.2** [L3921–3934,19558–19593,19675–19679,21639–21665](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L3921) · enterArea resets room data, not the build. rollTwist and rvar vary rooms. finalDue leads to enterFinal.
-- **E5.3** [L7214–7245,7275–7299,8414–8467](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7214) · runPool → startArea or startCrawl (19671–19708) → enterRoom and swingHit, waves and Keeper.
-- **E5.4** [L7214–7245,7275–7299,8414–8467](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7214) · Inspect both via enterStop 19814–19839 and areaNext 19641–19655 on map, including movement, HUD and payout.
-- **E5.5** [L9896,10638–10668,10823–10864](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L9896) · runPool → startArea or startCrawl (19671–19708) → table flips, shuffled cover and fire.
-- **E5.6** [L9896,10638–10668,10823–10864](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L9896) · Inspect both via enterStop 19814–19839 and areaNext 19641–19655 on map, including movement, HUD and payout.
-- **E5.7** [L11501–11536,11978–12006,12955–12983,13227–13258](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L11501) · runPool → startArea or startCrawl (19671–19708) → envHit, torchHit, buildRoom and hazards.
-- **E5.8** [L11501–11536,11978–12006,12955–12983,13227–13258](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L11501) · Inspect both via enterStop 19814–19839 and areaNext 19641–19655 on map, including movement, HUD and payout.
-- **E5.9** [L13714–13725,14411–14442,14817–14853](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L13714) · runPool → startArea or startCrawl (19671–19708) → beat movement and third hits.
-- **E5.10** [L13714–13725,14411–14442,14817–14853](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L13714) · Inspect both via enterStop 19814–19839 and areaNext 19641–19655 on map, including movement, HUD and payout.
-- **E5.11** [L16446–16476,16654–16688](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L16446) · runPool → startArea or startCrawl (19671–19708) → fall, stomp and downward fire.
-- **E5.12** [L16446–16476,16654–16688](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L16446) · Inspect both via enterStop 19814–19839 and areaNext 19641–19655 on map, including movement, HUD and payout.
-- **E5.13** [L16867–16877,17125–17144,17607–17638](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L16867) · runPool → startArea or startCrawl (19671–19708) → gems, chest and swFuse.
-- **E5.14** [L16867–16877,17125–17144,17607–17638](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L16867) · Inspect both via enterStop 19814–19839 and areaNext 19641–19655 on map, including movement, HUD and payout.
-- **E5.15** [L18311–18378,18436–18493,18575–18602](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L18311) · runPool → startArea or startCrawl (19671–19708) → trPactPicks and trial rewards.
-- **E5.16** [L18311–18378,18436–18493,18575–18602](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L18311) · Inspect both via enterStop 19814–19839 and areaNext 19641–19655 on map, including movement, HUD and payout.
-- **E5.17** [L19067–19167,19363–19438](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19067) · runPool → startArea or startCrawl (19671–19708) → tvTraps and relic extraction.
-- **E5.18** [L19067–19167,19363–19438](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19067) · Inspect both via enterStop 19814–19839 and areaNext 19641–19655 on map, including movement, HUD and payout.
-- **E5.19** [L4448–4497,6292–6340,21151–21153,28839](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L4448) · VC.anim → genAnim → CRT.animateBody uses windup, attack, hurt, walk and idle. Hero uses swing and movement.
-- **E5.20** [L19527–19593,28839–28951](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19527) · Inspect Keeper, wing clipping, spider feet and each area-specific rig at phone scale. Look development remains separate.
+- **E5.1** [L7137–7139,19824–19860,19999–20003,20047–20056,20528–20540](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7137) · enterStop dispatches dedicated plans only on the opted-in route. Classic startArea and startCrawl at 19722–19728 retain embedded fights.
+- **E5.2** [L3926–3939,19578–19613,19695–19699,21797–21823](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L3926) · enterArea resets room data, not the build. rollTwist and rvar vary rooms. finalDue leads to enterFinal.
+- **E5.3** [L7219–7250,7280–7304,8431–8484](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7219) · runPool → startArea or startCrawl (19691–19728) → enterRoom and swingHit, waves and Keeper.
+- **E5.4** [L7219–7250,7280–7304,8431–8484](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7219) · Inspect both via enterStop 19834–19859 and areaNext 19661–19675 on map, including movement, HUD and payout.
+- **E5.5** [L9915,10657–10687,10842–10883](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L9915) · runPool → startArea or startCrawl (19691–19728) → table flips, shuffled cover and fire.
+- **E5.6** [L9915,10657–10687,10842–10883](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L9915) · Inspect both via enterStop 19834–19859 and areaNext 19661–19675 on map, including movement, HUD and payout.
+- **E5.7** [L11520–11555,11997–12025,12974–13002,13246–13277](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L11520) · runPool → startArea or startCrawl (19691–19728) → envHit, torchHit, buildRoom and hazards.
+- **E5.8** [L11520–11555,11997–12025,12974–13002,13246–13277](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L11520) · Inspect both via enterStop 19834–19859 and areaNext 19661–19675 on map, including movement, HUD and payout.
+- **E5.9** [L13733–13744,14431–14462,14837–14873](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L13733) · runPool → startArea or startCrawl (19691–19728) → beat movement and third hits.
+- **E5.10** [L13733–13744,14431–14462,14837–14873](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L13733) · Inspect both via enterStop 19834–19859 and areaNext 19661–19675 on map, including movement, HUD and payout.
+- **E5.11** [L16466–16496,16674–16708](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L16466) · runPool → startArea or startCrawl (19691–19728) → fall, stomp and downward fire.
+- **E5.12** [L16466–16496,16674–16708](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L16466) · Inspect both via enterStop 19834–19859 and areaNext 19661–19675 on map, including movement, HUD and payout.
+- **E5.13** [L16887–16897,17145–17164,17627–17658](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L16887) · runPool → startArea or startCrawl (19691–19728) → gems, chest and swFuse.
+- **E5.14** [L16887–16897,17145–17164,17627–17658](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L16887) · Inspect both via enterStop 19834–19859 and areaNext 19661–19675 on map, including movement, HUD and payout.
+- **E5.15** [L18331–18398,18456–18513,18595–18622](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L18331) · runPool → startArea or startCrawl (19691–19728) → trPactPicks and trial rewards.
+- **E5.16** [L18331–18398,18456–18513,18595–18622](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L18331) · Inspect both via enterStop 19834–19859 and areaNext 19661–19675 on map, including movement, HUD and payout.
+- **E5.17** [L19087–19187,19383–19458](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19087) · runPool → startArea or startCrawl (19691–19728) → tvTraps and relic extraction.
+- **E5.18** [L19087–19187,19383–19458](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19087) · Inspect both via enterStop 19834–19859 and areaNext 19661–19675 on map, including movement, HUD and payout.
+- **E5.19** [L4453–4502,6297–6345,21309–21311,29801](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L4453) · VC.anim → genAnim → CRT.animateBody uses windup, attack, hurt, walk and idle. Hero uses swing and movement.
+- **E5.20** [L19547–19613,29801–29913](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19547) · Inspect Keeper, wing clipping, spider feet and each area-specific rig at phone scale. Look development remains separate.
 
 ### 6 · Branching map
 
@@ -385,13 +401,13 @@ Every L reference points into the pinned index.html unless a different path is n
 | 06.22 | 🟡 | Stale choice rejection | E6.6 | P0-08 |
 | 06.23 | 🔵 | Distinct usable paths across seeds and confirmed victory boundaries | E6.7 | P0-08 |
 
-- **E6.1** [L19891–19902,19961–20063,20073–20164,20291–20299,20374–20417,28249](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19891) · CampaignMap.forGame uses wins and seeded graph. Only ?route=map or saved bbi_route selects it. Classic crossDoors (19671–19685) rolls 1–3 initially and 2–3 later.
-- **E6.2** [L19891–19901,19919–19939,19970–19983,20073–20164](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19891) · BRACKETS → bracketFor → build → validate. Table agrees. Default runLen instead consumes the zone pool.
-- **E6.3** [L20010–20032,20044–20046,20272–20286,27710–27718](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20010) · Generator stores node seeds but toRoute omits them. Multiple merchant children have the same visible purpose and use ordinary stock generation.
-- **E6.4** [L20303–20311,20920–20931](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20303) · metaRunEnd calls recordEnd keyed by run ID. Guard remembers 64. Test older replays separately.
-- **E6.5** [L20240–20259,20301,20346–20366,20777–20783](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20240) · save and resume exported without live callers. settleStop passes only won to finish. No reward names populate owed and no gameplay settle call. Profile save omits route.
-- **E6.6** [L20232–20238,20299,20384–20387](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20232) · choose checks adjacency and revision. enterStop supplies current revision instead of the original request revision.
-- **E6.7** [L19961–20073,20165–20223](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19961) · Static validation exists. Independently enumerate legal destinations and effects, including unsuccessful encounters.
+- **E6.1** [L19911–19922,19981–20083,20093–20184,20311–20319,20528–20575,29211](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19911) · CampaignMap.forGame uses wins and seeded graph. Only ?route=map or saved bbi_route selects it. Classic crossDoors (19691–19705) rolls 1–3 initially and 2–3 later.
+- **E6.2** [L19911–19921,19939–19959,19990–20003,20093–20184](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19911) · BRACKETS → bracketFor → build → validate. Table agrees. Default runLen instead consumes the zone pool.
+- **E6.3** [L20030–20052,20064–20066,20292–20306,28664–28672](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20030) · Generator stores node seeds but toRoute omits them. Multiple merchant children have the same visible purpose and use ordinary stock generation.
+- **E6.4** [L20323–20331,21078–21089](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20323) · metaRunEnd calls recordEnd keyed by run ID. Guard remembers 64. Test older replays separately.
+- **E6.5** [L20260–20279,20321,20366–20386,20935–20941](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20260) · save and resume exported without live callers. settleStop passes only won to finish. No reward names populate owed and no gameplay settle call. Profile save omits route.
+- **E6.6** [L20252–20258,20319,20542–20545](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20252) · choose checks adjacency and revision. enterStop supplies current revision instead of the original request revision.
+- **E6.7** [L19981–20093,20185–20243](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19981) · Static validation exists. Independently enumerate legal destinations and effects, including unsuccessful encounters.
 
 ### 7 · Progression and builds
 
@@ -407,168 +423,170 @@ Every L reference points into the pinned index.html unless a different path is n
 | 07.08 | ✅ | Legacy receipts and cheaper buyback | E7.2 | P0-09 |
 | 07.09 | ✅ | Equal-total revision protection | E7.2 | P0-09 |
 | 07.10 | ✅ | Failed synchronous save rollback | E7.2 | P0-09 |
-| 07.11 | ✅ | Three distinct main boss refund gate | E7.3 | P0-09 |
-| 07.12 | ✅ | Exclude repeat, mini, Practice and Chairman marks | E7.3 | P0-09 |
-| 07.13 | ✅ | Refund preview and cancellation | E7.3 | P0-09 |
-| 07.14 | ✅ | Exact purchase-price refund | E7.3 | P0-09 |
-| 07.15 | ✅ | Keep blueprints and marks | E7.3 | P0-09 |
-| 07.16 | ✅ | Clear refunded Lucky Start preference | E7.3 | P0-09 |
-| 07.17 | ✅ | Tough Hide · 40, 180, 600, 1320, 2040 shards | E7.4 | P0-09 |
-| 07.18 | ✅ | Field Kit · 60, 480, 1440 shards | E7.5 | P0-09 |
-| 07.19 | ✅ | Second Wind · 1080 shards | E7.6 | P0-09 |
-| 07.20 | ✅ | Whetstone · 80, 300, 840, 1560, 2160 shards | E7.7 | P0-09 |
-| 07.21 | ✅ | Boss Bane · 160, 840, 1800 shards | E7.8 | P0-09 |
-| 07.22 | ✅ | Old Purse · 20, 360, 1080 shards | E7.9 | P0-09 |
-| 07.23 | ✅ | Lucky Start · 120 shards | E7.10 | P0-09 |
-| 07.24 | ✅ | Haggler · 240, 1200 shards | E7.11 | P0-09 |
-| 07.25 | ✅ | Spare Die · 60 shards | E7.12 | P0-09 |
-| 07.26 | ✅ | Wider Choice · 120 shards | E7.13 | P0-09 |
-| 07.27 | ✅ | Deep Shelves · 180 shards | E7.14 | P0-09 |
-| 07.28 | ✅ | Better Finds · 240 shards | E7.15 | P0-09 |
-| 07.29 | ✅ | Lost and Found · 40 shards | E7.16 | P0-09 |
-| 07.30 | ✅ | Bounty Doors · 80 shards | E7.17 | P0-09 |
-| 07.31 | ✅ | Backbeat · 120 shards | E7.18 | P0-09 |
-| 07.32 | ✅ | Twin Lessons · 160 shards | E7.19 | P0-09 |
-| 07.33 | ✅ | Room 4 plus clean 1 | E7.20 | P0-09 |
-| 07.34 | ✅ | First room bonus 16 | E7.20 | P0-09 |
-| 07.35 | ✅ | Mini 12 | E7.20 | P0-09 |
-| 07.36 | ✅ | Main 20 plus 5 per prior main | E7.20 | P0-09 |
-| 07.37 | ✅ | Distinct main bonus 10 | E7.20 | P0-09 |
-| 07.38 | ✅ | Chairman 100 | E7.20 | P0-09 |
-| 07.39 | ✅ | Practice 2, 4, Keeper 5, other boss 6 | E7.20 | P0-09 |
-| 07.40 | ✅ | Confirmed profile credit and settlement keys | E7.20 | P0-09 |
-| 07.41 | 🟡 | Atomic encounter settlement | E7.21 | P0-09 |
-| 07.42 | 🟡 | Write failure retry through suspension | E7.21 | P0-09 |
-| 07.43 | 🟡 | Run end idempotence beyond retained history | E7.21 | P0-09 |
-| 07.44 | 🔵 | Remote merge conflicts | E7.22 | P0-09 |
-| 07.45 | 🔵 | Unconfirmed rollback and interruption | E7.22 | P0-09 |
-| 07.46 | 🔵 | Guest lifetime isolation | E7.22 | P0-09 |
-| 07.47 | ✅ | Personal table flip reveal | E7.23 | P1-10 |
-| 07.48 | ✅ | Relic extraction reveal | E7.23 | P1-10 |
-| 07.49 | ✅ | Third-hit Drum reveal | E7.23 | P1-10 |
-| 07.50 | ✅ | Acquired Duo reveal | E7.23 | P1-10 |
-| 07.51 | ✅ | Recipe Book for actual acquisitions | E7.23 | P1-10 |
-| 07.52 | ✅ | Passed Charm fallback and fixed bonus listing | E7.24 | P1-10 |
-| 07.53 | ✅ | Only opened shop consumes benefit | E7.24 | P1-10 |
-| 07.54 | ✅ | Backbeat charge and nearest secondary hit | E7.24 | P1-10 |
-| 07.55 | ✅ | Bounty clean-room die | E7.24 | P1-10 |
-| 07.56 | ✅ | Twin Lessons pair selection and gold | E7.24 | P1-10 |
-| 07.57 | ✅ | First eligible wider offer per stretch | E7.24 | P1-10 |
-| 07.58 | 🔵 | Bounty opportunity on shortest runs | E7.25 | P1-10 |
-| 07.59 | 🔵 | All merchant skips and post-Drum standalone bosses | E7.25 | P1-10 |
-| 07.60 | 🔵 | Twin Lessons after prior picks | E7.25 | P1-10 |
-| 07.61 | ✅ | Five starting slots | E7.26 | P1-11 |
-| 07.62 | ✅ | Full reward row sells chosen Charm or declines | E7.26 | P1-11 |
-| 07.63 | ✅ | Shop requires sell first | E7.26 | P1-11 |
-| 07.64 | ✅ | Slot order affects hit | E7.26 | P1-11 |
-| 07.65 | ✅ | Stable original indices | E7.26 | P1-11 |
-| 07.66 | ✅ | Chosen or three-card opening Inspiration | E7.27 | P1-11 |
-| 07.67 | ✅ | First family influence | E7.27 | P1-11 |
-| 07.68 | ✅ | Additional Inspirations | E7.27 | P1-11 |
-| 07.69 | ✅ | Masteries | E7.27 | P1-11 |
-| 07.70 | ✅ | Power and level offers | E7.27 | P1-11 |
-| 07.71 | ✅ | Capped grants | E7.27 | P1-11 |
-| 07.72 | ✅ | Eligible evolution after rank three | E7.27 | P1-11 |
-| 07.73 | ✅ | 8 gold per unusable Trial level | E7.27 | P1-11 |
-| 07.74 | ✅ | Exhausted offer compensation | E7.27 | P1-11 |
-| 07.75 | ✅ | Rule changers | E7.27 | P1-11 |
-| 07.76 | ✅ | Pair-first Duo eligibility | E7.28 | P1-11 |
-| 07.77 | ✅ | One rank each | E7.28 | P1-11 |
-| 07.78 | ✅ | Both Duos possible per pair | E7.28 | P1-11 |
-| 07.79 | ✅ | Compatible synergy Charms | E7.28 | P1-11 |
-| 07.80 | ✅ | Mothlight fusion | E7.28 | P1-11 |
-| 07.81 | ✅ | Sale warning and retained unlock | E7.28 | P1-11 |
-| 07.82 | ✅ | Evolution hints | E7.28 | P1-11 |
-| 07.83 | ✅ | Room picks | E7.29 | P1-11 |
-| 07.84 | ✅ | Mini gifts | E7.29 | P1-11 |
-| 07.85 | ✅ | Main spoils | E7.29 | P1-11 |
-| 07.86 | ✅ | Activity rewards instead of upgrade nodes | E7.29 | P1-11 |
-| 07.87 | ✅ | Stretch completion log | E7.29 | P1-11 |
-| 07.88 | ✅ | Final payout | E7.29 | P1-11 |
-| 07.89 | 🟡 | Personal combat counters | E7.30 | P1-11 |
-| 07.90 | 🟡 | Acquisition history reflects presented offers | E7.31 | P1-11 |
-| 07.91 | 🔵 | First usable Duo on shortest route | E7.32 | P1-11 |
-| 07.92 | 🔵 | Simultaneous statuses under rollback | E7.32 | P1-11 |
-| 07.93 | 🔵 | Real offer exhaustion and duplicate rewards | E7.32 | P1-11 |
-| 07.94 | ⚪ | Sixth slot and midpoint experiments | E7.33 | P1-11 |
-| 07.95 | ⚪ | Phase 4.5 payout redesign | E7.33 | P1-11 |
-| 07.96 | ⚪ | Phase 5 balance changes | E7.33 | P1-11 |
-| 07.97 | 🟡 | Distinguish attempted and defeated bosses for subsequent payout depth | E7.34 | P0-12 |
-| 07.98 | ✅ | Local room deadlines and failure penalty | E7.35 | P0-12 |
-| 07.99 | 🔵 | Last frame and objective-specific deadline visibility | E7.36 | P0-12 |
-| 07.100 | ✅ | 60 percent normal multi cap and 85 with Deep Water | E7.37 | P1-11 |
-| 07.101 | ✅ | Direct hit versus echo separation | E7.37 | P1-11 |
-| 07.102 | ✅ | Growth counters and explicit trigger paths | E7.37 | P1-11 |
-| 07.103 | ✅ | Three base cards and dedicated 50 percent Duo roll | E7.37 | P1-11 |
-| 07.104 | ✅ | Current rarity and duplicate filters | E7.37 | P1-11 |
-| 07.105 | ✅ | Second Draw before dice | E7.37 | P1-11 |
-| 07.106 | 🟡 | Duo seen state only for real offers | E7.38 | P1-11 |
-| 07.107 | ✅ | Blueprint ownership after refund | E7.39 | P1-10 |
-| 07.108 | ✅ | Unknown recipe masking | E7.39 | P1-10 |
-| 07.109 | ✅ | First power hand width retained on reroll | E7.39 | P1-10 |
-| 07.110 | ✅ | Skip already-wide and nonordinary hands | E7.39 | P1-10 |
-| 07.111 | ✅ | Better Finds 67-25-8 excludes starters | E7.39 | P1-10 |
-| 07.112 | ✅ | Backbeat separate from starter pool | E7.39 | P1-10 |
-| 07.113 | 🔵 | Same-ID stale shop command after refresh | E7.40 | P1-10 |
-| 07.114 | 🔵 | Guest Lucky Start and Second Draw | E7.40 | P1-10 |
+| 07.100 | ✅ | 60 percent normal multi cap and 85 with Deep Water | E7.3 | P1-11 |
+| 07.101 | ✅ | Direct hit versus echo separation | E7.3 | P1-11 |
+| 07.102 | ✅ | Growth counters and explicit trigger paths | E7.3 | P1-11 |
+| 07.103 | ✅ | Three base cards and dedicated 50 percent Duo roll | E7.3 | P1-11 |
+| 07.104 | ✅ | Current rarity and duplicate filters | E7.3 | P1-11 |
+| 07.105 | ✅ | Second Draw before dice | E7.3 | P1-11 |
+| 07.106 | 🟡 | Duo seen state only for real offers | E7.4 | P1-11 |
+| 07.107 | ✅ | Blueprint ownership after refund | E7.5 | P1-10 |
+| 07.108 | ✅ | Unknown recipe masking | E7.5 | P1-10 |
+| 07.109 | ✅ | First power hand width retained on reroll | E7.5 | P1-10 |
+| 07.11 | ✅ | Three distinct main boss refund gate | E7.6 | P0-09 |
+| 07.110 | ✅ | Skip already-wide and nonordinary hands | E7.5 | P1-10 |
+| 07.111 | ✅ | Better Finds 67-25-8 excludes starters | E7.5 | P1-10 |
+| 07.112 | ✅ | Backbeat separate from starter pool | E7.5 | P1-10 |
+| 07.113 | 🔵 | Same-ID stale shop command after refresh | E7.7 | P1-10 |
+| 07.114 | 🔵 | Guest Lucky Start and Second Draw | E7.7 | P1-10 |
+| 07.12 | ✅ | Exclude repeat, mini, Practice and Chairman marks | E7.6 | P0-09 |
+| 07.13 | ✅ | Refund preview and cancellation | E7.6 | P0-09 |
+| 07.14 | ✅ | Exact purchase-price refund | E7.6 | P0-09 |
+| 07.15 | ✅ | Keep blueprints and marks | E7.6 | P0-09 |
+| 07.16 | ✅ | Clear refunded Lucky Start preference | E7.6 | P0-09 |
+| 07.17 | ✅ | Tough Hide · 40, 180, 600, 1320, 2040 shards | E7.8 | P0-09 |
+| 07.18 | ✅ | Field Kit · 60, 480, 1440 shards | E7.9 | P0-09 |
+| 07.19 | ✅ | Second Wind · 1080 shards | E7.10 | P0-09 |
+| 07.20 | ✅ | Whetstone · 80, 300, 840, 1560, 2160 shards | E7.11 | P0-09 |
+| 07.21 | ✅ | Boss Bane · 160, 840, 1800 shards | E7.12 | P0-09 |
+| 07.22 | ✅ | Old Purse · 20, 360, 1080 shards | E7.13 | P0-09 |
+| 07.23 | ✅ | Lucky Start · 120 shards | E7.14 | P0-09 |
+| 07.24 | ✅ | Haggler · 240, 1200 shards | E7.15 | P0-09 |
+| 07.25 | ✅ | Spare Die · 60 shards | E7.16 | P0-09 |
+| 07.26 | ✅ | Wider Choice · 120 shards | E7.17 | P0-09 |
+| 07.27 | ✅ | Deep Shelves · 180 shards | E7.18 | P0-09 |
+| 07.28 | ✅ | Better Finds · 240 shards | E7.19 | P0-09 |
+| 07.29 | ✅ | Lost and Found · 40 shards | E7.20 | P0-09 |
+| 07.30 | ✅ | Bounty Doors · 80 shards | E7.21 | P0-09 |
+| 07.31 | ✅ | Backbeat · 120 shards | E7.22 | P0-09 |
+| 07.32 | ✅ | Twin Lessons · 160 shards | E7.23 | P0-09 |
+| 07.33 | ✅ | Room 4 plus clean 1 | E7.24 | P0-09 |
+| 07.34 | ✅ | First room bonus 16 | E7.24 | P0-09 |
+| 07.35 | ✅ | Mini 12 | E7.24 | P0-09 |
+| 07.36 | ✅ | Main 20 plus 5 per prior main | E7.24 | P0-09 |
+| 07.37 | ✅ | Distinct main bonus 10 | E7.24 | P0-09 |
+| 07.38 | ✅ | Chairman 100 | E7.24 | P0-09 |
+| 07.39 | ✅ | Practice 2, 4, Keeper 5, other boss 6 | E7.24 | P0-09 |
+| 07.40 | ✅ | Confirmed profile credit and settlement keys | E7.24 | P0-09 |
+| 07.41 | 🟡 | Atomic encounter settlement | E7.25 | P0-09 |
+| 07.42 | 🟡 | Write failure retry through suspension | E7.25 | P0-09 |
+| 07.43 | 🟡 | Run end idempotence beyond retained history | E7.25 | P0-09 |
+| 07.44 | 🔵 | Remote merge conflicts | E7.26 | P0-09 |
+| 07.45 | 🔵 | Unconfirmed rollback and interruption | E7.26 | P0-09 |
+| 07.46 | 🔵 | Guest lifetime isolation | E7.26 | P0-09 |
+| 07.47 | ✅ | Personal table flip reveal | E7.27 | P1-10 |
+| 07.48 | ✅ | Relic extraction reveal | E7.27 | P1-10 |
+| 07.49 | ✅ | Third-hit Drum reveal | E7.27 | P1-10 |
+| 07.50 | ✅ | Acquired Duo reveal | E7.27 | P1-10 |
+| 07.51 | ✅ | Recipe Book for actual acquisitions | E7.27 | P1-10 |
+| 07.52 | ✅ | Passed Charm fallback and fixed bonus listing | E7.28 | P1-10 |
+| 07.53 | ✅ | Only opened shop consumes benefit | E7.28 | P1-10 |
+| 07.54 | ✅ | Backbeat charge and nearest secondary hit | E7.28 | P1-10 |
+| 07.55 | ✅ | Bounty clean-room die | E7.28 | P1-10 |
+| 07.56 | ✅ | Twin Lessons pair selection and gold | E7.28 | P1-10 |
+| 07.57 | ✅ | First eligible wider offer per stretch | E7.28 | P1-10 |
+| 07.58 | 🔵 | Bounty opportunity on shortest runs | E7.29 | P1-10 |
+| 07.59 | 🔵 | All merchant skips and post-Drum standalone bosses | E7.29 | P1-10 |
+| 07.60 | 🔵 | Twin Lessons after prior picks | E7.29 | P1-10 |
+| 07.61 | ✅ | Five starting slots | E7.30 | P1-11 |
+| 07.62 | ✅ | Full reward row sells chosen Charm or declines | E7.30 | P1-11 |
+| 07.63 | ✅ | Shop requires sell first | E7.30 | P1-11 |
+| 07.64 | ✅ | Slot order affects hit | E7.30 | P1-11 |
+| 07.65 | ✅ | Stable original indices | E7.30 | P1-11 |
+| 07.66 | ✅ | Chosen or three-card opening Inspiration | E7.31 | P1-11 |
+| 07.67 | ✅ | First family influence | E7.31 | P1-11 |
+| 07.68 | ✅ | Additional Inspirations | E7.31 | P1-11 |
+| 07.69 | ✅ | Masteries | E7.31 | P1-11 |
+| 07.70 | ✅ | Power and level offers | E7.31 | P1-11 |
+| 07.71 | ✅ | Capped grants | E7.31 | P1-11 |
+| 07.72 | ✅ | Eligible evolution after rank three | E7.31 | P1-11 |
+| 07.73 | ✅ | 8 gold per unusable Trial level | E7.31 | P1-11 |
+| 07.74 | ✅ | Exhausted offer compensation | E7.31 | P1-11 |
+| 07.75 | ✅ | Rule changers | E7.31 | P1-11 |
+| 07.76 | ✅ | Pair-first Duo eligibility | E7.32 | P1-11 |
+| 07.77 | ✅ | One rank each | E7.32 | P1-11 |
+| 07.78 | ✅ | Both Duos possible per pair | E7.32 | P1-11 |
+| 07.79 | ✅ | Compatible synergy Charms | E7.32 | P1-11 |
+| 07.80 | ✅ | Mothlight fusion | E7.32 | P1-11 |
+| 07.81 | ✅ | Sale warning and retained unlock | E7.32 | P1-11 |
+| 07.82 | ✅ | Evolution hints | E7.32 | P1-11 |
+| 07.83 | ✅ | Room picks | E7.33 | P1-11 |
+| 07.84 | ✅ | Mini gifts | E7.33 | P1-11 |
+| 07.85 | ✅ | Main spoils | E7.33 | P1-11 |
+| 07.86 | ✅ | Activity rewards instead of upgrade nodes | E7.33 | P1-11 |
+| 07.87 | ✅ | Stretch completion log | E7.33 | P1-11 |
+| 07.88 | ✅ | Final payout | E7.33 | P1-11 |
+| 07.89 | 🟡 | Personal combat counters | E7.34 | P1-11 |
+| 07.90 | 🟡 | Acquisition history reflects presented offers | E7.35 | P1-11 |
+| 07.91 | 🔵 | First usable Duo on shortest route | E7.36 | P1-11 |
+| 07.92 | 🔵 | Simultaneous statuses under rollback | E7.36 | P1-11 |
+| 07.93 | 🔵 | Real offer exhaustion and duplicate rewards | E7.36 | P1-11 |
+| 07.94 | ⚪ | Sixth slot and midpoint experiments | E7.37 | P1-11 |
+| 07.95 | ⚪ | Phase 4.5 payout redesign | E7.37 | P1-11 |
+| 07.96 | ⚪ | Phase 5 balance changes | E7.37 | P1-11 |
+| 07.97 | 🟡 | Distinguish attempted and defeated bosses for subsequent payout depth | E7.38 | P0-12 |
+| 07.98 | ✅ | Local room deadlines and failure penalty | E7.39 | P0-12 |
+| 07.99 | 🔵 | Last frame and objective-specific deadline visibility | E7.40 | P0-12 |
 
-- **E7.1** [L20679–20701,21269–21330,20929–20930](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20679) · renderWorkshop and wkResultHtml read WORK, paid levels, notes and balance.
-- **E7.2** [L20707–20774,20777–20797,20902–20952,7121](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20707) · buyWork writes paid ranks. applyMeta reads them on newRun. wkMigrate, wkFix and mergeSave preserve rank IDs and guard stale account copies.
-- **E7.3** [L20863–20881,21346–21416](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20863) · wkSettle adds unique WK_ZONES on campaign boss events. wkRefund checks token and ranks then restores paid amounts through metaTry.
-- **E7.4** [L20684,20905](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20684) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.5** [L20685,8125–8133](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20685) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.6** [L20686,8114–8116](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20686) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.7** [L20687,7526](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20687) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.8** [L20688,7088,7527](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20688) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.9** [L20689,20906](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20689) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.10** [L20690,20912–20913,21259–21267](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20690) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.11** [L20691,27695](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20691) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.12** [L20692,20916](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20692) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.13** [L20693,20986–21001,27579](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20693) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.14** [L20694,27710–27712](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20694) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.15** [L20695,27451–27456](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20695) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.16** [L20696,21002–21021,27716](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20696) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.17** [L20697,21023–21032,7287,21069–21073](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20697) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.18** [L20698,20953–20976,21019–21020,7787](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20698) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.19** [L20699,21034–21061,27670](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20699) · WORK → buyWork 20932–20952 → applyMeta 20902–20918 and listed effect consumer. Fresh prices in rank order.
-- **E7.20** [L7286–7287,19605–19607,21064–21077,27885,20832–20892](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7286) · wkEvent → wkFlush → wkSettle separates profile bonuses, participant seats and confirmed frames. W.sk retains 600 event keys.
-- **E7.21** [L20777–20796,20841–20890,20920–20928,20303–20311](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20777) · Events commit separately, not one revision for award and blueprint. Dirty async writes and pending queue live in memory. metaRunEnd ignores failed flush. Bounded history needs a stale-event policy.
-- **E7.22** [L20751–20797,25665–25684,26193–26219](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20751) · Compare whole snapshots and account acknowledgments. Offline failure or equal-revision divergence needs observation.
-- **E7.23** [L9896,13718,19437,21056–21077,21330–21345,27642–27648](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L9896) · wkAreaWin checks participant flags on victory. wkGot records recipes and Twin Lessons at acquisition.
-- **E7.24** [L20953–21055,27710–27726,7334,7344,7787](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20953) · rollStock invokes wkBonusStock on first open. wkZoneIdx counts stretches. wkBeatFire chooses nearest within four, half damage. twinPair checks levels.
-- **E7.25** [L20986–21055,27484–27489](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20986) · Inspect side-view exclusions, drum log matching any stop and pair recheck. tests/map-progression.cjs lines 256–308 injects route conditions.
-- **E7.26** [L7110,7054–7085,27800–27827,7518–7542,1249–1322](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7110) · newRun → offerTrade and takeCharmCard or buy. calcHit walks slots in order. 23 base plus 16 family plus 12 synergy entries. Backbeat separate.
-- **E7.27** [L7136–7137,27380–27391,27422–27508,27642–27683](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7136) · powerChoices and giftChoices filter through canTake. choose grants through gainPower, gainInsp and gainMast. Check empty pools and first power separately.
-- **E7.28** [L1168–1173,16867–16876,17125–17143,27317–27418,27452–27459,27531–27544](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L1168) · buildCaps → duoWorks or charmWorks → pickDuo. swFuse uses canTake. saleWarn evaluates loss of trigger, sellSel only removes Charm.
-- **E7.29** [L7286–7290,19605–19630,19847–19863,19901,27484–27498,27885–27891](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7286) · roomEnd and areaRoomEnd feed queues. bossSpoils sets five picks, including gift and prize. No separate stretch grant assumed.
-- **E7.30** [L19463–19499,7518–7526,27408–27418,27422–27449,27713](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19463) · g.chain, g.clean, g.soak and g.adren stay outside BKEYS. Gold now swaps separately.
-- **E7.31** [L19463–19499,7518–7526,27408–27418,27422–27449,27713](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19463) · rollStock calls powerChoices before filtering Duos, so an unseen card can enter duoSeen.
-- **E7.32** [L27461–27489,25824–25869](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L27461) · tests/map-progression.cjs lines 305–390 mixes injected powers with modeled hands. Measure natural timing independently.
-- **E7.33** [L7110,27484–27489](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7110) · Preserve current cadence. No new currency, tuning or capacity assumed.
-- **E7.34** [L13205–13209,14859–14861,19631–19653,20666,19847–19853,21067](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L13205) · areaRoomEnd(false) charges HP. stopSettle logs won but always pushes a main into areasDone. Next boss depth uses that length. Confirm whether depth means attempts or victories.
-- **E7.35** [L8923,8956,10905,13160–13195,14853–14861,19631–19638](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L8923) · Room-specific timers call failure, survival can instead succeed. No global escalation clock assumed.
-- **E7.36** [L8923–8956,14853–14861,27963–27976](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L8923) · Compare objective HUD and resolution at limit minus one frame, limit and plus one frame.
-- **E7.37** [L7485–7492,7563–7574,7724–7786,7925–7953,27422–27459,27573–27605](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7485) · multiChance, directCharms, strike, tickBurn and tickShock handle proc sources. pickList and rerollPick govern hands.
-- **E7.38** [L27408–27416,27422–27449,27713](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L27408) · Filtering for stock occurs after recording the Duo. Persist only visible offers and prevent preview calls consuming discovery.
-- **E7.39** [L21358–21379,21331–21345,20949–20952,20991–21001,20902–20918,27451–27459](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L21358) · Refund removes ranks and receipts, not discoveries. renderBook uses actual arrays. wkWiden tracks wideNow. applyMeta sets g.wk after starter.
-- **E7.40** [L25742–25758,22536–22549,22234–22243](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L25742) · Inspect command ordering with delayed inputs and different host ranks.
+- **E7.1** [L20837–20859,21427–21488,21087–21088](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20837) · renderWorkshop and wkResultHtml read WORK, paid levels, notes and balance.
+- **E7.2** [L20865–20932,20935–20955,21060–21110,7126](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20865) · buyWork writes paid ranks. applyMeta reads them on newRun. wkMigrate, wkFix and mergeSave preserve rank IDs and guard stale account copies.
+- **E7.3** [L7502–7509,7580–7591,7741–7803,7942–7970,28376–28413,28527–28559](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7502) · multiChance, directCharms, strike, tickBurn and tickShock handle proc sources. pickList and rerollPick govern hands.
+- **E7.4** [L28362–28370,28376–28403,28667](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L28362) · Filtering for stock occurs after recording the Duo. Persist only visible offers and prevent preview calls consuming discovery.
+- **E7.5** [L21516–21537,21489–21503,21107–21110,21149–21159,21060–21076,28405–28413](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21516) · Refund removes ranks and receipts, not discoveries. renderBook uses actual arrays. wkWiden tracks wideNow. applyMeta sets g.wk after starter.
+- **E7.6** [L21021–21039,21504–21574](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21021) · wkSettle adds unique WK_ZONES on campaign boss events. wkRefund checks token and ranks then restores paid amounts through metaTry.
+- **E7.7** [L25952–25968,22746–22759,22444–22453](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L25952) · Inspect command ordering with delayed inputs and different host ranks.
+- **E7.8** [L20842,21063](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20842) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.9** [L20843,8142–8150](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20843) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.10** [L20844,8131–8133](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20844) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.11** [L20845,7543](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20845) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.12** [L20846,7093,7544](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20846) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.13** [L20847,21064](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20847) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.14** [L20848,21070–21071,21417–21425](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20848) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.15** [L20849,28649](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20849) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.16** [L20850,21074](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20850) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.17** [L20851,21144–21159,28533](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20851) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.18** [L20852,28664–28666](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20852) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.19** [L20853,28405–28410](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20853) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.20** [L20854,21160–21179,28670](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20854) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.21** [L20855,21181–21190,7292,21227–21231](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20855) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.22** [L20856,21111–21134,21177–21178,7804](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20856) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.23** [L20857,21192–21219,28624](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20857) · WORK → buyWork 21090–21110 → applyMeta 21060–21076 and listed effect consumer. Fresh prices in rank order.
+- **E7.24** [L7291–7292,19625–19627,21222–21235,28839,20990–21050](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7291) · wkEvent → wkFlush → wkSettle separates profile bonuses, participant seats and confirmed frames. W.sk retains 600 event keys.
+- **E7.25** [L20935–20954,20999–21048,21078–21086,20323–20331](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20935) · Events commit separately, not one revision for award and blueprint. Dirty async writes and pending queue live in memory. metaRunEnd ignores failed flush. Bounded history needs a stale-event policy.
+- **E7.26** [L20909–20955,25875–25894,26414–26440](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20909) · Compare whole snapshots and account acknowledgments. Offline failure or equal-revision divergence needs observation.
+- **E7.27** [L9915,13737,19457,21214–21235,21488–21503,28596–28602](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L9915) · wkAreaWin checks participant flags on victory. wkGot records recipes and Twin Lessons at acquisition.
+- **E7.28** [L21111–21213,28664–28680,7339,7349,7804](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21111) · rollStock invokes wkBonusStock on first open. wkZoneIdx counts stretches. wkBeatFire chooses nearest within four, half damage. twinPair checks levels.
+- **E7.29** [L21144–21213,28438–28443](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21144) · Inspect side-view exclusions, drum log matching any stop and pair recheck. tests/map-progression.cjs lines 256–308 injects route conditions.
+- **E7.30** [L7115,7059–7090,28754–28781,7535–7559,1252–1325](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7115) · newRun → offerTrade and takeCharmCard or buy. calcHit walks slots in order. 23 base plus 16 family plus 12 synergy entries. Backbeat separate.
+- **E7.31** [L7141–7142,28334–28345,28376–28462,28596–28637](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7141) · powerChoices and giftChoices filter through canTake. choose grants through gainPower, gainInsp and gainMast. Check empty pools and first power separately.
+- **E7.32** [L1171–1176,16887–16896,17145–17163,28271–28372,28406–28413,28485–28498](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L1171) · buildCaps → duoWorks or charmWorks → pickDuo. swFuse uses canTake. saleWarn evaluates loss of trigger, sellSel only removes Charm.
+- **E7.33** [L7291–7295,19625–19650,19867–19883,19921,28438–28452,28839–28845](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7291) · roomEnd and areaRoomEnd feed queues. bossSpoils sets five picks, including gift and prize. No separate stretch grant assumed.
+- **E7.34** [L19483–19519,7535–7543,28362–28372,28376–28403,28667](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19483) · g.chain, g.clean, g.soak and g.adren stay outside BKEYS. Gold now swaps separately.
+- **E7.35** [L19483–19519,7535–7543,28362–28372,28376–28403,28667](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19483) · rollStock calls powerChoices before filtering Duos, so an unseen card can enter duoSeen.
+- **E7.36** [L28415–28443,26034–26083](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L28415) · tests/map-progression.cjs lines 305–390 mixes injected powers with modeled hands. Measure natural timing independently.
+- **E7.37** [L7115,28438–28443](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7115) · Preserve current cadence. No new currency, tuning or capacity assumed.
+- **E7.38** [L13224–13228,14879–14881,19651–19673,20824,19867–19873,21225](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L13224) · areaRoomEnd(false) charges HP. stopSettle logs won but always pushes a main into areasDone. Next boss depth uses that length. Confirm whether depth means attempts or victories.
+- **E7.39** [L8942,8975,10924,13179–13214,14873–14881,19651–19658](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L8942) · Room-specific timers call failure, survival can instead succeed. No global escalation clock assumed.
+- **E7.40** [L8942–8975,14873–14881,28924–28937](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L8942) · Compare objective HUD and resolution at limit minus one frame, limit and plus one frame.
 
 ### 8 · Votes
 
 | ID | Status | Requirement | Trace | Job |
 |---|---|---|---|---|
-| 08.01 | 🟣 | Shared base map | E8.1 | P0-13 |
-| 08.02 | 🟣 | Shared ordinary door selection | E8.1 | P0-13 |
-| 08.03 | 🔴 | Two-seat guest tie | E8.2 | P0-13 |
-| 08.04 | 🔴 | Three-seat majority | E8.2 | P0-13 |
-| 08.05 | 🔴 | Four-seat guest-backed tie | E8.2 | P0-13 |
-| 08.06 | 🔴 | Revision-bound vote and one transition | E8.2 | P0-13 |
-| 08.07 | 🔴 | Rejoin during pending vote | E8.2 | P0-13 |
-| 08.08 | ⚪ | Equally supported guest ties and no-majority policy | E8.3 | P0-13 |
+| 08.01 | 🟠 | Shared base map | E8.1 | P0-13 |
+| 08.02 | ✅ | Shared ordinary door selection | E8.2 | P0-13 |
+| 08.03 | ✅ | Two-seat guest tie | E8.2 | P0-13 |
+| 08.04 | ✅ | Three-seat majority | E8.2 | P0-13 |
+| 08.05 | ✅ | Four-seat guest-backed tie | E8.2 | P0-13 |
+| 08.06 | 🟡 | Revision-bound vote and one transition | E8.3 | P0-13 |
+| 08.07 | 🔵 | Rejoin during pending vote | E8.4 | P0-13 |
+| 08.08 | ⚪ | Equally supported guest ties and no-majority policy | E8.5 | P0-13 |
 
-- **E8.1** [L20374–20382,7428–7448,27899–27910,25729–25759,7420–7434](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20374) · mapWanted rejects online and co-op. moverP selects one standing mover. rbCmd has no shared ballot.
-- **E8.2** [L25729–25759,27899–27910](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L25729) · No ballot state or eligible-voter resolution on those paths. tests/nav.cjs lines 1–4 is a pilot pathfinder.
-- **E8.3** [L25729–25759](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L25729) · Open design. Do not silently use host precedence.
+- **E8.1** [L20528–20539,26308–26326,26372,27076](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20528) · Host mapPref → rbMapRoute supplies shared graphs and independent world IDs. Host victories set size. Still gated by URL or remembered preference.
+- **E8.2** [L7434–7448,20400–20454,20467–20485,28859–28864,28982](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7434) · tickDoors and hub gates → voteStep → DoorVotes.tally and step. Majority then guest count. Hold 0.6 s. After 8 s only cast votes count. Visitors, bots, downed and eliminated seats excluded.
+- **E8.3** [L7438–7448,20477–20485,20542–20546,28859–28864](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7438) · Pad or gate keys and transition guards clear g.vote. No explicit original map revision in ballot. Test rollback during a repeated layout.
+- **E8.4** [L20477–20485,25638–25680,28859–28864](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20477) · In-memory ballot is part of rollback simulation. tests/door-votes-online.cjs uses simulated peers. Prove interrupted public vote independently from durable refresh.
+- **E8.5** [L20400–20454,20498–20509](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20400) · Equal guest support and no majority leave the vote open until someone switches. Verify a Teams pair with two guest seats.
 
 ### 9 · Integrated proof
 
@@ -588,8 +606,8 @@ Every L reference points into the pinned index.html unless a different path is n
 | 09.12 | 🔵 | Shards per minute | E9.2 | P2-14 |
 | 09.13 | 🔵 | Independent per-mode pass and failure report | E9.2 | P2-14 |
 
-- **E9.1** [L737,995–996](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L737) · Network build 3. Binary comparison and hash below. This establishes artifact content only.
-- **E9.2** [L7105–7137,26091–26156](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7105) · Harness inventory in Testing 1. No results credited from scripts, proposals or commit messages.
+- **E9.1** [L740,998–999](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L740) · Network build 3. Binary comparison and hash above. This establishes artifact content only.
+- **E9.2** [L7110–7142,26310–26377](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7110) · Harness inventory in Testing 1. No results credited from scripts, proposals or commit messages.
 
 ### 10 · World and routing
 
@@ -630,13 +648,13 @@ Every L reference points into the pinned index.html unless a different path is n
 | 10.33 | 🔴 | Separate generated, reachable and visited service accounting | E10.6 | P0-16 |
 | 10.34 | ⚪ | Exact opening service frequencies | E10.7 | P0-16 |
 
-- **E10.1** [L19606–19612,19900–19903,20748–20773,20920–20931](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19606) · Title and Chairman result, stable Workshop migration and six-kind allowlist. No Cache, Mentor, Transformation, Trial, Shrine, Vault or Wager destination.
-- **E10.2** [L19779–19797,19900–19903,20390–20408,20781,20920–20931](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19779) · stopName and mapLook use zones, mini, boss and Chairman. Profile tracks runs and wins without company roles or promotion model.
-- **E10.3** [L21639–21665](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L21639) · No extra mandatory boss required. CEO promotion specifics open.
-- **E10.4** [L19978–19982,20028–20046,20226–20229](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19978) · build links all parents to a single fight. nextFight uses row[0]. Zero-stretch gaps generate merchant-only alternatives.
-- **E10.5** [L19980–19983,20028–20035,19804–19812,7193–7206,20316–20341,20390–20417](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19980) · Opt-in route shuffles independent eight-entry pools, begins at stall and previews links via SVG. Up to five minis and four mains fit, one alternate pool per tier still needs design.
-- **E10.6** [L19901–19903,20390–20408,19847–19854](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · Catalog maps eight zone IDs only. SVG names and visit log do not provide risk or service reachability reports.
-- **E10.7** [L19978–19982](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19978) · Exploratory targets only. Current named P3 service types generated and reachable are all zero. Actual visits unmeasured. Merchant is separate.
+- **E10.1** [L19626–19632,19920–19923,20906–20931,21078–21089](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19626) · Title and Chairman result, stable Workshop migration and six-kind allowlist. No Cache, Mentor, Transformation, Trial, Shrine, Vault or Wager destination.
+- **E10.2** [L19799–19817,19920–19923,20548–20566,20939,21078–21089](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19799) · stopName and mapLook use zones, mini, boss and Chairman. Profile tracks runs and wins without company roles or promotion model.
+- **E10.3** [L21797–21823](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21797) · No extra mandatory boss required. CEO promotion specifics open.
+- **E10.4** [L19998–20002,20048–20066,20246–20249](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19998) · build links all parents to a single fight. nextFight uses row[0]. Zero-stretch gaps generate merchant-only alternatives.
+- **E10.5** [L20000–20003,20048–20055,19824–19832,7198–7211,20336–20361,20548–20575](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20000) · Opt-in route shuffles independent eight-entry pools, begins at stall and previews links via SVG. Up to five minis and four mains fit, one alternate pool per tier still needs design.
+- **E10.6** [L19921–19923,20548–20566,19867–19874](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · Catalog maps eight zone IDs only. SVG names and visit log do not provide risk or service reachability reports.
+- **E10.7** [L19998–20002](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19998) · Exploratory targets only. Current named P3 service types generated and reachable are all zero. Actual visits unmeasured. Merchant is separate.
 
 ### 11 · Services and history
 
@@ -684,12 +702,12 @@ Every L reference points into the pinned index.html unless a different path is n
 | 11.40 | 🔴 | Legacy rebuild without invented history | E11.6 | P0-19 |
 | 11.41 | 🔴 | Isolate permanent refunds | E11.6 | P0-19 |
 
-- **E11.1** [L19901–19903,20272–20286,19814–19839,27720–27734](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · Only merchant dispatch and shop healing. No safe activity handler, stock or persistence.
-- **E11.2** [L27695–27734,27807–27832](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L27695) · rollStock, buyHeal, buy, sellSel and reroll operate in existing shop.
-- **E11.3** [L19901–19903,20272–20286,19814–19839,27710–27718,27823–27832](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · rollStock offers Charm, Power and boost plus conditional Workshop listings. sellSel removes without a buyback ledger.
-- **E11.4** [L22470–22477,22522–22549,27698–27706](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L22470) · Personal stock and wallets now work through nx and BKEYS. Recovery purchases and costs still share state.
-- **E11.5** [L20774–20796,21002–21021,27642–27683](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20774) · wkPassed keeps at most eight eligible Charm hands with a purchased blueprint. It clears after listing and records no acquisition link.
-- **E11.6** [L20774–20796,21002–21021,27642–27683,21358–21380](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20774) · No history schema, service or respec transaction. wkRefund only returns permanent ranks.
+- **E11.1** [L19921–19923,20292–20306,19834–19859,28674–28688](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · Only merchant dispatch and shop healing. No safe activity handler, stock or persistence.
+- **E11.2** [L28649–28688,28761–28786](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L28649) · rollStock, buyHeal, buy, sellSel and reroll operate in existing shop.
+- **E11.3** [L19921–19923,20292–20306,19834–19859,28664–28672,28777–28786](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · rollStock offers Charm, Power and boost plus conditional Workshop listings. sellSel removes without a buyback ledger.
+- **E11.4** [L22680–22687,22732–22759,28652–28660](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L22680) · Personal stock and wallets now work through nx and BKEYS. Recovery purchases and costs still share state.
+- **E11.5** [L20932–20954,21160–21179,28596–28637](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20932) · wkPassed keeps at most eight eligible Charm hands with a purchased blueprint. It clears after listing and records no acquisition link.
+- **E11.6** [L20932–20954,21160–21179,28596–28637,21516–21538](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20932) · No history schema, service or respec transaction. wkRefund only returns permanent ranks.
 
 ### 12 · R&D and Lounge
 
@@ -725,10 +743,10 @@ Every L reference points into the pinned index.html unless a different path is n
 | 12.28 | 🔴 | Personal versus group scope | E12.3 | P1-21 |
 | 12.29 | ⚪ | Exact Lounge career gate | E12.4 | P1-21 |
 
-- **E12.1** [L19901–19903,20272–20286,19814–19839,27380–27405,27642–27650](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · canTake and gainPower gate acquisitions. No procedure selection, destructive edit or preview.
-- **E12.2** [L19901–19903,20272–20286,19814–19839](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · Experiments and deferred Fusion are distinct from Mothlight chest fusion.
-- **E12.3** [L19901–19903,20272–20286,19814–19839,20073–20164](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · Static graph validator has no Lounge unlock, privilege or mutation caller. No Networking or Executive Order required.
-- **E12.4** [L19901–19903,20272–20286,19814–19839](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · Event pass is one example.
+- **E12.1** [L19921–19923,20292–20306,19834–19859,28334–28359,28596–28604](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · canTake and gainPower gate acquisitions. No procedure selection, destructive edit or preview.
+- **E12.2** [L19921–19923,20292–20306,19834–19859](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · Experiments and deferred Fusion are distinct from Mothlight chest fusion.
+- **E12.3** [L19921–19923,20292–20306,19834–19859,20093–20184](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · Static graph validator has no Lounge unlock, privilege or mutation caller. No Networking or Executive Order required.
+- **E12.4** [L19921–19923,20292–20306,19834–19859](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · Event pass is one example.
 
 ### 13 · Mystery
 
@@ -762,8 +780,8 @@ Every L reference points into the pinned index.html unless a different path is n
 | 13.26 | 🔴 | Recurring character | E13.2 | P1-22 |
 | 13.27 | 🔴 | Brief skippable interaction | E13.2 | P1-22 |
 
-- **E13.1** [L19901–19903,20272–20286,19814–19839](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · No Mystery pool or choice dispatch in KINDS, toRoute or enterStop.
-- **E13.2** [L20774–20796,21002–21021,27642–27683](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20774) · No event ledger in run grants or profile snapshot. Illustrative whistleblower, delivery and elevator stories are optional.
+- **E13.1** [L19921–19923,20292–20306,19834–19859](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · No Mystery pool or choice dispatch in KINDS, toRoute or enterStop.
+- **E13.2** [L20932–20954,21160–21179,28596–28637](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20932) · No event ledger in run grants or profile snapshot. Illustrative whistleblower, delivery and elevator stories are optional.
 
 ### 14 · Optional difficulty
 
@@ -792,9 +810,9 @@ Every L reference points into the pinned index.html unless a different path is n
 | 14.21 | 🔴 | Group escalation ballot | E14.3 | P1-23 |
 | 14.22 | 🔴 | Exactly-once compensation | E14.3 | P1-23 |
 
-- **E14.1** [L3921–3934,19598–19639,19901–19903](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L3921) · rollTwist has no player stake or contract. Trial pacts are separate.
-- **E14.2** [L19901–19903,20272–20286,19814–19839,29026](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · Overtime Contract is an invasion item. No Assignment escalation field or loader.
-- **E14.3** [L3921–3934,19598–19639,19901–19903,20857–20885](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L3921) · No reviewed encounter variant or risk settlement. Workshop marks only record distinct mains.
+- **E14.1** [L3926–3939,19618–19659,19921–19923](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L3926) · rollTwist has no player stake or contract. Trial pacts are separate.
+- **E14.2** [L19921–19923,20292–20306,19834–19859,29988](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · Overtime Contract is an invasion item. No Assignment escalation field or loader.
+- **E14.3** [L3926–3939,19618–19659,19921–19923,21015–21043](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L3926) · No reviewed encounter variant or risk settlement. Workshop marks only record distinct mains.
 
 ### 15 · Discovery and Crossroads
 
@@ -836,11 +854,11 @@ Every L reference points into the pinned index.html unless a different path is n
 | 15.34 | 🔴 | Visible evolution across runs | E15.5 | P1-25 |
 | 15.35 | 🔴 | Retain exits without extra node or forced visit | E15.5 | P1-25 |
 
-- **E15.1** [L7193–7206,27899–27910,20781,21064–21077](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7193) · Workshop blueprint triggers are known milestones. No tiered puzzle generator, solution or mastery state.
-- **E15.2** [L19970–20042,20222–20260,19847–19863](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19970) · Generated graph and choose require fixed edges. No reveal, skip or transformed path state.
-- **E15.3** [L19891–19903](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19891) · Phase 7.
-- **E15.4** [L7193–7206,27899–27910,20870–20875,21384–21416](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7193) · enterHub permits leaving without a purchase. Workshop uses distinct bosses.
-- **E15.5** [L7193–7206,27899–27910,20781](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L7193) · No variant selector or persistent hub state. Records, Maintenance and HR are examples.
+- **E15.1** [L7198–7211,28853–28871,20939,21222–21235](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7198) · Workshop blueprint triggers are known milestones. No tiered puzzle generator, solution or mastery state.
+- **E15.2** [L19990–20062,20242–20280,19867–19883](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19990) · Generated graph and choose require fixed edges. No reveal, skip or transformed path state.
+- **E15.3** [L19911–19923](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19911) · Phase 7.
+- **E15.4** [L7198–7211,28853–28871,21028–21033,21542–21574](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7198) · enterHub permits leaving without a purchase. Workshop uses distinct bosses.
+- **E15.5** [L7198–7211,28853–28871,20939](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L7198) · No variant selector or persistent hub state. Records, Maintenance and HR are examples.
 
 ### 16 · Encounters and records
 
@@ -906,15 +924,15 @@ Every L reference points into the pinned index.html unless a different path is n
 | 16.58 | ⚪ | Investigation ending | E16.9 | P1-28 |
 | 16.59 | ⚪ | Final investigation reward | E16.9 | P1-28 |
 
-- **E16.1** [L19901–19903,20272–20286,19814–19839,7193–7206](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · No NPC or mimic encounter state, placement rules or associated tell dispatch.
-- **E16.2** [L19847–19863,19900–19903,20857–20885,27484–27489](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19847) · Standard boss pools and spoils only. Both accounting rules recorded, either encounter form may demonstrate the feature.
-- **E16.3** [L21269–21345,20781,28188–28204](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L21269) · Existing appearance, recipe records and aggregate wins and runs are reusable. No Personnel File container or timeline.
-- **E16.4** [L21310–21345,28073,28188–28204,20781](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L21310) · showScreen, fillPause and renderWorkshop provide no dossier navigation or disclosure policy.
-- **E16.5** [L21310–21345,28073,28188–28204,20781,21056–21077](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L21310) · Wins, boss marks, recipes and specific zone flags exist independently. No categorized accomplishment settlement or presentation.
-- **E16.6** [L21310–21345,28073,28188–28204,20781](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L21310) · Workshop reveals paid upgrades. No general award catalog or claims.
-- **E16.7** [L20679–20701,20902–20918](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20679) · applyMeta reads Workshop levels.
-- **E16.8** [L21310–21345,28073,28188–28204,20781](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L21310) · Profile and UI lack investigation records and clue chain.
-- **E16.9** [L21310–21345,28073,28188–28204,20781](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L21310) · Deliberately open.
+- **E16.1** [L19921–19923,20292–20306,19834–19859,7198–7211](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · No NPC or mimic encounter state, placement rules or associated tell dispatch.
+- **E16.2** [L19867–19883,19920–19923,21015–21043,28438–28443](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19867) · Standard boss pools and spoils only. Both accounting rules recorded, either encounter form may demonstrate the feature.
+- **E16.3** [L21427–21503,20939,29150–29166](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21427) · Existing appearance, recipe records and aggregate wins and runs are reusable. No Personnel File container or timeline.
+- **E16.4** [L21468–21503,29035,29150–29166,20939](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21468) · showScreen, fillPause and renderWorkshop provide no dossier navigation or disclosure policy.
+- **E16.5** [L21468–21503,29035,29150–29166,20939,21214–21235](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21468) · Wins, boss marks, recipes and specific zone flags exist independently. No categorized accomplishment settlement or presentation.
+- **E16.6** [L21468–21503,29035,29150–29166,20939](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21468) · Workshop reveals paid upgrades. No general award catalog or claims.
+- **E16.7** [L20837–20859,21060–21076](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20837) · applyMeta reads Workshop levels.
+- **E16.8** [L21468–21503,29035,29150–29166,20939](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21468) · Profile and UI lack investigation records and clue chain.
+- **E16.9** [L21468–21503,29035,29150–29166,20939](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L21468) · Deliberately open.
 
 ### 17 · Integration and recovery
 
@@ -945,150 +963,150 @@ Every L reference points into the pinned index.html unless a different path is n
 | 17.23 | 🔵 | Physical mobile layout and performance | E17.7 | P1-30 |
 | 17.24 | 🔵 | Camera, touch and focus recovery | E17.7 | P1-30 |
 
-- **E17.1** [L25428–25502,25824–25899,26070–26089,26316,27255–27259](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L25428) · rbSave and rbLoad support rollback. rbWatch extends PvP hold to 20 seconds. Lobby explains next-run entry.
-- **E17.2** [L25729–25759,20232–20238,20832–20854](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L25729) · Pick serials and event keys exist. Ordinary shop actions rely on stock index and ID. No complete transaction record across refresh.
-- **E17.3** [L20346–20382,20777–20788,25729–25759,30713–30727](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L20346) · Profile omits world and event state. Quick host resume belongs to Online. No shared P3 decision packet or profile merge.
-- **E17.4** [L23682–23687,23937–23965,24230–24281,25961–26089](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L23682) · Inspect peer, fallback, lost input and confirmed state independently of quick Online.
-- **E17.5** [L6880–6893,28188–28320,28358–28392,25685–25704](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L6880) · kbDown and pointer handlers supply normal controls, rbSample feeds online play.
-- **E17.6** [L19901–19903,20272–20286,19814–19839,28073,28188–28204](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L19901) · No added service panels to bind or dismiss.
-- **E17.7** [L27972–27987,28188–28392](https://github.com/Skuhm/Baird-Bash-Inc./blob/ef003e58c6f4aaa122b40148fd1dda86f748cd7b/index.html#L27972) · Handlers and layout preferences cannot establish device usability.
+- **E17.1** [L25638–25712,26034–26113,26285–26304,26539,28208–28212](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L25638) · rbSave and rbLoad support rollback. rbWatch extends PvP hold to 20 seconds. Lobby explains next-run entry.
+- **E17.2** [L25939–25969,20252–20258,20990–21012](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L25939) · Pick serials and event keys exist. Ordinary shop actions rely on stock index and ID. No complete transaction record across refresh.
+- **E17.3** [L20366–20540,20935–20946,25939–25969,31675–31689](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L20366) · Profile omits world and event state. Quick host resume belongs to Online. No shared P3 decision packet or profile merge.
+- **E17.4** [L23892–23897,24147–24175,24440–24491,26175–26304](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L23892) · Inspect peer, fallback, lost input and confirmed state independently of quick Online.
+- **E17.5** [L6885–6898,29150–29282,29320–29354,25895–25914](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L6885) · kbDown and pointer handlers supply normal controls, rbSample feeds online play.
+- **E17.6** [L19921–19923,20292–20306,19834–19859,29035,29150–29166](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L19921) · No added service panels to bind or dismiss.
+- **E17.7** [L28933–28948,29150–29354](https://github.com/Skuhm/Baird-Bash-Inc./blob/791ec17c33daf68d07fa75da2a373515f901a8cb/index.html#L28933) · Handlers and layout preferences cannot establish device usability.
 
 ## Combat catalog · Task 7 detail
 
 Each row traces the implemented campaign definition to representative consumers. These checks cover static wiring only. All exact numeric outcomes, activation conditions and combinations require runtime checks. Shared counter ownership and the rival-hit exception above apply across this catalog.
 
-- Powers, rule changers, evolutions and Duos use canTake → powerChoices → pickList → choose → gainPower (27380–27391, 27422–27450, 27573–27585, 27642–27682). Mothlight uses swFuse (16867–16876). Inspect cardHTML 27542–27518.
-- Inspiration and Mastery use newRun or giftChoices → gainInsp or gainMast (7136–7137, 27490–27509). Charms use charmChoices → takeCharmCard or buy (27452–27459, 7072–7082, 27807–27822). Guest paths use guestChoose and guestShopCmd (22487–22549).
-- calcHit 7518–7542 evaluates ordered Charm functions. strike 7724–7789 takes a pre-hit snapshot, debits costs and resolves events. Follow directCharms 7568, synPre 7597, synDebit 7609, synResolve 7624, dashCross 7683, addStatus 7810, updateEchoes 7890 and updateStatus 7907. First-contact bits use local slots. Backbeat is separately priced at 20949 and fired at 7779.
+- Powers, rule changers, evolutions and Duos use canTake → powerChoices → pickList → choose → gainPower (28334–28345, 28376–28404, 28527–28539, 28596–28636). Mothlight uses swFuse (16887–16896). Inspect cardHTML 28496–28522.
+- Inspiration and Mastery use newRun or giftChoices → gainInsp or gainMast (7141–7142, 28444–28463). Charms use charmChoices → takeCharmCard or buy (28406–28413, 7077–7087, 28761–28776). Guest paths use guestChoose and guestShopCmd (22697–22759).
+- calcHit 7535–7559 evaluates ordered Charm functions. strike 7741–7806 takes a pre-hit snapshot, debits costs and resolves events. Follow directCharms 7585, synPre 7614, synDebit 7626, synResolve 7641, dashCross 7700, addStatus 7827, updateEchoes 7907 and updateStatus 7932. First-contact bits use local slots. Backbeat is separately priced at 21107 and fired at 7804.
 
 | Status | Type | Item and ID | Definition | Effect lines in index.html |
 |---|---|---|---:|---|
-| ✅ | Power | Hot Streak `hot` | 1081 | 7478 |
-| ✅ | Power | Flare Finisher `flare` | 1083 | 7791 |
-| ✅ | Power | Fire Trail `trail` | 1085 | 8355, 8895, 9190, 9197, 9992, 11764 |
-| ✅ | Power | Fury `fury` | 1087 | 7501 |
-| ✅ | Power | Searing Crits `searing` | 1089 | 7484 |
-| ✅ | Power | Flashpoint `flash` | 1091 | 7769 |
-| ✅ | Power | Kindling `kindling` | 1093 | 7479 |
-| ✅ | Power | Riptide `riptide` | 1096 | 7486, 7792 |
-| ✅ | Power | Undertow `undertow` | 1098 | 8486, 8487, 11772 |
-| ✅ | Power | Splash `splash` | 1100 | 7765 |
-| ✅ | Power | Still Water `still` | 1102 | 7528, 7558 |
-| ✅ | Power | Downpour `downpour` | 1104 | 7749 |
-| ✅ | Power | Chill `chill` | 1106 | 7655, 7819, 7822, 7832 |
-| ✅ | Power | Flash Freeze `freeze` | 1108 | 7839, 7842 |
-| ✅ | Power | Adrenaline `adren` | 1111 | 7502, 7878 |
-| ✅ | Power | First Strike `first` | 1113 | 7503 |
-| ✅ | Power | Shadow Step `step` | 1115 | 7571, 7695, 7786, 7815, 7824, 8015 |
-| ✅ | Power | Extra Dodge `dodge` | 1117 | 8326, 10072, 14961, 27648 |
-| ✅ | Power | Backstab `backstab` | 1119 | 7535 |
-| ✅ | Power | Pressure `pressure` | 1121 | 7793 |
-| ✅ | Power | Executioner `exec` | 1123 | 7536 |
-| ✅ | Power | Glass Edge `glass` | 1125 | 7504, 8085 |
-| ✅ | Power | Live Wire `wire` | 1128 | 7766 |
-| ✅ | Power | Thunder Stomp `tstomp` | 1130 | 7775, 7777 |
-| ✅ | Power | Capacitor `cap` | 1132 | 7731, 7885, 7886 |
-| ✅ | Power | Chain Lightning `chain` | 1134 | 7806 |
-| ✅ | Power | Overload `overload` | 1136 | 7800, 7943 |
-| ✅ | Power | Deep Charge `deep` | 1138 | 7480 |
-| ✅ | Duo | Steam `steam` | 1142 | 7807 |
-| ✅ | Duo | Snuff Out `snuff` | 1144 | 7785 |
-| ✅ | Duo | Overheat `overheat` | 1146 | 7481 |
-| ✅ | Duo | Riptide Dance `dance` | 1148 | 7488 |
-| ✅ | Duo | Shatter `shatter` | 1150 | 7841, 7967 |
-| ✅ | Duo | Static Step `sstep` | 1152 | 7783 |
-| ✅ | Duo | Boilover `boilover` | 1155 | 7599 |
-| ✅ | Duo | Redline `redline` | 1157 | 7602 |
-| ✅ | Duo | Ignition `ignition` | 1159 | 7600 |
-| ✅ | Duo | Low Tide `lowtide` | 1161 | 7601 |
-| ✅ | Duo | Reservoir `reservoir` | 1163 | 7604, 7773 |
-| ✅ | Duo | Switchboard `switchboard` | 1165 | 7605 |
-| ✅ | Rule | Echo Finish `echofin` | 1176 | 7732 |
-| ✅ | Rule | Blade Dash `bdash` | 1178 | 8365, 9190, 9196, 9997, 13823, 13827 |
-| ✅ | Rule | Contagion `contag` | 1180 | 8007, 8032 |
-| ✅ | Evolution | Wildfire `wildfire` | 1187 | 7747 |
-| ✅ | Evolution | Maelstrom `maelstrom` | 1189 | 7875 |
-| ✅ | Evolution | Death Mark `deathmark` | 1191 | 7721, 8013, 8032 |
-| ✅ | Evolution | Thunderfall `thunderfall` | 1193 | 7776 |
-| ✅ | Inspiration | Hot Blood `hotblood` | 1200 | 7477, 7484 |
-| ✅ | Inspiration | Flow `flow` | 1201 | 7487 |
-| ✅ | Inspiration | Light Feet `feet` | 1202 | 8080 |
-| ✅ | Inspiration | Spark Plug `spark` | 1203 | 7782 |
-| ✅ | Inspiration | Kindler `kindle` | 1204 | 7514 |
-| ✅ | Inspiration | Tidal Pull `tidal` | 1205 | 7532 |
-| ✅ | Inspiration | Veil Step `veil` | 1206 | 7534 |
-| ✅ | Inspiration | Surge `surge` | 1207 | 7515 |
-| ✅ | Mastery | Giant Slayer `slayer` | 1210 | 7506 |
-| ✅ | Mastery | Guard Crusher `crusher` | 1211 | 7507 |
-| ✅ | Mastery | Momentum `momentum` | 1212 | 8049 |
-| ✅ | Mastery | Clean Finish `clean` | 1213 | 7729 |
-| ✅ | Mastery | Heavy Boots `boots` | 1214 | 8478, 9281, 9283, 16215, 16221, 16457 |
-| ✅ | Mastery | Devotion `devotion` | 1215 | 7508 |
-| ✅ | Mastery | Iron Skin `iron` | 1216 | 7089 |
-| ✅ | Mastery | Bloodthirst `thirst` | 1217 | 8043 |
-| ✅ | Mastery | Golden Touch `midas` | 1218 | 8041 |
-| ✅ | Mastery | Second Strike `twice` | 1219 | 7763 |
-| ✅ | Mastery | Deadeye `deadeye` | 1220 | 7531 |
-| ✅ | Mastery | Frenzy `frenzy` | 1221 | 7513 |
-| ✅ | Mastery | Guardian Angel `angel` | 1222 | 8086 |
-| ✅ | Mastery | Quick Draw `quickdraw` | 1223 | 7091 |
-| ✅ | Mastery | Wide Arc `arc` | 1224 | 7092, 7093 |
-| ✅ | Mastery | Scholar `scholar` | 1225 | 27486, 27504 |
-| ✅ | Mastery | Stout `stout` | 1226 | 27503 |
-| ✅ | Mastery | Opener `opener` | 1227 | 7510 |
-| ✅ | Mastery | Reaper `reaper` | 1228 | 7511 |
-| ✅ | Mastery | Fleet Foot `fleet` | 1229 | 7090 |
-| ✅ | Charm | Whetted `whet` | 1250 | 7539 |
-| ✅ | Charm | Hot Coal `coal` | 1251 | 7539 |
-| ✅ | Charm | Tally `tally` | 1252 | 7539 |
-| ✅ | Charm | Last Stand `stand` | 1253 | 7539 |
-| ✅ | Charm | Crowbar `crow` | 1254 | 7539 |
-| ✅ | Charm | Mirror `mirror` | 1255 | 7539 |
-| ✅ | Charm | Piggy Bank `piggy` | 1256 | 8039 |
-| ✅ | Charm | Skydiver `sky` | 1257 | 7539 |
-| ✅ | Charm | Lucky Eye `eye` | 1258 | 7539 |
-| ✅ | Charm | Afterimage `after` | 1259 | 7539 |
-| ✅ | Charm | Prism `prism` | 1260 | 7539 |
-| ✅ | Charm | Hourglass `hour` | 1261 | 7539 |
-| ✅ | Charm | Bully `bully` | 1262 | 7539 |
-| ✅ | Charm | Fresh Cut `fresh` | 1263 | 7539 |
-| ✅ | Charm | Thrift `thrift` | 1264 | 7539 |
-| ✅ | Charm | Slipstream `slip` | 1265 | 7539 |
-| ✅ | Charm | Brawn `brawn` | 1266 | 7539 |
-| ✅ | Charm | Giant Killer `giant` | 1267 | 7539 |
-| ✅ | Charm | Blaze Heart `blaze` | 1268 | 7539 |
-| ✅ | Charm | Hunter’s Mark `hunt` | 1269 | 7539 |
-| ✅ | Charm | Mixed Bag `mixed` | 1270 | 7539 |
-| ✅ | Charm | Clover `clover` | 1271 | 7095, 7283, 19615 |
-| ✅ | Charm | Apex `apex` | 1272 | 7539 |
-| ✅ | Family Charm | Tinder `tinder` | 1276 | 7569 |
-| ✅ | Family Charm | Bellows `bellows` | 1277 | 7931 |
-| ✅ | Family Charm | Slow Burn `slowburn` | 1278 | 7814, 8008 |
-| ✅ | Family Charm | Kiln `kiln` | 1279 | 7593, 7929, 8022 |
-| ✅ | Family Charm | Ripple `ripple` | 1280 | 7572 |
-| ✅ | Family Charm | Echo Chamber `chamber` | 1281 | 7759 |
-| ✅ | Family Charm | Deep Water `deepwater` | 1282 | 7491, 7733 |
-| ✅ | Family Charm | High Tide `hightide` | 1283 | 7490 |
-| ✅ | Family Charm | Tag `tag` | 1284 | 7571 |
-| ✅ | Family Charm | Lingering Mark `linger` | 1285 | 7720, 8011, 8016 |
-| ✅ | Family Charm | Grudge `grudge` | 1286 | 7713 |
-| ✅ | Family Charm | Cutthroat `cutthroat` | 1287 | 8023, 1294, 7539 |
-| ✅ | Family Charm | Live Rounds `rounds` | 1288 | 7570 |
-| ✅ | Family Charm | Feedback `feedback` | 1289 | 7954 |
-| ✅ | Family Charm | Overcharge `overcharge` | 1290 | 7818, 8010 |
-| ✅ | Family Charm | Battery `battery` | 1291 | 7944, 7949 |
-| ✅ | Pair Charm | Wick `wick` | 1303 | 7908 |
-| ✅ | Pair Charm | Backdraft `backdraft` | 1304 | 7603 |
-| ✅ | Pair Charm | Ash Brand `ashbrand` | 1305 | 7815 |
-| ✅ | Pair Charm | Pallbearer `pall` | 1306 | 8033 |
-| ✅ | Pair Charm | Hot Wire `hotwire` | 1307 | 7764 |
-| ✅ | Pair Charm | Pilot Light `pilot` | 1308 | 7820 |
-| ✅ | Pair Charm | Cold Read `coldread` | 1309 | 7676, 7696 |
-| ✅ | Pair Charm | Rebound `rebound` | 1310 | 7757, 7901 |
-| ✅ | Pair Charm | Ballast `ballast` | 1311 | 7780 |
-| ✅ | Pair Charm | Hailstone `hailstone` | 1312 | 7772 |
-| ✅ | Pair Charm | Tracer `tracer` | 1313 | 7786 |
-| ✅ | Pair Charm | Ground Wire `groundwire` | 1314 | 7676, 7681, 7689 |
+| ✅ | Power | Hot Streak `hot` | 1084 | 7495 |
+| ✅ | Power | Flare Finisher `flare` | 1086 | 7808 |
+| ✅ | Power | Fire Trail `trail` | 1088 | 8372, 8914, 9209, 9216, 10011, 11783 |
+| ✅ | Power | Fury `fury` | 1090 | 7518 |
+| ✅ | Power | Searing Crits `searing` | 1092 | 7501 |
+| ✅ | Power | Flashpoint `flash` | 1094 | 7786 |
+| ✅ | Power | Kindling `kindling` | 1096 | 7496 |
+| ✅ | Power | Riptide `riptide` | 1099 | 7503, 7809 |
+| ✅ | Power | Undertow `undertow` | 1101 | 8503, 8504, 11791 |
+| ✅ | Power | Splash `splash` | 1103 | 7782 |
+| ✅ | Power | Still Water `still` | 1105 | 7545, 7575 |
+| ✅ | Power | Downpour `downpour` | 1107 | 7766 |
+| ✅ | Power | Chill `chill` | 1109 | 7672, 7836, 7839, 7849 |
+| ✅ | Power | Flash Freeze `freeze` | 1111 | 7856, 7859 |
+| ✅ | Power | Adrenaline `adren` | 1114 | 7519, 7895 |
+| ✅ | Power | First Strike `first` | 1116 | 7520 |
+| ✅ | Power | Shadow Step `step` | 1118 | 7588, 7712, 7803, 7832, 7841, 8032 |
+| ✅ | Power | Extra Dodge `dodge` | 1120 | 8343, 10091, 14981, 28602 |
+| ✅ | Power | Backstab `backstab` | 1122 | 7552 |
+| ✅ | Power | Pressure `pressure` | 1124 | 7810 |
+| ✅ | Power | Executioner `exec` | 1126 | 7553 |
+| ✅ | Power | Glass Edge `glass` | 1128 | 7521, 8102 |
+| ✅ | Power | Live Wire `wire` | 1131 | 7783 |
+| ✅ | Power | Thunder Stomp `tstomp` | 1133 | 7792, 7794 |
+| ✅ | Power | Capacitor `cap` | 1135 | 7748, 7902, 7903 |
+| ✅ | Power | Chain Lightning `chain` | 1137 | 7823 |
+| ✅ | Power | Overload `overload` | 1139 | 7817, 7960 |
+| ✅ | Power | Deep Charge `deep` | 1141 | 7497 |
+| ✅ | Duo | Steam `steam` | 1145 | 7824 |
+| ✅ | Duo | Snuff Out `snuff` | 1147 | 7802 |
+| ✅ | Duo | Overheat `overheat` | 1149 | 7498 |
+| ✅ | Duo | Riptide Dance `dance` | 1151 | 7505 |
+| ✅ | Duo | Shatter `shatter` | 1153 | 7858, 7984 |
+| ✅ | Duo | Static Step `sstep` | 1155 | 7800 |
+| ✅ | Duo | Boilover `boilover` | 1158 | 7616 |
+| ✅ | Duo | Redline `redline` | 1160 | 7619 |
+| ✅ | Duo | Ignition `ignition` | 1162 | 7617 |
+| ✅ | Duo | Low Tide `lowtide` | 1164 | 7618 |
+| ✅ | Duo | Reservoir `reservoir` | 1166 | 7621, 7790 |
+| ✅ | Duo | Switchboard `switchboard` | 1168 | 7622 |
+| ✅ | Rule | Echo Finish `echofin` | 1179 | 7749 |
+| ✅ | Rule | Blade Dash `bdash` | 1181 | 8382, 9209, 9215, 10016, 13842, 13846 |
+| ✅ | Rule | Contagion `contag` | 1183 | 8024, 8049 |
+| ✅ | Evolution | Wildfire `wildfire` | 1190 | 7764 |
+| ✅ | Evolution | Maelstrom `maelstrom` | 1192 | 7892 |
+| ✅ | Evolution | Death Mark `deathmark` | 1194 | 7738, 8030, 8049 |
+| ✅ | Evolution | Thunderfall `thunderfall` | 1196 | 7793 |
+| ✅ | Inspiration | Hot Blood `hotblood` | 1203 | 7494, 7501 |
+| ✅ | Inspiration | Flow `flow` | 1204 | 7504 |
+| ✅ | Inspiration | Light Feet `feet` | 1205 | 8097 |
+| ✅ | Inspiration | Spark Plug `spark` | 1206 | 7799 |
+| ✅ | Inspiration | Kindler `kindle` | 1207 | 7531 |
+| ✅ | Inspiration | Tidal Pull `tidal` | 1208 | 7549 |
+| ✅ | Inspiration | Veil Step `veil` | 1209 | 7551 |
+| ✅ | Inspiration | Surge `surge` | 1210 | 7532 |
+| ✅ | Mastery | Giant Slayer `slayer` | 1213 | 7523 |
+| ✅ | Mastery | Guard Crusher `crusher` | 1214 | 7524 |
+| ✅ | Mastery | Momentum `momentum` | 1215 | 8066 |
+| ✅ | Mastery | Clean Finish `clean` | 1216 | 7746 |
+| ✅ | Mastery | Heavy Boots `boots` | 1217 | 8495, 9300, 9302, 16235, 16241, 16477 |
+| ✅ | Mastery | Devotion `devotion` | 1218 | 7525 |
+| ✅ | Mastery | Iron Skin `iron` | 1219 | 7094 |
+| ✅ | Mastery | Bloodthirst `thirst` | 1220 | 8060 |
+| ✅ | Mastery | Golden Touch `midas` | 1221 | 8058 |
+| ✅ | Mastery | Second Strike `twice` | 1222 | 7780 |
+| ✅ | Mastery | Deadeye `deadeye` | 1223 | 7548 |
+| ✅ | Mastery | Frenzy `frenzy` | 1224 | 7530 |
+| ✅ | Mastery | Guardian Angel `angel` | 1225 | 8103 |
+| ✅ | Mastery | Quick Draw `quickdraw` | 1226 | 7096 |
+| ✅ | Mastery | Wide Arc `arc` | 1227 | 7097, 7098 |
+| ✅ | Mastery | Scholar `scholar` | 1228 | 28440, 28458 |
+| ✅ | Mastery | Stout `stout` | 1229 | 28457 |
+| ✅ | Mastery | Opener `opener` | 1230 | 7527 |
+| ✅ | Mastery | Reaper `reaper` | 1231 | 7528 |
+| ✅ | Mastery | Fleet Foot `fleet` | 1232 | 7095 |
+| ✅ | Charm | Whetted `whet` | 1253 | 7556 |
+| ✅ | Charm | Hot Coal `coal` | 1254 | 7556 |
+| ✅ | Charm | Tally `tally` | 1255 | 7556 |
+| ✅ | Charm | Last Stand `stand` | 1256 | 7556 |
+| ✅ | Charm | Crowbar `crow` | 1257 | 7556 |
+| ✅ | Charm | Mirror `mirror` | 1258 | 7556 |
+| ✅ | Charm | Piggy Bank `piggy` | 1259 | 8056 |
+| ✅ | Charm | Skydiver `sky` | 1260 | 7556 |
+| ✅ | Charm | Lucky Eye `eye` | 1261 | 7556 |
+| ✅ | Charm | Afterimage `after` | 1262 | 7556 |
+| ✅ | Charm | Prism `prism` | 1263 | 7556 |
+| ✅ | Charm | Hourglass `hour` | 1264 | 7556 |
+| ✅ | Charm | Bully `bully` | 1265 | 7556 |
+| ✅ | Charm | Fresh Cut `fresh` | 1266 | 7556 |
+| ✅ | Charm | Thrift `thrift` | 1267 | 7556 |
+| ✅ | Charm | Slipstream `slip` | 1268 | 7556 |
+| ✅ | Charm | Brawn `brawn` | 1269 | 7556 |
+| ✅ | Charm | Giant Killer `giant` | 1270 | 7556 |
+| ✅ | Charm | Blaze Heart `blaze` | 1271 | 7556 |
+| ✅ | Charm | Hunter’s Mark `hunt` | 1272 | 7556 |
+| ✅ | Charm | Mixed Bag `mixed` | 1273 | 7556 |
+| ✅ | Charm | Clover `clover` | 1274 | 7100, 7288, 19635 |
+| ✅ | Charm | Apex `apex` | 1275 | 7556 |
+| ✅ | Family Charm | Tinder `tinder` | 1279 | 7586 |
+| ✅ | Family Charm | Bellows `bellows` | 1280 | 7948 |
+| ✅ | Family Charm | Slow Burn `slowburn` | 1281 | 7831, 8025 |
+| ✅ | Family Charm | Kiln `kiln` | 1282 | 7610, 7946, 8039 |
+| ✅ | Family Charm | Ripple `ripple` | 1283 | 7589 |
+| ✅ | Family Charm | Echo Chamber `chamber` | 1284 | 7776 |
+| ✅ | Family Charm | Deep Water `deepwater` | 1285 | 7508, 7750 |
+| ✅ | Family Charm | High Tide `hightide` | 1286 | 7507 |
+| ✅ | Family Charm | Tag `tag` | 1287 | 7588 |
+| ✅ | Family Charm | Lingering Mark `linger` | 1288 | 7737, 8028, 8033 |
+| ✅ | Family Charm | Grudge `grudge` | 1289 | 7730 |
+| ✅ | Family Charm | Cutthroat `cutthroat` | 1290 | 8040, 1297, 7556 |
+| ✅ | Family Charm | Live Rounds `rounds` | 1291 | 7587 |
+| ✅ | Family Charm | Feedback `feedback` | 1292 | 7971 |
+| ✅ | Family Charm | Overcharge `overcharge` | 1293 | 7835, 8027 |
+| ✅ | Family Charm | Battery `battery` | 1294 | 7961, 7966 |
+| ✅ | Pair Charm | Wick `wick` | 1306 | 7925 |
+| ✅ | Pair Charm | Backdraft `backdraft` | 1307 | 7620 |
+| ✅ | Pair Charm | Ash Brand `ashbrand` | 1308 | 7832 |
+| ✅ | Pair Charm | Pallbearer `pall` | 1309 | 8050 |
+| ✅ | Pair Charm | Hot Wire `hotwire` | 1310 | 7781 |
+| ✅ | Pair Charm | Pilot Light `pilot` | 1311 | 7837 |
+| ✅ | Pair Charm | Cold Read `coldread` | 1312 | 7693, 7713 |
+| ✅ | Pair Charm | Rebound `rebound` | 1313 | 7774, 7918 |
+| ✅ | Pair Charm | Ballast `ballast` | 1314 | 7797 |
+| ✅ | Pair Charm | Hailstone `hailstone` | 1315 | 7789 |
+| ✅ | Pair Charm | Tracer `tracer` | 1316 | 7803 |
+| ✅ | Pair Charm | Ground Wire `groundwire` | 1317 | 7693, 7698, 7706 |
 
 ## Decisions that affect fixes
 
