@@ -127,6 +127,16 @@ const check = (name, ok, info) => {
           for (const q of g.ps) if (S.indexOf(q.seat) >= 0 && q.mwH === g.mwW && !q.dead && !q.mwOut && !q.down && q.hp < q.maxHp * 0.6) { q.hp = q.maxHp; window.__medN = (window.__medN | 0) + 1; } };
         for (let f = ${F}; f < ${F} + 120 * 4000; f += 120) { const prev = A[f], fr = f; A[f] = () => { if (prev) prev(); heal(fr); }; } })()`);
   }
+  /* test setup (V, Dec 19 2026, "Skip the grind"): run gold added to one run at one step on both clients, so a buyer starts with the
+     shop gold in hand instead of clearing zones to earn it. The purchases themselves still go through the real shop */
+  async function seedGold(pages, world, amount) {
+    const now = Math.max(...(await Promise.all(pages.map((P) => rs(P, "RS.f")))));
+    const F = Math.ceil((now + 60) / 4) * 4;
+    for (const P of pages)
+      await ev(P, `(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); if (g.mwW === ${world}) g.gold = (g.gold | 0) + ${amount}; }; })()`);
+    await until(async () => (await Promise.all(pages.map((P) => rs(P, "Math.min(RS.f, MW.ok)")))).every((x) => x > F + 4), 60000, "seeded gold settles");
+    return F;
+  }
   const WORLD = `({ scene: g.scene, area: g.area || null, room: g.areaRoom, kind: g.kind, step: g.step, objective: g.kind && typeof KINDS !== 'undefined' && KINDS[g.kind] ? KINDS[g.kind].sub : null,
     gold: g.gold, insp: g.insp, fams: (g.fams || []).slice(), charms: (g.charms || []).filter(Boolean), powers: Object.keys(g.bl || {}).filter(k => g.bl[k] > 0).map(k => k + ':' + g.bl[k]),
     en: g.enemies.filter(e => !e.dead).map(e => [e.id, e.type, Math.round(e.hp * 10) / 10, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100]).slice(0, 14),
@@ -178,32 +188,32 @@ const check = (name, ok, info) => {
     await shot(A, "01-host-opening-inspiration");
     await shot(B, "01-guest-opening-inspiration");
     await medic(two, [0, 1]);
-    /* the host clears two zones and builds a charm row before buying the pass; the guest builds powers and charms its own way */
-    await pilot(A, { pick: 0, route: "swarm", buy: -1, rewards: ["charm", "level", "bless", "gold"], price: 20, charmShop: true, keep: 20, dashy: true, shopAfter: 2 });
+    /* the host's shop gold is seeded (test setup, "Skip the grind"): 20 for the Visitor Pass, 10 for the Bounty Notice later, and the
+       rest so gold never limits the pilot's charm shopping (in run 8 it bought no charm at the opening shop all the same; its charm row
+       came from room rewards in Mothlight Hollow). Earning the gold is not part of this suite; every purchase goes through the real shop */
+    const SEED = 200;
+    const seedF = await seedGold(two, 0, SEED);
+    const seeded = await J(A, "{ gold: g.gold }");
+    out.ev.seededGold = { world: 0, added: SEED, step: seedF, goldAfter: seeded.gold };
+    check("test setup: " + SEED + " run gold seeded into the host's run on both browsers", seeded.gold >= SEED, out.ev.seededGold);
+    /* the host shops at the opening crossroads, then waits there; the guest builds powers and charms its own way on the Crawl */
+    await pilot(A, { pick: 0, route: "swarm", buy: -1, rewards: ["charm", "level", "bless", "gold"], price: 20, charmShop: true, keep: 30, dashy: true, shopAfter: 0, shopWait: true });
     await pilot(B, { pick: 1, route: "crawl", buy: -1, rewards: ["level", "bless", "heart"], charmShop: true, keep: 0 });
-    await until(async () => { const a = (await pst(A)).last, b = (await pst(B)).last; return a && b && a.scene !== "hub" && b.scene !== "hub"; }, 90000, "both through a door");
+    await until(async () => { const b = (await pst(B)).last; return b && b.scene !== "hub"; }, 90000, "the guest through a door");
     await sleep(2500);
     let r = await at(two, null, WORLD, "routes");
     const w0 = JSON.parse(r.recs[0][0]), w1 = JSON.parse(r.recs[0][1]);
     out.ev.routes = { host: w0, guest: w1 };
     check("both browsers agree on both runs", r.same, r.recs);
-    check("different routes: the host in Mothlight Hollow, the guest in the Crawl", w0.scene === "area" && w0.area === "swarm" && w1.scene === "room", [w0.scene, w0.area, w1.scene, w1.area]);
     check("different Inspirations", w0.insp && w1.insp && w0.insp !== w1.insp, [w0.insp, w1.insp]);
-    await shot(A, "02-host-mothlight-hollow");
     await shot(B, "02-guest-crawl-room");
-    await sleep(10000);
-    r = await at(two, 0, "{ area: g.area, rule: AREAS.swarm.rooms[g.ad.kind] ? AREAS.swarm.rooms[g.ad.kind].rule : null, types: [...new Set(g.enemies.filter(e => !e.dead).map(e => e.type))], alive: g.enemies.filter(e => !e.dead).length, gems: (g.ad.gems || []).length, sched: !!g.ad.sched }", "swarm");
-    const sw = r.recs[0] && r.recs[0][0] && JSON.parse(r.recs[0][0]);
-    out.ev.swarm = sw;
-    check("Mothlight Hollow runs its own rules on both browsers (swarm foes, gems, the room's goal)", r.same && sw && sw.area === "swarm" && sw.types.length > 0 && sw.types.every((t) => /^sw_/.test(t)) && sw.sched, sw);
 
     /* ---------- 2. builds: a charm and a family power change a hit; the host buys a Visitor Pass with run gold ---------- */
-    await plan(A, { shopWait: true });
     const tBuy = Date.now();
     await until(async () => {
       const s = (await pst(A)).last;
-      return s && s.ui === "shop" && s.home && s.gold >= 20 && s.areas >= 2;
-    }, 1500000, "host in the crossroads shop with 20 gold after two zones");
+      return s && s.ui === "shop" && s.home && s.gold >= 20;
+    }, 240000, "host in the crossroads shop with the seeded gold");
     out.ev.earnSec = Math.round((Date.now() - tBuy) / 1000);
     const before = await J(A, "{ gold: g.gold, bag: RS.lp.mwBag.slice() }");
     await shot(A, "03-host-shop-before-buying");
@@ -211,7 +221,7 @@ const check = (name, ok, info) => {
     await A.click('#mwShop button[data-c="T,0,0"]');
     await until(async () => (await J(A, "RS.lp.mwBag[0]")) === 1, 15000, "pass in the bag");
     const afterBuy = await J(A, "{ gold: g.gold, bag: RS.lp.mwBag.slice() }");
-    out.ev.buy = { before, after: afterBuy };
+    out.ev.buy = { before, after: afterBuy, charmBuys: await A.evaluate(() => window.__pilot.st.charmBuys | 0), charms: await J(A, "g.charms.filter(Boolean)") };
     check("the Visitor Pass costs 20 of the host's run gold", before.gold - afterBuy.gold === 20 && afterBuy.bag[0] === 1, out.ev.buy);
     await shot(A, "04-host-bought-visitor-pass");
     await plan(A, { shopWait: false, bought: true, hold: true });
@@ -262,18 +272,38 @@ const check = (name, ok, info) => {
     await shot(A, "06-host-view-invading");
     await shot(B, "06-guest-view-invaded");
     const hp0 = await rs(A, "RS.lp ? RS.lp.hp : -1");
-    await plan(A, { hold: false, hunt: true });
+    await plan(A, { hold: false, hunt: true, hitOnce: true });
     await plan(B, { hold: false });
-    /* the host fights until it has landed a hit and taken one (or 25 s), then stops to retreat */
+    /* hitOnce: the host's pilot stops at its own first hit on the guest (checked in the page every tick), since a Visitor Pass visit
+       may take the defender out and in run 6 the host's hunt ran on into a kill before the test called the retreat */
+    /* the host fights until it has landed a hit and taken one (or 25 s), then stops to retreat. Once the host has been hit, the guest's
+       pilot stops attacking (it only stands), so the host can land its own hit and come home alive: a visitor's death is final, and since
+       the pilot plays as a touch device the guest's sword finds its target (Audit 2 re-audit) */
     const tH = Date.now();
+    let guestHeld = false;
     await until(async () => {
       const x = await J(A, "{ mine: [...window.__hits.values()].some(h => h.seat === 0 && h.target === 'hero1'), hp: RS.lp ? RS.lp.hp : -1 }");
+      if (!guestHeld && x.hp < hp0) { guestHeld = true; await plan(B, { hold: true }); }
       return (x.mine && (x.hp < hp0 || Date.now() - tH > 25000)) || x.hp <= 0;
     }, 90000, "a PvP exchange");
-    await plan(A, { hunt: false, hold: true });
+    await plan(A, { hunt: false, hold: true, hitOnce: false });
+    out.ev.exchange = { guestHeld, hostHitOnceAt: await A.evaluate(() => window.__pilot.st.hitOnceAt || null), hostHp: await rs(A, "RS.lp ? RS.lp.hp : -1"), guestHp: await rs(B, "RS.lp ? RS.lp.hp : -1") };
+    /* test aid (Audit 2 02.32 in Chromium): the guest's pilot build has no ember power, so a burn on the visitor is put on by the
+       game's own status call for an ember hit (addStatus, with the guest as the hitter), two stacks, at one step on both browsers,
+       just before the retreat. The travel note, the trip home and the ticking at home are then the game's own */
+    {
+      const now = await rs(A, "RS.f"), F = Math.ceil((now + 30) / 4) * 4;
+      for (const P of two)
+        await ev(P, `(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); if (g.mwW === 1) {
+          const h = g.ps.find(q => q.seat === 0 && !q.dead && !q.mwOut), o = g.ps.find(q => q.seat === 1 && !q.dead);
+          if (h && o) { withP(o, () => { addStatus(h, 'ember'); addStatus(h, 'ember'); }); window.__burnPut = { f: ${F}, burn: h.burn, burnT: h.burnT }; } } }; })()`);
+      await until(async () => (await rs(A, "RS.f")) >= F + 6, 10000, "the burn step");
+      out.ev.burnPut = { step: F, host: await A.evaluate(() => window.__burnPut || null) };
+    }
     /* ---------- 4. the retreat, at once ---------- */
     const hpAtRetreat = await rs(A, "RS.lp ? RS.lp.hp : -1");
     await A.click('#mwHud button[data-c="R,0,0"]');
+    if (guestHeld) await plan(B, { hold: false });   // the guest plays on in their own run
     r = await at(two, 1, WORLD, "after a hit");
     const h1 = JSON.parse(r.recs[0][1]);
     const pvpHits = await A.evaluate(() => window.__T.ev("JSON.stringify([...window.__hits.values()].filter(h => /^hero/.test(h.target)).slice(-4))")).then(JSON.parse);
@@ -294,6 +324,8 @@ const check = (name, ok, info) => {
     check("the host's home run resumes exactly as it was left (room, step, enemies, hazards, props, gold, build), with the ticket still spent", me0 && me0[4] === "0000" && !me0[3] && same(hh) === same(home0), { me0, before: same(home0), after: same(hh) });
     const ls = sent[sent.length - 1], lost = ls ? ls[1] - me0[2] : NaN;
     check("the damage the host took on the visit stays (and a burn or shock carried home ticks no more than it had left)", sent.length && (Math.abs(lost) < 0.2 || (lost > 0 && lost <= ls[3].left + 0.2)), { me0, sent, lost });
+    out.ev.burnHome = { carried: ls ? ls[3] : null, noteHp: ls ? ls[1] : null, homeHp: me0 ? me0[2] : null, lost, burnPut: out.ev.burnPut };
+    check("02.32 in Chromium: the burn on the visitor travels home in the note and ticks at home, no more than it had left, the same on both browsers", r.same && ls && ls[3].burn > 0 && lost > 0.2 && lost <= ls[3].left + 0.2, out.ev.burnHome);
     await medic(two, [0, 1]);
     check("no gold from the visit: the host's wallet is what they left with", hh.gold === afterBuy.gold, [afterBuy.gold, hh.gold]);
     check("the host is out of the guest's run, which keeps going", !gg.heroes.some((h) => h[0] === 0) && gg.heroes.some((h) => h[0] === 1 && !h[3]));
@@ -302,7 +334,31 @@ const check = (name, ok, info) => {
 
     /* ---------- 5. a valid elimination: the host buys a Bounty Notice, invades again and takes the guest out ---------- */
     await plan(A, { hold: false, bought: false, buy: 1, price: 10, holdAfterBuy: true });
-    await until(async () => (await pst(A)).plan.bought, 900000, "host buys a Bounty Notice");
+    await until(async () => (await pst(A)).plan.bought, 300000, "host buys a Bounty Notice");
+    /* the routes: with the Bounty Notice bought, the host leaves the crossroads for Mothlight Hollow while the guest is on the Crawl */
+    await plan(A, { hold: false });
+    await until(async () => { const a = (await pst(A)).last; return a && a.scene === "area" && a.area === "swarm" && a.trans <= 0; }, 120000, "host into Mothlight Hollow");
+    await sleep(2500);
+    r = await at(two, null, WORLD, "routes");
+    const rw0 = JSON.parse(r.recs[0][0]);
+    out.ev.routes.hostLater = rw0;
+    check("different routes: the host in Mothlight Hollow, the guest in the Crawl", r.same && rw0.scene === "area" && rw0.area === "swarm" && w1.scene === "room", [rw0.scene, rw0.area, w1.scene, w1.area]);
+    await shot(A, "08b-host-mothlight-hollow");
+    await sleep(10000);
+    r = await at(two, 0, "{ area: g.area, rule: AREAS.swarm.rooms[g.ad.kind] ? AREAS.swarm.rooms[g.ad.kind].rule : null, types: [...new Set(g.enemies.filter(e => !e.dead).map(e => e.type))], alive: g.enemies.filter(e => !e.dead).length, gems: (g.ad.gems || []).length, sched: !!g.ad.sched }", "swarm");
+    const sw = r.recs[0] && r.recs[0][0] && JSON.parse(r.recs[0][0]);
+    out.ev.swarm = sw;
+    check("Mothlight Hollow runs its own rules on both browsers (swarm foes, gems, the room's goal)", r.same && sw && sw.area === "swarm" && sw.types.length > 0 && sw.types.every((t) => /^sw_/.test(t)) && sw.sched, sw);
+    /* both play on (the host in Mothlight Hollow with its charm row, the guest on the Crawl) until a hit shows a charm and a family
+       power deciding a kill, or 8 minutes; the check itself comes after the result */
+    const tDec = Date.now();
+    while (Date.now() - tDec < 480000) {
+      const n = await A.evaluate(() => window.__T.ev("String([...window.__hits.values()].filter(h => h.trig.length && h.famPool > 0 && h.kills && h.hpBefore > h.noCharm && h.hpBefore > h.noFamily).length)")).then(Number);
+      if (n > 0) break;
+      await sleep(5000);
+    }
+    out.ev.decisiveWaitSec = Math.round((Date.now() - tDec) / 1000);
+    await plan(A, { hold: true });
     await until(async () => { const s = (await pst(A)).last; return s && !s.ui && s.home && s.trans <= 0; }, 120000, "host free to invade again");
     await until(() => rs(B, "g.scene !== 'hub' && !g.ui"), 300000, "guest in a fight");
     /* a Bounty Notice names its mark: its button carries the defender's seat (Task 2), so pick it by its words */
@@ -339,9 +395,12 @@ const check = (name, ok, info) => {
     const [C, D] = await runDuel("duel2");
     const two2 = [C, D];
     await medic(two2, [0, 1]);
+    /* test setup, as in duel 1: the guest's 10 gold for the Bounty Notice is seeded (plus 10), and it buys at the opening crossroads */
+    const seedF2 = await seedGold(two2, 1, 20);
+    out.ev.seededGold2 = { world: 1, added: 20, step: seedF2, goldAfter: (await J(D, "{ gold: g.gold }")).gold };
     await pilot(C, { pick: 2, route: "crawl", buy: -1, rewards: ["level", "bless", "heart"] });
     await pilot(D, { pick: 0, route: "swarm", buy: 1, price: 10, holdAfterBuy: true, rewards: ["charm", "level", "bless", "gold"] });
-    await until(async () => (await pst(D)).plan.bought, 900000, "the guest buys a Bounty Notice");
+    await until(async () => (await pst(D)).plan.bought, 300000, "the guest buys a Bounty Notice");
     await until(async () => { const s = (await pst(D)).last; return s && !s.ui && s.home && s.trans <= 0; }, 120000, "guest free to invade");
     await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 300000, "room host in a fight");
     await D.locator('#mwHud button[data-c^="V,0,"]', { hasText: "Bounty" }).first().click();
@@ -364,6 +423,11 @@ const check = (name, ok, info) => {
     out.errors.push("threw " + String(e.message).split("\n")[0]);
     for (const P of pages) {
       try { out.ev["stuck_" + P.label] = { pilot: await pst(P), st: await J(P, "{ f: RS.f, ok: MW.ok, wid: RS.wid, err: RS.err || null, desync: RS.desync, scene: g.scene, ui: g.ui, gold: g.gold, hud: (document.getElementById('mwHud') || {}).textContent }") }; } catch (e2) { /* closed */ }
+      try { out.ev["stuck_" + P.label].around =
+        /* where a stuck pilot stands: its counters, the doors (armed or not) and the props within 2.5 of its hero */
+ await P.evaluate(() => { const st = window.__pilot.st, me = window.__RS.lp || g.p; return { ticks: st.ticks, hops: st.hops | 0, esc: st.esc | 0,
+          doors: (g.rdoors || []).map(d => [+d.x.toFixed(2), +d.z.toFixed(2), d.kind, !!d.armed, !!d.locked]),
+          props: g.props.filter(pr => !pr.dead && Math.hypot(pr.x - me.x, pr.z - me.z) < 2.5).map(pr => [pr.kind || pr.type || '', +pr.x.toFixed(2), +pr.z.toFixed(2), +(pr.w || 0).toFixed(2), +(pr.d || 0).toFixed(2), +(pr.h || 0).toFixed(2), pr.hop ? 'hop' : pr.pit ? 'pit' : pr.stand ? 'stand' : pr.walk ? 'walk' : '']) }; }); } catch (e2) { out.ev["stuck_" + P.label + "_aroundErr"] = String(e2.message).slice(0, 200); }
       try { await shot(P, "zz-stuck-" + P.label); } catch (e3) { /* closed */ }
     }
   }

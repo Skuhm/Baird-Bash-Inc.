@@ -24,11 +24,11 @@ window.__pilot = window.__pilot || (function () {
       en: g.enemies.filter(e => !e.dead && !e.off && !(e.spawnT > 0)).map(e => [e.x, e.z]),
       rivals: g.ps.filter(q => q !== me && q.seat >= 0 && q.team !== me.team && live(q)).map(q => [q.x, q.z, q.seat]),
       bag: (me.mwBag || []).slice(), nch: (g.choices || []).length, max: me.maxHp || 100, step: g.step | 0, areas: (g.areasDone || []).length,
-      rdoors: g.exitOpen && g.rdoors ? g.rdoors.filter(d => !d.locked).map(d => [d.x, d.z, d.kind, d.reward || '', d.stop === undefined ? -1 : d.stop]) : [],
+      rdoors: g.exitOpen && g.rdoors ? g.rdoors.filter(d => !d.locked).map(d => [d.x, d.z, d.kind, d.reward || '', d.stop === undefined ? -1 : d.stop, d.armed ? 1 : 0]) : [],
       hearts: (g.hearts || []).map(h => [h.x, h.z]), coins: (g.coins || []).filter(c => !c.dead).map(c => [c.x, c.z]), vote: g.vote ? g.vote.n | 0 : 0, pz: !!g.pz };
   };
   const want = () => P.plan.want || (P.plan.buy >= 0 ? [0, 1, 2, 3].map(i => (i === P.plan.buy ? 1 : 0)) : null);
-  let t = 0, side = 1, hubKey = '', visited = false, dashT = 0, matT = 0, offT = 0, detour = null, nstuck = 0, wp = null, wpT = 0, doorT = 0, prog = null, hopAt = -99;
+  let t = 0, side = 1, hubKey = '', visited = false, dashT = 0, matT = 0, offT = 0, detour = null, nstuck = 0, wp = null, wpT = 0, doorT = 0, prog = null, hopAt = -99, away = null;
   const hist = [];
   /* low walls (the Audit 2 hop fix of the jsdom pilots in tests/mw-lab.cjs, b15fd0f): the pilot hops a low wall or a pit when no
      walking path exists. Never in Possession, whose inputs stay as they were (a spirit's DASH jumps to another foe), and never
@@ -53,9 +53,11 @@ window.__pilot = window.__pilot || (function () {
       if (!wp || --wpT <= 0 || Math.hypot(wp[0] - s.x, wp[1] - s.z) < 0.2 || wp[2] !== tx || wp[3] !== tz) {
         let n = window.__nav(s.x, s.z, tx, tz);
         if (!n && canHop(s)) n = window.__nav(s.x, s.z, tx, tz, true);
-        wp = n ? [n[0], n[1], tx, tz, !!n[2]] : null; wpT = 5;
+        wp = n ? [n[0], n[1], tx, tz, !!n[2], !!n[3]] : null; wpT = 5;
       }
       if (wp) { tx = wp[0]; tz = wp[1]; }
+      /* the way on goes through a prop that breaks (a crate): swing while walking into it */
+      if (wp && wp[5]) attack = true;
       /* the way on crosses a low wall or a pit within the next steps: hop (a fresh press, so the game sees an edge) */
       if (wp && wp[4] && canHop(s) && t - hopAt > 9) hop();
       else I().jump = false;
@@ -64,6 +66,14 @@ window.__pilot = window.__pilot || (function () {
     const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
     const k = d < 0.25 ? 0 : 1;
     Object.assign(I(), { moveX: dx * k, moveY: dz * k, attack: !!attack, shoot: !!shoot });
+  };
+  /* a free spot 2 to 2.8 from the door that the path finder can reach, nearest the room's middle first */
+  const awaySpot = (s, d) => {
+    const c = [];
+    for (const r of [2.0, 2.4, 2.8]) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, x = d[0] + Math.cos(a) * r, z = d[1] + Math.sin(a) * r; if (window.__free(x, z)) c.push([x, z]); }
+    c.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+    for (const q of c.slice(0, 10)) if (window.__nav(s.x, s.z, q[0], q[1]) || (canHop(s) && window.__nav(s.x, s.z, q[0], q[1], true))) return [q[0], q[1], d[0], d[1]];
+    return null;
   };
   const stop = () => Object.assign(I(), { moveX: 0, moveY: 0, attack: false, shoot: false, dash: false, jump: false });
   const clickHud = c => { const b = document.querySelector('#mwHud button[data-c="' + c + '"], #mwShop button[data-c="' + c + '"]'); if (b && !b.disabled) { b.click(); return true; } return false; };
@@ -76,6 +86,14 @@ window.__pilot = window.__pilot || (function () {
     if (s) { const k = [s.scene, s.step, s.ui, s.area].join('/'); if (k !== P.st.lastK) { P.st.lastK = k; P.st.trail.push(k + ' g' + s.gold + ' t' + t); if (P.st.trail.length > 30) P.st.trail.shift(); } }
     const plan = P.plan;
     if (!s || s.out) { stop(); return; }
+    /* plan.hitOnce: hunt a rival until this hero has landed one hit on a hero, then hold. Read every tick here in the page, so the
+       hunt ends at the first hit and a visit with a Visitor Pass does not run on into a kill before the test can call the retreat
+       (Audit 2 re-audit, duel-browser run 6) */
+    if (plan.hunt && plan.hitOnce) {
+      const seat = ((window.__RS && window.__RS.lp) || g.p).seat, n = [...(window.__heroHits || [])].filter(k => k.split('|')[2] === String(seat)).length;
+      if (plan.hitOnce === true) plan.hitOnce = { n };
+      else if (n > plan.hitOnce.n) { plan.hunt = false; plan.hold = true; P.st.hitOnceAt = t; }
+    }
     if (plan.hold && !s.ui) { stop(); return; }
     if (s.ui) {
       stop();
@@ -154,6 +172,14 @@ window.__pilot = window.__pilot || (function () {
       const pref = plan.rewards || [];
       const want = plan.stops && plan.stops.map(i => s.rdoors.find(x => x[2] === 'stop' && x[4] === i)).find(Boolean);
       const d = want || s.rdoors.slice().sort((a, b) => (pref.indexOf(a[3]) < 0 ? 99 : pref.indexOf(a[3])) - (pref.indexOf(b[3]) < 0 ? 99 : pref.indexOf(b[3])))[0];
+      /* a run with one hero takes a door only once the game has armed it, after the hero stood more than 0.9 from it, so a door that
+         opens where the hero stands needs a step away first. That step goes by the path finder to a spot 2 or more from the door: a
+         straight step back can be walled in by a raised slab or a pit, which left the pilot at a door it could not take
+         (Audit 2 re-audit, duel-browser run 5) */
+      if (s.vote <= 1 && !d[5] && Math.hypot(d[0] - s.x, d[1] - s.z) < 0.95) {
+        if (!away || away[2] !== d[0] || away[3] !== d[1]) away = awaySpot(s, d);
+        if (away) { go(s, away[0], away[1], false, false); return; }
+      }
       if (Math.hypot(d[0] - s.x, d[1] - s.z) < 0.6) doorT++; else doorT = 0;
       /* in a shared run a door is a vote with a countdown (Task 8): stay in it while the vote runs */
       if (doorT > (s.vote > 1 ? 220 : 15)) { doorT = 0; detour = { x: d[0], z: d[1] + 1.8, t: 20 }; }
@@ -162,7 +188,17 @@ window.__pilot = window.__pilot || (function () {
     else if (s.coins.length) { const [, c] = near(s.coins); go(s, c[0], c[1], false, false); }
     else go(s, Math.sin(t / 9) * 2, Math.cos(t / 13) * 2, false, false);
   };
-  P.start = plan => { P.plan = plan || {}; P.on = true; clearInterval(P.timer); P.timer = setInterval(() => { try { tick(); } catch (e) { P.st.err = String(e && e.message); } }, 70); };
+  /* the pilot plays through the touch stick and buttons' input, so the page is a touch device: one touch on an empty part of the screen
+     while the game is in play, as a player's first touch would (Audit 2 re-audit, duel-browser). Without it, the test's own mouse
+     clicks on the menus made the game a mouse game, whose sword swings toward the pointer, so the pilot swung at wherever the last
+     click left the pointer and rarely hit what it fought */
+  const touch = () => {
+    if (P.touched || document.documentElement.classList.contains('touch') || g.mode !== 'play' || g.ui) return;
+    const o = { pointerType: 'touch', pointerId: 4321, isPrimary: true, clientX: Math.round(innerWidth * 0.62), clientY: Math.round(innerHeight * 0.12), bubbles: true, cancelable: true };
+    document.dispatchEvent(new PointerEvent('pointerdown', o)); document.dispatchEvent(new PointerEvent('pointerup', o));
+    P.touched = document.documentElement.classList.contains('touch');
+  };
+  P.start = plan => { P.plan = plan || {}; P.on = true; clearInterval(P.timer); P.timer = setInterval(() => { try { if (P.plan.touch !== false) touch(); tick(); } catch (e) { P.st.err = String(e && e.message); } }, 70); };
   P.stop = () => { P.on = false; clearInterval(P.timer); stop(); };
   P.set = o => Object.assign(P.plan, o);
   return P;
@@ -191,6 +227,7 @@ const RECORDER = `
           /* the same hit without the charm row (charms act after the pool) and without the family powers' part of the pool */
           noCharm: Math.round(base * (1 + x.pool) * 10) / 10, noFamily: Math.round(base * (x.mult - fam) * 10) / 10 });
         if (window.__hits.size > 6000) window.__hits.delete(window.__hits.keys().next().value);
+        if (isHero) (window.__heroHits = window.__heroHits || new Set()).add(key);   // hits on heroes, kept whole (plan.hitOnce counts them)
       }
     } catch (err) { /* records only */ }
     return x;
