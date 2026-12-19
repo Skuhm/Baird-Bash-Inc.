@@ -49,3 +49,19 @@ Each entry names the commit, what changed and the check that proves it. Tests ru
 ## Also fixed
 
 - `tests/risk.cjs` 14.13 (audit L-1) counted every arena prop, and the grown room adds a random number of walls, ledges and pits, so it failed about half the time. It now counts cover (crates and pillars): some in the ordinary fight, none in the Review.
+
+## P0 · Campaign parity and ownership: tickets and departures (02.28, 02.30)
+
+- **A ticket is its buyer's.** A teammate in a shared team run can travel on another player's invasion ticket only with an explicit loan: a new `L` command (the bar shows "Lend to <teammate> · <ticket>" and "Take the loan back"). The loan is one use, the ticket stays the owner's until the rival run lets the visitor in, and a turned-away visit returns it to the owner, as before. Before this, the partner could spend the lead's pass with no grant.
+- **Either resident can set out.** The run's lead may leave on a visit while a teammate stays home; the teammate keeps the run going and holds its doors (the old "Your teammate holds this run while you are here" refusal is gone). A loan the leaver made does not outlive their leaving.
+- Accepted-entry charging and the existing refund paths are unchanged (spent only when the rival run accepts; given back on refusal or a drop).
+
+**Checks:** `tests/invasions.cjs` 64/64: a pass without a loan is refused; a loan keeps the pass the owner's until used; the visit on a loan; the lead sets out while the teammate is home, the home keeps running and the lead comes back to it; plus the existing transfer, refusal, freeze and race cases.
+
+## P1 · Personal prices and Mystery deposits
+
+- **Heal price identity (`healBook`).** A competitive hero's recovery price ladder is keyed by their side for the whole match, so a visitor arriving, falling, being out or leaving no longer moves it (the audit's 45 → 30 → 45). Co-op and solo keep the one shared ladder.
+- **Mystery deposit value (`mysGive`).** A deposit that cannot go back into a slot (you carry another copy, or no slot is free) now comes back as its sale value with the Reclaim cap (`sellValue`), never the full shop price. A second cancel pays nothing.
+- **Closet reservations after a Restructuring (`closetRevalidate`, in `ROUTE_AFTER`).** If no Utility Closet is left ahead, each hero's reservation is released and the owner is told; nothing was charged. With a Closet still ahead it is kept.
+
+**Checks:** `tests/economy-p1.cjs` 5/5 (the audit's heal sequence; co-op ladder; reservation kept and released with a notice). `tests/mystery.cjs` 22/22 adds the reacquired-copy and full-slots cases and the repeated cancel. Also run: rnd-lounge 29, coop-services 68, run-resume 21, services 29, group-modes 108, personnel 29; unit 161/161.

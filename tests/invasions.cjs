@@ -175,9 +175,14 @@ const { lab, AID } = require("./lab-kit.cjs");
     L(`(${AID.fight(0, "bullet")}, ${AID.fight(1, "swarm")}, L.reach(L.f2()), L.step(60), L.settle())`);
     check("P1 bought two Visitor Passes from the run's wallet", J("g.p.mwBag.join('') + ':' + g.gold") === "2000:60");
     const t0 = J("+g.time.toFixed(2)");
-    /* P3 sets out on one of P1's passes; the run keeps going for P1 */
+    /* Audit 2 02.28: a ticket is its buyer's. Without a loan P3 cannot travel on P1's pass */
+    L("L.cmd(2, ['V', 1, 0]), L.step(20), L.settle()");
+    check("02.28 without a loan P3 cannot travel on P1's pass", J("L.worldOf(2)") === 0 && J("g.p.mwBag.join('')") === "2000");
+    /* P1 lends one pass; P3 sets out on it; the run keeps going for P1 */
+    L("L.cmd(0, ['L', 0, 2]), L.step(6), L.settle()");
+    check("02.28 P1 lends P3 one pass: still P1's until used", J("JSON.stringify(g.p.mwLend) + ':' + g.p.mwBag.join('')") === "[2,0]:2000");
     L("L.cmd(2, ['V', 1, 0])");
-    check("P3 visits team 2's run on a pass taken from P1's bag", L("L.until(() => L.worldOf(2) === 1, 400)") && J("g.p.mwBag.join('')") === "1000");
+    check("P3 visits team 2's run on the pass P1 lent; the loan is used", L("L.until(() => L.worldOf(2) === 1, 400)") && J("g.p.mwBag.join('') + ':' + (g.p.mwLend || 'none')") === "1000:none");
     L("L.step(40), L.settle()");
     const keep = J("({ time: +g.time.toFixed(2), fz: !!g.mwFz, p1: !g.p.mwOut })");
     check("the shared home keeps going for P1 while P3 visits (not frozen)", keep.p1 && !keep.fz && keep.time > t0, { keep, t0 });
@@ -200,6 +205,26 @@ const { lab, AID } = require("./lab-kit.cjs");
     L("L.step(120), L.settle()");
     check("P1 is still in the match and their run moves on", J("!RS.T.mwState().out.has(0) && !MW.res && g.mode === 'play'"));
     check("no game errors in Teams", P.errors.length === 0, P.errors.slice(0, 3).map(String));
+    P.close();
+  }
+
+  /* ======================= Audit 2 02.30: the run's lead sets out while a teammate holds home ======================= */
+  {
+    const { P, L, J } = await lab("teams", 4, { sh: 1 });
+    L("L.step(20), L.clearUi()");
+    L(`(${AID.gold(0, 100)}, ${AID.sturdy(0, 0)}, ${AID.sturdy(0, 2)}, ${AID.sturdy(1, 1)}, ${AID.sturdy(1, 3)}, ${AID.shop(0)}, L.reach(L.f2()))`);
+    L("L.cmd(0, ['T', 0, 0]), L.step(6), L.clearUi()");
+    L(`(${AID.fight(0, "bullet")}, ${AID.fight(1, "swarm")}, L.reach(L.f2()), L.step(60), L.settle())`);
+    const t0 = J("+L.read(0, () => g.time).toFixed(2)");
+    L("L.cmd(0, ['V', 1, 0])");
+    const went = L("L.until(() => L.worldOf(0) === 1, 400)");
+    L("L.step(60), L.settle()");
+    const home = J("L.read(0, () => ({ fz: !!g.mwFz, t: +g.time.toFixed(2), p3: !!g.ps.find(q => q.seat === 2 && !q.dead && !q.mwOut), mode: g.mode }))");
+    check("02.30 the lead sets out on their own pass while their teammate is home (no longer refused)", went, J("g.mwNote || ''"));
+    check("02.30 the teammate at home keeps the run going while the lead is away", home.p3 && !home.fz && home.t > t0 && home.mode === "play", { home, t0 });
+    L("L.cmd(0, ['R', 0, 0])");
+    check("02.30 the lead comes home to the run the teammate kept", L("L.until(() => L.worldOf(0) === 0 && !RS.lp.mwOut, 400)") && J("L.read(0, () => g.mode)") === "play");
+    check("no game errors when the lead sets out", P.errors.length === 0, P.errors.slice(0, 3).map(String));
     P.close();
   }
 

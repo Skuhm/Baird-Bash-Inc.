@@ -88,6 +88,20 @@ const HELP = `window.MY = (() => {
   check("cancel from the pause screen: Whetted back at once, nothing paid, the button gone", a3.held === "1" && a3.after[1] === "whet" && a3.held2 === 0 && a3.state === "cancelled" && !a3.btn, a3);
   check("the run ends with the package out: the deposit comes back before the result", a3.out[1] === null && a3.end[1] === "whet" && a3.endState === "void", a3);
 
+  /* Audit 2 P1: a deposit whose Charm was reacquired meanwhile, or with every slot full, comes back at its sale value (with the Reclaim cap),
+     never at the full shop price; cancelling again pays nothing more */
+  const dp = J(`MY.fresh(${R1}); MY.force('delivery'); g.charms = ['prism', 'whet', null, null, null]; enterStop(0); g.trans = 0; MY.onMat(); mysDo('carry'); leaveMystery();
+    const sale = sellValue('whet'), shop = Math.max(1, Math.round(CH.whet.cost * TUNE.priceMul)); g.charms[0] = 'whet';   /* the same Charm again, from a pick during the delivery */
+    const g0 = g.gold, id = mys().fx[0].id; const first = mysCancel(id); const dup = g.gold - g0; const again = mysCancel(id); const dup2 = g.gold - g0;
+    MY.fresh(${R1}); MY.force('delivery'); g.charms = ['prism', 'whet', null, null, null]; enterStop(0); g.trans = 0; MY.onMat(); mysDo('carry'); leaveMystery();
+    g.svc = Object.assign({}, svc(), { cap: { whet: 2 } }); const capped = sellValue('whet');
+    for (let i = 0; i < g.charms.length; i++) if (!g.charms[i]) g.charms[i] = 'eye';   /* every slot full, its own one too (a slot count that shrank, or a damaged save) */
+    const g1 = g.gold; mysCancel(mys().fx[0].id); const full = g.gold - g1;
+    return { sale, shop, first, dup, again, dup2, capped, full, msg: g.mysMsg || '' };`);
+  check("a deposit reacquired meanwhile comes back at its sale value, not the shop price; a second cancel pays nothing",
+    dp.first && dp.dup === dp.sale && dp.dup < dp.shop && !dp.again && dp.dup2 === dp.dup, dp);
+  check("with no free slot it comes back at its sale value under the Reclaim cap", dp.full === dp.capped && dp.capped < dp.sale, dp);
+
   /* ---------- 2. the Whistleblower's folder ---------- */
   const a4 = J(`MY.fresh(${R1}); MY.force('whistle'); enterStop(0); g.trans = 0; MY.onMat();
     const o = { title: $('myTitle').textContent, text: $('myText').textContent, labels: Array.from($('myOpts').children).map(b => b.querySelector('.n').textContent) };

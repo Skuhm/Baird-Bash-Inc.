@@ -29999,7 +29999,7 @@ const NET = (function () {
   const rbV0 = r => (typeof r === 'number' ? r : r.v) >>> 0;
   function rbSanC(c) {
     if (!Array.isArray(c) || c.length < 3) return null;
-    const t = str(c[0], 1); if (!t || 'qkbswrhxdVRTGFU'.indexOf(t) < 0) return null;   // U: Task 17's service commands
+    const t = str(c[0], 1); if (!t || 'qkbswrhxdVRTGFUL'.indexOf(t) < 0) return null;   // U: Task 17's service commands; L: Audit 2's ticket loan
     return [t, int(c[1], -1, 999), typeof c[2] === 'string' ? str(c[2], 40) : int(c[2], -1, 1e6)];
   }
   function rbSanR(r) {
@@ -30099,7 +30099,7 @@ const NET = (function () {
     const t = c[0], a = c[1], b = c[2];
     if (RS.mw) {
       if (t === 'q') { if (p === 0) mwDrop(RS.slotIdx[a]); return; }
-      if ('VRTGF'.indexOf(t) >= 0) { mwCmd(p, c); return; }
+      if ('VRTGFL'.indexOf(t) >= 0) { mwCmd(p, c); return; }
     }
     if (t === 'U') { svcCmd(p, a, b); return; }   // Task 17: a service screen's click, for that seat's own hero
     if ((pzOn() ? !!g.p && p === g.p.seat : p === RS.own) && (!RS.mw || (g.p && g.p.seat === p && !g.p.mwOut))) {
@@ -30726,7 +30726,7 @@ const NET = (function () {
   const mwHasArr = fr => MW.pend.some(e => e.to === RS.wid && e.f === fr - 1);
   /* the hero as a note: build, health, cooldowns, wallet and bag. Where they stand and what they were doing stay behind */
   const MW_SKIP = new Set(['B', 'nx', 'ctl', 'slot', 'pk', 'pup', 'x', 'z', 'y', 'vx', 'vz', 'vy', 'kvx', 'kvz', 'ledge', 'net', 'down', 'dead', 'mwOut', 'mwH', 'seat', 'team', 'mwT', 'mwG',
-    'mpIg', 'rbLag', 'bot', 'mwBag', 'mwX', 'face', 'dir', 'grounded', 'swingT', 'dashT', 'iframe', 'dropL', 'dropT', 'buffer', 'hitDone', 'capF', 'cbX', 'cbZ', 'cbT', 'cbS', 'cbU', 'cbJ', 'cbN', 'cbSd']);
+    'mpIg', 'rbLag', 'bot', 'mwBag', 'mwLend', 'mwX', 'face', 'dir', 'grounded', 'swingT', 'dashT', 'iframe', 'dropL', 'dropT', 'buffer', 'hitDone', 'capF', 'cbX', 'cbZ', 'cbT', 'cbS', 'cbU', 'cbJ', 'cbN', 'cbSd']);
   function mwBlob(pl) {
     const st = {};
     for (const k in pl) {
@@ -30818,17 +30818,30 @@ const NET = (function () {
       const mark = (b >> 2) - 1; b &= 3;
       const T = MW.ws[a]; if (!T || T.team === pl.team || T.fin) return;
       if (MW_TK[b] === 'bounty' ? !(mark >= 0 && T.res.indexOf(mark) >= 0) : mark >= 0) return;   /* a bounty names one defender of that run; nothing else names anyone */
-      /* a teammate's ticket can be used only while that teammate is here: the bag of a hero who is away travels with them.
-         Audit 2 02.28: it stays the owner's. It is reserved at departure, spent only when the rival run lets the visitor in, and
-         goes back to its owner (not the traveller) when the visit is turned away or the traveller drops on the way */
-      let src = pl.mwBag[b] > 0 ? pl : (pl !== g.p && g.p && !g.p.mwOut && !g.p.dead && g.p.mwH === W && g.p.team === pl.team && g.p.mwBag && g.p.mwBag[b] > 0 ? g.p : null);
-      if (!src) { if (pl === g.p) g.mwNote = 'You have no ' + mwTk(b).name + '.'; else if (pl.nx) pl.nx.msg = 'You have no ' + mwTk(b).name + '.'; return; }
-      if (mwUnder(W)) { g.mwNote = 'You cannot leave while your run is under attack.'; return; }
+      /* Audit 2 P0 (02.28): a ticket is its buyer's. A teammate can travel on it only with an explicit loan ('L') from the owner, who
+         is here at home: the bag of a hero who is away travels with them. A lent ticket is reserved at departure, spent only when the
+         rival run lets the visitor in, and goes back to its owner (not the traveller) when the visit is turned away or the traveller drops */
+      const lend = q => q !== pl && q.mwLend && q.mwLend[0] === pl.seat && q.mwLend[1] === b && q.mwH === W && q.team === pl.team && !q.dead && !q.mwOut && q.mwBag && q.mwBag[b] > 0;
+      const src = pl.mwBag[b] > 0 ? pl : g.ps.find(lend) || null;
+      const say = m => { if (pl === g.p) g.mwNote = m; else if (pl.nx) pl.nx.msg = m; };
+      if (!src) { say('You have no ' + mwTk(b).name + '.' + (g.ps.some(q => q !== pl && q.mwH === W && q.team === pl.team && !q.dead && !q.mwOut && q.mwBag && q.mwBag[b] > 0) ? ' Your teammate can lend you one.' : '')); return; }
+      if (mwUnder(W)) { say('You cannot leave while your run is under attack.'); return; }
       if (pl === g.p && (g.ui || g.trans > 0)) return;
       if (pl !== g.p && pl.nx && (pl.nx.gpick || (pl.nx.shop && !pl.nx.left))) return;
-      if (pl === g.p && g.ps.some(q => q !== g.p && q.mwH === W && !q.dead && !q.mwOut)) { g.mwNote = 'Your teammate holds this run while you are here.'; return; }
-      if (src !== pl) src.mwBag[b]--;   /* reserved: the owner's count drops now and comes back on a refusal */
+      /* Audit 2 P0 (02.30): either resident may set out; a teammate who stays at home keeps the run going (and holds its doors) */
+      if (src !== pl) { src.mwBag[b]--; src.mwLend = null; }   /* reserved: the owner's count drops now and comes back on a refusal; the loan is used */
+      if (pl.mwLend) pl.mwLend = null;   /* a loan this hero made does not outlive their leaving */
       mwSend(MW.f0, pl, a, 'v', b, mark, src.seat);
+      return;
+    }
+    if (t === 'L') {                       /* Audit 2 02.28: lend one ticket to a teammate in this shared run (b = their seat); a < 0 takes the loan back */
+      if (!home) return;
+      if (!(a >= 0 && a <= 3)) { if (pl.mwLend) { pl.mwLend = null; if (pl === g.p) g.mwNote = 'Loan taken back.'; else if (pl.nx) pl.nx.msg = 'Loan taken back.'; } return; }
+      const mate = g.ps.find(q => q !== pl && q.seat === b && q.mwH === W && q.team === pl.team && !q.dead && !q.mwOut);
+      if (!mate || !(pl.mwBag[a] > 0)) return;
+      pl.mwLend = [b, a];
+      const m = 'You lent ' + mwCol(b).n + ' a ' + mwTk(a).name + '. It stays yours until they use it.';
+      if (pl === g.p) g.mwNote = m; else if (pl.nx) pl.nx.msg = m;
       return;
     }
     if (t === 'R') {                       /* retreat home */
@@ -31205,13 +31218,22 @@ const NET = (function () {
           shopHtml = '<div class="small">INVASION ITEMS · paid from your own run gold · ' + purse + ' gold</div><div>' + row.join('') + '</div><div class="small">Your bag: ' +
             MW_TK.map((k, i) => mwTk(i).name + ' ×' + (bag[i] | 0)).join(' · ') + '</div>';
         } else if (!bag.some(Boolean)) parts.push('<div class="small">Buy invasion items at your crossroads shop, at the start and after each zone you clear.</div>');
-        if (bag.some(Boolean) || (lp !== g.p && g.p && g.p.mwBag && g.p.mwBag.some(Boolean))) {
+        /* Audit 2 02.28: tickets lent to you by a teammate here, and your own loans */
+        const lentBy = i => g.ps.find(q => q !== lp && q.mwLend && q.mwLend[0] === lp.seat && q.mwLend[1] === i && q.mwH === g.mwW && q.team === lp.team && !q.dead && !q.mwOut && q.mwBag && q.mwBag[i] > 0);
+        const mates = g.ps.filter(q => q !== lp && q.seat >= 0 && q.mwH === g.mwW && q.team === lp.team && !q.dead && !q.mwOut);
+        if (mates.length && bag.some(Boolean)) {
+          const row = [];
+          for (const q of mates) for (let i = 0; i < 4; i++) if (bag[i] | 0) row.push(btn('L,' + i + ',' + q.seat, (lp.mwLend && lp.mwLend[0] === q.seat && lp.mwLend[1] === i ? 'Lent to ' : 'Lend to ') + mwCol(q.seat).n + ' · ' + mwTk(i).name, !!myUi));
+          if (lp.mwLend) row.push(btn('L,-1,0', 'Take the loan back', !!myUi));
+          parts.push('<div class="small">Your tickets stay yours; a teammate can travel on one only if you lend it.</div><div>' + row.join('') + '</div>');
+        }
+        if (bag.some(Boolean) || [0, 1, 2, 3].some(i => lentBy(i))) {
           const row = [], under = mwUnder(g.mwW);
           for (const T of MW.ws) {
             if (T.i === g.mwW || T.team === lp.team || T.fin) continue;
             const owner = T.own;
             for (let i = 0; i < 4; i++) {
-              if (!((bag[i] | 0) || (lp !== g.p && g.p && !g.p.mwOut && g.p.mwBag && g.p.mwBag[i]))) continue;
+              if (!((bag[i] | 0) || lentBy(i))) continue;
               const why = mwWhyNot(T, i, st, who, lp.team), off = !!why || under || !!myUi;
               if (MW_TK[i] === 'bounty' && !why) {
                 /* a Bounty Notice names its mark: one button per defender standing in that run */
@@ -33747,7 +33769,22 @@ function rsBallotText() {
 }
 /* after the map changes: the stop list follows the map, the doors are rebuilt (a pending vote on them is cleared), what anyone read
    about the way ahead is marked out of date, and later systems re-anchor their own pending state (ROUTE_AFTER) */
-const ROUTE_AFTER = [() => mysRevalidate()];   // Task 13: Mystery targets checked again on the changed route
+const ROUTE_AFTER = [() => mysRevalidate(), () => closetRevalidate()];   // Task 13: Mystery targets checked again on the changed route; Audit 2 P1: Closet reservations
+/* Audit 2 P1 (audit L-3): a reservation waits for a later Utility Closet. After a Restructuring, each hero's reservation is checked against the
+   Closets still ahead; when none is left the reservation is released (nothing was charged for it) and its owner is told, never silently */
+function closetRevalidate() {
+  const cm = mapCm(); if (!cm) return;
+  const from = cm.run.cur || cm.run.at, R = CampaignMap.reach(cm.map, from), here = curStop();
+  const left = [...R].some(id => cm.map.nodes[id] && cm.map.nodes[id].kind === 'merchant') || (here && here.t === 'merchant' && g.scene !== 'hub');
+  if (left) return;
+  for (const pl of g.ps) withP(pl, () => {
+    const sv = svc(); if (!sv.rsv || !sv.rsv.length) return;
+    const names = sv.rsv.map(r => svcName(r.t, r.id));
+    let o = sv; for (const r of sv.rsv) o = RunServices.unreserve(o, r.t, r.id); svcSet(o);
+    const msg = 'No Utility Closet is left on your route after the Restructuring, so your reservation of ' + names.join(' and ') + ' is released. Nothing was charged.';
+    if (pl === g.p) { g.shopMsg = msg; mysToast(msg); } else if (pl.nx) pl.nx.msg = msg;
+  });
+}
 function routeRevalidate(mod) {
   const cm = mapCm(); if (!cm) return false;
   const R2 = CampaignMap.toRoute(cm.map), R = g.route;
@@ -33797,10 +33834,11 @@ function healMates(me) {
   if (!me) return [];
   return g.ps.filter(q => !q.dead && !q.mwOut && (q === me || (q.team === me.team && q.mwH === me.mwH)));
 }
-/* the recovery price ladder is the buyer's side's own: a rival's purchases never raise what you pay */
+/* the recovery price ladder is the buyer's side's own: a rival's purchases never raise what you pay. Audit 2 P1: the side is fixed for the
+   whole match (a competitive hero's team, whoever is in the run), so a visitor arriving, falling, leaving or dropping never moves your price */
 function healBook(who) {
   g.healBuys = g.healBuys || {};
-  const me = who || g.p, side = me && me.team !== undefined && me.team !== null && g.ps.some(q => q !== me && q.team !== me.team) ? 't' + me.team : '';
+  const me = who || g.p, side = me && me.mwH !== undefined && me.team !== undefined && me.team !== null ? 't' + me.team : '';
   if (!side) return g.healBuys;
   return g.healBuys[side] || (g.healBuys[side] = {});
 }
@@ -34177,12 +34215,15 @@ function mysToast(t) {
   try { popMe(t.length > 40 ? t.slice(0, 38) + '…' : t, 'gold'); } catch (e) { /* no hero on screen */ }
 }
 /* a deposit coming back: to its own slot (held for it), else any free slot; if another copy was bought meanwhile, its full value in gold */
+/* a deposit coming back (Audit 2 P1, value-preserving): into its own slot, or any free one. When it cannot (you carry another copy, or every
+   slot is full) it comes back as what the Charm was worth to you: its sale value, with the same Reclaim cap a sale has, never more than
+   selling it would have paid (it used to pay the full shop price, twice a sale) */
 function mysGive(x) {
   const C = CH[x.id]; if (!C) return '';
-  if (hasCharm(x.id)) { const v = Math.max(1, Math.round(C.cost * TUNE.priceMul)); g.gold += v; return 'You carry another ' + C.name + ' now, so the deposit comes back as ' + v + ' gold.'; }
+  if (hasCharm(x.id)) { const v = sellValue(x.id); g.gold += v; return 'You carry another ' + C.name + ' now, so the deposit comes back as its sale value, ' + v + ' gold.'; }
   const s = x.slot >= 0 && x.slot < SLOTS && !g.charms[x.slot] ? x.slot : freeSlot();
   if (s < SLOTS) { g.charms[s] = x.id; return C.name + ' is back in slot ' + (s + 1) + '.'; }
-  const v = Math.max(1, Math.round(C.cost * TUNE.priceMul)); g.gold += v; return 'No slot is free for ' + C.name + ', so it comes back as ' + v + ' gold.';
+  const v = sellValue(x.id); g.gold += v; return 'No slot is free for ' + C.name + ', so it comes back as its sale value, ' + v + ' gold.';
 }
 /* the plain effects Mystery hands back, on the current hero */
 function mysApply(list) {
