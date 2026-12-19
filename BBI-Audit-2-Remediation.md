@@ -1,5 +1,29 @@
 # BBI Audit 2 · Remediation queue
 
+## Task 9 follow-up at 6627b92
+
+All four isolated cases below reproduced unchanged with the new source. For the old probes add one to the cited index.html lines through buyHeal. The host issued a code on public Pages but the second tab failed to join. See the [evidence](BBI-Audit-2.md). Keep the original priorities and add these focused jobs.
+
+### P0 · Public join diagnostics
+
+```text
+Trace the campaign host and guest in index.html at 24000–24017, 24114 and 24632–24633. Distinguish direct timeouts, broker connection, relay readiness, subscription and actual peer acknowledgement. Do not infer relay failure solely from the direct retry counter. Capture sanitized outcomes without room codes. Reproduce on two devices and record both player counts, one room transition and disconnect recovery. Keep the old quick simulation out of this check.
+```
+
+### P1 · Startup errors and lobby wording
+
+```text
+Separate missing THREE from renderer initialization failure at index.html 708–709, 1355 and 1588–1589. Cover blocked CDN with working fallback, both sources unavailable and WebGL unavailable. Correct the shared-gold copy at 24717 and 24733 to reflect actual wallet ownership before and after joining. Preserve the distinction between quick matches and campaigns.
+```
+
+### P1 · Regression coverage
+
+```text
+Keep the assisted Duel fixture in tests/matches.cjs 293–335. Add distinct natural-clear coverage for Duel, three players, FFA and Teams, retaining builds through the final. Repair low-wall navigation in the affected pilots without changing Possession inputs globally. Compare three-seat FFA acceptance in invasion-rules.js and the embedded rules. Keep failures and skipped cases visible.
+```
+
+## Earlier audit record
+
 [Implementation matrix](BBI-Audit-2.md) · [Future test cases](BBI-Testing-1-Handoff.md) · Baseline `791ec17c33daf68d07fa75da2a373515f901a8cb`
 
 **Release hold.** Start with seat ownership and combat, then persistent state and map contracts. Keep one writer on index.html. Re-read main before each job and skip superseded findings only with new path evidence. Campaign Possession, Arena and door votes now exist. Repair their specific gaps without rebuilding them.

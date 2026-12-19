@@ -1,5 +1,23 @@
 # BBI Audit 2 · Implementation review
 
+## Task 9 follow-up · hold Testing 1
+
+This section updates the historical matrix below. Reviewed [6627b92](https://github.com/Skuhm/Baird-Bash-Inc./commit/6627b928fc860bea8d2c82054f8d2e0184ab80d7), which adds only [Claude’s report](BBI-Task-9-Audit.md) to ed33fc9. Line numbers here use 6627b92. Original evidence links remain pinned to 791ec17. The 38.1% figure is the original coverage baseline, not a new score or gameplay pass rate.
+
+**Public deployment.** Both [public files](https://skuhm.github.io/Baird-Bash-Inc./) matched main byte for byte. SHA-256 for index.html was `c495ca557e2c6938904abf5bcf792b7f50480a4f49e11396b51490c2751a49b1` and for lib/three.min.js was `9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2`. These files cannot distinguish two commits with identical content.
+
+| Check | Evidence and limit |
+|---|---|
+| ✅ Engine fallback wired | index.html 998–999 loads the bundled copy if THREE is absent. Two public Chrome tabs reached the title and Friends menu. Which engine source succeeded is unknown. Missing THREE (1355) and renderer failure (1588–1589) share the same error panel (708–709), so the earlier failure cannot be attributed to the CDN alone. |
+| 🟡 Public campaign join | Friends → PvP campaign → Host issued a Duel code. The second tab found the code but never joined. The host stayed at one player. The guest displayed a backup relay failure. This was one browser on one network. Lines 24000–24006, 24114 and 24632–24633 show the message can follow a direct retry count. It does not diagnose the relay. No public fight verified. |
+| 🟣 Lobby instructions | The generic lobby says gold is shared (24733, also 24717 on join), contradicting the Duel setup (28166) and the individual wallet design (22442). |
+| 🔵 Final combat | Hub exceptions for swings, shooting, buffs and world updates now exist at 8400, 20764, 28851 and 28856. Claude reports 7/7 checks. tests/matches.cjs 293–335 runs a two-seat Duel with medic assistance, forces both campaign wins, then checks builds and winner. This supports the final fight path, leaving natural completion, 3-way, FFA and Teams open. |
+| 🟣 Existing regressions | Independently reran all 68 standalone checks successfully and reproduced all four [isolated cases](BBI-Audit-2-Remediation.md) on this revision. The standalone three-seat invasion mismatch remains. Successful mode smoke checks do not settle these cases. |
+
+Treat the reported pilot failures as unresolved coverage. Assisted bot timings exclude capped encounters and cannot establish unaided campaign completion or economy balance. No change to Planning 3 implementation was present in this delta.
+
+## Earlier audit record
+
 **Hold Testing 1.** Audited [main at 791ec17c33daf68d07fa75da2a373515f901a8cb](https://github.com/Skuhm/Baird-Bash-Inc./commit/791ec17c33daf68d07fa75da2a373515f901a8cb). Read-only inspection of source, public artifact and test code on December 18, 2026 Pacific time. No game execution or gameplay testing. Findings stop at this revision. Work in other sessions, local edits and later commits are outside this snapshot.
 
 [Repair queue](BBI-Audit-2-Remediation.md) · [Testing 1 handoff](BBI-Testing-1-Handoff.md)

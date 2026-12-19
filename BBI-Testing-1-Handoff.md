@@ -1,5 +1,17 @@
 # BBI Testing 1 · Handoff
 
+## Task 9 follow-up at 6627b92
+
+Testing 1 remains blocked. The independent public lobby check reached code issuance but failed to join in two tabs. No campaign gameplay was attempted in that check. Use the [updated evidence](BBI-Audit-2.md) and preserve the original test cases below.
+
+- Verify public startup with CDN available, bundled engine only, both unavailable and WebGL disabled. Record the renderer outcome separately from script delivery.
+- Use separate phones or computers on the same network and then Wi-Fi versus cellular. Check both campaign lobbies, direct and relay connections, reversed hosts, player counts, real first-door transition, reconnect and matching results. Record the actual transport and both screens. Do not publish live room codes.
+- Verify personal gold text and balances before and after joining. Repeat all four isolated regression cases with real peers and compare state after rollback.
+- Clear Duel naturally on both sides with different builds. Repeat for 3-way, FFA and both Teams layouts. Require waiting, retained builds, melee, projectiles, damage, defeat and matching results without forced wins or assisted healing.
+- Revisit the stalled low-wall routes in Duel, 3-way, Teams, PvPvE and co-op. Check three distinct votes and a 2–1–1 split at timeout and after a changed vote. Record indefinite waits separately from policy decisions.
+
+## Earlier audit record
+
 **Blocked. No scenarios executed by Audit 2.** Start after implementation re-audit. Source reviewed at `791ec17c33daf68d07fa75da2a373515f901a8cb`. Pin a fresh SHA and verify served bytes before beginning. [Matrix](BBI-Audit-2.md) · [Remediation](BBI-Audit-2-Remediation.md)
 
 ## Copy-paste kickoff
