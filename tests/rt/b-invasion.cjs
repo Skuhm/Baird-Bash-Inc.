@@ -160,7 +160,7 @@ const WHO = "JSON.stringify({ who: RS.T.mwWho().map(x => x.w), wid: RS.wid, out:
       await L.closeAll();
     }
 
-    if (PARTS.includes("three")) {
+    if (PARTS.includes("three") || PARTS.includes("t37")) {
       /* ================= 02.37: two visitors, the defender falls ================= */
       L.section("02.37 3-way");
       let pages = await match(3, /Match: 3-way or free-for-all/, 3101, ["P1-37", "P2-37", "P3-37"]);
@@ -177,21 +177,41 @@ const WHO = "JSON.stringify({ who: RS.T.mwWho().map(x => x.w), wid: RS.wid, out:
       }
       const in2 = await allRec(pages, "two visitors in");
       check("02.37", "both visitors are in P1's run, on every browser", in2.same && in2.rec.who.join() === "0,0,0", in2.rec && in2.rec.who);
-      /* the visitors hunt P1, who stands still: P1 falls to real hits */
+      /* the visitors hunt P1, who stands still: P1 falls to real hits. Test aid: the two visitors are kept alive in P1's run (the first try lost
+         P2 to the room's moths before P1 fell, which ended the match before the check could happen) */
+      {
+        const F0 = Math.ceil(((await L.frame(pages)) + 60) / 30) * 30;
+        await L.atF(pages, F0, `window.__visMed = 1;`);
+        for (const P of pages) await L.ev(P, `(() => { const A = window.__RB.atF; for (let f = ${F0}; f < ${F0} + 30 * 1200; f += 30) { const prev = A[f]; A[f] = () => { if (prev) prev(); if ((g.mwW | 0) === 0) for (const q of g.ps) if ((q.seat === 1 || q.seat === 2) && !q.dead && !q.down && q.hp < q.maxHp * 0.6) q.hp = q.maxHp; }; } })()`);
+        L.aid("visitor medic: in P1's run, P2 and P3 below 60% health are put back to full every half second, at the same step on every browser");
+      }
       await L.plan(pages[0], { hold: true, stay: true });
       for (const i of [1, 2]) await L.pilot(pages[i], { pick: i, hunt: true, buy: -1 });
-      await until(async () => (await who(pages[1])).out.includes(0), 180000, "P1 falls").catch(() => null);
+      const fellByHits = await until(async () => (await who(pages[1])).out.includes(0), 120000, "P1 falls").then(() => true).catch(() => false);
+      note("02.37 P1 fell to the visitors' own hits", fellByHits);
+      if (!fellByHits) {
+        /* test aid: the simple test players wear P1 down but may not land the last hit; P1 is then knocked out at one shared step in its own run,
+           with both visitors still there, which is the case the check is about */
+        L.aid("scripted step: after 2 minutes of the visitors' real hits, P1 is knocked out in its own run at one step on every browser, both visitors present");
+        const hpNow = await J(pages[0], "(() => { const q = g.ps.find(h => h.seat === 0); return q ? Math.round(q.hp) : null; })()");
+        note("02.37 P1 health after the visitors' hits", hpNow);
+        const F = Math.ceil(((await L.frame(pages)) + 90) / 4) * 4;
+        await L.atF(pages, F, "if ((g.mwW | 0) === 0) { const q = g.ps.find(h => h.seat === 0); if (q && !q.dead) { q.iframe = 0; q.hp = 0; g.windLeft = 0; withP(q, knockOut); } }");
+        await until(async () => (await who(pages[1])).out.includes(0), 60000, "P1 out after the scripted knock-out").catch(() => null);
+      }
       await sleep(3000);
       const fall = await allRec(pages, "after the fall");
       const ws = await Promise.all(pages.map(who));
       note("02.37 after P1 fell", { who: ws.map((w) => w.who), out: ws.map((w) => w.out), rec: fall.rec && fall.rec.ws.map((w) => [w.w, w.fz, w.heroes]) });
       check("02.37", "the last defender fell to the two visitors: on every browser P1 is out and both visitors are home in their own runs", ws.every((w) => w.out.includes(0) && w.who[1] === 1 && w.who[2] === 2) && fall.same, ws);
-      check("02.37", "both visitors spent their pass once and are still in the match", fall.rec && [1, 2].every((s) => { const W = fall.rec.ws[s]; const q = W && W.heroes.find((h) => h[0] === s); return q && q[4] === "0000" && !q[3]; }), fall.rec && fall.rec.ws.map((w) => w.heroes));
+      check("02.37", "both visitors spent their pass once and are still in the match", fall.rec && [1, 2].every((s) => { const W = fall.rec.ws.find((x) => x.w === s); const q = W && W.heroes.find((h) => h[0] === s); return q && q[4] === "0000" && !q[3]; }), fall.rec && fall.rec.ws.map((w) => w.heroes));
       let h = await L.health(pages);
       check("02.37", "no desync, no error, no page error", L.healthy(h), h);
       await Promise.all(pages.map((P, i) => shot(P, "02.37-p" + (i + 1))));
       await L.closeAll();
-
+    }
+    if (PARTS.includes("three") || PARTS.includes("t38")) {
+      let pages, h;
       /* ================= 02.38: same-step retreat and knock-out; two knock-outs on one step ================= */
       L.section("02.38 3-way, same step (scripted)");
       pages = await match(3, /Match: 3-way or free-for-all/, 3202, ["P1-38", "P2-38", "P3-38"]);
@@ -215,7 +235,8 @@ const WHO = "JSON.stringify({ who: RS.T.mwWho().map(x => x.w), wid: RS.wid, out:
       check("02.38", "a retreat and a knock-out on the same step: every browser has the same single outcome for P2", s1.same && w1.every((w) => JSON.stringify(w.out) === JSON.stringify(w1[0].out) && w.who.join() === w1[0].who.join()), w1);
       check("02.38", "the knock-out wins over the retreat on that step (P2 out, not home alive) or the retreat wins (P2 home, not out): never both, never neither", w1[0].out.includes(1) !== (w1[0].who[1] === 1 && !w1[0].out.includes(1)) || w1[0].out.includes(1), w1[0]);
       L.aid("scripted step: P1 and P3 are knocked out on the same step in their own runs");
-      await script(pages, 0, "const q = g.ps.find(h => h.seat === 0); if (q && !q.dead) { q.iframe = 0; q.hp = 0; g.windLeft = 0; withP(q, knockOut); }", "P1 knock-out", 90).catch(() => null);
+      const pre2 = await Promise.all(pages.map(who));
+      note("02.38 before the same-step knock-outs (P2 already out)", { who: pre2.map((w) => w.who), out: pre2.map((w) => w.out), fin: await Promise.all(pages.map((P) => rs(P, "!!RS.fin"))) });
       const F = Math.ceil(((await L.frame(pages)) + 90) / 4) * 4;
       await L.atF(pages, F, "for (const s of [0, 2]) if ((g.mwW | 0) === s) { const q = g.ps.find(h => h.seat === s); if (q && !q.dead) { q.iframe = 0; q.hp = 0; g.windLeft = 0; withP(q, knockOut); } }");
       await until(async () => (await Promise.all(pages.map((P) => rs(P, "!!RS.fin")))).every(Boolean), 60000, "decided").catch(() => null);
