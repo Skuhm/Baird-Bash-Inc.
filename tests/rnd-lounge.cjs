@@ -168,10 +168,12 @@ const HELP = `window.RL = (() => {
     o.second = loungeDo() || RndLounge.choosePriv(rl(), svcVisit(), 'insider').ok;
     o.result = $('lgBody').textContent; leaveLounge();
     o.x = x;
-    // the shared-run seam: shown, not applied
+    // a shared run (Task 17): the pick goes to a YES or NO group vote in the Lounge, and nothing changes until the vote passes
     const co = coopOn; coopOn = () => true; g.lng = null; g.ui = null; g.rl.lv = {}; RL.onMat();
-    o.sharedOff = RL.cards('lgBody')[1].disabled && /group vote/.test(RL.cards('lgBody')[1].textContent);
-    o.sharedApply = loungeRestructure(x); leaveLounge(); coopOn = co;
+    o.sharedOn = !RL.cards('lgBody')[1].disabled && /group vote/.test(RL.cards('lgBody')[1].textContent);
+    const sig1 = JSON.stringify(g.route.cm.map.nodes), ys = loungeOptions();
+    o.sharedBallot = ys.length ? loungeRestructure(ys[0]) && !!g.rsBallot : 'no option';
+    o.sharedKept = JSON.stringify(g.route.cm.map.nodes) === sig1; g.rsBallot = null; leaveLounge(); coopOn = co;
     return o;`);
   check("on a real map the Lounge is reached, its Corporate Restructuring offers up to three checked changes", m1.here && m1.ui === "lounge" && m1.rsOn && m1.opts.length >= 1 && m1.opts.length <= 3, m1);
   check("Insider Information reveals upcoming rewards and encounters (opponents with payouts, Assignments, services ahead)",
@@ -180,7 +182,7 @@ const HELP = `window.RL = (() => {
     /changes the route for everyone/.test(m1.preview) && m1.done && m1.mods === 1 && m1.valid && m1.sigs && m1.rowOk && m1.resumes === true, m1);
   check("settled Nodes, counts and the doors on offer stay; the stop list follows the map; a pending vote is cleared", m1.settledKept && m1.doorsKept && m1.stopFollows && m1.voteCleared && m1.routeOk, m1);
   check("one privilege per visit after a restructuring", m1.second === false, m1);
-  check("personal versus shared: in a shared run Corporate Restructuring is shown with the group-vote note and is not applied (Task 17)", m1.sharedOff && m1.sharedApply === false, m1);
+  check("personal versus shared: in a shared run Corporate Restructuring opens a group vote (Task 17): proposed, not applied until the vote passes", m1.sharedOn && m1.sharedBallot !== false && m1.sharedKept, m1);
 
   const iso = J(`return { bkeys: BKEYS.indexOf('rl') >= 0, svc: BKEYS.indexOf('svc') >= 0, blank: JSON.stringify(RndLounge.blank()) === JSON.stringify(RndLounge.normalize(undefined)) };`);
   check("each hero's R&D and Lounge record rides in their own build (BKEYS), so privileges and passes never mix", iso.bkeys && iso.svc && iso.blank, iso);

@@ -376,14 +376,14 @@ async function coop() {
   const c1 = J(`L.read(0, () => ({ stage: g.stage, scene: g.scene, choice: otChoice(g.route.at), on: otOn(), own: g.ps.map(q => walletOf(q)), offer: !!g.wgOffer }))`);
   check("14.21 the time clock is a shared ballot under the door-vote rules: host ordinary, guest Overtime, the guest's side wins the 1-1 split",
     early.vote && early.vote.n === 2 && early.vote.door === 1 && /GOING TO OVERTIME/.test(early.bar) && c1.choice === "on" && c1.on, { early, c1 });
-  check("the ballot leaves both wallets as they were; online co-op shows no Wager cards yet (Task 17)", JSON.stringify(c0.own) === JSON.stringify(c1.own) && !c1.offer, { c0, c1 });
+  check("the ballot leaves both wallets as they were; inside Overtime no Wager is offered while the host has not discovered the combination (Task 17)", JSON.stringify(c0.own) === JSON.stringify(c1.own) && !c1.offer, { c0, c1 });
   /* a Wager per hero: the guest's own Wager on this Room, settled into the guest's wallet only */
   const pw = J(`L.read(0, () => true) && (() => {
     let res = null;
     L.reach(L.at(0, () => {
       const host = L.hero(0), guest = L.hero(1);
       g.countT = 0; g.roomT = 1; walletAdd(guest, 30);
-      META.risk = OptionalRisk.bookAdd(META.risk, 'disc:' + OptionalRisk.DISCOVERY.overtime).book;   // this Room is in Overtime: a Wager there is a combination
+      g.route.rkD = [OptionalRisk.DISCOVERY.overtime];   // this Room is in Overtime: a Wager there is a combination; a shared run reads the host's discoveries from its start (Task 17)
       const ctx = Object.assign(wgCtx(guest), { gold: walletOf(guest) });
       const list = OptionalRisk.objectives(ctx, ctx.overtime).list.map(c => c.id), id = list.indexOf('flawless') >= 0 ? 'flawless' : list.indexOf('deadline') >= 0 ? 'deadline' : list[0];
       const a = OptionalRisk.accept(guest.wg, [id], ctx);
