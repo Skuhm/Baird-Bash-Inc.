@@ -1,5 +1,7 @@
 # BBI Testing 1 · Handoff
 
+> **19 December 2026 · Hold Testing 1.** [Independent re-audit of c02c970](BBI-Audit-2-Reaudit.md) updates the 106 repair verdicts and Task 18 evidence. Of 106 items, 76 are verified, 23 partial, 2 missing and 5 incorrect. Rejoin and visitor projectiles remain open outside that total. The earlier baseline below is preserved for traceability.
+
 ## Candidate gate after ef05c3c
 
 **Hold Testing 1.** This is a future checklist. The [audit](BBI-Audit-2.md) records targeted checks only. Use an isolated profile for every save test. Freeze the candidate SHA, record public asset hashes, browser, device, mode, map preference, seed and distinct seat ownership. Preserve sanitized evidence and report any injected wins, granted items, altered timers or forced positions.

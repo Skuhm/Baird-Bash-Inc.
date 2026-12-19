@@ -1,5 +1,7 @@
 # BBI Audit 2 · Implementation review
 
+> **19 December 2026 · Hold Testing 1.** [Independent re-audit of c02c970](BBI-Audit-2-Reaudit.md) updates the 106 repair verdicts and Task 18 evidence. Of 106 items, 76 are verified, 23 partial, 2 missing and 5 incorrect. Rejoin and visitor projectiles remain open outside that total. The earlier baseline below is preserved for traceability.
+
 ## Independent follow-up · hold Testing 1
 
 **402/567 (70.9%) strict implementation coverage.** This is a rolling implementation inventory, not a runtime pass rate. [Main reviewed at ef05c3c](https://github.com/Skuhm/Baird-Bash-Inc./commit/ef05c3c8561315ea51f1c1b266b855c26f45d682) includes the [attached handoff](BBI-Tasks-10-17-Audit-Handoff.md) byte for byte. Its final implementation reference is 2797def. I checked the repository revision itself. The [public page](https://skuhm.github.io/Baird-Bash-Inc./) matched index.html with SHA-256 `d24e54ce9d1815a4c0af7e628001217b6c77699014312fba70562c6b69212663`. HTML equality cannot identify a unique commit or establish device compatibility.

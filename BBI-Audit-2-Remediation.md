@@ -1,5 +1,7 @@
 # BBI Audit 2 · Remediation queue
 
+> **19 December 2026 · Hold Testing 1.** [Independent re-audit of c02c970](BBI-Audit-2-Reaudit.md) updates the 106 repair verdicts and Task 18 evidence. Of 106 items, 76 are verified, 23 partial, 2 missing and 5 incorrect. Rejoin and visitor projectiles remain open outside that total. The earlier baseline below is preserved for traceability.
+
 ## Repair queue after ef05c3c
 
 [Current matrix](BBI-Audit-2.md) · [Testing gate](BBI-Testing-1-Handoff.md). Read the current status before acting on an archived job. Start each job from current main, preserve concurrent changes and record reproducible regressions. These are individual implementation prompts. Keep phase decisions and policy choices open.
