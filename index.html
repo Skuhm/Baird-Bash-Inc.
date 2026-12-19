@@ -7189,7 +7189,7 @@ function hasInsp(id) { return g.insp === id || !!(g.insps && g.insps.indexOf(id)
 function inspFams() { const o = []; for (const id of [g.insp].concat(g.insps || [])) { const I = id && INSPS.find(Q => Q.id === id); if (I && o.indexOf(I.fam) < 0) o.push(I.fam); } return o; }
 function isBossFoe(e) { return !!(e && (e.boss || e.mini || e.type === 'keeper' || (g.ad && g.ad.boss === e))); }
 function takeMul2() { return Math.max(0.3, 1 - 0.06 * lv('armor')) * (hasMast('iron') ? 0.85 : 1); }
-function speedMul() { return (1 + 0.08 * lv('swift')) * (hasMast('fleet') ? 1.12 : 1) * (coffeeNow() ? RunServices.BREAK.coffee : 1); }
+function speedMul() { return (1 + 0.08 * lv('swift')) * (hasMast('fleet') ? 1.12 : 1) * (coffeeNow() ? RunServices.BREAK.coffee : 1) * (g.pvp && g.p && g.p.slowT > 0 ? Math.max(0.1, 1 - (g.p.slow || 0)) : 1); }   // Audit 2 01.11: a rival's chill slows a hero
 function dashCdMul() { return Math.max(0.3, 1 - 0.15 * lv('recover')) * (hasMast('quickdraw') ? 0.7 : 1); }
 function reachMul() { return (1 + 0.25 * lv('long')) * (hasMast('arc') ? 1.1 : 1); }
 function arcH() { return TUNE.arcHalf * (hasMast('arc') ? 1.25 : 1); }
@@ -7731,7 +7731,7 @@ function directCharms(e,src,third) {
 /* v101: one bit per fighter, the seat rule Ripple has always used, so first-contact flags stay per owner in co-op */
 function seatBit(pl) { const p = pl || g.p, seat = g.pvp && p.seat >= 0 ? p.seat : p.slot == null ? g.ps.indexOf(p) : p.slot + 1; return 1 << Math.max(0, seat); }   // Audit 2 02.42: in campaign PvP a hero's mark on a foe follows their seat, so a later visitor in the same slot inherits nothing
 function onceFor(e, key) { const bit = seatBit(); if ((e[key] || 0) & bit) return false; e[key] = (e[key] || 0) | bit; return true; }
-function liveFoes() { return g.enemies.filter(o => !o.dead && o.spawnT <= 0 && !o.off); }
+function liveFoes() { const L = g.enemies.filter(o => !o.dead && o.spawnT <= 0 && !o.off); return g.pvp && !versus ? L.concat(pvpFoes()) : L; }   // Audit 2 01.11: hostile heroes too
 function nearFirst(c) { return (a, b) => foeDist(a, c) - foeDist(b, c) || g.enemies.indexOf(a) - g.enemies.indexOf(b); }
 /* damage copies and stored payouts: they respect the foe's defenses but never crit, apply statuses or count as attacks */
 function secondary(o, amt, fam) {
@@ -7889,7 +7889,7 @@ function strike(e, src, base, kx, kz, stagger, o) {
   if(src==='multi' && hasCharm('deepwater'))base*=.75;
   const s = versus ? null : synPre(e, src, f, cap);
   const x = calcHit(src, e, base, { fin, still: f.still, cap });
-  const pre = x.dmg;
+  const pre = x.dmg; x.src = src;
   if (s && hitLands(e)) synDebit(e, x, s, f);
   if (!damageEnemy(e, x.dmg, kx, kz, stagger, x)) return false;
   g.chain++;
@@ -7897,7 +7897,7 @@ function strike(e, src, base, kx, kz, stagger, o) {
   if (!g.best || x.dmg > g.best.dmg) g.best = { base: x.base, mult: x.mult, dmg: x.dmg, crit: !!x.crit };
   for (const i of x.trig) flashSlot(i);
   const P = popAt(e);
-  pop(fmt(x.dmg), P[0], P[1], P[2], x.crit ? 'crit' : (src === 'multi' ? 'multi' : (/shot|bolt|gun/.test(String(src)) ? 'shot' : '')));
+  pop(fmt(pvpHero(e) ? PVP_LAST : x.dmg), P[0], P[1], P[2], x.crit ? 'crit' : (src === 'multi' ? 'multi' : (/shot|bolt|gun/.test(String(src)) ? 'shot' : '')));
   if (x.crit) sfx('crit');
   if (s) synResolve(e, x, s, pre);
   if (x.crit && lv('wildfire')) addStatus(e, 'ember');
@@ -7931,14 +7931,14 @@ function strike(e, src, base, kx, kz, stagger, o) {
     if (src === 'stomp' && lv('tstomp')) {
       const tf = lv('thunderfall'), r = tf ? 3.9 : 2.6;
       volley(e, 'volt', V3([0, 10, 15, 20], lv('tstomp')), r, 0xffe14d);
-      if (tf) for (const o of g.enemies) if (!o.dead && o.spawnT <= 0 && (o === e || foeDist(o, e) < r + o.r)) addStatus(o, 'volt');
+      if (tf) for (const o of g.enemies.concat(pvpFoes())) if (!o.dead && !(o.spawnT > 0) && (o === e || foeDist(o, e) < r + o.r)) addStatus(o, 'volt');
     }
     if (src === 'stomp' && s && hasCharm('ballast')) ballastChill(e);
     if (cap) { pop('DISCHARGE', P[0], P[1] + 0.5, P[2], 'volt'); if (s && s.sw) switchArc(e, x.dmg * 0.5, s); else arc(e, x.dmg * 0.5, 1, true); }
     if (hasInsp('spark')) { g.sparkN = (g.sparkN || 0) + 1; if (g.sparkN >= 4) { g.sparkN = 0; famHit(e, 'volt', 8); } }
     if (lv('sstep') && x.afterDash) famHit(e, 'volt', Math.max(2, e.maxHp * 0.01), { raw: true });
   }
-  if (lv('snuff') && !e.dead && e.type !== 'keeper' && e.hp < e.maxHp * 0.15) { pop('SNUFFED', P[0], P[1] + 0.4, P[2], 'ember'); kill(e, false); }
+  if (lv('snuff') && !e.dead && e.type !== 'keeper' && e.hp > 0 && e.hp < e.maxHp * 0.15) { pop('SNUFFED', P[0], P[1] + 0.4, P[2], 'ember'); if (pvpHero(e)) pvpHurt(e, e.hp / Math.max(0.01, withP(e, takeMul2) * (withP(e, () => lv('glass')) ? 1.25 : 1)) + 1, 0, 0, null); else kill(e, false); }
   if (src === 'shot' && s && hasCharm('tracer') && !e.dead && onceFor(e, 'tracerM')) applyMark(e, Math.max(1, lv('step')));
   if (src === 'shot' && wkBeatOn(p)) wkBeatFire(e, x.dmg);
   return true;
@@ -7956,7 +7956,7 @@ function famHit(e, fam, amt, o) {
   if (fam === 'volt' && (e.shockT > 0 || e.markT > 0)) d *= 1 + V3([0, 30, 50, 70], lv('overload')) / 100;
   if (!damageEnemy(e, d, 0, 0, 0, null)) return false;
   const P = popAt(e);
-  pop(fmt(d), P[0] + 0.35, P[1] - 0.2, P[2], fam);
+  pop(fmt(pvpHero(e) ? PVP_LAST : d), P[0] + 0.35, P[1] - 0.2, P[2], fam);
   addStatus(e, fam);
   if (fam === 'volt') g.voltHits++;
   if ((fam === 'volt' || fam === 'ember') && lv('chain') && !f.chain) arc(e, V3([0, 4, 6, 8], lv('chain')), 2, false);
@@ -8011,14 +8011,14 @@ function shatterBurst(e) {
 }
 function foeDist(a, b) { return g.view === 'side' ? Math.hypot(a.x - b.x, sideCY(a) - sideCY(b)) : Math.hypot(a.x - b.x, a.z - b.z); }
 function volley(e, fam, amt, r, col) {
-  const list = g.enemies.filter(o => !o.dead && o.spawnT <= 0 && (o === e || foeDist(o, e) < r + o.r));
+  const list = g.enemies.filter(o => !o.dead && o.spawnT <= 0 && (o === e || foeDist(o, e) < r + o.r)).concat(pvpFoes().filter(o => o === e || foeDist(o, e) < r + o.r));   // Audit 2 01.11
   for (const o of list) famHit(o, fam, amt);
   const P = popAt(e);
   burst(P[0], g.view === 'side' ? P[1] - 0.3 : 0.6, g.view === 'side' ? 0.3 : P[2], 16, col, 6, 0.14);
 }
 function flareBurst(e, amt) { volley(e, 'ember', amt, 1.6, 0xff8a3d); }
 function arc(e, amt, n, raw) {
-  const list = g.enemies.filter(o => o !== e && !o.dead && o.spawnT <= 0 && foeDist(o, e) < 4.5).sort((a, b) => foeDist(a, e) - foeDist(b, e)).slice(0, n);
+  const list = g.enemies.filter(o => o !== e && !o.dead && o.spawnT <= 0 && foeDist(o, e) < 4.5).concat(pvpFoes().filter(o => o !== e && foeDist(o, e) < 4.5)).sort((a, b) => foeDist(a, e) - foeDist(b, e)).slice(0, n);   // Audit 2 01.11
   const A = popAt(e);
   for (const o of list) {
     const B = popAt(o);
@@ -8125,6 +8125,7 @@ function breakGuard(e) {
 
 /* ================= DAMAGE ================= */
 function damageEnemy(e, dmg, kx, kz, stagger, x) {
+  if (pvpHero(e)) return pvpHurt(e, dmg, kx, kz, x);   // Audit 2 01.11
   if (e.dead || e.spawnT > 0 || e.off) return false;
   if (e.type === 'keeper' && (e.st === 'intro' || e.st === 'dead' || e.st === 'falling')) return false;
   if (x && e.guard > 0 && !e.shield) {
@@ -8587,7 +8588,7 @@ function swingHit() {
     if (Math.abs(angDiff(Math.atan2(dx, dz), p.face)) > arcH() && d > e.r + 0.5) continue;
     /* stagger 0: a sword hit pushes a foe but never freezes it or cancels its wind-up, so no stun-lock (V, Dec 17) */
     if ((versus || g.pvp) && g.ps.includes(e)) {
-      if(vsHit(p,e,false,TUNE.base[c],dx/d*TUNE.kb[c],dz/d*TUNE.kb[c],c===2)){hits++;magHit(p);}
+      if(vsHit(p,e,false,TUNE.base[c],dx/d*TUNE.kb[c],dz/d*TUNE.kb[c],c===2,'slash',{ still, third: c === 2, atk })){hits++;magHit(p); if (c === 2 && g.pvp) wkBeatArm(p);}
       continue;
     }
     list.push([e, dx, dz, d]);
@@ -8627,7 +8628,7 @@ function leapStomp(kx, kz) {
   const p = g.p; let best = null, bd = 1e9;
   if (versus || g.pvp) {
     const target = vsOpponents(p).find(q => Math.hypot(q.x-p.x,q.z-p.z)<2*TUNE.pR+.5);
-    if(target && vsHit(p,target,false,TUNE.stompBase,3*p.dashDx,3*p.dashDz,false)){
+    if(target && vsHit(p,target,false,TUNE.stompBase,3*p.dashDx,3*p.dashDz,false,'stomp')){
       sfx('stomp');p.iframe=Math.max(p.iframe,.2);return;
     }
   }
@@ -15829,7 +15830,7 @@ function platSlash(pl, big) {
   if (g.pvp) for (const q of vsOpponents(pl)) {
     const dx = (q.x - pl.x) * pl.dir;
     if (dx < -0.5 || dx > reach + PLAT.hw || Math.abs(q.y + 0.5 - py) > 1.1) continue;
-    if (vsHit(pl, q, false, big ? TUNE.base[2] : TUNE.sideBase, pl.dir * (big ? 7 : 4), 0, big)) { hits++; magHit(pl); }
+    if (vsHit(pl, q, false, big ? TUNE.base[2] : TUNE.sideBase, pl.dir * (big ? 7 : 4), 0, big, 'side', { third: big })) { hits++; magHit(pl); }
   }
   const po = g.ad.po; if (po && po.onSlash) hits += po.onSlash(pl, reach, big) || 0;
   g.arc = { t: 0.13, reach, side: true, dir: pl.dir, big };
@@ -24192,7 +24193,12 @@ function vsOpponents(p) {
   if (g.pvp) return g.ps.filter(q => mpCanHit(p, q));
   return g.ps.filter(q=>!q.dead && q.team!==p.team);
 }
-function vsHit(a,b,shot,base,kx,kz,fin) {
+function vsHit(a,b,shot,base,kx,kz,fin,src,o) {
+  /* Audit 2 01.11: in campaign PvP a rival hero is struck like any foe (strike), with the defender's own defenses (pvpHurt) */
+  if (g.pvp && !versus) {
+    if (!mpCanHit(a, b) || b.iframe > 0 || b.dashI > 0) return false;
+    return withP(a, () => strike(b, src || (shot ? 'shot' : 'slash'), base, kx, kz, 0, Object.assign({ fin }, o || {})));
+  }
   if (g.pvp ? !mpCanHit(a, b) || b.iframe > 0 || b.dashI > 0 : (a.dead || b.dead || a.team===b.team || b.iframe>0 || b.dashI>0 || g.countT>0)) return false;
   const hit=withP(a,()=>calcHit(shot?'shot':'slash',b,base,{fin}));
   const damage=Math.max(1,Math.round(hit.dmg));
@@ -24221,6 +24227,51 @@ function mwEarnHit(a) {
 function mwCpKo(b) {
   b.hp = 1; b.mwK = 1; b.iframe = 99; b.vx = b.vz = b.kvx = b.kvz = 0;
   pop('OUT OF THE ROUND', b.x, (g.view === 'side' ? b.y : 0) + 1.8, g.view === 'side' ? 0.5 : b.z, 'word');
+}
+/* Audit 2 01.11: rival heroes in campaign PvP are full targets for a build. A hero is struck through strike (crits, marks, Charge,
+   synergy checks and payoffs, echoes, family damage and its statuses, finishers, Snuff) and takes the damage through their own
+   defenses: Armor, Iron Skin, Glass Cannon, Fleet Feet, Last Breath and Guardian Angel, with their hit counters reset as a foe's hit
+   resets them. Area payoffs (arcs, volleys, Ignition, Backdraft, Boilover, Ballast, Switchboard) reach hostile heroes near the target as
+   they reach foes. Statuses on a hero tick and wear off as on a foe: burn and shock hurt them, chill slows them, a freeze holds them
+   still (the existing stun), a mark makes them take more. Allies (mpCanHit) are never touched. Quick Online versus keeps its own rules */
+let PVP_LAST = 0;
+const HERO_ST = ['burn', 'burnT', 'burnTick', 'burnOwner', 'shock', 'shockT', 'shockTick', 'shockOwner', 'slow', 'slowT', 'slowOwner', 'chilled', 'stag', 'frozen',
+  'markT', 'markP', 'markOwner', 'heldMark', 'linger', 'pins', 'stBy'];
+function pvpHero(e) { return !!(g.pvp && !versus && e && e.seat >= 0 && g.ps.indexOf(e) >= 0); }
+/* the hostile heroes the current hero's area payoffs can reach */
+function pvpFoes() { const a = g.p; return g.pvp && !versus && a ? g.ps.filter(q => q !== a && !q.dead && !q.down && mpCanHit(a, q)) : []; }
+function pvpHurt(b, dmg, kx, kz, x) {
+  const a = g.p, direct = !!x && x.src !== 'multi';   // an echo is a follow-up: it lands through hit protection and never sets it
+  if (!a || a === b || !mpCanHit(a, b)) return false;
+  if (direct && (b.iframe > 0 || b.dashI > 0)) return false;
+  const shot = direct && /shot|bolt|gun/.test(String(x.src || ''));
+  let d = 0;
+  const landed = withP(b, () => {
+    if (direct && hasInsp('feet') && PR() < (shot ? 0.2 : 0.1)) { b.iframe = 0.4; pop('DODGE', b.x, (g.view === 'side' ? b.y : 0) + 1.7, g.view === 'side' ? 0.5 : b.z, 'shade'); return false; }
+    d = lastBreath(Math.max(1, Math.round(dmg * takeMul2() * (lv('glass') ? 1.25 : 1))));
+    if (hasMast('angel') && b.hp - d <= 0 && b.angelK !== (g.roomN | 0)) { b.angelK = g.roomN | 0; d = Math.max(0, b.hp - 1); pop('GUARDIAN ANGEL', b.x, (g.view === 'side' ? b.y : 0) + 2.1, g.view === 'side' ? 0.5 : b.z, 'heal'); }
+    b.hp = Math.max(0, b.hp - d);
+    if (direct) { b.iframe = shot ? 0.14 : 0.21; gotHit(); }
+    return true;
+  });
+  if (!landed) return false;
+  PVP_LAST = d;
+  if (direct) {
+    b.kvx += kx || 0; b.kvz += kz || 0; if (g.mwAq === 'hit') mwEarnHit(a);   // Audit 2 03.32: Earn on Hit counts direct hits
+    const sv = g.view === 'side'; burst(b.x, sv ? b.y + 0.6 : 0.65, sv ? 0.3 : b.z, 8, x.crit ? 0xffdd44 : 0xff6756, 4, 0.14); shake(x.fin ? 0.18 : 0.06);
+  }
+  g.mwPvp = (g.mwPvp | 0) + d;   /* hero-on-hero damage in this run (campaign PvP) */
+  if (!b.hp) { if (g.mwCp) mwCpKo(b); else withP(b, knockOut); }   // Audit 2 03.40: a checkpoint round never kills
+  return true;
+}
+/* statuses on the heroes of a campaign PvP run: they tick as a foe's do (as their owner), a freeze holds the hero still */
+function pvpStatusTick(dt) {
+  for (const pl of g.ps) {
+    if (!pl || pl.dead || !(pl.burn || pl.shock || pl.slowT > 0 || pl.markT > 0 || pl.frozen > 0 || pl.stag > 0)) continue;
+    if (pl.stag > 0) { pl.tvStun = Math.max(pl.tvStun || 0, pl.stag); pl.stag = 0; }
+    updateStatus(pl, dt);
+    if (pl.slowT <= 0) pl.chilled = false;
+  }
 }
 function vsControl(p) {
   if (p.vsId===1 && versus.seat===1) {
@@ -30910,7 +30961,7 @@ const NET = (function () {
   const mwHasArr = fr => MW.pend.some(e => e.to === RS.wid && e.f === fr - 1);
   /* the hero as a note: build, health, cooldowns, wallet and bag. Where they stand and what they were doing stay behind */
   const MW_SKIP = new Set(['B', 'nx', 'ctl', 'slot', 'pk', 'pup', 'x', 'z', 'y', 'vx', 'vz', 'vy', 'kvx', 'kvz', 'ledge', 'net', 'down', 'dead', 'mwOut', 'mwH', 'seat', 'team', 'mwT', 'mwG',
-    'mpIg', 'rbLag', 'bot', 'mwBag', 'mwLend', 'mwX', 'mwK', 'face', 'dir', 'grounded', 'swingT', 'dashT', 'iframe', 'dropL', 'dropT', 'buffer', 'hitDone', 'cbX', 'cbZ', 'cbT', 'cbS', 'cbU', 'cbJ', 'cbN', 'cbSd']);
+    ...HERO_ST, 'mpIg', 'rbLag', 'bot', 'mwBag', 'mwLend', 'mwX', 'mwK', 'face', 'dir', 'grounded', 'swingT', 'dashT', 'iframe', 'dropL', 'dropT', 'buffer', 'hitDone', 'cbX', 'cbZ', 'cbT', 'cbS', 'cbU', 'cbJ', 'cbN', 'cbSd']);
   function mwBlob(pl) {
     const st = {};
     for (const k in pl) {
@@ -30926,6 +30977,7 @@ const NET = (function () {
     return { st, B: mwJ(B), bag: (pl.mwBag || [0, 0, 0, 0]).slice(), gold: B.gold | 0, seat: pl.seat, home: pl.mwH, team: pl.team };
   }
   function mwPut(pl, b, keepGold) {
+    for (const k of HERO_ST) delete pl[k];   // Audit 2 01.11: statuses a rival put on a hero stay behind, like hit protection
     for (const k in b.st) { const v = b.st[k]; pl[k] = v && typeof v === 'object' ? mwJ(v) : v; }
     pl.mwBag = b.bag.slice(); pl.seat = b.seat; pl.mwH = b.home; pl.team = b.team; pl.dead = false; pl.down = false; pl.mwOut = null; pl.mwX = 0;
     if (pl === g.p) {
@@ -34823,6 +34875,7 @@ function update(dt) {
   const c = readControls(dt);
   if (g.rsOn) reseed(hash2(g.rs, ++g.rf));   // co-op: each frame's world numbers come from the room seed and the frame count
   if (g.scene !== 'hub' || g.mwFinal) tickBuffs(dt);
+  if (g.pvp && !versus) pvpStatusTick(dt);   // Audit 2 01.11: statuses a rival put on a hero
   updateEchoes(dt);
   secTick(dt);   // Task 15: a Room's secret, a stuck employee, the run's memo
   if (g.scene === 'area') { updateAreaScene(dt, c); return; }
