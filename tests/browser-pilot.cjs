@@ -24,11 +24,16 @@ window.__pilot = window.__pilot || (function () {
       rivals: g.ps.filter(q => q !== me && q.seat >= 0 && q.team !== me.team && live(q)).map(q => [q.x, q.z, q.seat]),
       bag: (me.mwBag || []).slice(), nch: (g.choices || []).length, max: me.maxHp || 100, step: g.step | 0, areas: (g.areasDone || []).length,
       rdoors: g.exitOpen && g.rdoors ? g.rdoors.map(d => [d.x, d.z, d.kind, d.reward || '']) : [],
-      hearts: (g.hearts || []).map(h => [h.x, h.z]), coins: (g.coins || []).filter(c => !c.dead).map(c => [c.x, c.z]), vote: g.vote ? g.vote.n | 0 : 0 };
+      hearts: (g.hearts || []).map(h => [h.x, h.z]), coins: (g.coins || []).filter(c => !c.dead).map(c => [c.x, c.z]), vote: g.vote ? g.vote.n | 0 : 0, pz: !!g.pz };
   };
   const want = () => P.plan.want || (P.plan.buy >= 0 ? [0, 1, 2, 3].map(i => (i === P.plan.buy ? 1 : 0)) : null);
-  let t = 0, side = 1, hubKey = '', visited = false, dashT = 0, matT = 0, offT = 0, detour = null, nstuck = 0, wp = null, wpT = 0, doorT = 0, prog = null;
+  let t = 0, side = 1, hubKey = '', visited = false, dashT = 0, matT = 0, offT = 0, detour = null, nstuck = 0, wp = null, wpT = 0, doorT = 0, prog = null, hopAt = -99;
   const hist = [];
+  /* low walls (the Audit 2 hop fix of the jsdom pilots in tests/mw-lab.cjs, b15fd0f): the pilot hops a low wall or a pit when no
+     walking path exists. Never in Possession, whose inputs stay as they were (a spirit's DASH jumps to another foe), and never
+     when the plan says hop: false */
+  const canHop = s => P.plan.hop !== false && !s.pz && s.view === 'top';
+  const hop = () => { I().jump = true; hopAt = t; P.st.hops = (P.st.hops || 0) + 1; };
   const go = (s, tx, tz, attack, shoot) => {
     if (!attack && !(detour && detour.t > 0)) {
       const dist = Math.hypot(tx - s.x, tz - s.z);
@@ -45,9 +50,14 @@ window.__pilot = window.__pilot || (function () {
     if (detour && detour.t > 0) { detour.t--; if (Math.hypot(detour.x - s.x, detour.z - s.z) < 0.3) detour.t = 0; else if (!attack) { tx = detour.x; tz = detour.z; } }
     else if (!attack && s.view === 'top' && Math.hypot(tx - s.x, tz - s.z) > 1.0) {
       if (!wp || --wpT <= 0 || Math.hypot(wp[0] - s.x, wp[1] - s.z) < 0.2 || wp[2] !== tx || wp[3] !== tz) {
-        const n = window.__nav(s.x, s.z, tx, tz); wp = n ? [n[0], n[1], tx, tz] : null; wpT = 5;
+        let n = window.__nav(s.x, s.z, tx, tz);
+        if (!n && canHop(s)) n = window.__nav(s.x, s.z, tx, tz, true);
+        wp = n ? [n[0], n[1], tx, tz, !!n[2]] : null; wpT = 5;
       }
       if (wp) { tx = wp[0]; tz = wp[1]; }
+      /* the way on crosses a low wall or a pit within the next steps: hop (a fresh press, so the game sees an edge) */
+      if (wp && wp[4] && canHop(s) && t - hopAt > 9) hop();
+      else I().jump = false;
     }
     let dx = tx - s.x, dz = tz - s.z;
     const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
@@ -59,6 +69,7 @@ window.__pilot = window.__pilot || (function () {
   const tick = () => {
     if (!P.on) return;
     t++; P.st.ticks++;
+    if (t - hopAt >= 2 && I().jump) I().jump = false;
     let s = null; try { s = look(); } catch (e) { s = null; }
     P.st.last = s;
     if (s) { const k = [s.scene, s.step, s.ui, s.area].join('/'); if (k !== P.st.lastK) { P.st.lastK = k; P.st.trail.push(k + ' g' + s.gold + ' t' + t); if (P.st.trail.length > 30) P.st.trail.shift(); } }
@@ -99,6 +110,7 @@ window.__pilot = window.__pilot || (function () {
     hist.push([s.x, s.z]); if (hist.length > 14) hist.shift();
     if (hist.length === 14 && Math.hypot(hist[0][0] - s.x, hist[0][1] - s.z) < 0.35 && Math.hypot(I().moveX, I().moveY) > 0.5 && !(detour && detour.t > 0)) {
       nstuck++; side = nstuck % 2 ? 1 : -1;
+      if (canHop(s) && nstuck % 3 === 1 && t - hopAt > 9) { hop(); hist.length = 0; return; }
       if (s.view === 'top' && wp && nstuck % 4) wpT = 0;
       else { const mx = I().moveX, mz = I().moveY, far = 1.6 + Math.min(3, nstuck * 0.5); detour = { x: s.x - mz * side * far - mx * 0.9, z: s.z + mx * side * far - mz * 0.9, t: 24 }; }
       hist.length = 0;
