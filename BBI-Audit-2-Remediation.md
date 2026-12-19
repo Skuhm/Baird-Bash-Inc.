@@ -4,6 +4,23 @@
 
 **Release hold.** Start with seat ownership and combat, then persistent state and map contracts. Keep one writer on index.html. Re-read main before each job and skip superseded findings only with new path evidence. Campaign Possession, Arena and door votes now exist. Repair their specific gaps without rebuilding them.
 
+## Independent regression checks at `b46710c`
+
+The game source matches the matrix baseline. No score changes. The [Tasks 10–18 queue](BBI-Claude-Tasks-10-18.md) starts with **world and route contract**. Track the separate regression pass by name to avoid skipping that work. Use the [Planning 3 handoff](BBI-Planning-3-Handoff.md) for acceptance criteria.
+
+All 68 standalone cases passed with Node (campaign map 19, door votes 20, Possession 12, Arena 8, invasions 9). The [public HTML](https://skuhm.github.io/Baird-Bash-Inc./) matched `index.html` byte for byte at the check, SHA-256 `6d68f071fa870151f6d7c468b4548159b814de2e2308b99e9cd8078c09437065`. This identifies the HTML only. Recheck changed dependencies, live assets and network services independently.
+
+### Four cases to add to integrated regression
+
+These are isolated Node VM observations from the indicated `index.html` functions with synthetic state. They establish what the functions do given those inputs. Verify entry conditions, rollback and results with real peers in Testing 1. Keep the cases red until the complete paths pass.
+
+| Case | Reproduction and observed result | Required check |
+|---|---|---|
+| Possession timer, 04.27 | Call `pzEnd` (27317–27328) with two active seats, time goal 150, held times [60,40], won −1 and mode win. Using `possession-rules.js` winner (36–40), won stayed −1, mwFz became true and no win event fired. `pzEval` (27335) requires a confirmed event. | Resolve early campaign completion once on every peer. Confirm the winner and tie policy before choosing a fallback. |
+| Boss credit, 04.26 | With one boss required, empty areasDone and a fresh boss stop, call `stopSettle(false)` (19867–19875), then `pzEnd` in play. The log recorded a loss, areasDone gained the zone and seat 0 received a win event. Map settlement was stubbed. | Keep route completion distinct from actual kills. Check the roomWon path at 19673, skip, failure and replay. Verify Workshop credit separately. |
+| Heart Root | Give two opposing entries in g.ps 90/100 HP each and the buyer 100 gold. At multiplier 5 call `buyHeal(3)` (28641–28662) in shop. Gold fell to zero and **both** max HP values became 115. Healing and rendering were stubbed. | Verify which modes allow these seats to share a shop. Check buyer-only upgrades and all healing items across team boundaries, including a healthy buyer with only a wounded rival. |
+| Visitor ticket, 02.28 | In a three-seat match with a shared home, give seat 0 one Visitor and seat 1 none. Call `mwCmd(1,['V',1,0])` against a rival world (26615–26643). Seat 0 lost its ticket and seat 1's outgoing payload carried one. Used `mwSend` (26601) with a bag-copy serializer and stubbed removal. | Reject unauthorized use before departure. Exercise the refusal branch (26665–26675) with a full destination and assert the original owner's balance on return. Arrival and return were inspected only. |
+
 ## Order and dependencies
 
 - **P0** fixes integration blockers. Address the inventory, recovery and hit paths before adding new rewards. Define save, outcome and routing contracts before adding services. Implement history storage early and wire Lost & Found when hidden access exists. Keep the opt-in route until the graph, all required choices and shared votes work.
