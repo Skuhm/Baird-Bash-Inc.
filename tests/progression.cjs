@@ -35,6 +35,7 @@ const { chromium } = require("playwright"),
       errors.push(e.message);
     });
     const ev = (s) => p.evaluate((s) => window.__T.ev(s), s);
+    await p.addInitScript(() => { try { localStorage.setItem("bbi_route", "classic"); } catch (e) {} });   // the crossroads campaign these checks were written for (solo games default to the map since a097f47)
     await p.goto("http://localhost/");
     const test = async (name, s) => {
       let out = await ev("(()=>{" + s + "})()");

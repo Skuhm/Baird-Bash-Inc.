@@ -66,6 +66,7 @@ return true })()`;
       errors.push(e.message);
     });
     const ev = (s) => p.evaluate((s) => window.__T.ev(s), s);
+    await p.addInitScript(() => { try { localStorage.setItem("bbi_route", "classic"); } catch (e) {} });   // the crossroads campaign these checks were written for (solo games default to the map since a097f47)
     const load = async () => {
       await p.goto("http://localhost/");
       await p.waitForFunction(() => window.__T);
@@ -127,10 +128,10 @@ return true })()`;
     await test("Keeper at depth one pays 20 (+10 first), at depth eight 55; a timer replay settles once",
       `WT.reset('fresh');WT.run(3);g.areasDone=[];WT.keeper();if(META.shards!==30||!META.wk.marks.includes('crawl'))return 'a'+META.shards;
        g.ui=null;g.queue=[];g.afterBoss=false;g.winT=.01;update(.02);if(META.shards!==30)return 'replay '+META.shards;
-       WT.reset('repeat');WT.run(3);g.areasDone=WT.ZONES.slice(1);WT.keeper();return META.shards===55||'b'+META.shards`);
+       WT.reset('repeat');WT.run(3);g.areasDone=WT.ZONES.slice(1);g.bossWon=WT.ZONES.slice(1);WT.keeper();return META.shards===55||'b'+META.shards`);
     await test("Area mini 12 and zone boss by depth, through areaRoomEnd",
       `WT.reset('repeat');WT.run(4);startArea('vault',3);g.mini=true;g.areaRoom=4;areaRoomEnd(true);areaRoomEnd(true);if(META.shards!==12)return 'mini '+META.shards;
-       g.areasDone=['crawl','bullet'];enterArea('vault',3);g.mini=false;areaRoomEnd(true);areaRoomEnd(true);return META.shards===12+30||'boss '+META.shards`);
+       g.areasDone=['crawl','bullet'];g.bossWon=['crawl','bullet'];enterArea('vault',3);g.mini=false;areaRoomEnd(true);areaRoomEnd(true);return META.shards===12+30||'boss '+META.shards`);
     await test("Chairman pays 100 once, no zone-boss or room payout",
       `WT.reset('repeat');WT.run(4);g.areasDone=WT.ZONES.slice();enterFinal();areaRoomEnd(true);areaRoomEnd(true);
        return META.shards===100&&META.wk.sk.filter(k=>/:boss|:room/.test(k)).length===0||META.shards`);

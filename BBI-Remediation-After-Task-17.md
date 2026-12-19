@@ -146,3 +146,15 @@ No new game change here; these rows were held back by the profile-erasure hazard
 - **No repeated same-tier opponent (10.28).** New unit test: across every bracket (0 to 12 wins, 30 seeds each), no Manager or Director appears twice in its tier anywhere on the map, so never twice on a route (a wider local sweep of 420 maps and 30.7 million complete paths found none either). The two game-side additions that put a Manager in a fight avoid it too: the impostor never repeats a fight met or a Manager still ahead while a zone is free (see 16.10 above), and the unmarked elevator uses the same rule.
 
 **Checks:** `node --test *.test.cjs` 163 pass. `tests/rnd-limits.cjs` 5/5.
+
+## Runtime defects from the runtime checks (07.99, 02.43, 07.114)
+
+These were found by the separate runtime-check task (runtime-50 run on f927f49) and are not among the 106.
+
+- **Deadlines always visible (07.99).** Four Director rooms ended on TIME UP with no clock anywhere: the Lighthouse Warden (Barrage Halls, 120 s), the Smelter (Crucible, 150 s), the Bonfire Drummer (Drum Vaults, 120 s) and the Three Lanterns (Trial Halls, 150 s). Each now shows its clock. Barrage Halls' clock rounds up, so it reads 0:01 in its last second and 0:00 only when time is up. Trial Halls shows the trove's (100 s) and the trial's (90 s) deadline for the whole Room, not only the last 20 seconds. With the goal bar shown alone (Settings > Screen, the default), the clock now still shows under the bar, red in the last 10 seconds (`goalClock`).
+- **No shop for a visitor or in a final (02.43).** A friend standing on the stall got the shop and its heal in a final confrontation, and a visitor got them in a rival's run. The friend's shop and service screens now stay closed in both cases; a resident friend still gets them.
+- **Co-op friend's Lucky Start (07.114).** A co-op run uses the run's Workshop ranks, but a friend missed Lucky Start's starting charm. A friend now gets it, or Second Draw's free first reroll in its place, in co-op as in campaign PvP.
+- **Test upkeep.** `tests/progression.cjs` and `tests/workshop.cjs` (browser suites) now pin the crossroads campaign they were written for, since solo games default to the map; `tests/workshop.cjs` also records the boss wins its payouts now depend on (the runtime task's own fix). The lab accepts Workshop ranks for a test (`o.ups`).
+- **Left as a design question (02.40, a runtime row):** monsters ignore a Visitor Pass or Overtime holder when choosing a target, but a monster's shot can still hit a visitor who stands in its path. PVP.md says enemy targeting ignores them and hazards stay dangerous; whether a stray shot counts as a hazard is not decided.
+
+**Checks:** new `tests/batch4.cjs` 10/10. Also run: pvp-settings 28, group-modes 108, invasions 64, coop-services 68, coop-services-online 25, group-online 21, door-votes 60, audit2-cases 33, coop-workshop, coop-charms, coop-duos, coop-bots 29 (alone; one timeout under parallel load), possession 28, solo-smoke clean.

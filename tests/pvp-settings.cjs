@@ -107,7 +107,7 @@ const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
     })`);
     check("each hero in a shared PvP run has their own Second Wind (one hero's revive does not spend the other's)", r.a[0] && r.b[0] && r.a[1] === 0 && r.b[1] === 0, r);
     const src = html.slice(html.indexOf("function addGuest(sl)"), html.indexOf("function dropGuest(sl)"));
-    check("a resident friend in a PvP run starts with the same Workshop as the run's own hero (Lucky Start, starting charm)", /RS\.on && RS\.mw/.test(src) && /p2\.firstRoll/.test(src) && /p2\.B\.charms\[0\]/.test(src));
+    check("a resident friend starts with the same Workshop as the run's own hero (Lucky Start, starting charm), in PvP as in co-op (tests/batch4.cjs plays it)", /p2\.firstRoll/.test(src) && /p2\.B\.charms\[0\]/.test(src) && !/RS\.on && RS\.mw\) \{[^}]*p2\.firstRoll/.test(src));
     T.P.close();
   }
   /* ---------- 5. the intermittent schedule ---------- */

@@ -448,7 +448,7 @@ html.hoNoBuffs #buffs{display:none!important}
 html.hoNoTips #hint{display:none!important}
 html.hoNoTitles #banner{display:none!important}
 html.hoTitleName #bs,html.hoTitleName #bk{display:none!important}
-html.hoNoGoalTxt #goalLbl{display:none!important}
+html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-top:2px;font-weight:800;font-size:12px;letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #000c}html.hoNoGoalTxt #goalClock.on{display:block}#goalClock.low{color:#ff8a9a}
 </style>
 </head>
 <body>
@@ -465,7 +465,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     </div>
     <div id="row2"><div id="charms"></div><div id="readout"><span class="c" id="rc">0</span><span class="m" id="rm">+0%</span><span class="t" id="rt"></span><span class="crit" id="rcrit"></span></div></div>
     <div id="buffs"></div>
-    <div id="goal"><div class="lbl" id="goalLbl"></div><div class="bar"><div id="goalfill"></div></div><div id="guardbar" class="hidden"><div id="guardfill"></div></div></div>
+    <div id="goal"><div class="lbl" id="goalLbl"></div><div class="bar"><div id="goalfill"></div></div><div id="goalClock"></div><div id="guardbar" class="hidden"><div id="guardfill"></div></div></div>
     <div id="ammo" class="hidden"></div>
     <div id="hint"></div>
     <div id="voteBar"></div>
@@ -11157,8 +11157,8 @@ defArea({
     }
   },
   goal() {
-    const i = g.areaRoom, ad = g.ad || {}, lim = ad.limit || 60, left = Math.max(0, lim - g.roomT);
-    const tm = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
+    const i = g.areaRoom, ad = g.ad || {}, lim = ad.limit || 60, left = Math.max(0, lim - g.roomT), sec = Math.ceil(left);   // Audit 2 07.99: rounded up, so 0:00 only once the time is up
+    const tm = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     if (i === 0) return { lbl: 'WAVE ' + (ad.wave || 1) + ' OF 2 · ' + tm, f: left / lim, boss: false };
     if (i === 1) {
       const C = ad.core, f = C ? (C.dead ? 1 : clamp(1 - C.hp / C.maxHp, 0, 1)) : 0;
@@ -11166,7 +11166,7 @@ defArea({
     }
     if (i === 2) return { lbl: alive() + ' LEFT · ' + tm, f: left / lim, boss: false };
     const b = ad.boss;
-    return { lbl: 'LIGHTHOUSE WARDEN · PHASE ' + (b ? b.phase : 1), f: b ? Math.max(0, b.hp / b.maxHp) : 1, boss: true };
+    return { lbl: 'LIGHTHOUSE WARDEN · PHASE ' + (b ? b.phase : 1) + ' · ' + tm, f: b ? Math.max(0, b.hp / b.maxHp) : 1, boss: true };   // Audit 2 07.99: its deadline shown
   },
   roomEnd(won) {
     for (const k of ['eb', 'pb']) { for (const o of (g.ad[k] || [])) rm(o.mesh); g.ad[k] = []; }
@@ -13321,7 +13321,7 @@ function bh_nextHint(ad) {
   function hintOff() { if (g.ad.hintOn !== false && g.roomT > 9) { g.ad.hintOn = false; hint(''); } }
 
   /* ----- room logic ----- */
-  const R1_T = 60, R2_T = 50, R2_N = 6, R3_T = 50;
+  const R1_T = 60, R2_T = 50, R2_N = 6, R3_T = 50, R4_T = 150;
   function update1(dt) {
     const nests = g.ad.nests || [], left = nests.filter(n => !n.dead);
     if (!left.length) { areaRoomEnd(true); return; }
@@ -13373,7 +13373,7 @@ function bh_nextHint(ad) {
   function updateBoss(dt) {
     const b = g.ad.boss;
     if (!b || b.dead || alive() === 0) { areaRoomEnd(true); return; }
-    if (g.roomT > 150) { areaRoomEnd(false, 'TIME UP'); return; }
+    if (g.roomT > R4_T) { areaRoomEnd(false, 'TIME UP'); return; }
     const late = b.hp < b.maxHp * 0.5;
     g.ad.railRate = late ? 1.5 : 1;
     g.ad.addT -= dt;
@@ -13450,7 +13450,7 @@ function bh_nextHint(ad) {
       if (r === 1) return { lbl: 'TRAP 6! · ' + Math.min(R2_N, ad.trap || 0) + '/' + R2_N + ' · ' + timeLbl(R2_T), f: 1 - g.roomT / R2_T, boss: false };
       if (r === 2) return { lbl: 'BREAK OUT! · ' + (ad.exitOpen ? 'GO!' : 'WALL ' + Math.max(0, ad.exitWall ? ad.exitWall.data.blasts : 3) + ' BLASTS') + ' · ' + timeLbl(R3_T), f: 1 - g.roomT / R3_T, boss: false };
       const b = ad.boss;
-      return { lbl: 'THE SMELTER · PHASE ' + (b && b.phase ? b.phase : 1) + (b && b.coat ? ' · ' + COAT[b.coat].name : ''), f: b ? Math.max(0, b.hp / b.maxHp) : 1, boss: true };
+      return { lbl: 'THE SMELTER · PHASE ' + (b && b.phase ? b.phase : 1) + (b && b.coat ? ' · ' + COAT[b.coat].name : '') + ' · ' + timeLbl(R4_T), f: b ? Math.max(0, b.hp / b.maxHp) : 1, boss: true };   // Audit 2 07.99
     },
     roomEnd() {
       for (const pl of g.ps) { pl.crBurn = 0; pl.crStun = 0; }
@@ -15079,7 +15079,7 @@ defArea({
   },
   goal() {
     const i = g.areaRoom, ad = g.ad || {};
-    if (i === 3) { const w = ad.warden; return { lbl: 'BONFIRE DRUMMER · PHASE ' + (w ? w.phase : 1), f: w ? Math.max(0, w.hp / w.maxHp) : 1, boss: true }; }
+    if (i === 3) { const w = ad.warden; return { lbl: 'BONFIRE DRUMMER · PHASE ' + (w ? w.phase : 1) + ' · ' + Math.max(0, Math.ceil(DR_LIM[3] - g.roomT)) + 's', f: w ? Math.max(0, w.hp / w.maxHp) : 1, boss: true }; }   // Audit 2 07.99
     const lim = ad.lim || DR_LIM[i], s = Math.max(0, Math.ceil(lim - g.roomT)), f = Math.max(0, 1 - g.roomT / lim);
     if (i === 0) { const n = (ad.brutes || []).filter(e => !e.dead).length; return { lbl: 'FOUR-COUNT · ' + n + (n === 1 ? ' BRUTE' : ' BRUTES') + ' LEFT · ' + s + 's', f, boss: false }; }
     if (i === 1) { const n = (ad.lineAll || []).filter(e => !e.dead).length; return { lbl: 'DRUM LINES · ' + n + ' LEFT · ' + s + 's', f, boss: false }; }
@@ -18831,13 +18831,14 @@ defArea({
   goal() {
     const ad = g.ad, i = g.areaRoom;
     if (i === 0) {
-      if (!ad.st || ad.st === 'wait') return { lbl: 'TROVE 100% · STRIKE THE CHEST', f: 1, boss: false };
-      if (ad.st === 'locked') return { lbl: 'TROVE LOCKED · ' + ad.lockV + '%', f: 1, boss: false };
+      const tt = ' · ' + Math.max(0, Math.ceil(TR_TROVE_CAP - g.roomT)) + 's';   // Audit 2 07.99: the trove's own deadline
+      if (!ad.st || ad.st === 'wait') return { lbl: 'TROVE 100% · STRIKE THE CHEST' + tt, f: 1, boss: false };
+      if (ad.st === 'locked') return { lbl: 'TROVE LOCKED · ' + ad.lockV + '%', f: 1, boss: false };   // won: no clock left
       const T = TR_TIER[ad.tier], top = ad.tier === 0 ? 100 : TR_TIER[ad.tier - 1].min, lo = ad.tier === 2 ? 30 : T.min;
-      return { lbl: 'TROVE ' + ad.shown + '% · ' + alive() + ' GUARDS', f: clamp((ad.shown - lo) / (top - lo), 0, 1), boss: false };
+      return { lbl: 'TROVE ' + ad.shown + '% · ' + alive() + ' GUARDS' + tt, f: clamp((ad.shown - lo) / (top - lo), 0, 1), boss: false };
     }
     if (i === 1) {
-      const t = g.roomT > TR_TRIAL_CAP - 20 ? ' · ' + Math.max(0, Math.ceil(TR_TRIAL_CAP - g.roomT)) + 's' : '';
+      const t = ' · ' + Math.max(0, Math.ceil(TR_TRIAL_CAP - g.roomT)) + 's';   // Audit 2 07.99: the deadline is shown the whole Room
       return { lbl: (ad.cracked ? 'CRACKED' : 'SPOTLESS') + ' · WAVE ' + (ad.wave || 1) + '/' + (ad.plan ? ad.plan.length : 2) + ' · ' + alive() + ' LEFT' + t, f: clamp(1 - g.roomT / TR_TRIAL_CAP, 0, 1), boss: false };
     }
     if (i === 2) {
@@ -18847,7 +18848,7 @@ defArea({
     }
     let hp = 0, n = 0;
     for (const e of g.enemies) if (e.type === 'tr_warden' && !e.dead) { hp += Math.max(0, e.hp); n++; }
-    return { lbl: 'THE THREE LANTERNS · PHASE ' + Math.max(1, Math.min(3, 4 - n)) + ' · ' + n + ' LEFT', f: ad.hpMax ? clamp(hp / ad.hpMax, 0, 1) : 0, boss: true };
+    return { lbl: 'THE THREE LANTERNS · PHASE ' + Math.max(1, Math.min(3, 4 - n)) + ' · ' + n + ' LEFT · ' + Math.max(0, Math.ceil(TR_BOSS_CAP - g.roomT)) + 's', f: ad.hpMax ? clamp(hp / ad.hpMax, 0, 1) : 0, boss: true };   // Audit 2 07.99
   },
   roomEnd(won) {
     const i = g.areaRoom;
@@ -26691,7 +26692,8 @@ const NET = (function () {
     p2.B = freshB(); p2.slot = sl.k;
     p2.maxHp = p2.maxHp + 10 * mlv('vigor'); p2.hp = p2.maxHp; p2.dashMax = 1; p2.dashCharges = 1;
     if (g.wk && g.wk.spare) p2.dice = (p2.dice | 0) + 1;
-    if (RS.on && RS.mw) {   /* Audit 2 03.42: a resident friend in a campaign PvP run starts with the same Workshop as the run's own hero (applyMeta) */
+    {   /* Audit 2 03.42 and 07.114: a friend starts with the same Workshop as the run's own hero (applyMeta), in co-op as in campaign PvP:
+           the run's ranks give them Lucky Start's charm, or Second Draw's free first reroll in its place */
       p2.firstRoll = !!(mlv('charm') && mlv('_redraw') && !g.practice);
       if (mlv('charm') && !p2.firstRoll) { const C = CAMPAIGN_CHARMS[mlv('_charm') - 1], c = C && START_CHARM(C) ? [C] : withP(p2, () => charmChoices(1, [])); if (c && c[0]) p2.B.charms[0] = c[0].id; }
     }
@@ -26980,7 +26982,8 @@ const NET = (function () {
   /* the friend's shop opens when they stand on the shop mat in the hub */
   function guestShopTick(p2) {
     const nx = nxOf(p2); if (!nx) return;
-    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || g.stage === 'break' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' || g.stage === 'clock') { nx.shop = false; nx.left = false; return; }
+    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || g.stage === 'break' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' || g.stage === 'clock'
+      || g.mwFinal || (g.pvp && p2.mwH !== g.mwW)) { nx.shop = false; nx.left = false; return; }   // Audit 2 02.43: no shop (or its heal) in a final confrontation, nor for a visitor in a rival's run
     const dm = Math.hypot(p2.x - STALL.x, p2.z - STALL.z);
     if (dm < STALL.r) {
       if (!nx.shop && !nx.left) {
@@ -32577,7 +32580,7 @@ const NET = (function () {
   function guestSvcTick(p2) {
     const nx = nxOf(p2); if (!nx || p2.bot) return;
     const sv = svRec(p2);
-    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || !SV_STAGE[g.stage] || !routeOn() || g.mwFinal) { if (sv.ui) sv.ui = null; sv.left = false; return; }
+    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || !SV_STAGE[g.stage] || !routeOn() || g.mwFinal || (g.pvp && p2.mwH !== g.mwW)) { if (sv.ui) sv.ui = null; sv.left = false; return; }   // Audit 2 02.43: nor a rival's services for a visitor
     const dm = Math.hypot(p2.x - STALL.x, p2.z - STALL.z);
     if (dm < STALL.r) { if (!sv.ui && !sv.left) { svCapture(p2, () => openStall()); if (!sv.ui) sv.left = true; } }   // nothing opened (a locked Lounge): wait until they step off
     else if (dm > STALL.r + 0.25) sv.left = false;
@@ -32987,7 +32990,7 @@ const NET = (function () {
      their presses and commands step by step, so nothing goes online and nothing waits on a link */
   function rbLab(m, n, o) {
     o = o || {};
-    const st = { sid: 7, seed: (o.seed >>> 0) || 20261218, lv: 1, pr: null, ups: Object.assign({}, META.ups), sl: [0, 1, 2].slice(0, n - 1), bots: [], local: 1,
+    const st = { sid: 7, seed: (o.seed >>> 0) || 20261218, lv: 1, pr: null, ups: Object.assign({}, META.ups, o.ups || {}), sl: [0, 1, 2].slice(0, n - 1), bots: [], local: 1,
       mw: Object.assign({ m, inv: o.inv === 0 ? 0 : 1, sh: o.sh ? 1 : 0, pr: [20, 10, 12, 8] }, o.set || {}) };
     if (o.set && o.set.wk === 0) st.ups = {};   /* Audit 2 P1-04: the host's settings, as rbHostBegin sends them */
     if (m === 'coop') delete st.mw;   /* ordinary co-op: one shared run, no match */
@@ -34897,6 +34900,10 @@ function hint(t) { if (seen(t)) t = ''; else markSeen(t); $('hint').textContent 
 function shake(s) { g.shake = Math.max(g.shake, s); }
 const hudCache = {};
 function setHud(id, key, fn) { if (hudCache[id] !== key) { hudCache[id] = key; fn($(id)); } }
+/* Audit 2 07.99: a Room with a deadline always shows its clock. The goal's words carry it (m:ss or Ns); with the bar shown alone
+   (Settings > Screen) the clock still shows under the bar, red for the last 10 seconds */
+function goalClock(lbl) { const m = /(?:^|[^\d:])(\d{1,2}:\d{2})(?![\d:])|(?:^|[^\d])(\d{1,3})s\b/.exec(String(lbl || '')); return m ? (m[1] || m[2] + 's') : ''; }
+function goalClockLow(ck) { if (!ck) return false; const p = /^(\d+):(\d{2})$/.exec(ck), n = p ? +p[1] * 60 + +p[2] : parseInt(ck, 10); return n <= 10; }
 function goalInfo() {
   if (versus) return {lbl:'THE CRAWL · '+liveP().length+' LEFT',f:liveP().length/g.ps.length,boss:false};
   const b = boss();
@@ -34994,6 +35001,7 @@ function updateHud() {
   setHud('buffs', bk, el => { el.innerHTML = bk; });
   const gi = goalInfo();
   setHud('goalLbl', gi.lbl, el => { el.textContent = gi.lbl; });
+  { const ck = goalClock(gi.lbl); setHud('goalClock', ck, el => { el.textContent = ck ? 'TIME ' + ck : ''; el.classList.toggle('on', !!ck); el.classList.toggle('low', goalClockLow(ck)); }); }   // Audit 2 07.99
   setHud('goalfill', Math.round(gi.f * 200), el => { el.style.width = (gi.f * 100).toFixed(1) + '%'; });
   setHud('goal', gi.boss, el => { el.classList.toggle('boss', gi.boss); });
   const b = boss();
