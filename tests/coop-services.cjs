@@ -7,7 +7,7 @@
 //      Mystery and Wagers, each on that friend's own record, wallet and build; a repeated or stale command does nothing.
 //   3. Group votes under the existing rules: the secret side door joins the hub vote; Corporate Restructuring goes to a YES or NO vote in
 //      the Lounge: a two-player split, a three-player majority and a guest-backed 2-2 (BBI-Planning-3-Handoff.md 17).
-//   4. Shared-run profile writes settle once, for the players who were there: a secret found, a Mystery profile change.
+//   4. Shared-run profile writes settle once, for the players who were there: a secret found, a Mystery profile change, an Overtime and a co-op run on the Personnel File (Task 16).
 //   5. A friend's command that reaches the game late (a replay) lands once.
 // Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/coop-services.cjs   (ONLY=host,friend,votes,profile,replay)
 "use strict";
@@ -283,6 +283,15 @@ async function start(n, o) {
     check("once confirmed, this player's profile gets the find they were there for, and not the one they missed", (d1.lamp | 0) === 1 && !(d1.vent | 0), { d1, d0 });
     J("wkFlush(window.__RS.T.conf())");
     check("settled once: flushing again adds nothing", (J("CampaignSecrets.clean(META.disc).env").lamp | 0) === 1);
+    /* Task 16's Personnel File in a shared run: an Overtime counts once confirmed, for this player; the run's end counts co-op once */
+    const ot0 = J("pfProf().c.ot | 0");
+    J("L.reach(L.at(0, () => { pfOt('t17:ot:1'); window.__otIn = pfProf().c.ot | 0; }))");
+    const otEv = J("L.read(0, () => (g.wkEv || []).filter(e => e.t === 'po').map(e => [e.id, e.ps]))");
+    check("a shared run's Overtime waits in the run's events (nothing written in the game step)", otEv.length === 1 && otEv[0][1].length === 2 && J("window.__otIn") === ot0, { otEv, ot0, inStep: J("window.__otIn") });
+    L("__S.run(30)"); J("wkFlush(window.__RS.T.conf())"); J("wkFlush(window.__RS.T.conf())");
+    check("once confirmed it counts once on this player's Personnel File", J("pfProf().c.ot | 0") === ot0 + 1, J("pfProf().c"));
+    const co = J("(() => { const a = pfProf().c.coop | 0; pfRunEnd(false); pfRunEnd(false); const P = pfProf(); return { a, b: P.c.coop | 0, h: P.hist.length ? P.hist[P.hist.length - 1].mode : null }; })()");
+    check("the run's end counts one co-op run on this player's File, once, marked co-op", co.b === co.a + 1 && co.h === "co-op", co);
     T.P.close && T.P.close();
   }
 

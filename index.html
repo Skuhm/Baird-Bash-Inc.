@@ -82,6 +82,7 @@ html.ingame,html.ingame body{touch-action:none;-webkit-user-select:none;user-sel
 .pc p{margin:4px 0 0;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pc.open p{display:block;-webkit-line-clamp:unset}
 .pcbtns .btn{max-width:420px;margin-left:auto;margin-right:auto}
+#pfTabs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}#pfTabs .btn{width:auto;min-height:44px;padding:6px 10px;font-size:13px;margin:0}#pfTabs .btn.on{outline:2px solid #e2c8ff}#pfBody{max-height:52vh;overflow:auto;text-align:left;margin:8px 0}.pfE{padding:8px 10px;border-radius:10px;background:#0004;margin:5px 0;display:flex;flex-direction:column;gap:2px}.pfE.pf-redacted{opacity:.6}.pfE.pf-classified b{color:#b8a0ff}.pfE.pf-found b{color:#7ef2c0}.pfE[data-title]{cursor:pointer}#pfSearch{width:100%;max-width:420px;min-height:40px;margin:4px auto;display:block;border-radius:10px;border:0;padding:6px 10px}#pfSearch.hidden{display:none}
 @media (min-width:820px){
 #pcWrap{grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:28px;align-items:start}
 #pcLeft{position:sticky;top:0}
@@ -515,7 +516,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
     <button class="btn" id="friendsBtn">Play with Friends!</button><div id="metaLine" class="small"></div>
     <div class="row2b"><button class="btn ghost" id="workBtn">Character</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
-    <div class="row2b"><button class="btn ghost" id="setBtn">Settings</button></div>
+    <div class="row2b"><button class="btn ghost" id="setBtn">Settings</button><button class="btn ghost" id="pfBtn0">Personnel File</button></div>
     <div class="row2b"><button class="btn ghost" id="soundBtn">Sound: On</button><button class="btn ghost" id="musicBtn">Music: On</button></div>
   </div>
 </div>
@@ -529,6 +530,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
       <div id="pauseBuild"></div>
     </div>
     <div class="pcbtns"><button class="btn" id="resumeBtn">Resume</button><button class="btn ghost" id="musicBtn2">Music: On</button>
+    <button class="btn ghost" id="pfBtn">Personnel File</button>
     <button class="btn ghost" id="setBtn2">Settings</button>
     <button class="btn ghost" id="quitBtn">Quit to menu</button></div>
   </div>
@@ -620,6 +622,18 @@ html.hoNoGoalTxt #goalLbl{display:none!important}
     <div id="myNote" class="small"></div>
     <div id="myFx" class="small"></div>
     <button class="btn" id="myLeave">Leave</button>
+  </div>
+</div>
+
+<div id="personnel" class="screen hidden">
+  <div class="panel">
+    <h2>Personnel File</h2>
+    <div id="pfWho" class="small"></div>
+    <div id="pfTabs"></div>
+    <input id="pfSearch" class="hidden" type="search" placeholder="Search your file" aria-label="Search your Personnel File">
+    <div id="pfTot" class="small"></div>
+    <div id="pfBody"></div>
+    <button class="btn" id="pfBack">Back</button>
   </div>
 </div>
 
@@ -7219,6 +7233,7 @@ function newRun(level, practice, route) {
     return;
   }
   g.secRun = { memo: false, res: [] }; g.secRoomN = -1; g.secPads = {}; g.memoQ = null; g.secMsg = '';   // Task 15: this run's memo, rescues and pads
+  g.pfRun = null; g.pfRoomN = -1; g.pfQ = null; g.pfSmMsg = null; g.pfX = null; g.pfE = null;   // Task 16: this run's encounters and secret Managers
   if (!route && mapWanted()) route = CampaignMap.forGame({ runId: g.runId, wins: META.wins, secrets: m => secPlan(m) });   // Task 6: a solo campaign walks the branching map (Task 15: with its secret overlay)
   if (route) routeStart(route);   // Task 5: a route (the map's, or a test's) in place of the crossroads
   else { g.stage = 'cross'; enterHub(true); }
@@ -7555,6 +7570,7 @@ function takeDoor(d) {
   if (g.doorTaken || g.trans > 0) return;
   if (d.locked) { if (!g.lockMsgT || g.t - g.lockMsgT > 1.5) { g.lockMsgT = g.t; popMe('LOCKED · ' + RndLounge.LOUNGE.pass.toUpperCase() + ' NEEDED', 'gold'); sfx('nope'); } return; }   // Task 12: a locked Lounge
   g.doorTaken = true; sfx('door');
+  if (d.kind === 'xmgr') { startTrans(() => pfExtraGo(d)); return; }   // Task 16: the optional secret Manager
   if (d.kind === 'stop' || d.kind === 'review') { startTrans(() => enterStop(d.stop, d.from, d.rv)); return; }   // Task 5: on to the next route stop (Task 14: rv, a Review door)
   if (g.scene === 'area') {
     const plan = g.areaPlan || (g.areaPlan = [0, 1, 2]), s = (g.areaStep || 0) + 1;
@@ -19747,14 +19763,14 @@ function areaRoomEnd(won, why) {
   }
   if (won) {
     g.roomsWon++;
-    payRoom((bossRoom ? BOSS_GOLD : mini ? Math.round(BOSS_GOLD / 2) : 3) + (g.twist === 'rich' ? 3 : 0) + cloverGold());
+    payRoom((bossRoom ? BOSS_GOLD : mini ? (g.pfX ? 0 : Math.round(BOSS_GOLD / 2)) : 3) + (g.twist === 'rich' ? 3 : 0) + cloverGold());
     if (g.roomHits === 0) g.clean++;
     if (!mini && !bossRoom) loungeEarn();   // Task 12
     g.score += (bossRoom ? 2000 : mini ? 1200 : 600) + Math.max(0, Math.round(600 - 10 * g.roomT));
     if (mini) {
       banner(A.mini.name.toUpperCase() + ' DOWN', '', g.stars, 1.6);
       sfx('boom');
-      g.queue = ['gift']; g.reward = null;
+      g.queue = pfMiniQueue(g.pfX ? [] : ['gift']); g.reward = null;   // Task 16: secret Managers settle here
       g.outT = 1.2;
       if (A.roomEnd) A.roomEnd(won);
       return;
@@ -19986,10 +20002,11 @@ function enterStop(i, from, rv, ot) {
     const key = riskStopKey(i), v = rv ? rvAt(i) : null;
     if (v && v.key === rv) (R.rv || (R.rv = {}))[key] = rv; else if (R.rv) delete R.rv[key];
   }
+  pfStandIn(i);   // Task 16: after an unmasking, the next Manager is an impostor (the same stop, counted once)
   if (S.z && R.seen.indexOf(S.z) < 0) { g.stopPrimer = S.t === 'mini' || S.t === 'boss' ? STOP_PRIMER[S.z] || '' : ''; R.seen.push(S.z); } else g.stopPrimer = '';
   g.stopNew = true;
   g.mini = false; g.miniDone = false; g.afterBoss = false; g.winT = 0; g.queue = []; g.reward = null; g.bounty = false; g.doorTaken = false;
-  g.twist = null; g.eliteDone = false; g.step = 0; g.areaStep = 0; g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.rvar = 0; g.crawlLen = 3; g.areaRoom = 0;   // areaRoom 3 left over would add boss health to Crawl foes
+  g.pfX = null; g.twist = null; g.eliteDone = false; g.step = 0; g.areaStep = 0; g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.rvar = 0; g.crawlLen = 3; g.areaRoom = 0;   // areaRoom 3 left over would add boss health to Crawl foes
   g.areaN = g.areasDone.length;
   for (const pl of g.ps) if (pl.wg && pl.wg.on) wgVoid(pl);   // Task 14: a Wager never outlives its Room
   mysArrive();   // Task 13: a delivery reaching its Utility Closet, a folder's Director coming up
@@ -20045,11 +20062,13 @@ function stopSettle(won) {
 }
 function stopClear(won) {
   if (!routeOn()) return false;
+  g.pfX = null;   // Task 16: back from an optional extra fight: the stop settled before it, so this settle adds nothing
   stopSettle(won);
   const nx = routeNext();
   if (!nx.length) { startTrans(() => endRun(true)); return true; }
   const from = g.route.at;
-  g.nextDoors = riskStopDoors(nx, i => secTag(stopDoor(i), from));   // Task 15: a revealed secret exit is a fourth door; Task 14: a Performance Review door beside a fight's door
+  g.nextDoors = riskStopDoors(nx, i => secTag(stopDoor(i), from));
+  { const xd = pfExtraDoor(from); if (xd && g.nextDoors.length < 4) g.nextDoors.push(xd); }   // Task 16: an optional unmarked elevator   // Task 15: a revealed secret exit is a fourth door; Task 14: a Performance Review door beside a fight's door
   if (g.scene !== 'hub' && openRoomDoors()) return true;
   const go = nx.find(i => !(g.route.stops[i].t === 'lounge' && !loungeOpen()));   // Task 12: never straight into a locked Lounge
   startTrans(() => enterStop(go === undefined ? nx[0] : go));
@@ -22063,6 +22082,7 @@ function otGift() {
   const R = g.route, r = OptionalRisk.payOnce(R.otPaid, (g.runId || 'run') + ':' + riskStopKey(R.at) + ':ot');
   if (!r.ok) return false;
   R.otPaid = r.paid;
+  pfOt((g.runId || 'run') + ':' + riskStopKey(R.at));   // Task 16: an Overtime finished, counted once
   g.queue.push('gift');
   popMe('OVERTIME BONUS', 'gold');
   return true;
@@ -22913,6 +22933,399 @@ const Mystery = (() => {
   return { VERSION, CATS, CAT_NAME, NUM, ENTRIES: ENTRIES.map(e => e.id), FALLBACK: QUIET.id,
     blankRun, blankProf, normRun, normProf, eligible, enter, view, choose, arrive, tick, revalidate, guard, cancel, endRun, bonus, heldSlots, active, entry, depositOf, hash };
 })();
+/* ================= PERSONNEL (Task 16 of BBI-Claude-Tasks-10-18.md) =================
+   personnel.js, copied here as is (node --test personnel.test.cjs checks the copy). BBI-Planning-3-Handoff.md, section 16. */
+// Encounters, the Personnel File and the optional investigation (BBI-Planning-3-Handoff.md, 16; Task 16 of BBI-Claude-Tasks-10-18.md).
+// Pure data and rules: no DOM, no game globals. The game keeps one profile, META.pf (blank() below), saved with the shards, and asks:
+//   encounter(ctx, prof)    what a Room of an Assignment hides: a mimic (friendly, mischievous or hostile, each with an observable tell),
+//                           a disguised employee, a supernatural apparition or the recurring night custodian. Never in a safe place:
+//                           a Break Room (or any service, hub or Mystery) gets null, whatever the seed
+//   meet / unmask / ...     what each encounter writes on the profile, once per run where it matters
+//   secret management       two secret Managers: one replaces a compatible Manager on the route (the stop still counts once, as the
+//                           Manager it stands in for), one is an optional extra behind an unmarked elevator (counts toward nothing).
+//                           Each has a first-time unlock and a distinct repeatable reward, settled once per fight
+//   rewards                 every reward the File can show, checked against the game's item registry: what the registry lacks is
+//                           content still pending, never granted or listed as owned
+//   accomplishments         twelve families, each wired to a real record or event; thresholds are configurable examples (pending 4.5)
+//   the investigation       the Corporate Conspiracy: five linked clues found across runs in any order, visible progress once begun,
+//                           a missed clue recoverable at the Crossroads in a later run, no effect on promotions. The ending stays open
+//   the File                nine sections built from records the game passes in, with public, classified (a hint), redacted (a black
+//                           bar, counted) and unlisted (absent until found: no label, total, search hit or badge) entries
+// Names of roles (the night custodian) and every number here are illustrative or provisional, pending design (Phase 4.5).
+const Personnel = (() => {
+  const VERSION = 1;
+  const VIS = Object.freeze(['public', 'classified', 'redacted', 'unlisted']);
+  // places no encounter ever appears in: every service (the Break Room first), hub, Mystery, the time clock and the management fights
+  const SAFE = Object.freeze({ break: 1, breakroom: 1, merchant: 1, rnd: 1, lounge: 1, lostfound: 1, mystery: 1, hub: 1, cross: 1, clock: 1, chair: 1, mini: 1, boss: 1 });
+  const NUM = Object.freeze({   // provisional
+    chance: 60,            // % of Assignments with an encounter in one of their Rooms
+    giftGold: 8, giftHeal: 0.15,
+    snatch: 6, snatchBonus: 3, snatchHops: 1,
+    biteDmg: 0.6, biteEvery: 1.2, biteRange: 1.15, biteHp: 36, biteGold: 12,
+    regularGold: 6,
+    secretGold: { impostor: 15, elevator: 12 },
+    hist: 24,
+  });
+  const PROPS = Object.freeze({
+    vending: Object.freeze({ name: 'vending machine', w: 0.4, d: 0.32, h: 1.5 }),
+    desk: Object.freeze({ name: 'office desk', w: 0.6, d: 0.36, h: 0.75 }),
+    elevator: Object.freeze({ name: 'unmarked elevator', w: 0.6, d: 0.2, h: 1.9 }),
+  });
+  // a temperament's tell is what a careful player can see before touching it; its label shows only once the profile learned it
+  const TEMPER = Object.freeze({
+    friendly: Object.freeze({ label: 'Friendly mimic', tell: 'its lights blink green in slow pairs and it hums', act: 'gift' }),
+    mischievous: Object.freeze({ label: 'Mischievous mimic', tell: 'it twitches and shuffles a little when nobody is close', act: 'snatch' }),
+    hostile: Object.freeze({ label: 'Hostile mimic', tell: 'a red glow leaks from its seams and it swells as if breathing', act: 'bite' }),
+  });
+  const TEMPERS = Object.freeze(Object.keys(TEMPER));
+  const KINDS = Object.freeze({
+    mimic: 'Mimic',
+    disguise: 'Disguised employee',
+    spirit: 'Supernatural encounter',
+    regular: 'Recurring character',
+  });
+  const DISGUISE = Object.freeze({ tell: 'their shadow has a tail', reveal: 'A y\u014dkai in an employee badge' });
+  const SPIRIT = Object.freeze({ tell: 'the lights dim and something pale drifts near the wall', name: 'A cold spot' });
+  // the recurring character: one role, stages that move only when you help, each stage remembering your last choice
+  const REGULAR = Object.freeze({
+    id: 'custodian', name: 'The night custodian',
+    stages: Object.freeze([
+      Object.freeze({ ask: 'is hunting for a lost key ring under the furniture.', help: 'Help look', thanks: 'You find the keys. They press a few coins on you.' }),
+      Object.freeze({ ask: 'remembers you and shows you how to read the furniture: mimics give themselves away.', help: 'Listen', thanks: 'Tip noted in your Training Manual: mimic tells.' }),
+      Object.freeze({ ask: 'whispers that one lift in this building stops between floors, and someone up there keeps files.', help: 'Ask more', thanks: 'A clue for your Confidential Files, and an unmarked elevator to watch for.' }),
+      Object.freeze({ ask: 'calls you a regular now.', help: 'Chat', thanks: 'A new title: Night Shift Regular.' }),
+    ]),
+  });
+
+  /* ----- small helpers ----- */
+  function u32(n) { return (Number(n) >>> 0); }
+  function hash(str) { let h = 0x811c9dc5; const s = String(str); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h >>> 0; }
+  const isStr = (s, n) => typeof s === 'string' && s.length > 0 && s.length <= (n || 60);
+  const int = (v, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; };
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  /* ----- the profile ----- */
+  function blank() {
+    return { v: VERSION, enc: {}, reg: { stage: 0, met: 0, last: '', choice: '', runs: [] }, unm: 0, spirit: 0, sm: {}, acc: {}, c: {}, ids: [],
+      titles: [], title: '', learned: {}, cons: { found: {}, seen: {}, miss: [] }, hist: [], fn: {} };
+  }
+  const ACC_IDS = () => ACC.map(a => a.id);
+  function clean(d) {
+    const o = blank();
+    if (!d || typeof d !== 'object') return o;
+    if (d.enc && typeof d.enc === 'object') for (const k in d.enc) if (isStr(k, 30)) o.enc[k] = int(d.enc[k], 0, 9999);
+    if (d.reg && typeof d.reg === 'object') {
+      o.reg.stage = int(d.reg.stage, 0, REGULAR.stages.length); o.reg.met = int(d.reg.met, 0, 9999);
+      o.reg.last = isStr(d.reg.last, 60) ? d.reg.last : ''; o.reg.choice = d.reg.choice === 'help' || d.reg.choice === 'pass' ? d.reg.choice : '';
+      o.reg.runs = (Array.isArray(d.reg.runs) ? d.reg.runs : []).filter(x => isStr(x, 60)).slice(-32);
+    }
+    o.unm = int(d.unm, 0, 9999); o.spirit = int(d.spirit, 0, 9999);
+    if (d.sm && typeof d.sm === 'object') for (const k in d.sm) {
+      const s = d.sm[k]; if (!BY_SM[k] || !s || typeof s !== 'object') continue;
+      o.sm[k] = { first: s.first ? 1 : 0, n: int(s.n, 0, 9999), keys: (Array.isArray(s.keys) ? s.keys : []).filter(x => isStr(x, 80)).slice(-64) };
+    }
+    if (d.acc && typeof d.acc === 'object') for (const k in d.acc) if (isStr(k, 30)) o.acc[k] = 1;   // unknown ids kept: a newer build's survive
+    if (d.c && typeof d.c === 'object') for (const k in d.c) if (isStr(k, 30)) o.c[k] = int(d.c[k], 0, 1e7);
+    o.ids = (Array.isArray(d.ids) ? d.ids : []).filter(x => isStr(x, 90)).slice(-400);
+    o.titles = (Array.isArray(d.titles) ? d.titles : []).filter(x => isStr(x, 30)).filter((x, i, l) => l.indexOf(x) === i).slice(0, 64);
+    o.title = isStr(d.title, 30) && o.titles.indexOf(d.title) >= 0 ? d.title : '';
+    if (d.learned && typeof d.learned === 'object') for (const k in d.learned) if (isStr(k, 30)) o.learned[k] = 1;
+    if (d.fn && typeof d.fn === 'object') for (const k in d.fn) if (isStr(k, 30)) o.fn[k] = 1;
+    if (d.cons && typeof d.cons === 'object') {
+      const C = d.cons;
+      if (C.found && typeof C.found === 'object') for (const k in C.found) { const i = int(k, -1, CLUES.length - 1); if (i >= 0 && String(i) === k) o.cons.found[k] = isStr(C.found[k], 60) ? C.found[k] : '?'; }
+      if (C.seen && typeof C.seen === 'object') for (const k in C.seen) { const i = int(k, -1, CLUES.length - 1); if (i >= 0 && String(i) === k && !o.cons.found[k]) o.cons.seen[k] = isStr(C.seen[k], 60) ? C.seen[k] : '?'; }
+      o.cons.miss = (Array.isArray(C.miss) ? C.miss : []).map(x => int(x, -1, CLUES.length - 1)).filter((x, i, l) => x >= 0 && !o.cons.found[x] && l.indexOf(x) === i);
+    }
+    o.hist = (Array.isArray(d.hist) ? d.hist : []).filter(h => h && typeof h === 'object' && isStr(h.id, 60)).slice(-NUM.hist)
+      .map(h => ({ id: h.id, end: h.end === 'win' ? 'win' : 'lose', n: int(h.n, 0, 99999), rooms: int(h.rooms, 0, 9999), kills: int(h.kills, 0, 99999), reach: isStr(h.reach, 40) ? h.reach : '', mode: isStr(h.mode, 16) ? h.mode : 'solo' }));
+    return o;
+  }
+  // a counted event: true the first time this key is seen (keys survive reloads, so a repeated settle adds nothing)
+  function once(P, key) { if (P.ids.indexOf(key) >= 0) return false; P.ids.push(key); if (P.ids.length > 400) P.ids.splice(0, P.ids.length - 400); return true; }
+  function bump(prof, stat, n, key) {
+    const P = clean(prof);
+    if (key && !once(P, 'c:' + stat + ':' + key)) return { prof: P, counted: false };
+    P.c[stat] = int((P.c[stat] | 0) + (n === undefined ? 1 : n), 0, 1e7);
+    return { prof: P, counted: true };
+  }
+
+  /* ----- encounters ----- */
+  // ctx: { stop (stop type or stage), scene, view, key (stable for this Assignment on every co-op twin), rooms (Rooms in it), room (this
+  // Room's index), noProp (the zone's Rooms cannot hold a floor prop), regularOk (the custodian may come: once per run) }
+  function safe(ctx) { const c = ctx || {}; return !!(SAFE[c.stop] || SAFE[c.stage] || c.scene === 'hub' || c.safe); }
+  function encounter(ctx, prof) {
+    const c = ctx || {};
+    if (safe(c) || c.stop !== 'stretch' || c.view !== 'top' || !isStr(c.key, 120)) return null;
+    const rooms = int(c.rooms, 1, 9), h = hash('enc:' + c.key);
+    if (h % 100 >= NUM.chance) return null;
+    const room = (h >>> 8) % rooms; if (int(c.room, 0, 99) !== room) return null;
+    const P = prof || blank(), seen = k => (P.enc && P.enc[k]) | 0;
+    // unseen kinds first, then the least met; the custodian only where allowed
+    const opts = [];
+    for (const t of TEMPERS) if (!c.noProp) opts.push({ kind: 'mimic', temper: t, k: 'mimic:' + t });
+    opts.push({ kind: 'disguise', k: 'disguise' }, { kind: 'spirit', k: 'spirit' });
+    if (c.regularOk && P.reg && P.reg.stage < REGULAR.stages.length) opts.push({ kind: 'regular', k: 'regular' });
+    const low = Math.min.apply(null, opts.map(o => seen(o.k)));
+    const pool = opts.filter(o => seen(o.k) === low);
+    const pick = pool[(h >>> 16) % pool.length];
+    const props = ['vending', 'desk'];
+    return Object.assign({ room, at: [((h >>> 3) % 7 - 3) / 4, ((h >>> 11) % 5 - 2) / 4] }, pick, pick.kind === 'mimic' ? { prop: props[(h >>> 20) % props.length] } : {});
+  }
+  // a hero met an encounter (counted once per Assignment key); a temperament's tell is learned when it is met
+  function met(prof, e, key) {
+    const P = clean(prof);
+    if (!e || !once(P, 'enc:' + key)) return { prof: P, first: false };
+    const first = !(P.enc[e.k] | 0);
+    P.enc[e.k] = int((P.enc[e.k] | 0) + 1, 0, 9999);
+    if (e.kind === 'mimic') P.learned[e.temper] = 1;
+    return { prof: P, first };
+  }
+  // what a mimic does when touched (the game applies it): friendly gives, mischievous snatches and runs, hostile bites until broken
+  function mimicAct(temper) { const T = TEMPER[temper]; return T ? T.act : null; }
+  function tellLabel(prof, temper) { const P = prof || blank(); return P.fn && P.fn.tellguide && P.learned && P.learned[temper] ? TEMPER[temper].label : ''; }
+  function unmask(prof, key) { const P = clean(prof); if (!once(P, 'unm:' + key)) return { prof: P, first: false, counted: false }; const first = !P.unm; P.unm++; return { prof: P, first, counted: true }; }
+  function spiritSeen(prof, key) { const P = clean(prof); if (!once(P, 'spi:' + key)) return { prof: P, counted: false }; P.spirit++; return { prof: P, counted: true }; }
+  // the night custodian: one meeting per run. help moves the stage on and gives that stage's reward; pass keeps the stage, remembered
+  function meet(prof, choice, runId) {
+    const P = clean(prof), R = P.reg, run = String(runId || '').slice(0, 60);
+    if (!run || R.runs.indexOf(run) >= 0 || R.stage >= REGULAR.stages.length || (choice !== 'help' && choice !== 'pass')) return { prof: P, ok: false, stage: R.stage, gave: [] };
+    R.runs.push(run); R.runs = R.runs.slice(-32); R.met++; R.last = run; R.choice = choice;
+    const gave = [];
+    if (choice === 'help') {
+      const s = R.stage; R.stage++;
+      if (s === 0) gave.push({ t: 'gold', n: NUM.regularGold });
+      if (s === 1) { P.learned.manual = 1; gave.push({ t: 'manual', id: 'tells' }); }
+      if (s === 2) { gave.push({ t: 'clue', k: 2 }, { t: 'unlock', id: 'elevator' }); }
+      if (s === 3) { gave.push({ t: 'title', id: 'regular' }); if (P.titles.indexOf('regular') < 0) P.titles.push('regular'); }
+    }
+    return { prof: P, ok: true, stage: R.stage, gave };
+  }
+  // what the custodian says now: a returning player hears about their last choice
+  function regularLine(prof) {
+    const R = (prof || blank()).reg, S = REGULAR.stages[Math.min(R.stage, REGULAR.stages.length - 1)];
+    const back = R.met ? (R.choice === 'pass' ? 'Busy last time? ' : 'Good to see you again. ') : '';
+    return { done: R.stage >= REGULAR.stages.length, text: back + REGULAR.name + ' ' + S.ask, help: S.help, thanks: S.thanks };
+  }
+
+  /* ----- secret management ----- */
+  const SECRET_MGMT = Object.freeze([
+    Object.freeze({ id: 'impostor', mode: 'replace', tier: 'mini', name: 'The Impostor Manager',
+      how: 'Unmask a disguised employee in an Assignment: the next Manager on your route is not who their sign says.',
+      first: Object.freeze([{ t: 'title', id: 'impostor' }, { t: 'disc', id: 'impostor' }, { t: 'clue', k: 3 }, { t: 'charm', id: 'x-forged-badge' }]),
+      repeat: Object.freeze([{ t: 'gold', n: NUM.secretGold.impostor }, { t: 'charm', pool: true }]) }),
+    Object.freeze({ id: 'elevator', mode: 'extra', tier: 'mini', name: 'Between Floors',
+      how: 'Once the night custodian tells you about it, an unmarked elevator can wait at the end of an Assignment.',
+      first: Object.freeze([{ t: 'title', id: 'between' }, { t: 'disc', id: 'between-floors' }, { t: 'power', id: 'x-audit-trail' }]),
+      repeat: Object.freeze([{ t: 'gold', n: NUM.secretGold.elevator }, { t: 'charm', pool: true }]) }),
+  ]);
+  const BY_SM = {}; SECRET_MGMT.forEach(s => { BY_SM[s.id] = s; });
+  // a stand-in for a Manager stop: another zone's Manager that is nowhere else on the route (no duplicate opponent); null on a shortage
+  function standIn(zone, routeZones, roster, seed) {
+    const used = new Set((routeZones || []).concat([zone]));
+    const pool = (roster || []).filter(z => !used.has(z));
+    return pool.length ? pool[hash('sm:' + seed + ':' + zone) % pool.length] : null;
+  }
+  // how many fights of each tier a run's settled fights count: a replacement counts as its stop (once), an optional extra not at all
+  function tierCount(fights) {
+    const out = { mini: 0, main: 0, chairman: 0 }, seen = new Set();
+    for (const f of fights || []) {
+      if (!f || f.extra || !out.hasOwnProperty(f.tier) || seen.has(f.stop)) continue;
+      seen.add(f.stop); out[f.tier]++;
+    }
+    return out;
+  }
+  // a secret Manager beaten: the first time unlocks, every time after pays the repeat reward; one settle per fight key
+  function settle(prof, id, key) {
+    const P = clean(prof), S = BY_SM[id];
+    if (!S || !isStr(key, 80)) return { prof: P, counted: false, first: false, grant: [] };
+    const s = P.sm[id] || (P.sm[id] = { first: 0, n: 0, keys: [] });
+    if (s.keys.indexOf(key) >= 0) return { prof: P, counted: false, first: false, grant: [] };
+    s.keys.push(key); s.keys = s.keys.slice(-64); s.n++;
+    const first = !s.first; s.first = 1;
+    const grant = clone(first ? S.first : S.repeat);
+    for (const r of grant) if (r.t === 'title' && P.titles.indexOf(r.id) < 0) P.titles.push(r.id);
+    return { prof: P, counted: true, first, grant };
+  }
+  function smKnown(prof, id) { const s = (prof || blank()).sm[id]; return !!(s && s.first); }
+  function extraOpen(prof) { return ((prof || blank()).reg.stage | 0) >= 3 || smKnown(prof, 'elevator'); }
+
+  /* ----- rewards and the item registry ----- */
+  // every reward the File can list. type power and charm are checked against the registry the game passes in (reg.powers, reg.charms);
+  // an exclusive one the registry lacks is pending content: never granted, listed only as content awaiting design
+  const TITLES = Object.freeze({
+    regular: 'Night Shift Regular', impostor: 'Impostor Spotter', between: 'Between Floors', veteran: 'Veteran', exterminator: 'Exterminator',
+    sleuth: 'Sleuth', networker: 'Networker', closer: 'The Closer', clockwatcher: 'Clock Watcher', teamplayer: 'Team Player', rival: 'Rival',
+    inventor: 'Inventor', surveyor: 'Surveyor', specialist: 'Specialist', efficient: 'Efficiency Expert', lifer: 'Lifer',
+  });
+  const EXCLUSIVE = Object.freeze({
+    'x-forged-badge': Object.freeze({ type: 'charm', name: 'Forged Badge', from: 'The Impostor Manager, first defeat' }),
+    'x-audit-trail': Object.freeze({ type: 'power', name: 'Audit Trail', from: 'Between Floors, first defeat' }),
+  });
+  function rewardStatus(r, reg) {
+    const R = reg || {};
+    if (!r) return 'pending';
+    if (r.t === 'power') return r.id && R.powers && R.powers[r.id] ? 'live' : 'pending';
+    if (r.t === 'charm') return r.pool ? (R.charmPool && R.charmPool.length ? 'live' : 'pending') : r.id && R.charms && R.charms[r.id] ? 'live' : 'pending';
+    if (r.t === 'title') return TITLES[r.id] ? 'live' : 'pending';
+    if (r.t === 'gold' || r.t === 'disc' || r.t === 'clue' || r.t === 'manual' || r.t === 'unlock' || r.t === 'accolade' || r.t === 'fn' || r.t === 'content') return 'live';
+    return 'pending';
+  }
+  // every reward source and its status (16.18): live content versus content awaiting design
+  function inventory(reg) {
+    const out = [];
+    for (const S of SECRET_MGMT) for (const [when, list] of [['first', S.first], ['repeat', S.repeat]]) for (const r of list)
+      out.push({ src: S.id, when, t: r.t, id: r.id || (r.pool ? 'pool' : r.t), name: r.t === 'title' ? TITLES[r.id] : EXCLUSIVE[r.id] ? EXCLUSIVE[r.id].name : r.t === 'charm' ? 'a Charm from the campaign pool' : r.t, status: rewardStatus(r, reg) });
+    for (const a of ACC) out.push({ src: 'acc:' + a.id, when: 'first', t: a.reward.t, id: a.reward.id, name: a.reward.t === 'title' ? TITLES[a.reward.id] : a.reward.name || a.reward.id, status: rewardStatus(a.reward, reg) });
+    return out;
+  }
+  // the grants the game may apply now: pending ones are dropped (and reported), so nothing unregistered reaches a build or the File
+  function grantable(list, reg) { const live = [], pending = []; for (const r of list || []) (rewardStatus(r, reg) === 'live' ? live : pending).push(r); return { live, pending }; }
+
+  /* ----- accomplishments ----- */
+  const FAMS = Object.freeze(['career', 'combat', 'professional', 'experimental', 'exploration', 'investigation', 'social', 'management', 'overtime', 'efficiency', 'cooperation', 'competitive']);
+  const FAM_NAME = Object.freeze({ career: 'Career', combat: 'Combat', professional: 'Professional', experimental: 'Experimental', exploration: 'Exploration', investigation: 'Investigation', social: 'Social', management: 'Management', overtime: 'Overtime', efficiency: 'Efficiency', cooperation: 'Cooperation', competitive: 'Competitive' });
+  // stat: a key of the stats object the game builds (from records and counters). need: an example threshold (configurable, pending 4.5).
+  // reward types: content (new content opens), fn (functionality), title (cosmetic), accolade (prestige). No raw stats here
+  const ACC = Object.freeze([
+    { id: 'first-win', fam: 'career', name: 'First Victory', stat: 'wins', need: 1, vis: 'public', reward: { t: 'accolade', id: 'bronze-career', name: 'Bronze career star' } },
+    { id: 'veteran', fam: 'career', name: 'Veteran', stat: 'wins', need: 5, vis: 'public', reward: { t: 'title', id: 'veteran' } },
+    { id: 'hundred', fam: 'combat', name: 'A Hundred Down', stat: 'kills', need: 100, vis: 'public', reward: { t: 'accolade', id: 'bronze-combat', name: 'Bronze combat star' } },
+    { id: 'thousand', fam: 'combat', name: 'Exterminator', stat: 'kills', need: 1000, vis: 'public', reward: { t: 'title', id: 'exterminator' } },
+    { id: 'assign10', fam: 'professional', name: 'Ten Assignments', stat: 'assign', need: 10, vis: 'public', reward: { t: 'accolade', id: 'bronze-prof', name: 'Bronze professional star' } },
+    { id: 'professions', fam: 'professional', name: 'Every Profession', stat: 'profs', need: 3, vis: 'public', reward: { t: 'title', id: 'specialist' } },
+    { id: 'recipes3', fam: 'experimental', name: 'Three Recipes', stat: 'recipes', need: 3, vis: 'public', reward: { t: 'title', id: 'inventor' } },
+    { id: 'secret1', fam: 'exploration', name: 'Off the Map', stat: 'secrets', need: 1, vis: 'classified', hint: 'Not every way on is on the map.', reward: { t: 'fn', id: 'search', name: 'Search in the Personnel File' } },
+    { id: 'secret4', fam: 'exploration', name: 'Surveyor', stat: 'secrets', need: 4, vis: 'redacted', reward: { t: 'title', id: 'surveyor' } },
+    { id: 'clue1', fam: 'investigation', name: 'Something Is Off', stat: 'clues', need: 1, vis: 'unlisted', reward: { t: 'content', id: 'conspiracy', name: 'The Corporate Conspiracy file opens' } },
+    { id: 'clue5', fam: 'investigation', name: 'Sleuth', stat: 'clues', need: 5, vis: 'unlisted', reward: { t: 'title', id: 'sleuth' } },
+    { id: 'social3', fam: 'social', name: 'Friendly Face', stat: 'social', need: 3, vis: 'public', reward: { t: 'fn', id: 'tellguide', name: 'Mimic tells are labeled once you have learned them' } },
+    { id: 'social10', fam: 'social', name: 'Networker', stat: 'social', need: 10, vis: 'public', reward: { t: 'title', id: 'networker' } },
+    { id: 'mgmt3', fam: 'management', name: 'Middle Management', stat: 'mgmt', need: 3, vis: 'public', reward: { t: 'accolade', id: 'bronze-mgmt', name: 'Bronze management star' } },
+    { id: 'mgmt8', fam: 'management', name: 'The Closer', stat: 'mgmt', need: 8, vis: 'public', reward: { t: 'title', id: 'closer' } },
+    { id: 'secretmgmt', fam: 'management', name: 'Not Who They Seem', stat: 'smgmt', need: 1, vis: 'unlisted', reward: { t: 'accolade', id: 'gold-mgmt', name: 'Gold management star' } },
+    { id: 'ot1', fam: 'overtime', name: 'Clocked Out Late', stat: 'ot', need: 1, vis: 'public', reward: { t: 'title', id: 'clockwatcher' } },
+    { id: 'flawless10', fam: 'efficiency', name: 'Clean Work', stat: 'flawless', need: 10, vis: 'public', reward: { t: 'title', id: 'efficient' } },
+    { id: 'coop1', fam: 'cooperation', name: 'Team Player', stat: 'coop', need: 1, vis: 'public', reward: { t: 'title', id: 'teamplayer' } },
+    { id: 'pvp1', fam: 'competitive', name: 'Rival', stat: 'pvp', need: 1, vis: 'public', reward: { t: 'title', id: 'rival' } },
+    { id: 'lifer', fam: 'career', name: 'Lifer', stat: 'runs', need: 25, vis: 'public', reward: { t: 'title', id: 'lifer' } },
+  ]);
+  const BY_ACC = {}; ACC.forEach(a => { BY_ACC[a.id] = a; });
+  // every accomplishment whose threshold the stats reach is earned once; its reward lands with it (titles and functionality here,
+  // content and accolades are read from acc by the File). Returns the newly earned ones
+  function award(prof, stats, need) {
+    const P = clean(prof), S = stats || {}, earned = [];
+    for (const a of ACC) {
+      const n = need && need[a.id] !== undefined ? need[a.id] : a.need;
+      if (P.acc[a.id] || !((S[a.stat] | 0) >= n)) continue;
+      P.acc[a.id] = 1; earned.push(a.id);
+      if (a.reward.t === 'title' && P.titles.indexOf(a.reward.id) < 0) P.titles.push(a.reward.id);
+      if (a.reward.t === 'fn') P.fn[a.reward.id] = 1;
+    }
+    return { prof: P, earned };
+  }
+  function setTitle(prof, id) { const P = clean(prof); if (id === '' || P.titles.indexOf(id) >= 0) P.title = id || ''; return P; }
+
+  /* ----- the Corporate Conspiracy ----- */
+  // where each clue turns up, and what it points to. Found in any order; each names the next thread to pull. The ending stays open
+  const CLUES = Object.freeze([
+    Object.freeze({ k: 0, name: 'A shredded memo', where: 'inside a friendly vending machine', text: 'Half a memo: "...the floor plans do not match the elevator shafts..."', points: 2 }),
+    Object.freeze({ k: 1, name: 'A badge with no photo', where: 'dropped by an unmasked y\u014dkai', text: 'An employee badge issued to nobody, signed off by a Manager.', points: 3 }),
+    Object.freeze({ k: 2, name: 'Between floors', where: 'from the night custodian', text: 'One elevator stops where no floor is listed.', points: 4 }),
+    Object.freeze({ k: 3, name: 'The impostor\u2019s orders', where: 'carried by the Impostor Manager', text: 'Orders from above the executives, with the signature torn off.', points: 4 }),
+    Object.freeze({ k: 4, name: 'A cold spot', where: 'where something pale drifted', text: 'A former employee\u2019s whisper: "Ask who founded the company."', points: null }),
+  ]);
+  const OPEN = 'The trail leads above the Chief Executive. Who is behind it, and how the file ends, is not written yet.';
+  function clueFind(prof, k, runId) {
+    const P = clean(prof), key = String(k);
+    if (!CLUES[k] || P.cons.found[key]) return { prof: P, first: false };
+    P.cons.found[key] = String(runId || '?').slice(0, 60); delete P.cons.seen[key];
+    P.cons.miss = P.cons.miss.filter(x => x !== k);
+    return { prof: P, first: true };
+  }
+  // a clue was on offer this run (its source appeared) but not yet taken: if the run ends without it, it becomes recoverable
+  function clueSeen(prof, k, runId) { const P = clean(prof), key = String(k); if (CLUES[k] && !P.cons.found[key]) P.cons.seen[key] = String(runId || '?').slice(0, 60); return P; }
+  function clueRunEnd(prof, runId) {
+    const P = clean(prof), run = String(runId || '');
+    for (const key in P.cons.seen) if (!P.cons.found[key] && (!run || P.cons.seen[key] === run) && P.cons.miss.indexOf(+key) < 0) P.cons.miss.push(+key);
+    for (const key in P.cons.seen) if (!run || P.cons.seen[key] === run) delete P.cons.seen[key];
+    return P;
+  }
+  function clueRecover(prof) { const P = prof || blank(); const m = (P.cons.miss || []).filter(k => !P.cons.found[String(k)]); return m.length ? Math.min.apply(null, m) : -1; }
+  function progress(prof) {
+    const P = prof || blank(), found = CLUES.filter(c => P.cons.found[String(c.k)]).map(c => c.k);
+    const started = found.length > 0;
+    const next = started ? CLUES.filter(c => !P.cons.found[String(c.k)]).map(c => c.k) : [];
+    return { started, found, total: started ? CLUES.length : 0, next, done: found.length === CLUES.length, open: found.length === CLUES.length ? OPEN : '' };
+  }
+
+  /* ----- the Personnel File ----- */
+  const SECTIONS = Object.freeze([
+    { id: 'profile', name: 'Employee Profile' }, { id: 'reviews', name: 'Performance Reviews' }, { id: 'manual', name: 'Training Manual' },
+    { id: 'staff', name: 'Employee Directory' }, { id: 'mgmt', name: 'Management Directory' }, { id: 'recipes', name: 'Recipe Book' },
+    { id: 'assets', name: 'Corporate Assets' }, { id: 'conf', name: 'Confidential Files' }, { id: 'history', name: 'Employment History' },
+  ]);
+  const BAR = '\u2588\u2588\u2588\u2588\u2588\u2588';
+  // one entry: label, text, vis (public, classified, redacted, unlisted), found (the profile has it: shown in full whatever its vis),
+  // hint (what a classified entry shows instead of its text)
+  function entry(label, text, vis, found, hint) { return { label: String(label), text: String(text || ''), vis: VIS.indexOf(vis) >= 0 ? vis : 'public', found: !!found, hint: hint || '' }; }
+  // what the player sees: found entries in full; public ones in full; classified ones by label and hint; redacted ones as bars (counted);
+  // unlisted ones not at all (no label, no line, no count)
+  function view(entries) {
+    const out = [];
+    for (const e of entries || []) {
+      if (e.found || e.vis === 'public') out.push({ label: e.label, text: e.text, state: e.found ? 'found' : 'public' });
+      else if (e.vis === 'classified') out.push({ label: e.label, text: e.hint || 'Classified.', state: 'classified' });
+      else if (e.vis === 'redacted') out.push({ label: BAR, text: BAR + ' ' + BAR, state: 'redacted' });
+    }
+    return out;
+  }
+  // totals that never count an unlisted entry the profile has not found
+  function totals(entries) {
+    let listed = 0, known = 0;
+    for (const e of entries || []) { if (!e.found && e.vis === 'unlisted') continue; listed++; if (e.found) known++; }
+    return { listed, known };
+  }
+  // search over what is visible only (labels and texts a player can read now)
+  function search(sections, q) {
+    const s = String(q || '').trim().toLowerCase(); if (!s) return [];
+    const out = [];
+    for (const S of sections || []) for (const e of view(S.entries)) if (e.state !== 'redacted' && (e.label + ' ' + e.text).toLowerCase().indexOf(s) >= 0) out.push({ sec: S.id, label: e.label });
+    return out;
+  }
+  // the accomplishment list as File entries (unlisted ones stay out until earned; a classified one shows its hint)
+  function accEntries(prof, stats, need) {
+    const P = prof || blank(), S = stats || {};
+    return ACC.map(a => {
+      const n = need && need[a.id] !== undefined ? need[a.id] : a.need, got = !!P.acc[a.id];
+      const rw = a.reward.t === 'title' ? 'Title: ' + TITLES[a.reward.id] : a.reward.name;
+      return Object.assign(entry(FAM_NAME[a.fam] + ' \u00b7 ' + a.name, (got ? 'Earned. ' : 'Progress ' + Math.min(n, S[a.stat] | 0) + ' of ' + n + '. ') + 'Reward: ' + rw, a.vis, got, a.hint), { fam: a.fam, id: a.id });
+    });
+  }
+  // the investigation's File entries: unlisted until the first clue; then every clue is listed (found ones in full, the rest redacted)
+  function clueEntries(prof) {
+    const P = prof || blank(), pr = progress(P);
+    if (!pr.started) return CLUES.map(c => entry(c.name, c.text, 'unlisted', false));
+    const out = CLUES.map(c => entry('Clue ' + (c.k + 1) + ' \u00b7 ' + c.name, c.text + (c.points !== null ? ' (Points to clue ' + (c.points + 1) + '.)' : ''), 'redacted', !!P.cons.found[String(c.k)]));
+    const miss = clueRecover(P);
+    if (miss >= 0) out.push(entry('Missed clue on file', 'Records at the Crossroads has a copy of clue ' + (miss + 1) + ' for your next visit.', 'public', true));
+    if (pr.done) out.push(entry('Conclusion', OPEN, 'public', true));
+    return out;
+  }
+
+  /* ----- Employment History ----- */
+  function histAdd(prof, h) {
+    const P = clean(prof); if (!h || !isStr(h.id, 60) || P.hist.some(x => x.id === h.id)) return { prof: P, added: false };
+    P.hist.push({ id: h.id, end: h.end === 'win' ? 'win' : 'lose', n: int(h.n, 0, 99999), rooms: int(h.rooms, 0, 9999), kills: int(h.kills, 0, 99999), reach: isStr(h.reach, 40) ? h.reach : '', mode: isStr(h.mode, 16) ? h.mode : 'solo' });
+    P.hist = P.hist.slice(-NUM.hist);
+    return { prof: P, added: true };
+  }
+
+  return { VERSION, VIS, SAFE, NUM, PROPS, TEMPER, TEMPERS, KINDS, DISGUISE, SPIRIT, REGULAR, SECRET_MGMT, TITLES, EXCLUSIVE, FAMS, FAM_NAME, ACC, CLUES, OPEN, SECTIONS, BAR,
+    blank, clean, once, bump, safe, encounter, met, mimicAct, tellLabel, unmask, spiritSeen, meet, regularLine,
+    standIn, tierCount, settle, smKnown, extraOpen, rewardStatus, inventory, grantable, award, setTitle,
+    clueFind, clueSeen, clueRunEnd, clueRecover, progress, entry, view, totals, search, accEntries, clueEntries, histAdd, hash, accIds: ACC_IDS };
+})();
 /* ================= SHARED DOOR VOTES (Task 8 of BBI-Claude-Tasks.md) =================
    door-votes.js, copied here as is (node --test door-votes.test.cjs checks the copy). BBI-World-Map-Plan.md, "Shared choices". */
 // Shared door votes from BBI-World-Map-Plan.md ("Shared choices") and BBI-Claude-Tasks.md Task 8. Pure rules: no DOM, no game globals.
@@ -23259,6 +23672,7 @@ function secHub() {
   g.secPads = {};
   if (g.stage === 'lostfound') for (const s of g.signs) if (s.el.classList.contains('shop')) s.el.innerHTML = '<b>LOST &amp; FOUND</b>step on the mat';
   if (secCross()) secCrossBuild();
+  pfCrossBuild();   // Task 16: the Personnel File desk and a missed clue's copy
   if (rsBallotOn()) rsDraw();   // Task 17: the YES and NO pads of a Restructuring vote
   const cm = secMap(); if (!cm) return;
   const sp = g.route.sp || (g.route.sp = { lampT: 0, lift: 0, liftT: 0, dials: [0, 0, 0] });
@@ -23321,6 +23735,7 @@ function secStep(key, x, z, r) {
 /* every hub step: the puzzles here and the side door. true when a door was taken */
 function secHubTick(dt) {
   if (g.mwFinal || !secLocal()) return false;
+  pfHubTick();   // Task 16
   if (!secShared() && secCross() && CampaignSecrets.variants(secDisc()).filter(v => v.unlocked).length > 1 && secStep('switch', SEC_SWITCH[0], SEC_SWITCH[1], 0.45)) {   // Task 17: a shared run shows the plain Crossroads
     if (discSave(d => CampaignSecrets.crossNext(d))) { const keep = g.secPads; enterHubDress(); g.secPads = keep; sfx('pick'); banner(CampaignSecrets.crossLook(secDisc()).name.toUpperCase(), 'The Crossroads looks different. Nothing else changes.', 0, 1.8); }
   }
@@ -23466,7 +23881,7 @@ function secMemoTick() {
   if (discSave(d => CampaignSecrets.addMemo(d, k))) g.memoQ = 'MEMO FOUND · ' + CampaignSecrets.memoText(k) + '. Records at the Crossroads keeps it.';
 }
 function secTick(dt) {
-  secRoomTick(dt); secMemoTick();
+  secRoomTick(dt); secMemoTick(); pfTick(dt);   // Task 16: Room encounters and the File's notices
   if (g.memoQ && g.trans <= 0 && !(g.bannerT > 0.4)) { banner('MEMO', g.memoQ, 0, 3); g.memoQ = null; }
 }
 /* the run ends: its cleared and skipped Assignments join the profile's lifetime counts (the milestone rule) */
@@ -23739,9 +24154,439 @@ function updateAreaScene(dt, c) {
   if (g.rdoors) tickDoors(dt);
 }
 
+/* ================= ENCOUNTERS, THE PERSONNEL FILE AND THE INVESTIGATION (Task 16 of BBI-Claude-Tasks-10-18.md, BBI-Planning-3-Handoff.md 16) =================
+   The rules are Personnel (personnel.js, above). META.pf is the profile (Personnel.blank), saved with the shards. Here the game side:
+     Room encounters     in some Assignments one Room holds an encounter (Personnel.encounter: seeded from the Assignment, unseen kinds
+                         first): a mimic prop (vending machine or office desk) that is friendly (gives), mischievous (snatches gold and runs:
+                         catch it) or hostile (bites when you come close: break it), each with a tell you can see before touching it; a
+                         disguised employee (their shadow has a tail: walk to them once the Room is won to unmask them); a cold spot
+                         (something pale drifts by a wall); or the night custodian, the recurring character (two pads: help or not now,
+                         remembered next time). Never in a Break Room or any other service, hub, Mystery or management fight. Solo runs only:
+                         co-op and online runs get encounters with Task 17's integration
+     secret management   unmasking a disguised employee makes the next Manager on the route an impostor: another zone's Manager that is
+                         nowhere else on the route stands in (Personnel.standIn). It is still that stop's one Manager fight (it settles once).
+                         Once the custodian has told you, an unmarked elevator can wait among the doors at the end of an Assignment: an
+                         optional Manager fight that pays its own reward and counts toward nothing (no route stop, no shards, no beaten
+                         record, no promotion). Both have a first-time unlock and a repeatable reward (Personnel.settle, once per fight)
+     rewards             checked against the item registry (pfReg: powers, charms, the campaign charm pool). The two exclusive rewards
+                         (a Charm and a Power) are not in the registry yet: they are content pending design, listed as such, never granted
+     the Personnel File  from the pause screen and from a desk pad at the Crossroads (or a map run's opening hub). Nine sections built
+                         from existing records (career, Reviews, the Recipe Book, rescues, discoveries, Mystery cast) and this profile, with
+                         public, classified, redacted and unlisted entries (Personnel.view, totals, search)
+     accomplishments     counted from real events (run ends, kills, Assignments by Profession, Overtime pay, PvP results, encounters) and
+                         records; Personnel.award grants each once, with titles (cosmetic), accolades (prestige), File search and labelled
+                         mimic tells (functionality) and the conspiracy file (content)
+     the investigation   five clues from five sources, in any order; a clue whose source appeared but was left becomes a copy waiting at
+                         the Crossroads in a later run. Promotions read only victories (CampaignMap.career), never this file
+   Provisional numbers: Personnel.NUM. */
+const PFX = { desk: [-1.5, 4.9], req: [-0.2, 5.1], pad: 0.45, roster: ['swarm', 'crucible', 'trials', 'bullet', 'drum', 'vault'] };   // stand-in Managers: top-view arenas (no Crawl room fight, no side-on shaft)
+const pfRG = new THREE.Group(); scene.add(pfRG);
+function pfProf() { if (!META.pf || META.pf.v !== Personnel.VERSION) META.pf = Personnel.clean(META.pf); return META.pf; }
+/* change the profile and save it at once (nothing changes when the save fails) */
+function pfSave(fn) { return metaTry(() => { const d = fn(Personnel.clean(pfProf())); if (!d) return false; META.pf = d; return true; }); }
+function pfLocal() { return secLocal() && (g.ps || []).length === 1 && !coopOn(); }
+function pfRec() { return !g.practice && !(g.route && g.route.test); }   // a practice room or a play-test route records no career counters
+function pfRun() { return g.pfRun || (g.pfRun = { unmask: false, smDone: false, xDone: false, met: false, fights: [], clues: [] }); }
+/* the item registry rewards are checked against */
+function pfReg() { return { powers: PW, charms: CH, charmPool: CAMPAIGN_CHARMS.map(c => c.id) }; }
+function pfTitle(id) { return Personnel.TITLES[id] || ''; }
+/* ----- records the accomplishments read ----- */
+function pfStats() {
+  const P = pfProf(), D = secDisc(), M = META.mys || {}, R = META.risk || {};
+  const profs = Object.keys(P.c).filter(k => /^p_/.test(k) && P.c[k] > 0).length;
+  return { wins: META.wins | 0, runs: META.runs | 0, kills: P.c.kills | 0, assign: P.c.assign | 0, profs, recipes: (META.wk && META.wk.rec ? META.wk.rec.length : 0),
+    secrets: Object.keys(D.found || {}).length + Object.keys(M.disc || {}).length, clues: Personnel.progress(P).found.length,
+    social: ((D.rescued || []).length) + (P.reg.met | 0) + (P.unm | 0) + (P.spirit | 0), mgmt: (R.beat || []).length,
+    smgmt: Object.keys(P.sm).reduce((s, k) => s + (P.sm[k].n | 0), 0), ot: P.c.ot | 0, flawless: P.c.flawless | 0, coop: P.c.coop | 0, pvp: P.c.pvp | 0 };
+}
+function pfAccName(id) { const a = Personnel.ACC.find(x => x.id === id); return a ? a.name : id; }
+/* grant every accomplishment the records now reach (once each, saved) and say so */
+function pfAward(quiet) {
+  let got = [];
+  pfSave(d => { const r = Personnel.award(d, pfStats()); got = r.earned; return got.length ? r.prof : null; });
+  if (got.length && !quiet && g.mode === 'play') g.pfQ = 'ACCOMPLISHMENT · ' + got.map(pfAccName).join(', ') + '. See your Personnel File.';
+  return got;
+}
+/* a counter that moves once per key (keys survive reloads) */
+function pfBump(stat, n, key) { let ok = false; pfSave(d => { const r = Personnel.bump(d, stat, n, key); ok = r.counted; return ok ? r.prof : null; }); return ok; }
+/* ----- clues ----- */
+function pfClue(k) {
+  let first = false; pfSave(d => { const r = Personnel.clueFind(d, k, String(g.runId || '')); first = r.first; return first ? r.prof : null; });
+  if (first) { const C = Personnel.CLUES[k]; g.pfQ = 'CLUE FOUND · ' + C.name + '. ' + C.text; pfAward(); }
+  return first;
+}
+function pfClueSeen(k) { if (!pfProf().cons.found[String(k)]) pfSave(d => Personnel.clueSeen(d, k, String(g.runId || ''))); }
+/* ----- Room encounters ----- */
+function pfClear() {
+  while (pfRG.children.length) { const m = pfRG.children[0]; pfRG.remove(m); if (m.userData && m.userData.vc) m.userData.vc.mat.dispose(); }
+  g.pfE = null;
+}
+function pfCtx() {
+  const S = curStop(), room = S ? secRoomIdx(S) : (g.area ? g.areaStep | 0 : g.step | 0);
+  if (S) return { stop: S.t, stage: g.stage, scene: g.scene, view: g.view, key: 'e:' + (g.runId || '') + ':' + S.id, rooms: S.n, room, noProp: false, regularOk: !pfRun().met && !pfRun().regHere };
+  if (g.route || g.stage === 'cross' || g.area === 'final' || g.mini) return { stop: 'none' };
+  const zz = g.area || CRAWL;
+  return { stop: 'stretch', stage: g.stage, scene: g.scene, view: g.view, key: 'e:' + (g.runId || '') + ':' + zz, rooms: 3, room, regularOk: !pfRun().met && !pfRun().regHere };
+}
+function pfRoomSetup() {
+  pfClear();
+  if (!pfLocal() || g.view !== 'top' || g.mini || g.scene === 'boss' || (g.scene === 'area' && g.areaRoom >= 3) || g.pfX) return;
+  if (g.secRes || g.secGlint) return;   // Task 15's stuck employee or glint has this Room
+  { const S = curStop(), q = S && secPuzzleHere(); if (q && (q.puzzle === 'vent' || q.puzzle === 'glint') && q.room === secRoomIdx(S)) return; }   // or its vent cover
+  const c = pfCtx(), e = Personnel.encounter(c, pfProf()); if (!e) return;
+  if (pfRun().seenKeys && pfRun().seenKeys.indexOf(c.key) >= 0) return;   // met already this run (a Room is never played twice, but be sure)
+  const at = secFree(e.at[0] * (W - 1.6), e.at[1] * (D - 2.0)); if (!at) return;
+  const E = g.pfE = Object.assign({ key: c.key, x: at[0], z: at[1], t: 0, done: false }, e);
+  if (e.kind === 'mimic') {
+    const pp = Personnel.PROPS[e.prop];
+    const pr = addProp('crate', at[0], at[1], { w: pp.w, d: pp.d, h: pp.h, hp: e.temper === 'hostile' ? Personnel.NUM.biteHp : 9999, col: e.prop === 'vending' ? 0x6a7894 : 0x8a6a4a, top: e.prop === 'vending' ? 0xb8c4dc : 0xb89a6a,
+      onBreak: e.temper === 'hostile' ? () => { if (!E.done) pfMimicBroken(E); } : null, data: { pf: e.temper } });
+    E.pr = pr;
+    const G = pr.mesh, lc = e.temper === 'friendly' ? 0x7ef2c0 : e.temper === 'hostile' ? 0xff3d5a : 0xffd166;
+    E.lights = [add(G, geo.box, basic(lc), 0.08, 0.08, 0.04, -0.12, pp.h * 0.7, pp.d + 0.03), add(G, geo.box, basic(lc), 0.08, 0.08, 0.04, 0.12, pp.h * 0.7, pp.d + 0.03)];
+    if (e.temper === 'hostile') E.glow = add(G, geo.box, basic(0xff3d5a, 0.35, true), pp.w * 2 + 0.08, 0.06, pp.d * 2 + 0.08, 0, 0.05, 0);
+    E.home = [at[0], at[1]];
+    const lab = Personnel.tellLabel(pfProf(), e.temper);
+    E.sign = secSign('<b>' + pp.name.toUpperCase() + '</b>' + (lab ? '<span class="tg">' + lab + '</span>' : ''), at[0], pp.h + 0.5, at[1]);
+    if (e.temper === 'friendly' && !pfProf().cons.found['0']) pfClueSeen(0);
+  } else if (e.kind === 'disguise' || e.kind === 'regular') {
+    const zk = zoneKey(); if (!NPCS[zk]) { g.pfE = null; return; }
+    const h = Personnel.hash(c.key + ':who'), n = VC.npc(zk, 1 + (h % 7)); n.position.set(at[0], 0, at[1]); pfRG.add(n); E.n = n;
+    E.ring = add(pfRG, geo.outline, basic(e.kind === 'disguise' ? 0xb06bff : 0x7ef2c0, 0.6), 0.55, 1, 0.55, at[0], 0.03, at[1]);
+    if (e.kind === 'disguise') {   // the tell: a shadow with a tail behind them
+      E.tail = add(pfRG, geo.box, basic(0x1a1430, 0.45, true), 0.12, 0.02, 0.9, at[0] + 0.15, 0.025, at[1] + 0.6);
+      pfClueSeen(1);
+    } else {
+      pfRun().regHere = true;
+      const L = Personnel.regularLine(pfProf());
+      E.pads = [[at[0] - 0.9, at[1] + 1.1], [at[0] + 0.9, at[1] + 1.1]];
+      E.padM = E.pads.map((q, k) => add(pfRG, geo.outline, basic(k ? 0x9aa3c0 : 0x7ef2c0, 0.85), 0.42, 1, 0.42, q[0], 0.03, q[1]));   // two pads: help, not now
+      E.line = L;
+      if ((pfProf().reg.stage | 0) === 2) pfClueSeen(2);
+    }
+    hint(e.kind === 'regular' ? 'Someone is working late in here. Win the Room, then talk to them.' : '');
+  } else if (e.kind === 'spirit') {
+    E.m = add(pfRG, geo.box, basic(0xdff4ff, 0.35, true), 0.5, 1.5, 0.5, at[0], 0.95, at[1]);
+    pfClueSeen(4);
+  }
+  pfRun().cur = c.key;
+}
+/* the Room's encounter as it stands, for signs: the custodian's pads show only once the Room is won */
+function pfSigns() {
+  const E = g.pfE; if (!E || E.kind !== 'regular' || E.signed || !(g.roomDone && g.roomWon === true)) return;
+  E.signed = true;
+  secSign('<b>' + Personnel.REGULAR.name.toUpperCase() + '</b><span class="tg">' + E.line.text + '</span>', E.x, 2.1, E.z, '#7ef2c0');
+  secSign('<b style="color:#7ef2c0">' + E.line.help + '</b>', E.pads[0][0], 0.05, E.pads[0][1]);
+  secSign('<b>Not now</b>', E.pads[1][0], 0.05, E.pads[1][1]);
+}
+function pfNear(E, q, pad) { const pp = E.pr ? Personnel.PROPS[E.prop] : { w: 0.3, d: 0.3 }; return Math.abs(q.x - E.x) < pp.w + (pad || 0.65) && Math.abs(q.z - E.z) < pp.d + (pad || 0.65); }
+function pfMet(E) {
+  let first = false; pfSave(d => { const r = Personnel.met(d, E, E.key); first = r.first; return r.prof; });
+  return first;
+}
+function pfMimicBroken(E) {
+  E.done = true; pfMet(E);
+  g.gold += Personnel.NUM.biteGold; popMe('+' + Personnel.NUM.biteGold + ' gold', 'gold'); sfx('coin');
+  banner('HOSTILE MIMIC', 'It was never a ' + Personnel.PROPS[E.prop].name + '. Broken, it spills ' + Personnel.NUM.biteGold + ' gold.', 0, 2.4);
+  if (E.sign) E.sign.remove();
+  pfAward();
+}
+function pfRoomTick(dt) {
+  const E = g.pfE; if (!E || g.mode !== 'play') return;
+  E.t += dt;
+  const hs = secHeroes(), won = g.roomDone && g.roomWon === true;
+  if (E.kind === 'mimic' && !E.done && E.pr && !E.pr.dead) {
+    const G = E.pr.mesh, near = hs.some(q => Math.hypot(q.x - E.x, q.z - E.z) < 2.6);
+    if (E.temper === 'friendly') { const on = Math.floor(E.t * 1.5) % 2 === 0; E.lights.forEach(m => { m.visible = on; }); }   // slow green pairs
+    else if (E.temper === 'mischievous') { G.rotation.y = near ? 0 : (Math.floor(E.t * 3) % 5 === 0 ? 0.12 * Math.sin(E.t * 40) : 0); G.position.x = E.x + (near ? 0 : 0.03 * Math.sin(E.t * 17)); }   // twitches when nobody is close
+    else { const s = 1 + 0.05 * Math.sin(E.t * 2.4); G.scale.set(s, 1 + 0.08 * Math.sin(E.t * 2.4), s); if (E.glow) E.glow.material.opacity = 0.25 + 0.2 * Math.sin(E.t * 2.4); }   // breathes, red glow
+    const q = hs.find(h => pfNear(E, h));
+    if (q && E.temper === 'hostile') {
+      if (!E.biteT || g.time - E.biteT > Personnel.NUM.biteEvery) {
+        E.biteT = g.time;
+        if (!E.met) { E.met = true; pfMet(E); banner('IT BITES', 'A hostile mimic. Break it to stop it.', 0, 1.8); }
+        G.position.x = E.x + Math.sign(q.x - E.x) * 0.15; G.position.z = E.z + Math.sign(q.z - E.z) * 0.15;
+        hurtPlayer(Personnel.NUM.biteDmg, E.x, E.z, false, q);
+      }
+    } else if (E.temper === 'hostile') { G.position.x = E.x; G.position.z = E.z; }
+    if (q && E.temper === 'friendly') {
+      E.done = true; const first = pfMet(E), p = g.p, hurt = p.hp < p.maxHp * 0.8;
+      if (hurt) heal(Math.round(p.maxHp * Personnel.NUM.giftHeal)); else { g.gold += Personnel.NUM.giftGold; popMe('+' + Personnel.NUM.giftGold + ' gold', 'gold'); }
+      banner('FRIENDLY MIMIC', 'The ' + Personnel.PROPS[E.prop].name + ' was alive all along. It ' + (hurt ? 'patches you up' : 'gives you ' + Personnel.NUM.giftGold + ' gold') + '.' + (first ? ' Its tell is in your Training Manual.' : ''), 0, 2.6);
+      sfx('coin'); pfClue(0); pfAward();
+    }
+    if (q && E.temper === 'mischievous') {
+      if (!E.snatched) {
+        E.snatched = Math.min(g.gold | 0, Personnel.NUM.snatch); g.gold -= E.snatched; pfMet(E);
+        const to = secFree(-E.x * 0.8, -E.z * 0.6) || [E.x, E.z];
+        E.x = to[0]; E.z = to[1]; E.pr.x = to[0]; E.pr.z = to[1]; G.position.set(to[0], 0, to[1]);
+        if (E.sign) { E.sign.remove(); E.sign = secSign('<b>' + Personnel.PROPS[E.prop].name.toUpperCase() + '</b><span class="tg">Catch it!</span>', to[0], Personnel.PROPS[E.prop].h + 0.5, to[1]); }
+        banner('MISCHIEVOUS MIMIC', 'It snatched ' + E.snatched + ' gold and scuttled off. Catch it before you leave the Room.', 0, 2.6); sfx('nope');
+        E.armed = false;
+      } else if (E.armed) {
+        E.done = true; const back = E.snatched + Personnel.NUM.snatchBonus;
+        g.gold += back; popMe('+' + back + ' gold', 'gold'); sfx('coin');
+        banner('CAUGHT IT', 'It gives your gold back, with ' + Personnel.NUM.snatchBonus + ' more for the trouble.', 0, 2.2);
+        pfAward();
+      }
+    } else if (E.temper === 'mischievous' && E.snatched && !q) E.armed = true;
+  }
+  if (E.kind === 'spirit' && E.m) {
+    E.m.position.z = E.z + 0.5 * Math.sin(E.t * 0.7); E.m.material.opacity = 0.18 + 0.15 * Math.abs(Math.sin(E.t * 1.3));
+    if (won && !E.done && hs.some(q => Math.hypot(q.x - E.x, q.z - E.m.position.z) < 0.7)) {
+      E.done = true; pfRG.remove(E.m); E.m = null;
+      pfSave(d => Personnel.spiritSeen(d, E.key).prof); pfMet(E);
+      banner(Personnel.SPIRIT.name.toUpperCase(), 'A chill, a whisper, and it is gone.', 0, 2.4); pfClue(4); pfAward();
+    }
+  }
+  if (E.kind === 'disguise' && E.n) {
+    if (E.tail) E.tail.visible = Math.floor(E.t * 2) % 3 !== 0;
+    if (won && !E.done && hs.some(q => Math.hypot(q.x - E.x, q.z - E.z) < 0.9)) {
+      E.done = true; pfMet(E);
+      let first = false; pfSave(d => { const r = Personnel.unmask(d, E.key); first = r.first; return r.prof; });
+      const R = pfRun(); R.unmask = true;
+      const up = pfImpostorAhead();
+      banner('UNMASKED', Personnel.DISGUISE.reveal + '. "' + (up ? 'Watch the next Manager. They are not who their sign says.' : 'You did not see me.') + '"', 0, 3);
+      rm(E.ring); if (E.tail) rm(E.tail); sfx('door'); pfClue(1); pfAward();
+    }
+  }
+  if (E.kind === 'regular' && E.n && won && !E.done) {
+    pfSigns();
+    E.pads.forEach((q, k) => {
+      if (E.done) return;
+      if (!secStep('pfreg' + k, q[0], q[1], 0.42)) return;
+      const choice = k ? 'pass' : 'help';
+      let r = null; pfSave(d => { r = Personnel.meet(d, choice, String(g.runId || '')); return r.ok ? r.prof : null; });
+      if (!r || !r.ok) return;
+      E.done = true; pfRun().met = true; pfMet(E);
+      for (const x of r.gave) { if (x.t === 'gold') { g.gold += x.n; popMe('+' + x.n + ' gold', 'gold'); } if (x.t === 'clue') pfClue(x.k); }
+      banner(Personnel.REGULAR.name.toUpperCase(), choice === 'help' ? E.line.thanks : 'They nod and get back to work. They will remember.', 0, 2.8);
+      sfx(choice === 'help' ? 'coin' : 'pick'); pfAward();
+    });
+  }
+}
+/* ----- secret management: the impostor stands in for the next Manager ----- */
+function pfImpostorAhead() {
+  const R = g.route; if (!R || !pfLocal()) return false;
+  return R.stops.some((S, i) => S.t === 'mini' && R.done.indexOf(i) < 0 && i !== R.at);
+}
+/* the opponents a stand-in must not repeat: fights already met on this run and every fight still reachable from stop i */
+function pfUsedZones(i, loose) {
+  const R = g.route, out = new Set(), seen = new Set(), todo = loose ? [] : [i];
+  for (const L of R.log) if ((L.t === 'mini' || L.t === 'boss') && L.z) out.add(L.z);
+  while (todo.length) { const j = todo.pop(); if (seen.has(j)) continue; seen.add(j); for (const k of stopNextOf(R, j)) todo.push(k); }
+  for (const j of seen) { const s = R.stops[j]; if (j !== i && s && (s.t === 'mini' || s.t === 'boss')) out.add(s.smFrom || s.z); }
+  return [...out];
+}
+/* enterStop calls this for every stop it loads: a Manager after an unmasking becomes the impostor, once per run */
+function pfStandIn(i) {
+  const R = g.route, S = R && R.stops[i], X = pfRun();
+  if (!S || S.t !== 'mini' || !X.unmask || X.smDone || !pfLocal() || (R.rv && R.rv[riskStopKey(i)])) return false;
+  let z = Personnel.standIn(S.z, pfUsedZones(i), PFX.roster, (g.runId || '') + ':' + S.id);
+  if (!z) { g.pfShort = (g.pfShort | 0) + 1; z = Personnel.standIn(S.z, pfUsedZones(i, true), PFX.roster, (g.runId || '') + ':' + S.id); }   // roster shortage: avoid only the fights already met
+  if (!z) return false;
+  X.smDone = true; S.smFrom = S.z; S.z = z; S.sm = 'impostor';
+  g.pfSmMsg = 'SECRET MANAGEMENT · The sign said ' + stopMiniName(S.smFrom) + '. It is ' + stopMiniName(z) + '.';
+  return true;
+}
+/* the optional extra: one unmarked elevator per run, offered among the doors at the end of an Assignment once the profile knows of it */
+function pfExtraDoor(from) {
+  const R = g.route, S = R && R.stops[from], X = pfRun();
+  if (!S || S.t !== 'stretch' || X.xDone || X.xOffered || !pfLocal() || g.view !== 'top' || !Personnel.extraOpen(pfProf()) || g.roomWon !== true) return null;
+  const z = Personnel.standIn(S.z, pfUsedZones(from), PFX.roster, (g.runId || '') + ':' + S.id + ':x') || Personnel.standIn(S.z, pfUsedZones(from, true), PFX.roster, (g.runId || '') + ':' + S.id + ':x'); if (!z) return null;
+  X.xOffered = true;
+  return { kind: 'xmgr', mz: z, name: 'UNMARKED ELEVATOR', rule: 'Optional · a secret Manager · counts toward nothing', line: 'secret reward, then back to these doors', reward: null, from };
+}
+function pfExtraGo(d) {
+  const X = pfRun(); X.xDone = true;
+  g.pfX = { z: d.mz, key: (g.runId || '') + ':' + (g.route ? g.route.stops[g.route.at].id : 'x') + ':x' };
+  closeDoors();
+  g.mini = false; g.miniDone = false; g.queue = []; g.reward = null;
+  g.areaPlan = [4]; g.areaLen = 1; g.areaStep = 0;
+  enterArea(d.mz, 4);
+  banner('BETWEEN FLOORS', 'The doors open on ' + stopMiniName(d.mz) + '. Nobody will put this on your record.', 0, 2.6);
+}
+/* a Manager room won: the secret ones settle here (the ordinary pick queue comes back changed) */
+function pfMiniQueue(q) {
+  const S = curStop();
+  if (g.pfX) {
+    const X = g.pfX; let r = null;
+    pfSave(d => { r = Personnel.settle(d, 'elevator', X.key); return r.counted ? r.prof : null; });
+    pfRun().fights.push({ stop: 'x:' + X.key, tier: 'mini', extra: true });
+    return pfGrant('Between Floors', r).concat([]);
+  }
+  if (S && S.sm === 'impostor') {
+    let r = null; const key = (g.runId || '') + ':' + S.id;
+    pfSave(d => { r = Personnel.settle(d, 'impostor', key); return r.counted ? r.prof : null; });
+    pfRun().fights.push({ stop: S.id, tier: 'mini' });
+    return q.concat(pfGrant('The Impostor Manager', r));
+  }
+  if (S) pfRun().fights.push({ stop: S.id, tier: 'mini' });
+  return q;
+}
+/* apply a secret Manager's grants: live ones now (gold, titles, discoveries, clues, a Charm pick), pending ones only named */
+function pfGrant(name, r) {
+  if (!r || !r.counted) return [];
+  const G = Personnel.grantable(r.grant, pfReg()), out = [], said = [];
+  for (const x of G.live) {
+    if (x.t === 'gold') { g.gold += x.n; popMe('+' + x.n + ' gold', 'gold'); said.push(x.n + ' gold'); }
+    else if (x.t === 'charm' && x.pool) { out.push('charm'); said.push('a Charm'); }
+    else if (x.t === 'charm' && x.id) { if (placeCharm(x.id) >= 0) said.push(CH[x.id].name); }
+    else if (x.t === 'title') said.push('title ' + pfTitle(x.id));
+    else if (x.t === 'clue') pfClue(x.k);
+    else if (x.t === 'disc') said.push('a discovery');
+  }
+  pfSave(d => { d.c.pending = (d.c.pending | 0) + G.pending.length; return G.pending.length ? d : null; });
+  g.pfQ = (r.first ? 'FIRST TIME · ' : 'AGAIN · ') + name + ': ' + (said.join(', ') || 'noted in your Personnel File') + (G.pending.length ? '. Exclusive reward on file, content pending.' : '.');
+  pfAward();
+  return out;
+}
+/* ----- the Crossroads: the File's desk and a missed clue's copy ----- */
+let pfHG = null;   // the Crossroads desk: its own group in the hub, apart from Task 15's dressing
+function pfPad(x, z, col) { add(pfHG, geo.circle, basic(col, 0.3), PFX.pad, 1, PFX.pad, x, 0.021, z); add(pfHG, geo.outline, basic(col, 0.85), PFX.pad, 1, PFX.pad, x, 0.026, z); }
+function pfCrossBuild() {
+  if (pfHG) while (pfHG.children.length) pfHG.remove(pfHG.children[0]); else { pfHG = new THREE.Group(); hubG.add(pfHG); }
+  if (!secCross() || !pfLocal()) return;
+  add(pfHG, geo.box, lam(0x5a4a6a), 0.7, 0.7, 0.4, PFX.desk[0], 0.35, PFX.desk[1] + 0.5);
+  pfPad(PFX.desk[0], PFX.desk[1], 0xe2c8ff);
+  secSign('<b>PERSONNEL FILE</b><span class="tg">Step here to read it</span>', PFX.desk[0], 0.05, PFX.desk[1]);
+  const k = Personnel.clueRecover(pfProf());
+  if (k >= 0) { pfPad(PFX.req[0], PFX.req[1], 0xffd166); secSign('<b>RECORDS REQUEST</b><span class="tg">A copy of a clue you missed</span>', PFX.req[0], 0.05, PFX.req[1]); }
+}
+function pfHubTick() {
+  if (!secCross() || !pfLocal() || g.ui) return;
+  if (secStep('pfdesk', PFX.desk[0], PFX.desk[1], PFX.pad)) { pfOpen('hub'); return; }
+  const k = Personnel.clueRecover(pfProf());
+  if (k >= 0 && secStep('pfreq', PFX.req[0], PFX.req[1], PFX.pad) && pfClue(k)) { banner('RECORDS REQUEST', 'A copy of clue ' + (k + 1) + ': ' + Personnel.CLUES[k].name + '.', 0, 2.6); enterHubDress(); }
+}
+/* ----- run ends, Overtime, PvP: the career counters (each once per run or match) ----- */
+function pfRunEnd(win) {
+  if (g.practice || versus || g.pvp) return;   // PvP keeps the saved progress exactly as it was (Tasks 1-9)
+  const id = String(g.runId || ''); if (!id) return;
+  pfSave(d => Personnel.clueRunEnd(d, id));
+  if (!pfRec()) return;
+  pfSave(d => {
+    const P = d; if (!Personnel.once(P, 'run:' + id)) return null;
+    P.c.kills = (P.c.kills | 0) + (g.kills | 0); P.c.flawless = (P.c.flawless | 0) + (g.clean | 0);
+    let n = 0; const zs = [];
+    if (g.route) for (const L of g.route.log) { if (L.t === 'stretch' && L.won) { n++; zs.push(L.z); } }
+    else for (const z of g.areasDone) if (z !== 'final') { n++; zs.push(z); }
+    P.c.assign = (P.c.assign | 0) + n;
+    for (const z of zs) { const Z = CampaignMap.zoneInfo(z); if (Z && Z.profession) P.c['p_' + Z.profession] = (P.c['p_' + Z.profession] | 0) + 1; }
+    if ((g.ps || []).length > 1 || coopOn()) P.c.coop = (P.c.coop | 0) + 1;
+    const S = curStop(), reach = g.route ? (S ? stopName(S) : 'the start') : (g.area ? stopZoneName(g.area) : 'the Crossroads');
+    return Personnel.histAdd(P, { id, end: win ? 'win' : 'lose', n: META.runs | 0, rooms: g.roomsWon | 0, kills: g.kills | 0, reach: String(reach).slice(0, 40), mode: (g.ps || []).length > 1 || coopOn() ? 'co-op' : 'solo' }).prof;
+  });
+  pfAward(true);
+}
+function pfOt(key) {
+  if (!pfRec()) return;
+  if (WKNET.on()) { wkEvent('po', { x: key, s: 'ot', id: String(key) }, secHeroes()); return; }   // Task 17: a shared run counts it once confirmed, for each player who was there (no save inside the game step)
+  pfBump('ot', 1, key);
+}
+/* a PvP win: PvP never writes saved progress (Tasks 1-9: no shards, no campaign milestones), so the competitive record is kept in memory
+   and written with the next campaign save. Decision pending (Task 17 / audit): whether PvP may write the Personnel File at once */
+function pfMatch(won, mode) {
+  if (!won) return;
+  const r = Personnel.bump(pfProf(), 'pvp', 1, String(g.runId || '') + ':' + mode + ':' + Math.round(g.time || 0));
+  if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof;
+}
+function pfTick(dt) {
+  if ((g.scene === 'room' || g.scene === 'area') && g.roomN !== g.pfRoomN) { g.pfRoomN = g.roomN; pfRoomSetup(); }
+  if (g.scene !== 'room' && g.scene !== 'area') { if (pfRG.children.length || g.pfE) pfClear(); }
+  else pfRoomTick(dt);
+  if (g.pfSmMsg && g.trans <= 0 && !(g.bannerT > 0.4)) { banner('SECRET MANAGEMENT', g.pfSmMsg.replace(/^SECRET MANAGEMENT · /, ''), 0, 3); g.pfSmMsg = null; }
+  else if (g.pfQ && g.trans <= 0 && !(g.bannerT > 0.4)) { banner('PERSONNEL FILE', g.pfQ, 0, 3); g.pfQ = null; }
+}
+/* ----- the Personnel File screen ----- */
+const PF_UI = { sec: 'profile', from: null, q: '' };
+function pfReviews() {
+  const R = META.risk || { beat: [], rv: [] };
+  return Object.keys(OptionalRisk.REVIEWS).map(k => {
+    const V = OptionalRisk.REVIEWS[k], beat = (R.beat || []).indexOf(k) >= 0, rv = (R.rv || []).indexOf(k) >= 0;
+    return Personnel.entry(V.name + ' \u00b7 Performance Review', (rv ? 'Passed. ' : beat ? 'Open: you beat the ordinary version. ' : '') + V.changes.join(' '), beat ? 'public' : 'classified', rv, 'Beat ' + V.name + ' first to open this Review.');
+  });
+}
+function pfSections() {
+  const P = pfProf(), D = secDisc(), M = META.mys || { cast: {}, disc: {} }, st = pfStats(), E = Personnel.entry, car = CampaignMap.career(META.wins);
+  const S = {};
+  S.profile = [E('Title', P.title ? pfTitle(P.title) : 'None chosen (pick one in Corporate Assets)', 'public', true),
+    E('Seniority', car.victories + ' confirmed ' + (car.victories === 1 ? 'victory' : 'victories') + ' toward ' + car.toward + (car.nextAt !== null ? ' \u00b7 next bracket at ' + car.nextAt : ''), 'public', true),
+    E('Runs', (META.runs | 0) + ' runs \u00b7 best score ' + (META.best | 0) + ' \u00b7 ' + (META.total | 0) + ' lifetime shards', 'public', true)]
+    .concat(Personnel.accEntries(P, st));
+  S.reviews = pfReviews();
+  const L = P.learned || {};
+  S.manual = [E('Moving and fighting', 'Drag or WASD to move, ATTACK to swing, hold to shoot, DASH to dodge.', 'public', true)]
+    .concat(Personnel.TEMPERS.map(t => E(Personnel.TEMPER[t].label, 'Tell: ' + Personnel.TEMPER[t].tell + '.', 'classified', !!L[t], 'Not everything in the office is furniture.')))
+    .concat([E('Disguised employees', 'Tell: ' + Personnel.DISGUISE.tell + '. Walk up to them once the Room is won.', 'classified', P.unm > 0, 'Some staff are not what their badge says.'),
+      E('Cold spots', 'Tell: ' + Personnel.SPIRIT.tell + '.', 'redacted', P.spirit > 0),
+      E('The custodian\u2019s tip', 'Every mimic gives itself away: blinking lights, twitching, or a red breath.', 'redacted', !!L.manual)])
+    .concat(CampaignSecrets.SECRETS.map(s => { const Z = CampaignSecrets.PUZZLES[s.puzzle], st2 = CampaignSecrets.stage(D, s.id); return E(Z.name, Z.solve + (st2 !== 'unknown' ? ' (' + st2 + ')' : ''), s.tier === 'obscure' ? 'unlisted' : 'classified', st2 !== 'unknown', Z.clue); }));
+  S.staff = [E(Personnel.REGULAR.name, P.reg.met ? 'Met ' + P.reg.met + ' time' + (P.reg.met === 1 ? '' : 's') + ' \u00b7 stage ' + P.reg.stage + ' of ' + Personnel.REGULAR.stages.length + (P.reg.choice === 'pass' ? ' \u00b7 you were busy last time' : '') : '', 'classified', P.reg.met > 0, 'Someone works nights in the Assignments.'),
+    E('Unmasked y\u014dkai', P.unm + ' disguised employee' + (P.unm === 1 ? '' : 's') + ' unmasked.', 'unlisted', P.unm > 0)]
+    .concat((D.rescued || []).map(r => E('Rescued ' + (r.sp === 'yokai' ? 'y\u014dkai' : 'employee'), (r.job ? CampaignMap.WORLD.professions[r.job] + ' \u00b7 ' : '') + 'from ' + stopZoneName(r.z), 'public', true)))
+    .concat(Object.keys(M.cast || {}).map(k => E(k === 'whistle' ? 'The Whistleblower' : k, 'Met ' + M.cast[k].n + ' time' + (M.cast[k].n === 1 ? '' : 's') + '.', 'public', true)));
+  const beat = (META.risk && META.risk.beat) || [];
+  S.mgmt = STOP_ZONES.map(z => E('Manager \u00b7 ' + stopMiniName(z), stopZoneName(z) + (beat.indexOf('mini:' + z) >= 0 ? ' \u00b7 beaten' : ' \u00b7 not beaten yet'), 'public', beat.indexOf('mini:' + z) >= 0))
+    .concat(STOP_ZONES.map(z => E('Director \u00b7 ' + stopBossName(z), stopZoneName(z) + (beat.indexOf('main:' + z) >= 0 ? ' \u00b7 beaten' : ' \u00b7 not beaten yet'), 'public', beat.indexOf('main:' + z) >= 0)))
+    .concat([E('Chief Executive \u00b7 The Chairman', beat.indexOf('chair:final') >= 0 ? 'Beaten.' : 'Not beaten yet.', 'public', beat.indexOf('chair:final') >= 0),
+      E('Founder', 'Above the executives. Reserved.', 'classified', false, 'Above the executives. Reserved.')])
+    .concat(Personnel.SECRET_MGMT.map(s => { const x = P.sm[s.id]; return E('Secret \u00b7 ' + s.name, (x ? 'Beaten ' + x.n + ' time' + (x.n === 1 ? '' : 's') + '. ' : '') + s.how, s.id === 'impostor' ? (P.unm > 0 ? 'classified' : 'unlisted') : (Personnel.extraOpen(P) ? 'classified' : 'unlisted'), !!(x && x.first), s.id === 'impostor' ? 'An unmasked y\u014dkai warned you about a Manager.' : 'The custodian mentioned a lift between floors.'); }));
+  S.recipes = (META.wk && META.wk.rec ? META.wk.rec : []).map(id => E(wkRecName(id), PW[id] && PW[id].duo ? 'Duo' : 'Evolution', 'public', true));
+  if (!S.recipes.length) S.recipes = [E('No recipes yet', 'Make an evolution or a Duo in a campaign run.', 'public', true)];
+  const titles = P.titles.map(t => E('Title \u00b7 ' + pfTitle(t), P.title === t ? 'Worn now.' : 'Tap to wear it.', 'public', true));
+  const accolades = Personnel.ACC.filter(a => P.acc[a.id] && a.reward.t === 'accolade').map(a => E('Accolade \u00b7 ' + a.reward.name, a.name, 'public', true));
+  const fns = Personnel.ACC.filter(a => P.acc[a.id] && a.reward.t === 'fn').map(a => E('Perk \u00b7 ' + a.reward.name, a.name, 'public', true));
+  const ex = Object.keys(Personnel.EXCLUSIVE).filter(id => Personnel.SECRET_MGMT.some(s => P.sm[s.id] && P.sm[s.id].first && s.first.some(r => r.id === id)))
+    .map(id => { const X = Personnel.EXCLUSIVE[id], live = Personnel.rewardStatus({ t: X.type, id }, pfReg()) === 'live'; return E('Exclusive ' + (X.type === 'power' ? 'Power' : 'Charm') + ' \u00b7 ' + X.name, live ? 'Unlocked.' : 'Earned from ' + X.from + '. Content pending: not in the game yet.', 'public', true); });
+  const ranks = WORK.filter(w => mlv(w.id) > 0).map(w => E('Workshop \u00b7 ' + w.name, 'Rank ' + mlv(w.id) + ' of ' + w.max, 'public', true));
+  const cross = CampaignSecrets.variants(D).filter(v => v.unlocked && v.id !== 'mundane').map(v => E('Crossroads \u00b7 ' + v.name, 'Unlocked variant.', 'public', true));
+  S.assets = titles.concat(accolades, fns, ex, ranks, cross);
+  if (!S.assets.length) S.assets = [E('Nothing on file yet', 'Titles, accolades and perks from accomplishments land here.', 'public', true)];
+  S.conf = Personnel.clueEntries(P)
+    .concat(CampaignSecrets.SECRETS.map(s => E('Discovery \u00b7 ' + s.name, CampaignSecrets.FORMS[s.form], 'unlisted', !!(D.found && D.found[s.id]))))
+    .concat(Object.keys(M.disc || {}).map(k => E('Discovery \u00b7 ' + k, 'From a Mystery.', 'public', true)))
+    .concat(Personnel.SECRET_MGMT.map(s => E('Discovery \u00b7 ' + s.name, 'Secret management found.', 'unlisted', Personnel.smKnown(P, s.id))));
+  S.history = P.hist.slice().reverse().map(h => E('Run ' + h.n + ' \u00b7 ' + (h.end === 'win' ? 'Victory' : 'Defeat'), h.mode + ' \u00b7 ' + h.rooms + ' Rooms won \u00b7 ' + h.kills + ' kills \u00b7 reached ' + h.reach, 'public', true));
+  if (!S.history.length) S.history = [E('No runs on file yet', 'Finished campaign runs land here.', 'public', true)];
+  return Personnel.SECTIONS.map(x => ({ id: x.id, name: x.name, entries: S[x.id] }));
+}
+function pfOpen(from) {
+  pfAward(true);
+  PF_UI.from = from; PF_UI.q = '';
+  if (from === 'hub') { g.ui = 'pf'; releaseInputs(); }
+  showScreen('personnel'); pfRender();
+}
+function pfClose() {
+  if (PF_UI.from === 'pause') { showScreen('pause'); fillPause(); }
+  else if (PF_UI.from === 'title') showScreen('title');
+  else { g.ui = null; showScreen(null); }
+  PF_UI.from = null;
+}
+function pfRender() {
+  const secs = pfSections(), P = pfProf(), sec = secs.find(s => s.id === PF_UI.sec) || secs[0];
+  $('pfWho').textContent = (P.title ? pfTitle(P.title) + ' \u00b7 ' : '') + CampaignMap.career(META.wins).victories + ' victories';
+  $('pfTabs').innerHTML = secs.map(s => { const t = Personnel.totals(s.entries); return '<button class="btn ghost' + (s.id === sec.id ? ' on' : '') + '" data-pf="' + s.id + '">' + s.name + ' <span class="tg">' + t.known + '/' + t.listed + '</span></button>'; }).join('');
+  const sr = $('pfSearch'); sr.classList.toggle('hidden', !P.fn.search);
+  let list;
+  if (P.fn.search && PF_UI.q) {
+    const hits = Personnel.search(secs, PF_UI.q);
+    list = hits.map(h => '<div class="pfE"><b>' + h.label + '</b><span class="small">' + secs.find(s => s.id === h.sec).name + '</span></div>');
+    $('pfTot').textContent = hits.length + ' found for "' + PF_UI.q + '"';
+  } else {
+    const t = Personnel.totals(sec.entries);
+    $('pfTot').textContent = sec.name + ' \u00b7 ' + t.known + ' of ' + t.listed + ' on file';
+    list = Personnel.view(sec.entries).map((e, i) => '<div class="pfE pf-' + e.state + '"' + (sec.id === 'assets' && /^Title \u00b7 /.test(e.label) ? ' data-title="' + i + '"' : '') + '><b>' + e.label + '</b><span class="small">' + e.text + '</span></div>');
+  }
+  $('pfBody').innerHTML = list.join('') || '<div class="small">Nothing here.</div>';
+}
+function pfPickTitle(i) {
+  const P = pfProf(), t = P.titles[i]; if (t === undefined) return;
+  pfSave(d => Personnel.setTitle(d, d.title === t ? '' : t)); pfRender();
+}
 /* ================= SAVES: shards and permanent upgrades that carry between runs ================= */
 const SAVE_KEY = 'charmcrawl.save.v1';
-const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 }, wk: null, ended: [], disc: null, mys: null };   // disc: Task 15's discovery profile (CampaignSecrets)   // ended: the last 64 run ids whose result counted
+const META = { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: { shell: 0, glow: 0, head: 0 }, wk: null, ended: [], disc: null, mys: null, pf: null };   // pf: Task 16's Personnel File profile (Personnel)   // disc: Task 15's discovery profile (CampaignSecrets)   // ended: the last 64 run ids whose result counted
 /* ================= THE WORKSHOP (WORKSHOP.md rev 4) =================
    16 upgrades, 31 paid ranks, 19,000 shards in all. Every rank is permanent and works on its own from the next run:
    nothing to pick before a run. `old` is the price table before Dec 18 (241 shards): a rank owned then keeps that receipt,
@@ -23815,6 +24660,7 @@ function wkFix() {
 META.wk = wkBlank();
 META.risk = OptionalRisk.bookBlank();   // Task 14: opponents beaten, Reviews passed, discoveries for combinations
 META.disc = CampaignSecrets.blank();
+META.pf = Personnel.blank();   // Task 16
 /* where saves live: your private save on this page when available, and this device as a backup */
 const SAVE = { db: null, doc: null, ready: false, cloud: false, dirty: false };
 let WK_FAIL = 0;   // tests only: how many coming saves should fail
@@ -23844,16 +24690,17 @@ function mergeSave(d) {
   wkFix();
   META.risk = d.risk && typeof d.risk === 'object' ? OptionalRisk.bookClean(d.risk) : OptionalRisk.bookMigrate(META);   // Task 14: an old save keeps what it proves
   META.disc = CampaignSecrets.clean(d.disc);   // Task 15: an older save has none: a blank profile
+  META.pf = Personnel.clean(d.pf);   // Task 16: encounters, accomplishments, the investigation; an older save has none: a blank profile
   META.mys = Mystery.normProf(d.mys);   // Task 13: entries seen, Mystery discoveries and recurring characters; an older save has none
   return true;
 }
-function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended, disc: META.disc, mys: META.mys, risk: META.risk }); }
-function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.disc = d.disc; META.mys = d.mys; META.risk = d.risk; }
+function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups, runs: META.runs, wins: META.wins, best: META.best, total: META.total, wk: META.wk, ended: META.ended, disc: META.disc, mys: META.mys, risk: META.risk, pf: META.pf }); }
+function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.disc = d.disc; META.mys = d.mys; META.risk = d.risk; META.pf = d.pf; }
 /* one saved revision: every change in it lands on this device and in the account together. false = nothing was written */
 function saveMeta() {
   if (WK_FAIL > 0) { WK_FAIL--; return false; }
   const W = META.wk; W.rev = (W.rev | 0) + 1; delete W.mig;
-  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), risk: OptionalRisk.bookClean(META.risk), at: Date.now() };
+  const d = { shards: META.shards, ups: Object.assign({}, META.ups), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), risk: OptionalRisk.bookClean(META.risk), pf: Personnel.clean(META.pf), at: Date.now() };
   let ok = false;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); ok = true; } catch (e) { /* private mode or full */ }
   if (SAVE.doc) {
@@ -23956,6 +24803,7 @@ function wkSettle(e) {
     else if (e.t === 'bp') { if (!e.pr && WK[e.id] && W.bp.indexOf(e.id) < 0 && !mlv(e.id)) { W.bp.push(e.id); notes.push('Blueprint found: ' + WK[e.id].name + '. Buy it in Character'); } }
     else if (e.t === 'sd') { if (!e.pr && e.op) wkSettleDisc(e.op, notes); }   // Task 17: a shared run's find, into this player's own profile
     else if (e.t === 'my') { if (!e.pr && e.d) wkSettleMys(e.d); }   // Task 17: this player's own Mystery profile change in a shared run
+    else if (e.t === 'po') { if (!e.pr && e.s === 'ot' && e.id) { const r = Personnel.bump(pfProf(), 'ot', 1, String(e.id)); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; } }   // Task 17: a shared run's Overtime, into this player's own Personnel File
     if (e.rv && !e.pr && OptionalRisk.REVIEWS[e.rv] && (e.t === 'mini' || e.t === 'boss' || e.t === 'chair')) base = Math.round(base * (1 + OptionalRisk.REVIEWS[e.rv].pay.shards));   // Task 14: a Review pays extra (provisional)
     const n = base + firsts;
     META.shards += n; META.total += n;
@@ -24147,7 +24995,7 @@ function wkGot(P) {
 /* an area room won: its payout, a bounty, and the blueprints found there */
 function wkAreaWin(mini, bossRoom, bty) {
   if (g.area === 'final') { wkEvent('chair', rvTag()); riskBeat('chair:final'); return; }   // Task 14: a Review's extra pay, the profile's record
-  if (mini) { wkEvent('mini', rvTag()); riskBeat('mini:' + g.area); }
+  if (mini) { if (!g.pfX) { wkEvent('mini', rvTag()); riskBeat('mini:' + g.area); } }   // Task 16: an optional extra pays no shards and records no opponent
   else if (bossRoom) { wkEvent('boss', Object.assign({ z: g.area, d: wkBossDepth() }, rvTag())); riskBeat('main:' + g.area); }
   else {
     wkEvent('room', { c: g.roomHits === 0 ? 1 : 0 });
@@ -29461,7 +30309,7 @@ const NET = (function () {
       HTML.classList.remove('ingame'); _rbRI();
       const mm = Math.floor(g.time / 60), ss = Math.floor(g.time % 60);
       $('rTitle').textContent = win ? (g.practice ? 'Practice done!' : g.areasDone.length || g.route ? 'You cleared the run!' : 'You beat the Belfry Keeper!') : 'Knocked out';
-      if (typeof secRunEnd === 'function') secRunEnd(win); if (typeof metaRunEnd === 'function') metaRunEnd(win);   // Task 15: cleared and skipped Assignments
+      if (typeof secRunEnd === 'function') secRunEnd(win); if (typeof metaRunEnd === 'function') metaRunEnd(win); if (typeof pfRunEnd === 'function') pfRunEnd(win);   // Task 15: cleared and skipped Assignments
       const lines = [
         'Level <b>' + g.level + '</b> &middot; rooms won <b>' + g.roomsWon + '</b>, lost <b>' + g.roomsLost + '</b>',
         'Time <b>' + mm + ':' + String(ss).padStart(2, '0') + '</b> &middot; Score <b>' + Math.round(g.score) + '</b>',
@@ -29973,6 +30821,7 @@ const NET = (function () {
     const M = RS.mw, R = MW.res, me = RS.me, myT = M.team[me];
     const name = t => M.m === 'teams' ? (t === 0 ? 'Team 1 (P1 + P3)' : 'Team 2 (P2 + P4)') : mwCol(M.tseat[t]).n;
     const won = R.win !== null && R.win === myT;
+    if (typeof pfMatch === 'function') pfMatch(won, M.m);   // Task 16: a competitive accomplishment (no shards, no campaign milestone)
     HTML.classList.remove('ingame'); _rbRI();
     $('rTitle').textContent = R.win === null ? 'Draw!' : won ? 'You win the ' + mwLabel() + '!' : name(R.win) + ' wins the ' + mwLabel();
     const lines = [];
@@ -32845,7 +33694,7 @@ const RUN_KEY = 'bbi_run', RUN_V = 1;
 const RUN_CK = { last: 0, resuming: false };
 const RUN_G = ['level', 'L', 'score', 'time', 'kills', 'hitsTaken', 'best', 'bossTime', 'bossStarted', 'roomN', 'runShards', 'lfPass', 'wgSeen', 'wgLog', 'rkEnv',
   'secRun', 'secRoomN', 'memoQ', 'mysLog', 'clean', 'goldLog', 'metaDmg', 'metaBoss', 'healMul', 'shopMul', 'windLeft', 'wk', 'wkEv', 'bounty', 'bountyZ', 'wkRoomPick',
-  'soak', 'adren', 'overheal', 'extraShots', 'pickUp'];
+  'soak', 'adren', 'overheal', 'extraShots', 'pickUp', 'pfRun', 'pfShort'];   // Task 16's run record (custodian met, unmasking, elevator) comes back too
 const RUN_P = ['hp', 'maxHp', 'dashMax', 'dashCharges', 'dice', 'ammoMax', 'ammo', 'firstRoll', 'wk'];
 const runCopy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 function runCkptOn() { return !!(routeOn() && !g.route.test && !g.practice && !versus && !g.pvp && !coopOn() && !WKNET.on() && g.mode === 'play' && g.runId && g.p && !g.p.dead); }
@@ -33421,7 +34270,7 @@ function updateHud() {
   if (g.trans > 0) fo = g.trans > 0.35 ? (0.7 - g.trans) / 0.35 : g.trans / 0.35;
   $('fade').style.opacity = clamp(fo, 0, 1).toFixed(2);
 }
-function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'personnel', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function startGame(level) {
   runClear();   // Task 17: a new run replaces any saved one
   showScreen(null);
@@ -33556,7 +34405,7 @@ function pauseGame() {
 function resumeGame() {
   if (g.mode !== 'pause') return;
   g.mode = 'play';
-  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : g.ui === 'break' ? 'breakroom' : g.ui === 'lf' ? 'lostfound' : g.ui === 'rnd' ? 'rnd' : g.ui === 'lounge' ? 'lounge' : g.ui === 'mys' ? 'mystery' : g.wgOffer ? 'wager' : null);   // Task 14: a Wager's cards come back after a pause
+  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : g.ui === 'break' ? 'breakroom' : g.ui === 'lf' ? 'lostfound' : g.ui === 'rnd' ? 'rnd' : g.ui === 'lounge' ? 'lounge' : g.ui === 'mys' ? 'mystery' : g.ui === 'pf' ? 'personnel' : g.wgOffer ? 'wager' : null);   // Task 14: a Wager's cards come back after a pause
   last = performance.now();
 }
 function endRun(win) {
@@ -33568,7 +34417,7 @@ function endRun(win) {
   releaseInputs();
   const mm = Math.floor(g.time / 60), ss = Math.floor(g.time % 60);
   $('rTitle').textContent = win ? (g.practice ? 'Practice done!' : g.areasDone.length || g.route ? 'You cleared the run!' : 'You beat the Belfry Keeper!') : 'Knocked out';
-  if (typeof secRunEnd === 'function') secRunEnd(win); if (typeof metaRunEnd === 'function') metaRunEnd(win);   // Task 15: cleared and skipped Assignments
+  if (typeof secRunEnd === 'function') secRunEnd(win); if (typeof metaRunEnd === 'function') metaRunEnd(win); if (typeof pfRunEnd === 'function') pfRunEnd(win);   // Task 15: cleared and skipped Assignments
   const lines = [
     'Level <b>' + g.level + '</b> &middot; rooms won <b>' + g.roomsWon + '</b>, lost <b>' + g.roomsLost + '</b>',
     'Time <b>' + mm + ':' + String(ss).padStart(2, '0') + '</b> &middot; Score <b>' + Math.round(g.score) + '</b>',
@@ -33924,6 +34773,12 @@ hudoApply();
 function openSettings(from) { KBSET.from = from; KBSET.wait = null; renderKeys(); renderView(); renderHudOpts(); showScreen('settings'); }
 $('setBtn').addEventListener('click', () => openSettings('title'));
 $('setBtn2').addEventListener('click', () => openSettings('pause'));
+$('pfBtn').addEventListener('click', () => pfOpen('pause'));   // Task 16: the Personnel File
+$('pfBtn0').addEventListener('click', () => pfOpen('title'));
+$('pfBack').addEventListener('click', () => pfClose());
+$('pfTabs').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pf]'); if (b) { PF_UI.sec = b.getAttribute('data-pf'); PF_UI.q = ''; $('pfSearch').value = ''; pfRender(); } });
+$('pfBody').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-title]'); if (b) pfPickTitle(+b.getAttribute('data-title')); });
+$('pfSearch').addEventListener('input', e => { PF_UI.q = e.target.value; pfRender(); });
 $('kbReset').addEventListener('click', () => { for (const a in KB_DEF) KB[a] = KB_DEF[a].slice(); kbSave(); KBSET.wait = null; renderKeys(); });
 $('setBack').addEventListener('click', () => { KBSET.wait = null; showScreen(KBSET.from); });
 $('workBack').addEventListener('click', () => { refreshMetaUi(); showScreen('title'); });

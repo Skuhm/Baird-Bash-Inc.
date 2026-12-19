@@ -171,7 +171,7 @@ const HELP = `window.ST = (() => {
     const r = J(`const cm = ST.newMapRun(1), q = cm.map.sx.puzzles.vent; if (!q) return { skip: 1 };
       if (!ST.goTo(q.host)) return { err: 'host' };
       if (!ST.toRoom(q.room)) return { skip: 1, why: 'room' };
-      const pr = g.props.find(x => x.onBreak && x.w === 0.42 && !x.dead); if (!pr) return { skip: 1, why: 'no vent (no free floor)' };
+      const pr = g.props.find(x => x.onBreak && x.w === 0.42 && !x.data && !x.dead); /* not a Barrage Halls table: those carry data */ if (!pr) return { skip: 1, why: 'no vent (no free floor)' };
       hitProp(pr, 9999);
       const open = secOpen('vent');
       const doors = ST.endStop() || [], d = doors.find(x => x.sec === 'vent');
@@ -237,6 +237,7 @@ const HELP = `window.ST = (() => {
       for (let k = 0; k < 3; k++) for (let n = 0; n < code[k]; n++) { ST.at(SEC_DIALS[k][0], SEC_DIALS[k][1], 2); ST.off(); }
       const open = secOpen('dials'), z1 = g.route.stops[i].z, door = stopDoor(i).rule;
       if (!ST.goTo(rp.node)) return { err: 'target', open };
+      if (g.stage === 'clock') { otGo(g.route.at, false); ST.settle(); }   /* Task 14's time clock can stand before an Overtime Node: take the ordinary shift */
       const entered = g.area || 'crawl';
       const mode = ST.finish(), t2 = CampaignSecrets.tally(ST.cm().map, ST.cm().run);
       return { open, z0, z1, want: rp.zone, from: rp.from, door, entered, mode, cleared: t2.cleared, stretches: cm.map.bracket.stretches, mapZone: cm.map.nodes[rp.node].zone, ok: CampaignMap.validate(ST.cm().map).ok };`);

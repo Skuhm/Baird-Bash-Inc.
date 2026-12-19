@@ -66,12 +66,14 @@ const store = (p) => JSON.parse(p.ev("JSON.stringify(Object.fromEntries(Object.k
     (g.route.ot || (g.route.ot = {}))['nX'] = 'on';
     const sid = Object.keys(g.route.cm.map.sx ? g.route.cm.map.sx.puzzles : {})[0] || '';
     if (sid) { const r = CampaignSecrets.reveal(g.route.cm.map, g.route.cm.run, sid, 'test'); if (r.ok) g.route.cm = { map: g.route.cm.map, run: r.run }; }
+    Object.assign(pfRun(), { met: true, unmask: true, xDone: true });   // Task 16's run record: the custodian met, an unmasking, the elevator used
     runAuto(true);
     return { who: RT.who(), held: mysHeld(), rsv: svc().rsv.length, pass: g.lfPass.slice(), sid, open: sid ? secOpen(sid) : false, kind: JSON.parse(localStorage.getItem('bbi_run')).kind };`);
   const X = await page(store(B.p), "X");
-  const x1 = X.J(`const ok = runResume(); RT.drive(2); return { ok, who: RT.who(), held: mysHeld(), rsv: svc().rsv.length, pass: g.lfPass.slice(), ot: g.route.ot ? g.route.ot['nX'] : null, mys: g.mys ? Mystery.active(g.mys).map(f => f.id) : [], free: freeSlot(), open: ${JSON.stringify(o3.sid)} ? secOpen(${JSON.stringify(o3.sid)}) : false };`);
+  const x1 = X.J(`const ok = runResume(); RT.drive(2); return { ok, who: RT.who(), held: mysHeld(), rsv: svc().rsv.length, pass: g.lfPass.slice(), ot: g.route.ot ? g.route.ot['nX'] : null, mys: g.mys ? Mystery.active(g.mys).map(f => f.id) : [], free: freeSlot(), pf: [pfRun().met, pfRun().unmask, pfRun().xDone], open: ${JSON.stringify(o3.sid)} ? secOpen(${JSON.stringify(o3.sid)}) : false };`);
   check("a Closet reservation, a Lost & Found pass, the Overtime choice, an open secret and a Mystery deposit (its slot held) survive a refresh",
     o3.kind === "hub" && x1.ok && x1.rsv === o3.rsv && x1.rsv >= 1 && x1.pass.indexOf("later:pass") >= 0 && x1.ot === "on" && JSON.stringify(x1.held) === JSON.stringify(o3.held) && x1.mys.indexOf("fx1") >= 0 && x1.held.indexOf(x1.free) < 0 && x1.open === o3.open, { o3, x1 });
+  check("Task 16's run record survives too: the custodian met, the unmasking and the elevator used stay once per run", JSON.stringify(x1.pf) === "[true,true,true]", x1.pf);
   check("the frozen bracket, the run id and the place are the same after the refresh", x1.who.bracket === o3.who.bracket && x1.who.runId === o3.who.runId && x1.who.at === o3.who.at && x1.who.stage === o3.who.stage, { o3: o3.who, x1: x1.who });
 
   /* 2. a refresh in the middle of a Node */
