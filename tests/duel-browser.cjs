@@ -282,7 +282,9 @@ const check = (name, ok, info) => {
 
 
     await until(async () => (await rs(A, "RS.wid")) === 0 && (await rs(A, "!!(RS.lp && RS.lp.mwH === 0 && !RS.lp.mwOut)")), 30000, "host home again");
-    const sent = await J(A, "MW.pend.filter(e => e.k === 'h' && e.seat === 0).map(e => [e.f, Math.round(e.b.st.hp * 10) / 10, e.b.bag.join('')])");
+    /* Audit 2 02.32: the note carries the hero's statuses too; a burn or shock the guest put on the host keeps ticking at home, up to
+       what it had left (each tick at its carried amount), so only that much more health may go after the trip */
+    const sent = await J(A, "MW.pend.filter(e => e.k === 'h' && e.seat === 0).map(e => { const h = e.b.hs || {}; const left = (h.burn > 0 ? (h.burnD || 0) * Math.ceil((h.burnT || 0) / TUNE.burnTick + 1) : 0) + (h.shock > 0 ? (h.shockD || 0) * Math.ceil((h.shockT || 0) / 0.5 + 1) : 0); return [e.f, Math.round(e.b.st.hp * 10) / 10, e.b.bag.join(''), { burn: h.burn | 0, shock: h.shock | 0, left: Math.round(left * 10) / 10 }]; })");
     r = await at(two, null, WORLD, "after the retreat");
     const hh = JSON.parse(r.recs[0][0]), gg = JSON.parse(r.recs[0][1]);
     out.ev.afterRetreat = { home: hh, guestRun: gg, sent, hpAtRetreat };
@@ -290,7 +292,8 @@ const check = (name, ok, info) => {
     const me0 = hh.heroes.find((h) => h[0] === 0);
     const same = (x) => JSON.stringify([x.scene, x.area, x.room, x.step, x.gold, x.en, x.hz, x.props, x.insp, x.powers, x.charms]);
     check("the host's home run resumes exactly as it was left (room, step, enemies, hazards, props, gold, build), with the ticket still spent", me0 && me0[4] === "0000" && !me0[3] && same(hh) === same(home0), { me0, before: same(home0), after: same(hh) });
-    check("the damage the host took on the visit stays", sent.length && Math.abs(me0[2] - sent[sent.length - 1][1]) < 0.2, { me0, sent });
+    const ls = sent[sent.length - 1], lost = ls ? ls[1] - me0[2] : NaN;
+    check("the damage the host took on the visit stays (and a burn or shock carried home ticks no more than it had left)", sent.length && (Math.abs(lost) < 0.2 || (lost > 0 && lost <= ls[3].left + 0.2)), { me0, sent, lost });
     await medic(two, [0, 1]);
     check("no gold from the visit: the host's wallet is what they left with", hh.gold === afterBuy.gold, [afterBuy.gold, hh.gold]);
     check("the host is out of the guest's run, which keeps going", !gg.heroes.some((h) => h[0] === 0) && gg.heroes.some((h) => h[0] === 1 && !h[3]));

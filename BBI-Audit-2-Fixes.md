@@ -62,6 +62,20 @@ Node 22, jsdom 26.1, three 0.128.0, peer and peerjs 1.5.5; Chrome for Testing 13
 - Load: in the last full run, `coop-rejoin` (1 of 29 checks) and `possession` (one check) each failed once while the two-browser rejoin checks ran beside them on the same 4-core computer; both use real-time waits. Run alone right after: `coop-rejoin` 29/29 three times, `possession` all checks twice. `duel-fallback` likewise timed out once under the same load and passed alone (6/6). No suite failed when run alone.
 - Test changes: `tests/rival-hits.cjs` now checks that statuses travel as seats (02.32 reverses its old rule). `tests/map-progression.cjs`'s failed-save case sets one failing write instead of two, since a boss payout and its record are now one write (07.41); it fails a write at the boss and at the Chairman and still checks held, retried, paid once. `map-progression` also caught a slip of mine during this work (a run's Bounty Door reset had ended up inside a comment); fixed before these runs.
 
+### Browser suites (Playwright)
+
+With your yes, Playwright 1.49.1 was installed on the task's cloud computer only (npm registry, no browser download) and run with the same Chrome for Testing 131 headless shell as the rejoin checks (`CHROMIUM_PATH`), each suite alone, on the finished build. Every browser is a real Chromium process with software WebGL on one computer; the multi-player suites link their browsers over real WebRTC through a local PeerServer with relays off.
+
+| Suite | Result | Notes |
+|---|---|---|
+| `three-fallback.cjs` | pass | CDN blocked, the site's copy of three.js used |
+| `workshop.cjs` | 85/85 | |
+| `progression.cjs` | pass | every check true |
+| `duos.cjs` | pass | |
+| `online.cjs` (old quick Online versus) | pass, all six modes | Failed before (the Task 18 audit found it failing since before the remediation, and it failed the same way on `0b4b95c`). Cause was the test: on a computer with a mouse the sword swings toward the pointer (the PC mouse rule), and Playwright's clicks had left the pointer on a button, so the guest's lethal swing went sideways. The test now lets the guest swing first and puts the target one step in front of where the sword points. No game change. |
+| `modes-browser.cjs` | 39/39 | Co-op (2 browsers, including "each player made their own picks", which failed once in the Task 18 audit), 3-way, PvPvE, Possession, Arena (3 browsers each), Teams with shared runs (4 browsers). Test aid: the suite's medic. |
+| `duel-browser.cjs` | no clean pass in three runs | Run 1: 31 of 32. Both duels played through to their results with no desync, and the invasion, freeze, retreat, wallet, build and result checks passed. The failed check: after the retreat the host's health was 5 lower than in the note it carried home, though its home hub had no foes. That matches 02.32, since a burn or shock the guest put on the host now travels home and keeps ticking. The check now allows only what such a carried status had left, and records it. Runs 2 and 3, to confirm that in Chromium, stopped on the test's own pilot: in run 2 it stood behind a wall and never reached the guest within the 90 s wait for a hero hit; in run 3 it cleared one zone, not two, in the 25 minutes allowed to earn the pass's 20 gold, and stood against a wall (screenshots kept). So the changed check is not yet confirmed in Chromium; the jsdom check of the same carried burn (`tests/reaudit-defects.cjs`, real Duel visit and return) passes. |
+
 ### Limitations
 
 - **Simulation versus browsers.** Everything except the rejoin checks is jsdom simulation. The Chromium checks are two real Chromium processes on one computer over a local PeerServer with software WebGL (about 8 frames a second): not physical devices, not phones, not the deployed relay or public site, and not human play. The re-audit's device gate (17.04, 17.06, 17.08, 17.10, 17.11, 17.22, 17.15, 17.17, 17.23, 17.24) is untouched.
@@ -72,7 +86,7 @@ Node 22, jsdom 26.1, three 0.128.0, peer and peerjs 1.5.5; Chrome for Testing 13
 - **07.90.** The fix is checked on one Arena hand with a Duo; repeat frequency over long Arena play was not measured.
 - **06.15.** The first hero of a shared run gets the same first stock as a solo run of the same node; other heroes get their own stream. Content equivalence of other node kinds across routes is not proved beyond the existing seed tests.
 - **01.11.** The sweep proves each piece runs through the rival hit path without fault and that allies are untouched; combinations and balance are not judged.
-- **Not run here.** The Playwright suites (`workshop.cjs`, `progression.cjs`, `duos.cjs`, `duel-browser.cjs`, `modes-browser.cjs`, `online.cjs`, `three-fallback.cjs`) need Playwright, which the project's files list and which needs your approval to install. Comprehensive Testing 1 was not started. Task 18's public checks (18.15–18.17) and natural campaign clears (18.11) were not done.
+- **Not run here.** Comprehensive Testing 1 was not started. Task 18's public checks (18.15–18.17) and natural campaign clears (18.11) were not done.
 - **Owner decisions.** None of the nine was answered here; the items that wait on them are listed above.
 
 ## Earlier: fixes for the Task 9 follow-up and the four isolated cases

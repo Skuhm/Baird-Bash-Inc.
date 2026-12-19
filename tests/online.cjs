@@ -155,9 +155,16 @@ const until = async (p, expr) => {
       assert(await h.locator("#netBag button", { hasText: "Retreat home" }).isDisabled());
       await ev(
         h,
-        "(()=>{const s=Online.session.state;s.worlds[1].foes=[];Object.assign(s.fighters[0],{x:0,z:0,hp:1,inv:0});Object.assign(s.fighters[1],{x:0,z:1});})()",
+        "(()=>{const s=Online.session.state;s.worlds[1].foes=[];Object.assign(s.fighters[0],{x:3,z:3,hp:1,inv:0});Object.assign(s.fighters[1],{x:0,z:1});})()",
       );
+      /* with a mouse the sword swings toward the pointer (Playwright's clicks left it on a button), so the guest swings first and the
+         host then puts P1 one step in front of where the guest's sword points */
       await ev(g, "input.attack=true");
+      await g.waitForTimeout(600);
+      await ev(
+        h,
+        "(()=>{const s=Online.session.state,q=s.fighters[1];Object.assign(s.fighters[0],{x:q.x+Math.sin(q.face),z:q.z+Math.cos(q.face),hp:1,inv:0});})()",
+      );
       await until(g, "s.done");
       assert.equal(await read(g, "s.end"), "P2 wins!");
       await ev(g, "input.attack=false");
