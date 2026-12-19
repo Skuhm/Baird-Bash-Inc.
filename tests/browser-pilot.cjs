@@ -10,20 +10,21 @@ window.__pilot = window.__pilot || (function () {
   const P = { plan: {}, st: { ticks: 0, picks: 0, shops: 0, buys: 0, uis: {}, trail: [] }, on: false, timer: 0 };
   const I = () => window.__T.input;
   const look = () => {
-    const RS = window.__RS, me = RS && RS.lp;
-    if (!RS || !RS.on || (!RS.mw && !P.plan.coop) || !me || RS.fin) return null;
+    /* plan.solo: a solo run on this page (no room), so the hero is g.p and every screen is this player's own */
+    const RS = window.__RS, solo = !!P.plan.solo, me = solo ? g.p : RS && RS.lp;
+    if (solo ? !me || g.mode !== 'play' : !RS || !RS.on || (!RS.mw && !P.plan.coop) || !me || RS.fin) return null;
     const live = q => !q.dead && !q.mwOut && !q.down;
     /* plan.coop: ordinary co-op (the rollback engine, no match) or a shared-world match (Arena, Possession). Each player answers the
        pick or shop on their own screen, so the pilot reads the screen that is showing; while someone else's pick holds the run it waits. */
     const vis = id => { const el = document.getElementById(id); return !!el && !el.classList.contains('hidden'); };
-    const ui = !RS.mw || P.plan.coop ? (vis('pick') && document.querySelector('#cards > *') ? 'pick' : vis('shop') ? 'shop' : g.ui ? 'wait' : null) : g.ui;
-    return { ui, scene: g.scene, x: me.x, z: me.z, hp: me.hp, out: me.mwOut || (me.dead ? 'dead' : null), home: RS.mw ? me.mwH === g.mwW : true,
+    const ui = solo || !RS.mw || P.plan.coop ? (vis('pick') && document.querySelector('#cards > *') ? 'pick' : vis('shop') ? 'shop' : g.ui ? 'wait' : null) : g.ui;
+    return { ui, scene: g.scene, x: me.x, z: me.z, hp: me.hp, out: me.mwOut || (me.dead ? 'dead' : null), home: !solo && RS.mw ? me.mwH === g.mwW : true,
       w: g.mwW | 0, gold: g.gold, exit: !!g.exitOpen, W, D, trans: g.trans || 0, count: g.countT || 0, view: g.view, area: g.area || null,
-      doors: g.scene === 'hub' ? (g.doors || []).map(d => [d.x, d.kind === 'area' ? d.area : d.kind]) : [],
+      doors: g.scene === 'hub' ? (g.doors || []).filter(d => !d.locked).map(d => [d.x, d.kind === 'area' ? d.area : d.kind === 'stop' ? 'stop:' + d.stop : d.kind]) : [],
       en: g.enemies.filter(e => !e.dead && !e.off && !(e.spawnT > 0)).map(e => [e.x, e.z]),
       rivals: g.ps.filter(q => q !== me && q.seat >= 0 && q.team !== me.team && live(q)).map(q => [q.x, q.z, q.seat]),
       bag: (me.mwBag || []).slice(), nch: (g.choices || []).length, max: me.maxHp || 100, step: g.step | 0, areas: (g.areasDone || []).length,
-      rdoors: g.exitOpen && g.rdoors ? g.rdoors.map(d => [d.x, d.z, d.kind, d.reward || '']) : [],
+      rdoors: g.exitOpen && g.rdoors ? g.rdoors.filter(d => !d.locked).map(d => [d.x, d.z, d.kind, d.reward || '', d.stop === undefined ? -1 : d.stop]) : [],
       hearts: (g.hearts || []).map(h => [h.x, h.z]), coins: (g.coins || []).filter(c => !c.dead).map(c => [c.x, c.z]), vote: g.vote ? g.vote.n | 0 : 0, pz: !!g.pz };
   };
   const want = () => P.plan.want || (P.plan.buy >= 0 ? [0, 1, 2, 3].map(i => (i === P.plan.buy ? 1 : 0)) : null);
@@ -135,7 +136,8 @@ window.__pilot = window.__pilot || (function () {
         if (matT > 12) { offT = 12; matT = 0; }
       } else if (plan.stay) stop();
       else {
-        const pref = s.doors.find(d => d[1] === plan.route) || s.doors.find(d => d[1] === 'crawl') || s.doors[0];
+        /* plan.stops: on the map route, the stop indices to take, in order of preference */
+        const pref = (plan.stops && plan.stops.map(i => s.doors.find(d => d[1] === 'stop:' + i)).find(Boolean)) || s.doors.find(d => d[1] === plan.route) || s.doors.find(d => d[1] === 'crawl') || s.doors[0];
         if (pref) go(s, pref[0], -s.D - 1.5, false, false); else stop();
       }
     } else if (low && s.hearts.length) { const [, h] = near(s.hearts); go(s, h[0], h[1], false, false); }
@@ -150,7 +152,8 @@ window.__pilot = window.__pilot || (function () {
       else go(s, q[0], q[1], false, t % 7 < 4);
     } else if (s.exit && s.rdoors.length) {
       const pref = plan.rewards || [];
-      const d = s.rdoors.slice().sort((a, b) => (pref.indexOf(a[3]) < 0 ? 99 : pref.indexOf(a[3])) - (pref.indexOf(b[3]) < 0 ? 99 : pref.indexOf(b[3])))[0];
+      const want = plan.stops && plan.stops.map(i => s.rdoors.find(x => x[2] === 'stop' && x[4] === i)).find(Boolean);
+      const d = want || s.rdoors.slice().sort((a, b) => (pref.indexOf(a[3]) < 0 ? 99 : pref.indexOf(a[3])) - (pref.indexOf(b[3]) < 0 ? 99 : pref.indexOf(b[3])))[0];
       if (Math.hypot(d[0] - s.x, d[1] - s.z) < 0.6) doorT++; else doorT = 0;
       /* in a shared run a door is a vote with a countdown (Task 8): stay in it while the vote runs */
       if (doorT > (s.vote > 1 ? 220 : 15)) { doorT = 0; detour = { x: d[0], z: d[1] + 1.8, t: 20 }; }
