@@ -239,6 +239,11 @@ async function start(pages, check) {
         const pd = pilot(D, { pick: 0, route: "crawl", rewards: ["bless", "level", "heart"] });
         pilots.push(pa, pbb, pc, pd);
         await until(() => pa.plan.bought || pilots.some((p) => p.st.last && p.st.last.out), 900000, "P1 buys a Visitor Pass for the team");
+        /* since the Audit 2 02.28 fix a teammate travels on a ticket only if it is lent: P1 lends the Visitor Pass to P3 */
+        await until(() => free(pa) && !!hudBtn(A, "L,0,2") && !hudBtn(A, "L,0,2").disabled, 120000, "P1 can lend the pass to P3");
+        hudBtn(A, "L,0,2").click();
+        await until(() => rs(A, "!!(RS.lp.mwLend && RS.lp.mwLend[0] === 2 && RS.lp.mwLend[1] === 0)"), 20000, "P1's loan to P3 is made");
+        check("P1 lends the team's Visitor Pass to P3 (tickets are lent since the 02.28 fix)", rs(C, "!!g.ps.find(q => q.seat === 0 && q.mwLend && q.mwLend[0] === 2)"));
         await until(() => free(pc) && !!hudBtn(C, "V,1,0") && !hudBtn(C, "V,1,0").disabled, 120000, "P3 can use the team's pass");
         const t0 = await at(pages, 0, "{ t: Math.round(g.t * 100) / 100, step: g.step, scene: g.scene }", "team run before");
         hudBtn(C, "V,1,0").click();
