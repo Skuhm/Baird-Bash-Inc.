@@ -100,3 +100,11 @@ The room host's settings for the campaign modes that play real runs (Duel, 3-way
 - **Short hands and refused claims (04.29).** A milestone or the last center boss with no card left pays the usual 8 gold instead of opening an empty pick. A claim the rules refuse is said on screen and recorded (`g.arn.rej`), never dropped silently. The rules still record three options, with `none` for places with no card, which are never shown.
 
 **Checks:** new `tests/batch3.cjs` 6/6. Also run: arena 47, possession 28, coop-duos, coop-charms, group-modes 108, door-votes 60, coop-services 68, rnd-lounge 29, solo-smoke, pvp-settings 28.
+
+## Traveling hero state and personal counters (02.32, 02.42, 07.89)
+
+- **Personal combat counters (07.89).** Chain, clean rooms, Soak (and its timer) and Adrenaline are now part of each hero's build (`BKEYS`), so in a shared run one hero's chain, Soak or Adrenaline no longer feeds another's, a hit resets only the hero hit, a friend's Soak runs out on their own clock, and a new room clears every hero's chain (`chainReset`). Other run counters (room hits, charges, Volt hits, the Spark count) stay with the run.
+- **One traveling combat state (02.32).** The note a hero travels on now carries those counters and the charge meter (`capF` left the skip list). Policy, explicit: kept across a crossing are health, max health, ammo, dash charges, dice, Second Wind, the charge meter, chain, clean rooms, Soak, Adrenaline, the build, the wallet and the bag; reset are position, motion, the current swing and dash animation, hit protection and ledge or drop state.
+- **Stable first-contact ownership (02.42).** In campaign PvP a hero's marks on a foe (once-per-hero triggers, pins) follow their seat (`seatBit`), not the slot they arrived in, so a later visitor in the same slot inherits nothing. Co-op and solo are unchanged.
+
+**Checks:** `tests/batch3.cjs` 9/9 adds the three cases. Also run: coop-workshop, coop-charms, coop-duos, coop-bots 29, coop-services 68, group-modes 108, invasions 64, door-votes 60, pvp-settings 28, audit2-cases 33.

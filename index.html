@@ -7282,7 +7282,7 @@ const CRAWL_MINI = {
 function enterCrawlMini() {
   clearWorld();
   g.scene = 'room'; g.kind = 'brawl'; g.mini = true; g.miniDone = true; g.reward = 'gift'; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
-  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0; sfx('beat');
+  chainReset(); g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0; sfx('beat');
   g.ad = {}; g.twist = null; g.eliteDone = false; g.waves = []; g.waveIdx = 0; g.waveT = 99;
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
@@ -7332,7 +7332,7 @@ function enterRoom(door) {
   clearWorld();
   const kind = door.kind; g.mini = false;
   g.scene = 'room'; g.kind = kind; g.reward = door.reward; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
-  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0; sfx('beat');
+  chainReset(); g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0; sfx('beat');
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
   g.stars = heatNow();
@@ -7353,7 +7353,7 @@ function enterBoss() {
   stopLeave();
   clearWorld();
   g.scene = 'boss'; g.kind = 'brawl'; g.roomT = 0; g.roomDone = false; g.exitOpen = false; g.twist = null; g.mini = false;
-  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
+  chainReset(); g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
   g.roomGrow = ROOM_GROW;
@@ -7729,7 +7729,7 @@ function directCharms(e,src,third) {
   return onceFor(e,'rippleMask');
 }
 /* v101: one bit per fighter, the seat rule Ripple has always used, so first-contact flags stay per owner in co-op */
-function seatBit(pl) { const p = pl || g.p, seat = p.slot == null ? g.ps.indexOf(p) : p.slot + 1; return 1 << Math.max(0, seat); }
+function seatBit(pl) { const p = pl || g.p, seat = g.pvp && p.seat >= 0 ? p.seat : p.slot == null ? g.ps.indexOf(p) : p.slot + 1; return 1 << Math.max(0, seat); }   // Audit 2 02.42: in campaign PvP a hero's mark on a foe follows their seat, so a later visitor in the same slot inherits nothing
 function onceFor(e, key) { const bit = seatBit(); if ((e[key] || 0) & bit) return false; e[key] = (e[key] || 0) | bit; return true; }
 function liveFoes() { return g.enemies.filter(o => !o.dead && o.spawnT <= 0 && !o.off); }
 function nearFirst(c) { return (a, b) => foeDist(a, c) - foeDist(b, c) || g.enemies.indexOf(a) - g.enemies.indexOf(b); }
@@ -19634,9 +19634,12 @@ defArea({
 const ROOM_W = 6, ROOM_D = 8.5;
 /* co-op: each player can carry their own build (pl.B). While one player's code runs, their build sits in the usual globals */
 /* Task 3 (MULTIPLAYER.md, Dec 18): each hero also carries their own gold, so in a shared run every player has their own wallet and shop */
-const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn', 'gold', 'svc', 'rl', 'mys', 'mysPf'];   // mysPf: Task 17's per-hero Mystery profile in a shared run   // svc: Task 11's personal record (offer history, Closet and Break Room ledgers); rl: Task 12's (R&D visits, Executive Pass, Lounge privileges); mys: Task 13's Mystery ledger
+const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn', 'gold', 'svc', 'rl', 'mys', 'mysPf', 'chain', 'clean', 'soak', 'soakT', 'adren'];   // Audit 2 07.89/02.32: each hero's own combat counters (chain, clean rooms, Soak, Adrenaline) travel with their build   // mysPf: Task 17's per-hero Mystery profile in a shared run   // svc: Task 11's personal record (offer history, Closet and Break Room ledgers); rl: Task 12's (R&D visits, Executive Pass, Lounge privileges); mys: Task 13's Mystery ledger
 function bSave(B) { for (const k of BKEYS) B[k] = g[k]; B.slots = SLOTS; }
-function bLoad(B) { for (const k of BKEYS) g[k] = B[k]; SLOTS = B.slots; g.curB = B; if (typeof g.gold !== 'number') g.gold = 0; }
+function bLoad(B) { for (const k of BKEYS) g[k] = B[k]; SLOTS = B.slots; g.curB = B; if (typeof g.gold !== 'number') g.gold = 0; for (const k of BCOUNT) if (typeof g[k] !== 'number') g[k] = 0; }
+const BCOUNT = ['chain', 'clean', 'soak', 'soakT', 'adren'];
+/* a new room clears every hero's own chain (the loaded build's is in the globals, a friend's in their saved build) */
+function chainReset() { g.chain = 0; for (const q of g.ps) if (q.B && q.B !== g.curB) q.B.chain = 0; }
 /* a hero's own gold, wherever it sits: in the globals while their build is the one loaded, in their saved build otherwise */
 function walletOf(pl) { if (!pl || !pl.B || pl.B === g.curB) return g.gold | 0; return pl.B.gold | 0; }
 function walletAdd(pl, n) { if (!pl || !pl.B || pl.B === g.curB) g.gold += n; else pl.B.gold = (pl.B.gold | 0) + n; }
@@ -19742,7 +19745,7 @@ function enterArea(id, i) {
   clearWorld(); clearSigns();
   g.area = id; g.areaRoom = i;
   g.scene = 'area'; g.kind = 'area'; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
-  g.chain = 0; g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.meter = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
+  chainReset(); g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.meter = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
   g.areaGoal = null; g.ad = {};
   hubG.visible = false;
   gates.forEach((G, k) => setGate(k, false));
@@ -26611,7 +26614,7 @@ const NET = (function () {
   function hideH2() { for (let k = 0; k < MAXG; k++) hideHk(k); }
   /* each friend has their own build and, since Task 3, their own gold (BKEYS carries it): they start with what the host started with.
      Pick numbers come from one host-wide count, so a friend re-added at a new run never gets a number they already answered */
-  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, insps: [], mast: null, masts: [], syn: {}, slots: 5, gold: TUNE.startGold + 10 * mlv('purse'), svc: RunServices.blank(), mys: null }; }
+  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, insps: [], mast: null, masts: [], syn: {}, slots: 5, gold: TUNE.startGold + 10 * mlv('purse'), svc: RunServices.blank(), mys: null, chain: 0, clean: 0, soak: 0, soakT: 0, adren: 0 }; }
   function addGuest(sl) {
     const h = g.p; if (!h || !sl || sl.pl) return;
     const p2 = newPlayer();
@@ -26778,6 +26781,7 @@ const NET = (function () {
     for (const q of g.ps) {
       if (q === g.p || !q.B || q.dead || q.down) continue;
       withP(q, () => {
+        if (g.soakT > 0) { g.soakT -= dt; if (g.soakT <= 0) g.soak = 0; }   // Audit 2 07.89: a friend's own Soak runs out on their own clock
         if (lv('cap') && g.scene !== 'hub' && q.capF < 1) {
           q.capF = Math.min(1, q.capF + dt / V3([0, 5, 4, 3], lv('cap')));
           if (q.capF >= 1) { pop('CHARGED', q.x, (g.view === 'side' ? q.y : 0) + 2.0, g.view === 'side' ? 0.5 : q.z, 'volt'); sfx('zap'); }
@@ -30833,7 +30837,7 @@ const NET = (function () {
   const mwHasArr = fr => MW.pend.some(e => e.to === RS.wid && e.f === fr - 1);
   /* the hero as a note: build, health, cooldowns, wallet and bag. Where they stand and what they were doing stay behind */
   const MW_SKIP = new Set(['B', 'nx', 'ctl', 'slot', 'pk', 'pup', 'x', 'z', 'y', 'vx', 'vz', 'vy', 'kvx', 'kvz', 'ledge', 'net', 'down', 'dead', 'mwOut', 'mwH', 'seat', 'team', 'mwT', 'mwG',
-    'mpIg', 'rbLag', 'bot', 'mwBag', 'mwLend', 'mwX', 'mwK', 'face', 'dir', 'grounded', 'swingT', 'dashT', 'iframe', 'dropL', 'dropT', 'buffer', 'hitDone', 'capF', 'cbX', 'cbZ', 'cbT', 'cbS', 'cbU', 'cbJ', 'cbN', 'cbSd']);
+    'mpIg', 'rbLag', 'bot', 'mwBag', 'mwLend', 'mwX', 'mwK', 'face', 'dir', 'grounded', 'swingT', 'dashT', 'iframe', 'dropL', 'dropT', 'buffer', 'hitDone', 'cbX', 'cbZ', 'cbT', 'cbS', 'cbU', 'cbJ', 'cbN', 'cbSd']);
   function mwBlob(pl) {
     const st = {};
     for (const k in pl) {
@@ -32036,7 +32040,7 @@ const NET = (function () {
     clearWorld(); clearSigns();
     g.area = 'arena'; g.areaRoom = 0; g.scene = 'area'; g.kind = 'area'; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
     g.countT = 3; g.roomN = (g.roomN | 0) + 1; g.ad = { q: [], foes: [], eb: [], pb: [], em: [], fx: [], vis: [], hush: 0, hints: [] }; g.stage = 'arena'; g.mini = false; g.doors = [];
-    g.chain = 0; g.combo = 0; g.roomHits = 0; g.meter = 0; g.areaGoal = null;
+    chainReset(); g.combo = 0; g.roomHits = 0; g.meter = 0; g.areaGoal = null;
     hubG.visible = false; gates.forEach((G, k) => setGate(k, false));
     setView('top');
     g.arn = { st, sec: [0, 1, 2, 3].map(s => ({ zone: st.sectors[s].zone, r1: 0, r2: 0, mini: 0, ids1: [], ids2: [], miniId: -1, links: [], want: [], hz1: 3.5, hz2: 3 })),   /* each room's first hazard comes a few seconds after its owner is in it */
@@ -32931,7 +32935,7 @@ const NET = (function () {
     const W = MW.ws[i], cur = rbSave(), me = g.me, p0 = g.p;
     try { rbLoad(W.live); g.me = g.p; const r = fn(); if (write) W.live = rbSave(); return r; } finally { rbLoad(cur); g.me = me; g.p = p0; }
   }
-  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), arLoc: (x, z) => arLoc(x, z), arClaims: () => arTryClaims(), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
+  RS.T = { mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), arLoc: (x, z) => arLoc(x, z), blob: pl => mwBlob(pl), arClaims: () => arTryClaims(), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
     if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');

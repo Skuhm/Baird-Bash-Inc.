@@ -58,6 +58,27 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     check("no page errors", !T.P.errors.length, T.P.errors.slice(0, 3));
     T.P.close();
   }
+  {
+    /* 07.89 / 02.32 / 02.42: personal combat counters, the state a traveller carries, a stable mark identity */
+    const T = await lab("coop", 2, {});
+    T.L("L.clearUi()");
+    T.L(`L.reach(L.at(0, () => { g.ui = null; enterArea('swarm', 0); g.countT = 0; }))`); T.L("L.step(30)");
+    T.L(`L.reach(L.at(0, () => { const a = L.hero(0), b = L.hero(1); for (const q of [a, b]) { q.hp = q.maxHp = 9999; } withP(a, () => { g.chain = 5; g.soak = 3; g.soakT = 999; g.adren = 2; }); withP(b, () => { g.soak = 2; g.soakT = 0.05; g.chain = 1; g.adren = 4; gotHit(); }); }))`);
+    T.L("L.step(12)");
+    const c = T.J(`L.read(0, () => { const a = L.hero(0), b = L.hero(1); return { a: withP(a, () => [g.chain, g.soak, g.adren]), b: withP(b, () => [g.chain, g.adren, g.soak]) }; })`);
+    check("co-op: each hero keeps their own chain, Soak and Adrenaline; a hit resets only the hero hit; a friend's Soak runs out on their own clock",
+      c.a[0] >= 5 && c.a[2] === 2 && c.a[1] === 3 && c.b[0] === 0 && c.b[1] === 0 && c.b[2] === 0, c);
+    T.P.close();
+  }
+  {
+    const T = await lab("teams", 4, { sh: 1 });
+    T.L("L.clearUi()");
+    const b = T.J(`L.read(0, () => { const p = g.p; g.soak = 3; g.adren = 2; g.chain = 4; p.capF = 0.7; const x = RS.T.blob ? RS.T.blob(p) : null; return x && { soak: x.B.soak, adren: x.B.adren, chain: x.B.chain, cap: x.st.capF }; })`);
+    check("a traveller's note carries their combat state (Soak, Adrenaline, chain, charge meter)", b && b.soak === 3 && b.adren === 2 && b.chain === 4 && b.cap === 0.7, b);
+    const sb = T.J(`L.read(0, () => { const q = L.hero(2); return { lead: seatBit(g.p), mate: seatBit(q), seat: q.seat, slot: q.slot }; })`);
+    check("in campaign PvP a hero's mark bit follows their seat, not the slot they arrived in", sb.lead === 1 && sb.mate === 1 << sb.seat && sb.seat === 2, sb);
+    T.P.close();
+  }
   const fails = checks.filter((x) => !x).length;
   console.log(fails ? "\n" + fails + " failed" : "\nall " + checks.length + " passed");
   process.exit(fails ? 1 : 0);
