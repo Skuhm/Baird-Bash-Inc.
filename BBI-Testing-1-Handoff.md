@@ -1,4 +1,178 @@
-# BBI Testing 1 · Handoff
+# BBI Testing 1 • Current entry criteria
+
+20 December 2026 • [Audit 3](BBI-Audit-3.md) at 82fe021 • [Repair queue](BBI-Audit-3-Remediation.md) • [Decisions](BBI-Audit-3-Decisions.md)
+
+**Hold comprehensive playtesting.** No Testing 1 campaign was started. Targeted implementation verification may continue. Before widening the test, close the reproducible save failures, establish trustworthy rollback and replay checks, and prove a real shared decision on the public build. Keep all profiles disposable. Never use live player histories to inject failures.
+
+## First retest on the repaired revision
+
+- [ ] Record exact HTML and fallback hashes, deployment and browser versions. Separate instrumented, simulated, public and physical runs. Keep each device and seat trace without codes or account identifiers.
+- [ ] A3-01–03, A3-07. Refuse individual stores, crash around each payment, reorder waiting events, change seats, restore profile and list separately. Test failed account read, hung write, late acknowledgment, rejected refund, duplicate tap and offline purchase. Read actual rewards, cleared title, inventory, paid prices, win count and saved records after two reloads. Check suspension and OS eviction separately from beforeunload.
+- [ ] A3-04/05/09/10. Capture HP at departure, immediately upon arrival and after all subsequent ticks. Repeat Duel seed 1022 with and without statuses or healing. Verify stale samples rejected at F80, observer agreement after replay, next confirmed hash and later reread. Revisit archived F956 and F2628. Prove old and current hashes, positive failure controls, migration fixture and memory budget. Require an open shop and a valid fresh purchase before accepting stale rejection.
+- [ ] A3-06/08. Clean, corrupt, completed and live checkpoints, controller focus, touch hit tests, title and both route descriptions, host and guest directions to tickets. No new account requirement.
+- [ ] Public pair on two networks. Host then reverse roles, bots off. Check signaling, direct and relay separately. Complete co-op guest split and purchase, then Duel with different routes, earned gold, injured enemy, real Charm and family trigger, visitor damage, retreat and matching results. Save both clients’ evidence. The current guest reached signaling only.
+
+## Testing 1 after the gate
+
+- [ ] Complete unassisted short and maximum Map campaigns. Sample every bracket edge and Classic. Record natural first synergy, first Duo by room and time, missed rewards, damage, healing, encounter duration and shards/minute. Exclude assisted trials from balance medians.
+- [ ] Every profession as first Manager and Director from another zone. Check tells, camera, timeout versus survival, required exit counts, shortcut exceptions, secret fourth exit, reachability and hazards. Compare fixed far-end gates with the proposed player-relative behavior only if approved.
+- [ ] Play three-way, four-player FFA, both Teams layouts, PvPvE, Possession and Arena with independent clients. Exercise simultaneous visitor and boss deaths, marked and evicted targets, hostile and friendly effects, abandoned and occupied homes, result resend, both center draws, contested award, transfers and host reversal.
+- [ ] Pair mixed-progress profiles at pending votes, obligations, new unlocks, purchases, respec, Reviews, dial, secret replacements, Wagers, R&D and altered Lounge routes. Verify personal versus group consequences, short link drop, refresh with same token, different seat, forfeits and unsupported host-loss boundaries.
+- [ ] On actual iOS Safari and Android Chrome test narrow and rotated screens, safe areas, scrolling, keyboard, zoom, overlays, aim and dash, map legibility, desk and pause returns, backgrounding, storage pressure, heat, battery and sustained frame pacing. Confirm fallback rendering after CDN refusal. Keep external L6 approval separate.
+
+## Current exceptions by requirement
+
+Blue rows require real observation. Partial and incorrect rows need their stated scope decision or repair first. Keep experiments outside the baseline.
+
+### Campaign Duel
+
+- [ ] 01.11 · Full build interactions against rival heroes — isolate outstanding scope
+- [ ] 01.14 · Two independent browsers with roles reversed — verify
+- [ ] 01.15 · Non-Crawl control and hazard fidelity — verify
+- [ ] 01.16 · Both results and lobby rematch under lag — verify
+- [ ] 01.17 · Route-specific invasion purchase instructions — retest after repair
+
+### Invasions
+
+- [ ] 02.24 · Restore lead position and damage — verify
+- [ ] 02.36 · Boss death during transfer — verify
+- [ ] 02.37 · Last defender falls with multiple visitors — verify
+- [ ] 02.38 · Conflicting same-frame kills and retreat — verify
+- [ ] 02.39 · Duplicate pickup or payout suppression — verify
+- [ ] 02.40 · Every zone respects ticket allegiance — verify
+- [ ] 02.41 · Connection loss mid-visit — verify
+- [ ] 02.43 · Final and visitor guest shop exclusion — verify
+
+### Shared and host rules
+
+- [ ] 03.21 · Survivor retains navigation after lead dies — verify
+- [ ] 03.22 · Eligible co-op profiles credited once — verify
+- [ ] 03.23 · Solo save isolation across rejoin — verify
+- [ ] 03.33 · Campaign PvP bot fill — owner scope first
+- [ ] 03.35 · Effective rules before play — isolate outstanding scope
+
+### Possession and Arena
+
+- [ ] 04.24 · Boundary hit timing and simultaneous contested award — verify
+- [ ] 04.25 · Host and guest results between frames — verify
+- [ ] 04.28 · Simultaneous projectile credit and role continuity — verify
+
+### Encounters and visuals
+
+- [ ] 05.10 · Crawl standalone mini and main continuity — verify
+- [ ] 05.12 · Barrage Hall standalone mini and main continuity — verify
+- [ ] 05.14 · Crucible standalone mini and main continuity — verify
+- [ ] 05.16 · Drum Vaults standalone mini and main continuity — verify
+- [ ] 05.18 · Plunge standalone mini and main continuity — verify
+- [ ] 05.20 · Mothlight Hollow standalone mini and main continuity — verify
+- [ ] 05.22 · Trial Halls standalone mini and main continuity — verify
+- [ ] 05.24 · Trap Vault standalone mini and main continuity — verify
+- [ ] 05.27 · Camera and touch transitions — verify
+- [ ] 05.28 · Attack telegraph readability and silhouette quality — verify
+- [ ] 05.33 · Traversal diversity and exit accessibility across seeds — verify
+
+### Campaign routing
+
+- [ ] 06.24 · Title describes default Assignment and boss structure — retest after repair
+
+### Workshop and builds
+
+- [ ] 07.06 · Permanent cumulative purchases — retest after repair
+- [ ] 07.42 · Write failure retry through suspension — isolate outstanding scope
+- [ ] 07.44 · Remote merge conflicts — verify
+- [ ] 07.45 · Unconfirmed rollback and interruption — verify
+- [ ] 07.46 · Guest lifetime isolation — verify
+- [ ] 07.58 · Bounty opportunity on shortest runs — verify
+- [ ] 07.59 · All merchant skips and post-Drum standalone bosses — verify
+- [ ] 07.60 · Twin Lessons after prior picks — verify
+- [ ] 07.92 · Simultaneous statuses under rollback — verify
+- [ ] 07.93 · Real offer exhaustion and duplicate rewards — verify
+- [ ] 07.99 · Last frame and objective-specific deadline visibility — verify
+- [ ] 07.113 · Same-ID stale shop command after refresh — verify
+- [ ] 07.114 · Guest Lucky Start and Second Draw — verify
+- [ ] 07.115 · Purchase durability with account-only storage — retest after repair
+- [ ] 07.116 · Refund durability with account-only storage — retest after repair
+
+### Shared navigation
+
+- [ ] 08.07 · Rejoin during pending vote — verify
+
+### Integrated proof
+
+- [ ] 09.02 · Solo regressions — isolate outstanding scope
+- [ ] 09.07 · Co-op and multiplayer regression matrix — isolate outstanding scope
+- [ ] 09.08 · Public guest joins and plays — verify
+- [ ] 09.09 · Time to synergy and first Duo — verify
+- [ ] 09.10 · Healing and damage — verify
+- [ ] 09.11 · Fight duration — verify
+- [ ] 09.12 · Shards per minute — verify
+- [ ] 09.13 · Independent per-mode pass and failure report — isolate outstanding scope
+
+### World and hybrid routes
+
+- [ ] 10.07 · Ordinary and yōkai employee identities — isolate outstanding scope
+- [ ] 10.08 · Independent species, job and seniority — isolate outstanding scope
+- [ ] 10.09 · Promotion progression toward CEO — isolate outstanding scope
+- [ ] 10.32 · Alternative corporate Directors — owner scope first
+
+### Services and respec
+
+- [ ] 11.30 · Saved history — isolate outstanding scope
+
+### R&D and Lounge
+
+- [ ] 12.11 · Refine chosen property — isolate outstanding scope
+
+### Secrets and Crossroads
+
+- [ ] 15.17 · Hidden Replacement with equivalent duties — isolate outstanding scope
+
+### Encounters and File
+
+- [ ] 16.14 · Exclusive Power support — isolate outstanding scope
+- [ ] 16.15 · Exclusive Charm support — isolate outstanding scope
+- [ ] 16.34 · No leaks via labels or totals — verify
+- [ ] 16.46 · Competitive accomplishments — retest after repair
+- [ ] 16.60 · Unequipped title survives stale profile merge — retest after repair
+
+### Integration and recovery
+
+- [ ] 17.04 · Authoritative payment and offer identities — verify
+- [ ] 17.06 · Personal profile isolation — verify
+- [ ] 17.07 · Shared consequence votes — isolate outstanding scope
+- [ ] 17.08 · Shared risk votes — verify
+- [ ] 17.10 · Stable unlock and event outcomes — verify
+- [ ] 17.11 · Mixed-progression access policy — verify
+- [ ] 17.12 · Refresh restores live campaign seed and position — isolate outstanding scope
+- [ ] 17.13 · Recover pending offers and obligations — isolate outstanding scope
+- [ ] 17.15 · Campaign transport and relay fallback — verify
+- [ ] 17.16 · Disconnect and rejoin continuity — verify
+- [ ] 17.17 · Device synchronization without drift — verify
+- [ ] 17.18 · Simultaneous independent routes under load — verify
+- [ ] 17.22 · New service UI and return paths — verify
+- [ ] 17.23 · Physical mobile layout and performance — verify
+- [ ] 17.24 · Camera, touch and focus recovery — verify
+- [ ] 17.25 · Resume visible only for usable checkpoint — retest after repair
+
+### Audit evidence
+
+- [ ] 18.01 · Run all existing regression suites, including Tasks 1–9 — isolate outstanding scope
+- [ ] 18.08 · Disconnected clients — isolate outstanding scope
+- [ ] 18.12 · At least one real playable path for each new mechanic — isolate outstanding scope
+- [ ] 18.16 · Repeat a real guest join and shared choice on the public build — verify
+- [ ] 18.18 · Time to first synergy and Duo, fight duration, healing, damage, shards per minute, without rebalancing — isolate outstanding scope
+- [ ] 18.20 · Co-op sample excludes pending rollback — retest after repair
+- [ ] 18.21 · Negative control loads requested HTML — retest after repair
+- [ ] 18.22 · Guard test completes on old navigation — retest after repair
+- [ ] 18.23 · Complete validation within ordinary heap — isolate outstanding scope
+- [ ] 18.24 · Replay test establishes an active shop before testing rejection — retest after repair
+
+---
+
+## Historical handoff through 82fe021
+
+The original scenarios follow unchanged. Use the current gate above where priorities or status differ.
+
 
 > **20 December 2026 · Hold Testing 1.** [Independent audit through 35a59dd](BBI-Audit-2-Validation-Review.md) updates [8fea85b](BBI-Audit-2-Validation.md). Of 106 items, 82 are verified, 21 partial, 2 missing and 1 incorrect. Repair competitive credit recovery, Workshop save confirmation and idle retry. Recheck co-op sampling after rollback. Earlier sections below are historical.
 
