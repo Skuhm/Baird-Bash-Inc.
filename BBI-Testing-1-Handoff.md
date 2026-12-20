@@ -1,6 +1,20 @@
 # BBI Testing 1 • Current entry criteria
 
-> **Current review at aaebddf** · [Findings, reproduction scripts, scores and repair prompts](BBI-Audit-3-Remediation-Review.md). The high-severity competitive recovery case passed. Carry forward A3-05, A3-11 and A3-13 with narrower scope, plus A3-14. Earlier statuses below are historical.
+> **Start Testing 1 on 50fc866.** The [independent closure review](BBI-Audit-3-Closure.md) closes A3-11, A3-13, A3-05 and A3-14. All 14 tracked repairs are closed across rounds. Strict coverage is 528/607 (87.0%). Public multiplayer and physical devices still require live evidence. Earlier verdicts below are historical.
+
+## Testing 1 entry • 20 December 2026
+
+Use [the public game](https://skuhm.github.io/Baird-Bash-Inc./) and pin the build again before scoring. Baseline HTML SHA-256 is `d31dfc5ef27250ef586d1ded40506cc5e7e778b1b9e8c1a9903c2b55f5f7f006`. Compare any newer runtime diff. Use the older checklists for scenarios. The four repairs below are regression controls. No open owner choice requires a ruling to begin.
+
+- [ ] First live multiplayer check. Use distinct test profiles on two devices and viable separate networks. Host and join through the public menus. Verify acceptance on both, record the connection path if observable, make a shared route choice and compare the room and a paid offer on both screens. Check payer, balances, personal inventory, unlocks and exactly one settlement after reload. Obtain separate relay evidence. Record any failed stage and continue independent tests.
+- [ ] Exercise 17.04, 17.06, 17.08, 17.10, 17.11 and 17.22 with unequal progression. Cover 17.15–18 and 17.23–24 for rejoin, drift, concurrent routes, physical touch, camera, focus and sustained performance. Try backgrounding during a pending save (07.42) on disposable profiles. Separate a real account from device-only Pages storage.
+- [ ] In parallel play fresh default solo and co-op runs without aids. Log every attempt including losses, checkpoints, route variety, clarity, time to first synergy, Duo, fight length and shards per minute. Use the detailed cases below across all brackets, services, secrets, bosses, Workshop, progression and multiplayer modes. Keep Classic and Map distinct.
+- [ ] Separate natural play from assisted coverage. Preserve delayed input, stale save, second prompt and slow HUD controls. Never turn a missed random Duel setup into combat evidence. Log seed or run, build, device, browser, network, aids, steps, expected and observed behavior, both profile deltas and artifacts. Redact codes and account identifiers.
+- [ ] Escalate reproducible loss, duplicate rewards, persistent divergence or blocked progression immediately. Isolate the affected path. Keep unrelated testing moving. Use the [decision register](BBI-Audit-3-Decisions.md) for unsettled scope.
+
+## Previous entry gates and continuing scenarios
+
+> **Historical review at aaebddf** · [Findings, reproduction scripts, scores and repair prompts](BBI-Audit-3-Remediation-Review.md). The high-severity competitive recovery case passed. Carry forward A3-05, A3-11 and A3-13 with narrower scope, plus A3-14. Earlier statuses below are historical.
 
 ## Next checks after aaebddf
 
