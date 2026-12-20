@@ -10,9 +10,14 @@ const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const LAB = `window.__L = (() => {
   const RS = window.__RS, T = RS.T, MW = T.mw, RB = window.__RB;
   const L = { t: 1000, q: [[], [], [], []], ctl: [] };
+  /* Audit 3 A3-14: the match bar is drawn on the lab's clock. The lab plays frames at L.t, but a forced draw (RS.T.hud, or a press on the
+     bar) stamps the real page clock (performance.now), which runs ahead of L.t by however long the setup took; every frame after it then
+     looked too soon to draw, and the bar kept old text. A draw stamped ahead of the lab's clock counts as drawn now on it */
+  L.hudClock = () => { if (MW && MW.hudAt > L.t) MW.hudAt = L.t; };
   L.step = (n) => {
     for (let i = 0; i < (n || 1); i++) {
       for (let p = 1; p < RS.n; p++) while (RS.known[p] < RS.known[0] + 1) T.feed(p, L.ctl[p] || null, L.q[p].splice(0, 4));
+      L.hudClock();
       T.frame(L.t += 1000 / 60);
       if (RS.err) throw Error('game error: ' + RS.err);
     }
@@ -62,13 +67,15 @@ const LAB = `window.__L = (() => {
   /* who sits where: [seat, hp, bag, ticket, mark, ignored by monsters] for every hero standing in run w */
   L.heroes = (w) => L.read(w, () => g.ps.filter(q => q.seat >= 0 && !q.dead && !q.mwOut).map(q => [q.seat, Math.round(q.hp), (q.mwBag || []).join(''), q.mwT, q.mwG, !!q.mpIg]));
   L.hud = () => (document.getElementById('mwHud') || { textContent: '' }).textContent;
-  L.btns = () => T.hud() || [...document.querySelectorAll('#mwHud button, #mwShop button')].map(b => [b.getAttribute('data-c') || '', b.disabled, b.textContent]);
+  L.btns = () => { const r = T.hud(); L.hudClock(); return r || [...document.querySelectorAll('#mwHud button, #mwShop button')].map(b => [b.getAttribute('data-c') || '', b.disabled, b.textContent]); };
   return L;
 })(); 'ok'`;
 
 async function lab(m, n, o) {
   const P = await makePage(file, "lab-" + m);
   const ev = (c) => P.ev(c);
+  /* LAB_SLOW=<ms>: the page's real clock as after a setup that slow (A3-14's control: the lab must not depend on how long setup took) */
+  if (+process.env.LAB_SLOW > 0) ev(`(() => { const p = window.performance, pn = p.now.bind(p), d = ${+process.env.LAB_SLOW}; p.now = () => pn() + d; return 1; })()`);
   ev(`window.__RS.T.lab(${JSON.stringify(m)}, ${n}, ${JSON.stringify(o || {})})`);
   ev(LAB);
   const L = (c) => ev(`(() => { const L = window.__L, RS = window.__RS, MW = RS.T.mw; return ${c}; })()`);

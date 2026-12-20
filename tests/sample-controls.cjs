@@ -46,6 +46,7 @@ const sampleOk = (reads, later, lists) => {
       A.ev(G.hookJs(f, key, null, REC)); B.ev(G.hookJs(f, key, null, REC));
       to(f + 30);
       const reads = both(G.readJs(f, key));
+      const inpSave = A.J(`(() => { const RQ = window.__RS, o = []; for (let q = 0; q < RQ.n; q++) { const r = []; for (let fr = ${f - G.BACK}; fr < ${f}; fr++) r.push(RQ.inp[q].has(fr) ? JSON.stringify(RQ.inp[q].get(fr)) : null); o.push(r); } return o; })()`);
       to(f + 100);
       const later = both(G.readJs(f, key, 64));
       to(f + 160);
@@ -63,8 +64,12 @@ const sampleOk = (reads, later, lists) => {
       /* the negatives: each changes one thing on copy A (or drops a copy) and must make the sample fail */
       const neg = {};
       const tamper = (js) => A.J(`(() => { const RQ = window.__RS, S = window.${key}_sims, s = S.filter(x => !x.bg && x.w === (RQ.mw ? RQ.wid : 0)).pop(), q = s.act ? s.act[0] : RQ.me; ${js}; return 1; })()`);
-      const reread = () => [A.J(G.readJs(f, key)), reads[1]];
+      /* the received inputs of the window as the genuine read saw them: by the time of the negatives the game has played on and may have
+         let go of them, which would make every negative fail for that reason alone. They are put back before each reread, and an
+         untampered reread must pass (so each negative fails because of what it changed) */
+      const reread = () => { A.J(`(() => { const RQ = window.__RS, S = ${JSON.stringify(inpSave)}; S.forEach((r, q) => r.forEach((v, i) => { if (v !== null && window.__noPut !== q + ':' + (${f - G.BACK} + i)) RQ.inp[q].set(${f - G.BACK} + i, JSON.parse(v)); })); return 1; })()`); return [A.J(G.readJs(f, key)), reads[1]]; };
       const save = A.J(`JSON.stringify(window.${key}_sims)`);
+      if (!OLD) { const base = sampleOk(reread(), later, lists); check(`${mode} baseline for the negatives: the untampered reread, made when the negatives are, passes`, base.ok, base); }
       const restore = () => A.J(`(window.${key}_sims = JSON.parse(${JSON.stringify(save)}), 1)`);
       tamper("s.used[q][1] = 'none'"); neg.usedMissing = sampleOk(reread(), later, lists); restore();
       tamper("s.used[q][3] = 'null'"); neg.heroIdle = sampleOk(reread(), later, lists); restore();
@@ -80,7 +85,35 @@ const sampleOk = (reads, later, lists) => {
       /* a page with no hero left in its own run (a campaign match): exempt from the own-run evidence, and only then */
       let ex = null;
       if (mw && mode !== "poss" && !OLD) ex = A.J(`(() => { const RQ = window.__RS, h = g.ps.find(p => p.seat === RQ.me); const was = h.mwOut; h.mwOut = 'out'; const r = ${G.readJs(f, key)}; h.mwOut = was; return { exempt: r.exempt, missing: r.missing }; })()`);
-      tamper("RQ.inp[q].delete(" + (f - 2) + ")"); neg.recvMissing = sampleOk(reread(), later, lists);   // last: the page's received input is gone for good
+      /* A3-13 (final): at every step of the window, for a seat that took part in that step, a null, missing or different used input must
+         fail on its own, with every other piece of evidence intact (the review's control was null at F - 4) */
+      const stepNeg = {};
+      if (!OLD) for (let i = 0; i < G.BACK; i++) {
+        const st = f - G.BACK + i, part = R0 && R0.part ? R0.part[i] : R0 ? R0.act : null, qq = part && part.length ? part[0] : null;
+        if (qq === null) { stepNeg["step" + st] = { ok: true, why: "no seat took part" }; continue; }
+        for (const [kind, v] of [["null", "'null'"], ["none", "'none'"], ["differs", "JSON.stringify('zz')"]]) {
+          tamper(`s.used[${qq}][${i}] = ${v}`); stepNeg[kind + "@" + st + "/seat" + qq] = sampleOk(reread(), later, lists); restore();
+        }
+      }
+      if (!OLD) {
+        /* who took part in a step not recorded (its participation record removed) */
+        const savP = A.J(`JSON.stringify(window.${key}_part || [])`);
+        A.J(`(() => { const RQ = window.__RS, w = RQ.mw ? RQ.wid : 0; window.${key}_part = (window.${key}_part || []).filter(x => !(x.w === w && x.h === ${f - 1})); return 1; })()`);
+        stepNeg.partMissing = sampleOk(reread(), later, lists);
+        A.J(`(window.${key}_part = JSON.parse(${JSON.stringify(savP)}), 1)`);
+        const bad = Object.entries(stepNeg).filter(([, v]) => v.ok && !v.why).map(([k]) => k), tried = Object.keys(stepNeg).filter((k) => !stepNeg[k].why);
+        check(`${mode} every step of the window (F - 4 .. F - 1): for a seat that took part, a null, missing or different used input fails on its own, and so does a missing participation record (${tried.length} controls)`,
+          tried.length >= 3 * G.BACK + 1 && bad.length === 0, { bad, tried, part: R0 && R0.part });
+        /* departure (synthetic, on the reader alone): a seat recorded as not taking part from F - 2 on may have null used and no received input there */
+        A.J(`(() => { const RQ = window.__RS, w = RQ.mw ? RQ.wid : 0, S = window.${key}_sims, s = S.filter(x => !x.bg && x.w === w).pop(), q = s.act[s.act.length - 1];
+          for (const x of (window.${key}_part || [])) if (x.w === w && x.h >= ${f - 1}) x.act = x.act.filter(y => y !== q);
+          s.used[q][2] = 'null'; s.used[q][3] = 'null'; window.__depQ = q; return 1; })()`);
+        const dep = A.J(G.readJs(f, key));
+        A.J(`(window.${key}_part = JSON.parse(${JSON.stringify(savP)}), 1)`); restore();
+        check(`${mode} departure exemption: a seat that took no part from step ${f - 2} on (as after leaving) may have null used inputs there; nothing missing, no mismatch`,
+          !dep.missing.length && !dep.mismatch, { missing: dep.missing, part: dep.runs && dep.runs[dep.own] && dep.runs[dep.own].part });
+      }
+      tamper("window.__noPut = q + ':' + " + (f - 2) + "; RQ.inp[q].delete(" + (f - 2) + ")"); neg.recvMissing = sampleOk(reread(), later, lists);   // last: the page's received input is gone for good
       const failed = Object.entries(neg).filter(([, v]) => !v.ok).map(([k]) => k), passed = Object.entries(neg).filter(([, v]) => v.ok).map(([k]) => k);
       check(`${mode} negatives: every kind of missing or wrong evidence fails the sample (${Object.keys(neg).join(", ")})`, passed.length === 0, { passed, detail: Object.fromEntries(passed.map((k) => [k, neg[k]])) });
       if (ex && !OLD) check(`${mode} no-hero exemption: with this page's hero out of the match the read says so (exempt) and asks no own-run evidence; with the hero back it is not exempt`, ex.exempt === "no hero" && !ex.missing.length && !reads[0].exempt, ex);
@@ -92,6 +125,37 @@ const sampleOk = (reads, later, lists) => {
       }
     } catch (e) { check(`${mode} (could not run: ${String(e).slice(0, 300)})`, false); }
     finally { A.P.close(); B.P.close(); }
+  }
+  /* A3-13 (final): a transfer inside the window (match lab, Duel: P1 visits P2's run). The window of a sample just after P1 arrives holds
+     steps this page played as a follower before arriving (exempt, reported) and steps where P1 took part (a real input required) */
+  if (!OLD && (process.env.TRANSFER || "1") !== "0") {
+    const { lab: lab2, AID } = require("./lab-kit.cjs");
+    const { P, L, J, ev } = await lab2("duel", 2, { seed: 1022 });
+    try {
+      L("L.step(20)"); L("L.clearUi()");
+      L(`(${AID.gold(0, 100)}, ${AID.gold(1, 100)}, ${AID.sturdy(0, 0)}, ${AID.sturdy(1, 1)}, L.reach(L.f2()))`);
+      L(`(${AID.shop(0)}, ${AID.shop(1)}, L.reach(L.f2()))`);
+      L("L.cmd(0, ['T', 0, 0]), L.step(6)"); L("L.clearUi()");
+      L(`(${AID.fight(0, "vault")}, ${AID.fight(1, "swarm")}, L.reach(L.f2()), L.step(60), L.settle())`);
+      const f0 = J("RS.f"); for (let F = f0 + 6; F < f0 + 160; F++) ev(G.hookJs(F, "__tr" + F, null, "[g.mwW | 0, g.ps.length]"));
+      L("L.cmd(0, ['V', 1, 0])"); L("L.until(() => RS.wid === 1 && !!L.hero(0) && !RS.lp.mwOut, 400)"); L("L.step(40), L.settle()");
+      const a = J("RS.T.xfer()").filter((n) => n.ph === "arrive" && n.seat === 0 && n.to === 1).pop();
+      const rd = (F) => J(G.readJs(F, "__tr" + F));
+      /* the first sample after the arrival whose final simulation of P2's run this page played as its own (before it, this page still
+         followed that run, and such a sample has no simulation of its own: it is refused, not exempt) */
+      let F1 = a.f; while (F1 < a.f + 40) { const r = rd(F1); if (r.ownSim && r.runs[r.own] && !r.runs[r.own].bg) break; F1++; }
+      const g1 = rd(F1), R1 = g1.runs && g1.runs[g1.own];
+      check("transfer inside the window: just after P1 arrives in P2's run, the steps this page played as a follower are exempt (and reported), P1 takes part from the arrival on, and nothing is missing",
+        g1.own === 1 && R1 && !R1.bg && !g1.missing.length && !g1.mismatch && R1.stepExempt && R1.stepExempt.length > 0 && R1.stepExempt.every(([, why]) => why === "followed before arriving") &&
+        R1.part && R1.part.some((p) => p && p.indexOf(0) >= 0), { arrive: a.f, F1, missing: g1.missing, R1 });
+      const F2 = F1 + 4, k2 = "__tr" + F2, g2 = rd(F2), R2 = g2.runs && g2.runs[g2.own];
+      const i2 = R2 && R2.part ? R2.part.findIndex((p, i) => p && p.indexOf(0) >= 0 && R2.inputs[0][i].used !== "none" && R2.inputs[0][i].used !== "null") : -1;
+      ev(`(() => { const S = window.${k2}_sims, s = S.filter(x => !x.bg && x.w === 1).pop(); window.__keep2 = s.used[0][${i2}]; s.used[0][${i2}] = 'null'; return 1; })()`);
+      const g3 = rd(F2);
+      check("transfer inside the window: after arriving, a null used input for P1 at a step P1 took part in fails (with the genuine read of that window passing)",
+        R2 && !g2.missing.length && !g2.mismatch && i2 >= 0 && g3.missing.some((m) => /seat 0: a hero here at step/.test(m)), { i2, g2: g2.missing, g3: g3.missing, part: R2 && R2.part });
+    } catch (e) { check("transfer control (could not run: " + String(e).slice(0, 300) + ")", false); }
+    finally { P.close(); }
   }
   {
     const r = G.hashAgree([960, 961, 962].map((k) => ({ k, have: true, h: k })));

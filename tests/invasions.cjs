@@ -106,12 +106,26 @@ const { lab, AID } = require("./lab-kit.cjs");
     L("L.cmd(1, ['R', 0, 0]), L.step(25), L.settle()");
     check("a free retreat on a Bounty Notice", J("L.worldOf(1)") === 1);
 
-    /* Overtime: the retreat is locked while the defender stands */
+    /* Overtime: the retreat is locked while the defender stands. Audit 3 A3-14: the bar is read on the lab's clock (tests/lab-kit.cjs),
+       and the refusal is checked in full: still in P2's run where P1 stood, the same wallet, the ticket kept (bag and ticket kind), P2
+       alive, and P1's health changed by nothing but hits (each fall of health on a step whose invulnerability restarted) */
     L("L.cmd(0, ['V', 1, 2])");
     L("L.until(() => RS.wid === 1, 400)");
+    L("L.step(12), L.settle()");
+    const me0 = J("(() => { const q = L.hero(0); return { w: RS.wid, x: q.x, z: q.z, gold: g.gold, bag: (q.mwBag || []).join(''), t: q.mwT, hp: q.hp }; })()");
+    J(`(() => { const A = window.__RB.atF = window.__RB.atF || {}; window.__otTr = new Map();
+      for (let f = RS.f + 1; f < RS.f + 80; f++) { const prev = A[f], fr = f; A[f] = () => { if (prev) prev(); if ((g.mwW | 0) !== 1) return; const q = g.ps.find(h => h.seat === 0); if (q) window.__otTr.set(fr, [q.hp, q.iframe || 0]); }; } return 1; })()`);
     L("L.cmd(0, ['R', 0, 0]), L.step(30), L.settle()");
-    const ot = J("({ w: RS.wid, note: g.mwNote || '', hud: L.hud(), bag: (L.hero(0).mwBag || []).join('') })");
-    check("on an Overtime Contract the retreat is refused while P2 stands, and the bar says so", ot.w === 1 && /Overtime Contract holds you/.test(ot.note) && /locked/.test(ot.hud) && ot.bag === "0010", ot);
+    const ot = J(`(() => { const q = L.hero(0), d = L.read(1, () => { const p2 = g.ps.find(h => h.seat === 1); return p2 ? { hp: p2.hp, dead: !!p2.dead, out: !!p2.mwOut } : null; });
+      const tr = [...window.__otTr.entries()].sort((a, b) => a[0] - b[0]); let unexplained = [];
+      for (let i = 1; i < tr.length; i++) { const [f, [hp, ifr]] = tr[i], [, [hp0, ifr0]] = tr[i - 1]; if (hp > hp0 + 1e-9) unexplained.push([f, 'rose', hp0, hp]); else if (hp < hp0 - 1e-9 && !(ifr > ifr0)) unexplained.push([f, 'fell with no hit', hp0, hp]); }
+      return { w: RS.wid, note: g.mwNote || '', hud: L.hud(), bag: (q.mwBag || []).join(''), t: q.mwT, gold: g.gold, x: q.x, z: q.z, hp: q.hp, p2: d, steps: tr.length, unexplained }; })()`);
+    const otOk = (o) => o.w === 1 && /Overtime Contract holds you/.test(o.note) && /locked/.test(o.hud) && o.bag === "0010";
+    check("on an Overtime Contract the retreat is refused while P2 stands, and the bar says so", otOk(ot), ot);
+    check("the refused retreat changes nothing else: P1 stays where they stood in P2's run, the wallet and the Overtime ticket are kept, P2 is alive, and P1's health changed only through hits",
+      ot.w === 1 && me0.w === 1 && Math.hypot(ot.x - me0.x, ot.z - me0.z) < 1.5 && ot.gold === me0.gold && ot.bag === me0.bag && ot.t === me0.t &&
+      ot.p2 && !ot.p2.dead && !ot.p2.out && ot.p2.hp > 0 && ot.steps >= 25 && !ot.unexplained.length && ot.hp > 0 && ot.hp <= me0.hp, { me0, ot });
+    check("the assertion itself: the same reading with the lock text taken off the bar fails it (a missing lock message is caught)", !otOk(Object.assign({}, ot, { hud: ot.hud.replace(/locked/gi, "") })) && otOk(ot));
     /* P1 dies in P2's run: final, the match ends for P1 */
     L("L.at(1, () => { const me = L.hero(0); me.iframe = 0; me.hp = 1; vsHit(L.hero(1), me, false, 500, 0, 0, true); })");
     L("L.until(() => !!MW.res, 300)");

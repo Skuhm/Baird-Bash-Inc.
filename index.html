@@ -25395,8 +25395,8 @@ function saveUi() {
     saveUi.st = st;
     if (typeof document !== 'undefined' && document.getElementById('workList')) renderWorkshop();
     /* Audit 3 A3-11: the result screen of this run says where its rewards are: drawn again when that changes (stored, held, recovered) */
-    const rs = typeof document !== 'undefined' && document.getElementById('rShards'), sc = typeof document !== 'undefined' && document.getElementById('result');
-    if (rs && sc && !sc.classList.contains('hidden') && wkResultHtml.run && wkResultHtml.run === String(g.runId || '')) rs.innerHTML = wkResultHtml();
+    const rs = typeof document !== 'undefined' && document.getElementById('rShards');   // drawn again while hidden too (A3-11 final), so going back to it never shows an old state
+    if (rs && wkResultHtml.run && wkResultHtml.run === String(g.runId || '')) rs.innerHTML = wkResultHtml();
   } catch (e) { /* before the Workshop exists, or the next render shows it */ }
 }
 saveUi.st = 'h0';
@@ -25992,8 +25992,23 @@ function wkHoldMsg() {
   const l = wkPendList().length;
   return 'Your account save has not loaded yet, so the Workshop waits for it.' + (!l ? '' : SAVE.vol ? ' Shards you earned are only on this page: this device could not store them, so keep this page open.' : ' Shards you earned are kept on this device and added once it loads.');
 }
+/* Audit 3 A3-11 (final): a wait notice (a purchase, a starting pick or a refund refused while the account's copy loads) remembers what it was
+   for, and is worked out again from the current state each time the Workshop draws: while the wait lasts it follows where the earned shards
+   are; once the account's copy has loaded it says so, and that nothing was changed meanwhile. Any other message set in its place stands */
+const WK_HOLD_DONE = {
+  buy: 'Your account save has loaded. Nothing was bought while it was loading, so choose the upgrade again.',
+  start: 'Your account save has loaded. Your starting pick was not changed while it was loading, so choose it again.',
+  refund: 'Your account save has loaded. Nothing was refunded while it was loading, so confirm the refund again.'
+};
+function wkHoldSet(o, key, kind) { if (!o) return; o[key] = wkHoldMsg(); o[key + 'H'] = { kind, txt: o[key] }; }
+function wkHoldNow(o, key) {
+  const h = o && o[key + 'H']; if (!h) return;
+  if (o[key] !== h.txt) { o[key + 'H'] = null; return; }   // replaced by another message: that one stands
+  if (SAVE.hold && SAVE.acct) { o[key] = h.txt = wkHoldMsg(); return; }
+  o[key] = WK_HOLD_DONE[h.kind] || ''; o[key + 'H'] = null;
+}
 function buyWork(id) {
-  if (SAVE.hold && SAVE.acct) { WK_UI.msg = wkHoldMsg(); sfx('nope'); renderWorkshop(); return false; }   // review round: a purchase on this copy alone could be lost when the account's copy loads
+  if (SAVE.hold && SAVE.acct) { wkHoldSet(WK_UI, 'msg', 'buy'); sfx('nope'); renderWorkshop(); return false; }   // review round: a purchase on this copy alone could be lost when the account's copy loads
   const w = WK[id], n = mlv(id);
   if (!w || n >= w.max || !wkRevealed(id)) { sfx('nope'); return false; }
   const cost = wkPriceAt(w, n);
@@ -26317,7 +26332,7 @@ function renderLook() {
    so a co-op run starts everyone with the lead's picks, like the upgrades. 0 = random. */
 const START_CHARM = C => (C.r === 'c' || C.r === 'u') && !C.syn;   /* synergy charms come from play, never as a starting charm */
 function setStart(key, v) {
-  if (SAVE.hold && SAVE.acct) { WK_UI.msg = wkHoldMsg(); sfx('nope'); renderWorkshop(); return false; }   // review round: kept with the upgrades, so it waits for the account's copy too
+  if (SAVE.hold && SAVE.acct) { wkHoldSet(WK_UI, 'msg', 'start'); sfx('nope'); renderWorkshop(); return false; }   // review round: kept with the upgrades, so it waits for the account's copy too
   if (key === '_charm') delete META.ups._redraw;
   if (v) META.ups[key] = v; else delete META.ups[key];
   saveMeta(); sfx('pick'); renderWorkshop();
@@ -26359,7 +26374,15 @@ function wkResultHtml() {
   const W = META.wk, r = W.run && W.run.id === g.runId ? W.run : { b: 0, f: 0, d: [] }, S = wkRunState(g.runId);
   wkResultHtml.run = String(g.runId || '');
   const b = r.b + S.later.b, f = r.f + S.later.f, n = b + f, wait = S.later.b + S.later.f;
-  const earned = g.practice ? 'Practice shards <b>' + n + '</b>' : '<b>' + b + '</b> earned in combat &middot; <b>' + f + '</b> first-time bonuses &middot; <b>' + n + '</b>';
+  /* Audit 3 A3-11 (final): while the account's copy has not loaded, a first-time bonus not counted yet is only possible: the account may
+     already hold that mark (a boss beaten on another device or an older copy), and then it pays nothing. Such bonuses are shown as "up to",
+     apart from what is certain, and the totals as a range, until the account's copy is merged and the credits are counted */
+  const prov = !g.practice && SAVE.hold && SAVE.acct && S.later.f > 0, sure = n - (prov ? S.later.f : 0);
+  const amt = (x, y) => x === y ? '<b>' + y + '</b>' : '<b>' + x + '</b> to <b>' + y + '</b>';
+  const firsts = !prov ? '<b>' + f + '</b> first-time bonuses'
+    : (r.f ? '<b>' + r.f + '</b> first-time bonuses and up to <b>' + S.later.f + '</b> more' : 'up to <b>' + S.later.f + '</b> first-time bonuses') +
+      ' (counted only if your account has not had them already; it has not loaded yet)';
+  const earned = g.practice ? 'Practice shards <b>' + n + '</b>' : '<b>' + b + '</b> earned in combat &middot; ' + firsts + ' &middot; ' + amt(sure, n);
   let h;
   if (!S.pend) h = earned + (g.practice ? ' saved.' : ' saved this run.');
   else {
@@ -26367,7 +26390,7 @@ function wkResultHtml() {
     if (S.page) h += '<br>This run\'s rewards are only on this page: this device could not store them' + (SAVE.hold && SAVE.acct ? ' and your account save has not loaded yet' : ' and no save holds them yet') + '. Keep this page open while it keeps trying.';
     else h += '<br>This run\'s rewards are kept on this device and added to your save ' + (SAVE.hold && SAVE.acct ? 'once your account save loads.' : 'when a save next succeeds.');
   }
-  h += '<br>Balance <b>' + META.shards + '</b> shards' + (wait ? ' (the ' + wait + ' still to be counted are not in it yet)' : '') + '. Spend them in Character on the title screen.';
+  h += '<br>Balance <b>' + META.shards + '</b> shards' + (wait ? ' (the ' + (prov ? (wait - S.later.f) + ' to ' + wait : wait) + ' still to be counted are not in it yet)' : '') + '. Spend them in Character on the title screen.';
   if (r.d.length) h += '<br>Discoveries: ' + r.d.map(wkEsc).join(' &middot; ');
   const nx = wkNextRank(); if (nx) h += '<br>' + nx;
   return h;
@@ -26402,6 +26425,7 @@ function renderWorkshop() {
   $('workShards').textContent = META.shards + ' shards · ' + ranks + '/' + WK_RANKS + ' ranks · ' + status + (SAVE.cloud ? ' · account save' : ' · device save') + (saveUnheld() ? ' · not saved yet' : '') +
     (() => { const l = wkPendList().length; return !l ? '' : SAVE.vol ? ' · earned shards only on this page' : ' · earned shards waiting on this device'; })();   // Audit 3 A3-11
   box.innerHTML = '';
+  wkHoldNow(WK_UI, 'msg');   // Audit 3 A3-11 (final)
   if (WK_UI.msg) { const m = document.createElement('p'); m.className = 'small wkmsg'; m.textContent = WK_UI.msg; box.appendChild(m); }
   if (saveUnheld()) {   // review V2: a change nothing holds yet can be saved again by hand
     const b = document.createElement('button'); b.className = 'btn ghost'; b.id = 'wkSaveNow'; b.textContent = 'Save now';
@@ -26449,7 +26473,7 @@ function wkRefund(tok, sel) {
   const R = WK_UI.ref;
   if (R && R.busy) return 'busy';
   if (!META.wk.refund) return 'locked';
-  if (SAVE.hold && SAVE.acct) { if (R) R.err = wkHoldMsg(); renderWorkshop(); return 'waiting'; }   // review round: as for a purchase
+  if (SAVE.hold && SAVE.acct) { wkHoldSet(R, 'err', 'refund'); renderWorkshop(); return 'waiting'; }   // review round: as for a purchase
   if (tok !== META.wk.rev) { if (R) { R.tok = META.wk.rev; R.err = 'Your Workshop changed since this preview. Check it and confirm again.'; } return 'stale'; }
   for (const id in sel) if ((sel[id] | 0) > mlv(id) || (sel[id] | 0) < 0 || !WK[id]) { if (R) R.err = 'That refund no longer matches your ranks. Check it again.'; return 'stale'; }
   const P = wkRefundPreview(sel); if (!P.lost.length) return 'empty';
@@ -26504,6 +26528,7 @@ function renderRefunds() {
   sm.innerHTML = P.lost.length ? 'You lose: ' + P.lost.join(' &middot; ') + '<br>Shards back: <b>' + P.back + '</b> &middot; new balance <b>' + (META.shards + P.back) + '</b>' + (P.notes.length ? '<br>' + P.notes.join(' ') : '') + '<br>Lifetime shards, refund progress, blueprints and the Recipe Book stay.'
     : 'Choose ranks to return, highest first.';
   pn.appendChild(sm);
+  wkHoldNow(R, 'err');   // Audit 3 A3-11 (final)
   if (R.err) { const e = document.createElement('p'); e.className = 'small wkmsg'; e.textContent = R.err; pn.appendChild(e); }
   const ok = document.createElement('button'); ok.className = 'btn'; ok.id = 'wkRefOk'; ok.textContent = R.err && /saved/.test(R.err) ? 'Try again' : 'Confirm refund';
   ok.disabled = !P.lost.length;

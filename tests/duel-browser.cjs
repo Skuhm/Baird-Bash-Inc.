@@ -358,9 +358,11 @@ const check = (name, ok, info) => {
     out.ev.swarm = sw;
     check("Mothlight Hollow runs its own rules on both browsers (swarm foes, gems, the room's goal)", r.same && sw && sw.area === "swarm" && sw.types.length > 0 && sw.types.every((t) => /^sw_/.test(t)) && sw.sched, sw);
     /* both play on (the host in Mothlight Hollow with its charm row, the guest on the Crawl) until a hit shows a charm and a family
-       power deciding a kill, or 8 minutes; the check itself comes after the result */
+       power deciding a kill, or 15 minutes (it was 8: such a hit depends on the build drawn and the fights met, and one run in Audit 3's final
+       round saw 26 hits where both changed the damage, none of them deciding a kill; the condition itself is unchanged); the check comes
+       after the result */
     const tDec = Date.now();
-    while (Date.now() - tDec < 480000) {
+    while (Date.now() - tDec < 900000) {
       const n = await A.evaluate(() => window.__T.ev("String([...window.__hits.values()].filter(h => h.trig.length && h.famPool > 0 && h.kills && h.hpBefore > h.noCharm && h.hpBefore > h.noFamily).length)")).then(Number);
       if (n > 0) break;
       await sleep(5000);

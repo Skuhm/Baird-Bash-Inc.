@@ -8,6 +8,13 @@
 // browser committed the destination, or an explicit timeout (that page is closed and never used again). The destination is about:blank
 // (DEST=blank) or a page this server answers only after 9 s (DEST=slow, a commit later than the old 8 s poll). Save now is the visible
 // button, clicked by the browser (no direct save call), and the second leave must arrive at the destination.
+// Audit 3 A3-05 (final, the review at c9dd464): the page's own retry is observed, never timed. Storage comes back right after a retry has
+// failed (the page's retry delay has doubled), and the test then waits for the page's state through the next retry it has scheduled (its
+// own delay plus a margin), not for a fixed 3.6 s. A page that asked a second time, or whose navigation did not arrive, is closed without
+// another navigation and the reloads open a fresh page in the same browser profile. Save now: storage is given back on the click event
+// itself (a capture listener on the page), so the page's own retry cannot save first and take the button away; the button must be
+// visible and enabled, is clicked once by the browser, and a failed click is reported with what was at its place. The stored balance,
+// the rank and the receipt (what was paid for it) are read back exactly.
 // Usage: NODE_PATH=<node_modules with playwright> CHROMIUM_PATH=<chromium> [BUILD=<another index.html>] [DEST=blank|slow] node tests/save-guard-browser.cjs
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http");
@@ -20,6 +27,10 @@ const root = path.join(__dirname, "..");
 const SAVE = "charmcrawl.save.v1", PEND = "bbi_wk_pend";
 const DEST = process.env.DEST === "slow" ? "slow" : "blank", SLOW_MS = 9000, LEAVE_MS = 25000;
 console.log("DEST " + DEST + (DEST === "slow" ? " (the destination answers after " + SLOW_MS + " ms)" : " (about:blank)"));
+/* FORCE2=1 (a control of the test itself): storage is not given back in Z2, so the second leave asks again. Z2's restoration and reload
+   checks must then fail cleanly: the guarded page is closed without another navigation and a fresh page reads (no aborted navigation) */
+const FORCE2 = process.env.FORCE2 === "1";
+if (FORCE2) console.log("FORCE2: Z2's storage is kept refused, so the second leave asks again (the Z2 restoration and reload checks must fail cleanly)");
 const checks = [];
 const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 1200))); };
 (async () => {
@@ -56,7 +67,7 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     /* the test aid: this device refuses the two keys until window.__refuseOff is set (a page reload keeps refusing unless lifted) */
     await ctx.addInitScript(([S, P]) => {
       const set0 = Storage.prototype.setItem;
-      Storage.prototype.setItem = function (k, v) { if (this === window.localStorage && !window.__refuseOff && !sessionStorage.getItem("__lift") && (k === S || k === P)) throw new DOMException("refused", "QuotaExceededError"); return set0.apply(this, arguments); };
+      Storage.prototype.setItem = function (k, v) { if (this === window.localStorage && !window.__refuseOff && !localStorage.getItem("__lift") && (k === S || k === P)) throw new DOMException("refused", "QuotaExceededError"); return set0.apply(this, arguments); };
     }, [SAVE, PEND]);
     await ctx.route("**/*", (r) => (r.request().url().startsWith(url) ? r.continue() : r.abort()));
     const p = await ctx.newPage();
@@ -83,25 +94,37 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
       r0.vol && /boss/.test(r0.live) && /re/.test(r0.live) && r0.saved === null && dialogs[0] === "beforeunload" && stayed && r1 && r1.vol && r1.live === r0.live, { r0, dialogs, L1, r1 });
     /* storage comes back while the player is idle: the page saves the credits by itself, then leaving no longer asks (on a build whose
        page already left, there is nothing left to save: reported as such) */
-    let r2 = { error: "the page had already left" }, L2 = null;
+    let r2 = { error: "the page had already left" }, L2 = null, retry = null;
+    const R2 = `return { vol: !!SAVE.vol, live: g.wkEv.filter(e => e.wf && !WK_DONE.has(e.k)).length, saved: !!localStorage.getItem('${SAVE}'), gain: (META.shards | 0) - window.__s0, wins: META.wins | 0, vrMs: SAVE.vrMs | 0 }`;
     if (stayed) {
-      await p.evaluate(() => { window.__refuseOff = true; sessionStorage.setItem("__lift", "1"); }).catch(() => {});
-      await p.waitForTimeout(3600);
-      r2 = await safeJ(`return { vol: !!SAVE.vol, live: g.wkEv.filter(e => e.wf && !WK_DONE.has(e.k)).length, saved: !!localStorage.getItem('${SAVE}'), gain: (META.shards | 0) - window.__s0, wins: META.wins | 0 }`);
-      await p.mouse.click(10, 10);
+      /* A3-05 (final): wait for one of the page's own retries to fail while storage is still refused (its delay doubles from 3 s), then
+         give storage back at once, so the next save comes only with the retry the page has scheduled next, and wait for it by observation */
+      const t0 = Date.now(); let v = await safeJ(R2);
+      while (!v.error && !(v.vrMs > 3000) && Date.now() - t0 < 12000) { await p.waitForTimeout(100); v = await safeJ(R2); }
+      retry = { failedFirst: v.vrMs > 3000, nextMs: v.vrMs || null, waitedForFailMs: Date.now() - t0 };
+      if (!FORCE2) await p.evaluate(() => { window.__refuseOff = true; localStorage.setItem("__lift", "1"); }).catch(() => {});
+      const bound = (v.vrMs || 6000) + 2500, t1 = Date.now();
+      r2 = await safeJ(R2);
+      while (!r2.error && !(!r2.vol && r2.live === 0 && r2.saved) && Date.now() - t1 < bound) { await p.waitForTimeout(150); r2 = await safeJ(R2); }
+      retry.savedAfterMs = !r2.error && !r2.vol && r2.saved ? Date.now() - t1 : null; retry.boundMs = bound;
+      await p.mouse.click(10, 10).catch(() => {});
       L2 = await leave();
     }
-    check("Z2 Chromium: storage restored while idle: the page saved the credits by itself, and leaving then shows no question and arrives at the destination",
-      !r2.error && !r2.vol && r2.live === 0 && r2.saved && r2.gain > 0 && r2.wins === 1 && L2 && !L2.asked && L2.arrived && !L2.timeout, { r2, L2, dialogs });
+    check("Z2 Chromium: storage restored right after a failed retry: the page saved the credits by itself with its next retry (observed within that retry's own delay), and leaving then shows no question and arrives at the destination",
+      !r2.error && retry && retry.failedFirst && retry.savedAfterMs !== null && !r2.vol && r2.live === 0 && r2.saved && r2.gain > 0 && r2.wins === 1 && L2 && !L2.asked && L2.arrived && !L2.timeout, { r2, retry, L2, dialogs });
     /* a fresh page on the same storage, twice: the win, the boss payout and its defeat record once */
     /* A3-05: a page whose navigation never resolved is not used again: the reloads open a fresh page in the same browser profile */
-    let rp = p;
-    if (!L2 || L2.timeout || L1.timeout) { await p.close().catch(() => {}); rp = await ctx.newPage(); rp.on("pageerror", (e) => errors.push(String(e))); rp.on("dialog", async (d) => { dialogs.push(d.type()); await d.dismiss(); }); }
+    /* A3-05 (final): the game page is reused only if it really left (the second leave arrived, with no question); a page that asked
+       again or never arrived is closed without another navigation (no beforeunload) and a fresh page in the same profile reads */
+    let rp = p, fresh = false;
+    if (!(L2 && L2.arrived && !L2.asked && !L2.timeout)) { await p.close({ runBeforeUnload: false }).catch(() => {}); rp = await ctx.newPage(); fresh = true; rp.on("pageerror", (e) => errors.push(String(e))); rp.on("dialog", async (d) => { dialogs.push(d.type()); await d.dismiss(); }); }
     const read = async () => { await rp.goto(url); await rp.waitForFunction(() => !!window.__T); await rp.waitForTimeout(400);
       return JSON.parse(await rp.evaluate((c) => window.__T.ev(c), "JSON.stringify((() => { return { wins: META.wins | 0, shards: META.shards | 0, beat: META.risk.beat.indexOf('main:swarm') >= 0, list: localStorage.getItem('" + PEND + "') } })())")); };
-    const r3 = await read(), r4 = await read();
+    let r3, r4;
+    try { r3 = await read(); r4 = await read(); } catch (e) { r3 = r4 = { error: String(e).slice(0, 200) }; }
+    if (fresh) console.log("note: the reloads used a fresh page (the game page asked again or did not arrive)");
     check("Z2 Chromium: after two reloads the win, the boss payout and its defeat record are stored once, nothing waiting",
-      !r2.error && r3.wins === 1 && r3.beat && r3.shards === r0.s0 + r2.gain && r4.wins === 1 && r4.shards === r3.shards && !r3.list && !r4.list, { r0: { s0: r0.s0 }, r2, r3, r4 });
+      !r2.error && !r3.error && r3.wins === 1 && r3.beat && r3.shards === r0.s0 + r2.gain && r4.wins === 1 && r4.shards === r3.shards && !r3.list && !r4.list, { r0: { s0: r0.s0 }, r2, r3, r4, fresh });
     /* review V2 and V3 in Chromium: a stand-in account (claude.use, as the game reaches it) whose writes never answer after the first
        read; this device refusing its keys until lifted (the same aid). V2: a Workshop purchase nothing holds yet must make leaving ask;
        Save now after this device's copy comes back holds it, and leaving then does not ask. V3: a won run settled into the unheld
@@ -129,18 +152,27 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
       await P2.q.click("#workBtn").catch(() => {});   // the Workshop, opened as a player opens it
       await P2.q.waitForTimeout(300);
       const L1 = await P2.qleave();
-      let w1 = null, L2 = null, clicked = false;
+      let w1 = null, L2 = null, clicked = false, clickInfo = null;
       if (L1.asked && !L1.timeout && L1.url === url) {
-        await P2.q.evaluate((S) => { window.__off = [S]; }, SAVE);
-        /* A3-05: the visible Save now button, clicked by the browser (it must be there and visible); no direct save in its place */
-        clicked = await P2.q.click("#wkSaveNow", { timeout: 4000 }).then(() => true, () => false);
-        await P2.q.waitForTimeout(200);
-        w1 = await P2.QJ(`return { unheld: typeof saveUnheld === 'function' ? saveUnheld() : null, saved: (JSON.parse(localStorage.getItem('${SAVE}') || 'null') || {}).shards, button: !!document.getElementById('wkSaveNow') }`);
+        /* A3-05 (final): storage comes back on the click itself (a capture listener runs before the button's own), so the page's own
+           retry cannot save first and take the button away while the test reaches for it */
+        await P2.q.evaluate((S) => { document.addEventListener("click", (e) => { if (e.target && e.target.id === "wkSaveNow") { window.__off = [S]; window.__clickSeen = (window.__clickSeen | 0) + 1; } }, true); }, SAVE);
+        const btn = P2.q.locator("#wkSaveNow");
+        const pre = await btn.evaluate((b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y);
+          return { visible: !!(r.width && r.height) && getComputedStyle(b).visibility !== "hidden", disabled: b.disabled, box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vw: innerWidth, vh: innerHeight, at: at ? (at.id || at.tagName) : null }; }, null, { timeout: 5000 }).catch((e) => ({ error: String(e).slice(0, 200) }));
+        try { await btn.scrollIntoViewIfNeeded({ timeout: 5000 }); await btn.click({ timeout: 15000 }); clicked = true; }
+        catch (e) { clickInfo = { error: String(e).split("\n").slice(0, 4).join(" | ").slice(0, 400) }; }
+        const seen = await P2.q.evaluate(() => window.__clickSeen | 0).catch(() => null);
+        clickInfo = Object.assign({ pre, seen }, clickInfo || {});
+        if (!clicked) console.log("note: the Save now click failed: " + JSON.stringify(clickInfo));
+        await P2.q.waitForFunction(() => { try { return !saveUnheld(); } catch (e) { return false; } }, null, { timeout: 3000 }).catch(() => {});
+        w1 = await P2.QJ(`const d = JSON.parse(localStorage.getItem('${SAVE}') || 'null') || {}; return { unheld: typeof saveUnheld === 'function' ? saveUnheld() : null, saved: d.shards, rank: d.ups ? d.ups.purse | 0 : null, paid: d.wk && d.wk.paid ? d.wk.paid.purse || null : null, button: !!document.getElementById('wkSaveNow') }`);
         L2 = await P2.qleave();
       }
       await P2.c2.close();
-      check("V2 Chromium: a Workshop purchase the account has not answered (its writes hang) and this device refused: not called saved, and leaving asks; the visible Save now button, clicked once this device's copy comes back, holds it (80 shards stored, the button gone), and leaving then does not ask and arrives at the destination",
-        w0.ok && !w0.saved && /not stored yet/.test(w0.msg || "") && L1.asked && !L1.timeout && clicked && w1 && w1.unheld === false && w1.saved === 80 && !w1.button && L2 && !L2.asked && L2.arrived, { w0, L1, clicked, w1, L2 });
+      check("V2 Chromium: a Workshop purchase the account has not answered (its writes hang) and this device refused: not called saved, and leaving asks; the visible, enabled Save now button, clicked once by the browser with storage given back on that click, holds it (80 shards, Old Purse I and its receipt of 20 stored, the button gone), and leaving then does not ask and arrives at the destination",
+        w0.ok && !w0.saved && /not stored yet/.test(w0.msg || "") && L1.asked && !L1.timeout && clicked && clickInfo && clickInfo.seen === 1 && clickInfo.pre && clickInfo.pre.visible && !clickInfo.pre.disabled &&
+        w1 && w1.unheld === false && w1.saved === 80 && w1.rank === 1 && JSON.stringify(w1.paid) === "[20]" && !w1.button && L2 && !L2.asked && L2.arrived && !L2.timeout, { w0, L1, clicked, clickInfo, w1, L2 });
     }
     {
       const P3 = await acctPage([SAVE, PEND]);
@@ -150,14 +182,21 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
       const L1 = await P3.qleave();
       let v1 = null, L2 = null;
       if (L1.asked && !L1.timeout && L1.url === url) {
+        /* A3-05 (final): as in Z2, the profile key comes back right after a retry has failed, and the store is observed through the next
+           retry the page has scheduled */
+        const V = `const d = JSON.parse(localStorage.getItem('${SAVE}') || 'null'); return { wait: WK_WAIT.length, saved: d ? d.wins | 0 : null, vrMs: SAVE.vrMs | 0 }`;
+        const t0 = Date.now(); let v = await P3.QJ(V);
+        while (!v.error && !(v.vrMs > 3000) && Date.now() - t0 < 12000) { await P3.q.waitForTimeout(100); v = await P3.QJ(V); }
         await P3.q.evaluate((S) => { window.__off = [S]; }, SAVE);
-        await P3.q.waitForTimeout(9500);   // the retry after 3 s may already have failed while the key was refused; the next comes 6 s later
-        v1 = await P3.QJ(`const d = JSON.parse(localStorage.getItem('${SAVE}') || 'null'); return { wait: WK_WAIT.length, saved: d ? d.wins | 0 : null }`);
+        const bound = (v.vrMs || 6000) + 2500, t1 = Date.now();
+        v1 = await P3.QJ(V);
+        while (!v1.error && !(v1.saved === 1 && v1.wait === 0) && Date.now() - t1 < bound) { await P3.q.waitForTimeout(150); v1 = await P3.QJ(V); }
+        v1.retry = { failedFirst: v.vrMs > 3000, nextMs: v.vrMs || null, savedAfterMs: v1.saved === 1 ? Date.now() - t1 : null, boundMs: bound };
         await P3.q.mouse.click(10, 10); L2 = await P3.qleave();
       }
       await P3.c2.close();
       check("V3 Chromium: the account write hangs and both keys are refused after a won run: leaving asks; the profile key alone coming back while idle lets the retry store the win (nothing left waiting), and leaving then does not ask and arrives at the destination",
-        v0.wait >= 3 && v0.wins === 1 && L1.asked && !L1.timeout && v1 && v1.saved === 1 && v1.wait === 0 && L2 && !L2.asked && L2.arrived && !L2.timeout, { v0, L1, v1, L2 });
+        v0.wait >= 3 && v0.wins === 1 && L1.asked && !L1.timeout && v1 && v1.retry && v1.retry.failedFirst && v1.saved === 1 && v1.wait === 0 && L2 && !L2.asked && L2.arrived && !L2.timeout, { v0, L1, v1, L2 });
     }
   } finally { await b.close(); web.close(); }
   check("no page errors", !errors.length, errors.slice(0, 3));

@@ -124,8 +124,11 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
        call inside the page (tests/sample-gate.cjs). The old acceptance (confirmed past F + 4) could read a record from a prediction
        while the rollback that replaces it was still pending */
     for (const P of pages) await ev(P, G.hookJs(F, key, world, expr));
+    /* A3-13 (final): every page makes the read itself at its first ready moment (tests/sample-gate.cjs autoJs), so a slow page polled last
+       is not read after the game has let go of the window's received inputs */
+    for (const P of pages) { await ev(P, G.autoJs(F, key)); await ev(P, G.autoJs(F, key, 64)); }
     const reads = [];
-    for (const P of pages) { let r = null; await until(async () => (r = await PJ(P, G.readJs(F, key))).ready, 60000, tag + " settle"); reads.push(r); }
+    for (const P of pages) { let r = null; await until(async () => (r = await PJ(P, G.autoGetJs(F, key))).ready, 60000, tag + " settle"); reads.push(r); }
     const recs = reads.map((r) => r.rec || "null");
     /* Audit 3 A3-13: records compared run by run, each run on two pages or more; a page with no record fails unless it has no hero left */
     const RA = G.recAgree(recs, reads.map((r) => r.exempt)), same = RA.ok;
@@ -133,7 +136,7 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
     /* the next confirmed comparison and a later reread: the game's own fingerprint of the whole state at the next check (every 120 steps)
        on every page, and the record read again 64 steps later (a replay after the sample would change it) */
     const later = [], hashes = [];
-    for (const P of pages) { let r = null; await until(async () => (r = await PJ(P, G.readJs(F, key, 64))).ready, 60000, tag + " reread"); later.push(r); }
+    for (const P of pages) { let r = null; await until(async () => (r = await PJ(P, G.autoGetJs(F, key, 64))).ready, 60000, tag + " reread"); later.push(r); }
     /* Audit 3 A3-13: every run each page recorded must have its state check on that page (a page waits for them), each check on two
        pages or more, all equal; a single page's check is never a comparison */
     for (let i = 0; i < pages.length; i++) {
