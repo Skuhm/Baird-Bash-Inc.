@@ -2,7 +2,7 @@
 
 ## Validation fixes (BBI-Audit-2-Validation.md at 8fea85b)
 
-Implementation record for ChatGPT's independent validation of `d6fdd2b` [BBI-Audit-2-Validation.md](BBI-Audit-2-Validation.md) (83 verified, 20 partial, 2 missing, 1 incorrect of 106; findings Z1 to Z4). Base `8fea85b` (its `index.html` is `d6fdd2b`'s). Commit: the one that adds this section (see the git log). Not an independent audit. Evidence kinds, kept apart:
+Implementation record for ChatGPT's independent validation of `d6fdd2b` [BBI-Audit-2-Validation.md](BBI-Audit-2-Validation.md) (83 verified, 20 partial, 2 missing, 1 incorrect of 106; findings Z1 to Z4). Base `8fea85b` (its `index.html` is `d6fdd2b`'s). Code commit: `505b429`; this file's deployment line follows in the next commit. Not an independent audit. Evidence kinds, kept apart:
 
 - **Simulated:** jsdom, the whole game in Node, on isolated device stores; an account is a stand-in object reached through the same `claude.use` calls the game makes. Everything below is this kind unless it says otherwise.
 - **Automated Chromium:** real Chromium processes (Chrome for Testing 131 headless shell, software WebGL) on one cloud computer; multi-player suites link them over real WebRTC through a local PeerServer with relays off. This computer offers loopback networking only.
@@ -84,7 +84,7 @@ node tests/three-fallback.cjs ; node tests/progression.cjs ; node tests/duos.cjs
 | workshop | 86 of 86 after one check was changed to read the account copy 200 ms later (writes now go one at a time); before that change the batch run failed that check, 84 of 85 | stand-in account |
 | three-fallback, progression, duos, online | pass | blocked CDN for three-fallback |
 
-**Public deployment:** recorded after the push (next commit).
+**Public deployment:** GitHub's record for `505b429` (the commit with every change above): the "pages build and deployment" run (50595469605) completed with success, and its `github-pages` deployment (id 8700722149) reached state success at 07:17:10 UTC on Dec 20 for https://skuhm.github.io/Baird-Bash-Inc./. `index.html` at `505b429` has SHA-256 prefix `63517938ede41f94`. The served bytes were not read here (the proxy refuses skuhm.github.io), so the served build's identity rests on GitHub's record only. This line was added in the next commit, which changes only this file.
 
 ### Remaining limitations
 
@@ -102,7 +102,7 @@ node tests/three-fallback.cjs ; node tests/progression.cjs ; node tests/duos.cjs
 
 *A record of that round. Where the validation section above changes it (account writes one at a time, guest credits after a reload, the leave-page question, storage per run), the validation section is current.*
 
-Implementation record for ChatGPT's independent recovery audit [BBI-Audit-2-Recovery.md](BBI-Audit-2-Recovery.md) (79 verified, 20 partial, 2 missing, 5 incorrect of 106). Base `75b19cd`. Commit: the one that adds this section (see the git log). Not an independent audit. Evidence is kept in five kinds, as before:
+Implementation record for ChatGPT's independent recovery audit [BBI-Audit-2-Recovery.md](BBI-Audit-2-Recovery.md) (79 verified, 20 partial, 2 missing, 5 incorrect of 106). Base `75b19cd`. Code commit: `505b429`; this file's deployment line follows in the next commit. Not an independent audit. Evidence is kept in five kinds, as before:
 
 - **Simulated:** jsdom, the whole game in Node, on isolated device stores (no real profile or account; an account is a stand-in object reached through the same `claude.use` calls the game makes). Everything below is this kind unless it says otherwise.
 - **Automated Chromium:** real Chromium processes (Chrome for Testing 131 headless shell, software WebGL) on one cloud computer; multi-player suites link them over real WebRTC through a local PeerServer with relays off.
@@ -259,7 +259,7 @@ Stopped partway at the owner's request ("no more tests"); what ran is reported a
 
 *A record of that round. Where the recovery section above changes it (the 10,000-fingerprint limit is gone; a finished run is closed), the recovery section is current.*
 
-Implementation record for ChatGPT's independent follow-up audit [BBI-Audit-2-Followup.md](BBI-Audit-2-Followup.md) (79 verified, 22 partial, 2 missing, 3 incorrect of 106). Base `24a696c`. Commit: the one that adds this section (see the git log). Not an independent audit. Evidence is kept in five kinds and never mixed:
+Implementation record for ChatGPT's independent follow-up audit [BBI-Audit-2-Followup.md](BBI-Audit-2-Followup.md) (79 verified, 22 partial, 2 missing, 3 incorrect of 106). Base `24a696c`. Code commit: `505b429`; this file's deployment line follows in the next commit. Not an independent audit. Evidence is kept in five kinds and never mixed:
 
 - **Simulated:** jsdom, the whole game in Node, on isolated device stores. Everything below is this kind unless it says otherwise.
 - **Automated Chromium:** real Chromium processes (Chrome for Testing 131 headless shell, software WebGL) on one cloud computer; multi-player suites link them over real WebRTC through a local PeerServer with relays off.
@@ -395,7 +395,7 @@ Node 22, jsdom 26.1, three 0.128.0, peer and peerjs 1.5.5; Chrome for Testing 13
 
 ## Re-audit fixes (BBI-Audit-2-Reaudit.md at 2b6bf7c)
 
-Implementation record for the independent re-audit [BBI-Audit-2-Reaudit.md](BBI-Audit-2-Reaudit.md) (76 verified, 23 partial, 2 missing, 5 incorrect of 106). Base `0b4b95c` (main after the re-audit and the runtime checks' rejoin test fixes). Commit: the one that adds this section (see the git log). Not an independent audit. Every check named here is automated: jsdom checks are simulation, and the Chromium checks are two real Chromium processes on one computer, not physical devices, not the public site and not human play.
+Implementation record for the independent re-audit [BBI-Audit-2-Reaudit.md](BBI-Audit-2-Reaudit.md) (76 verified, 23 partial, 2 missing, 5 incorrect of 106). Base `0b4b95c` (main after the re-audit and the runtime checks' rejoin test fixes). Code commit: `505b429`; this file's deployment line follows in the next commit. Not an independent audit. Every check named here is automated: jsdom checks are simulation, and the Chromium checks are two real Chromium processes on one computer, not physical devices, not the public site and not human play.
 
 ### The five defects
 
