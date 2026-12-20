@@ -1,6 +1,106 @@
 # BBI Audit 2 · Fixes
 
+## Validation fixes (BBI-Audit-2-Validation.md at 8fea85b)
+
+Implementation record for ChatGPT's independent validation of `d6fdd2b` [BBI-Audit-2-Validation.md](BBI-Audit-2-Validation.md) (83 verified, 20 partial, 2 missing, 1 incorrect of 106; findings Z1 to Z4). Base `8fea85b` (its `index.html` is `d6fdd2b`'s). Commit: the one that adds this section (see the git log). Not an independent audit. Evidence kinds, kept apart:
+
+- **Simulated:** jsdom, the whole game in Node, on isolated device stores; an account is a stand-in object reached through the same `claude.use` calls the game makes. Everything below is this kind unless it says otherwise.
+- **Automated Chromium:** real Chromium processes (Chrome for Testing 131 headless shell, software WebGL) on one cloud computer; multi-player suites link them over real WebRTC through a local PeerServer with relays off. This computer offers loopback networking only.
+- **Assisted:** a test aid named in the row. This round: storage refusal (Storage.setItem made to throw for named keys) and fault hooks in every Z test; the account is always a stand-in; Duel's seeded shop gold and placed burn; the Co-op medic.
+- **Public deployment:** GitHub's own deployment record for the pushed commit. This computer cannot open the public site (the proxy refuses skuhm.github.io), so the served page's bytes were not read here.
+- **Physical device:** none.
+
+### Reproduced first, on d6fdd2b
+
+Every finding was reproduced on `git show d6fdd2b:index.html` before the change. The checks are permanent (`tests/validation-defects.cjs`, `tests/save-guard-browser.cjs`) and read the stored rewards themselves, never only whether a key reads as settled.
+
+| Item | On d6fdd2b | Root cause |
+|---|---|---|
+| Z1 guest credits lost behind the result | The audit's recipe, a blank profile per seat: seat 0 kept the Steam recipe and Twin Lessons blueprint; seats 1, 2 and 3 ended with **1 win and neither award**, nothing left waiting. The sweep around it (every seat, the next page's first 1 to 3 writes refused, the result as stored or first, the next page on the title screen, as another seat or in a new solo run): **27 of 72 cases** lost credits. The wider sweep (two runs in a row, stacked reloads, competing runs on one list, a partly available account): **9 cases** lost them. | `wkRunOpen` filtered the device's waiting credits by **today's** seat. After a reload a phone is seat 0, so a guest's waiting recipe and blueprint did not count as open, the result settled first and closed the run, and on the next load the closed run made their keys read as settled, so they were dropped. |
+| Z2 no close protection, no account | The save and the device's list refused: the boss, its record and the result waited in the run marked unsaved, `SAVE.vol` was true, yet a cancelable `beforeunload` was not prevented. In **real Chromium**, after a click on the page, leaving showed **no question and the page left**; the credits were gone. Nothing retried when storage came back while the page sat idle. | The leave-page handler looked only at the two waiting lists (`WK_WAIT`, `WK_PEND`), which stay empty without an account; the run's own confirmed unsaved credits were not counted. `wkHeld` also cleared `SAVE.vol` whenever the two lists were empty. Nothing retried without an account. |
+| Z3 an older account snapshot on top | The device's profile refused; a boss and a result each saved; the stand-in store answered the newest write first: **two writes were open at once**, and the account ended at **0 wins** (the newest snapshot had 1). With a write that never answers, d6fdd2b kept sending writes behind it (3). | Every save started a whole-document account write at once, however many were in flight. |
+| Z4 an extra key per finished run | **27 to 28 characters per finished run** once the 600-key list was full (49 at the 601st): the result fingerprint and closing mark (18) plus the result's own key (in `sk` while among the newest 600, then a 9-character fingerprint in `skH`). 600 result keys sat in `sk` after 10,001 runs. | `wkSettleAll` added each settled key after the settle function ran, so the result's key went in after `wkCloseRun` had folded the run's keys away. |
+
+### Changes
+
+- **Z1:** the seat filter in `wkRunOpen` now applies to the live run only. A credit on the device's waiting list was this device's own when it was put there (whatever seat it had), so it keeps the run open until it settles, on the title screen, as another seat, or in a later run.
+- **Z2:** the leave-page question now covers every credit that the device's list should hold (`wkPendList`: the waiting lists and the run's confirmed unsaved credits), and competitive wins whose own list could not be written. `SAVE.vol` clears only when that list is empty. While anything is unsaved the page retries by itself (`volRetry`: after 3 seconds, then doubling to 30), so storage that comes back while the player is idle saves the credits once, and the question stops when they are held. No promise is possible after a forced close with nothing writable, and a browser can hold back the question (it asks only on a page the person has used).
+- **Z3:** what the account adapter guarantees. The game's account is the claude.ai artifact runtime's `db` capability (`claude.use("db")`, `doc.set`). Its own published guidance (runtime contract 0.2.111, `db`) says that `set` replaces the whole document and to make "One write at a time per doc"; it promises nothing about the order in which overlapping writes commit. So the game now treats them as unordered and makes one account write at a time (`acctWrite`, `acctNext`): a save made while a write is in flight goes, as the newest snapshot, when that write answers, whether acknowledged or refused; a refused write with nothing behind it is retried with backoff; a write that never answers holds later account writes back on that page, its credits stay on the device's list, and the next page settles them onto the account's copy. No real account was available here; the check uses a stand-in whose store commits a write only when the test answers it, newest first whenever two could be open, and a fresh device that reads only the account.
+- **Z4:** a closed run's keys are no longer added to the settled-key list (`wkSettleAll`), so nothing of the result remains after closing beyond its fingerprint and closing mark. The stale "newest 10,000" comment is corrected, and the recovery section's two different per-run figures are corrected below it (27 as built in d6fdd2b, 18 now). Retention policy is unchanged (owner decision).
+
+Measured on the serialized save (characters), a room payout and a result per run, fixed-width run ids:
+
+| Finished runs | Save | endH | sk | skH | Growth per run |
+|---|---|---|---|---|---|
+| 600 | 14,873 | 10,800 | 2 | 0 | |
+| 601 | 14,891 | 10,818 | 2 | 0 | 18 |
+| 10,000 | 184,105 | 180,000 | 2 | 0 | 18 (average from 601) |
+| 10,001 | 184,124 | 180,018 | 2 | 0 | 19 (a counter gained a digit) |
+| d6fdd2b at 601 / 10,001 | 28,721 / 286,740 | 10,818 / 180,018 | 13,801 | 9 / 84,609 | 49 / 28 |
+
+### Tests made stricter (no closed-key readings)
+
+- `tests/map-progression.cjs`: "settled" is now what the page actually settled (`WK_DONE`, marked once a write succeeds) with nothing left waiting on the device, beside the shard formula. In d6fdd2b it asked `wkHas`, which also reads true for a credit lost to Z1.
+- `tests/lifecycle-sweep.cjs`: a closed run's keys read as unknown, never as settled; a closed state must hold every payout's shards and the defeat record.
+- `tests/workshop.cjs` (Chromium): the check that a purchase and a run land in both copies at the same revision now reads the account copy 200 ms after the purchase, because the account write now waits for the one before it; the assertion itself is unchanged.
+- New: `tests/validation-defects.cjs` (simulated, 16 checks) and `tests/save-guard-browser.cjs` (Chromium, 4 checks); both take `BUILD=` to run an older build as a negative control.
+- `tests/recovery-sweep.cjs` C and D, rewritten for one account write at a time: D now requires that only one write is ever open and that credits wait until a write holding them is acknowledged; C counts the account writes a run makes and hangs from each in turn.
+
+### The adversarial sweep (requirement 5)
+
+`tests/validation-defects.cjs` section Z5, every seat: two runs in a row as the same guest, both refused, then three stacked reloads each refusing its first write; both runs' credits and results interleaved on one list, results first, with the first 1 or 2 writes refused; a partly available account (the device's save refused, the account refusing two writes); and a guest's waiting list written by d6fdd2b itself, loaded here. Z1's own sweep covers every seat, 1 to 3 refused writes, reordered lists, the title screen, a changed seat and a new run; Z2 covers no account with storage restored at once and after a failed retry, a throwing account and a refusing one; Z3 covers reversed commits and a hanging write. Each fails on d6fdd2b and passes here. No new defect was found beyond Z1 to Z4.
+
+### Commands and results
+
+Commands (from the repository root; `NODE_PATH` points at jsdom, peer and peerjs 1.5.5; the browser suites also need `CHROMIUM_PATH` for Chrome for Testing and Playwright 1.49.1):
+
+```
+node tests/validation-defects.cjs                 # Z1 to Z5, 16 checks (BUILD=/path/to/index.html runs another build)
+node tests/save-guard-browser.cjs                 # Z2 in Chromium, 4 checks (BUILD= as above)
+node tests/recovery-sweep.cjs                     # 19 checks
+node tests/lifecycle-sweep.cjs                    # 87 checks, about 25 minutes
+node tests/<suite>.cjs                            # the other jsdom suites, one by one
+node --test *.test.cjs                            # module tests
+node tests/modes-browser.cjs                      # every mode, 2 to 4 Chromium pages; MODES=coop OUT=dir for one traced mode
+ROUNDS=2 node tests/rejoin-browser.cjs            # co-op rejoin, two rounds
+node tests/duel-browser.cjs ; node tests/webrtc-diag.cjs ; node tests/workshop.cjs
+node tests/three-fallback.cjs ; node tests/progression.cjs ; node tests/duos.cjs ; node tests/online.cjs
+```
+
+**Negative controls (simulated unless marked), on `d6fdd2b`:** `validation-defects` with `BUILD=/tmp/old-d6f.html`: Z1 2 of 6 (seats 1 to 3 lose both awards; the sweep 27 of 72 cases, Z5 9 cases and the old guest list), Z2 no-account cases fail (no question, `vol` stays true, the live boss, record and result lost), Z3 fails (two writes open, the older snapshot wins at 0 wins; 3 writes sent behind a hung one), Z4 fails (600 result keys left in `sk`, 49 characters at the 601st run). **Automated Chromium:** `save-guard-browser` on `d6fdd2b`: no question and the page left.
+
+**Simulated, this build:** `validation-defects` 16 of 16 (Z1 6, Z5 3, Z2 4, Z3 2, Z4 2, no page errors). Full jsdom regression, 61 suites, all pass, including `recovery-sweep` 19 of 19, `recovery-defects` 11 of 11, `recovery-combat` 13 of 13, `piece-activation` 53 of 53, `followup-defects` 26 of 26, `reaudit-defects` 29 of 29, `rival-effects` and `rival-sweep` (119 pieces), `node-content` 11 of 11, `rival-paths` 9 of 9, `coop-rejoin` 29, `map-progression`, `stops`, `personnel`, `matches` (both modes). `lifecycle-sweep` 87 of 87 (12 notes). Module tests: 12 files, 163 tests, 0 failures.
+
+**Automated Chromium, this build** (Chrome for Testing 131 headless shell, loopback networking, local PeerServer, relays off):
+
+| Suite | Result | Test aids |
+|---|---|---|
+| save-guard-browser | 4 of 4 | storage refusal by an init script, lifted by the test; clicks for user activation |
+| modes-browser, every mode | 39 of 39: Co-op 9, 3-way 6, Arena 7, Possession 6, PvPvE 5, **Teams 6** (the run interrupted last round) | Co-op medic |
+| duel-browser | ALL OK, 35 checks, 02.32's carried burn ticks at home no more than it had left, the same on both pages | 200 run gold seeded into the host's run on both pages (the owner's choice, so earning it is not part of this check); the burn placed by the test |
+| rejoin-browser, two rounds | 34 of 34 (reload, 12-second and 9-second cuts, a repeated purchase) | none beyond the scripted cuts |
+| webrtc-diag | normal network connects with and without hidden .local names; loopback-only: both pages reach the broker, no ICE candidates, no direct link, even with loopback allowed | network shaping by the test |
+| Co-op traced, 3 more runs | two runs: 8 samples each, all agree; one run: **2 of 8 samples differ**, both traced (see the Co-op sample below) | Co-op medic |
+| workshop | 86 of 86 after one check was changed to read the account copy 200 ms later (writes now go one at a time); before that change the batch run failed that check, 84 of 85 | stand-in account |
+| three-fallback, progression, duos, online | pass | blocked CDN for three-fallback |
+
+**Public deployment:** recorded after the push (next commit).
+
+### Remaining limitations
+
+- **Z3 with a real account:** not tested (no account in this environment). The order of writes across pages is not promised either: a write left hanging by a closed page could land after a newer page's write; the newer page writes its whole save again at its next save.
+- **Z2:** nothing survives a forced close while nothing anywhere can be written; browsers ask before leaving only a page the person has used, and policy can suppress the question.
+- **Storage:** about 18 characters per finished run and 9 per counted match, without limit; the retention options in the recovery section stay with the owner.
+- **Owner decisions:** none of the nine answered; provisional settings unchanged (Unrestricted 6, Earn on Hit 6, 90-second checkpoints).
+- **Device gate:** 17.04, 17.06, 17.08, 17.10, 17.11, 17.22, real internet and relay fallback, drift, phone layout, touch and camera recovery.
+- **Co-op sample:** **still unproven, and now caught in a trace.** Four Co-op runs in automated Chromium this round (one inside the full modes suite, three traced on their own): 31 samples, 29 agree. In the third traced run two of eight samples differ, each by about one step's movement in one hero's position (step 956: the guest's hero at x -0.9, z 9.8 on the host's page and x -0.8, z 9.7 on the guest's; step 2628: the host's hero at x 4.3 on the host's page and 4.4 on the guest's). The traces are kept in `tests/evidence/coop-trace-2026-12-20/` (both differ files, the run's record and its log). What they show: in both, the differing hero is the other player's, seen from the page whose last simulation of that step ran on a guess of that player's input (the host's page simulated step 956 once, before the guest's inputs for steps 954 and 955 had arrived; the guest's page simulated step 2628 twice, both times before the host's inputs for 2626 and 2627 had arrived). No rollback re-ran either step after the real inputs came (any rollback reaching back to those steps re-runs the record, and none did), so the game judged its guesses right. The guest's page ran 24 to 26 steps ahead of the host's in both. The game's own state check (a hash of the game state every 120 steps) stayed clean at the next check, 4 and 12 steps later, and every later sample agreed, so the difference was gone within those steps. In other samples a final simulation on a guess agreed (1 in the first traced run, 3 in the full suite), so a guess alone does not cause it. What is left: state outside the rollback save, or code in a step that does not depend only on the saved state and the inputs, gave the other player's hero a slightly different position that a wall or a position snap then erased before the state check; or a test-side artifact. The cause is not established, so the classification stays unproven. It is not a desync the game itself detected.
+- **Intermittent observations kept open:** `stops` (one unexplained failure last round), the `personnel` impostor route, and `coop-rejoin`'s wait for the departure step (a timing change to the test).
+- **Not done:** comprehensive Testing 1 (not started, as asked).
+
+
 ## Recovery fixes (BBI-Audit-2-Recovery.md at 75b19cd)
+
+*A record of that round. Where the validation section above changes it (account writes one at a time, guest credits after a reload, the leave-page question, storage per run), the validation section is current.*
 
 Implementation record for ChatGPT's independent recovery audit [BBI-Audit-2-Recovery.md](BBI-Audit-2-Recovery.md) (79 verified, 20 partial, 2 missing, 5 incorrect of 106). Base `75b19cd`. Commit: the one that adds this section (see the git log). Not an independent audit. Evidence is kept in five kinds, as before:
 
@@ -32,7 +132,7 @@ The four were one fault: a credit and the record that it was counted were not on
 3. **A started account write is not storage (Y3).** Each save has a sequence number. A revision is *held* when this device stored it or the account acknowledged it (`saveHeld`); a refused account write is retried by itself with backoff from 3 seconds (`saveRejected`). Every credit in a revision that is not held stays in memory and on the device's waiting list (`WK_WAIT`) until a held revision holds it, in whatever order the account answers.
 4. **The run's result settles last.** The result waits while any other credit of the same run (for this player) is unsettled, in the run or on the device's waiting list, so a run is never recorded as finished with a payout still outside it (`wkRunOpen`; a result that waits is not a failure, and settles on the next pass once the rest has).
 5. **The checkpoint goes only when the result is safe (Y1).** `endRun` no longer clears the checkpoint first; it clears it once the result is held, or stored on the device's waiting list, and never another run's checkpoint (`runEndClear`, `runEndCheck`).
-6. **A finished run is closed (Y6).** When a run's result counts, its fingerprint joins `META.endH` (now uncapped) as before, and so does a closing mark of its own (the fingerprint of `'c:' + id`, `wkClosed`); nothing of a closed run is ever settled again (`wkHas` checks it). Its per-key records (Workshop payout keys, profile keys holding the run's id, its run record included, Secrets tally ids, Mystery grant keys) are then dropped with their fingerprints (`wkCloseRun`, and `forget` in `personnel.js`, `secrets.js`, `mystery.js`), so a finished run costs 18 characters in the save, not one entry per credit. The closing mark is separate from the result's fingerprint because an older build could count a result while one of its payouts still waited on the device; such a run has no closing mark, keeps its per-key records, and its waiting payout still settles by its own key. Every other ledger is uncapped: no ledger forgets.
+6. **A finished run is closed (Y6).** When a run's result counts, its fingerprint joins `META.endH` (now uncapped) as before, and so does a closing mark of its own (the fingerprint of `'c:' + id`, `wkClosed`); nothing of a closed run is ever settled again (`wkHas` checks it). Its per-key records (Workshop payout keys, profile keys holding the run's id, its run record included, Secrets tally ids, Mystery grant keys) are then dropped with their fingerprints (`wkCloseRun`, and `forget` in `personnel.js`, `secrets.js`, `mystery.js`), so a finished run was meant to cost 18 characters in the save, not one entry per credit. *(Corrected in the validation round: as built in d6fdd2b it cost 27, because the result's own key was still added after closing (Z4); it costs 18 since.)* The closing mark is separate from the result's fingerprint because an older build could count a result while one of its payouts still waited on the device; such a run has no closing mark, keeps its per-key records, and its waiting payout still settles by its own key. Every other ledger is uncapped: no ledger forgets.
 7. **Startup with an account** settles the waiting credits only after the account copy is merged (`SAVE.hold`, at most 10 seconds), and the account copy is never written over unless it was read (`SAVE.doc` is set only after a successful read).
 
 Recovery needs no second delivery: on a reload the device's waiting list holds every credit not yet in a held save, the run's result included, and settles it once.
@@ -146,7 +246,7 @@ Stopped partway at the owner's request ("no more tests"); what ran is reported a
 ### Remaining limitations
 
 - **Owner decisions.** None of the nine was answered. Provisional settings are unchanged.
-- **Y6 size.** Ledgers grow by about 9 bytes per finished run or counted match, without limit (options A to E above).
+- **Y6 size.** Ledgers grow by about 18 characters per finished run (27 as built in d6fdd2b, see Z4 in the validation section) and 9 per counted match, without limit (options A to E above).
 - **Nothing writable anywhere.** Credits earned while neither this device nor the account accepts a write survive only while the page stays open; the browser asks before closing.
 - **Device gate.** Two-device cases, real internet and relay fallback, drift, phone layout, touch and camera recovery remain open.
 - **Co-op sample.** Unproven; tracing in place.

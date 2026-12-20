@@ -71,23 +71,24 @@ const PLAY = (K) => `startGame(1); while (g.ui === 'pick') choose(0); g.practice
   for (let i = 0; i < ${K}; i++) pfMatch(true, 'duel', 'sw' + i);
   saveMeta(); return 1`;
 /* memory and the saved copy, the same fields from each */
-/* recovery round (Y6): once a run's result counts, its settled keys are folded into its one fingerprint (META.endH) and leave the key list;
-   such a run counts as having settled every key (its result waits until all of them settle, and "consistent" below still checks the shards) */
-const READ = `const pick = (d) => { const sk = (d.wk && d.wk.sk) || [], closed = !!(CampaignMap.endHas && CampaignMap.endHas(d.endH || '', 'SW1')), has = (re) => closed || sk.some(k => re.test(k));
+/* recovery round (Y6): once a run's result counts, its settled keys are folded into its closing mark and leave the key list. Validation
+   round: a closed run's keys are then read as unknown (null), never as settled, and such a state must hold the stored rewards themselves
+   (every payout's shards and the defeat record: "atomic" and "consistent" below) */
+const READ = `const pick = (d) => { const sk = (d.wk && d.wk.sk) || [], closed = !!(CampaignMap.endHas && CampaignMap.endHas(d.endH || '', 'c:SW1')), has = (re) => closed ? null : sk.some(k => re.test(k));
     return { shards: d.shards | 0, total: d.total | 0, wins: d.wins | 0, runs: d.runs | 0, room: has(/^SW1:0:2:room$/), boss: has(/^SW1:0:4:boss$/),
       rk: has(/^SW1:0:4:rk:beat:main:swarm$/), beat: !!(d.risk && Array.isArray(d.risk.beat) && d.risk.beat.indexOf('main:swarm') >= 0),
-      ended: ((d.ended || []).indexOf('SW1') >= 0), pvp: (d.pf && d.pf.c && d.pf.c.pvp) | 0 }; };
+      ended: ((d.ended || []).indexOf('SW1') >= 0), pvp: (d.pf && d.pf.c && d.pf.c.pvp) | 0, closed }; };
   const saved = (() => { try { return JSON.parse(localStorage.getItem('${SAVE}') || 'null'); } catch (e) { return null; } })();
   return { mem: pick(META), saved: saved ? pick(saved) : null, wkPend: JSON.parse(localStorage.getItem('${PEND}') || '[]').map(e => e.t).sort().join(','),
     pvpPend: JSON.parse(localStorage.getItem('${PVP}') || '[]').length }`;
-const atomic = (x) => !x || (x.boss === x.rk && x.rk === x.beat);
+const atomic = (x) => !x || (x.closed ? x.beat && x.ended : x.boss === x.rk && x.rk === x.beat);   // a closed run: its defeat record and result are stored
 /* x equals the clean end E on every counted field */
-const same = (x, E) => !!x && ["shards", "total", "wins", "runs", "room", "boss", "rk", "beat", "ended", "pvp"].every((k) => x[k] === E[k]);
-const diff = (x, E) => !x ? "none" : ["shards", "total", "wins", "runs", "room", "boss", "rk", "beat", "ended", "pvp"].filter((k) => x[k] !== E[k]).map((k) => k + ":" + x[k] + "/" + E[k]).join(" ");
+const same = (x, E) => !!x && ["shards", "total", "wins", "runs", "room", "boss", "rk", "beat", "ended", "pvp", "closed"].every((k) => x[k] === E[k]);
+const diff = (x, E) => !x ? "none" : ["shards", "total", "wins", "runs", "room", "boss", "rk", "beat", "ended", "pvp", "closed"].filter((k) => x[k] !== E[k]).map((k) => k + ":" + x[k] + "/" + E[k]).join(" ");
 
 /* the shards each credit pays, from the clean run, so a state can be checked for consistency (shards = what is recorded as settled) */
 let PAY = null, BASE = null;
-const consistent = (x) => !x || x.shards - BASE.shards === (x.room ? PAY.room : 0) + (x.boss ? PAY.boss : 0);
+const consistent = (x) => !x || x.shards - BASE.shards === (x.closed ? PAY.room + PAY.boss : (x.room ? PAY.room : 0) + (x.boss ? PAY.boss : 0));   // a closed run holds every payout
 
 /* recovery: a new page on the stores (opts as for page), read; then the play-through delivered again and saved, read; returns stores too */
 async function recoverAndReplay(store, opts, K) {
@@ -119,7 +120,8 @@ async function reload(store, K, replay) {
     var E = p.J(READ).mem, CLEAN_TRACE = p.trace(), CLEAN_STORE = p.store();
     done(p);
     check("clean play-through: a room, a boss with its record, the result and " + K + " wins, all saved once",
-      E.room && E.boss && E.rk && E.beat && E.ended && E.wins === 1 && E.pvp === K && PAY.room > 0 && PAY.boss > 0, { E, PAY });
+      /* the run is closed at the end (its keys folded into its closing mark), so the payouts are read from the stored shards: both landed */
+      E.closed && E.room === null && E.shards - BASE.shards === PAY.room + PAY.boss && E.beat && E.ended && E.wins === 1 && E.pvp === K && PAY.room > 0 && PAY.boss > 0, { E, PAY, BASE });
     console.log("  writes in the clean play-through: " + CLEAN_TRACE.length + " (" + CLEAN_TRACE.map((t) => t.op + ":" + t.k.replace(/^charmcrawl\.save\.v1$/, "save")).join(", ") + ")");
     /* the same play-through delivered again on the same stores changes nothing */
     const again = await reload(CLEAN_STORE, K, true);
@@ -141,7 +143,9 @@ async function reload(store, K, replay) {
       const sv = (() => { try { return JSON.parse(s.st[SAVE] || "null"); } catch (e) { return null; } })();
       const pendT = (() => { try { return JSON.parse(s.st[PEND] || "[]").map((e) => e.t); } catch (e) { return []; } })();
       const pvpN = (() => { try { return JSON.parse(s.st[PVP] || "[]").length; } catch (e) { return 0; } })();
-      const durableOk = (!(sv && sv.wk && sv.wk.sk.some((k) => /:4:boss$/.test(k))) || R.r1.mem.boss) && (pendT.indexOf("boss") < 0 || (R.r1.mem.boss && R.r1.mem.rk))
+      /* the boss payout and its record are in: by their keys, or (a closed run, whose keys are folded) by the stored shards and defeat record */
+      const bossIn = (x) => x.boss === true || (x.closed && x.beat && consistent(x)), rkIn = (x) => x.rk === true || (x.closed && x.beat);
+      const durableOk = (!(sv && sv.wk && sv.wk.sk.some((k) => /:4:boss$/.test(k))) || bossIn(R.r1.mem)) && (pendT.indexOf("boss") < 0 || (bossIn(R.r1.mem) && rkIn(R.r1.mem)))
         && R.r1.mem.pvp >= Math.min(K, pvpN + ((sv && sv.pf && sv.pf.c && sv.pf.c.pvp) | 0)) && R.r1.mem.pvp <= K;
       if (!atomOk || !endOk || !durableOk) bad.push({ crashAfter: s.i, atomOk, endOk, durableOk, r1: diff(R.r1.mem, E), r2: diff(R.r2.mem, E), c: diff(C.r.mem, E), d: diff(D.r.mem, E) });
     }

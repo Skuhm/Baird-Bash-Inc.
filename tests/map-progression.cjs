@@ -169,14 +169,15 @@ const HELP = `window.PT = (() => {
       const ex = PT.expect(w, ${kind === "fresh"}, marks0), run = META.wk.run || {};
       const bossD = (g.wkEv || []).filter(e => e.t === 'boss').map(e => e.d), keys = (g.wkEv || []).filter(e => ['room', 'mini', 'boss', 'chair'].indexOf(e.t) >= 0).length;
       return { w: { R: w.R, C: w.C, F: w.F, M: w.M, Z: w.Z, W: w.W, mode: w.mode, end: w.end, err: w.err }, ex, got: META.total - t0, shards: META.shards - s0, b: run.b, f: run.f, bossD,
-        /* recovery round (Y6): a finished run's keys leave the settled-key list once its result counts (the run is recorded once as finished),
-           so "settled" asks wkHas, the game's own question, which knows finished runs */
-        keys, settled: (g.wkEv || []).filter(e => wkHas(e.k)).length, all: (g.wkEv || []).length, bracket: g.route.cm.map.bracket };`);
+        /* validation round: a finished run's keys leave the settled-key list once its result counts, and a closed-run check (wkHas) reads
+           true even for a credit that was lost (Z1), so "settled" is what this page actually settled (WK_DONE marks each event once its
+           write succeeded) with nothing left waiting on the device; the shards themselves are checked against the formula above */
+        keys, settled: (g.wkEv || []).filter(e => WK_DONE.has(e.k)).length, all: (g.wkEv || []).length, waiting: WK_PEND.length + JSON.parse(localStorage.getItem('bbi_wk_pend') || '[]').length, bracket: g.route.cm.map.bracket };`);
     const B = r.bracket;
     check(
       `${kind} profile, ${wins} wins (${B.stretches} stretches, ${B.minis}:${B.mains}): every shard matches 4R + C + 12M + 20Z + 5Z(Z-1)/2 + 100W + first-time bonuses`,
       r.w.mode === "win" && r.w.end === "win" && !r.w.err && r.got === r.ex.base + r.ex.firsts && r.shards === r.got && r.b === r.ex.base && r.f === r.ex.firsts &&
-        r.w.M === B.minis && r.w.Z === B.mains && r.w.W === 1 && r.bossD.join() === [...Array(B.mains).keys()].join() && r.settled === r.all,
+        r.w.M === B.minis && r.w.Z === B.mains && r.w.W === 1 && r.bossD.join() === [...Array(B.mains).keys()].join() && r.settled === r.all && r.waiting === 0,
       r,
     );
   }

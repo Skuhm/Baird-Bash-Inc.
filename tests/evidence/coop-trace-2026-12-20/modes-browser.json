@@ -1,0 +1,732 @@
+{
+ "checks": [
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "the room host picks the mode in the lobby",
+   "ok": true,
+   "info": "Your codeNCNSUp to 3 friends open this game on their phone or computer, tap Play together, then Join, and type this code.1 of 4 players: you (host). Waiting for friends…Start when you are ready. Friends who join during a run come in at the next run.Match: Co-op runCo-op: everyone plays one campaign "
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "every browser joined the room by its code (2 players, bots off)",
+   "ok": true
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "the lobby explains co-op: one run, own build, picks, gold and shop, no friendly fire",
+   "ok": true
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "both browsers start the same co-op run at the campaign crossroads, no match engine, no practice room",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "mw": false,
+     "scene": "hub",
+     "ps": 2,
+     "practice": false
+    },
+    {
+     "me": 1,
+     "mw": false,
+     "scene": "hub",
+     "ps": 2,
+     "practice": false
+    }
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "both browsers agree on the whole run at every sample",
+   "ok": false,
+   "info": [
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "the run moved through rooms together (room transitions on both browsers)",
+   "ok": true,
+   "info": [
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     2,
+     3,
+     2
+    ]
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "each player made their own picks: different builds",
+   "ok": true,
+   "info": [
+    {
+     "insp": "feet",
+     "gold": 62,
+     "pw": 2,
+     "ch": 0,
+     "pwk": "adren:1 splash:1",
+     "chk": ""
+    },
+    {
+     "insp": "feet",
+     "gold": 54,
+     "pw": 2,
+     "ch": 0,
+     "pwk": "flare:1 undertow:1",
+     "chk": ""
+    }
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "the guest answered picks on their own screen",
+   "ok": true,
+   "info": [
+    {
+     "picks": 3,
+     "uis": {
+      "pick": 8,
+      "wait": 2,
+      "shop": 2
+     },
+     "err": null
+    },
+    {
+     "picks": 3,
+     "uis": {
+      "pick": 7,
+      "wait": 112,
+      "shop": 3
+     },
+     "err": null
+    }
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "no desync, no error, no page error",
+   "ok": true,
+   "info": [
+    {
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": false,
+     "errors": 0
+    },
+    {
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": false,
+     "errors": 0
+    }
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "test aid",
+   "v": "medic on: heroes below 60% health are healed every 2 s on every browser at the same step"
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "differing sample traced",
+   "v": {
+    "F": 956,
+    "fields": [
+     [
+      "heroes",
+      [
+       [
+        null,
+        100,
+        "",
+        -1.4,
+        8.7
+       ],
+       [
+        null,
+        100,
+        "",
+        -0.9,
+        9.8
+       ]
+      ],
+      [
+       [
+        null,
+        100,
+        "",
+        -1.4,
+        8.7
+       ],
+       [
+        null,
+        100,
+        "",
+        -0.8,
+        9.7
+       ]
+      ]
+     ]
+    ],
+    "sims": [
+     [
+      [
+       956,
+       954,
+       "predicted"
+      ]
+     ],
+     [
+      [
+       956,
+       962,
+       "confirmed"
+      ]
+     ]
+    ],
+    "used": [
+     [
+      "507106",
+      "506897"
+     ],
+     [
+      "507106",
+      "506897"
+     ]
+    ],
+    "file": "/tmp/mb-c3/differ-coop-956.json"
+   }
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "sample that differs",
+   "v": [
+    {
+     "0": "{\"scene\":\"room\",\"area\":null,\"step\":0,\"roomN\":1,\"won\":0,\"ui\":null,\"en\":0,\"heroes\":[[null,100,\"\",-1.4,8.7],[null,100,\"\",-0.9,9.8]],\"builds\":[{\"insp\":\"feet\",\"gold\":4,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"},{\"insp\":\"feet\",\"gold\":4,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"}]}"
+    },
+    {
+     "0": "{\"scene\":\"room\",\"area\":null,\"step\":0,\"roomN\":1,\"won\":0,\"ui\":null,\"en\":0,\"heroes\":[[null,100,\"\",-1.4,8.7],[null,100,\"\",-0.8,9.7]],\"builds\":[{\"insp\":\"feet\",\"gold\":4,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"},{\"insp\":\"feet\",\"gold\":4,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"}]}"
+    }
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "differing sample traced",
+   "v": {
+    "F": 2628,
+    "fields": [
+     [
+      "heroes",
+      [
+       [
+        null,
+        84,
+        "",
+        4.3,
+        6.8
+       ],
+       [
+        null,
+        80,
+        "",
+        6.1,
+        5.1
+       ]
+      ],
+      [
+       [
+        null,
+        84,
+        "",
+        4.4,
+        6.8
+       ],
+       [
+        null,
+        80,
+        "",
+        6.1,
+        5.1
+       ]
+      ]
+     ]
+    ],
+    "sims": [
+     [
+      [
+       2628,
+       2634,
+       "confirmed"
+      ]
+     ],
+     [
+      [
+       2628,
+       2618,
+       "predicted"
+      ],
+      [
+       2653,
+       2626,
+       "predicted"
+      ]
+     ]
+    ],
+    "used": [
+     [
+      "507521",
+      "507075"
+     ],
+     [
+      "507521",
+      "507075"
+     ]
+    ],
+    "file": "/tmp/mb-c3/differ-coop-2628.json"
+   }
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "sample that differs",
+   "v": [
+    {
+     "0": "{\"scene\":\"room\",\"area\":null,\"step\":0,\"roomN\":1,\"won\":1,\"ui\":null,\"en\":0,\"heroes\":[[null,84,\"\",4.3,6.8],[null,80,\"\",6.1,5.1]],\"builds\":[{\"insp\":\"feet\",\"gold\":18,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"},{\"insp\":\"feet\",\"gold\":18,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"}]}"
+    },
+    {
+     "0": "{\"scene\":\"room\",\"area\":null,\"step\":0,\"roomN\":1,\"won\":1,\"ui\":null,\"en\":0,\"heroes\":[[null,84,\"\",4.4,6.8],[null,80,\"\",6.1,5.1]],\"builds\":[{\"insp\":\"feet\",\"gold\":18,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"},{\"insp\":\"feet\",\"gold\":18,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"}]}"
+    }
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "samples",
+   "v": [
+    [
+     "room",
+     null,
+     0,
+     1,
+     0,
+     [
+      {
+       "insp": "feet",
+       "gold": 4,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 4,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     0,
+     1,
+     0,
+     [
+      {
+       "insp": "feet",
+       "gold": 6,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 6,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     0,
+     1,
+     1,
+     [
+      {
+       "insp": "feet",
+       "gold": 18,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 18,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     1,
+     2,
+     1,
+     [
+      {
+       "insp": "feet",
+       "gold": 18,
+       "pw": 1,
+       "ch": 0,
+       "pwk": "adren:1",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 18,
+       "pw": 1,
+       "ch": 0,
+       "pwk": "undertow:1",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     1,
+     2,
+     1,
+     [
+      {
+       "insp": "feet",
+       "gold": 48,
+       "pw": 1,
+       "ch": 0,
+       "pwk": "adren:1",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 40,
+       "pw": 1,
+       "ch": 0,
+       "pwk": "undertow:1",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     2,
+     3,
+     2,
+     [
+      {
+       "insp": "feet",
+       "gold": 57,
+       "pw": 2,
+       "ch": 0,
+       "pwk": "adren:1 splash:1",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 49,
+       "pw": 2,
+       "ch": 0,
+       "pwk": "flare:1 undertow:1",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     2,
+     3,
+     2,
+     [
+      {
+       "insp": "feet",
+       "gold": 60,
+       "pw": 2,
+       "ch": 0,
+       "pwk": "adren:1 splash:1",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 52,
+       "pw": 2,
+       "ch": 0,
+       "pwk": "flare:1 undertow:1",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     2,
+     3,
+     2,
+     [
+      {
+       "insp": "feet",
+       "gold": 62,
+       "pw": 2,
+       "ch": 0,
+       "pwk": "adren:1 splash:1",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 54,
+       "pw": 2,
+       "ch": 0,
+       "pwk": "flare:1 undertow:1",
+       "chk": ""
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "simulations of each sampled step per page [runs, of them predicted]",
+   "v": [
+    [
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     [
+      2,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     [
+      1,
+      0
+     ],
+     [
+      2,
+      2
+     ]
+    ],
+    [
+     [
+      1,
+      0
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    [
+     [
+      1,
+      0
+     ],
+     [
+      2,
+      1
+     ]
+    ],
+    [
+     [
+      1,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     [
+      2,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     [
+      3,
+      1
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "pilots",
+   "v": [
+    {
+     "picks": 3,
+     "uis": {
+      "pick": 8,
+      "wait": 2,
+      "shop": 2
+     },
+     "err": null
+    },
+    {
+     "picks": 3,
+     "uis": {
+      "pick": 7,
+      "wait": 112,
+      "shop": 3
+     },
+     "err": null
+    }
+   ]
+  }
+ ],
+ "shots": [
+  "/tmp/mb-c3/coop-01-host-opening.png",
+  "/tmp/mb-c3/coop-01-guest-opening.png",
+  "/tmp/mb-c3/coop-02-host-later.png",
+  "/tmp/mb-c3/coop-02-guest-later.png"
+ ],
+ "modes": {
+  "coop": {
+   "first": {
+    "scene": "room",
+    "area": null,
+    "step": 0,
+    "roomN": 1,
+    "won": 0,
+    "ui": null,
+    "en": 0,
+    "heroes": [
+     [
+      null,
+      100,
+      "",
+      -1.4,
+      8.7
+     ],
+     [
+      null,
+      100,
+      "",
+      -0.9,
+      9.8
+     ]
+    ],
+    "builds": [
+     {
+      "insp": "feet",
+      "gold": 4,
+      "pw": 0,
+      "ch": 0,
+      "pwk": "",
+      "chk": ""
+     },
+     {
+      "insp": "feet",
+      "gold": 4,
+      "pw": 0,
+      "ch": 0,
+      "pwk": "",
+      "chk": ""
+     }
+    ]
+   },
+   "last": {
+    "scene": "room",
+    "area": null,
+    "step": 2,
+    "roomN": 3,
+    "won": 2,
+    "ui": null,
+    "en": 1,
+    "heroes": [
+     [
+      null,
+      68,
+      "",
+      -2.4,
+      -3
+     ],
+     [
+      null,
+      100,
+      "",
+      -2.8,
+      -8.2
+     ]
+    ],
+    "builds": [
+     {
+      "insp": "feet",
+      "gold": 62,
+      "pw": 2,
+      "ch": 0,
+      "pwk": "adren:1 splash:1",
+      "chk": ""
+     },
+     {
+      "insp": "feet",
+      "gold": 54,
+      "pw": 2,
+      "ch": 0,
+      "pwk": "flare:1 undertow:1",
+      "chk": ""
+     }
+    ]
+   }
+  }
+ }
+}

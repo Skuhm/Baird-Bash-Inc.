@@ -429,9 +429,13 @@ return true })()`;
     const loadCloud = async () => { await load(); await p.waitForFunction(() => window.__T.ev("SAVE.cloud")); };
     await loadCloud();
     const both = `const L=JSON.parse(localStorage.getItem(SAVE_KEY)),C=JSON.parse(localStorage.getItem('test.cloud'));`;
+    await test("Account copy: a purchase and a run (setup)",
+      `WT.reset('fresh',{shards:100,total:100});if(!buyWork('purse'))return 'buy';WT.run(90);WT.zone('crawl','w',false,false);return true`);
+    /* validation Z3: the account takes one write at a time, and a save made while one is in flight goes as the newest snapshot when it
+       answers, so the account copy reaches the device copy's revision a moment later, not inside the same step */
+    await p.waitForTimeout(200);
     await test("Account copy: a purchase and a run land in both copies at the same revision",
-      `WT.reset('fresh',{shards:100,total:100});if(!buyWork('purse'))return 'buy';WT.run(90);WT.zone('crawl','w',false,false);${both}
-       return L.wk.rev===C.wk.rev&&L.shards===C.shards&&C.shards===100&&C.ups.purse===1&&C.wk.first===1||JSON.stringify([L.wk.rev,C.wk.rev,L.shards,C.shards])`);
+      `${both}return L.wk.rev===C.wk.rev&&L.shards===C.shards&&C.shards===100&&C.ups.purse===1&&C.wk.first===1||JSON.stringify([L.wk.rev,C.wk.rev,L.shards,C.shards])`);
     await loadCloud();
     await test("Account copy: after reload both copies and the game agree",
       `${both}return META.shards===100&&mlv('purse')===1&&L.wk.rev===C.wk.rev&&C.wk.rev===META.wk.rev||JSON.stringify([META.shards,L.wk.rev,C.wk.rev,META.wk.rev])`);

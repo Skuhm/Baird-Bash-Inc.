@@ -25065,7 +25065,7 @@ function pfMatch(won, mode, matchId) {
   /* Audit 2 follow-up X3: a win already counted, on this page or in the profile (by its key or its fingerprint), is never counted or listed
      again; a waiting win not yet applied on this page still counts once */
   if (PF_PVP_ON.has(k) || Personnel.seen(META.pf, 'c:pvp:' + k)) { if (!PF_PVP_ON.has(k)) PF_PVP_ON.set(k, -1); return; }   // -1: it came with a stored copy
-  const L = pfPvpList(); if (L.indexOf(k) < 0) { L.push(k); try { localStorage.setItem(PF_PVP, JSON.stringify(L)); } catch (e) { SAVE.pvpVol = true; /* storage blocked: memory only, until a held save */ } }
+  const L = pfPvpList(); if (L.indexOf(k) < 0) { L.push(k); try { localStorage.setItem(PF_PVP, JSON.stringify(L)); } catch (e) { SAVE.pvpVol = true; volRetry(); /* storage blocked: memory only, until a held save */ } }
   const r = Personnel.bump(pfProf(), 'pvp', 1, k);
   if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof;
   PF_PVP_ON.set(k, SAVE.n);
@@ -25247,7 +25247,8 @@ META.risk = OptionalRisk.bookBlank();   // Task 14: opponents beaten, Reviews pa
 META.disc = CampaignSecrets.blank();
 META.pf = Personnel.blank();   // Task 16
 /* where saves live: your private save on this page when available, and this device as a backup */
-const SAVE = { db: null, doc: null, ready: false, cloud: false, dirty: false, n: 0, dur: 0, ackA: 0, rej: 0, hold: false, rt: 0, rtMs: 3000, vol: false, pvpVol: false };
+const SAVE = { db: null, doc: null, ready: false, cloud: false, dirty: false, n: 0, dur: 0, ackA: 0, rej: 0, hold: false, rt: 0, rtMs: 3000, vol: false, pvpVol: false,
+  fly: 0, queued: false, vrt: 0, vrMs: 3000 };
 /* Audit 2 recovery Y3: credits settled into a revision that nothing holds yet (this device refused it and the account write is still
    in flight). Each stays on the device's waiting list until a revision at least as new is held (saveHeld) */
 let WK_WAIT = [];
@@ -25265,6 +25266,35 @@ function saveRejected(seq) {
   SAVE.dirty = true; SAVE.rej = Math.max(SAVE.rej, seq);
   if (SAVE.rt || typeof setTimeout !== 'function') return;
   SAVE.rt = setTimeout(() => { SAVE.rt = 0; if (SAVE.dirty && SAVE.doc) { SAVE.tryAt = Date.now(); SAVE.rtMs = Math.min(60000, SAVE.rtMs * 2); saveMeta(); } }, SAVE.rtMs);
+}
+/* Audit 2 validation Z3: one account write at a time. Each write is the whole save (set replaces the document), and the runtime's own
+   guidance is "One write at a time per doc" (claude.ai runtime contract 0.2.111, db capability); it promises nothing about the order in
+   which two overlapping writes commit, so an older snapshot could land after a newer one. A save made while a write is in flight is sent
+   when that write answers, as the newest snapshot then. A write that never answers holds every later account write back on this page;
+   their credits stay on the device's waiting list (nothing holds them), and the next page settles them onto the account's copy */
+function acctWrite(seq, d) {
+  SAVE.fly = seq;
+  let r;
+  try { r = SAVE.doc.set(d); } catch (e) { SAVE.fly = 0; saveRejected(seq); acctNext(); return 'threw'; }
+  if (r && typeof r.then === 'function') {
+    r.then(() => { if (SAVE.fly === seq) SAVE.fly = 0; saveHeld(seq, true); acctNext(); },
+      () => { if (SAVE.fly === seq) SAVE.fly = 0; saveRejected(seq); acctNext(); });
+    return 'sent';
+  }
+  SAVE.fly = 0;
+  return 'ack';   // an account that answers at once
+}
+function acctNext() { if (SAVE.queued && !SAVE.fly && SAVE.doc) { SAVE.queued = false; saveMeta(); } }
+/* Audit 2 validation Z2: credits that reached neither this device nor the account (no account, or one that refuses) are retried by
+   themselves while the page stays open (after 3 s, then longer up to 30 s), so storage that comes back while the player is idle saves
+   them, and the leave-page question stops once they are held */
+function volRetry() {
+  if (SAVE.vrt || typeof setTimeout !== 'function' || !(SAVE.vol || SAVE.pvpVol)) return;
+  SAVE.vrt = setTimeout(() => {
+    SAVE.vrt = 0;
+    try { wkFlush(); if (SAVE.vol) wkPendStore(); if (SAVE.pvpVol) saveMeta(); } catch (e) { /* tried again below */ }
+    if (SAVE.vol || SAVE.pvpVol) { SAVE.vrMs = Math.min(30000, SAVE.vrMs * 2); volRetry(); } else SAVE.vrMs = 3000;
+  }, SAVE.vrMs);
 }
 let WK_FAIL = 0;   // tests only: how many coming saves should fail
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
@@ -25375,11 +25405,8 @@ function saveMeta() {
   let held = false, sent = false, ack = false;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); held = true; } catch (e) { /* private mode or full */ }
   if (SAVE.doc) {
-    try {
-      const r = SAVE.doc.set(d); sent = true;
-      if (r && typeof r.then === 'function') r.then(() => saveHeld(seq, true), () => saveRejected(seq));
-      else ack = true;   // an account that answers at once
-    } catch (e) { saveRejected(seq); }
+    if (SAVE.fly) { SAVE.queued = true; sent = true; }   // validation Z3: behind the write in flight; the newest snapshot goes when it answers
+    else { const w = acctWrite(seq, d); if (w === 'sent') sent = true; else if (w === 'ack') { sent = true; ack = true; } }
   }
   saveMeta.seq = seq; saveMeta.held = held || ack;
   if (!held && !sent) { W.rev--; saveMeta.seq = 0; return false; }
@@ -25553,8 +25580,11 @@ function wkFlush(conf) {
 }
 /* is any other credit of this run result's run (for this phone) still unsettled: in the run, on the waiting list, or just refused? */
 function wkRunOpen(re, ev, me, also) {
-  const run = wkRunOf(re.k), open = x => x !== re && x.t !== 're' && !WK_DONE.has(x.k) && (!x.ps || x.ps.indexOf(me) >= 0) && wkRunOf(x.k) === run && !wkHas(x.k);
-  return (ev || []).some(open) || WK_PEND.some(open) || (also || []).some(open);
+  const run = wkRunOf(re.k), open = x => x !== re && x.t !== 're' && !WK_DONE.has(x.k) && wkRunOf(x.k) === run && !wkHas(x.k);
+  /* validation Z1: the seat filter is for the live run only (who this phone is now). A credit on the device's waiting list was this
+     device's own when it was put there, whatever seat it had; after a reload this phone is seat 0 on the title screen, so filtering those
+     by today's seat let a guest's refused recipe and blueprint be shut out by the result closing the run */
+  return (ev || []).some(x => open(x) && (!x.ps || x.ps.indexOf(me) >= 0)) || WK_PEND.some(open) || (also || []).some(open);
 }
 /* a run result that waited on the waiting list for its run's other credits settles once they all have (one more pass, only on progress) */
 function wkHeldRe(conf) {
@@ -25587,17 +25617,20 @@ function wkPendStore() {
   /* recovery round: credits that are in no held revision and could not reach the device's list either live only on this page until a
      write is acknowledged (the retry keeps trying); closing the page then asks first (beforeunload below) */
   SAVE.vol = !ok && n > 0;
+  if (SAVE.vol) volRetry();
   try { runEndCheck(); } catch (e) { /* the checkpoint stays */ }
   return ok;
 }
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', e => {
-  if (!(SAVE.vol && (WK_WAIT.length || WK_PEND.length)) && !SAVE.pvpVol) return;
+  /* validation Z2: every credit the device's list should hold (waiting, refused, and the run's own confirmed unsaved credits), not only
+     the two waiting lists: with no account a refused save leaves them in the run */
+  if (!(SAVE.vol && wkPendList().length) && !SAVE.pvpVol) return;
   e.preventDefault(); e.returnValue = '';   // the browser's own "leave this page?" question: earned credits are not saved anywhere yet
 });
 /* a held revision: the credits it holds leave the waiting lists; a run whose result is now held loses its checkpoint */
 function wkHeld() {
   if (WK_WAIT.length) { const n0 = WK_WAIT.length; WK_WAIT = WK_WAIT.filter(w => w.s > SAVE.dur); if (WK_WAIT.length !== n0) wkPendStore(); }
-  if (SAVE.vol && !WK_WAIT.length && !WK_PEND.length) SAVE.vol = false;
+  if (SAVE.vol && !wkPendList().length) SAVE.vol = false;   // validation Z2: the run's own unsaved credits count too
   if (typeof pfPvpPrune === 'function') pfPvpPrune();
   runEndCheck();
 }
@@ -25615,9 +25648,10 @@ function wkPendLoad() {
 /* Audit 2 07.43: the settled keys keep the newest 600; a run whose keys have all been retired is remembered by its id, so an event
    of that run replayed later (an old checkpoint, a resent result) still counts as settled. Policy: such an event is never paid */
 const wkRunOf = k => String(k).split(':')[0];
-/* Audit 2 follow-up (lifecycle sweep): a settled key that leaves the full list (600) keeps a 9-character fingerprint in skH (the newest
-   10,000, about 90 KB at most, as the run results and the profile's keys), so a run resumed after 600 later keys (co-op runs played as a
-   guest do not replace a saved solo run) or a run that left the retired-run list (300) never pays twice. One question everywhere: wkHas */
+/* Audit 2 follow-up (lifecycle sweep): a settled key that leaves the full list (600) keeps a 9-character fingerprint in skH (every one:
+   since the recovery round no ledger is capped), so a run resumed after 600 later keys (co-op runs played as a guest do not replace a saved
+   solo run) or a run that left the retired-run list (300) never pays twice. A run this build closed keeps none of its keys here: its closing
+   mark in endH covers them (validation Z4). One question everywhere: wkHas */
 const WK_HC = { t: null, s: null };
 function wkHas(k) {
   const W = META.wk; if (W.sk.indexOf(k) >= 0) return true;
@@ -25681,7 +25715,7 @@ function wkSettleAll(list) {
       const n = base + firsts;
       META.shards += n; META.total += n; total += n;
       W.run.b += base; W.run.f += firsts;
-      W.sk.push(e.k);
+      if (!wkClosed(wkRunOf(e.k))) W.sk.push(e.k);   // validation Z4: a closed run's keys are covered by its closing mark (no result key after closing)
     }
     for (const t of notes) W.run.d.push(t);
     W.run.d = W.run.d.slice(-24);

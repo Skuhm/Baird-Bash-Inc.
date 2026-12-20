@@ -9,8 +9,9 @@
         working account and device: exactly the clean result, once
      C  interrupted: this device refuses, the account write never answers (the page closes first): the next page settles everything from the
         device's list, merging the account's last copy first, exactly once
-     D  overlapping account writes answered out of order (a later one acknowledged before an earlier one is rejected, and the reverse): the
-        waiting list keeps a credit until a revision that holds it is acknowledged, and never longer; the retry happens by itself
+     D  account writes one at a time (validation Z3): saves made while a write is in flight wait and go as the newest snapshot when it
+        answers or is refused; the waiting list keeps a credit until a revision that holds it is acknowledged, and never longer; the
+        retry happens by itself
      E  duplicate commands and replays: every credit made twice, the run's result delivered three times, and a closed run's events (a stored
         waiting list of that run) delivered again after a reload: nothing counts twice; an unfinished (abandoned) run's waiting credits
         still settle once
@@ -133,49 +134,57 @@ const RUNSCRIPT = (fail, twice) => `startGame(1); while (g.ui === 'pick') choose
   /* ---------- C: interrupted: the account write never answers and the page closes ---------- */
   if (SECTIONS.includes('C')) try {
     const bad = [];
-    for (let j = 1; j <= N + 1; j++) {
+    /* validation Z3: account writes go one at a time, so a run makes fewer of them than saves (a save made while one is in flight is sent,
+       as the newest snapshot, when it answers): count them on a working account first, and hang from each of them in turn */
+    const t0 = { data: null, mode: "ok" }; { const a = await page({}, { localRefuse: [SAVE], acct: t0 }); a.J(RUNSCRIPT("() => false")); await sleep(60); done(a); }
+    const T = t0.n;
+    let hung = 0;
+    for (let j = 1; j <= T + 1; j++) {
       const acct = { data: null, mode: (n) => (n >= j ? "hang" : "ok") };
       const a = await page({}, { localRefuse: [SAVE], acct }); a.J(RUNSCRIPT("() => false")); await sleep(30);
-      const mid = a.J(`return { wait: WK_WAIT.length, pend: JSON.parse(localStorage.getItem('${PEND}') || '[]').length }`); const st = a.store(); done(a);
+      const mid = a.J(`return { wait: WK_WAIT.length, pend: JSON.parse(localStorage.getItem('${PEND}') || '[]').length, hang: !!SAVE.fly }`); const st = a.store(); done(a);
       const acct2 = { data: acct.data, mode: "ok" };
       const b = await page(st, { acct: acct2 }); await sleep(30); const r1 = b.J(STATE); done(b);
-      if (!same(r1, clean) || (j <= N && mid.pend === 0)) bad.push({ j, mid, r1 });
+      if (acct.n >= j) hung++;
+      if (!same(r1, clean) || (acct.n >= j && mid.pend === 0)) bad.push({ j, mid, r1, writes: acct.n });
     }
-    check("C an account write that never answers is never storage: its credits stay on the device's list, and the next page settles them once onto the account's last copy (exactly the clean result)", !bad.length, { bad: bad.slice(0, 2), clean });
+    check("C an account write that never answers is never storage (hanging from each of the " + T + " account writes a run makes, and after them): its credits stay on the device's list, and the next page settles them once onto the account's last copy (exactly the clean result)", !bad.length && hung >= T, { bad: bad.slice(0, 2), clean, T, hung });
   } catch (e) { check('C' + " (the section could not run on this build: " + String(e).slice(0, 160) + ")", false); }
 
-  /* ---------- D: overlapping account writes answered out of order ---------- */
+  /* ---------- D: account writes one at a time (validation Z3), answered and refused ---------- */
   if (SECTIONS.includes('D')) try {
     const a = await page({}, { localRefuse: [SAVE], acct: { data: null, mode: "ok" } });
     const r = await (async () => {
+      const W = `({ wait: WK_WAIT.length, pend: JSON.parse(localStorage.getItem('${PEND}') || '[]').length, dirty: !!SAVE.dirty, n: window.__acks.length, open: window.__acks.filter(x => !x.done).length })`;
       a.J(`startGame(1); while (g.ui === 'pick') choose(0); g.practice = false; if (g.route) g.route.test = false; g.wkEv = []; WK_PEND = [];
-        window.__acks = []; SAVE.doc = { set: (d) => new Promise((res, rej) => window.__acks.push({ res, rej, d })) };
+        window.__acks = []; SAVE.doc = { set: (d) => new Promise((res, rej) => window.__acks.push({ res, rej, d, done: 0 })) };
+        window.__ok = (i) => { const x = window.__acks[i]; x.done = 1; x.res(); }; window.__no = (i) => { const x = window.__acks[i]; x.done = 1; x.rej(new Error('refused')); };
         g.roomN = 50; wkBatch(() => wkEvent('room', { c: 1 })); g.roomN = 51; wkBatch(() => wkEvent('room', { c: 1 })); return 1`);
-      const s0 = a.J(`return { wait: WK_WAIT.map(w => w.s), pend: JSON.parse(localStorage.getItem('${PEND}') || '[]').length, n: window.__acks.length }`);
-      a.J(`window.__acks[1].res(); return 1`); await sleep(20);   // the later write is acknowledged first: it holds both credits
-      const s1 = a.J(`return { wait: WK_WAIT.length, pend: JSON.parse(localStorage.getItem('${PEND}') || '[]').length, dirty: !!SAVE.dirty }`);
-      a.J(`window.__acks[0].rej(new Error('late refusal')); return 1`); await sleep(20);   // then the earlier one is refused: nothing to redo
-      const s2 = a.J(`return { wait: WK_WAIT.length, dirty: !!SAVE.dirty }`);
+      const s0 = a.J(`return ${W}`);   // the second save waits behind the first write
+      a.J(`window.__ok(0); return 1`); await sleep(20);   // the first answers: the newest snapshot (both credits) goes at once
+      const s1 = a.J(`return ${W}`);
+      a.J(`window.__ok(1); return 1`); await sleep(20);
+      const s2 = a.J(`return ${W}`);
       a.J(`g.roomN = 52; wkBatch(() => wkEvent('room', { c: 1 })); g.roomN = 53; wkBatch(() => wkEvent('room', { c: 1 })); return 1`);
-      a.J(`window.__acks[2].rej(new Error('refused')); return 1`); await sleep(20);   // the earlier of two new writes refused, the later still in flight
-      const s3 = a.J(`return { wait: WK_WAIT.length, pend: JSON.parse(localStorage.getItem('${PEND}') || '[]').length, dirty: !!SAVE.dirty }`);
-      a.J(`window.__acks[3].res(); return 1`); await sleep(20);
-      const s4 = a.J(`return { wait: WK_WAIT.length, pend: JSON.parse(localStorage.getItem('${PEND}') || '[]').length, dirty: !!SAVE.dirty, n: window.__acks.length }`);
-      a.J(`g.roomN = 54; wkBatch(() => wkEvent('room', { c: 1 })); window.__acks[window.__acks.length - 1].rej(new Error('refused')); return 1`); await sleep(20);
-      const s5 = a.J(`return { wait: WK_WAIT.length, dirty: !!SAVE.dirty, n: window.__acks.length, rtMs: SAVE.rtMs }`);
-      await sleep(3300);   // the retry comes by itself
-      const s6 = a.J(`return { n: window.__acks.length, wait: WK_WAIT.length }`);
-      a.J(`window.__acks[window.__acks.length - 1].res(); return 1`); await sleep(20);
-      const s7 = a.J(`return { wait: WK_WAIT.length, pend: JSON.parse(localStorage.getItem('${PEND}') || '[]').length, dirty: !!SAVE.dirty }`);
+      a.J(`window.__no(2); return 1`); await sleep(20);   // refused while a newer save waits: the newest snapshot goes at once
+      const s3 = a.J(`return ${W}`);
+      a.J(`window.__ok(3); return 1`); await sleep(20);
+      const s4 = a.J(`return ${W}`);
+      a.J(`g.roomN = 54; wkBatch(() => wkEvent('room', { c: 1 })); window.__no(window.__acks.length - 1); return 1`); await sleep(20);
+      const s5 = a.J(`return Object.assign(${W}, { rtMs: SAVE.rtMs })`);
+      await sleep(3300);   // a refused write with nothing behind it is written again by itself
+      const s6 = a.J(`return ${W}`);
+      a.J(`window.__ok(window.__acks.length - 1); return 1`); await sleep(20);
+      const s7 = a.J(`return ${W}`);
       return { s0, s1, s2, s3, s4, s5, s6, s7 };
     })();
     done(a);
-    check("D two writes in flight: both credits wait; the later write acknowledged first releases both, and the earlier one's late refusal changes nothing",
-      r.s0.wait.length === 2 && r.s0.pend === 2 && r.s1.wait === 0 && r.s1.pend === 0 && !r.s1.dirty && r.s2.wait === 0 && !r.s2.dirty, r);
-    check("D the earlier of two writes refused while the later is in flight: both credits wait until the later is acknowledged, then neither",
-      r.s3.wait === 2 && r.s3.pend === 2 && r.s3.dirty && r.s4.wait === 0 && r.s4.pend === 0 && !r.s4.dirty, r);
-    check("D a refused write is written again by itself (about 3 seconds later), and its credit leaves the list once that write is acknowledged",
-      r.s5.wait === 1 && r.s5.dirty && r.s6.n === r.s5.n + 1 && r.s7.wait === 0 && r.s7.pend === 0 && !r.s7.dirty, r);
+    check("D two credits saved while a write is in flight: only one account write is ever open; both credits wait; the first answering sends the newest snapshot at once, and the credits leave the list only when a write holding them is acknowledged",
+      r.s0.n === 1 && r.s0.open === 1 && r.s0.wait === 2 && r.s0.pend === 2 && r.s1.n === 2 && r.s1.open === 1 && r.s1.wait === 1 && r.s2.open === 0 && r.s2.wait === 0 && r.s2.pend === 0 && !r.s2.dirty, r);
+    check("D a write refused while a newer save waits: the newest snapshot goes at once (still one open), and both credits wait until it is acknowledged, then neither",
+      r.s3.open === 1 && r.s3.n === 4 && r.s3.wait === 2 && r.s3.pend === 2 && r.s4.wait === 0 && r.s4.pend === 0 && !r.s4.dirty, r);
+    check("D a refused write with nothing behind it is written again by itself (about 3 seconds later), and its credit leaves the list once that write is acknowledged",
+      r.s5.wait === 1 && r.s5.dirty && r.s5.open === 0 && r.s6.n === r.s5.n + 1 && r.s6.open === 1 && r.s7.wait === 0 && r.s7.pend === 0 && !r.s7.dirty, r);
   } catch (e) { check('D' + " (the section could not run on this build: " + String(e).slice(0, 160) + ")", false); }
 
   /* ---------- H: nothing on this device can be written (save and waiting list refused) and the account refuses, then accepts ---------- */

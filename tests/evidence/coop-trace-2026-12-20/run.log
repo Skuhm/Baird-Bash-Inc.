@@ -1,0 +1,18 @@
+    2s ok   [Co-op, 2 browsers] the room host picks the mode in the lobby
+    3s ok   [Co-op, 2 browsers] every browser joined the room by its code (2 players, bots off)
+    3s ok   [Co-op, 2 browsers] the lobby explains co-op: one run, own build, picks, gold and shop, no friendly fire
+    4s ok   [Co-op, 2 browsers] both browsers start the same co-op run at the campaign crossroads, no match engine, no practice room
+    9s note [Co-op, 2 browsers] test aid: "medic on: heroes below 60% health are healed every 2 s on every browser at the same step"
+   25s note [Co-op, 2 browsers] differing sample traced: {"F":956,"fields":[["heroes",[[null,100,"",-1.4,8.7],[null,100,"",-0.9,9.8]],[[null,100,"",-1.4,8.7],[null,100,"",-0.8,9.7]]]],"sims":[[[956,954,"predicted"]],[[956,962,"confirmed"]]],"used":[["507106","506897"],["507106","506897"]],"file":"/tmp/mb-c3/differ-coop-956.json"}
+   25s note [Co-op, 2 browsers] sample that differs: [{"0":"{\"scene\":\"room\",\"area\":null,\"step\":0,\"roomN\":1,\"won\":0,\"ui\":null,\"en\":0,\"heroes\":[[null,100,\"\",-1.4,8.7],[null,100,\"\",-0.9,9.8]],\"builds\":[{\"insp\":\"feet\",\"gold\":4,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"},{\"insp\":\"feet\",\"gold\":4,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"}]}"},{"0":"{\"scene\":\"room\",\"area\":null,\"step\":0,\"roomN\":1,\"won\":0,\"u
+   59s note [Co-op, 2 browsers] differing sample traced: {"F":2628,"fields":[["heroes",[[null,84,"",4.3,6.8],[null,80,"",6.1,5.1]],[[null,84,"",4.4,6.8],[null,80,"",6.1,5.1]]]],"sims":[[[2628,2634,"confirmed"]],[[2628,2618,"predicted"],[2653,2626,"predicted"]]],"used":[["507521","507075"],["507521","507075"]],"file":"/tmp/mb-c3/differ-coop-2628.json"}
+   59s note [Co-op, 2 browsers] sample that differs: [{"0":"{\"scene\":\"room\",\"area\":null,\"step\":0,\"roomN\":1,\"won\":1,\"ui\":null,\"en\":0,\"heroes\":[[null,84,\"\",4.3,6.8],[null,80,\"\",6.1,5.1]],\"builds\":[{\"insp\":\"feet\",\"gold\":18,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"},{\"insp\":\"feet\",\"gold\":18,\"pw\":0,\"ch\":0,\"pwk\":\"\",\"chk\":\"\"}]}"},{"0":"{\"scene\":\"room\",\"area\":null,\"step\":0,\"roomN\":1,\"won\":1,\"ui\
+  130s note [Co-op, 2 browsers] samples: [["room",null,0,1,0,[{"insp":"feet","gold":4,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":4,"pw":0,"ch":0,"pwk":"","chk":""}]],["room",null,0,1,0,[{"insp":"feet","gold":6,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":6,"pw":0,"ch":0,"pwk":"","chk":""}]],["room",null,0,1,1,[{"insp":"feet","gold":18,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":18,"pw":0,"ch":0,"pwk":"","
+  130s note [Co-op, 2 browsers] simulations of each sampled step per page [runs, of them predicted]: [[[1,1],[1,0]],[[2,0],[1,0]],[[1,0],[2,2]],[[1,0],[3,1]],[[1,0],[2,1]],[[1,0],[1,0]],[[2,0],[1,0]],[[3,1],[1,0]]]
+  130s FAIL [Co-op, 2 browsers] both browsers agree on the whole run at every sample [false,true,false,true,true,true,true,true]
+  130s ok   [Co-op, 2 browsers] the run moved through rooms together (room transitions on both browsers)
+  130s ok   [Co-op, 2 browsers] each player made their own picks: different builds
+  130s note [Co-op, 2 browsers] pilots: [{"picks":3,"uis":{"pick":8,"wait":2,"shop":2},"err":null},{"picks":3,"uis":{"pick":7,"wait":112,"shop":3},"err":null}]
+  130s ok   [Co-op, 2 browsers] the guest answered picks on their own screen
+  134s ok   [Co-op, 2 browsers] no desync, no error, no page error
+  135s done: 8 passed, 1 failed
