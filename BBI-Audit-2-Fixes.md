@@ -139,7 +139,7 @@ Stopped partway at the owner's request ("no more tests"); what ran is reported a
 | `modes-browser.cjs` `MODES=coop`, four earlier runs with tracing | 9/9 each | 29 samples, all agree. |
 | `duel-browser.cjs`, `rejoin-browser.cjs`, `webrtc-diag.cjs` | not run this round | Last results are in the follow-up section below (Duel 35/35 assisted, rejoin 34/34, network diagnostic). The settlement changes touch the Duel's payout path and the rejoin's run state, so these are untested on this build in Chromium. |
 
-**Public deployment:** GitHub's record for the commit with every change above is added in the next commit, which changes only this file.
+**Public deployment:** GitHub's record for `6d65d52` (the commit with every change above): the "pages build and deployment" run (50582337972) completed with success, and its `github-pages` deployment (id 8699103887) reached state success at 04:46:16 UTC on Dec 20 for https://skuhm.github.io/Baird-Bash-Inc./. This line was added in the next commit, which changes only this file, so `index.html` is the same blob in both. The served page itself was not read (the proxy refuses skuhm.github.io).
 
 **Physical device:** none. No public play, two-device play or human play is claimed.
 
