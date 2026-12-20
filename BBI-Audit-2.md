@@ -1,6 +1,6 @@
 # BBI Audit 2 · Implementation review
 
-> **19 December 2026 · Hold Testing 1.** [Recovery and combat audit through 59bd82c](BBI-Audit-2-Recovery.md) updates the [prior follow-up](BBI-Audit-2-Followup.md). Of 106 items, 79 are verified, 20 partial, 2 missing and 5 incorrect. Prioritize Y1–Y3 for saved progress and Y4–Y5 for rival combat. Y6 covers the known retention limit. Earlier material below remains historical.
+> **19 December 2026 · Hold Testing 1.** [Independent recovery validation through d6fdd2b](BBI-Audit-2-Validation.md) updates the [75b19cd audit](BBI-Audit-2-Recovery.md). Of 106 items, 83 are verified, 20 partial, 2 missing and 1 incorrect. Fix guest credit loss and local save warnings first. Check account write ordering and storage growth. Earlier sections below are historical.
 
 ## Independent follow-up · hold Testing 1
 
