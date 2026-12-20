@@ -242,19 +242,27 @@ const check = (name, ok, info) => {
        host's health on coming home is what the visit left (the medic would otherwise top the host up below 60%) */
     await medic(two, [1]);
     await until(async () => { const s = (await pst(A)).last; return s && !s.ui && s.home && s.trans <= 0 && s.scene === "hub"; }, 120000, "host free in the hub");
-    /* the hurt enemy is read once the guest holds still; if it died in between, the guest fights on and it is read again */
-    let hurt = [];
-    for (let tryN = 0; tryN < 6 && !hurt.length; tryN++) {
+    /* the hurt enemy is read once the guest holds still, and read again just before the host leaves; only an enemy with no burn or
+       shock on it counts (a ticking status, a room's lightning or a trail can still kill it in between: an enemy killed that way is
+       no evidence either way, so the guest fights on and the read is made again, before the host goes) */
+    const hurtNow = () => J(B, "g.enemies.filter(e => !e.dead && e.hp < e.maxHp && !(e.burnT > 0) && !(e.shockT > 0)).map(e => [e.id, e.type, Math.round(e.hp * 10) / 10, Math.round(e.maxHp)])");
+    let hurt = [], home0 = null;
+    out.notes = out.notes || [];
+    for (let tryN = 0; tryN < 8 && !hurt.length; tryN++) {
       if (tryN) await plan(B, { hold: false });
-      await until(() => rs(B, "g.scene !== 'hub' && !g.ui && g.enemies.some(e => !e.dead && e.hp < e.maxHp && !(e.spawnT > 0))"), 400000, "guest hurts an enemy");
+      await until(() => rs(B, "g.scene !== 'hub' && !g.ui && g.enemies.some(e => !e.dead && e.hp < e.maxHp && !(e.spawnT > 0) && !(e.burnT > 0) && !(e.shockT > 0))"), 400000, "guest hurts an enemy");
       await plan(B, { hold: true });
       await sleep(400);
-      hurt = await J(B, "g.enemies.filter(e => !e.dead && e.hp < e.maxHp).map(e => [e.id, e.type, Math.round(e.hp * 10) / 10, Math.round(e.maxHp)])");
-      out.notes = out.notes || []; out.notes.push("hurt read " + (tryN + 1) + ": " + JSON.stringify(hurt));
+      hurt = await hurtNow();
+      out.notes.push("hurt read " + (tryN + 1) + ": " + JSON.stringify(hurt));
+      if (!hurt.length) continue;
+      home0 = JSON.parse((await at(two, 0, WORLD, "home before leaving")).recs[0][0]);
+      const again = await hurtNow();
+      hurt = hurt.filter((h) => again.some((e) => e[0] === h[0] && e[2] <= h[2]));
+      out.notes.push("hurt read again just before leaving: " + JSON.stringify(again));
     }
     out.ev.enemyBeforeEntry = hurt;
     await shot(B, "05-guest-hurt-enemy-before-entry");
-    const home0 = JSON.parse((await at(two, 0, WORLD, "home before leaving")).recs[0][0]);
     out.ev.homeBeforeLeaving = home0;
     await A.click('#mwHud button[data-c="V,1,0"]');
     await until(async () => (await rs(A, "RS.wid")) === 1 && (await rs(A, "!!(RS.lp && RS.lp.mwH === 0 && !RS.lp.mwOut)")), 30000, "host arrives in the guest's run");

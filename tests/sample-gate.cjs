@@ -1,53 +1,124 @@
-/* Audit 2 validation review V4: when a shared-run sample may be read. Used by tests/modes-browser.cjs (real Chromium) and
-   tests/coop-sampler.cjs (the match lab, the negative control).
+/* Audit 2 validation review V4, Audit 3 A3-13: when a shared-run sample may be read, and what it must contain to count. Used by
+   tests/modes-browser.cjs (real Chromium), tests/coop-sampler.cjs (the match lab, the rollback negative control) and
+   tests/sample-controls.cjs (the match lab, the coverage and comparison controls).
    The record hook at step F runs before step F's own inputs, so the record depends on the inputs of the steps before F. A late input for
    one of them arrives in rbPut, which only schedules a rollback (RS.rbTo); the next screen frame replays. The old sampler accepted a
    record once min(RS.f, confirmed) > F + 4, which can be true while that rollback is still pending, so it could read the record from a
    prediction the game was about to replace. Here the page itself reads, in one synchronous call (between screen frames, after any
-   rollback has run): every input through F + 4 known, no rollback pending, no replay under way, and the record. The hook also keeps, for
-   every simulation of F, the inputs each seat used for the steps F - 4 .. F - 1 (RS.used: what the step was actually played with), so the
-   sample can show, for each of those steps, the used input against the received one. */
+   rollback has run): every input through F + 4 known, no rollback pending, no replay under way, and the record.
+   A3-13: a sample counts only with its evidence complete.
+     - Each simulation of F is kept with its run, whether this page played it itself or stepped it as a follower (a campaign match's run
+       this page is not in, stepped on settled presses: it keeps no used inputs for the steps before), the seats with a hero in that run,
+       and the inputs each seat was played with for the steps F - 4 .. F - 1 (RS.used).
+     - The read keeps the final simulation of every run (it used to keep only the last simulation of all runs, which in a campaign match
+       can be another run's follower step with nothing recorded). On the page's own run every seat must have its used input recorded
+       (null is the game's own mark for a seat with no hero in that run; not recorded is missing evidence), every seat with a hero must
+       have played a real input at F - 1, and its received input for each of those steps must be known and equal to the used one.
+     - A page with no hero left in its own run (out of a campaign match) is exempt from the own-run evidence, and says so.
+     - Records are compared run by run across pages; each run must be compared on at least two pages; a page with no record is reported.
+     - The game's state checks (RS.finH) are compared per run key (campaign match: step * 8 + run) across pages: every run the page
+       recorded must have its key on that page, each key on at least two pages, and all equal. A comparison of one page with itself
+       (a singleton) never counts. */
 "use strict";
 const BACK = 4;
 /* install the record hook at step F on one page. world: that run only, null: every run. expr: the record (a JS expression) */
 function hookJs(F, key, world, expr) {
   return `(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); if (${world === null ? "true" : "(g.mwW | 0) === " + world}) {
-    const r = JSON.stringify(${expr}); (window.${key} = window.${key} || {})[g.mwW | 0] = r;
-    const RQ = window.__RS; let c = Infinity; for (let q = 0; q < RQ.n; q++) if (RQ.known[q] < RQ.dropF[q]) c = Math.min(c, RQ.known[q]);
+    const RQ = window.__RS, MWx = RQ.T && RQ.T.mw, w = g.mwW | 0;
+    const r = JSON.stringify(${expr}); (window.${key} = window.${key} || {})[w] = r;
+    let c = Infinity; for (let q = 0; q < RQ.n; q++) if (RQ.known[q] < RQ.dropF[q]) c = Math.min(c, RQ.known[q]);
     const used = []; for (let q = 0; q < RQ.n; q++) { const u = []; for (let fr = ${F} - ${BACK}; fr < ${F}; fr++) { const v = RQ.used[q].get(fr); u.push(v === undefined ? 'none' : JSON.stringify(v)); } used.push(u); }
-    (window.${key}_sims = window.${key}_sims || []).push({ w: g.mwW | 0, at: RQ.f, conf: c, re: !!RQ.re, used, rec: r }); } }; })()`;
+    const bg = !!(RQ.mw && MWx && RQ.used === MWx.dU);
+    const pz = !!(RQ.mw && RQ.mw.m === 'poss' && g.pz);   // Possession: a spirit's presses count too (as rbSim records them)
+    const act = RQ.mw && !pz ? g.ps.filter(p => p.seat >= 0 && p.seat < RQ.n && !p.mwOut).map(p => p.seat) : [...Array(RQ.n).keys()].filter(q => !(RQ.dropF[q] <= ${F}));
+    (window.${key}_sims = window.${key}_sims || []).push({ w, at: RQ.f, conf: c, re: !!RQ.re, bg, act, used, rec: r }); } }; })()`;
 }
 /* the confirmed step: every seat's input known below it (a campaign match: every run has played it, MW.ok) */
 const CONF = `(RQ.mw ? RQ.T.mw.ok : RQ.T.conf())`;
 /* the old acceptance (kept for the negative control) */
 function oldReadyJs(F) { return `(() => { const RQ = window.__RS; return Math.min(RQ.f, ${CONF}) > ${F} + 4; })()`; }
-/* the atomic read: ready, why not, the record, every simulation of F, and for the last one the used against the received inputs */
+/* the atomic read: ready, why not, the record, every simulation of F, and for the final simulation of each run the used against the
+   received inputs, with what evidence is missing */
 function readJs(F, key, after) {
   return `(() => { const RQ = window.__RS, conf = ${CONF};
     const ready = Math.min(RQ.f, conf) > ${F} + ${after === undefined ? 4 : after} && RQ.rbTo === Infinity && !RQ.re;
     const out = { ready, f: RQ.f, conf, pending: RQ.rbTo === Infinity ? null : RQ.rbTo, re: !!RQ.re, desync: RQ.desync | 0, err: RQ.err || '' };
     if (!ready) return out;
     out.rec = window.${key} ? JSON.stringify(window.${key}) : null;
-    const S = window.${key}_sims || []; out.sims = S.map(s => ({ at: s.at, conf: s.conf, re: s.re }));
-    const last = S[S.length - 1];
-    if (last) { out.inputs = []; for (let q = 0; q < RQ.n; q++) { const row = []; for (let i = 0; i < ${BACK}; i++) { const fr = ${F} - ${BACK} + i, v = RQ.inp[q].get(fr);
-      const recv = v === undefined ? 'none' : JSON.stringify(v); row.push({ fr, used: last.used[q][i], recv, same: last.used[q][i] === recv }); } out.inputs.push(row); } }
-    /* only a step that recorded what it used counts: 'null' is a seat with no hero in this run, 'none' a run this page plays as a follower
-       in a campaign match (it keeps no used inputs for it) */
-    out.mismatch = (out.inputs || []).some(r => r.some(x => !x.same && x.recv !== 'none' && x.used !== 'null' && x.used !== 'none'));
+    const S = window.${key}_sims || []; out.sims = S.map(s => ({ w: s.w, at: s.at, conf: s.conf, re: s.re, bg: s.bg }));
+    const rows = s => { const o = []; for (let q = 0; q < RQ.n; q++) { const row = []; for (let i = 0; i < ${BACK}; i++) { const fr = ${F} - ${BACK} + i, v = RQ.inp[q].get(fr);
+      const recv = v === undefined ? 'none' : JSON.stringify(v), used = s.used[q] ? s.used[q][i] : 'none'; row.push({ fr, used, recv, same: used === recv }); } o.push(row); } return o; };
+    const lastOf = {}; for (const s of S) lastOf[s.w] = s;
+    out.runs = {}; out.missing = []; out.mismatch = false;
+    for (const w in lastOf) {
+      const s = lastOf[w], ins = rows(s), R = { w: +w, bg: s.bg, act: s.act, inputs: ins, mismatch: false, missUsed: [], missRecv: [], idle: [] };
+      if (!s.bg) for (let q = 0; q < RQ.n; q++) {
+        const row = ins[q], on = s.act.indexOf(q) >= 0;
+        if (row.some(x => x.used === 'none')) R.missUsed.push(q);
+        if (!on) continue;
+        if (row[${BACK} - 1].used === 'null' || row[${BACK} - 1].used === 'none') R.idle.push(q);
+        if (row.some(x => x.recv === 'none')) R.missRecv.push(q);
+        if (row.some(x => x.used !== 'null' && x.used !== 'none' && x.recv !== 'none' && !x.same)) R.mismatch = true;
+      }
+      out.runs[w] = R;
+      if (R.mismatch) out.mismatch = true;
+      for (const q of R.missUsed) out.missing.push('run ' + w + ' seat ' + q + ': input used not recorded');
+      for (const q of R.missRecv) out.missing.push('run ' + w + ' seat ' + q + ': input received not known');
+      for (const q of R.idle) out.missing.push('run ' + w + ' seat ' + q + ': a hero here but no input played at F - 1');
+    }
+    const own = RQ.mw ? RQ.wid : 0, hero = typeof g !== 'undefined' && g && g.ps ? g.ps.find(p => p.seat === RQ.me) : null;
+    out.own = own;
+    out.exempt = RQ.mw && (!hero || hero.mwOut || hero.dead || RQ.fin) ? 'no hero' : '';
+    out.ownSim = S.some(s => !s.bg && s.w === own);
+    if (!out.ownSim && !out.exempt) out.missing.push('own run ' + own + ': no simulation of step ' + ${F} + ' played by this page');
+    out.inputs = out.runs[own] ? out.runs[own].inputs : S.length ? rows(S[S.length - 1]) : undefined;   // the page's own run, for older readers
     return out; })()`;
 }
-/* the next state check after F on one page: its final fingerprint of the whole game (RS.finH), once confirmed */
-/* in a campaign match each run has its own check number (step * 8 + run); world null: this page's own run. Pages are compared run by run */
+/* the next state check after F on one page: its final fingerprint of the whole game (RS.finH), once confirmed.
+   In a campaign match each run has its own check number (step * 8 + run). hashJs: one run (world null: this page's own run);
+   hashesJs: every run of the match (world null) or one */
 function hashJs(F, world) {
   return `(() => { const RQ = window.__RS, H = Math.ceil((${F} + 1) / RQ.hashEvery) * RQ.hashEvery, w = ${world === null || world === undefined ? "RQ.wid" : world}, k = RQ.mw ? H * 8 + w : H;
     return { H, k, have: RQ.finH.has(k), h: RQ.finH.has(k) ? RQ.finH.get(k) : null, bad: RQ.badH.has(k), desync: RQ.desync | 0 }; })()`;
 }
-/* the same run's check on every page that has it agrees; how many pages were compared */
+function hashesJs(F, world) {
+  return `(() => { const RQ = window.__RS, H = Math.ceil((${F} + 1) / RQ.hashEvery) * RQ.hashEvery;
+    const ws = RQ.mw ? ${world === null || world === undefined ? "RQ.T.mw.ws.map(W => W.i)" : "[" + world + "]"} : [0];
+    return ws.map(w => { const k = RQ.mw ? H * 8 + w : H; return { w, H, k, have: RQ.finH.has(k), h: RQ.finH.has(k) ? RQ.finH.get(k) : null, bad: RQ.badH.has(k), own: !RQ.mw || w === RQ.wid }; }); })()`;
+}
+/* the same run's check on every page that has it agrees. A3-13: compared counts only keys held by two pages or more; a key on one page
+   alone is a singleton and never a comparison */
 function hashAgree(hashes) {
   const by = new Map();
-  for (const h of hashes) if (h && h.have) { if (!by.has(h.k)) by.set(h.k, new Set()); by.get(h.k).add(h.h); }
-  const compared = [...by.values()].filter((v) => v.size >= 1).length;
-  return { same: [...by.values()].every((v) => v.size === 1), groups: by.size, compared };
+  for (const h of hashes) if (h && h.have) { if (!by.has(h.k)) by.set(h.k, []); by.get(h.k).push(h.h); }
+  const groups = [...by.entries()].map(([k, v]) => ({ k, n: v.length, vals: new Set(v).size }));
+  const singles = groups.filter((x) => x.n < 2).map((x) => x.k), disagree = groups.filter((x) => x.vals > 1).map((x) => x.k);
+  const compared = groups.filter((x) => x.n >= 2).length;
+  return { same: disagree.length === 0, groups: groups.length, compared, singles, disagree, ok: groups.length > 0 && disagree.length === 0 && singles.length === 0 };
 }
-module.exports = { BACK, hookJs, readJs, oldReadyJs, hashJs, hashAgree };
+/* A3-13: per page, the list from hashesJs, and the page's record (the runs it simulated at F). Every run a page recorded must have its key
+   on that page; every key two pages or more; all equal */
+function hashAgreeRuns(lists, recs) {
+  const flat = [], missing = [];
+  lists.forEach((L, i) => {
+    const runs = (() => { try { return Object.keys(JSON.parse(recs[i] || "null") || {}).map(Number); } catch (e) { return []; } })();
+    for (const h of L || []) { if (h && h.have) flat.push(h); else if (h && runs.indexOf(h.w) >= 0) missing.push({ page: i, k: h.k, w: h.w }); }
+  });
+  const A = hashAgree(flat);
+  return Object.assign(A, { missing, ok: A.ok && missing.length === 0 });
+}
+/* A3-13: records compared run by run. recs: per page, the JSON of { run: record } (or null); exempt: per page, a reason the page may lack
+   its own run. Every run on two pages or more and the same on all; a page with no record at all is reported (and fails unless exempt) */
+function recAgree(recs, exempt) {
+  const by = new Map(), absent = [];
+  recs.forEach((r, i) => {
+    let m = null; try { m = JSON.parse(r || "null"); } catch (e) { m = null; }
+    if (!m || typeof m !== "object" || !Object.keys(m).length) { absent.push(i); return; }
+    for (const w of Object.keys(m)) { if (!by.has(w)) by.set(w, []); by.get(w).push(m[w]); }
+  });
+  const runs = [...by.entries()].map(([w, v]) => ({ w: +w, n: v.length, same: new Set(v).size === 1 }));
+  const singles = runs.filter((x) => x.n < 2).map((x) => x.w), disagree = runs.filter((x) => !x.same).map((x) => x.w);
+  const badAbsent = absent.filter((i) => !(exempt && exempt[i]));
+  return { ok: runs.length > 0 && !singles.length && !disagree.length && !badAbsent.length, same: !disagree.length, runs, singles, disagree, absent };
+}
+module.exports = { BACK, hookJs, readJs, oldReadyJs, hashJs, hashesJs, hashAgree, hashAgreeRuns, recAgree };

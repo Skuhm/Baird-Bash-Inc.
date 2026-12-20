@@ -127,24 +127,32 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
     const reads = [];
     for (const P of pages) { let r = null; await until(async () => (r = await PJ(P, G.readJs(F, key))).ready, 60000, tag + " settle"); reads.push(r); }
     const recs = reads.map((r) => r.rec || "null");
-    const same = recs.every((r) => r === recs[0]);
+    /* Audit 3 A3-13: records compared run by run, each run on two pages or more; a page with no record fails unless it has no hero left */
+    const RA = G.recAgree(recs, reads.map((r) => r.exempt)), same = RA.ok;
     SIMS.push(reads.map((r) => [r.sims.length, r.sims.filter((x) => x.conf < F).length]));
     /* the next confirmed comparison and a later reread: the game's own fingerprint of the whole state at the next check (every 120 steps)
        on every page, and the record read again 64 steps later (a replay after the sample would change it) */
     const later = [], hashes = [];
     for (const P of pages) { let r = null; await until(async () => (r = await PJ(P, G.readJs(F, key, 64))).ready, 60000, tag + " reread"); later.push(r); }
-    /* a page that does not play the sampled run in a campaign match never has its check: wait for each page, then compare run by run */
-    for (const P of pages) { let h = null; await until(async () => (h = await PJ(P, G.hashJs(F, world))).have, world === null ? 30000 : 8000, tag + " state check").catch(() => {}); hashes.push(h); }
+    /* Audit 3 A3-13: every run each page recorded must have its state check on that page (a page waits for them), each check on two
+       pages or more, all equal; a single page's check is never a comparison */
+    for (let i = 0; i < pages.length; i++) {
+      const runs = (() => { try { return Object.keys(JSON.parse(recs[i]) || {}).map(Number); } catch (e) { return []; } })();
+      let L = null;
+      await until(async () => (L = await PJ(pages[i], G.hashesJs(F, world))).every((h) => h.have || runs.indexOf(h.w) < 0), 30000, tag + " state check").catch(() => {});
+      hashes.push(L);
+    }
     const stable = later.every((r, i) => r.rec === reads[i].rec), mismatch = reads.some((r) => r.mismatch);
-    const HA = G.hashAgree(hashes), hashSame = HA.same && HA.groups > 0 && hashes.filter((h) => h && h.have).length >= 2;
-    STAB.push({ F, stable, mismatch, hashSame, H: hashes[0] && hashes[0].H, pagesWithCheck: hashes.filter((h) => h && h.have).length });
-    if (!same || !stable || mismatch || !hashSame) {
+    const missing = [].concat(...reads.map((r, i) => (r.missing || []).map((m) => "P" + (i + 1) + " " + m)));
+    const HA = G.hashAgreeRuns(hashes, recs), hashSame = HA.ok;
+    STAB.push({ F, same, stable, mismatch, missing, hashSame, runs: RA.runs, singles: [RA.singles, HA.singles], absent: RA.absent, exempt: reads.map((r) => r.exempt), checks: HA.groups, compared: HA.compared, checkMissing: HA.missing });
+    if (!same || !stable || mismatch || missing.length || !hashSame) {
       const fields = (() => { try { const a = JSON.parse(JSON.parse(recs[0])[Object.keys(JSON.parse(recs[0]))[0]]), b = JSON.parse(JSON.parse(recs[1])[Object.keys(JSON.parse(recs[1]))[0]]); return Object.keys(a).filter((x) => JSON.stringify(a[x]) !== JSON.stringify(b[x])).map((x) => [x, a[x], b[x]]); } catch (e) { return String(e); } })();
       const file = path.join(OUT, "differ-" + tag.replace(/\W+/g, "_") + "-" + F + ".json");
       fs.writeFileSync(file, JSON.stringify({ F, recs, reads, later, hashes, fields }, null, 1));
-      note("differing or unsettled sample traced", { F, same, stable, mismatch, hashSame, fields, sims: reads.map((r) => r.sims), pending: reads.map((r) => r.pending), file });
+      note("differing or incomplete sample traced", { F, same, stable, mismatch, missing, hashSame, RA, HA, fields, sims: reads.map((r) => r.sims), pending: reads.map((r) => r.pending), file });
     }
-    return { F, same, stable, mismatch, hashSame, recs: recs.map((r) => JSON.parse(r)) };
+    return { F, same, stable, mismatch, missing, hashSame, ok: same && stable && !mismatch && !missing.length && hashSame, recs: recs.map((r) => JSON.parse(r)) };
   }
   /* test aid, the same on every browser at the same steps: every 2 s, a hero below 60% health in their own run is put back to full,
      so the simple pilot lives long enough to show rooms, picks and transitions (it is never used where a death is the point) */
@@ -229,7 +237,7 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       note("simulations of each sampled step per page [runs, of them predicted]", SIMS.splice(0));
       check("both browsers agree on the whole run at every sample", s.length > 0 && s.every((x) => x.same), s.map((x) => x.same));
       note("each sample's later reread, used against received inputs, and the next state check", STAB.splice(0));
-      check("every sample was final (the same 64 steps later), played with the inputs received, and the next state check agreed on both browsers", s.length > 0 && s.every((x) => x.stable && !x.mismatch && x.hashSame), s.map((x) => [x.stable, x.mismatch, x.hashSame]));
+      check("every sample was final (the same 64 steps later), every run compared on two browsers or more, each page's own run fully recorded and played with the inputs received, and the next state check of every run agreed on both browsers", s.length > 0 && s.every((x) => x.ok), s.map((x) => [x.stable, x.mismatch, x.hashSame, x.missing]));
       const first = recs[0], last = recs[recs.length - 1];
       check("the run moved through rooms together (room transitions on both browsers)", last && first && (last.won > first.won || last.step > first.step || last.roomN > first.roomN), [first && [first.step, first.roomN, first.won], last && [last.step, last.roomN, last.won]]);
       check("each player made their own picks: different builds", last && JSON.stringify(last.builds[0]) !== JSON.stringify(last.builds[1]), last && last.builds);
@@ -255,7 +263,7 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       const s = await play(pages, SECS * 1000, null, MWREC, "ffa");
       check("every browser agrees on all three runs at every sample", s.length > 0 && s.every((x) => x.same), s.map((x) => x.same));
       note("each sample's later reread, used against received inputs, and the next state check", STAB.splice(0));
-      check("every sample was final (the same 64 steps later), played with the inputs received, and the next state check agreed on every browser", s.length > 0 && s.every((x) => x.stable && !x.mismatch && x.hashSame), s.map((x) => [x.stable, x.mismatch, x.hashSame]));
+      check("every sample was final (the same 64 steps later), every run compared on two browsers or more, each page's own run fully recorded and played with the inputs received, and the next state check of every run agreed on every browser", s.length > 0 && s.every((x) => x.ok), s.map((x) => [x.stable, x.mismatch, x.hashSame, x.missing]));
       const last = s.filter((x) => x.recs).pop();
       const ws = last ? Object.values(last.recs[0]).map((r) => JSON.parse(r)) : [];
       note("runs", ws.map((w) => [w.w, w.scene, w.area, w.step, w.en]));
@@ -278,7 +286,7 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       const s = await play(pages, SECS * 1000, null, MWREC, "pvpve");
       check("every browser agrees on the shared run at every sample", s.length > 0 && s.every((x) => x.same), s.map((x) => x.same));
       note("each sample's later reread, used against received inputs, and the next state check", STAB.splice(0));
-      check("every sample was final (the same 64 steps later), played with the inputs received, and the next state check agreed on every browser", s.length > 0 && s.every((x) => x.stable && !x.mismatch && x.hashSame), s.map((x) => [x.stable, x.mismatch, x.hashSame]));
+      check("every sample was final (the same 64 steps later), every run compared on two browsers or more, each page's own run fully recorded and played with the inputs received, and the next state check of every run agreed on every browser", s.length > 0 && s.every((x) => x.ok), s.map((x) => [x.stable, x.mismatch, x.hashSame, x.missing]));
       const last = s.filter((x) => x.recs).pop();
       if (last) note("run", JSON.parse(last.recs[0][0]));
       await Promise.all(pages.map((P, i) => shot(P, "pvpve-p" + (i + 1))));
@@ -303,16 +311,16 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       while (Date.now() < end) {
         await sleep(10000);
         if ((await Promise.all(pages.map((P) => rs(P, "!!RS.fin")))).some(Boolean)) break;
-        const r = await at(pages, null, PZ, "poss").catch((e) => ({ same: false, err: String(e) }));
-        seen.push(r.same);
+        const r = await at(pages, null, PZ, "poss").catch((e) => ({ same: false, ok: false, err: String(e) }));
+        seen.push(!!r.ok);   // Audit 3 A3-13: the same records, a stable reread, complete inputs and agreeing state checks, not only the same record
         if (!r.recs) continue;
         const z = JSON.parse(r.recs[0][0]);
         if (!took && z.taken.some(Boolean)) { took = z; await Promise.all(pages.map((P, i) => shot(P, "poss-01-spirit-took-foe-p" + (i + 1)))); }
         if (!transfer && z.hero !== 0) { transfer = z; await Promise.all(pages.map((P, i) => shot(P, "poss-02-role-transfer-p" + (i + 1)))); }
         if (took && transfer) break;
       }
-      check("every browser agrees on the dungeon and the roles at every sample", seen.length > 0 && seen.every(Boolean), seen);
-      STAB.splice(0);
+      check("every browser agrees on the dungeon and the roles at every sample, each sample final, fully recorded and with agreeing state checks", seen.length > 0 && seen.every(Boolean), seen);
+      note("each sample's later reread, used against received inputs, and the next state check", STAB.splice(0));
       check("a spirit took control of a live foe in the dungeon (the same foe on every browser)", !!took, took);
       note("role transfer by a rival's killing blow", transfer ? transfer : "none happened in this time (the jsdom suite tests/possession.cjs covers it with a test aid)");
       const h = await health(pages);
@@ -332,7 +340,8 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
         pos: g.ps.filter(q => q.seat >= 0).map(q => [q.seat, ${LOC}(q), q.mwOut || '', Math.round(q.hp)]), alive: g.arn.st.players.map(p => p.alive) })`;
       let r = await at(pages, null, AREC, "arena start");
       const s0 = JSON.parse(r.recs[0][0]);
-      check("one round map on every browser: four sectors of different zones, the center bosses, each hero in their own outer room", r.same && new Set(s0.zones).size === 4 && s0.pos.every((p) => p[1] === p[0] + ":room1") && s0.be.length >= 1, s0);
+      const arOk = [r.ok];
+      check("one round map on every browser: four sectors of different zones, the center bosses, each hero in their own outer room", r.ok && new Set(s0.zones).size === 4 && s0.pos.every((p) => p[1] === p[0] + ":room1") && s0.be.length >= 1, s0);
       await Promise.all(pages.map((P, i) => shot(P, "arena-01-start-p" + (i + 1))));
       /* everyone takes their opening pick on their own screen, P1 and P3 then fight in their sectors, P2 rushes the center */
       await Promise.all([0, 2].map((i) => pages[i].evaluate((p) => window.__pilot.start(p), { coop: true, pick: i, rewards: ["level"] })));
@@ -355,7 +364,8 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       await sleep(2500);
       r = await at(pages, null, AREC, "arena rush");
       const s1 = JSON.parse(r.recs[0][0]);
-      check("an early rush: P2 walked through their sector into the center, on every browser", r.same && s1.pos[1][1] === "center", s1.pos);
+      arOk.push(r.ok);
+      check("an early rush: P2 walked through their sector into the center, on every browser", r.ok && s1.pos[1][1] === "center", s1.pos);
       check("the center boss fights at once (not idle) with a hero in the center", s1.be.some((b) => b && !b[2]), s1.be);
       await Promise.all(pages.map((P, i) => shot(P, "arena-02-rush-p" + (i + 1))));
       /* P2 tries to walk from the center into P1's sector while a center boss lives */
@@ -371,7 +381,14 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       await pages[1].evaluate(() => Object.assign(window.__T.input, { moveX: 0, moveY: 0 }));
       r = await at(pages, null, AREC, "arena lock");
       const s2 = JSON.parse(r.recs[0][0]);
-      check("while a center boss lives, P2 cannot walk into P1's sector (the rival-sector lock), on every browser", r.same && (s2.be.length === 0 || !/^0:/.test(s2.pos[1][1])), s2.pos);
+      arOk.push(r.ok);
+      /* Audit 3 A3-13: the lock is shown only with a center boss alive at the attempt (an empty boss list proves nothing) and P2 still
+         standing in the center or its edge, having walked toward P1's sector for six seconds */
+      const live = s2.be.some(Boolean), p2 = s2.pos[1];
+      check("while a center boss lives (alive at the attempt), P2, alive, cannot walk into P1's sector (the rival-sector lock), on every browser",
+        r.ok && live && !p2[2] && p2[3] > 0 && !/^0:/.test(p2[1]), { be: s2.be, pos: s2.pos, live });
+      check("every Arena sample was final, fully recorded and with agreeing state checks", arOk.every(Boolean), arOk);
+      note("each sample's later reread, used against received inputs, and the next state check", STAB.splice(0));
       await Promise.all(pages.map((P, i) => shot(P, "arena-03-lock-p" + (i + 1))));
       const h = await health(pages);
       check("no desync, no error, no page error", h.every((x) => (x.on || x.fin) && !x.desync && !x.err && !x.errors), h);
@@ -393,7 +410,7 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       const s = await play(pages, SECS * 1000, null, MWREC, "teams");
       check("every browser agrees on both team runs at every sample", s.length > 0 && s.every((x) => x.same), s.map((x) => x.same));
       note("each sample's later reread, used against received inputs, and the next state check", STAB.splice(0));
-      check("every sample was final (the same 64 steps later), played with the inputs received, and the next state check agreed on every browser", s.length > 0 && s.every((x) => x.stable && !x.mismatch && x.hashSame), s.map((x) => [x.stable, x.mismatch, x.hashSame]));
+      check("every sample was final (the same 64 steps later), every run compared on two browsers or more, each page's own run fully recorded and played with the inputs received, and the next state check of every run agreed on every browser", s.length > 0 && s.every((x) => x.ok), s.map((x) => [x.stable, x.mismatch, x.hashSame, x.missing]));
       await Promise.all(pages.map((P, i) => shot(P, "teams-p" + (i + 1))));
       const h = await health(pages);
       check("no desync, no error, no page error", h.every((x) => (x.on || x.fin) && !x.desync && !x.err && !x.errors), h);

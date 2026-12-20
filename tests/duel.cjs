@@ -132,6 +132,11 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     await sleep(300);
     const rb = hudBtn(A, "R,0,0");
     check("the host has a Retreat button", !!rb && !rb.disabled, hud(A));
+    /* Audit 3 A3-10: P1's health in their home run, one entry per step before the step plays, on both clients, from now on (to match every
+       later change to a cause: a status tick, a hit, or the medic test aid) */
+    for (const P of two) P.ev(`(() => { const A = window.__RB.atF = window.__RB.atF || {}; window.__tr = new Map();
+      for (let f = window.__RS.f + 1; f < window.__RS.f + 1500; f++) { const prev = A[f], fr = f; A[f] = () => { if (prev) prev(); if ((g.mwW | 0) !== 0) return; const q = g.ps.find(h => h.seat === 0);
+        if (q) window.__tr.set(fr, [q.hp, q.iframe || 0, q.burn || 0, q.burnTick || 0, q.burnT || 0, q.shock || 0, q.shockTick || 0, q.shockT || 0, q.burnD, q.shockD, !!q.mwOut, !!q.dead, q.maxHp]); }; } })()`);
     if (rb) rb.click();
     await until(() => rs(A, "RS.wid") === 0 && rs(A, "RS.lp && RS.lp.mwH === 0 && !RS.lp.mwOut"), 30000, "host home again");
     const sent = J(A, "MW.pend.filter(e => e.k === 'h' && e.seat === 0).map(e => [e.f, e.b.st.hp, e.b.bag.join('')])");
@@ -141,7 +146,46 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     check("both clients agree after the retreat", r.same);
     const me0 = h0.heroes.find((h) => h[0] === 0);
     check("the host is home with the ticket still spent", me0 && me0[4] === "0000" && !me0[3], me0);
-    check("the damage the host took stays (home health = health at the retreat)", sent.length && Math.abs(me0[2] - Math.round(sent[sent.length - 1][1] * 10) / 10) < 0.2, [me0, sent]);
+    /* Audit 3 A3-10: the transfer compared at one moment: the departure payload as made (mwSend) and the hero as put down at home, before any
+       step there (mwArrive), on both clients. The old comparison (home health some 60 steps later against the payload) is kept as a note */
+    const xf = two.map((P) => J(P, "RS.T.xfer()").filter((n) => n.seat === 0 && n.from === 1 && n.to === 0));
+    const pair = (L) => { const s = L.filter((n) => n.ph === "send").pop(), a = s && L.find((n) => n.ph === "arrive" && n.f === s.f + 1); return { s, a }; };
+    const X = xf.map(pair), XK = ["burn", "burnT", "burnTick", "burnD", "shock", "shockT", "shockTick", "shockD"];
+    out.ev.transfer = X;
+    check("A3-10: the retreat's arrival, put down at home, equals its departure exactly (health, statuses with their carried amounts, wallet, bag), one step apart, and both clients hold the same two notes",
+      X.every(({ s, a }) => s && a && a.hp === s.hp && XK.every((k) => JSON.stringify(s.st[k]) === JSON.stringify(a.st[k])) && a.gold === s.gold && a.bag === s.bag) && JSON.stringify(X[0]) === JSON.stringify(X[1]), X);
+    const oldDiff = sent.length ? Math.round((me0[2] - Math.round(sent[sent.length - 1][1] * 10) / 10) * 10) / 10 : null;
+    out.ev.oldComparison = { homeLater: me0 && me0[2], payload: sent.length && sent[sent.length - 1][1], diff: oldDiff, step: r.F };
+    console.log("note: the old comparison, kept visible: home health at step " + r.F + " is " + (me0 && me0[2]) + " against the payload's " + (sent.length && sent[sent.length - 1][1]) + " (difference " + oldDiff + "); every change in between is matched below");
+    /* every change of P1's health from the arrival to the step the old comparison read, on both clients, matched to a status tick (as it
+       lands: the carried amount through the hero damage rule), a hit (invulnerability restarted) or the medic test aid (a heal to full on its
+       step, below half health) */
+    const recon = two.map((P) => {
+      const a = pair(J(P, "RS.T.xfer()").filter((n) => n.seat === 0 && n.from === 1 && n.to === 0)).a;
+      if (!a) return { ok: false, why: "no arrival note" };
+      const m = J(P, "withP(g.ps.find(h => h.seat === 0) || g.p, () => takeMul2() * (lv('glass') ? 1.25 : 1))"), landed = (x) => (x === undefined || x === null ? NaN : Math.max(1, Math.round(x * m)));
+      const med = J(P, "(window.__med || []).map(x => [x[0], x[1]])"), medAt = (fr) => med.some(([f0, seats]) => fr >= f0 && (fr - f0) % 240 === 0 && seats.indexOf(0) >= 0);
+      const tr = J(P, "[...(window.__tr || new Map()).entries()]").filter(([fr]) => fr > a.f && fr <= r.F).sort((x, y) => x[0] - y[0]);
+      let prev = [a.hp, 0, a.st.burn || 0, a.st.burnTick || 0, a.st.burnT || 0, a.st.shock || 0, a.st.shockTick || 0, a.st.shockT || 0, a.st.burnD, a.st.shockD, false, false, a.maxHp];
+      const un = [], seen = { burn: 0, shock: 0, hit: 0, medic: 0 };
+      let sum = 0;
+      for (const [fr, cur] of tr) {
+        if (cur[10] || cur[11]) break;
+        const d = Math.round((cur[0] - prev[0]) * 1000) / 1000;
+        if (d !== 0) {
+          const bT = prev[2] > 0 && cur[3] > prev[3] + 1e-9, sT = prev[5] > 0 && cur[6] > prev[6] + 1e-9, hit = cur[1] > prev[1] + 1e-9, ticks = (bT ? landed(prev[8]) : 0) + (sT ? landed(prev[9]) : 0);
+          if (d > 0 && medAt(fr) && cur[0] === cur[12]) seen.medic++;
+          else if (hit && d < 0) seen.hit++;
+          else if ((bT || sT) && Math.abs(-d - ticks) < 1e-6) { if (bT) seen.burn++; if (sT) seen.shock++; }
+          else un.push({ fr, d, bT, sT, hit, ticks });
+          sum += d;
+        }
+        prev = cur;
+      }
+      return { ok: tr.length > 0 && !un.length, steps: tr.length, seen, sum: Math.round(sum * 10) / 10, un: un.slice(0, 5) };
+    });
+    out.ev.reconcile = recon;
+    check("A3-10: every change of the host's health between the arrival and the old comparison's step is a status tick, a hit or the medic test aid, on both clients", recon.every((x) => x.ok), recon);
     check("the host's wallet is the one they left with (no refund, no visit gold)", h0.gold === goldHome - 0 || h0.gold === goldHome, [goldHome, h0.gold]);
     check("the host is out of the friend's run, which keeps going", !f1.heroes.some((h) => h[0] === 0) && f1.heroes.some((h) => h[0] === 1 && !h[3]));
 

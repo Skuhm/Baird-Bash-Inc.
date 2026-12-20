@@ -158,6 +158,7 @@ html.touch .ctl{display:flex}
 .how b{color:var(--gold)}
 h2{font-weight:800;font-size:28px;letter-spacing:1px}
 .btn{display:block;width:100%;margin-top:10px;padding:14px 10px;border:0;border-radius:14px;font:800 18px Rubik,system-ui,sans-serif;letter-spacing:.5px;background:var(--accent);color:#141024;cursor:pointer;touch-action:manipulation}
+.btn[hidden]{display:none!important}  /* Audit 3 A3-06: a hidden button (Resume with no run to resume) is not drawn; .btn sets display */
 .btn.l2{background:var(--gold)}
 .btn.l3{background:var(--hot);color:#fff}
 .btn.ghost{background:#ffffff14;color:var(--ink);border:2px solid #ffffff2a;font-size:15px;padding:10px}
@@ -508,7 +509,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
       <li><b>Attack:</b> tap ATTACK, or left click, to swing. In The Plunge, in the air, it shoots down.</li>
       <li><b>Shoot:</b> hold ATTACK to shoot the way you face; drag off the button to aim. On PC, hold right click to aim and left click to shoot. Walking never shoots. When the magazine runs dry, or you stop shooting for 1 second, it reloads all at once in 1.5 seconds. Each sword hit does 20% of the reload.</li>
       <li><b>Dash:</b> DASH, or Shift. You can't be hit mid-dash. On PC, Space hops, and landing on a foe stomps it. Change PC keys in Settings.</li>
-      <li><b>Areas:</b> pick a door at each crossroads. Each area has 3 to 5 rooms and a boss. Play alone or with up to 3 friends.</li>
+      <li id="howAreas"><b>Areas:</b> pick a door at each crossroads. Each area has 3 to 5 rooms and a boss. Play alone or with up to 3 friends.</li>
     </ul>
     <button class="btn" id="resumeRunBtn" hidden>Resume your run</button>
     <button class="btn" data-lv="1">Level 1 &middot; Easy</button>
@@ -19680,6 +19681,13 @@ const BCOUNT = ['chain', 'clean', 'soak', 'soakT', 'adren'];
 /* a new room clears every hero's own chain (the loaded build's is in the globals, a friend's in their saved build) */
 function chainReset() { g.chain = 0; for (const q of g.ps) if (q.B && q.B !== g.curB) q.B.chain = 0; }
 /* a hero's own gold, wherever it sits: in the globals while their build is the one loaded, in their saved build otherwise */
+/* Audit 3 A3-09 (observation only, no effect on play): what a shop purchase command met: 'no shop' (no open shop or offer for that hero),
+   'stale' (the slot no longer holds that item), 'bought' or 'refused' (the price was not paid). Kept by step, seat, slot and item (a
+   replayed step writes the same entry again), the newest 64, so a test can prove a command reached the item check (RS.T.shopLog) */
+function shopNote(seat, a, b, out) {
+  try { const R = typeof window !== 'undefined' && window.__RS; if (!R || !R.on) return; const L = R.shopLog || (R.shopLog = new Map());
+    L.set((R.simF | 0) + '|' + seat + '|' + a + '|' + b, out); if (L.size > 64) L.delete(L.keys().next().value); } catch (e) { /* observation only */ }
+}
 function walletOf(pl) { if (!pl || !pl.B || pl.B === g.curB) return g.gold | 0; return pl.B.gold | 0; }
 function walletAdd(pl, n) { if (!pl || !pl.B || pl.B === g.curB) g.gold += n; else pl.B.gold = (pl.B.gold | 0) + n; }
 /* who shares in money earned in a run: the hero it was earned for and their allies who live in this run. In co-op that is everyone;
@@ -19828,7 +19836,7 @@ function areaRoomEnd(won, why) {
   if (won && g.area === 'final') {
     if ((g.bossWon || (g.bossWon = [])).indexOf('final') < 0) g.bossWon.push('final');   // the Chairman down is a confirmed boss defeat
     g.roomsWon++; g.score += 8000;
-    banner('THE CHAIRMAN DOWN', 'Baird Brawl Inc. is yours. Every zone beaten.', 5, 3);
+    banner('THE CHAIRMAN DOWN', chairWinLine(), 5, 3);   // Audit 3 A3-08: what this run actually cleared
     sfx('boom'); shake(0.6);
     g.queue = []; g.outT = 2.6;
     return;
@@ -19987,7 +19995,25 @@ const STOP_PRIMER = {
   swarm: 'Grab the gems. Stay out of the red.'
 };
 function routeOn() { return !!(g.route && !g.practice && !versus); }
+/* Audit 3 A3-08: the Chairman's victory line says what was cleared: the classic campaign goes through every zone; a route counts its Nodes */
+function chairWinLine() {
+  if (!g.route) return 'Baird Brawl Inc. is yours. Every zone beaten.';
+  const R = g.route, n = R.done.filter(i => stopCounts(R.stops[i])).length;
+  return 'Baird Brawl Inc. is yours: ' + n + (n === 1 ? ' Assignment or fight' : ' Assignments and fights') + ' cleared on your route, then the Chairman.';
+}
 function curStop() { const R = g.route; return R && R.at >= 0 ? R.stops[R.at] || null : null; }
+/* Audit 3 A3-08: where a PvP campaign match sells invasion items, by the run's own route: the classic crossroads shop opens after every
+   zone; on the map it is the opening shop and the Utility Closets (an Assignment leads straight to the next stops) */
+function mwShopHint() {
+  if (!routeOn()) return 'Buy invasion items at your crossroads shop, at the start and after each zone you clear.';
+  const R = g.route, nx = stopNextOf(R, R.at), seen = new Set(), todo = nx.slice(), here = curStop();
+  if (g.scene === 'hub' && (R.at < 0 || here && here.t === 'merchant')) return 'Your bag is empty. This stop has a shop: open it to buy invasion items.';
+  if (nx.some(i => R.stops[i] && R.stops[i].t === 'merchant')) return 'Your bag is empty. A Utility Closet is one of your next stops: buy invasion items there.';
+  let ahead = false;
+  while (todo.length && !ahead) { const i = todo.shift(); if (seen.has(i) || !R.stops[i]) continue; seen.add(i); if (R.stops[i].t === 'merchant') ahead = true; else todo.push(...stopNextOf(R, i)); }
+  return ahead ? 'Your bag is empty. Your next stops have no shop: invasion items are sold at the Utility Closets further along your path.'
+    : 'Your bag is empty, and no shop is left on your path: no more invasion items this run.';
+}
 function stopNextOf(R, i) {
   if (i < 0) return (R.first || [0]).slice(0, 3);
   const S = R.stops[i];
@@ -23315,6 +23341,7 @@ const Personnel = (() => {
       o.h = hSeal(hSeal(d.h, more), all); o.ids = all.slice(-400); }
     o.titles = (Array.isArray(d.titles) ? d.titles : []).filter(x => isStr(x, 30)).filter((x, i, l) => l.indexOf(x) === i).slice(0, 64);
     o.title = isStr(d.title, 30) && o.titles.indexOf(d.title) >= 0 ? d.title : '';
+    { const t = int(d.tat, 0, 1e13); if (t) o.tat = t; }   // Audit 3 A3-07: when the title was last chosen or taken off (absent: never chosen on a build that keeps it)
     if (d.learned && typeof d.learned === 'object') for (const k in d.learned) if (isStr(k, 30)) o.learned[k] = 1;
     if (d.fn && typeof d.fn === 'object') for (const k in d.fn) if (isStr(k, 30)) o.fn[k] = 1;
     if (d.cons && typeof d.cons === 'object') {
@@ -23522,7 +23549,12 @@ const Personnel = (() => {
     }
     return { prof: P, earned };
   }
-  function setTitle(prof, id) { const P = clean(prof); if (id === '' || P.titles.indexOf(id) >= 0) P.title = id || ''; return P; }
+  /* Audit 3 A3-07: a choice, including taking the title off, is stamped with its time (at, default now) so a merge keeps the latest choice */
+  function setTitle(prof, id, at) {
+    const P = clean(prof);
+    if (id === '' || P.titles.indexOf(id) >= 0) { P.title = id || ''; P.tat = Math.max((P.tat || 0) + 1, int(at === undefined ? (typeof Date !== 'undefined' ? Date.now() : 1) : at, 1, 1e13)); }
+    return P;
+  }
 
   /* ----- the Corporate Conspiracy ----- */
   // where each clue turns up, and what it points to. Found in any order; each names the next thread to pull. The ending stays open
@@ -23622,8 +23654,9 @@ const Personnel = (() => {
   /* ----- two copies of one profile (this device and the account, or a save from another build) -----
      Progress here only grows, so the join keeps the most of both and is the same in either order: a count takes the larger side, never
      the sum (one event recorded on both copies must not count twice); sets and counted keys join; the night custodian's stage moves with
-     the last choice made at that stage; a clue found on either copy is found. The one free choice, the title worn, follows `prefer`
-     ('a' or 'b': the newer save) when both copies wear one. Audit 2 P0, profile erasure */
+     the last choice made at that stage; a clue found on either copy is found. The one free choice, the title worn, follows the copy whose
+     choice is the latest (Audit 3 A3-07: a title taken off on purpose stays off, in either order); when neither copy stamped a choice (older
+     builds) it follows `prefer` ('a' or 'b': the newer save) and falls back to the other copy's title. Audit 2 P0, profile erasure */
   function merge(a, b, prefer) {
     const P = clean(prefer === 'b' ? b : a), Q = clean(prefer === 'b' ? a : b), o = clone(P);
     const join = (x, y, cap) => { const out = x.slice(); for (const v of y) if (out.indexOf(v) < 0) out.push(v); return cap ? out.slice(-cap) : out; };
@@ -23645,7 +23678,9 @@ const Personnel = (() => {
     o.h = hJoin(hSeal(o.h, o.ids), hSeal(Q.h, Q.ids));   // follow-up X3: either copy's counted keys stay counted
     o.ids = join(o.ids, Q.ids, 400);
     o.titles = join(o.titles, Q.titles).slice(0, 64);
-    o.title = o.title && o.titles.indexOf(o.title) >= 0 ? o.title : Q.title && o.titles.indexOf(Q.title) >= 0 ? Q.title : '';
+    const ta = o.tat || 0, tb = Q.tat || 0;   // times: never through | (32 bits)
+    if (ta || tb) { const C = tb > ta ? Q : o; o.title = C.title && o.titles.indexOf(C.title) >= 0 ? C.title : ''; o.tat = Math.max(ta, tb); }
+    else o.title = o.title && o.titles.indexOf(o.title) >= 0 ? o.title : Q.title && o.titles.indexOf(Q.title) >= 0 ? Q.title : '';
     for (const k in Q.cons.found) if (!o.cons.found[k]) o.cons.found[k] = Q.cons.found[k];
     for (const k in Q.cons.seen) if (!o.cons.seen[k]) o.cons.seen[k] = Q.cons.seen[k];
     for (const k in o.cons.found) delete o.cons.seen[k];
@@ -23835,6 +23870,10 @@ function routeUi() {
   const b = typeof document !== 'undefined' && document.getElementById('routeBtn'); if (!b) return;
   const map = mapPref();
   b.textContent = 'Route: ' + (map ? 'Map' : 'Classic');
+  /* Audit 3 A3-08: the title's how-to follows the chosen route (the crossroads text only for Classic) */
+  const h = document.getElementById('howAreas');
+  if (h) h.innerHTML = map ? '<b>Route:</b> pick your path on the map: Assignments (rooms in one zone), Managers and Directors, then the Chairman. The run opens at a shop; after that, shops are Utility Closets on the map, and the other stops (Break Room, R&amp;D and more) have their own screens. Play alone or with up to 3 friends.'
+    : '<b>Areas:</b> pick a door at each crossroads. Each area has 3 to 5 rooms and a boss. Play alone or with up to 3 friends.';
   const n = document.getElementById('routeNote');
   if (n) n.textContent = map ? 'Map: a branching campaign. Pick your path from Assignment to Manager to Director to the Chairman; more victories, longer routes. Tap Route for the classic crossroads campaign.'
     : 'Classic: the crossroads campaign, one area after another. Tap Route for the branching map.';
@@ -25046,9 +25085,21 @@ const PF_PVP = 'bbi_pvp_pend';
    pushed out the first before a reload). A credit leaves it only after a save that holds it: one put on the profile in memory on this page
    (PF_PVP_ON) is in every save made after that, so the list never depends on the Personnel File's own key history, which keeps 400 */
 const PF_PVP_ON = new Map();   // key -> the revision count when it was put on the profile (recovery Y3: it leaves the list once a newer revision is held)
+/* Audit 3 A3-01: the competitive credits this device counted that the account's copy may lack, kept apart from the waiting list. The
+   list is one write that storage can refuse; this set lives on the page and goes into every save (pvpU), so the identity of a win that
+   reached neither the list nor the account still tells the merge, on this page or after a reload of a held copy, which credits of this
+   copy's count are this device's own. A key leaves once the account acknowledged a revision made after it was on the profile (with no
+   account, once this device held one): the account's copy then counts it itself */
+const PF_PVP_U = new Map();   // key -> SAVE.n when it was on the profile on this page
+function pvpUNote(k) { if (!PF_PVP_U.has(k)) PF_PVP_U.set(k, SAVE.n); }
+function pvpUDrop() { for (const [k, n] of PF_PVP_U) if (SAVE.acct ? SAVE.ackA > n : SAVE.dur > n) PF_PVP_U.delete(k); }
+function pvpULoad(d) {   // this device's own held copy: the keys it still marks as unreconciled, where its profile counts them
+  if (!d || !Array.isArray(d.pvpU)) return;
+  for (const k of d.pvpU) if (typeof k === 'string' && k.length < 80 && Personnel.seen(META.pf, 'c:pvp:' + k)) pvpUNote(k);
+}
 function pfPvpList() { try { const a = JSON.parse(localStorage.getItem(PF_PVP) || '[]'); return Array.isArray(a) ? a.filter((x, i, l) => typeof x === 'string' && x.length < 80 && l.indexOf(x) === i) : []; } catch (e) { return []; } }
 function pfPvpApply() {   // the waiting credits onto the profile in memory; each counts once (Personnel keys)
-  for (const k of pfPvpList()) { const r = Personnel.bump(pfProf(), 'pvp', 1, k); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; PF_PVP_ON.set(k, SAVE.n); }
+  for (const k of pfPvpList()) { const r = Personnel.bump(pfProf(), 'pvp', 1, k); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; PF_PVP_ON.set(k, SAVE.n); pvpUNote(k); }
 }
 function pfPvpPrune() {   // after a save that holds them, the waiting credits are done
   /* self-review: a win that reached neither this device's list nor a held save asks before the page closes (beforeunload), until held */
@@ -25070,7 +25121,8 @@ function pfPvpPrune() {   // after a save that holds them, the waiting credits a
    copy's count before the two counts are compared, and every one the account's copy has not counted is added back on top. Credits on
    the list that neither copy has counted are applied after the merge (pfPvpApply) */
 function pfPvpMergeAcct(d) {
-  const L = pfPvpList(), inc = d && d.pf && typeof d.pf === 'object' ? Personnel.clean(d.pf) : null;
+  /* Audit 3 A3-01: the list and the page's own set of unreconciled keys (a win whose list write was refused is on the second alone) */
+  const L = [...new Set(pfPvpList().concat([...PF_PVP_U.keys()]))], inc = d && d.pf && typeof d.pf === 'object' ? Personnel.clean(d.pf) : null;
   const mine = META.pf.c.pvp | 0, Lc = L.filter(k => Personnel.seen(META.pf, 'c:pvp:' + k));
   const took = mergeSave(d);
   if (!inc || !Lc.length) return took;
@@ -25086,7 +25138,7 @@ function pfMatch(won, mode, matchId) {
   if (PF_PVP_ON.has(k) || Personnel.seen(META.pf, 'c:pvp:' + k)) { if (!PF_PVP_ON.has(k)) PF_PVP_ON.set(k, -1); return; }   // -1: it came with a stored copy
   const L = pfPvpList(); if (L.indexOf(k) < 0) { L.push(k); try { localStorage.setItem(PF_PVP, JSON.stringify(L)); } catch (e) { SAVE.pvpVol = true; volRetry(); /* storage blocked: memory only, until a held save */ } }
   const r = Personnel.bump(pfProf(), 'pvp', 1, k);
-  if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof;
+  if (r.counted) { META.pf = Personnel.award(r.prof, pfStats()).prof; pvpUNote(k); }   // Audit 3 A3-01: whether or not the list took it
   PF_PVP_ON.set(k, SAVE.n);
 }
 function pfTick(dt) {
@@ -25182,7 +25234,7 @@ function pfRender() {
 }
 function pfPickTitle(i) {
   const P = pfProf(), t = P.titles[i]; if (t === undefined) return;
-  pfSave(d => Personnel.setTitle(d, d.title === t ? '' : t)); pfRender();
+  pfSave(d => Personnel.setTitle(d, d.title === t ? '' : t, Date.now())); pfRender();
 }
 /* ================= SAVES: shards and permanent upgrades that carry between runs ================= */
 const SAVE_KEY = 'charmcrawl.save.v1';
@@ -25275,8 +25327,9 @@ let WK_WAIT = [];
    waiting list, and the competitive credits it holds leave theirs */
 function saveHeld(seq, acct) {
   if (acct) { SAVE.ackA = Math.max(SAVE.ackA, seq); if (seq >= SAVE.rej) { SAVE.dirty = false; SAVE.rtMs = 3000; } }
-  if (seq <= SAVE.dur) return;
+  if (seq <= SAVE.dur) { if (acct) pvpUDrop(); return; }   // Audit 3 A3-01: an acknowledgment of a revision this device already held
   SAVE.dur = seq;
+  pvpUDrop();
   if (SAVE.must && SAVE.must <= SAVE.dur) SAVE.must = 0;   // review V2: every change made so far is held
   if (SAVE.pend && SAVE.pend.seq <= SAVE.dur) SAVE.pend = null;
   try { wkHeld(); } catch (e) { /* the next held revision tries again */ }
@@ -25335,12 +25388,15 @@ function volRetry() {
 /* review V2: what the Workshop says about saving follows what holds the change, never only that a write was sent */
 function saveUi() {
   try {
-    const st = (saveUnheld() ? 'u' : 'h') + (SAVE.rej > SAVE.ackA ? 'r' : '') + WK_UI.wait;
+    const st = (saveUnheld() ? 'u' : 'h') + (SAVE.rej > SAVE.ackA ? 'r' : '') + WK_UI.wait + (SAVE.vol ? 'v' : '') + (SAVE.hold ? 'w' : '') + ':' + wkPendList().length;   // Audit 3 A3-11: and where earned credits are
     if (WK_UI.wait && WK_UI.wait <= SAVE.dur) { WK_UI.wait = 0; if (WK_UI.done) WK_UI.msg = WK_UI.done + ' Saved.'; WK_UI.done = ''; }
     else if (WK_UI.wait && SAVE.rej >= WK_UI.wait && SAVE.rej > SAVE.ackA) WK_UI.msg = (WK_UI.done ? WK_UI.done + ' ' : '') + 'Not saved yet: the save was refused and is being tried again. Keep this page open, or choose Save now.';
     if (st === saveUi.st && !WK_UI.done) return;   // nothing the Workshop shows changed
     saveUi.st = st;
     if (typeof document !== 'undefined' && document.getElementById('workList')) renderWorkshop();
+    /* Audit 3 A3-11: the result screen of this run says where its rewards are: drawn again when that changes (stored, held, recovered) */
+    const rs = typeof document !== 'undefined' && document.getElementById('rShards'), sc = typeof document !== 'undefined' && document.getElementById('result');
+    if (rs && sc && !sc.classList.contains('hidden') && wkResultHtml.run && wkResultHtml.run === String(g.runId || '')) rs.innerHTML = wkResultHtml();
   } catch (e) { /* before the Workshop exists, or the next render shows it */ }
 }
 saveUi.st = 'h0';
@@ -25445,6 +25501,18 @@ function saveMeta() {
   const W = META.wk; W.rev = (W.rev | 0) + 1; delete W.mig;
   const RSx = typeof window !== 'undefined' && window.__RS, upsOwn = RSx && RSx.sim && RSx.sv ? RSx.sv[4] : META.ups;   // Task 17: inside a shared game step META.ups is the host's (rbEnter); save this player's own
   const d = { shards: META.shards, ups: Object.assign({}, upsOwn), runs: META.runs, wins: META.wins, best: META.best, total: META.total, look: Object.assign({}, META.look), wk: JSON.parse(JSON.stringify(W)), ended: META.ended.slice(), endH: META.endH || '', disc: JSON.parse(JSON.stringify(META.disc || CampaignSecrets.blank())), mys: Mystery.normProf(META.mys), risk: OptionalRisk.bookClean(META.risk), pf: Personnel.clean(META.pf), ep: Object.assign({}, META.ep), at: Date.now() };
+  if (PF_PVP_U.size) d.pvpU = [...PF_PVP_U.keys()];   // Audit 3 A3-01: until the account's copy counts them itself
+  /* Audit 3 A3-12: with an account write in flight (or one queued behind it), a save that changes nothing since the newest revision makes
+     no new revision: that write (or the queued one, built from the newest state when it goes) already carries it, and its answer clears
+     the warning. A retry of a refused write runs only once nothing is in flight (saveRejected, wkFlush), so it is never skipped here */
+  let key = '';
+  if (SAVE.doc) { const at = d.at, rv = d.wk.rev; d.at = 0; d.wk.rev = 0; key = JSON.stringify(d); d.at = at; d.wk.rev = rv; }
+  if (key && (SAVE.fly || SAVE.queued) && key === SAVE.key) {
+    W.rev--;
+    /* the newest revision is still unheld (this device refused it): this device may take it now (Save now, a retry), as it stands */
+    if (saveUnheld() && SAVE.pend) { try { localStorage.setItem(SAVE_KEY, SAVE.pend.t); saveHeld(SAVE.pend.seq, false); } catch (e) { /* still refused */ } }
+    saveMeta.seq = SAVE.n; saveMeta.held = SAVE.n <= SAVE.dur; return true;
+  }
   SAVE.at = d.at;
   /* Audit 2 recovery Y3: an account write that has only started is not storage. The revision is held once this device stored it or the
      account acknowledges it (saveHeld); until then the change stays in memory (the write may still land) and every credit in it stays on
@@ -25458,6 +25526,7 @@ function saveMeta() {
   }
   saveMeta.seq = seq; saveMeta.held = held || ack;
   if (!held && !sent) { W.rev--; saveMeta.seq = 0; return false; }
+  SAVE.key = key;   // Audit 3 A3-12: what the newest revision holds, but its number and time
   /* review V2: a revision only sent (or queued behind the write in flight) is in memory alone until it is held: closing the page asks,
      and the retry writes it again (volRetry) */
   if (!held && !ack) { SAVE.must = Math.max(SAVE.must, seq); SAVE.pend = { seq, t: txt }; volRetry(); }   // pend: the newest unheld snapshot, for the retry
@@ -25475,7 +25544,7 @@ function metaTry(fn) {
   return ok;
 }
 async function initSaves() {
-  mergeSave(loadLocal());
+  { const loc = loadLocal(); mergeSave(loc); pvpULoad(loc); }   // Audit 3 A3-01: this device's own copy names its unreconciled competitive credits
   const acct = typeof claude !== 'undefined' && !!claude.use;
   SAVE.acct = acct;
   /* Audit 2 P1: competitive credits still waiting from before a reload. Review V1: with an account, they are applied only after the
@@ -25610,7 +25679,7 @@ function mapPay(key) { const cm = mapCm(); if (!key || !cm) return; const r = Ca
 /* settle every event older than `conf` (the first step not yet confirmed); stop at a failed save and try again later */
 function wkFlush(conf) {
   if (conf === undefined) conf = WKNET.conf();
-  if (SAVE.dirty && SAVE.doc && Date.now() - (SAVE.tryAt || 0) > 3000) { SAVE.tryAt = Date.now(); saveMeta(); }
+  if (SAVE.dirty && SAVE.doc && !SAVE.fly && !SAVE.queued && Date.now() - (SAVE.tryAt || 0) > 3000) { SAVE.tryAt = Date.now(); saveMeta(); }   // Audit 3 A3-12: a write in flight answers for it
   /* an event whose change itself faults (not a failed write) is set aside, so it can never hold up every payout after it. A failed write
      is never a reason to drop one (Audit 2 07.42 re-audit: after 40 failed writes an unsettled payout used to be thrown away): it waits,
      on this page and on this device, however many writes fail, until one lands */
@@ -25700,6 +25769,7 @@ function wkPendStore() {
   SAVE.vol = !ok && n > 0;
   if (SAVE.vol) volRetry();
   try { runEndCheck(); } catch (e) { /* the checkpoint stays */ }
+  saveUi();   // Audit 3 A3-11: what the result screen and the Workshop say follows where the credits are
   return ok;
 }
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', e => {
@@ -25759,6 +25829,42 @@ function wkSettle(e) { return wkSettleAll([e]); }
 function wkEnc(e) { return String(e.k).split(':').slice(0, 3).join(':'); }
 function wkGroups(list) { const m = new Map(); for (const e of list) { const c = wkEnc(e); if (!m.has(c)) m.set(c, []); m.get(c).push(e); } return [...m.values()]; }
 /* Audit 2 07.41: every event of one encounter in one write (metaTry): all of them are saved, or none */
+/* the shards one event pays and the marks it makes: W is the profile's Workshop record when settling (notes collect what it reveals), or a
+   copy for a preview of what waiting events will pay (Audit 3 A3-11: the result screen counts what was earned, settled or not) */
+function wkShards(e, W, notes) {
+  let base = 0, firsts = 0;
+  if (e.t === 'room') {
+    if (e.pr) base = 2;
+    else { base = 4 + (e.c ? 1 : 0); if (!W.first) { W.first = 1; firsts += 16; } }
+  } else if (e.t === 'mini') base = e.pr ? 4 : 12;
+  else if (e.t === 'boss') {
+    if (e.pr) base = e.z === 'crawl' ? 5 : 6;
+    else {
+      base = 20 + 5 * (e.d | 0);
+      if (WK_ZONES.indexOf(e.z) >= 0 && W.marks.indexOf(e.z) < 0) {
+        W.marks.push(e.z); firsts += 10;
+        if (notes) notes.push('Refund mark: ' + wkBossName(e.z) + ' (' + Math.min(3, W.marks.length) + '/3)');
+        if (W.marks.length >= 3 && !W.refund) { W.refund = 1; if (notes) notes.push('Workshop refunds unlocked'); }
+      }
+    }
+  } else if (e.t === 'chair') base = e.pr ? 6 : 100;
+  if (e.rv && !e.pr && OptionalRisk.REVIEWS[e.rv] && (e.t === 'mini' || e.t === 'boss' || e.t === 'chair')) base = Math.round(base * (1 + OptionalRisk.REVIEWS[e.rv].pay.shards));   // Task 14: a Review pays extra (provisional)
+  return { base, firsts };
+}
+/* Audit 3 A3-11: where this run's rewards are now. pend: the run's credits that no held revision holds yet (still to be counted, or
+   counted into a revision nothing holds); later: what the ones not counted yet will pay; list: every one of them is on this device's
+   waiting list as stored (read back, not assumed); page: some live on this page alone */
+function wkRunState(rid) {
+  rid = String(rid || g.runId || '');
+  const of = e => !!rid && wkRunOf(e.k) === rid, pend = rid ? wkPendList().filter(of) : [];
+  const counted = new Set(WK_WAIT.map(w => w.e.k)), todo = pend.filter((e, i) => !counted.has(e.k) && !wkHas(e.k) && !mapPaid(e.mk) && !wkStale(e) && pend.findIndex(x => x.k === e.k) === i);
+  const W0 = META.wk, W = { first: W0.first, marks: (W0.marks || []).slice(), refund: W0.refund };
+  let b = 0, f = 0; for (const e of todo) { const r = wkShards(e, W, null); b += r.base; f += r.firsts; }
+  let stored = [];
+  try { const l = JSON.parse(localStorage.getItem(WK_PEND_KEY) || '[]'); if (Array.isArray(l)) stored = l.map(x => x && x.k); } catch (e) { stored = []; }
+  const list = pend.length > 0 && pend.every(e => stored.indexOf(e.k) >= 0);
+  return { pend: pend.length, later: { b, f }, list, page: pend.length > 0 && !list };
+}
 function wkSettleAll(list) {
   const W = META.wk;
   const todo = list.filter((e, i) => !wkHas(e.k) && !mapPaid(e.mk) && !wkStale(e) && list.findIndex(x => x.k === e.k) === i);   // already had, paid on the map run, or a retired run's (07.43)
@@ -25767,24 +25873,9 @@ function wkSettleAll(list) {
   let total = 0; const notes = [];
   const ok = metaTry(() => {
     for (const e of todo) {
-      let base = 0, firsts = 0;
       if (!W.run || W.run.id !== g.runId) W.run = { id: g.runId, pr: g.practice ? 1 : 0, b: 0, f: 0, d: [] };
-      if (e.t === 'room') {
-        if (e.pr) base = 2;
-        else { base = 4 + (e.c ? 1 : 0); if (!W.first) { W.first = 1; firsts += 16; } }
-      } else if (e.t === 'mini') base = e.pr ? 4 : 12;
-      else if (e.t === 'boss') {
-        if (e.pr) base = e.z === 'crawl' ? 5 : 6;
-        else {
-          base = 20 + 5 * (e.d | 0);
-          if (WK_ZONES.indexOf(e.z) >= 0 && W.marks.indexOf(e.z) < 0) {
-            W.marks.push(e.z); firsts += 10;
-            notes.push('Refund mark: ' + wkBossName(e.z) + ' (' + Math.min(3, W.marks.length) + '/3)');
-            if (W.marks.length >= 3 && !W.refund) { W.refund = 1; notes.push('Workshop refunds unlocked'); }
-          }
-        }
-      } else if (e.t === 'chair') base = e.pr ? 6 : 100;
-      else if (e.t === 'rec') { if (!e.pr && W.rec.indexOf(e.id) < 0) { W.rec.push(e.id); notes.push('Recipe Book: ' + wkRecName(e.id)); } }
+      const { base, firsts } = wkShards(e, W, notes);
+      if (e.t === 'rec') { if (!e.pr && W.rec.indexOf(e.id) < 0) { W.rec.push(e.id); notes.push('Recipe Book: ' + wkRecName(e.id)); } }
       else if (e.t === 'rk') { if (!e.pr) { const r = OptionalRisk.bookAdd(META.risk, e.id); if (r.added) { META.risk = r.book; const RV = /^rv:/.test(e.id) && OptionalRisk.REVIEWS[e.id.slice(3)]; if (RV) notes.push('Performance Review passed: ' + RV.name); } } }   // Task 14: the profile's record (a Review this build does not know still counts, without a notice)
       else if (e.t === 'bp') { if (!e.pr && WK[e.id] && W.bp.indexOf(e.id) < 0 && !mlv(e.id)) { W.bp.push(e.id); notes.push('Blueprint found: ' + WK[e.id].name + '. Buy it in Character'); } }
       else if (e.t === 'sd') { if (!e.pr && e.op) wkSettleDisc(e.op, e.q ? [] : notes); }   // Task 17: a shared run's find, into this player's own profile (recovery: and a find alone)
@@ -25792,7 +25883,6 @@ function wkSettleAll(list) {
       else if (e.t === 'pe') { if (!e.pr && e.op) wkSettlePf(e.op, e.q ? [] : notes, !!e.q); }   // Task 17: a shared run's encounter, into this player's own Personnel File (recovery: and alone)
       else if (e.t === 're') wkSettleRun(e);   // recovery Y1: the run's result (counters and the Personnel File's run record) in this write
       else if (e.t === 'po') { if (!e.pr && e.s === 'ot' && e.id) { const r = Personnel.bump(pfProf(), 'ot', 1, String(e.id)); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; } }   // Task 17: a shared run's Overtime, into this player's own Personnel File
-      if (e.rv && !e.pr && OptionalRisk.REVIEWS[e.rv] && (e.t === 'mini' || e.t === 'boss' || e.t === 'chair')) base = Math.round(base * (1 + OptionalRisk.REVIEWS[e.rv].pay.shards));   // Task 14: a Review pays extra (provisional)
       const n = base + firsts;
       META.shards += n; META.total += n; total += n;
       W.run.b += base; W.run.f += firsts;
@@ -25897,9 +25987,13 @@ function metaRunEnd(win) {
   const el = $('rShards');
   if (el) el.innerHTML = wkResultHtml();
 }
-const WK_HOLD_MSG = 'Your account save has not loaded yet, so the Workshop waits for it. Shards you earn wait safely on this device.';
+/* Audit 3 A3-11: what the Workshop says while it waits for the account's copy follows where the earned shards actually are */
+function wkHoldMsg() {
+  const l = wkPendList().length;
+  return 'Your account save has not loaded yet, so the Workshop waits for it.' + (!l ? '' : SAVE.vol ? ' Shards you earned are only on this page: this device could not store them, so keep this page open.' : ' Shards you earned are kept on this device and added once it loads.');
+}
 function buyWork(id) {
-  if (SAVE.hold && SAVE.acct) { WK_UI.msg = WK_HOLD_MSG; sfx('nope'); renderWorkshop(); return false; }   // review round: a purchase on this copy alone could be lost when the account's copy loads
+  if (SAVE.hold && SAVE.acct) { WK_UI.msg = wkHoldMsg(); sfx('nope'); renderWorkshop(); return false; }   // review round: a purchase on this copy alone could be lost when the account's copy loads
   const w = WK[id], n = mlv(id);
   if (!w || n >= w.max || !wkRevealed(id)) { sfx('nope'); return false; }
   const cost = wkPriceAt(w, n);
@@ -26223,7 +26317,7 @@ function renderLook() {
    so a co-op run starts everyone with the lead's picks, like the upgrades. 0 = random. */
 const START_CHARM = C => (C.r === 'c' || C.r === 'u') && !C.syn;   /* synergy charms come from play, never as a starting charm */
 function setStart(key, v) {
-  if (SAVE.hold && SAVE.acct) { WK_UI.msg = WK_HOLD_MSG; sfx('nope'); renderWorkshop(); return false; }   // review round: kept with the upgrades, so it waits for the account's copy too
+  if (SAVE.hold && SAVE.acct) { WK_UI.msg = wkHoldMsg(); sfx('nope'); renderWorkshop(); return false; }   // review round: kept with the upgrades, so it waits for the account's copy too
   if (key === '_charm') delete META.ups._redraw;
   if (v) META.ups[key] = v; else delete META.ups[key];
   saveMeta(); sfx('pick'); renderWorkshop();
@@ -26258,12 +26352,22 @@ function wkNextRank() {
   const hid = WORK.find(w => w.cat === 'disc' && !wkRevealed(w.id));
   return hid ? 'Next blueprint clue: ' + hid.clue : '';
 }
+/* Audit 3 A3-11: the result says what was earned and where it is: saved (a held revision holds every credit of the run), kept on this
+   device's waiting list (read back from storage), or on this page alone (nothing stored it). It never calls shards saved or safe because a
+   write was sent or because an account exists, and it is drawn again when that changes (saveUi) */
 function wkResultHtml() {
-  const W = META.wk, r = W.run && W.run.id === g.runId ? W.run : { b: 0, f: 0, d: [] }, n = r.b + r.f;
-  let h = g.practice ? 'Practice shards <b>' + n + '</b> saved.'
-    : '<b>' + r.b + '</b> earned in combat &middot; <b>' + r.f + '</b> first-time bonuses &middot; <b>' + n + '</b> saved this run.';
-  h += '<br>Balance <b>' + META.shards + '</b> shards. Spend them in Character on the title screen.';
-  if (SAVE.hold && SAVE.acct) h = 'Your account save has not loaded yet: this run\'s shards wait safely on this device and are added once it loads.<br>' + h;
+  const W = META.wk, r = W.run && W.run.id === g.runId ? W.run : { b: 0, f: 0, d: [] }, S = wkRunState(g.runId);
+  wkResultHtml.run = String(g.runId || '');
+  const b = r.b + S.later.b, f = r.f + S.later.f, n = b + f, wait = S.later.b + S.later.f;
+  const earned = g.practice ? 'Practice shards <b>' + n + '</b>' : '<b>' + b + '</b> earned in combat &middot; <b>' + f + '</b> first-time bonuses &middot; <b>' + n + '</b>';
+  let h;
+  if (!S.pend) h = earned + (g.practice ? ' saved.' : ' saved this run.');
+  else {
+    h = earned + (g.practice ? ' earned' : ' earned this run') + ', <b>not saved yet</b>.';
+    if (S.page) h += '<br>This run\'s rewards are only on this page: this device could not store them' + (SAVE.hold && SAVE.acct ? ' and your account save has not loaded yet' : ' and no save holds them yet') + '. Keep this page open while it keeps trying.';
+    else h += '<br>This run\'s rewards are kept on this device and added to your save ' + (SAVE.hold && SAVE.acct ? 'once your account save loads.' : 'when a save next succeeds.');
+  }
+  h += '<br>Balance <b>' + META.shards + '</b> shards' + (wait ? ' (the ' + wait + ' still to be counted are not in it yet)' : '') + '. Spend them in Character on the title screen.';
   if (r.d.length) h += '<br>Discoveries: ' + r.d.map(wkEsc).join(' &middot; ');
   const nx = wkNextRank(); if (nx) h += '<br>' + nx;
   return h;
@@ -26295,7 +26399,8 @@ function renderWorkshop() {
   const ready = next.filter(c => c <= META.shards).length;
   const status = !open.length ? 'Fully upgraded' : ready ? ready + (ready === 1 ? ' upgrade affordable' : ' upgrades affordable')
     : next.length ? (Math.min(...next) - META.shards) + ' more to unlock the next rank' : 'Find a blueprint to buy the next rank';
-  $('workShards').textContent = META.shards + ' shards · ' + ranks + '/' + WK_RANKS + ' ranks · ' + status + (SAVE.cloud ? ' · account save' : ' · device save') + (saveUnheld() ? ' · not saved yet' : '');
+  $('workShards').textContent = META.shards + ' shards · ' + ranks + '/' + WK_RANKS + ' ranks · ' + status + (SAVE.cloud ? ' · account save' : ' · device save') + (saveUnheld() ? ' · not saved yet' : '') +
+    (() => { const l = wkPendList().length; return !l ? '' : SAVE.vol ? ' · earned shards only on this page' : ' · earned shards waiting on this device'; })();   // Audit 3 A3-11
   box.innerHTML = '';
   if (WK_UI.msg) { const m = document.createElement('p'); m.className = 'small wkmsg'; m.textContent = WK_UI.msg; box.appendChild(m); }
   if (saveUnheld()) {   // review V2: a change nothing holds yet can be saved again by hand
@@ -26344,7 +26449,7 @@ function wkRefund(tok, sel) {
   const R = WK_UI.ref;
   if (R && R.busy) return 'busy';
   if (!META.wk.refund) return 'locked';
-  if (SAVE.hold && SAVE.acct) { if (R) R.err = WK_HOLD_MSG; renderWorkshop(); return 'waiting'; }   // review round: as for a purchase
+  if (SAVE.hold && SAVE.acct) { if (R) R.err = wkHoldMsg(); renderWorkshop(); return 'waiting'; }   // review round: as for a purchase
   if (tok !== META.wk.rev) { if (R) { R.tok = META.wk.rev; R.err = 'Your Workshop changed since this preview. Check it and confirm again.'; } return 'stale'; }
   for (const id in sel) if ((sel[id] | 0) > mlv(id) || (sel[id] | 0) < 0 || !WK[id]) { if (R) R.err = 'That refund no longer matches your ranks. Check it again.'; return 'stale'; }
   const P = wkRefundPreview(sel); if (!P.lost.length) return 'empty';
@@ -27597,13 +27702,13 @@ const NET = (function () {
       }
     } else if (dm > STALL.r + 0.25) { nx.shop = false; nx.left = false; }
   }
-  function guestShopCmd(p2, t, a, b) {
-    const nx = nxOf(p2); if (!nx) return;
+  function guestShopCmd(p2, t, a, b, seat) {
+    const nx = nxOf(p2); if (!nx) { if (t === 'b') (typeof shopNote === 'function' && shopNote(seat, a, b, 'no shop')); return; }
     if (t === 'x') { nx.shop = false; nx.left = true; return; }
-    if (!nx.shop || !nx.stock) return;
+    if (!nx.shop || !nx.stock) { if (t === 'b') (typeof shopNote === 'function' && shopNote(seat, a, b, 'no shop')); return; }   // Audit 3 A3-09: noted, so a test can tell this from a refused item
     capture(p2, () => {
       g.ui = 'shop'; g.stock = nx.stock; g.rerolls = nx.rr; g.sel = -1;
-      if (t === 'b') { const it = g.stock[a]; if (it && it.id === b) buy(a); }
+      if (t === 'b') { const it = g.stock[a]; if (it && it.id === b) { const g0 = g.gold; buy(a); if (typeof shopNote === 'function') shopNote(seat, a, b, g.gold < g0 ? 'bought' : 'refused'); } else (typeof shopNote === 'function' && shopNote(seat, a, b, 'stale')); }
       else if (t === 's') { if (a >= 0 && a < SLOTS && g.charms[a] && g.charms[a] === b) { g.sel = a; sellSel(); } }
       else if (t === 'w') { if (typeof b === 'number' && a !== b && a >= 0 && b >= 0 && a < SLOTS && b < SLOTS && g.charms[a]) { const x = g.charms[a]; g.charms[a] = g.charms[b]; g.charms[b] = x; } }
       else if (t === 'r') reroll();
@@ -31073,8 +31178,8 @@ const NET = (function () {
       if (t === 'k') { if (g.ui === 'pick' && (g.pickSer | 0) === b && g.choices && g.choices[a]) choose(a); return; }
       /* a lucky die: the same pick again with new cards. Friends already have their own copy of this pick, so none is added for them */
       if (t === 'd') { if (g.ui === 'pick' && (g.pickSer | 0) === b) { const h0 = S.hostOnly | 0; S.hostOnly = h0 + 1; try { rerollPick(); } finally { S.hostOnly = h0; } } return; }
-      if (g.ui !== 'shop') return;
-      if (t === 'b') { const it = g.stock && g.stock[a]; if (it && it.id === b) buy(a); }
+      if (g.ui !== 'shop') { if (t === 'b') (typeof shopNote === 'function' && shopNote(p, a, b, 'no shop')); return; }
+      if (t === 'b') { const it = g.stock && g.stock[a]; if (it && it.id === b) { const g0 = g.gold; buy(a); if (typeof shopNote === 'function') shopNote(p, a, b, g.gold < g0 ? 'bought' : 'refused'); } else (typeof shopNote === 'function' && shopNote(p, a, b, 'stale')); }
       else if (t === 's') { if (a >= 0 && a < SLOTS && g.charms[a] && g.charms[a] === b) { const s0 = g.sel; g.sel = a; sellSel(); g.sel = s0; } }
       else if (t === 'w') { if (typeof b === 'number' && a !== b && a >= 0 && b >= 0 && a < SLOTS && b < SLOTS && g.charms[a]) { const x = g.charms[a]; g.charms[a] = g.charms[b]; g.charms[b] = x; } }
       else if (t === 'r') reroll();
@@ -31086,7 +31191,7 @@ const NET = (function () {
     if (!pl || pl.dead || g.ps.indexOf(pl) < 0 || (RS.mw && (pl.mwOut || !pl.nx))) return;
     if (t === 'k') guestChoose(pl, a, b);
     else if (t === 'd') guestDice(pl, b);
-    else if ('bswrhx'.indexOf(t) >= 0) guestShopCmd(pl, t, a, b);
+    else if ('bswrhx'.indexOf(t) >= 0) guestShopCmd(pl, t, a, b, p);
   }
   /* Audit 2 17.16: the friend's own hero comes back, as it was when they left (build, gold, health, picks still open), next to the
      run's hero. They missed the rooms won while away, so, as for a friend who joins a run (addGuest), they get one power per such
@@ -31815,9 +31920,23 @@ const NET = (function () {
     for (let k = 0; k < RS.gs.length; k++) if (RS.gs[k] && RS.gs[k].pl === pl) { dropGuest(RS.gs[k]); RS.gs[k] = null; return; }
     const i = g.ps.indexOf(pl); if (i >= 0 && pl !== g.p) g.ps.splice(i, 1);
   }
+  /* Audit 3 A3-10 (observation only, no effect on play): a hero's transfer as it leaves (mwSend, the payload made at that step) and as it is
+     put down on arrival (mwArrive, right after mwPut or mwSpawn, before any step of the new run touches it): health, statuses with their
+     owners as seats, the carried burn and shock amounts, wallet, bag and place. Kept by step, runs, seat and kind (a replayed step writes
+     the same entry again), the newest 64, for the transfer checks (RS.T.xfer) */
+  function mwXferNote(ph, f, from, to, seat, kind, pl, gold) {
+    try {
+      const st = {}; for (const k of HERO_ST) if (hasO.call(pl, k)) { const v = pl[k]; st[k] = v && typeof v === 'object' ? (v.seat >= 0 ? 's' + v.seat : v.s >= 0 ? 's' + v.s : null) : v; }
+      if (pl.burnD !== undefined) st.burnD = pl.burnD; if (pl.shockD !== undefined) st.shockD = pl.shockD;
+      const L = RS.xfer || (RS.xfer = new Map());
+      L.set(ph + '|' + f + '|' + from + '|' + to + '|' + seat + '|' + kind, { ph, f, from, to, seat, kind, hp: pl.hp, maxHp: pl.maxHp, st, gold: gold === undefined ? walletOf(pl) : gold, bag: (pl.mwBag || []).join(''), x: pl.x, z: pl.z });
+      if (L.size > 64) L.delete(L.keys().next().value);
+    } catch (err) { /* observation only */ }
+  }
   /* the hero leaves this run at step f for run `to` */
   function mwSend(f, pl, to, kind, tk, tg, own) {
     const b = mwBlob(pl), e = { f, from: RS.wid, to, seat: pl.seat, k: kind, tk: tk === undefined ? -1 : tk, tg: tg === undefined ? -1 : tg, b };
+    if (typeof mwXferNote === 'function') mwXferNote('send', f, RS.wid, to, pl.seat, kind, Object.assign({}, b.st, b.hs, { mwBag: b.bag, seat: pl.seat }), b.gold | 0);   // what travels, as it was made
     /* Audit 2 02.32: a burn or shock this hero put on another hero here keeps hurting after they leave, with the amount their build gives
        it now (statuses already put on are damage that landed, unlike a shot still flying); the other fields stop pointing at them */
     for (const q of g.ps) {
@@ -31934,6 +32053,7 @@ const NET = (function () {
         const pl = mwSpawn(b, mk || lead);
         if (!pl) { if (!lent) b.bag[e.tk]++; back(); continue; }
         pl.mwT = e.tk; pl.mwG = mk ? mk.seat : -1; pl.mpIg = !tk.mobs;
+        if (typeof mwXferNote === 'function') mwXferNote('arrive', fr, e.from, W, e.seat, e.k, pl);   // Audit 3 A3-10: as put down, before any step here
         mwEv(fr, 'a', e.seat, W, e.tk);
         g.mwWarn = { s: e.seat, k: e.tk, t: 3 };
         banner(mwCol(e.seat).n.toUpperCase() + ' INVADES!', tk.name + (tk.mobs ? ' · the monsters fight them too' : ' · the monsters ignore them') + (tk.exit === 'locked' ? ' · they stay until you fall' : ''), 0, 2.6);
@@ -31946,6 +32066,7 @@ const NET = (function () {
       if (g.p && g.p.seat === e.seat) { pl = g.p; mwPut(pl, b, true); pl.iframe = 1; pl.vx = pl.vz = pl.vy = pl.kvx = pl.kvz = 0; }
       else { pl = mwSpawn(b, mwRes(W)[0] || g.p); if (!pl) { mwEv(fr, 'x', e.seat); continue; } }
       pl.mwT = -1; pl.mwG = -1; pl.mpIg = false;
+      if (typeof mwXferNote === 'function') mwXferNote('arrive', fr, e.from, W, e.seat, e.k, pl);   // Audit 3 A3-10: as put down, before any step here
       mwOwedIn(pl);
       if (g.mwAway) { const j = g.mwAway.indexOf(e.seat); if (j >= 0) g.mwAway.splice(j, 1); }
       if (g.mode === 'play') g.mwFz = false;
@@ -32382,7 +32503,7 @@ const NET = (function () {
           for (let i = 0; i < 4; i++) { const ok = mwOpen(i); row.push(btn('T,' + i + ',0', 'Buy ' + mwTk(i).name + ' · ' + mwPrice(i) + 'g' + (ok ? '' : ' (needs three sides)'), !ok || purse < mwPrice(i))); }
           shopHtml = '<div class="small">INVASION ITEMS · paid from your own run gold · ' + purse + ' gold</div><div>' + row.join('') + '</div><div class="small">Your bag: ' +
             MW_TK.map((k, i) => mwTk(i).name + ' ×' + (bag[i] | 0)).join(' · ') + '</div>';
-        } else if (!bag.some(Boolean)) parts.push('<div class="small">Buy invasion items at your crossroads shop, at the start and after each zone you clear.</div>');
+        } else if (!bag.some(Boolean)) parts.push('<div class="small">' + mwShopHint() + '</div>');   // Audit 3 A3-08: by the run's own route
         /* Audit 2 02.28: tickets lent to you by a teammate here, and your own loans */
         const lentBy = i => g.ps.find(q => q !== lp && q.mwLend && q.mwLend[0] === lp.seat && q.mwLend[1] === i && q.mwH === g.mwW && q.team === lp.team && !q.dead && !q.mwOut && q.mwBag && q.mwBag[i] > 0);
         const mates = g.ps.filter(q => q !== lp && q.seat >= 0 && q.mwH === g.mwW && q.team === lp.team && !q.dead && !q.mwOut);
@@ -33787,14 +33908,15 @@ const NET = (function () {
   }
   function mwRules(m, inv, sh, o) {
     const t = [];
-    o = o || { pw: RS.mwPw, aq: RS.mwAq, wk: RS.mwWk ? 1 : 0, sc: RS.mwSc };
+    o = o || { pw: RS.mwPw, aq: RS.mwAq, wk: RS.mwWk ? 1 : 0, sc: RS.mwSc, rt: RS.rtMap ? 1 : 0 };
+    const map = !!RT_MW[m] && !!o.rt;   // Audit 3 A3-08: the room's route (a guest reads the host's)
     if (m === 'pvpve') t.push('Everyone plays one shared campaign run and fights the monsters and each other, each with their own build, gold, picks and shop. The gold you earn is yours. Invasions are off. A player who falls is out for good, the run goes on for the rest, and the last player standing wins.');
     else if (m === 'poss') t.push(pzRulesText());
     else if (m === 'arena') t.push(arRulesText());
     else {
       t.push(m === 'teams' ? 'P1 and P3 play against P2 and P4. Teammates never hurt each other. ' + (sh ? 'Each team shares one campaign run, co-op style: each of you has your own build, gold and shop, and a fallen teammate gets back up when the room ends. Either of you can go on a visit while the other holds the run. Each of you owns the tickets you buy; your partner can travel on one only if you lend it.' : 'Each player plays their own campaign run; a teammate\'s run keeps going while you visit.')
         : 'Each player plays their own full campaign run from the same start, with their own build, gold and picks.');
-      t.push(inv ? 'Invasion items are sold at your own crossroads shop (at the start and after each zone you clear) for run gold: Visitor Pass 20g (fight anyone there), Bounty 10g (only the owner, the monsters fight you too), Overtime 12g (no retreat until the defenders fall), Eviction 8g (only invaders, needs 3 sides). A visitor who dies is out of the match.' : 'Invasions are off.');
+      t.push(inv ? (map ? 'Invasion items are sold at your own shop (the one that opens your run, and each Utility Closet on your path; an Assignment leads straight on to the next stops, with no shop)' : 'Invasion items are sold at your own crossroads shop (at the start and after each zone you clear)') + ' for run gold: Visitor Pass 20g (fight anyone there), Bounty 10g (only the owner, the monsters fight you too), Overtime 12g (no retreat until the defenders fall), Eviction 8g (only invaders, needs 3 sides). A visitor who dies is out of the match.' : 'Invasions are off.');
       t.push('Finish your run and you wait at your crossroads for the final fight, where every surviving build meets; a finished run cannot be invaded. If your run ends, you are out. The last ' + (m === 'teams' ? 'team' : 'player') + ' standing wins.');
       if (o.sc === 'inter') t.push('Fights: each time every side still running has cleared its next zone, you all meet for a nonlethal round at full health. A hero knocked down sits the round out. The last side standing, or after ' + MW_CP_TIME + ' seconds the side with the most health left, gets a normal power pick. Everyone then goes back to their run exactly as they left it. A side that clears its zone first waits at its crossroads, safe from invasions. Invasion deaths and the final fight stay lethal.');
     }
@@ -33849,7 +33971,7 @@ const NET = (function () {
         else if (S.role === 'guest' && RS.hostRb && S.hostPh === 'play' && !RS.on && t.indexOf('Joined.') === 0) p.textContent = rbWasIn() ? 'Your host is still in your run. You rejoin it in a moment.' : 'Your host is in a run. You join at the next run.';
       }
       if (RS.lobbyMsg && S.role === 'guest') box.insertBefore(mk('p', 'small', RS.lobbyMsg), box.firstChild);
-      if (S.role === 'guest' && RS.hostMw) box.insertBefore(mk('p', 'small', 'Your host picked a PvP match. ' + mwRules(RS.hostMw[0], RS.hostMw[1], RS.hostMw[2], RS.hostMw[3])), box.firstChild);
+      if (S.role === 'guest' && RS.hostMw) box.insertBefore(mk('p', 'small', 'Your host picked a PvP match. ' + mwRules(RS.hostMw[0], RS.hostMw[1], RS.hostMw[2], Object.assign({}, RS.hostMw[3], { rt: RS.hostRt ? 1 : 0 }))), box.firstChild);
       if (S.role === 'guest' && RS.hostRb && (!RS.hostMw || RT_MW[RS.hostMw[0]])) { const t = mk('p', 'small', RS.hostRt ? 'Route: the branching map (your host picked it).' : 'Route: the classic crossroads campaign.'); t.id = 'rtGuestLine'; box.insertBefore(t, box.firstChild); }
     } catch (e) { /* ignore */ }
     return r;
@@ -33897,7 +34019,7 @@ const NET = (function () {
     const W = MW.ws[i], cur = rbSave(), me = g.me, p0 = g.p;
     try { rbLoad(W.live); g.me = g.p; const r = fn(); if (write) W.live = rbSave(); return r; } finally { rbLoad(cur); g.me = me; g.p = p0; }
   }
-  RS.T = { back: x => { const B = RS.known[0] + 15; RS.qcmd.push(['j', RS.pk[x], B]); rbBackAt(x, B); return B; }, hist: (p, H) => rbHist(p, H), mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), arLoc: (x, z) => arLoc(x, z), blob: pl => mwBlob(pl), put: (pl, b) => mwPut(pl, b), arPicks: () => arPicks(), arClaims: () => arTryClaims(), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap };   /* tests only */
+  RS.T = { back: x => { const B = RS.known[0] + 15; RS.qcmd.push(['j', RS.pk[x], B]); rbBackAt(x, B); return B; }, hist: (p, H) => rbHist(p, H), mw: MW, mwState: () => mwState(), mwWho: () => mwWho(), picks: () => mwPicks().map(x => x[0]), rules: (m, inv, sh, o) => mwRules(m, inv, sh, o), lab: rbLab, feed: rbFeed, hud: () => mwHud(performance.now(), true), peek: (i, fn) => rbPeek(i, fn, false), arLoc: (x, z) => arLoc(x, z), blob: pl => mwBlob(pl), put: (pl, b) => mwPut(pl, b), arPicks: () => arPicks(), arClaims: () => arTryClaims(), setBtns: m => { const box = document.createElement('div'), f = box.appendChild(document.createElement('span')); mwSetBtns(box, f, m); return [...box.querySelectorAll('button')].map(b => [b.id, b.textContent]); }, opt: mwOpt, need: mwNeed, poke: (i, fn) => rbPeek(i, fn, true), render: _rbRender, frame: rbFrame, enc: rbEnc, dec: rbDec, conf: rbConf, live: rbLiveSlots, sim: rbSim, enter: rbEnter, exit: rbExit, localBegin: rbLocalBegin, save: rbSave, load: rbLoad, san: rbSanSt, mapRoute: rbMapRoute, routeMap: rbRouteMap, xfer: () => [...(RS.xfer || new Map()).values()], shopLog: () => [...(RS.shopLog || new Map()).entries()] };   /* tests only */
   window.__RS = RS;
   return { async pvpRoom(code, role, tok) {
     if (!canP2P() || !await loadPeerJS()) throw Error('PeerJS unavailable');
@@ -35420,7 +35542,7 @@ function runResume(o) {
 function runTitle() {
   const b = typeof document !== 'undefined' && document.getElementById('resumeRunBtn'); if (!b) return;
   const o = runLoad();
-  b.hidden = !o;
+  b.hidden = !o; b.style.display = o ? '' : 'none';   // Audit 3 A3-06: no valid checkpoint, no button (not drawn, not clickable, not read out)
   if (o) {
     const R = o.flow.route, S = o.kind === 'enter' && R.stops[o.stop] ? R.stops[o.stop] : null, n = (R.done || []).length;
     b.textContent = 'Resume your run · Level ' + (o.level || 1) + ' · ' + n + ' Node' + (n === 1 ? '' : 's') + ' cleared' + (S ? ' · ' + stopName(S) : '');
