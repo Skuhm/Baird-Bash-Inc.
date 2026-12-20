@@ -1,6 +1,101 @@
 # BBI Audit 2 · Fixes
 
+## Validation review fixes (BBI-Audit-2-Validation-Review.md at 82fe021)
+
+Implementation record for ChatGPT's independent review of `505b429` / `35a59dd` [BBI-Audit-2-Validation-Review.md](BBI-Audit-2-Validation-Review.md) (82 verified, 21 partial, 2 missing, 1 incorrect of 106; findings V1 to V5). Base `82fe021` (its `index.html` is `505b429`'s). Code commit: the one that adds this section; its SHA and the deployment line follow in the next commit. Not an independent audit. Evidence kinds, kept apart:
+
+- **Simulated:** jsdom, the whole game in Node, on isolated device stores; the account is a stand-in reached through the same `claude.use` calls the game makes. Everything below is this kind unless it says otherwise.
+- **Automated Chromium:** real Chromium processes (Chrome for Testing 131 headless shell) on one cloud computer; multi-player suites link them over real WebRTC through a local PeerServer with relays off. Loopback networking only.
+- **Assisted:** a test aid named in the row (storage refusal, fault hooks, the stand-in account, seeded Duel gold and burn, the Co-op medic).
+- **Public deployment:** GitHub's own deployment record. The served page could not be read here (the proxy refuses skuhm.github.io).
+- **Physical device:** none.
+
+### Reproduced first, on 35a59dd
+
+Every finding was reproduced on `git show 35a59dd:index.html` (byte-identical to `505b429`'s) before the change, with the audit's own snippets where it gave them. The checks are permanent and read the stored values themselves.
+
+| Item | On 35a59dd | Root cause |
+|---|---|---|
+| V1 two wins counted as one | The audit's snippet: `[1, [], true, true]` after each of two reloads, the account's own copy 1 (both ids remembered, one win counted). In the sweep (`tests/review-defects.cjs` V1): the audit's case, the 72-case sweep and the hung read all fail; only the no-account case passes. | `initSaves` applied this device's waiting wins to this device's copy before the account's copy was merged; the merge then took the larger count of two independent snapshots (1 and 1) and joined the ids, so the second win could never count again. |
+| V2 Workshop "saved" for a change nothing holds | A purchase the account had not answered, a refund it refused, a refund behind a hung write, a purchase queued behind a hung write: `buyWork` returned true and `wkRefund` returned `ok` with no saving status; leaving did not ask; a reload before a held save brought the old state back. In Chromium, leaving after the purchase showed no question and the page left. 1 of 9 V2 checks pass on 35a59dd (offline play, which is right there too). | `saveMeta` returned success when a snapshot was only sent or queued; `buyWork`, `wkRefund` and `setStart` took that as saved, and the leave-page guard looked only at credits. |
+| V3 idle recovery missed a writable profile | Account write hung, both device keys refused, the run's credits settled into the unheld revision: restoring only the profile key left them unsaved (the retry wrote the list, never the save); in Chromium the same. The retry also scheduled itself from inside its own run, so its pause lagged a step (tries at 3 s and 6 s, not 3 s and 9 s). | `volRetry` asked for a full save only for competitive credits; once credits had reached `WK_WAIT` nothing asked for one. `wkPendStore` re-entered `volRetry` while its timer was cleared. |
+| V4 the Co-op sampler could read before a pending rollback | `tests/coop-sampler.cjs` (the audit's lab case, seed 1171, and a second seed): the old acceptance takes the record while the rollback to F - 2 is pending, and that record is the prediction (0.70 against the on-time 0.7656). | Test-side: the sampler checked only that steps past F + 4 were confirmed, not that the rollback they scheduled had run. |
+| V5 test reliability | `BUILD` alone did not select the build in `validation-defects` (Z3 passed 3/3 on the old page when only `BUILD` named it); a missing migration fixture was skipped silently; the record's subtotals were wrong (it said Z1 6, Z5 3; the checks are Z1 5, Z5 2, Z2 4, Z3 2, Z4 2 and one page-error check); the 10,001-run loop exhausted the heap; on an old build `save-guard-browser` crashed when the departing page destroyed its context. | Harness defects. |
+
+**Found in this round's own attack (beyond V1), and fixed:** the same independent-snapshot loss for shards. A page where this device refused its copy while the account took run X, then a page whose account read failed while this device could write its copy and played run Y, then a page that read the account: **26 shards and one run kept, one run lost** (it should be 36 shards, 2 runs, 2 wins: run Y gets no second first-room bonus). On 35a59dd the two R loss checks fail (the third R check, an account with no user id, passes there too).
+
+### Changes
+
+- **V1:** with an account, this device's waiting wins are applied only after the account's copy is merged (`acctLoad`), or after a read that failed. At that merge (`pfPvpMergeAcct`) the wins still on this device's list that this copy has counted are taken out of this copy's count before the larger count is chosen, and every one the account's copy has not counted is added back on top; wins neither copy counted are then applied once. The larger-count rule for independent snapshots is unchanged and totals are never added. With an account set up, a win leaves the list only once a revision made after the account's copy was merged is held (`pfPvpPrune`).
+- **V2:** a revision that was only sent or queued is unheld (`SAVE.must`) until this device stores it or the account acknowledges it. While one is unheld, leaving the page asks, the status line says "not saved yet", a **Save now** button is offered, and the retry writes it again. A purchase or refund nothing holds yet says "Saving: not stored yet, so keep this page open"; it says "Saved." once held, and "Not saved yet: the save was refused and is being tried again" after a refusal. `wkRefund` answers `pending` instead of `ok` until held; `buyWork.saved` tells the same for a purchase. Prices, refund rules and unlocks are unchanged. Offline play without an account is held at once, as before.
+- **V3:** the retry also runs while a revision is unheld and then writes the whole save, so this device's copy holds it once writable, whatever the account's single write in flight does; it never schedules itself from inside its own run (one timer, pause 3, 6, 12 ... 30 s).
+- **Own attack:** an account that exists but whose copy could not be read keeps the page's credits waiting on this device's list instead of settling them into this copy (`SAVE.hold` stays on), reads the account again with a growing pause (5 s up to 60 s), and settles them once its copy is merged, on that page or a later one. The Workshop (purchases, refunds, the starting selection) waits for the account's copy too, with a message, because a change made on this copy alone would be lost the same way. An account that is not there at all (no user, no database, no id) is not a failure: this device's copy is the save, as without an account.
+- **V4 (test only, no game change):** `tests/sample-gate.cjs`. Each page reads its record in one call, between screen frames, only when every input through F + 4 is known, no rollback is pending and no replay is under way. The hook keeps, for every simulation of F, the inputs each seat used for F - 4 .. F - 1, and the sample compares them with the received ones. Each sample also keeps the next confirmed state check (the game's own fingerprint of the whole state at the next multiple of 120 steps, compared across pages) and a reread 64 steps later. `tests/modes-browser.cjs` uses it in every multi-browser mode.
+- **V5 (tests):** `tests/save-kit.cjs` selects the build from the first path argument, else `BUILD`, else the repository's `index.html`, prints the file and its SHA-256, and is shared by `validation-defects` and `review-defects`; `save-guard-browser` selects and prints the same way. A missing d6fdd2b fixture is a failed check naming the command that makes it (`SKIP_OLD=1` leaves it out on purpose). Subtotals are printed. The 10,001 runs go in batches of 250 with a pause between them (store, game and assertions unchanged). `save-guard-browser` waits for the leave-page question or for about:blank instead of a fixed time, and reports a read on a departed page instead of crashing.
+
+### Tests added and changed
+
+- New: `tests/review-defects.cjs` (V1, V2, V3 and R, simulated), `tests/coop-sampler.cjs` (V4 lab), `tests/sample-gate.cjs` (the shared sampler), `tests/save-kit.cjs` (build selection and the save-check page). `tests/save-guard-browser.cjs` gains the V2 and V3 Chromium checks (a stand-in account whose writes hang, from an init script).
+- `tests/modes-browser.cjs`: the sampler above in every multi-browser mode, and a new check per mode that every sample was final (the same 64 steps later), was played with the inputs received, and the next state check agreed on every browser.
+- `tests/recovery-sweep.cjs` H: the test now acknowledges every write the page sends (it used to acknowledge only the last one sent). Since writes go one at a time and a save made meanwhile goes when the write in flight answers, the newest snapshot is sent after that answer; the assertions (credits held once, the question stops once acknowledged) are unchanged.
+- `tests/validation-defects.cjs`: the V5 harness changes above; no assertion changed.
+
+### The two archived Co-op traces
+
+`tests/evidence/coop-trace-2026-12-20/` is unchanged. The lab shows the sampler race is a possible explanation: in both archived samples the differing page's last simulation of the step ran on a guess, the trace was read just after the sample (likely in the same gap between screen frames, so before a pending replay would have rewritten the record), and the next state check agreed with every later sample. That fits a record read before its rollback, but those traces did not record a pending rollback, so it is **not proven** for them. What the corrected sampler shows going forward is below.
+
+### Commands and results
+
+Commands (repository root; `NODE_PATH` with jsdom 26.1, three 0.128.0, peer and peerjs 1.5.5; the browser suites also need `CHROMIUM_PATH` for Chrome for Testing 131 and Playwright 1.49.1). Each save check prints `BUILD <file> sha256 <hash>` first.
+
+```
+node tests/review-defects.cjs [index.html]        # V1, V2, V3 and R, 23 checks (BUILD= also selects; SECTIONS=V1,R runs some)
+node tests/coop-sampler.cjs                       # V4 lab negative control, 8 checks (BUILD= selects)
+node tests/validation-defects.cjs [index.html]    # Z1 to Z5, 16 checks; needs git show d6fdd2b:index.html > /tmp/old-d6f.html (or OLD_BUILD=)
+node tests/save-guard-browser.cjs [index.html]    # Z2, V2 and V3 in Chromium, 6 checks
+node tests/recovery-sweep.cjs ; node tests/lifecycle-sweep.cjs ; node tests/map-progression.cjs
+node --test *.test.cjs                            # module tests
+node tests/<suite>.cjs                            # every other jsdom suite, one by one
+node tests/modes-browser.cjs                      # every mode; MODES=coop OUT=dir for one traced mode
+ROUNDS=2 node tests/rejoin-browser.cjs ; node tests/duel-browser.cjs ; node tests/webrtc-diag.cjs ; node tests/workshop.cjs
+node tests/three-fallback.cjs ; node tests/progression.cjs ; node tests/duos.cjs ; node tests/online.cjs
+```
+
+**Negative controls on `35a59dd` (simulated unless marked):** `review-defects /tmp/old-35a.html`: **5 of 23** (V1 1 of 4: only the no-account case; V2 1 of 9: only offline play; V3 1 of 6: only the synchronously throwing account, where 35a59dd already kept the credits; R 1 of 3: only the no-id account; and the page-error check). `coop-sampler`: the old acceptance takes the prediction while the rollback is pending on both seeds (built into the test). **Automated Chromium**, `save-guard-browser /tmp/old-35a.html`: 4 of 6 (both V2 and V3 browser checks fail: no question and the page left after the purchase; the profile key coming back saved nothing). `save-guard-browser /tmp/old-d6f.html`: 1 of 6, every check a clean failure (no crash). `validation-defects` with `BUILD=/tmp/old-d6f.html SECTIONS=Z3`: both Z3 checks fail, so `BUILD` alone now selects the old page.
+
+**Simulated, this build (index.html SHA-256 `348add9b39017724db878868e9cb35179e1b788bd071ad3a31bf11a72564784c`):** `review-defects` **23 of 23** (V1 4, V2 9, V3 6, R 3, no page errors). `coop-sampler` **8 of 8**. `validation-defects` **16 of 16** (Z1 5, Z5 2, Z2 4, Z3 2, Z4 2, no page errors; d6fdd2b fixture present and printed). Full jsdom regression: **63 suites, all pass**, including `recovery-sweep` 19 of 19, `lifecycle-sweep` 87 of 87, `map-progression`, `recovery-defects` 11 of 11, `recovery-combat` 13 of 13, `piece-activation` 53 of 53, `followup-defects` 26 of 26, `reaudit-defects` 29 of 29, `rival-effects` and `rival-sweep` (119), `coop-rejoin` 29, `matches` (both modes), `stops`, `personnel`. Module tests **163 of 163**. Z4 is unchanged: 14,873 / 14,891 / 184,105 / 184,124 characters at 600 / 601 / 10,000 / 10,001 runs.
+
+**Automated Chromium, this build:**
+
+| Suite | Result | Test aids |
+|---|---|---|
+| save-guard-browser | **6 of 6**: Z2 3, V2 1, V3 1, no page errors | storage refusal by an init script; a stand-in account whose writes hang (V2, V3); clicks for user activation |
+| workshop | **86 of 86** | stand-in account |
+| modes-browser, every mode, first run | 41 of 43: every sample agreed on every browser in every mode; the two failures were the new per-mode check in 3-way and Teams, which compared state checks of different runs (in a campaign match each page plays its own run); fixed in the test | Co-op medic |
+| modes-browser, every mode, after that test fix | **43 of 43**: Co-op 10, 3-way 7, Arena 7, Possession 6, PvPvE 6, Teams 7; every sample final 64 steps later, played with the inputs received, and the same run's state check equal on every page that has it | Co-op medic |
+| modes-browser `MODES=coop`, three traced runs | **10 of 10 each**; 7 samples each, all agree, all final, inputs as received, state checks equal; no differ file | Co-op medic |
+| duel-browser | **ALL OK**, 02.32's carried burn as before | 200 run gold seeded into the host's run; the burn placed by the test |
+| rejoin-browser, two rounds | first run **33 of 34**; reruns 34 of 34 and 34 of 34. In the failing run the friend had not chosen an inspiration before the 12-second cut, so the build read empty both before and after (the check needs a chosen build to compare); nothing was lost. Kept as an intermittent test-timing observation | none beyond the scripted cuts |
+| webrtc-diag | unchanged: a normal network connects; loopback only offers no ICE candidates, so no direct link | network shaping by the test |
+| three-fallback, progression, duos, online | pass | blocked CDN for three-fallback |
+
+**Public deployment:** recorded after the push (next commit).
+
+### Remaining limitations
+
+- **Real account:** not tested (none in this environment); nothing here certifies the runtime's ordering, its error behaviour or its contract text.
+- **Order across pages:** a write left hanging by a closed page could land after a newer page's write (the runtime promises nothing about it). The newer page writes its whole save again at its next save, and credits stay on this device's list until a revision holding them is held, but a stale write landing late on the account is not detected.
+- **An account that cannot be read:** credits wait on this device and the Workshop waits until the account's copy loads; if this device cannot write its list either, closing the page asks, and a forced close then loses them. Other profile changes made on such a page (outside credits) still go to this device's copy and join the account's copy by the existing larger-count rule.
+- **Forced close:** nothing survives a forced close while nothing anywhere can be written; browsers ask before leaving only a page the person has used.
+- **Storage:** about 18 characters per finished run and 9 per counted match, unbounded; retention stays an owner decision.
+- **Owner decisions:** none of the nine answered; provisional settings unchanged (Unrestricted 6, Earn on Hit 6, 90-second checkpoints).
+- **Device gate:** 17.04, 17.06, 17.08, 17.10, 17.11, 17.22, real internet and relay fallback, drift, phone layout, touch and camera recovery.
+- **Co-op sample:** the two archived samples stay not proven (the sampler race fits them, but they recorded no pending rollback). With the corrected sampler, four Co-op runs on the final build this round (one inside the full modes suite, three traced): 28 samples, all agree, all final 64 steps later, played with the inputs received, and the next state check equal on both browsers; every other multi-browser mode the same. No discrepancy survived confirmed rollback completion, so nothing was escalated to game code.
+- **Not done:** comprehensive Testing 1 (not started, as asked).
+
 ## Validation fixes (BBI-Audit-2-Validation.md at 8fea85b)
+
+*Superseded where it differs by the validation review section above. Its subtotals were wrong: the 16 checks are Z1 5, Z5 2, Z2 4, Z3 2, Z4 2 and one page-error check.*
 
 Implementation record for ChatGPT's independent validation of `d6fdd2b` [BBI-Audit-2-Validation.md](BBI-Audit-2-Validation.md) (83 verified, 20 partial, 2 missing, 1 incorrect of 106; findings Z1 to Z4). Base `8fea85b` (its `index.html` is `d6fdd2b`'s). Code commit: `505b429`; this file's deployment line follows in the next commit. Not an independent audit. Evidence kinds, kept apart:
 

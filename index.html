@@ -25054,10 +25054,29 @@ function pfPvpPrune() {   // after a save that holds them, the waiting credits a
   /* self-review: a win that reached neither this device's list nor a held save asks before the page closes (beforeunload), until held */
   if (SAVE.pvpVol && ![...PF_PVP_ON.values()].some(n => n >= 0 && !(n < SAVE.dur))) SAVE.pvpVol = false;
   const L = pfPvpList(); if (!L.length) return;
+  /* review V1: with an account set up, a credit leaves this device's list only once a revision made after the account's copy was merged
+     is held. A page that could not read the account holds the credit in this device's copy alone, and that copy and the account's are
+     then independent snapshots, which merge by the larger count; the list is how the next page knows which of this device's credits the
+     account may lack */
+  if (SAVE.acct && !SAVE.cloud) return;
   /* follow-up X3: counted, in full or by fingerprint. Recovery Y3: one put on the profile on this page leaves only once a revision made
      after it is held (an account write that has only started holds nothing) */
   const left = L.filter(k => PF_PVP_ON.has(k) ? !(PF_PVP_ON.get(k) < SAVE.dur) : !Personnel.seen(META.pf, 'c:pvp:' + k));
   try { if (left.length) localStorage.setItem(PF_PVP, JSON.stringify(left)); else localStorage.removeItem(PF_PVP); } catch (e) { /* storage blocked */ }
+}
+/* review V1: the account's copy merges with this device's copy by the larger count (the owner's policy for independent snapshots), so a
+   competitive credit counted only in this device's copy would vanish into the larger account count (a win A held by the account, a win B
+   counted here: max(1, 1) = 1, both ids seen). The credits still on this device's list are this device's own: they are taken out of this
+   copy's count before the two counts are compared, and every one the account's copy has not counted is added back on top. Credits on
+   the list that neither copy has counted are applied after the merge (pfPvpApply) */
+function pfPvpMergeAcct(d) {
+  const L = pfPvpList(), inc = d && d.pf && typeof d.pf === 'object' ? Personnel.clean(d.pf) : null;
+  const mine = META.pf.c.pvp | 0, Lc = L.filter(k => Personnel.seen(META.pf, 'c:pvp:' + k));
+  const took = mergeSave(d);
+  if (!inc || !Lc.length) return took;
+  const theirs = inc.c.pvp | 0, base = Math.max(mine - Lc.length, theirs), add = Lc.filter(k => !Personnel.seen(inc, 'c:pvp:' + k)).length;
+  if ((META.pf.c.pvp | 0) < base + add) { META.pf.c.pvp = base + add; META.pf = Personnel.award(META.pf, pfStats()).prof; }
+  return took;
 }
 function pfMatch(won, mode, matchId) {
   if (!won || !matchId) return;
@@ -25247,8 +25266,8 @@ META.risk = OptionalRisk.bookBlank();   // Task 14: opponents beaten, Reviews pa
 META.disc = CampaignSecrets.blank();
 META.pf = Personnel.blank();   // Task 16
 /* where saves live: your private save on this page when available, and this device as a backup */
-const SAVE = { db: null, doc: null, ready: false, cloud: false, dirty: false, n: 0, dur: 0, ackA: 0, rej: 0, hold: false, rt: 0, rtMs: 3000, vol: false, pvpVol: false,
-  fly: 0, queued: false, vrt: 0, vrMs: 3000 };
+const SAVE = { db: null, doc: null, ready: false, cloud: false, acct: false, dirty: false, n: 0, dur: 0, ackA: 0, rej: 0, hold: false, rt: 0, rtMs: 3000, vol: false, pvpVol: false,
+  fly: 0, queued: false, vrt: 0, vrMs: 3000, vrIn: false, must: 0, pend: null };
 /* Audit 2 recovery Y3: credits settled into a revision that nothing holds yet (this device refused it and the account write is still
    in flight). Each stays on the device's waiting list until a revision at least as new is held (saveHeld) */
 let WK_WAIT = [];
@@ -25258,14 +25277,19 @@ function saveHeld(seq, acct) {
   if (acct) { SAVE.ackA = Math.max(SAVE.ackA, seq); if (seq >= SAVE.rej) { SAVE.dirty = false; SAVE.rtMs = 3000; } }
   if (seq <= SAVE.dur) return;
   SAVE.dur = seq;
+  if (SAVE.must && SAVE.must <= SAVE.dur) SAVE.must = 0;   // review V2: every change made so far is held
+  if (SAVE.pend && SAVE.pend.seq <= SAVE.dur) SAVE.pend = null;
   try { wkHeld(); } catch (e) { /* the next held revision tries again */ }
+  saveUi();
 }
 /* the account refused a revision: it is behind (unless a newer revision already reached it) and is written again, with a growing pause */
 function saveRejected(seq) {
   if (seq <= SAVE.ackA) return;
   SAVE.dirty = true; SAVE.rej = Math.max(SAVE.rej, seq);
+  saveUi();
   if (SAVE.rt || typeof setTimeout !== 'function') return;
-  SAVE.rt = setTimeout(() => { SAVE.rt = 0; if (SAVE.dirty && SAVE.doc) { SAVE.tryAt = Date.now(); SAVE.rtMs = Math.min(60000, SAVE.rtMs * 2); saveMeta(); } }, SAVE.rtMs);
+  /* review round: a write already in flight answers for the refused one (it is newer); no second write is queued behind it */
+  SAVE.rt = setTimeout(() => { SAVE.rt = 0; if (SAVE.dirty && SAVE.doc && !SAVE.fly) { SAVE.tryAt = Date.now(); SAVE.rtMs = Math.min(60000, SAVE.rtMs * 2); saveMeta(); } }, SAVE.rtMs);
 }
 /* Audit 2 validation Z3: one account write at a time. Each write is the whole save (set replaces the document), and the runtime's own
    guidance is "One write at a time per doc" (claude.ai runtime contract 0.2.111, db capability); it promises nothing about the order in
@@ -25288,14 +25312,38 @@ function acctNext() { if (SAVE.queued && !SAVE.fly && SAVE.doc) { SAVE.queued = 
 /* Audit 2 validation Z2: credits that reached neither this device nor the account (no account, or one that refuses) are retried by
    themselves while the page stays open (after 3 s, then longer up to 30 s), so storage that comes back while the player is idle saves
    them, and the leave-page question stops once they are held */
+/* Review V3: also a revision that nothing holds (SAVE.must: this device refused it and the account has not acknowledged it, or the
+   account write hangs). Its credits may already have left the run for WK_WAIT, so no new credit would ever ask for a save again: the
+   retry writes the whole save itself, and this device's copy, once writable, holds it whatever the account's single write in flight
+   does. The retry does not schedule itself from inside its own run (wkPendStore calls volRetry): one timer, with a growing pause */
+function saveUnheld() { return SAVE.must > SAVE.dur; }
 function volRetry() {
-  if (SAVE.vrt || typeof setTimeout !== 'function' || !(SAVE.vol || SAVE.pvpVol)) return;
+  if (SAVE.vrt || SAVE.vrIn || typeof setTimeout !== 'function' || !(SAVE.vol || SAVE.pvpVol || saveUnheld())) return;
   SAVE.vrt = setTimeout(() => {
-    SAVE.vrt = 0;
-    try { wkFlush(); if (SAVE.vol) wkPendStore(); if (SAVE.pvpVol) saveMeta(); } catch (e) { /* tried again below */ }
-    if (SAVE.vol || SAVE.pvpVol) { SAVE.vrMs = Math.min(30000, SAVE.vrMs * 2); volRetry(); } else SAVE.vrMs = 3000;
+    SAVE.vrt = 0; SAVE.vrIn = true;
+    try {
+      wkFlush(); if (SAVE.vol) wkPendStore();
+      /* with an account write in flight (or queued behind it) the newest unheld snapshot goes to this device's copy alone: the account
+         gets it when its write answers, and no extra account write is made */
+      if (SAVE.pvpVol) saveMeta();
+      else if (saveUnheld()) { if ((SAVE.fly || SAVE.queued) && SAVE.pend) { try { localStorage.setItem(SAVE_KEY, SAVE.pend.t); saveHeld(SAVE.pend.seq, false); } catch (e) { /* still refused */ } } else saveMeta(); }
+    } catch (e) { /* tried again below */ }
+    finally { SAVE.vrIn = false; }
+    if (SAVE.vol || SAVE.pvpVol || saveUnheld()) { SAVE.vrMs = Math.min(30000, SAVE.vrMs * 2); volRetry(); } else SAVE.vrMs = 3000;
   }, SAVE.vrMs);
 }
+/* review V2: what the Workshop says about saving follows what holds the change, never only that a write was sent */
+function saveUi() {
+  try {
+    const st = (saveUnheld() ? 'u' : 'h') + (SAVE.rej > SAVE.ackA ? 'r' : '') + WK_UI.wait;
+    if (WK_UI.wait && WK_UI.wait <= SAVE.dur) { WK_UI.wait = 0; if (WK_UI.done) WK_UI.msg = WK_UI.done + ' Saved.'; WK_UI.done = ''; }
+    else if (WK_UI.wait && SAVE.rej >= WK_UI.wait && SAVE.rej > SAVE.ackA) WK_UI.msg = (WK_UI.done ? WK_UI.done + ' ' : '') + 'Not saved yet: the save was refused and is being tried again. Keep this page open, or choose Save now.';
+    if (st === saveUi.st && !WK_UI.done) return;   // nothing the Workshop shows changed
+    saveUi.st = st;
+    if (typeof document !== 'undefined' && document.getElementById('workList')) renderWorkshop();
+  } catch (e) { /* before the Workshop exists, or the next render shows it */ }
+}
+saveUi.st = 'h0';
 let WK_FAIL = 0;   // tests only: how many coming saves should fail
 function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
 /* Saves meet from two places (this device and the account) and from different builds. Two groups, two rules (Audit 2 P0, profile erasure):
@@ -25401,15 +25449,18 @@ function saveMeta() {
   /* Audit 2 recovery Y3: an account write that has only started is not storage. The revision is held once this device stored it or the
      account acknowledges it (saveHeld); until then the change stays in memory (the write may still land) and every credit in it stays on
      the device's waiting list (wkSettleAll). A refused account write is retried (saveRejected). false = nothing was written or sent */
-  const seq = ++SAVE.n;
+  const seq = ++SAVE.n, txt = JSON.stringify(d);
   let held = false, sent = false, ack = false;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(d)); held = true; } catch (e) { /* private mode or full */ }
+  try { localStorage.setItem(SAVE_KEY, txt); held = true; } catch (e) { /* private mode or full */ }
   if (SAVE.doc) {
     if (SAVE.fly) { SAVE.queued = true; sent = true; }   // validation Z3: behind the write in flight; the newest snapshot goes when it answers
     else { const w = acctWrite(seq, d); if (w === 'sent') sent = true; else if (w === 'ack') { sent = true; ack = true; } }
   }
   saveMeta.seq = seq; saveMeta.held = held || ack;
   if (!held && !sent) { W.rev--; saveMeta.seq = 0; return false; }
+  /* review V2: a revision only sent (or queued behind the write in flight) is in memory alone until it is held: closing the page asks,
+     and the retry writes it again (volRetry) */
+  if (!held && !ack) { SAVE.must = Math.max(SAVE.must, seq); SAVE.pend = { seq, t: txt }; volRetry(); }   // pend: the newest unheld snapshot, for the retry
   if (ack) saveHeld(seq, true);
   if (held) saveHeld(seq, false);
   return true;
@@ -25425,8 +25476,12 @@ function metaTry(fn) {
 }
 async function initSaves() {
   mergeSave(loadLocal());
-  pfPvpApply();   // Audit 2 P1: competitive credits still waiting from before a reload
   const acct = typeof claude !== 'undefined' && !!claude.use;
+  SAVE.acct = acct;
+  /* Audit 2 P1: competitive credits still waiting from before a reload. Review V1: with an account, they are applied only after the
+     account's copy is merged (or could not be read), so a credit is never counted into this copy before the two copies' counts are
+     compared */
+  if (!acct) pfPvpApply();
   wkPendLoad();   // Audit 2 07.42: payouts whose save failed before the page closed
   /* Audit 2 recovery Y3: the account copy can hold what this device's copy lacks (a revision this device refused but the account took), so
      with an account the waiting credits settle only after its copy is merged; settling them first would make this device's copy look ahead
@@ -25434,25 +25489,51 @@ async function initSaves() {
   if (acct) SAVE.hold = true; else if (WK_PEND.length) wkFlush(0);
   if (META.wk.mig) saveMeta();   // a migrated save is written once before any new shards are counted
   refreshMetaUi();
+  if (!acct) return;
+  await acctLoad();
+}
+/* Review round (own attack, beyond V1): an account that exists but whose copy could not be read (a failed or timed-out read, an error).
+   Settling credits into this device's copy then would make the two copies independent: the account may hold progress this device lacks
+   (a revision this device refused while the account took it), and when the account comes back the copies merge by the larger total, so
+   one side's credits are lost (measured: one run of 26 shards kept, one lost). So the page keeps the credits waiting on this device's
+   list (SAVE.hold: they are durable there and settle once) and reads the account again with a growing pause (5 s up to 60 s); the
+   Workshop waits for the account's copy too, since a purchase made on this copy alone would be lost the same way. An account that is
+   not there at all (no user, no database, no id) is not a failure: this device's copy is the save, as without an account */
+async function acctLoad() {
+  let state = 'fail';
   try {
-    if (!acct) return;
     const timeout = new Promise(res => setTimeout(() => res(null), 10000));
     const got = await Promise.race([(async () => {
       const user = await claude.use('user'); const db = await claude.use('db');
-      if (!user || !db) return null;
-      const id = await user.id(); if (!id) return null;
+      if (!user || !db) return 'none';
+      const id = await user.id(); if (!id) return 'none';
       return db.doc('data/users/' + id + '/save');
     })(), timeout]);
-    if (!got) return;
-    const snap = await Promise.race([got.get(), timeout]);
-    if (!snap) return;   // recovery round: an account copy that could not be read is never written over (it may hold progress this copy lacks)
-    SAVE.doc = got;
-    if (snap.exists) mergeSave(snap.data());
-    SAVE.cloud = true;
-    saveMeta();
+    if (got === 'none') state = 'none';
+    else if (got) {
+      const snap = await Promise.race([got.get(), timeout]);
+      if (snap) {   // recovery round: an account copy that could not be read is never written over (it may hold progress this copy lacks)
+        SAVE.doc = got;
+        if (snap.exists) pfPvpMergeAcct(snap.data());   // review V1
+        SAVE.cloud = true; state = 'ok';
+        pfPvpApply();   // review V1: onto the merged copy, in the save that follows
+        if (SAVE.hold) { SAVE.hold = false; try { wkFlush(); } catch (e) { /* they stay waiting */ } }
+        saveMeta();
+        refreshMetaUi();
+      }
+    }
+  } catch (e) { state = 'fail'; }
+  if (state === 'none') {   // no account: this device's copy is the save
+    SAVE.acct = false;   // nothing to wait for: a held save on this device clears the competitive list as without an account
+    try { pfPvpApply(); } catch (e) { /* the list keeps them */ }
+    if (SAVE.hold) { SAVE.hold = false; wkFlush(); refreshMetaUi(); }
+  } else if (state === 'fail') {
+    try { pfPvpApply(); } catch (e) { /* the list keeps them */ }   // review V1: shown now; the list keeps them until the account's copy is merged
+    SAVE.acctMs = Math.min(60000, (SAVE.acctMs || 2500) * 2);
+    if (typeof setTimeout === 'function') setTimeout(() => { if (!SAVE.cloud) acctLoad(); }, SAVE.acctMs);
     refreshMetaUi();
-  } catch (e) { /* saves stay on this device */ }
-  finally { if (SAVE.hold) { SAVE.hold = false; wkFlush(); refreshMetaUi(); } }
+  }
+  return state;
 }
 
 /* ---------- shard settlement ----------
@@ -25624,7 +25705,7 @@ function wkPendStore() {
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', e => {
   /* validation Z2: every credit the device's list should hold (waiting, refused, and the run's own confirmed unsaved credits), not only
      the two waiting lists: with no account a refused save leaves them in the run */
-  if (!(SAVE.vol && wkPendList().length) && !SAVE.pvpVol) return;
+  if (!(SAVE.vol && wkPendList().length) && !SAVE.pvpVol && !saveUnheld()) return;   // review V2: also any change no revision holds yet
   e.preventDefault(); e.returnValue = '';   // the browser's own "leave this page?" question: earned credits are not saved anywhere yet
 });
 /* a held revision: the credits it holds leave the waiting lists; a run whose result is now held loses its checkpoint */
@@ -25816,7 +25897,9 @@ function metaRunEnd(win) {
   const el = $('rShards');
   if (el) el.innerHTML = wkResultHtml();
 }
+const WK_HOLD_MSG = 'Your account save has not loaded yet, so the Workshop waits for it. Shards you earn wait safely on this device.';
 function buyWork(id) {
+  if (SAVE.hold && SAVE.acct) { WK_UI.msg = WK_HOLD_MSG; sfx('nope'); renderWorkshop(); return false; }   // review round: a purchase on this copy alone could be lost when the account's copy loads
   const w = WK[id], n = mlv(id);
   if (!w || n >= w.max || !wkRevealed(id)) { sfx('nope'); return false; }
   const cost = wkPriceAt(w, n);
@@ -25827,6 +25910,10 @@ function buyWork(id) {
     return true;
   });
   WK_UI.msg = ok ? '' : 'Your purchase could not be saved, so nothing was spent. Try again.';
+  /* review V2: bought, but nothing holds it yet (this device refused it, the account has not acknowledged it): say so, keep the page from
+     closing quietly (beforeunload) and keep trying (volRetry); it is called saved when a revision holding it is held (saveUi) */
+  if (ok && !saveMeta.held) { WK_UI.wait = saveMeta.seq; WK_UI.done = 'Bought ' + w.name + (w.max > 1 ? ' ' + ROMAN[n + 1] : '') + '.'; WK_UI.msg = WK_UI.done + ' Saving: not stored yet, so keep this page open.'; }
+  buyWork.saved = ok && saveMeta.held;
   if (ok) sfx('buy'); else sfx('nope');
   renderWorkshop();
   return ok;
@@ -26136,6 +26223,7 @@ function renderLook() {
    so a co-op run starts everyone with the lead's picks, like the upgrades. 0 = random. */
 const START_CHARM = C => (C.r === 'c' || C.r === 'u') && !C.syn;   /* synergy charms come from play, never as a starting charm */
 function setStart(key, v) {
+  if (SAVE.hold && SAVE.acct) { WK_UI.msg = WK_HOLD_MSG; sfx('nope'); renderWorkshop(); return false; }   // review round: kept with the upgrades, so it waits for the account's copy too
   if (key === '_charm') delete META.ups._redraw;
   if (v) META.ups[key] = v; else delete META.ups[key];
   saveMeta(); sfx('pick'); renderWorkshop();
@@ -26158,7 +26246,7 @@ function renderStart() {
   CAMPAIGN_CHARMS.forEach((C, i) => { if (START_CHARM(C)) mk(bc, sc === i + 1, (C.fam ? famTag(C.fam)+' · ' : '')+(C.r === 'c' ? 'COMMON' : 'UNCOMMON'), C.name, C.desc, () => setStart('_charm', i + 1)); });
 }
 /* ---------- Character → Workshop: three categories, the Recipe Book and refunds ---------- */
-const WK_UI = { msg: '', ref: null };
+const WK_UI = { msg: '', ref: null, wait: 0, done: '' };   // wait: the revision that must be held before the change is called saved
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 function wkEsc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
 /* the cheapest rank you can buy now or later; a clue when only undiscovered blueprints remain */
@@ -26175,6 +26263,7 @@ function wkResultHtml() {
   let h = g.practice ? 'Practice shards <b>' + n + '</b> saved.'
     : '<b>' + r.b + '</b> earned in combat &middot; <b>' + r.f + '</b> first-time bonuses &middot; <b>' + n + '</b> saved this run.';
   h += '<br>Balance <b>' + META.shards + '</b> shards. Spend them in Character on the title screen.';
+  if (SAVE.hold && SAVE.acct) h = 'Your account save has not loaded yet: this run\'s shards wait safely on this device and are added once it loads.<br>' + h;
   if (r.d.length) h += '<br>Discoveries: ' + r.d.map(wkEsc).join(' &middot; ');
   const nx = wkNextRank(); if (nx) h += '<br>' + nx;
   return h;
@@ -26206,9 +26295,14 @@ function renderWorkshop() {
   const ready = next.filter(c => c <= META.shards).length;
   const status = !open.length ? 'Fully upgraded' : ready ? ready + (ready === 1 ? ' upgrade affordable' : ' upgrades affordable')
     : next.length ? (Math.min(...next) - META.shards) + ' more to unlock the next rank' : 'Find a blueprint to buy the next rank';
-  $('workShards').textContent = META.shards + ' shards · ' + ranks + '/' + WK_RANKS + ' ranks · ' + status + (SAVE.cloud ? ' · account save' : ' · device save');
+  $('workShards').textContent = META.shards + ' shards · ' + ranks + '/' + WK_RANKS + ' ranks · ' + status + (SAVE.cloud ? ' · account save' : ' · device save') + (saveUnheld() ? ' · not saved yet' : '');
   box.innerHTML = '';
   if (WK_UI.msg) { const m = document.createElement('p'); m.className = 'small wkmsg'; m.textContent = WK_UI.msg; box.appendChild(m); }
+  if (saveUnheld()) {   // review V2: a change nothing holds yet can be saved again by hand
+    const b = document.createElement('button'); b.className = 'btn ghost'; b.id = 'wkSaveNow'; b.textContent = 'Save now';
+    b.addEventListener('click', () => { saveMeta(); renderWorkshop(); });
+    box.appendChild(b);
+  }
   for (const C of WORK_CATS) {
     const hd = document.createElement('div'); hd.className = 'wkcat';
     const ws = WORK.filter(w => w.cat === C.id), have = ws.reduce((s, w) => s + mlv(w.id), 0), cap = ws.reduce((s, w) => s + w.max, 0);
@@ -26250,6 +26344,7 @@ function wkRefund(tok, sel) {
   const R = WK_UI.ref;
   if (R && R.busy) return 'busy';
   if (!META.wk.refund) return 'locked';
+  if (SAVE.hold && SAVE.acct) { if (R) R.err = WK_HOLD_MSG; renderWorkshop(); return 'waiting'; }   // review round: as for a purchase
   if (tok !== META.wk.rev) { if (R) { R.tok = META.wk.rev; R.err = 'Your Workshop changed since this preview. Check it and confirm again.'; } return 'stale'; }
   for (const id in sel) if ((sel[id] | 0) > mlv(id) || (sel[id] | 0) < 0 || !WK[id]) { if (R) R.err = 'That refund no longer matches your ranks. Check it again.'; return 'stale'; }
   const P = wkRefundPreview(sel); if (!P.lost.length) return 'empty';
@@ -26269,8 +26364,11 @@ function wkRefund(tok, sel) {
   if (R) R.busy = false;
   if (!ok) { if (R) R.err = 'The refund could not be saved, so nothing changed. Try again.'; renderWorkshop(); return 'failed'; }
   WK_UI.ref = null; WK_UI.msg = 'Refunded ' + P.back + ' shards.';
+  /* review V2: a refund that nothing holds yet is pending, not done: a reload before a save holds it brings the old ranks and balance back */
+  const held = saveMeta.held;
+  if (!held) { WK_UI.wait = saveMeta.seq; WK_UI.done = WK_UI.msg; WK_UI.msg += ' Saving: not stored yet, so keep this page open.'; }
   sfx('coin'); renderWorkshop();
-  return 'ok';
+  return held ? 'ok' : 'pending';
 }
 function renderRefunds() {
   const box = $('wkRefund'); if (!box) return;

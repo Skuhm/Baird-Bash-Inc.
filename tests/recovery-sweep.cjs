@@ -196,12 +196,13 @@ const RUNSCRIPT = (fail, twice) => `startGame(1); while (g.ui === 'pick') choose
         window.__acks = []; SAVE.doc = { set: (d) => new Promise((res, rej) => window.__acks.push({ res, rej, d })) };
         window.__s0 = META.shards | 0; g.roomN = 60; wkBatch(() => wkEvent('room', { c: 1 })); return 1`);
       const s0 = a.J(`return { wait: WK_WAIT.length, vol: !!SAVE.vol, n: window.__acks.length, got: (META.shards | 0) - window.__s0 }`);
-      a.J(`window.__acks[0].rej(new Error('refused')); window.__p0 = META.pf.c.pvp | 0; pfMatch(true, 'duel', 'H1'); return 1`); await sleep(20);   // and a competitive win, whose own list cannot be written either
+      a.J(`window.__acks[0].done = true; window.__acks[0].rej(new Error('refused')); window.__p0 = META.pf.c.pvp | 0; pfMatch(true, 'duel', 'H1'); return 1`); await sleep(20);   // and a competitive win, whose own list cannot be written either
       const s1 = a.J(`${bu}; return { wait: WK_WAIT.length, vol: !!SAVE.vol, pvpVol: !!SAVE.pvpVol, asked: e.defaultPrevented, got: (META.shards | 0) - window.__s0 }`);
       await sleep(3300);   // the retry comes by itself
       const s2 = a.J(`return { n: window.__acks.length, wait: WK_WAIT.length }`);
-      a.J(`window.__acks[window.__acks.length - 1].res(); return 1`); await sleep(20);
-      const s3 = a.J(`${bu}; const d = window.__acks[window.__acks.length - 1].d; return { wait: WK_WAIT.length, vol: !!SAVE.vol, pvpVol: !!SAVE.pvpVol, asked: e.defaultPrevented, acct: d.shards - window.__s0, pvp: ((d.pf && d.pf.c && d.pf.c.pvp) | 0) - window.__p0 }`);
+      /* review round: one write at a time, and a save made while one is in flight goes when it answers: acknowledge until none is left */
+      for (let i = 0; i < 6; i++) { a.J(`window.__acks.forEach(x => { if (!x.done) { x.done = true; x.res(); } }); return 1`); await sleep(20); }
+      const s3 = a.J(`${bu}; const d = window.__acks[window.__acks.length - 1].d; return { writes: window.__acks.length, wait: WK_WAIT.length, vol: !!SAVE.vol, pvpVol: !!SAVE.pvpVol, asked: e.defaultPrevented, acct: d.shards - window.__s0, pvp: ((d.pf && d.pf.c && d.pf.c.pvp) | 0) - window.__p0 }`);
       return { s0, s1, s2, s3 };
     })();
     done(a);

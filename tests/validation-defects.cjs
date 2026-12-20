@@ -17,49 +17,17 @@
         fills and around the old 10,000 limit (measured on the serialized save)
    Run: NODE_PATH=<jsdom, three@0.128.0> node tests/validation-defects.cjs [index.html]   (SECTIONS=Z1,Z4 to run some) */
 "use strict";
-const fs = require("fs"), path = require("path");
-const { makePage, sleep } = require("./net-lab.cjs");
-const file = process.argv[2] || path.join(__dirname, "..", "index.html");
-process.env.BUILD = process.env.BUILD || file;
-const SAVE = "charmcrawl.save.v1", PEND = "bbi_wk_pend", PVP = "bbi_pvp_pend", RUN = "bbi_run";
-const src = fs.readFileSync(file, "utf8").replace("requestAnimationFrame(frame);\n\n/* ================= TEST HOOK", "/* ================= TEST HOOK");
-const HOOK_AT = "function saveMeta() {\n";
-if (src.indexOf(HOOK_AT) < 0) throw Error("saveMeta not found");
-const html = src.replace(HOOK_AT, HOOK_AT + "  if (typeof window !== 'undefined' && window.__saveFail && window.__saveFail()) return false;   // test-only hook\n");
-const SECTIONS = (process.env.SECTIONS || "Z1,Z5,Z2,Z3,Z4").split(",");
-const checks = [];
-const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 1600))); };
-const errs = [];
+const fs = require("fs");
+const { makePage } = require("./net-lab.cjs");
+/* review V5: the build is the first path argument, else BUILD, else the repository's index.html (tests/save-kit.cjs); the selected file
+   and its SHA-256 are printed, and the page helper is the shared one */
+const { pickBuild, kit, sleep, SAVE, PEND, PVP, RUN } = require("./save-kit.cjs");
+const BUILT = pickBuild(), { page, done, errs } = kit(BUILT);
 let pageN = 0;
-/* a page on the given stores. o.refuse: keys this device refuses to write (window.__refuse, which the test can change while the page is
-   open: storage coming back). o.failFirst: the page's own first n saves fail (the settle it makes while loading included). o.acct: a
-   stand-in account { data, mode }: mode 'ok', 'reject', 'hang', 'throw' (set throws at once), 'manual' (the test answers each write:
-   window.__acct holds { d, ok(), no() } and the store commits a write when it is answered ok), or a function (n) -> one of those */
-async function page(store, o) {
-  o = o || {};
-  const p = await makePage(file, "vd" + pageN++, { html, before: (w) => {
-    for (const [k, v] of Object.entries(store || {})) if (v !== null && v !== undefined) w.localStorage.setItem(k, v);
-    if (o.failFirst) { let n = 0; w.__saveFail = () => ++n <= o.failFirst; }
-    w.__refuse = (o.refuse || []).slice();
-    const S = w.Storage.prototype, set0 = S.setItem; S.setItem = function (k, v) { if (this === w.localStorage && w.__refuse.indexOf(k) >= 0) throw new Error("refused"); return set0.apply(this, arguments); };
-    if (o.acct) {
-      const A = o.acct; A.n = A.n || 0; w.__acct = [];
-      const doc = { get: () => Promise.resolve({ exists: !!A.data, data: () => JSON.parse(JSON.stringify(A.data)) }),
-        set: (d) => { const n = ++A.n, m = typeof A.mode === "function" ? A.mode(n) : A.mode, copy = JSON.parse(JSON.stringify(d));
-          if (m === "throw") throw new Error("account threw");
-          if (m === "hang") return new Promise(() => {});
-          if (m === "reject") return Promise.reject(new Error("account refused"));
-          if (m === "manual") return new Promise((res, rej) => w.__acct.push({ d: copy, ok: () => { A.data = copy; res(); }, no: () => rej(new Error("refused")) }));
-          return new Promise((res) => setTimeout(() => { A.data = copy; res(); }, 0)); } };
-      w.claude = { use: async (k) => (k === "user" ? { id: async () => "acct" } : k === "db" ? { doc: () => doc } : null) };
-    }
-  } });
-  await sleep(o.acct ? 400 : 250);
-  p.J = (body) => JSON.parse(p.ev("JSON.stringify((() => { " + body + " })())"));
-  p.store = () => p.J(`const s = {}; for (const k of ${JSON.stringify([SAVE, PEND, PVP, RUN])}) s[k] = localStorage.getItem(k); return s`);
-  return p;
-}
-const done = (p) => { if (p.errors.length) errs.push(...p.errors.slice(0, 2)); p.close(); };
+const SECTIONS = (process.env.SECTIONS || "Z1,Z5,Z2,Z3,Z4").split(",");
+const checks = [], sub = {};
+let SEC = "";
+const check = (name, ok, info) => { checks.push(!!ok); (sub[SEC] = sub[SEC] || [0, 0])[ok ? 0 : 1]++; console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 1600))); };
 /* the stored rewards themselves: from memory and from the saved copy */
 const READ = (id) => `const d = (() => { try { return JSON.parse(localStorage.getItem('${SAVE}') || 'null'); } catch (e) { return null; } })();
   const pick = (x) => !x ? null : { wins: x.wins | 0, runs: x.runs | 0, shards: x.shards | 0, rec: ((x.wk && x.wk.rec) || []).indexOf(${JSON.stringify(id)}) >= 0, bp: ((x.wk && x.wk.bp) || []).indexOf('twins') >= 0,
@@ -72,6 +40,7 @@ const asSeat = (i) => `WKNET.me = () => ${i}; WKNET.idx = () => ${i}; WKNET.on =
 (async () => {
   /* ======================= Z1: a guest's refused credits must keep the run open ======================= */
   if (SECTIONS.includes("Z1")) try {
+    SEC = "Z1";
     const DUO = (await (async () => { const q = await page({}); const id = q.J(`return Object.values(PW).find(p => p.duo).id`); done(q); return id; })());
     /* the audit's recipe: a blank profile per seat, the profile save refused (the device's list writable), the real award producer */
     const audit = [];
@@ -123,6 +92,7 @@ const asSeat = (i) => `WKNET.me = () => ${i}; WKNET.idx = () => ${i}; WKNET.on =
   /* ======================= Z5: the sweep around Z1 (consecutive runs, stacked reloads, old save shapes, a partly available account,
      competing runs on one list) ======================= */
   if (SECTIONS.includes("Z5")) try {
+    SEC = "Z5";
     const ids = await (async () => { const q = await page({}); const r = q.J(`const duo = Object.values(PW).find(p => p.duo).id, solo = Object.values(PW).find(p => !p.duo && !p.cut).id; return { duo, solo }`); done(q); return r; })();
     const READ2 = `const d = JSON.parse(localStorage.getItem('${SAVE}') || 'null'); if (!d) return null;
       return { wins: d.wins | 0, runs: d.runs | 0, rec: ((d.wk && d.wk.rec) || []).slice().sort().join(','), bp: ((d.wk && d.wk.bp) || []).join(','), hist: (d.pf && d.pf.hist || []).length,
@@ -160,7 +130,12 @@ const asSeat = (i) => `WKNET.me = () => ${i}; WKNET.idx = () => ${i}; WKNET.on =
       !bad.length, { bad: bad.slice(0, 2), count: bad.length });
     /* an old save shape: the device's list and save written by d6fdd2b for a guest seat (the build this round started from), loaded here */
     const OLD = process.env.OLD_BUILD || "/tmp/old-d6f.html";
-    if (fs.existsSync(OLD)) {
+    /* review V5: a missing fixture is reported as a failed check (set SKIP_OLD=1 to leave it out on purpose), never skipped quietly */
+    if (!fs.existsSync(OLD)) {
+      if (process.env.SKIP_OLD === "1") console.log("NOT RUN Z5 the d6fdd2b waiting-list migration check: SKIP_OLD=1 and no fixture at " + OLD);
+      else check("Z5 the d6fdd2b waiting-list migration check needs its fixture: git show d6fdd2b:index.html > " + OLD + " (or OLD_BUILD=path; SKIP_OLD=1 leaves it out)", false, "missing " + OLD);
+    } else {
+      console.log("FIXTURE OLD_BUILD " + OLD + " sha256 " + require("crypto").createHash("sha256").update(fs.readFileSync(OLD)).digest("hex"));
       const osrc = fs.readFileSync(OLD, "utf8").replace("requestAnimationFrame(frame);\n\n/* ================= TEST HOOK", "/* ================= TEST HOOK");
       const res = [];
       for (let i = 1; i < 4; i++) {
@@ -178,6 +153,7 @@ const asSeat = (i) => `WKNET.me = () => ${i}; WKNET.idx = () => ${i}; WKNET.on =
 
   /* ======================= Z2: no account, nothing writable on the device ======================= */
   if (SECTIONS.includes("Z2")) try {
+    SEC = "Z2";
     const BU = `const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); const asked = e.defaultPrevented`;
     const R2 = `return { wins: META.wins | 0, shards: META.shards | 0, beat: META.risk.beat.indexOf('main:swarm') >= 0, pend: JSON.parse(localStorage.getItem('${PEND}') || '[]').length,
       saved: (() => { const d = JSON.parse(localStorage.getItem('${SAVE}') || 'null'); return d ? { wins: d.wins | 0, shards: d.shards | 0, beat: ((d.risk && d.risk.beat) || []).indexOf('main:swarm') >= 0 } : null; })() }`;
@@ -220,6 +196,7 @@ const asSeat = (i) => `WKNET.me = () => ${i}; WKNET.idx = () => ${i}; WKNET.on =
 
   /* ======================= Z3: account write order ======================= */
   if (SECTIONS.includes("Z3")) try {
+    SEC = "Z3";
     /* the audit's case: the device's profile refused, its list writable; a boss and a result each saved; the store commits a write when it
        is answered, and the test answers the newest first whenever two are open */
     const A = { data: null, mode: (n) => (n <= 1 ? "ok" : "manual") };
@@ -259,16 +236,21 @@ const asSeat = (i) => `WKNET.me = () => ${i}; WKNET.idx = () => ${i}; WKNET.on =
 
   /* ======================= Z4: storage per finished run ======================= */
   if (SECTIONS.includes("Z4")) try {
+    SEC = "Z4";
     const p = await page({});
-    const r = p.J(`${START}
+    /* review V5: the 10,001 runs in batches with a pause between them (jsdom queues a storage event with the old and new value for every
+       write, and one unbroken call kept them all until the end: the test process ran out of memory). The game, the store and every
+       assertion are unchanged */
+    p.J(`${START}
       const marks = [600, 601, 10000, 10001], at = {}, size = () => { const d = JSON.parse(localStorage.getItem('${SAVE}')); return { save: localStorage.getItem('${SAVE}').length, endH: (d.endH || '').length, sk: JSON.stringify(d.wk.sk).length, skH: (d.wk.skH || '').length, ended: JSON.stringify(d.ended).length, pfh: ((d.pf && d.pf.h) || '').length, pfids: JSON.stringify((d.pf && d.pf.ids) || []).length }; };
       saveMeta(); const base = size();
-      for (let i = 1; i <= 10001; i++) {
+      window.__z4 = { at, base, run: (from, to) => { for (let i = from; i <= to; i++) {
         g.runId = 'z4run' + String(i).padStart(6, '0');   /* fixed width: an id one digit longer is not growth */ g.areasDone = []; g.wkEv = []; g.roomN = 1; wkBatch(() => wkEvent('room', { c: 1 })); metaRunEnd(true);
         if (marks.indexOf(i) >= 0) at[i] = size();
-      }
-      const reKeys = META.wk.sk.filter(k => /:end:0:re$/.test(k)).length;
-      return { base, at, reKeys, wins: META.wins, runs: META.runs }`);
+      } } };
+      return 1`);
+    for (let i = 1; i <= 10001; i += 250) { p.J(`window.__z4.run(${i}, ${Math.min(10001, i + 249)}); return 1`); await sleep(5); }
+    const r = p.J(`const reKeys = META.wk.sk.filter(k => /:end:0:re$/.test(k)).length; return { base: window.__z4.base, at: window.__z4.at, reKeys, wins: META.wins, runs: META.runs }`);
     done(p);
     const A = r.at, per = (a, b, n) => (A[b].save - A[a].save) / n;
     const g600 = A[601].save - A[600].save, g10k = A[10001].save - A[10000].save, mid = per(601, 10000, 10000 - 601);
@@ -279,8 +261,10 @@ const asSeat = (i) => `WKNET.me = () => ${i}; WKNET.idx = () => ${i}; WKNET.on =
       A[601].sk === A[600].sk && A[601].skH === A[600].skH && A[10001].skH === A[10000].skH && A[10001].endH - A[10000].endH === 18 && A[601].endH - A[600].endH === 18 && Math.abs(g600 - g10k) <= 2 && Math.abs(mid - g10k) <= 2 && g10k <= 20, { at: r.at, g600, mid, g10k });
   } catch (e) { check("Z4 (the section could not run on this build: " + String(e).slice(0, 200) + ")", false); }
 
+  SEC = "end";
   check("no page errors", !errs.length, errs.slice(0, 4));
   const ok = checks.every(Boolean);
+  console.log("SUBTOTALS " + Object.entries(sub).map(([k, v]) => k + " " + v[0] + "/" + (v[0] + v[1])).join(", "));
   console.log((ok ? "ALL PASS " : "FAILED ") + checks.filter(Boolean).length + "/" + checks.length);
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(2); });
