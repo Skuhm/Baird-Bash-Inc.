@@ -14,8 +14,8 @@
         63, 64 and 65 counted runs, 32 to 402 waiting wins, 400 saved wins and a boss payout still waiting, loaded by this build with its
         first saves refused or crashed, everything delivered again, two reloads. What an older build had already forgotten itself is
         counted and reported, never blamed on the migration.
-     F  fingerprint limits: 9,999 to 10,065 counted runs, profile keys and settled payout keys: exactly the oldest beyond 10,000 are
-        forgotten, nothing newer; collisions measured.
+     F  fingerprint limits: 9,999 to 10,065 counted runs and profile keys: since the recovery round (Y6) nothing is forgotten, the oldest
+        included; collisions measured. (Before it, exactly the oldest beyond 10,000 were forgotten.)
      G  retention and resume: a run resumed after its payout keys left the full list (600) or its id left the retired-run list (300); the
         profile's other bounded ledgers (custodian runs 32, Manager fights 64, Mystery grants 256, the Assignment tally 128).
    Run: NODE_PATH=<jsdom, three@0.128.0> node tests/lifecycle-sweep.cjs [index.html]   (SECTIONS=A,B,... to run some) */
@@ -71,7 +71,9 @@ const PLAY = (K) => `startGame(1); while (g.ui === 'pick') choose(0); g.practice
   for (let i = 0; i < ${K}; i++) pfMatch(true, 'duel', 'sw' + i);
   saveMeta(); return 1`;
 /* memory and the saved copy, the same fields from each */
-const READ = `const pick = (d) => { const sk = (d.wk && d.wk.sk) || [], has = (re) => sk.some(k => re.test(k));
+/* recovery round (Y6): once a run's result counts, its settled keys are folded into its one fingerprint (META.endH) and leave the key list;
+   such a run counts as having settled every key (its result waits until all of them settle, and "consistent" below still checks the shards) */
+const READ = `const pick = (d) => { const sk = (d.wk && d.wk.sk) || [], closed = !!(CampaignMap.endHas && CampaignMap.endHas(d.endH || '', 'SW1')), has = (re) => closed || sk.some(k => re.test(k));
     return { shards: d.shards | 0, total: d.total | 0, wins: d.wins | 0, runs: d.runs | 0, room: has(/^SW1:0:2:room$/), boss: has(/^SW1:0:4:boss$/),
       rk: has(/^SW1:0:4:rk:beat:main:swarm$/), beat: !!(d.risk && Array.isArray(d.risk.beat) && d.risk.beat.indexOf('main:swarm') >= 0),
       ended: ((d.ended || []).indexOf('SW1') >= 0), pvp: (d.pf && d.pf.c && d.pf.c.pvp) | 0 }; };
@@ -344,27 +346,28 @@ async function reload(store, K, replay) {
       /* counted runs: build 10,065 once, read the state at each boundary as it grows */
       let d = { runs: 0, wins: 0, ended: [] }; const at = {}, marks = [9999, 10000, 10001, 10064, 10065];
       for (let i = 0; i < 10065; i++) { d = CampaignMap.recordEnd(d, { runId: 'cap' + i, end: 'win' }).save; if (marks.indexOf(i + 1) >= 0) at[i + 1] = JSON.parse(JSON.stringify(d)); }
-      out.runs = marks.map(N => { const s = at[N], gone = Math.max(0, N - 10000);
+      /* recovery round Y6: no ledger forgets any more (the 10,000 cap is gone), so "gone" is 0 at every mark and the oldest must hold */
+      out.runs = marks.map(N => { const s = at[N], gone = 0;
         const counts = (i) => CampaignMap.recordEnd(s, { runId: 'cap' + i, end: 'win' }).counted;
         const sample = []; for (let j = 0; j < 60; j++) sample.push(gone + Math.floor(j * (N - gone) / 60));
-        return { N, kept: s.endH.length / 9, ended: s.ended.length, lastGone: gone ? counts(gone - 1) : null, firstKept: counts(gone), newestKept: counts(N - 1), keptSample: sample.filter(counts).length, bytes: JSON.stringify(s).length }; });
+        return { N, kept: s.endH.length / 9, ended: s.ended.length, oldest: counts(0), firstKept: counts(gone), newestKept: counts(N - 1), keptSample: sample.filter(counts).length, bytes: JSON.stringify(s).length }; });
       /* profile keys */
       let P = Personnel.blank(); const atP = {};
       for (let i = 0; i < 10065; i++) { P = Personnel.bump(P, 'pvp', 1, 'k' + i).prof; if (marks.indexOf(i + 1) >= 0) atP[i + 1] = JSON.parse(JSON.stringify(P)); }
-      out.keys = marks.map(N => { const s = atP[N], gone = Math.max(0, N - 10000), counts = (i) => Personnel.bump(s, 'pvp', 1, 'k' + i).counted;
+      out.keys = marks.map(N => { const s = atP[N], gone = 0, counts = (i) => Personnel.bump(s, 'pvp', 1, 'k' + i).counted;
         const sample = []; for (let j = 0; j < 60; j++) sample.push(gone + Math.floor(j * (N - gone) / 60));
-        return { N, kept: (s.h || '').length / 9, ids: s.ids.length, lastGone: gone ? counts(gone - 1) : null, firstKept: counts(gone), keptSample: sample.filter(counts).length, pvp: s.c.pvp }; });
+        return { N, kept: (s.h || '').length / 9, ids: s.ids.length, oldest: counts(0), firstKept: counts(gone), keptSample: sample.filter(counts).length, pvp: s.c.pvp }; });
       /* fingerprint collisions among 100,000 run ids and keys */
       let col = null; if (CampaignMap.endHash) { const seen = new Set(); col = 0; for (let i = 0; i < 100000; i++) { const h = CampaignMap.endHash('col' + i); if (seen.has(h)) col++; seen.add(h); } }
       out.collisions = col;   // null: a build without the exported hash (measured on this build only)
       return out`);
     done(p);
-    for (const x of r.runs) check("F " + x.N + " counted runs: " + x.kept + " fingerprints kept; the newest kept run and a sample of 60 kept runs never count again" + (x.lastGone === null ? "" : "; the newest forgotten (oldest beyond 10,000) counts again"),
-      x.firstKept === false && x.newestKept === false && x.keptSample === 0 && x.kept === Math.min(10000, x.N) && (x.lastGone === null || x.lastGone === true), x);
-    for (const x of r.keys) check("F " + x.N + " profile keys: " + x.kept + " fingerprints kept, " + x.ids + " in full; a sample of 60 kept keys never counts again" + (x.lastGone === null ? "" : "; the oldest beyond 10,000 counts again"),
-      x.firstKept === false && x.keptSample === 0 && x.kept === Math.min(10000, x.N) && x.pvp === x.N && (x.lastGone === null || x.lastGone === true), x);
+    for (const x of r.runs) check("F " + x.N + " counted runs: all " + x.kept + " fingerprints kept (no 10,000 cap); the oldest, the newest and a sample of 60 never count again",
+      x.oldest === false && x.firstKept === false && x.newestKept === false && x.keptSample === 0 && x.kept === x.N, x);
+    for (const x of r.keys) check("F " + x.N + " profile keys: all " + x.kept + " fingerprints kept (no 10,000 cap), " + x.ids + " in full; the oldest and a sample of 60 never count again",
+      x.oldest === false && x.firstKept === false && x.keptSample === 0 && x.kept === x.N && x.pvp === x.N, x);
     if (r.collisions !== null) check("F no fingerprint collision among 100,000 ids", r.collisions === 0, r.collisions);
-    note("F the run-end and profile-key fingerprint lists keep the newest 10,000 (about 90 KB each in the save): a run or key older than that counts again if delivered again; " + JSON.stringify(r.runs.map((x) => [x.N, x.bytes])));
+    note("F the run-end and profile-key fingerprint lists keep every fingerprint (9 characters each; size in the save at each mark): " + JSON.stringify(r.runs.map((x) => [x.N, x.bytes])));
   }
 
   /* ======================= G: retention and resume ======================= */

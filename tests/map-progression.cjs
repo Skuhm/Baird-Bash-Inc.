@@ -169,7 +169,9 @@ const HELP = `window.PT = (() => {
       const ex = PT.expect(w, ${kind === "fresh"}, marks0), run = META.wk.run || {};
       const bossD = (g.wkEv || []).filter(e => e.t === 'boss').map(e => e.d), keys = (g.wkEv || []).filter(e => ['room', 'mini', 'boss', 'chair'].indexOf(e.t) >= 0).length;
       return { w: { R: w.R, C: w.C, F: w.F, M: w.M, Z: w.Z, W: w.W, mode: w.mode, end: w.end, err: w.err }, ex, got: META.total - t0, shards: META.shards - s0, b: run.b, f: run.f, bossD,
-        keys, settled: (g.wkEv || []).filter(e => META.wk.sk.indexOf(e.k) >= 0).length, all: (g.wkEv || []).length, bracket: g.route.cm.map.bracket };`);
+        /* recovery round (Y6): a finished run's keys leave the settled-key list once its result counts (the run is recorded once as finished),
+           so "settled" asks wkHas, the game's own question, which knows finished runs */
+        keys, settled: (g.wkEv || []).filter(e => wkHas(e.k)).length, all: (g.wkEv || []).length, bracket: g.route.cm.map.bracket };`);
     const B = r.bracket;
     check(
       `${kind} profile, ${wins} wins (${B.stretches} stretches, ${B.minis}:${B.mains}): every shard matches 4R + C + 12M + 20Z + 5Z(Z-1)/2 + 100W + first-time bonuses`,

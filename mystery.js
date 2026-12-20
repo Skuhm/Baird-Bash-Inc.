@@ -39,17 +39,28 @@ const Mystery = (() => {
   function blankRun(runId) { return { v: VERSION, run: isStr(runId) ? runId : '', n: 0, offered: [], visits: {}, fx: [], marks: {}, paid: [] }; }
   function blankProf() { return { v: VERSION, seen: {}, disc: {}, cast: {}, done: [] }; }
   /* Audit 2 follow-up (lifecycle sweep): a lasting grant's key that leaves done (256 kept) keeps a 9-character fingerprint (the newest
-     H_MAX, about 90 KB at most), so a grant delivered again after it left (a resumed run, a replayed shared step) is not given twice. The
+     recovery Y6: every one, see hJoin), so a grant delivered again after it left (a resumed run, a replayed shared step) is not given twice. The
      same two-lane hash as the run-end and Personnel fingerprints; an older profile's list is sealed before it is cut. doneH is left out of
      a profile until it has a fingerprint, so a fresh profile keeps its old shape */
-  const H_LEN = 9, H_MAX = 10000;
+  const H_LEN = 9;
   function keyH(id) {
     let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; const t = String(id);
     for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
     return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(H_LEN, '0');
   }
   function hList(t) { if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return []; const out = []; for (let i = 0; i + H_LEN <= t.length; i += H_LEN) out.push(t.slice(i, i + H_LEN)); return out; }
-  function hJoin(a, b) { const seen = new Set(), out = []; for (const x of hList(a).concat(hList(b))) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.slice(-H_MAX).join(''); }
+  /* Audit 2 recovery Y6: no cap. A capped list let the oldest key count again once it was pushed out (10,001 keys: the first replayed counted
+     again). The game instead records a finished run once and drops that run's own keys (forget), so a history grows with what is still
+     open and with competitive matches, never with every room of every run. Parsed copies of the newest lists are kept (hSet), so a long
+     history is read once, not on every check */
+  const HC = new Map();
+  function hSet(t) { const k = typeof t === 'string' ? t : ''; let s = HC.get(k); if (!s) { s = new Set(hList(k)); HC.set(k, s); if (HC.size > 6) HC.delete(HC.keys().next().value); } return s; }
+  function hJoin(a, b) {
+    const A = typeof a === 'string' ? a : '', B = hList(b);
+    if (A.length % H_LEN === 0 && B.length <= 64 && /^[0-9a-z]*$/.test(A)) { const s = hSet(A), add = new Set(); let out = A; for (const x of B) if (!s.has(x) && !add.has(x)) { add.add(x); out += x; } return out; }
+    const seen = new Set(), out = []; for (const x of hList(A).concat(B)) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.join('');
+  }
+  function hDrop(h, keys) { const gone = new Set(keys.map(keyH)); return gone.size ? hList(h).filter(x => !gone.has(x)).join('') : hJoin(h, ''); }
   function hSeal(h, ids) { const known = new Set(hList(h)); let add = ''; for (const k of ids) { const x = keyH(k); if (!known.has(x)) { known.add(x); add += x; } } return add ? hJoin(add, h) : hJoin(h, ''); }
   const FX_KINDS = ['temp', 'contract', 'payoff'], FX_STATES = ['active', 'done', 'expired', 'cancelled', 'void'];
   function cleanFx(f) {
@@ -107,6 +118,15 @@ const Mystery = (() => {
     return o;
   }
 
+  // Audit 2 recovery Y6: a finished run's own grant keys leave the profile (the game records the run as finished once and never settles
+  // anything of it again); what they granted stays
+  function forget(prof, runId) {
+    const P = normProf(prof), run = String(runId || ''); if (!run) return P;
+    const mine = k => k.split(':').indexOf(run) >= 0, gone = P.done.filter(mine);
+    if (!gone.length) return P;
+    P.done = P.done.filter(k => !mine(k)); const h = hDrop(P.doneH || '', gone); if (h) P.doneH = h; else delete P.doneH;
+    return P;
+  }
   // two copies of one profile (this device and the account, or a save from another build): entries seen, discoveries, recurring characters
   // and lasting grants only grow, so the join keeps the most of both, in either order. A count takes the larger side (never the sum); a
   // character's last appearance comes from the copy that has seen it more often (`prefer`, 'a' or 'b', the newer save, on a tie).
@@ -352,7 +372,7 @@ const Mystery = (() => {
     R.roll = () => rng(hash(base + ':roll:' + (rolls++)))();
     R.out = k => { R.out_ = k; };
     // persistent grants: once each, keyed in the profile, so a reload or a replayed choice never grants twice
-    const once = (k, fn) => { const key = base + ':' + k; if (prof.done.indexOf(key) >= 0 || hList(prof.doneH).indexOf(keyH(key)) >= 0) return; fn(); prof.done.push(key); prof.doneH = hJoin(prof.doneH || '', keyH(key)); if (prof.done.length > DONE) prof.done.splice(0, prof.done.length - DONE); R.profChanged = true; };
+    const once = (k, fn) => { const key = base + ':' + k; if (prof.done.indexOf(key) >= 0 || hSet(prof.doneH).has(keyH(key))) return; fn(); prof.done.push(key); prof.doneH = hJoin(prof.doneH || '', keyH(key)); if (prof.done.length > DONE) prof.done.splice(0, prof.done.length - DONE); R.profChanged = true; };
     R.disc = id => once('disc:' + id, () => { prof.disc[id] = 1; });
     R.cast = (who, n) => once('cast:' + who, () => { const k = prof.cast[who] || (prof.cast[who] = { n: 0, rep: 0, last: '' }); k.n = Math.min(99, k.n + n); });
     R.rep = who => once('rep:' + who, () => { const k = prof.cast[who] || (prof.cast[who] = { n: 0, rep: 0, last: '' }); k.rep = Math.min(99, k.rep + 1); });
@@ -480,7 +500,7 @@ const Mystery = (() => {
   function active(run) { return run && Array.isArray(run.fx) ? run.fx.filter(f => f.state === 'active').map(f => clone(f)) : []; }
   function entry(id) { const e = BY[id]; return e ? { id: e.id, cat: e.cat, title: e.title, cast: e.cast || null, fallback: !!e.fallback, opts: e.opts.map(o => o.id) } : null; }
 
-  return { VERSION, CATS, CAT_NAME, NUM, ENTRIES: ENTRIES.map(e => e.id), FALLBACK: QUIET.id,
+  return { forget, VERSION, CATS, CAT_NAME, NUM, ENTRIES: ENTRIES.map(e => e.id), FALLBACK: QUIET.id,
     blankRun, blankProf, normRun, normProf, mergeProf, eligible, enter, view, choose, arrive, tick, revalidate, guard, cancel, endRun, bonus, heldSlots, active, entry, depositOf, hash };
 })();
 if (typeof module !== 'undefined') module.exports = Mystery;

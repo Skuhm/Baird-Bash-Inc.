@@ -212,7 +212,9 @@ const HELP = `window.ST = (() => {
       const skipId = e.skip[0], target = g.route.stops[d.stop].id, skipIdx = g.route.stops.findIndex(s => s.id === skipId);
       const ev0 = (g.wkEv || []).length;
       ST.at(d.x, d.z, 3); ST.settle();
-      const transit = (g.wkEv || []).slice(ev0).map(x => x.t);   /* Audit 2 15.19-15.21: the shortcut itself dispatches nothing */
+      /* Audit 2 15.19-15.21: the shortcut itself dispatches nothing but the skipped Assignment's own skip record (recovery round: alone it now
+         settles as an event, as it always did in a shared run; a skip grants nothing) */
+      const transit = (g.wkEv || []).slice(ev0).filter(x => !(x.t === 'sd' && x.op && x.op.k === 'mile' && x.op.skipped === true)).map(x => x.t);
       const run = ST.cm().run, skipped = run.sx.skipped.slice(), line = routeLine();
       const mode = ST.finish(), end = ST.cm().run, t2 = CampaignSecrets.tally(ST.cm().map, end);
       const wgSkip = (g.wgSeen || []).concat((g.wgLog || []).map(x => x && (x.k || x.v || ''))).some(k => String(k).slice(-(':r' + skipIdx).length) === ':r' + skipIdx);

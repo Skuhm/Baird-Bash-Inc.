@@ -293,18 +293,37 @@ const CampaignSecrets = (() => {
      ev = { kind ('assignment' or any milestone name), id (unique per run), skipped, payout, credit, wager }.
      A skipped milestone grants no payout, no progression credit and completes no Wager. Each id counts once. */
   /* Audit 2 follow-up (lifecycle sweep): a key that leaves a bounded list (the tally's 128 ids, a puzzle's 32 solving runs) keeps a
-     9-character fingerprint (the newest H_MAX, about 90 KB at most), so a milestone or a solve delivered again after it left counts once.
+     9-character fingerprint (recovery Y6: every one, see hJoin), so a milestone or a solve delivered again after it left counts once.
      The same two-lane hash as the run-end and Personnel fingerprints; an older profile's lists are sealed before they are cut */
-  const H_LEN = 9, H_MAX = 10000;
+  const H_LEN = 9;
   function keyH(id) {
     let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; const t = String(id);
     for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
     return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(H_LEN, '0');
   }
   function hList(t) { if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return []; const out = []; for (let i = 0; i + H_LEN <= t.length; i += H_LEN) out.push(t.slice(i, i + H_LEN)); return out; }
-  function hJoin(a, b) { const seen = new Set(), out = []; for (const x of hList(a).concat(hList(b))) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.slice(-H_MAX).join(''); }
+  /* Audit 2 recovery Y6: no cap. A capped list let the oldest key count again once it was pushed out (10,001 keys: the first replayed counted
+     again). The game instead records a finished run once and drops that run's own keys (forget), so a history grows with what is still
+     open and with competitive matches, never with every room of every run. Parsed copies of the newest lists are kept (hSet), so a long
+     history is read once, not on every check */
+  const HC = new Map();
+  function hSet(t) { const k = typeof t === 'string' ? t : ''; let s = HC.get(k); if (!s) { s = new Set(hList(k)); HC.set(k, s); if (HC.size > 6) HC.delete(HC.keys().next().value); } return s; }
+  function hJoin(a, b) {
+    const A = typeof a === 'string' ? a : '', B = hList(b);
+    if (A.length % H_LEN === 0 && B.length <= 64 && /^[0-9a-z]*$/.test(A)) { const s = hSet(A), add = new Set(); let out = A; for (const x of B) if (!s.has(x) && !add.has(x)) { add.add(x); out += x; } return out; }
+    const seen = new Set(), out = []; for (const x of hList(A).concat(B)) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.join('');
+  }
+  function hDrop(h, keys) { const gone = new Set(keys.map(keyH)); return gone.size ? hList(h).filter(x => !gone.has(x)).join('') : hJoin(h, ''); }
   function hSeal(h, ids) { const known = new Set(hList(h)); let add = ''; for (const k of ids) { const x = keyH(k); if (!known.has(x)) { known.add(x); add += x; } } return add ? hJoin(add, h) : hJoin(h, ''); }
-  function hHas(h, key) { return hList(h).indexOf(keyH(key)) >= 0; }
+  function hHas(h, key) { return hSet(h).has(keyH(key)); }
+  // Audit 2 recovery Y6: a finished run's own milestone keys leave the tally (the game records the run as finished once and never settles
+  // anything of it again). The counts stay; a puzzle's solving runs (proficiency) stay as they are
+  function forget(prof, runId) {
+    const P = clean(prof), run = String(runId || ''); if (!run) return P;
+    const L = P.tally, mine = k => typeof k === 'string' && k.split(':').indexOf(run) >= 0, gone = L.ids.filter(mine);
+    if (gone.length) { L.ids = L.ids.filter(k => !mine(k)); L.h = hDrop(L.h, gone); }
+    return P;
+  }
   function milestone(ledger, ev) {
     const L = ledger && typeof ledger === 'object' ? clone(ledger) : {};
     L.cleared = L.cleared || {}; L.skipped = L.skipped || {}; L.ids = Array.isArray(L.ids) ? L.ids : []; L.h = typeof L.h === 'string' ? L.h : '';
@@ -453,7 +472,7 @@ const CampaignSecrets = (() => {
     return clean(o);
   }
 
-  return { VERSION, TIERS, FORMS, PUZZLES, SYMBOLS, SECRETS, CROSS, ENV,
+  return { forget, VERSION, TIERS, FORMS, PUZZLES, SYMBOLS, SECRETS, CROSS, ENV,
     nodeOf, depths, plan, validate, pathCounts, secretOf, hostOf, sigOf,
     runBlank, gateOk, gateText, reveal, isOpen, zoneAt, exitsFrom, tally, milestone,
     blank, clean, discover, master, proficient, stage, known, preopen, memoNext, addMemo, memoText, dialsOk, envDone, rescue,

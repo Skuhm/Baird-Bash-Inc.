@@ -74,20 +74,31 @@ const Personnel = (() => {
       titles: [], title: '', learned: {}, cons: { found: {}, seen: {}, miss: [] }, hist: [], fn: {} };
   }
   /* Audit 2 follow-up X3 (16.46): ids keeps the newest 400 counted keys in full; h keeps a 9-character fingerprint of every counted key
-     (H_MAX of them, about 90 KB at most), so a key delivered again after 400 others still counts once (401 waiting competitive wins and
+     (recovery Y6: all of them, see hJoin), so a key delivered again after 400 others still counts once (401 waiting competitive wins and
      a repeat of the first used to count 402). Every key in ids is fingerprinted before any can leave it, a profile from an older build
      included (clean seals its ids first), and two copies join their fingerprints. The same two-lane hash as the run-end fingerprints */
-  const H_LEN = 9, H_MAX = 10000;
+  const H_LEN = 9;
   function keyH(id) {
     let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; const t = String(id);
     for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
     return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(H_LEN, '0');
   }
   function hList(t) { if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return []; const out = []; for (let i = 0; i + H_LEN <= t.length; i += H_LEN) out.push(t.slice(i, i + H_LEN)); return out; }
-  function hJoin(a, b) { const seen = new Set(), out = []; for (const x of hList(a).concat(hList(b))) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.slice(-H_MAX).join(''); }
+  /* Audit 2 recovery Y6: no cap. A capped list let the oldest key count again once it was pushed out (10,001 keys: the first replayed counted
+     again). The game instead records a finished run once and drops that run's own keys (forget), so a history grows with what is still
+     open and with competitive matches, never with every room of every run. Parsed copies of the newest lists are kept (hSet), so a long
+     history is read once, not on every check */
+  const HC = new Map();
+  function hSet(t) { const k = typeof t === 'string' ? t : ''; let s = HC.get(k); if (!s) { s = new Set(hList(k)); HC.set(k, s); if (HC.size > 6) HC.delete(HC.keys().next().value); } return s; }
+  function hJoin(a, b) {
+    const A = typeof a === 'string' ? a : '', B = hList(b);
+    if (A.length % H_LEN === 0 && B.length <= 64 && /^[0-9a-z]*$/.test(A)) { const s = hSet(A), add = new Set(); let out = A; for (const x of B) if (!s.has(x) && !add.has(x)) { add.add(x); out += x; } return out; }
+    const seen = new Set(), out = []; for (const x of hList(A).concat(B)) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.join('');
+  }
+  function hDrop(h, keys) { const gone = new Set(keys.map(keyH)); return gone.size ? hList(h).filter(x => !gone.has(x)).join('') : hJoin(h, ''); }
   function hSeal(h, ids) { const known = new Set(hList(h)); let add = ''; for (const k of ids) { const x = keyH(k); if (!known.has(x)) { known.add(x); add += x; } } return add ? hJoin(add, h) : hJoin(h, ''); }
   // has this key been counted (in full among the newest 400, or by its fingerprint)?
-  function seen(P, key) { const p = P || {}; return (Array.isArray(p.ids) && p.ids.indexOf(key) >= 0) || hList(p.h).indexOf(keyH(key)) >= 0; }
+  function seen(P, key) { const p = P || {}; return (Array.isArray(p.ids) && p.ids.indexOf(key) >= 0) || hSet(p.h).has(keyH(key)); }
   const ACC_IDS = () => ACC.map(a => a.id);
   function clean(d) {
     const o = blank();
@@ -124,6 +135,18 @@ const Personnel = (() => {
     o.hist = (Array.isArray(d.hist) ? d.hist : []).filter(h => h && typeof h === 'object' && isStr(h.id, 60)).slice(-NUM.hist)
       .map(h => ({ id: h.id, end: h.end === 'win' ? 'win' : 'lose', n: int(h.n, 0, 99999), rooms: int(h.rooms, 0, 9999), kills: int(h.kills, 0, 99999), reach: isStr(h.reach, 40) ? h.reach : '', mode: isStr(h.mode, 16) ? h.mode : 'solo' }));
     return o;
+  }
+  // Audit 2 recovery Y6: a finished run's own keys leave the profile (the game records the run as finished, once, and never settles anything
+  // of that run again), with its entries in the custodian's and the Managers' lists; a competitive key is a match's, never a run's
+  function forget(prof, runId) {
+    const P = clean(prof), run = String(runId || ''); if (!run) return P;
+    const mine = k => typeof k === 'string' && k.indexOf('c:pvp:') !== 0 && k.split(':').indexOf(run) >= 0;
+    const gone = P.ids.filter(mine);
+    if (P.reg.runs.indexOf(run) >= 0) { gone.push('reg:' + run); P.reg.runs = P.reg.runs.filter(r => r !== run); }
+    for (const k in P.sm) { const keep = []; for (const x of P.sm[k].keys) { if (mine(x)) gone.push('sm:' + k + ':' + x); else keep.push(x); } P.sm[k].keys = keep; }
+    if (!gone.length) return P;
+    P.ids = P.ids.filter(k => !mine(k)); P.h = hDrop(P.h, gone);
+    return P;
   }
   // a counted event: true the first time this key is seen (keys survive reloads, so a repeated settle adds nothing)
   function once(P, key) { if (seen(P, key)) return false; P.ids.push(key); P.h = hJoin(P.h, keyH(key)); if (P.ids.length > 400) P.ids.splice(0, P.ids.length - 400); return true; }
@@ -441,7 +464,7 @@ const Personnel = (() => {
     return clean(o);
   }
 
-  return { VERSION, VIS, SAFE, NUM, PROPS, TEMPER, TEMPERS, KINDS, DISGUISE, SPIRIT, REGULAR, SECRET_MGMT, TITLES, EXCLUSIVE, FAMS, FAM_NAME, ACC, CLUES, OPEN, SECTIONS, BAR,
+  return { forget, VERSION, VIS, SAFE, NUM, PROPS, TEMPER, TEMPERS, KINDS, DISGUISE, SPIRIT, REGULAR, SECRET_MGMT, TITLES, EXCLUSIVE, FAMS, FAM_NAME, ACC, CLUES, OPEN, SECTIONS, BAR,
     blank, clean, once, seen, bump, safe, encounter, met, mimicAct, tellLabel, unmask, spiritSeen, meet, regularLine,
     standIn, tierCount, settle, smKnown, extraOpen, rewardStatus, inventory, grantable, award, setTitle,
     clueFind, clueSeen, clueRunEnd, clueRecover, progress, entry, view, totals, search, accEntries, clueEntries, histAdd, merge, hash, accIds: ACC_IDS };

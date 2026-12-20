@@ -79,7 +79,9 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     const ok = saveMeta(); const l1 = pfPvpList().length; pfPvpApply(); return { n0, l0, ok, l1, n1: META.pf.c.pvp }`);
   check("16.46 483 waiting wins (more than the profile's 400 key history) all count once and leave the list after a save holds them", d2.n0 === 483 && d2.l0 === 483 && d2.ok && d2.l1 === 0 && d2.n1 === 483, d2);
   /* the audit's further cases: a failed encounter write and a backlog through a closed page; duplicate competitive delivery */
-  const e1 = J(`g.wkEv = []; WK_PEND = []; g.areasDone = (g.areasDone || []).concat(['y']); g.area = 'bullet'; g.roomN = 4; WK_FAIL = 999;
+  /* recovery round: a run whose result counted is finished and settles nothing more (Y6), so this case plays in a run of its own (the
+     page's last run id above is a finished one) */
+  const e1 = J(`g.runId = 'e1run' + Date.now().toString(36); g.wkEv = []; WK_PEND = []; g.areasDone = (g.areasDone || []).concat(['y']); g.area = 'bullet'; g.roomN = 4; WK_FAIL = 999;
     const s0 = META.shards; wkAreaWin(false, true, false);
     for (let i = 0; i < 65; i++) g.wkEv.push({ t: 'room', ps: [0], k: g.runId + ':9:' + i + ':room', pr: 0, wf: 1, f: -1 });
     wkPendStore(); const pend = localStorage.getItem('bbi_wk_pend'), save = localStorage.getItem(SAVE_KEY);

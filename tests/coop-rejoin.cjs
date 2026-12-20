@@ -174,7 +174,10 @@ const shown = (P) => ["lobby", "pick", "shop", "result"].filter((s) => { const e
     check("the third friend's tab has a seat token and remembers its run", /^[a-z0-9]{12,24}$/.test(tok) && (sess.bbi_inrun || "").split(":")[0] === code, sess);
     C.closed = true; C.close();
     await until(() => rs(A, "RS.dropF[2] < Infinity") && rs(B, "RS.dropF[2] < Infinity"), 30000, "the host lets the reloading friend go");
-    check("the host and the other friend carry on without the third hero", [A, B].every((P) => rs(P, "g.ps.indexOf(window.__RS.pls[2]) < 0")));
+    /* recovery round: dropF is the step the friend leaves at, which can still be ahead of the step played when it is set (a loaded computer
+       ran this check one step early once), so wait for that step */
+    const gone = await until(() => [A, B].every((P) => rs(P, "g.ps.indexOf(window.__RS.pls[2]) < 0")), 10000, "the third hero leaves").then(() => true, () => false);
+    check("the host and the other friend carry on without the third hero", gone);
     await sleep(2500);
     const C2 = await joinWith("P3b", code, { session: sess, local }, installHooks);
     check("the reloaded tab knows it can rejoin (lobby line)", C2.ev("(() => { try { return sessionStorage.getItem('bbi_inrun') } catch (e) { return '' } })()").split(":")[0] === code);

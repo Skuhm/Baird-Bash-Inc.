@@ -112,15 +112,35 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
   const lobbyText = (P) => P.evaluate(() => document.getElementById("lobbyBody").textContent);
   const settled = (P) => rs(P, "Math.min(RS.f, RS.mw ? MW.ok : RS.T.conf())");
   /* the same record on every client at one settled step (world: that run only, null: every run) */
+  const SIMS = [];
   async function at(pages, world, expr, tag) {
     const now = Math.max(...(await Promise.all(pages.map((P) => rs(P, "RS.f")))));
     const F = Math.ceil((now + 60) / 4) * 4;
     const key = "__rec" + F + "_" + (world === null ? "all" : world);
+    /* recovery round (the Co-op sample ChatGPT left unproven): every simulation of the step is kept, not only the last, with whether every
+       seat's input before it was confirmed at that moment (the hook runs before the step's own inputs, so the record depends on the steps
+       before it; a predicted step runs again when a late input changes it), so a differing sample
+       can be traced to a predicted step, to state outside the rollback save, or to a real divergence */
     for (const P of pages)
-      await ev(P, `(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); if (${world === null ? "true" : "(g.mwW | 0) === " + world}) { (window.${key} = window.${key} || {})[g.mwW | 0] = JSON.stringify(${expr}); } }; })()`);
+      await ev(P, `(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); if (${world === null ? "true" : "(g.mwW | 0) === " + world}) { const r = JSON.stringify(${expr}); (window.${key} = window.${key} || {})[g.mwW | 0] = r;
+        const S = (window.${key}_sims = window.${key}_sims || []); const RQ = window.__RS; let c = Infinity; for (let q = 0; q < RQ.n; q++) if (RQ.known[q] < RQ.dropF[q]) c = Math.min(c, RQ.known[q]); S.push({ w: g.mwW | 0, at: RQ.f, conf: c, re: !!RQ.re, rec: r }); } }; })()`);
     await until(async () => (await Promise.all(pages.map((P) => settled(P)))).every((x) => x > F + 4), 60000, tag + " settle");
     const recs = await Promise.all(pages.map((P) => P.evaluate((k) => JSON.stringify(window[k] || null), key)));
-    return { F, same: recs.every((r) => r === recs[0]), recs: recs.map((r) => JSON.parse(r)) };
+    const same = recs.every((r) => r === recs[0]);
+    /* every sample: how many times each page simulated the step and whether its first simulation was predicted (a later input changed
+       nothing, or the step ran again), so a green run shows the sample really crossed rollbacks */
+    const simN = await Promise.all(pages.map((P) => P.evaluate(([k, f]) => { const S = window[k + "_sims"] || []; return [S.length, S.filter((x) => x.conf < f).length]; }, [key, F])));
+    SIMS.push(simN);
+    if (!same) {
+      /* the whole trace on every page: each simulation of the step, the inputs every seat used for it, how far each seat is confirmed */
+      const trace = await Promise.all(pages.map((P) => P.evaluate(([k, f]) => JSON.stringify({ sims: window[k + "_sims"] || [], used: window.__RS.inp.slice(0, window.__RS.n).map((m) => JSON.stringify(m.get(f) === undefined ? "none" : m.get(f))), known: window.__RS.known.slice(0, window.__RS.n), dropF: window.__RS.dropF.slice(0, window.__RS.n).map(String), f: window.__RS.f, desync: window.__RS.desync | 0 }), [key, F])));
+      const T = trace.map((t) => JSON.parse(t));
+      const fields = (() => { try { const a = JSON.parse(JSON.parse(recs[0])[Object.keys(JSON.parse(recs[0]))[0]]), b = JSON.parse(JSON.parse(recs[1])[Object.keys(JSON.parse(recs[1]))[0]]); return Object.keys(a).filter((x) => JSON.stringify(a[x]) !== JSON.stringify(b[x])).map((x) => [x, a[x], b[x]]); } catch (e) { return String(e); } })();
+      const file = path.join(OUT, "differ-" + tag.replace(/\W+/g, "_") + "-" + F + ".json");
+      fs.writeFileSync(file, JSON.stringify({ F, recs, trace: T, fields }, null, 1));
+      note("differing sample traced", { F, fields, sims: T.map((t) => t.sims.map((x) => [x.at, x.conf, x.conf >= F ? "confirmed" : "predicted"])), used: T.map((t) => t.used), file });
+    }
+    return { F, same, recs: recs.map((r) => JSON.parse(r)) };
   }
   /* test aid, the same on every browser at the same steps: every 2 s, a hero below 60% health in their own run is put back to full,
      so the simple pilot lives long enough to show rooms, picks and transitions (it is never used where a death is the point) */
@@ -202,6 +222,7 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       const s = await play(pages, SECS * 1000 * 2, null, REC, "coop");
       const recs = s.filter((x) => x.recs).map((x) => JSON.parse(x.recs[0][0]));
       note("samples", recs.map((r) => [r.scene, r.area, r.step, r.roomN, r.won, r.builds]));
+      note("simulations of each sampled step per page [runs, of them predicted]", SIMS.splice(0));
       check("both browsers agree on the whole run at every sample", s.length > 0 && s.every((x) => x.same), s.map((x) => x.same));
       const first = recs[0], last = recs[recs.length - 1];
       check("the run moved through rooms together (room transitions on both browsers)", last && first && (last.won > first.won || last.step > first.step || last.roomN > first.roomN), [first && [first.step, first.roomN, first.won], last && [last.step, last.roomN, last.won]]);

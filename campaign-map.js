@@ -842,9 +842,10 @@ const CampaignMap = (() => {
   function settleStop(cm, route, i, won) { const id = nodeOfStop(route, i); if (!id || cm.run.cur !== id) return cm; return { map: cm.map, run: finish(cm.map, cm.run, id, { won: won !== false }) }; }
   // a run's result goes into the save once: runs and wins count once per run id, practice never, a win only as 'win'.
   // Audit 2 07.43 (re-audit): ended keeps the newest 64 run ids in full; endH keeps a 9-character fingerprint of every run counted
-  // (END_H_MAX of them, about 90 KB at most), so a result replayed long after its id left ended still counts once. A run id still in
-  // ended is fingerprinted too as soon as another run is counted, so ids counted by an older build stay covered once they leave ended
-  const END_H = 9, END_H_MAX = 10000;
+  // (recovery Y6: every one, uncapped: 10,000 used to let the oldest result count again), so a result replayed long after its id left ended
+  // still counts once. A run id still in ended is fingerprinted too as soon as another run is counted, so ids counted by an older build stay
+  // covered once they leave ended. The game also joins 'c:' + id here when it closes a run (index.html wkCloseRun): nothing of a closed run settles again
+  const END_H = 9;
   function endHash(id) {
     let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
     for (let i = 0; i < id.length; i++) { const c = id.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
@@ -855,11 +856,17 @@ const CampaignMap = (() => {
     const out = []; for (let i = 0; i + END_H <= t.length; i += END_H) out.push(t.slice(i, i + END_H));
     return out;
   }
-  // join two fingerprint lists (each only grows), oldest first, newest kept when over the cap
+  // join two fingerprint lists (each only grows), oldest first. Recovery Y6: no cap; parsed copies of the newest lists are kept, so a few
+  // fingerprints added to a long list cost a lookup, not a rebuild
+  const EH = new Map();
+  function endHSet(t) { const k = typeof t === 'string' ? t : ''; let s = EH.get(k); if (!s) { s = new Set(endHList(k)); EH.set(k, s); if (EH.size > 6) EH.delete(EH.keys().next().value); } return s; }
+  function endHas(t, id) { return typeof id === 'string' && !!id && endHSet(t).has(endHash(id)); }
   function endHJoin(a, b) {
+    const A = typeof a === 'string' ? a : '', B = endHList(b);
+    if (A.length % END_H === 0 && B.length <= 64 && /^[0-9a-z]*$/.test(A)) { const s = endHSet(A), add = new Set(); let out = A; for (const h of B) if (!s.has(h) && !add.has(h)) { add.add(h); out += h; } return out; }
     const seen = new Set(), out = [];
-    for (const h of endHList(a).concat(endHList(b))) if (!seen.has(h)) { seen.add(h); out.push(h); }
-    return out.slice(-END_H_MAX).join('');
+    for (const h of endHList(A).concat(B)) if (!seen.has(h)) { seen.add(h); out.push(h); }
+    return out.join('');
   }
   // Audit 2 follow-up X2: every run id in ended has its fingerprint in endH before any id can leave ended. A save from an older build
   // brings ids with no fingerprints (and a merged list can hold more than 64): all of them are fingerprinted first, then the list is cut,
@@ -867,14 +874,14 @@ const CampaignMap = (() => {
   // go in front (older than any counted since). Used by recordEnd and by the game wherever a save's ended list is read or joined
   function endSeal(ended, endH) {
     const ids = (Array.isArray(ended) ? ended : []).filter((x, i, l) => typeof x === 'string' && x && l.indexOf(x) === i);
-    const known = new Set(endHList(endH)); let add = '';
+    const known = new Set(endHSet(endH)); let add = '';
     for (const id of ids) { const h = endHash(id); if (!known.has(h)) { known.add(h); add += h; } }
     return { ended: ids.slice(-64), endH: add ? endHJoin(add, endH) : endHJoin(endH, '') };
   }
   function recordEnd(saveData, run) {
     const d = saveData || {}, sealed = endSeal(d.ended, d.endH);
     const S = { runs: confirmedWins(d.runs), wins: confirmedWins(d.wins), ended: sealed.ended, endH: sealed.endH };
-    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0 || endHList(S.endH).indexOf(endHash(run.runId)) >= 0) return { save: S, counted: false, won: false };
+    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0 || endHas(S.endH, run.runId)) return { save: S, counted: false, won: false };
     const won = run.end === 'win';
     S.runs++; if (won) S.wins++;
     S.ended.push(run.runId); if (S.ended.length > 64) S.ended.splice(0, S.ended.length - 64);
@@ -960,7 +967,7 @@ const CampaignMap = (() => {
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,
-    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHash, endHList, endHJoin, endSeal, svg, svgY, hash, rng,
+    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHash, endHList, endHJoin, endSeal, endHas, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignMap;

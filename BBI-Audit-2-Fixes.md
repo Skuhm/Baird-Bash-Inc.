@@ -1,6 +1,163 @@
 # BBI Audit 2 · Fixes
 
+## Recovery fixes (BBI-Audit-2-Recovery.md at 75b19cd)
+
+Implementation record for ChatGPT's independent recovery audit [BBI-Audit-2-Recovery.md](BBI-Audit-2-Recovery.md) (79 verified, 20 partial, 2 missing, 5 incorrect of 106). Base `75b19cd`. Commit: the one that adds this section (see the git log). Not an independent audit. Evidence is kept in five kinds, as before:
+
+- **Simulated:** jsdom, the whole game in Node, on isolated device stores (no real profile or account; an account is a stand-in object reached through the same `claude.use` calls the game makes). Everything below is this kind unless it says otherwise.
+- **Automated Chromium:** real Chromium processes (Chrome for Testing 131 headless shell, software WebGL) on one cloud computer; multi-player suites link them over real WebRTC through a local PeerServer with relays off.
+- **Assisted:** a test aid named in the row (seeded gold, a test-placed status, the co-op medic). None of this round's new checks use one.
+- **Public deployment:** GitHub's own deployment record for the pushed commit. This computer cannot open the public site (the proxy refuses skuhm.github.io), so the served HTML was not read.
+- **Physical device:** none.
+
+### Reproduced first, on 75b19cd
+
+Every finding was reproduced on `git show 75b19cd:index.html` before any change, through the audit's own steps. These are now permanent checks; on `75b19cd` they fail as follows (the full output is in the negative-control runs listed under Commands):
+
+| Item | On 75b19cd | Root cause |
+|---|---|---|
+| Y1 run result lost on a failed save | The results screen said win; after reloads with nothing delivered again: **0 wins, 0 runs, 0 shards** in memory and in the save, while the Personnel File held **1 run and the run's key**; the checkpoint was already gone. Delivering the result again after that counted a win (0 to 1). | The result was three separate writes, not one obligation: `endRun` removed the checkpoint first, the campaign counters were written by one `metaTry` (rolled back when the save failed) and the Personnel File's run record by another (kept). Nothing held the result once the write failed. |
+| Y2 boss reward without its defeat record | After two reloads: **50 shards, the room and boss payout keys, no defeat record, no vault defeat**. The device's waiting list held `room` and `boss` but not the boss's `rk` record. | On a failed write, `wkFlush` marked every confirmed, unsaved event for the device's list. In a shared run the boss payout was confirmed a step before its defeat record, so the list (and later a save) held half an encounter. |
+| Y3 reward lost to local refusal plus account rejection | The reward was applied (30 shards, defeat recorded) and **left the waiting list**; after the reload nothing was saved anywhere (0 shards, no save). | `saveMeta` returned true as soon as the account write *started*; the change was treated as saved and its credits left the list. The write was rejected later, and nothing durable held them. |
+| Y4 Ground Wire and rival shock | A rival hero kept all **3** of the dashing hero's own shock stacks with and without Ground Wire; foes lost theirs. | `dashBegin` looked for the dasher's shock on `g.enemies` only. |
+| Y5 one attacker's dash suppressing another's | Two attackers with equal dash counters: the second did **0** damage. The audit's sequence on a rival hero: seat 0 dash 1: 10; seat 2 dash 1: **0**; seat 2 dash 2: 10. The same on the Barrage Hall roll, the side-view dash, the platform zone's dash contact, Fire Trail's burn beat and (found in this round's audit, below) the Crucible's barrel kick. | Each "once per dash" mark was one number on the target, compared with the attacker's own `dashId`. Two attackers' counters can be equal. Fire's beat was one timer per target. |
+| Y6 10,000-fingerprint limit | 10,001 counted runs: the oldest run's result delivered again counted (**10,001 to 10,002 wins**); 10,001 profile keys: the oldest competitive win counted again (**10,001 to 10,002**). | `END_H_MAX` and `H_MAX` capped every ledger at its newest 10,000 fingerprints. |
+
+### Y1, Y2, Y3 and Y6: one settlement design
+
+The four were one fault: a credit and the record that it was counted were not one durable, exactly-once obligation from the moment it was earned until a save that holds it is known to be stored. The design now:
+
+1. **Every credit is an event**, in the same settlement as payouts: room and boss payouts, a defeat record, a clue, an encounter met, a spirit or impostor unmasked, the night custodian, an elevator or impostor reward, a discovery, a memo fragment, an Assignment milestone, a Mystery change (stored as absolute values, so applying it twice changes nothing), Overtime, and **the run's own result** (`re`), which carries the campaign counters and the Personnel File's run record together (`wkRunEnd`, `wkSettleRun`).
+2. **One write per encounter.** An encounter's events are applied in one `metaTry` and saved together or not at all. Only a whole confirmed encounter is ever marked for the device's waiting list (`wkMarkWait`; an encounter with any unconfirmed event is left out of the list and out of every save, Y2).
+3. **A started account write is not storage (Y3).** Each save has a sequence number. A revision is *held* when this device stored it or the account acknowledged it (`saveHeld`); a refused account write is retried by itself with backoff from 3 seconds (`saveRejected`). Every credit in a revision that is not held stays in memory and on the device's waiting list (`WK_WAIT`) until a held revision holds it, in whatever order the account answers.
+4. **The run's result settles last.** The result waits while any other credit of the same run (for this player) is unsettled, in the run or on the device's waiting list, so a run is never recorded as finished with a payout still outside it (`wkRunOpen`; a result that waits is not a failure, and settles on the next pass once the rest has).
+5. **The checkpoint goes only when the result is safe (Y1).** `endRun` no longer clears the checkpoint first; it clears it once the result is held, or stored on the device's waiting list, and never another run's checkpoint (`runEndClear`, `runEndCheck`).
+6. **A finished run is closed (Y6).** When a run's result counts, its fingerprint joins `META.endH` (now uncapped) as before, and so does a closing mark of its own (the fingerprint of `'c:' + id`, `wkClosed`); nothing of a closed run is ever settled again (`wkHas` checks it). Its per-key records (Workshop payout keys, profile keys holding the run's id, its run record included, Secrets tally ids, Mystery grant keys) are then dropped with their fingerprints (`wkCloseRun`, and `forget` in `personnel.js`, `secrets.js`, `mystery.js`), so a finished run costs 18 characters in the save, not one entry per credit. The closing mark is separate from the result's fingerprint because an older build could count a result while one of its payouts still waited on the device; such a run has no closing mark, keeps its per-key records, and its waiting payout still settles by its own key. Every other ledger is uncapped: no ledger forgets.
+7. **Startup with an account** settles the waiting credits only after the account copy is merged (`SAVE.hold`, at most 10 seconds), and the account copy is never written over unless it was read (`SAVE.doc` is set only after a successful read).
+
+Recovery needs no second delivery: on a reload the device's waiting list holds every credit not yet in a held save, the run's result included, and settles it once.
+
+### Y4 and Y5
+
+- **Y4:** `dashBegin` now notes the dasher's own shock on foes and on rival heroes (`pvpFoes()`), so Ground Wire takes it off a rival it dashes through and discharges it where the dash lands. Another hero's shock is never taken (ownership by `shockOwner`).
+- **Y5:** every "once per dash" mark is now per attacker: `dashHas(e, key, pl)` and `dashMark(e, key, pl)` keep one dash id per attacker seat on the target. Used by the top-down Blade Dash (`bdId`) and shove (`shoveId`), Shadow Step's step (`stepId`), the Barrage Hall roll (`bh_rollStep`, which now also reaches rival heroes through `vsHit`, with `bdId`, `bhBump` and `shoveId`), the side-view dash (`fDash` in `updateSidePlayer` and `platDashFx`), and the Crucible's barrel kick. Fire Trail's burn beat is per owner (`e.fireT[seatBit(by)]`). Every other combat path was searched for the same pattern (a field on the target compared with an attacker's counter): it turned up only the paths listed, the barrel kick being the one the audit had not named. Melee swings resolve once per swing by the attacker's own flag (`hitDone`), and telegraphed attacks and traps keep their own set of targets per attack (`hitIds`).
+
+### Y6: the architecture, and what still needs an owner decision
+
+What is durable now: every ledger keeps every fingerprint, with no limit, and a finished run is two fingerprints (its result and its closing mark) whatever it earned. Exactly-once holds for every run, key, tally id and grant, however old (checked at 10,050 and past it, below). Loading an older save keeps everything it holds and adds fingerprints for anything it kept in full.
+
+The one constraint that remains is size. A save grows by 18 characters for each finished run and 9 for each competitive match counted, plus one fingerprint per credit of a run that was abandoned and never finished (its keys cannot be folded into a result that never came). The account document's limit is 1 MiB; a player would need on the order of 58,000 finished runs (or 116,000 matches) to reach it. Options, none chosen:
+
+| Option | Exactly-once | Cost |
+|---|---|---|
+| A. Keep it as built | Always | Grows about 18 bytes per finished run and 9 per match, without limit. |
+| B. Time watermark: refuse any result older than a date, forget fingerprints before it | Always, if every replay older than the watermark is refused | A genuine credit that waited longer than the watermark (a device offline for months) is refused. |
+| C. Compact filter (Bloom filter) for old fingerprints | Never counts twice | A small, tunable chance of refusing a genuine new credit. |
+| D. Account-side ledger (a server keeps the counted ids) | Always | Needs a server or account-side check the game does not have. |
+| E. Serial run ids with a watermark (ids issued in order, everything below the lowest open id is counted) | Always | Changes run identity; old ids need a migration. |
+
+The cross-device merge rule (the larger count wins for each counter) is unchanged and is a documented policy, not part of this finding.
+
+### Lifecycle and adversarial sweeps (no separate breaker pass)
+
+New `tests/recovery-sweep.cjs` attacks the design across the whole lifecycle rather than the counterexamples. Its unit is a scripted solo run that makes one credit of every kind through its own entry point (a room payout, a boss payout with its record, a clue, an encounter, a discovery, a memo, a milestone, a Mystery change, Overtime) and then the run's result: 11 writes.
+
+| Section | What it does |
+|---|---|
+| A crash | Each of the 11 write points failing, and every write after it, then the page closes; the next page (or the one after, when its own first write fails too) must hold exactly the clean result, with nothing delivered again. |
+| B account rejection | This device refusing every save write (its waiting list still writable) and the account rejecting from each write on; the next pages (account merged first, then the waiting credits) hold exactly the clean result, once. |
+| C interrupted | The account write never answers and the page closes; the next page settles everything from the device's list onto the account's last copy, exactly once. |
+| D overlapping writes | Two account writes in flight, acknowledged out of order and refused out of order; the retry by itself; a credit leaves the list only when a revision holding it is acknowledged. |
+| E duplicates and replays | Every credit made twice, the result delivered three times, a finished run's stale waiting list delivered again, an abandoned run's credits after reloads. |
+| F legacy | A waiting list and save written by `75b19cd` itself; a run whose result an older build counted while one of its payouts still waited on the device; ledgers past the old cap (10,050 runs, competitive wins, milestones) saved and reloaded, every one delivered again. |
+| G shared partial confirmation | A shared run's encounters confirmed at every step from 6 to 14, with the 1st, 2nd or 3rd write failing: never part of an encounter on the device or in a save after the reload. |
+| H nothing writable | This device refusing the save and the waiting list, the account refusing, then accepting on its own retry. |
+| I closed runs | After a run's result counted: a credit named after that run made again, another credit made twice, the run's old checkpoint coming back. |
+| J result order on the next page | Everything waiting on the device (every write refused on the first page); the next page's own first 1 to 4 writes fail while it settles the list, with the run's result as stored and moved to the front. |
+
+`tests/lifecycle-sweep.cjs` (the earlier round's sweep: crashes after each of 9 writes, refusals, stacked refusals, waiting wins at 32, 33, 400, 401, 402 and 483, migration from `0b4b95c` and `24a696c` saves, fingerprint limits, retention and resume) still runs in full. Two of its readings were updated for the new design and say so in the file: a finished run's settled keys count as settled once the run is closed (they are folded into its fingerprint; the shard consistency check still guards them), and F now requires that nothing is forgotten past 10,000 (before, it required exactly the oldest to be forgotten).
+
+### What this round's own audit found (all fixed)
+
+Found by the sweeps and by reviewing the implementation as an auditor trying to break each claim:
+
+1. **A shared run's failed credits were dropped at the next run.** When a run ended, credits whose write had failed were carried into the next run only in solo play; in a shared run they were dropped. Now every failed credit is carried (`applyMeta`).
+2. **An account copy that timed out on reading could be overwritten.** `SAVE.doc` was set before the read finished, so after a 10-second timeout the next save wrote this device's copy over the account's, which could hold progress this device lacked. The account is now written only after it was read.
+3. **Waiting credits settled before the account merge.** On a page with an account, settling the device's waiting list first made this device's copy look newer, and the merge could keep one copy's credits and lose the other's. They now settle after the merge (point 7 above).
+4. **Competitive wins left the waiting list on a started save.** `pfPvpPrune` ran inside `saveMeta`; it now prunes only keys held by a held revision.
+5. **Credits made after a run's result counted.** Once runs are closed, a credit named after the finished run itself (its Overtime, a meeting in it) made again would have counted twice, because the run's own records were folded into its fingerprint; it now counts nothing. Any other credit made after the run ended gets a fixed scope, so making it twice counts once (it used a time-based scope). Sweep I; on the build before this fix the Overtime count went from 1 to 3.
+6. **A finished run's leftover checkpoint could be resumed.** If removing the checkpoint never happened, the title offered the finished run again. `runLoad` now refuses a checkpoint whose run is counted. Sweep I; before the fix it was offered and resumed.
+7. **Nothing writable on this device and the account refusing.** The credit stayed in memory and was retried, but closing the page lost it silently; so did a competitive win whose own waiting list could not be written. The game now records that credits are held only on this page (`SAVE.vol`, `SAVE.pvpVol`), and closing the page then asks first (the browser's own "leave this page?" question) until a write holding them is acknowledged. Sweep H; before the fix the page closed without asking.
+8. **The Crucible's barrel kick** had the same shared mark as Y5 (`pr.data.kick === pl.dashId`): a second hero with the same dash count could not kick a barrel the first had kicked. Now per attacker; checked in `tests/recovery-combat.cjs`.
+9. **A saved run result could close its run ahead of a credit that failed on the next page.** When the next page settled the device's waiting list and one write failed, the loop went on to the run's result, which closed the run; the failed credit was then treated as settled and lost (in sweep J and in the earlier round's sweep C: 20 or 30 of 50 shards, or the boss record missing). The result now waits on the waiting list too, for every other credit of its run (point 4).
+10. **A legacy run's waiting payout would have been dropped.** With only the result's fingerprint marking a run as finished, a payout that an older build left waiting after counting the run's result (possible there) would have been treated as settled. The closing mark (point 6) fixes it; checked in sweep F (on the build without the mark the payout never landed: 0 shards).
+
+**What still breaks, and is documented rather than changed:** if this device can write nothing at all and the account refuses every write, and the player closes the page anyway after the browser asks, the credits earned since cannot survive; no storage exists to hold them. A merge with a stale copy from another device can bring back a finished run's per-key records; they still protect nothing twice and only take space. A waiting list written by `75b19cd` that already holds half an encounter (the Y2 defect itself: a boss payout stored without its defeat record) cannot be made whole, because the missing record was never stored; this build settles what it holds.
+
+### Build pieces: the 32 with no measurable effect (requirement 5)
+
+New `tests/piece-activation.cjs` gives each of the 31 pieces (Ground Wire is the 32nd, in `tests/recovery-combat.cjs` for Y4) an activation scenario that reaches what it reacts to (its condition, stacking counter, kill, movement, defensive trigger or zone), through the game's own functions, with and without the piece, in a real PvPvE match lab. Where the piece can reach a rival hero (a hit's damage, a status, a mark, a dash, an echo), the same scenario runs on a rival hero standing where the foe stood and must do the same there; where it cannot (a boss, a guard bar, a kill; a rival hero is knocked out, never killed, and has no guard), the rival's result must be unchanged and the reason is printed. **53/53 on this build, and 53/53 on `75b19cd`:** those 31 pieces already worked; the earlier fixture's fixed sequence of two swings, a stomp and two shots never reached them. Ground Wire's rival gap (Y4) was the only defect among the 32. Balance is not judged.
+
+### The Co-op sample (requirement 6): still unproven
+
+The earlier round's one differing Co-op sample (one of seven samples in one of five runs) was printed cut at 400 characters, so only the first browser's record survives: it cannot be identified from that run. `tests/modes-browser.cjs` now keeps, for every sample, every simulation of the sampled step on each browser, whether every input up to that step was confirmed at that moment, the inputs every seat used for it and how far each seat is confirmed, and on any difference writes the whole trace and the differing fields to a file.
+
+Five Co-op runs in automated Chromium with that tracing (four on their own, one inside the full modes suite): **37 samples, all agree** on both browsers, with the game's desync check clean. The samples crossed rollbacks: in the full modes run six of the eight sampled steps were simulated at least once before every input up to them was known, and six were simulated two to four times on one browser (run on a prediction, rolled back and run again); the final records still agreed. What is ruled out: a sample read from a predicted step (the hook records again on every re-simulation, and the sample is read only after every seat is confirmed four steps past it), and a divergence in hashed game state (the desync check compares a hash of the game state, all but a list of display-only fields, every 120 steps, and stayed clean). Not ruled out: state the desync hash skips, or a test-side artifact. It stays classified as unproven until the trace catches one.
+
+### Partial and missing items (requirement 7)
+
+Every remaining partial or missing row was reviewed again. Each waits on one of the nine owner decisions or on two physical devices: 03.28 and 03.32 provisional values, 03.33 decision 8, 10.07 to 10.09 decision 2 (10.08: a rescued employee has no defined seniority to carry; choosing one is design), 10.32 decision 3, 11.30, 17.12 and 17.13 decision 1, 12.11 decision 4, 14.16 decision 5, 15.17 and 17.07 decision 6, 16.14 and 16.15 decision 7, and 17.04, 17.06, 17.08, 17.10, 17.11 and 17.22 two devices. 07.41, 07.42, 07.43, 16.46 and 01.11 were the incorrect rows, addressed above.
+
+### Commands and results
+
+Node 22, jsdom 26.1, three 0.128.0, peer and peerjs 1.5.5; Chrome for Testing 131 headless shell and Playwright 1.49.1 for the browser checks. `NODE_PATH` set to them; `CHROMIUM_PATH` to the headless shell. Negative controls ran on `git show 75b19cd:index.html`, and the self-review checks also on this build with the self-review fixes taken out.
+
+**Simulated (jsdom):**
+
+- `node --test *.test.cjs`: 163/163 (includes the checks that `index.html` carries `campaign-map.js`, `personnel.js`, `secrets.js` and `mystery.js` exactly).
+- `node tests/recovery-defects.cjs`: 11/11. On `75b19cd`: 2/11 (every finding's own case fails).
+- `node tests/recovery-combat.cjs`: 13/13. On `75b19cd`: 5/13 (the controls and the ownership and discharge checks pass; every Y4 rival take and Y5 second-attacker check fails, the barrel kick included).
+- `node tests/recovery-sweep.cjs`: 19/19. On `75b19cd`: 4/16 (sections C, D, H and I cannot run there, because they read state that build does not have, and count as failing; A, B, E, G, J and the ledger check fail; the two legacy F checks pass, as they should on the build that wrote that legacy). Self-review negative controls on this build with one fix taken out: without the leave-page record and the closed-run fixes, H and both I checks fail (14/17 at the time); without the result waiting on the waiting list, J fails (20 or 30 of 50 shards, or none); without the closing mark, the F legacy check fails (the waiting payout never lands).
+- `node tests/piece-activation.cjs`: 53/53, and 53/53 on `75b19cd` (a coverage sweep: the pieces already worked).
+- `node tests/lifecycle-sweep.cjs`: 87/87 (12 notes). Run before its two readings were updated, on the build of that moment, it failed exactly where expected: F's old "the oldest beyond 10,000 counts again" (the cap is gone) and, before the result-order fix, C's profile-save-only path (finding 9 above).
+- Earlier rounds' checks still hold: `followup-defects` 26/26, `reaudit-defects` 29/29, `rival-paths` 9/9, `node-content` 11/11, `rival-effects` ALL OK (119 pieces), `rival-sweep` ALL OK (119).
+- Every other jsdom suite passes on the final code: `rival-hits`, `coop-services` (68), `coop-services-online` (25), `group-online` (21), `group-modes` (108), `invasions` (64), `door-votes` (60), `door-votes-online` (19), `coop-bots`, `coop-workshop`, `coop-charms`, `coop-duos`, `pvp-settings` (28), `pvp-credit` (6), `batch3` (19), `batch4` (10), `run-resume`, `audit2-cases`, `secrets`, `revision`, `persistence`, `durable-rewards` (9), `durable-p09` (7), `profile-merge` (13), `risk`, `economy-p1` (5), `map-debt` (6), `personnel`, `mystery`, `arena`, `battle-equiv`, `services`, `service-counts`, `stops`, `rnd-limits`, `rnd-lounge`, `route-modes` (5), `map-progression`, `solo-smoke`, `map`, `nav`, `authority`, `result-sync`, `matches`, `matches` with `MODE=teams`, `coop-rejoin` (29), `duel-fallback`, `reconnect` (5), `possession`.
+- One-off failures, each passing every rerun: `stops` once loaded a Crucible area for the Trial Halls mini boss after a Plunge stretch (0 failures in 9 reruns on this build and 6 on `75b19cd`; not explained); `personnel` "16.09/16.10 impostor", the known random-route flake that also fails now and then on earlier builds (3/3 reruns pass); `coop-rejoin` "carry on without the third hero" ran one step early on a loaded computer, before the step the friend leaves at (the check now waits for that step; 4/4 since).
+
+**Automated Chromium:**
+
+Stopped partway at the owner's request ("no more tests"); what ran is reported as it stood.
+
+| Suite | Result | Notes |
+|---|---|---|
+| `three-fallback.cjs` | pass | CDN blocked, the site's copy of three.js used. |
+| `workshop.cjs` | 85/85 | |
+| `progression.cjs` | pass | |
+| `duos.cjs` | pass | |
+| `online.cjs` | pass | |
+| `modes-browser.cjs` (all modes) | stopped in its Teams section; 34 checks reached, 34 passed | Co-op 9/9 (8 samples, all agree), 3-way 6/6, Arena 7/7, Possession 6/6, PvPvE 5/5, Teams 1 reached. |
+| `modes-browser.cjs` `MODES=coop`, four earlier runs with tracing | 9/9 each | 29 samples, all agree. |
+| `duel-browser.cjs`, `rejoin-browser.cjs`, `webrtc-diag.cjs` | not run this round | Last results are in the follow-up section below (Duel 35/35 assisted, rejoin 34/34, network diagnostic). The settlement changes touch the Duel's payout path and the rejoin's run state, so these are untested on this build in Chromium. |
+
+**Public deployment:** GitHub's record for the commit with every change above is added in the next commit, which changes only this file.
+
+**Physical device:** none. No public play, two-device play or human play is claimed.
+
+### Remaining limitations
+
+- **Owner decisions.** None of the nine was answered. Provisional settings are unchanged.
+- **Y6 size.** Ledgers grow by about 9 bytes per finished run or counted match, without limit (options A to E above).
+- **Nothing writable anywhere.** Credits earned while neither this device nor the account accepts a write survive only while the page stays open; the browser asks before closing.
+- **Device gate.** Two-device cases, real internet and relay fallback, drift, phone layout, touch and camera recovery remain open.
+- **Co-op sample.** Unproven; tracing in place.
+- **Chromium coverage this round.** Duel, rejoin and the network diagnostic were not rerun on this build, and the modes suite stopped in its Teams section (owner's call to stop testing).
+- **01.11.** Balance is not judged; whether a rival's knockout should count as a kill for Adrenaline is an owner question.
+- **Not done:** comprehensive Testing 1 (not started, as asked).
+
+
 ## Follow-up fixes (BBI-Audit-2-Followup.md at 24a696c)
+
+*A record of that round. Where the recovery section above changes it (the 10,000-fingerprint limit is gone; a finished run is closed), the recovery section is current.*
 
 Implementation record for ChatGPT's independent follow-up audit [BBI-Audit-2-Followup.md](BBI-Audit-2-Followup.md) (79 verified, 22 partial, 2 missing, 3 incorrect of 106). Base `24a696c`. Commit: the one that adds this section (see the git log). Not an independent audit. Evidence is kept in five kinds and never mixed:
 

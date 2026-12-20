@@ -64,7 +64,7 @@ const { lab } = require("./lab-kit.cjs");
     }
     function read() {
       const o = X, t = o.t;
-      return { err: o.err, dmg: Math.round((o.hp0 - Math.max(0, t.hp)) * 10) / 10, step: t.stepId !== undefined && t.stepId === o.a.dashId, burn: (t.burn | 0), markT: Math.round((t.markT || 0) * 100) / 100, fDead: o.f ? !!o.f.dead : null };
+      return { err: o.err, dmg: Math.round((o.hp0 - Math.max(0, t.hp)) * 10) / 10, step: typeof dashHas === 'function' ? dashHas(t, 'stepId', o.a) : t.stepId !== undefined && t.stepId === o.a.dashId,   /* recovery Y5: the mark is per attacker */ burn: (t.burn | 0), markT: Math.round((t.markT || 0) * 100) / 100, fDead: o.f ? !!o.f.dead : null };
     }
     return { start, read };
   })()`);
