@@ -2,7 +2,7 @@
 
 ## Validation review fixes (BBI-Audit-2-Validation-Review.md at 82fe021)
 
-Implementation record for ChatGPT's independent review of `505b429` / `35a59dd` [BBI-Audit-2-Validation-Review.md](BBI-Audit-2-Validation-Review.md) (82 verified, 21 partial, 2 missing, 1 incorrect of 106; findings V1 to V5). Base `82fe021` (its `index.html` is `505b429`'s). Code commit: the one that adds this section; its SHA and the deployment line follow in the next commit. Not an independent audit. Evidence kinds, kept apart:
+Implementation record for ChatGPT's independent review of `505b429` / `35a59dd` [BBI-Audit-2-Validation-Review.md](BBI-Audit-2-Validation-Review.md) (82 verified, 21 partial, 2 missing, 1 incorrect of 106; findings V1 to V5). Base `82fe021` (its `index.html` is `505b429`'s). Code commit: `89fde5b` (rebased onto `88d4272`, which added the Audit 3 documents; no file in common); this file's deployment line follows in the next commit. Not an independent audit. Evidence kinds, kept apart:
 
 - **Simulated:** jsdom, the whole game in Node, on isolated device stores; the account is a stand-in reached through the same `claude.use` calls the game makes. Everything below is this kind unless it says otherwise.
 - **Automated Chromium:** real Chromium processes (Chrome for Testing 131 headless shell) on one cloud computer; multi-player suites link them over real WebRTC through a local PeerServer with relays off. Loopback networking only.
@@ -79,7 +79,7 @@ node tests/three-fallback.cjs ; node tests/progression.cjs ; node tests/duos.cjs
 | webrtc-diag | unchanged: a normal network connects; loopback only offers no ICE candidates, so no direct link | network shaping by the test |
 | three-fallback, progression, duos, online | pass | blocked CDN for three-fallback |
 
-**Public deployment:** recorded after the push (next commit).
+**Public deployment:** GitHub's record for `89fde5b`: the "pages build and deployment" run (50622317389) completed with success, and its `github-pages` deployment (id 8704095667) reached state success at 12:01:37 UTC on Dec 20 for https://skuhm.github.io/Baird-Bash-Inc./. `index.html` at `89fde5b` has SHA-256 `348add9b39017724db878868e9cb35179e1b788bd071ad3a31bf11a72564784c`, the build every result above ran on. The served bytes were not read here (the proxy refuses skuhm.github.io), so the served build's identity rests on GitHub's record only. This line was added in the next commit, which changes only this file.
 
 ### Remaining limitations
 
