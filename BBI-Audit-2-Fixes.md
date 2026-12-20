@@ -1,5 +1,141 @@
 # BBI Audit 2 · Fixes
 
+## Follow-up fixes (BBI-Audit-2-Followup.md at 24a696c)
+
+Implementation record for ChatGPT's independent follow-up audit [BBI-Audit-2-Followup.md](BBI-Audit-2-Followup.md) (79 verified, 22 partial, 2 missing, 3 incorrect of 106). Base `24a696c`. Commit: the one that adds this section (see the git log). Not an independent audit. Evidence is kept in five kinds and never mixed:
+
+- **Simulated:** jsdom, the whole game in Node, on isolated device stores. Everything below is this kind unless it says otherwise.
+- **Automated Chromium:** real Chromium processes (Chrome for Testing 131 headless shell, software WebGL) on one cloud computer; multi-player suites link them over real WebRTC through a local PeerServer with relays off.
+- **Assisted:** a test aid named in the row (seeded gold, a test-placed status). None of this round's new checks use one.
+- **Public deployment:** GitHub's own deployment record for the pushed commit. This computer cannot open the public site (the proxy refuses skuhm.github.io), so the served HTML's hash was not read.
+- **Physical device:** none.
+
+### The three defects, and one design for all of them
+
+Each starts from the audit's own counterexample, reproduced on `24a696c` before any change. New `tests/followup-defects.cjs` holds those counterexamples, their boundaries, reloads, merge orders and failure combinations: **26/26 on this build; 9/26 on `24a696c`** (17 fail, including all three counterexamples).
+
+| Item | Reproduced on 24a696c | Root cause | Change |
+|---|---|---|---|
+| X1 07.41 atomic settlement through recovery | The audit's steps: the boss payout and its defeat record refused, page closed; on reload the second recovery write refused: **30 shards saved, no defeat record**. With the first recovery write refused instead: the record saved without the payout. Also split: an encounter's events not next to each other in the live queue, and a shared run whose confirmed step fell between them. | The re-audit fix grouped an encounter only where its producers ran inside `wkBatch`. The device's waiting list, loaded after a reload, settled one event per write, and the live queue grouped only events that sat next to each other. | An event's encounter comes from its own key (run, zone count, room: `wkEnc`). Every settle path (the waiting list after a reload, the live queue, a run carried over) splits by encounter (`wkGroups`) and settles each encounter in one write (`wkSettleAll`, one `metaTry`). In a shared run an encounter waits until all its events are confirmed. |
+| X2 07.43 migration of 64 counted runs | An older save with ids old0..old63 and no fingerprints, count NEW (65), replay old0: **66, counted again**. With n older ids (63, 64, 65, 66, 130), the oldest n − 63 counted again (none of 63, 1 of 64, 67 of 130); both merge orders failed. | Fingerprinting was done after the list was cut to 64: `recordEnd` cut first, and loading (`takeEconomy`) and merging (`mergeSave`) cut an older list before any fingerprint existed. | `CampaignMap.endSeal(ended, endH)`: every id in a list is fingerprinted before the list is cut. Used by `recordEnd`, by loading and by both merge orders. Same code in `campaign-map.js` and `index.html`. |
+| X3 16.46 exactly-once competitive credit | 401 waiting wins, the first delivered again before a save: **402**. 401 and 483 waiting wins also counted repeats after a save and after a reload; a profile from an older build with 400 keys counted its oldest keys again; joined copies counted keys again. | "Counted" meant "among the profile's newest 400 keys". Applying 401 waiting wins pushed the first out, so its repeat counted. | The Personnel profile keeps a 9-character fingerprint of every counted key (`h`, the newest 10,000) beside the newest 400 in full. `Personnel.seen` checks both; `once`, `pfMatch` and the pending-list prune (`pfPvpPrune`) use it. An older profile's keys are fingerprinted before they are cut; two copies join their fingerprints. Same code in `personnel.js` and `index.html`. |
+
+**One design.** The three were the same fault in three places: a bounded list of "already counted" keys that forgot keys while something could still deliver them again, and settlement that could split one encounter across writes. Every exactly-once list in the save now keeps the newest keys in full **and** a fingerprint of every key that left (newest 10,000, the same two-lane hash everywhere), and is sealed before it is cut on load and merge:
+
+| Ledger | Kept in full | Now also |
+|---|---|---|
+| Counted runs (`META.ended` / `endH`) | 64 | fingerprints, sealed on load and both merge orders (X2) |
+| Profile keys (`META.pf.ids` / `h`) | 400 | fingerprints, sealed on load, joined on merge (X3) |
+| Workshop payout keys (`META.wk.sk` / `skH`) | 600 | fingerprints as keys leave and when an older or merged save holds more (sweep finding 1) |
+| Night custodian runs (`pf.reg.runs`) | 32 | counted by profile key and fingerprint (sweep finding 3) |
+| Secret Manager fights (`pf.sm.*.keys`) | 64 | counted by profile key and fingerprint |
+| Lifetime Assignment tally (`disc.tally.ids` / `h`) | 128 | fingerprints (sweep finding 4) |
+| A puzzle's solving runs (`disc.runs` / `runH`) | 32 | fingerprints (sweep finding 5) |
+| Mystery lasting grants (`mys.done` / `doneH`) | 256 | fingerprints (sweep finding 6) |
+
+And every settle path is one encounter per write (X1).
+
+### Lifecycle sweeps
+
+New `tests/lifecycle-sweep.cjs` attacks the whole lifecycle instead of single counterexamples (no separate breaker pass later). One play-through (a room payout, a boss payout with its defeat record, the run's result, competitive wins, a save) is the unit; its 9 durable writes are traced.
+
+| Section | What it does | This build | 24a696c |
+|---|---|---|---|
+| A crash | For the state after every one of the 9 writes (and before the first), a new page recovers, everything is delivered again, two more reloads. Every state seen (memory and saved copy) must be atomic and consistent; the end must equal the clean result exactly. | pass | pass |
+| B refusal | Each write refused in turn (1 to 12), then recovery, delivery again, reload; and every write refused. | pass | pass |
+| C stacked | A refused write, then the recovery page refusing its 1st, 2nd, both or all writes while everything is delivered again; a crash after each write of the recovery page; and (X1's path) every write refused from the j-th on, then two more pages refusing their 1st, 2nd, 3rd, 1st and 2nd, 2nd and 3rd, or all writes. | pass (7/7) | fails the save-only case: a payout saved without its defeat record, or the record without the payout (X1); the other C cases pass |
+| D waiting wins at the limits | 32, 33, 400, 401, 402 and 483 waiting wins on a blank profile and on a full 400-key history, crashed after the writes at each limit and after the save; every win delivered again; two reloads. | pass | fails: from 401 waiting wins a repeat counts twice (X3), and at every count a win delivered again after a reload goes back on the device's waiting list until the next save |
+| E migration | Saves written by the real older builds `0b4b95c` (before run fingerprints, 32-win waiting list) and `24a696c`: 63, 64 and 65 counted runs, 400 saved wins, 32 to 402 waiting wins, a boss payout still waiting; loaded here clean, with the first saves refused, and crashed after the first write; everything delivered again; a reload. Also a `0b4b95c` save that counted a run on `24a696c` before coming here. | 58/58 | (generates saves with the old builds) |
+| F fingerprint limits | 9,999, 10,000, 10,001, 10,064 and 10,065 counted runs and profile keys: exactly the oldest beyond 10,000 count again, a sample of kept ones never; 100,000 ids, no collision. | pass | runs pass; profile keys fail (no fingerprints: 58 of 60 kept keys counted again) |
+| G retention and resume | A run resumed after 599, 600, 601 and 2,000 later payout keys; a run past the 300 retired-run list; the custodian after 32 runs; a Manager fight after 64; an Assignment after 128; a puzzle solve after 32 runs; a Mystery grant after 256. | 13/13 | 4/13 |
+
+**What the sweeps found (all fixed in this round):**
+
+1. A run resumed after 600 later Workshop payout keys was paid again for what it had already been paid (a boss replayed paid 20 shards). Reachable: a saved solo run is not replaced by co-op runs played as a guest, and those runs' keys push its keys out. A run whose id had left the 300-run retired list was paid again too.
+2. (Same fix as 1.) A save holding more than 600 payout keys (an older or merged copy) lost the oldest without a fingerprint on load.
+3. The night custodian could be met a second time in a run older than its 32 kept runs (stage and reward again).
+4. A lifetime Assignment counted again after 128 later ones.
+5. A puzzle solve counted as a new solving run again after 32 later runs.
+6. A Mystery lasting grant (discovery, cast count, reputation) was given again once 256 later grants pushed its key out.
+
+**What still breaks, and is documented rather than changed:**
+
+- Beyond the newest 10,000 fingerprints in any ledger, the oldest count again if delivered again (F shows exactly the oldest). About 90 KB per full list; the six lists that can reach it come to about 540 KB at most together, under the browser's storage and the account document's 1 MB limit. The collision chance of a 9-character fingerprint among 10,000 is negligible (none among 100,000 in F); a collision would make one new key count as already counted.
+- What an older build had already forgotten cannot come back: a `0b4b95c` save with 65 counted runs no longer knows its first run; `0b4b95c` kept 32 waiting wins, so wins beyond that were lost before this build sees the save; and a `0b4b95c` save that counted a run on the builds deployed from `67850fc` through `24a696c` had already lost one old run's record there (X2). E reports each of these as a note.
+- The current run's own keys are still exempt from the retired-run check (so a resumed run can earn its new rooms); its replayed keys are covered by the fingerprints, up to 10,000.
+
+### 01.11 Build effects against rival heroes
+
+- New `tests/rival-effects.cjs`: all 119 pieces, offense in five scenarios (clean, primed with burn, shock, chill and mark, charged, a kill, a combo) with chance effects forced on and off, against a foe and against a rival hero, measuring damage now and over time, area damage, knockback, every status and its length and stacks, and the attacker's health, gold, Chain, Adrenaline and Soak; defense in three scenarios against a foe's hit and a rival's hit. Result: no fixture drift (0 of 119); 84 pieces show effects on a foe and 84 on a rival; every effect on a foe is also on a rival; 4 defensive changes (Glass Cannon, the Feet Inspiration, Iron and Angel Masteries) go the same way for both. 32 pieces show no measurable effect in this fixture (boss or guard only: crow, giant, slayer, crusher; kill or economy: piggy, clover, midas, thirst, momentum, frenzy, kiln, cutthroat, pall; self or mobility: dodge, quickdraw, fleet, stout, scholar, arc; stacking or timing beyond the fixture: hot, step, chamber, deepwater, feedback, battery, ashbrand, coldread, rebound, groundwire, clean, boots, devotion; Shadow Step and Heavy Boots are shown by `rival-paths.cjs` below). **This test also passes on `24a696c`**, because it hits the target directly; it is a sweep, not the regression for the fixes below.
+- New `tests/rival-paths.cjs` runs each indirect path that was missing for rivals, with and without the piece, on a foe and on a rival standing in the same place: Fire Trail's flames on the ground, a dash through the target with Shadow Step, a dash through with Blade Dash, Undertow's wave at the end of a dash, the landing stomp with Heavy Boots (shown with Execute) and with Still Water, Contagion's burn passed on by a dying foe, Death Mark jumping from a dying foe, and Grudge's one held mark. **9/9 reach a rival on this build; 0/9 on `24a696c`.**
+- Game changes (each marked "Audit 2 01.11 (follow-up)"): the leap stomp on a rival passes Heavy Boots (finisher) and Still Water like the stomp on a foe; the top-down dash loops (Shadow Step and the dash synergies, Blade Dash) and the side-view dash loop include hostile heroes, Blade Dash through a hero goes through the rival hit path; flames remember whose Fire Trail they are and burn that hero's rivals as they burn foes, at that hero's rank; Undertow's wave, Contagion, Death Mark and Grudge include hostile heroes.
+- **Owner question, not changed:** Adrenaline (and the Duos snuff, dance, sstep, redline, lowtide, switchboard that grant it) triggers on a foe's kill but not on a rival's knockout, because a knockout is not a kill in the game. Whether a knockout should count is a design decision.
+- Not probed: the side-view dash path (the change is the same as the top-down one).
+
+### 06.15 Reproducible node content
+
+New `tests/node-content.cjs`, 11 checks: the same run id builds the same map (solo and shared), different ids differ; every node's content is the same after the run's random streams moved on and reading it moves neither (merchant, stretch, lounge, mini, Break Room, R&D, boss, Mystery, Chairman, Lost and Found, detour); distinct seeds and shelves; the same content on a new page; in a shared run of three heroes the same content for all, the Closet's first shelf being the first hero's solo shelf and each other hero their own; the same on another phone; the Break Room's activities are the node's whatever the Workshop and its amenities follow the player's own Workshop alone (none in a shared run); every Assignment's zone and Room count and every Manager and Director are the node's. **11/11 on this build; 8/11 on `24a696c`** (path, reload and another phone failed: a node's first shelf drew from the run's own random streams). Change: `seedRoll(seed, fn)` gives a roll streams from the node's seed alone; the first shelf uses it. Personal inputs held fixed in the check (they change content by design): Inspiration, the build's powers, Charms, families and gold.
+
+### Network: why ChatGPT's independent clients never connected
+
+New `tests/webrtc-diag.cjs` (automated Chromium) runs the game's own host and join in two real Chromium processes, through the same local broker with relays off, in three networks:
+
+| Network | Broker sees both | ICE candidates offered | Guest accepted |
+|---|---|---|---|
+| This computer's normal network, as `tests/cdp-kit.cjs` runs | yes | host addresses | yes |
+| Same, Chrome's default (local addresses hidden as `.local` names) | yes | `.local` names | yes |
+| A network namespace with only loopback (`unshare -n`), with and without `--allow-loopback-in-peer-connection`, with and without `.local` names (4 runs) | yes (2 connections) | **none at all** | no; the game says "The direct link did not open (2 tries timed out). The backup relay could not load on this device" |
+
+ChatGPT's result (broker open, inbound attempts, zero direct opens, a loopback-enabled retry also stalling) is exactly the loopback-only row. A browser with no usable network interface and no relay cannot open a WebRTC connection; the game's signalling worked and it reported the failure correctly. This is an environment limit, not a game defect. Real internet and relay fallback are still not tested (the device gate). `tests/cdp-kit.cjs` now takes `WEBRTC_MDNS=1` (keep Chrome's default) and `CHROME_EXTRA` (more flags) for this diagnostic; its default is unchanged, so the earlier rejoin evidence stands as it was.
+
+### Partial and missing items
+
+Every remaining partial or missing row was reviewed. Beyond 01.11 and 06.15 above, each waits on one of the nine owner decisions or on two physical devices, exactly as listed in the re-audit section below (03.28 and 03.32 provisional values, 03.33 decision 8, 10.07 to 10.09 decision 2, 10.32 decision 3, 11.30 and 17.13 decision 1, 12.11 decision 4, 14.16 decision 5, 15.17 and 17.07 decision 6, 16.14 and 16.15 decision 7, 17.12 decision 1; 17.04, 17.06, 17.08, 17.10, 17.11 and 17.22 the device gate). 10.08 in detail: a rescued employee has a species (from the rescue) and a job (from the zone's profession) but no source for a seniority in the approved documents; giving it one would answer decision 2. No provisional setting was changed.
+
+### Commands and results
+
+Node 22, jsdom 26.1, three 0.128.0, peer and peerjs 1.5.5; Chrome for Testing 131 headless shell and Playwright 1.49.1 for the browser checks. `NODE_PATH` set to them; `CHROME_PATH` / `CHROMIUM_PATH` to the headless shell. Before results were run on `git show 24a696c:index.html` (and `0b4b95c` for E's saves).
+
+**Simulated (jsdom):**
+
+- `node --test *.test.cjs`: 163/163 (includes the checks that `index.html` carries `campaign-map.js`, `personnel.js`, `secrets.js` and `mystery.js` exactly).
+- `node tests/followup-defects.cjs`: 26/26. On `24a696c`: 9/26.
+- `node tests/lifecycle-sweep.cjs`: 87/87 (12 notes, listed under Remaining limitations). On `24a696c` (sections A to D, F, G; E only uses the old builds to write saves): A and B pass; C fails X1's save-only path; D fails; F fails for profile keys; G 4/13.
+- `node tests/rival-paths.cjs`: 9/9. On `24a696c`: 0/9.
+- `node tests/rival-effects.cjs`: ALL OK (119 pieces). Also ALL OK on `24a696c`; a sweep, not the regression for the fixes.
+- `node tests/node-content.cjs`: 11/11. On `24a696c`: 8/11.
+- `node tests/reaudit-defects.cjs`: 29/29 (the earlier re-audit's checks still hold).
+- All 50 other jsdom suites pass on the final code: `rival-sweep` (119), `rival-hits`, `coop-services` (68), `coop-services-online` (25), `group-online` (21), `group-modes` (108), `invasions` (64), `door-votes` (60), `door-votes-online` (19), `coop-bots`, `coop-workshop`, `coop-charms`, `coop-duos`, `pvp-settings` (28), `pvp-credit` (6), `batch3` (19), `batch4` (10), `run-resume`, `secrets`, `audit2-cases`, `arena` (47), `revision`, `persistence`, `durable-rewards` (9), `durable-p09` (7), `profile-merge` (13), `risk`, `economy-p1` (5), `map-debt` (6), `personnel`, `mystery`, `map-progression`, `battle-equiv`, `services`, `service-counts`, `stops`, `rnd-limits`, `rnd-lounge`, `route-modes` (5), `result-sync`, `solo-smoke`, `map`, `nav`, `authority`, `matches`, `MODE=teams matches`, `duel-fallback` (6), `coop-rejoin` (29), `possession`, `reconnect` (5). `mystery`, `persistence`, `profile-merge`, `coop-services`, `run-resume` and `durable-rewards` were run again after the last change (a Mystery profile keeps its old shape until it has a fingerprint).
+- One pre-existing flake seen earlier in this work and unchanged: `personnel.cjs` "16.09/16.10 impostor" fails now and then on `24a696c` too (a random route); it passed in both full runs here.
+
+**Automated Chromium** (Chrome for Testing 131 headless shell, software WebGL, one computer; multi-player suites over real WebRTC through a local PeerServer, relays off):
+
+| Suite | Result | Notes |
+|---|---|---|
+| `webrtc-diag.cjs` (new) | pass | The three networks above: connects on the normal network with and without `.local` names; on a loopback-only network both browsers reach the broker, offer no ICE candidates, and the guest is never accepted. |
+| `three-fallback.cjs` | pass | CDN blocked, the site's copy of three.js used. |
+| `workshop.cjs` | 85/85 | |
+| `progression.cjs` | pass | |
+| `duos.cjs` | pass | |
+| `online.cjs` | pass | |
+| `duel-browser.cjs` | 35/35 | Assisted, as before: the shop gold is seeded and the burn on the visitor is put on by the test. |
+| `rejoin-browser.cjs` (`ROUNDS=2`) | 34/34 on the second run | The first run: 33/34. In one 9 s cut round the friend had not yet taken their opening Inspiration when the test read their build, so "keeps the build it had" (which needs an Inspiration to compare) failed; the rejoin itself and every other check in that run passed. |
+| `modes-browser.cjs` | 38/39 in the full run | Co-op: one sample out of seven differed between the two browsers, while the game's own desync check in the same run reported none ("no desync, no error, no page error" passed). The Co-op section was run four more times: every sample agreed in all four; one of them failed "each player made their own picks" because both pilots took the same power (the same pilot coincidence the Task 18 audit saw once). The cause of the one differing sample was not found: the log cut the record short. Listed under Remaining limitations. 3-way, PvPvE, Possession, Arena and Teams (4 browsers) all passed. |
+
+**Public deployment:** GitHub's deployment record is read after this commit is pushed; the result is in the next commit's line here and in the handoff. The local `index.html` of this commit has SHA-256 `ff4451f92d0e5d84e7a0662836c5337d24bbafdb86a94720ac202cecba12fb19`, for comparison with the served page by anyone who can open it.
+
+**Physical device:** none. No public play, two-device play or human play is claimed.
+
+### Remaining limitations
+
+- **Owner decisions.** None of the nine was answered. Provisional settings are unchanged (Unrestricted 6, Earn on Hit 6, 90-second checkpoint rounds and the other defaults listed in earlier sections).
+- **Device gate.** Two-device cases 17.04, 17.06, 17.08, 17.10, 17.11 and 17.22, real internet and relay fallback, drift, phone layout, touch and camera recovery remain open; the network diagnostic shows why a sandbox without a usable network interface cannot stand in for them.
+- **Fingerprint limits.** Each exactly-once list forgets beyond its newest 10,000 fingerprints (about 90 KB each); the oldest then count again if delivered again. What older builds had already forgotten (a `0b4b95c` save's 65th-oldest run, waiting wins beyond its 32, one old run's record in a `0b4b95c` save that counted a run on the builds deployed from `67850fc` through `24a696c`) cannot be restored.
+- **01.11.** 32 pieces show no measurable effect in the fixture (grouped above), so their behaviour against rivals is shown only by the damage sweep; balance is not judged; whether a rival's knockout should count as a kill for Adrenaline is an owner question; the side-view dash change is not probed.
+- **06.15.** Personal inputs (Inspiration, powers, Charms, families, gold) change node content by design and are held fixed in the check.
+- **Chromium Co-op sample.** One sample in one of five Co-op runs differed between the two browsers with no desync reported by the game; not reproduced, cause not found.
+- **Not done:** comprehensive Testing 1 (not started, as asked).
+
 ## Re-audit fixes (BBI-Audit-2-Reaudit.md at 2b6bf7c)
 
 Implementation record for the independent re-audit [BBI-Audit-2-Reaudit.md](BBI-Audit-2-Reaudit.md) (76 verified, 23 partial, 2 missing, 5 incorrect of 106). Base `0b4b95c` (main after the re-audit and the runtime checks' rejoin test fixes). Commit: the one that adds this section (see the git log). Not an independent audit. Every check named here is automated: jsdom checks are simulation, and the Chromium checks are two real Chromium processes on one computer, not physical devices, not the public site and not human play.

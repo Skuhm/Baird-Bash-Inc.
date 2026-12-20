@@ -861,16 +861,24 @@ const CampaignMap = (() => {
     for (const h of endHList(a).concat(endHList(b))) if (!seen.has(h)) { seen.add(h); out.push(h); }
     return out.slice(-END_H_MAX).join('');
   }
+  // Audit 2 follow-up X2: every run id in ended has its fingerprint in endH before any id can leave ended. A save from an older build
+  // brings ids with no fingerprints (and a merged list can hold more than 64): all of them are fingerprinted first, then the list is cut,
+  // so an id that was in the save is never forgotten (it used to be cut before it was fingerprinted). Fingerprints of ids sealed this way
+  // go in front (older than any counted since). Used by recordEnd and by the game wherever a save's ended list is read or joined
+  function endSeal(ended, endH) {
+    const ids = (Array.isArray(ended) ? ended : []).filter((x, i, l) => typeof x === 'string' && x && l.indexOf(x) === i);
+    const known = new Set(endHList(endH)); let add = '';
+    for (const id of ids) { const h = endHash(id); if (!known.has(h)) { known.add(h); add += h; } }
+    return { ended: ids.slice(-64), endH: add ? endHJoin(add, endH) : endHJoin(endH, '') };
+  }
   function recordEnd(saveData, run) {
-    const d = saveData || {}, S = { runs: confirmedWins(d.runs), wins: confirmedWins(d.wins), ended: (Array.isArray(d.ended) ? d.ended : []).filter(x => typeof x === 'string').slice(-64), endH: endHJoin(d.endH, '') };
-    const have = () => new Set(endHList(S.endH));
-    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0 || have().has(endHash(run.runId))) return { save: S, counted: false, won: false };
+    const d = saveData || {}, sealed = endSeal(d.ended, d.endH);
+    const S = { runs: confirmedWins(d.runs), wins: confirmedWins(d.wins), ended: sealed.ended, endH: sealed.endH };
+    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0 || endHList(S.endH).indexOf(endHash(run.runId)) >= 0) return { save: S, counted: false, won: false };
     const won = run.end === 'win';
     S.runs++; if (won) S.wins++;
     S.ended.push(run.runId); if (S.ended.length > 64) S.ended.splice(0, S.ended.length - 64);
-    const known = have(); let add = '';
-    for (const id of S.ended) { const h = endHash(id); if (!known.has(h)) { known.add(h); add += h; } }
-    S.endH = endHJoin(S.endH, add);
+    S.endH = endHJoin(S.endH, endHash(run.runId));
     return { save: S, counted: true, won };
   }
 
@@ -952,7 +960,7 @@ const CampaignMap = (() => {
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,
-    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHJoin, svg, svgY, hash, rng,
+    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHash, endHList, endHJoin, endSeal, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignMap;

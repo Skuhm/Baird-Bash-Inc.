@@ -292,32 +292,47 @@ const CampaignSecrets = (() => {
   /* ----- milestones: cleared versus skipped, reusable for later Endless milestones (Phase 7) -----
      ev = { kind ('assignment' or any milestone name), id (unique per run), skipped, payout, credit, wager }.
      A skipped milestone grants no payout, no progression credit and completes no Wager. Each id counts once. */
+  /* Audit 2 follow-up (lifecycle sweep): a key that leaves a bounded list (the tally's 128 ids, a puzzle's 32 solving runs) keeps a
+     9-character fingerprint (the newest H_MAX, about 90 KB at most), so a milestone or a solve delivered again after it left counts once.
+     The same two-lane hash as the run-end and Personnel fingerprints; an older profile's lists are sealed before they are cut */
+  const H_LEN = 9, H_MAX = 10000;
+  function keyH(id) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; const t = String(id);
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
+    return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(H_LEN, '0');
+  }
+  function hList(t) { if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return []; const out = []; for (let i = 0; i + H_LEN <= t.length; i += H_LEN) out.push(t.slice(i, i + H_LEN)); return out; }
+  function hJoin(a, b) { const seen = new Set(), out = []; for (const x of hList(a).concat(hList(b))) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.slice(-H_MAX).join(''); }
+  function hSeal(h, ids) { const known = new Set(hList(h)); let add = ''; for (const k of ids) { const x = keyH(k); if (!known.has(x)) { known.add(x); add += x; } } return add ? hJoin(add, h) : hJoin(h, ''); }
+  function hHas(h, key) { return hList(h).indexOf(keyH(key)) >= 0; }
   function milestone(ledger, ev) {
     const L = ledger && typeof ledger === 'object' ? clone(ledger) : {};
-    L.cleared = L.cleared || {}; L.skipped = L.skipped || {}; L.ids = Array.isArray(L.ids) ? L.ids : [];
+    L.cleared = L.cleared || {}; L.skipped = L.skipped || {}; L.ids = Array.isArray(L.ids) ? L.ids : []; L.h = typeof L.h === 'string' ? L.h : '';
     const e = ev || {}, kind = String(e.kind || 'assignment'), id = String(e.id || '');
     const none = { payout: 0, credit: 0, wager: false };
-    if (!id || L.ids.indexOf(kind + ':' + id) >= 0) return { ledger: L, counted: false, grant: none };
-    L.ids.push(kind + ':' + id); if (L.ids.length > 128) L.ids.splice(0, L.ids.length - 128);
+    if (!id || L.ids.indexOf(kind + ':' + id) >= 0 || hHas(L.h, kind + ':' + id)) return { ledger: L, counted: false, grant: none };
+    L.ids.push(kind + ':' + id); L.h = hJoin(L.h, keyH(kind + ':' + id)); if (L.ids.length > 128) L.ids.splice(0, L.ids.length - 128);
     const bag = e.skipped ? L.skipped : L.cleared; bag[kind] = (bag[kind] | 0) + 1;
     return { ledger: L, counted: true, grant: e.skipped ? none : { payout: +e.payout || 0, credit: +e.credit || 0, wager: !!e.wager } };
   }
 
   /* ----- the profile: what a player has found, kept between runs (META.disc in the game) ----- */
   function blank() {
-    return { v: VERSION, found: {}, runs: {}, mast: {}, memo: [], env: {}, rescued: [], cross: { pick: 'mundane' }, tally: { cleared: {}, skipped: {}, ids: [] } };
+    return { v: VERSION, found: {}, runs: {}, mast: {}, memo: [], env: {}, rescued: [], cross: { pick: 'mundane' }, tally: { cleared: {}, skipped: {}, ids: [], h: '' }, runH: '' };
   }
   function clean(d) {
     const P = blank(); if (!d || typeof d !== 'object') return P;
     const n = v => (typeof v === 'number' && isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
     if (d.found && typeof d.found === 'object') for (const k in d.found) if (BY[k]) { const f = d.found[k] || {}; P.found[k] = { at: n(f.at), n: n(f.n) }; }
-    if (d.runs && typeof d.runs === 'object') for (const k in d.runs) if (PUZZLES[k] && Array.isArray(d.runs[k])) P.runs[k] = d.runs[k].filter(x => typeof x === 'string' && x.length < 48).slice(-CAP.runs);
+    { const more = [];
+      if (d.runs && typeof d.runs === 'object') for (const k in d.runs) if (PUZZLES[k] && Array.isArray(d.runs[k])) { const all = d.runs[k].filter(x => typeof x === 'string' && x.length < 48); for (const r of all) more.push(k + ':' + r); P.runs[k] = all.slice(-CAP.runs); }
+      P.runH = hSeal(d.runH, more); }   // follow-up: sealed, then cut
     if (d.mast && typeof d.mast === 'object') for (const k in d.mast) if (PUZZLES[k]) { const m = d.mast[k] || {}; P.mast[k] = { n: n(m.n), best: typeof m.best === 'number' && isFinite(m.best) ? m.best : 0 }; }
     if (Array.isArray(d.memo)) P.memo = d.memo.filter(k => Number.isInteger(k) && k >= 0 && k < PUZZLES.dials.code.length).filter((k, i, a) => a.indexOf(k) === i);
     if (d.env && typeof d.env === 'object') for (const k in d.env) if (ENV[k]) P.env[k] = Math.min(99, n(d.env[k]));
     if (Array.isArray(d.rescued)) P.rescued = d.rescued.filter(x => x && typeof x === 'object' && typeof x.z === 'string' && x.z.length < 16).map(x => ({ z: x.z, vi: n(x.vi) % 8, sp: x.sp === 'yokai' ? 'yokai' : 'employee', job: typeof x.job === 'string' && x.job.length < 24 ? x.job : null, run: typeof x.run === 'string' ? x.run.slice(0, 48) : '' })).slice(-CAP.rescued);
     if (d.cross && typeof d.cross === 'object' && CROSS.some(c => c.id === d.cross.pick)) P.cross.pick = d.cross.pick;
-    if (d.tally && typeof d.tally === 'object') P.tally = { cleared: Object.assign({}, d.tally.cleared || {}), skipped: Object.assign({}, d.tally.skipped || {}), ids: Array.isArray(d.tally.ids) ? d.tally.ids.filter(x => typeof x === 'string').slice(-128) : [] };
+    if (d.tally && typeof d.tally === 'object') { const all = Array.isArray(d.tally.ids) ? d.tally.ids.filter(x => typeof x === 'string') : []; P.tally = { cleared: Object.assign({}, d.tally.cleared || {}), skipped: Object.assign({}, d.tally.skipped || {}), ids: all.slice(-128), h: hSeal(d.tally.h, all) }; }
     return P;
   }
   // a puzzle solved in a run: Discovery the first time (kept, win or lose), Proficiency once solved on PUZZLES[x].proficiency separate runs
@@ -327,7 +342,7 @@ const CampaignSecrets = (() => {
     const f = P.found[sid] || (P.found[sid] = { at: 0, n: 0 });
     const runs = P.runs[S.puzzle] || (P.runs[S.puzzle] = []);
     let newRun = false;
-    if (typeof runId === 'string' && runId && runs.indexOf(runId) < 0) { runs.push(runId); if (runs.length > CAP.runs) runs.splice(0, runs.length - CAP.runs); newRun = true; f.n++; }
+    if (typeof runId === 'string' && runId && runs.indexOf(runId) < 0 && !hHas(P.runH, S.puzzle + ':' + runId)) { runs.push(runId); P.runH = hJoin(P.runH, keyH(S.puzzle + ':' + runId)); if (runs.length > CAP.runs) runs.splice(0, runs.length - CAP.runs); newRun = true; f.n++; }
     if (first) f.at = Object.keys(P.found).length;
     const need = PUZZLES[S.puzzle].proficiency || 0;
     const proficient = !!need && runs.length >= need, nowProficient = proficient && newRun && runs.length === need;
@@ -433,7 +448,8 @@ const CampaignSecrets = (() => {
     const rk = x => x.z + '|' + x.run + '|' + x.vi;
     o.rescued = Q.rescued.filter(x => !o.rescued.some(y => rk(y) === rk(x))).concat(o.rescued).slice(-CAP.rescued);
     for (const bag of ['cleared', 'skipped']) for (const k in Q.tally[bag]) o.tally[bag][k] = Math.max(o.tally[bag][k] | 0, Q.tally[bag][k] | 0);
-    o.tally.ids = join(o.tally.ids, Q.tally.ids, 128);
+    o.tally.ids = join(o.tally.ids, Q.tally.ids, 128); o.tally.h = hJoin(hSeal(o.tally.h, o.tally.ids), Q.tally.h);   // follow-up: both copies' fingerprints
+    o.runH = hJoin(o.runH, Q.runH);
     return clean(o);
   }
 

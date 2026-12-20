@@ -9,7 +9,7 @@ const CHROME = process.env.CHROME_PATH || "chrome-headless-shell";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function setup(build) {
   const port = 19000 + Math.floor(Math.random() * 9000);
-  PeerServer({ port, host: "127.0.0.1", path: "/room" });
+  const broker = PeerServer({ port, host: "127.0.0.1", path: "/room" });
   const html = fs.readFileSync(build, "utf8").replace(/const RELAYS = \[.*?\];/, "const RELAYS = [];");
   const peerjs = fs.readFileSync(require.resolve("peerjs").replace(/[^/]+$/, "peerjs.min.js"), "utf8") +
     '\nwindow.Peer=class extends window.Peer{constructor(id){const opts={host:"127.0.0.1",port:' + port + ',path:"/room",secure:false,config:{iceServers:[]}};super(...(typeof id==="string"?[id,opts]:[opts]))}}';
@@ -27,7 +27,7 @@ async function setup(build) {
     a.writeHead(404); a.end("");
   });
   await new Promise((r) => web.listen(port + 2, "127.0.0.1", r));
-  return { url: "http://127.0.0.1:" + (port + 2) + "/", web };
+  return { url: "http://127.0.0.1:" + (port + 2) + "/", web, broker };
 }
 let nextPort = 9300 + Math.floor(Math.random() * 500);
 async function client(label, url, init) {
@@ -35,7 +35,9 @@ async function client(label, url, init) {
   fs.rmSync(dir, { recursive: true, force: true });
   const proc = spawn(CHROME, ["--remote-debugging-port=" + dport, "--user-data-dir=" + dir, "--no-sandbox", "--no-proxy-server", "--window-size=560,380",
     "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
-    "--disable-backgrounding-occluded-windows", "--disable-features=WebRtcHideLocalIpsWithMdns", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+    "--disable-backgrounding-occluded-windows"].concat(process.env.WEBRTC_MDNS === "1" ? [] : ["--disable-features=WebRtcHideLocalIpsWithMdns"], (process.env.CHROME_EXTRA || "").split(" ").filter(Boolean), ["about:blank"]), { stdio: ["ignore", "ignore", "pipe"] });
+  /* WebRtcHideLocalIpsWithMdns off: Chrome then offers its local address as an ICE candidate instead of a random .local name that only a
+     working multicast DNS can resolve (a sandboxed computer has none). WEBRTC_MDNS=1 keeps Chrome's default, and CHROME_EXTRA adds flags (both for tests/webrtc-diag.cjs) */
   proc.stderr.on("data", () => {});
   let list = null;
   for (let i = 0; i < 100 && !list; i++) { await sleep(100); try { list = await (await fetch("http://127.0.0.1:" + dport + "/json/list")).json(); } catch (e) { list = null; } }

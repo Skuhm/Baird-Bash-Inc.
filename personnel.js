@@ -70,9 +70,24 @@ const Personnel = (() => {
 
   /* ----- the profile ----- */
   function blank() {
-    return { v: VERSION, enc: {}, reg: { stage: 0, met: 0, last: '', choice: '', runs: [] }, unm: 0, spirit: 0, sm: {}, acc: {}, c: {}, ids: [],
+    return { v: VERSION, enc: {}, reg: { stage: 0, met: 0, last: '', choice: '', runs: [] }, unm: 0, spirit: 0, sm: {}, acc: {}, c: {}, ids: [], h: '',
       titles: [], title: '', learned: {}, cons: { found: {}, seen: {}, miss: [] }, hist: [], fn: {} };
   }
+  /* Audit 2 follow-up X3 (16.46): ids keeps the newest 400 counted keys in full; h keeps a 9-character fingerprint of every counted key
+     (H_MAX of them, about 90 KB at most), so a key delivered again after 400 others still counts once (401 waiting competitive wins and
+     a repeat of the first used to count 402). Every key in ids is fingerprinted before any can leave it, a profile from an older build
+     included (clean seals its ids first), and two copies join their fingerprints. The same two-lane hash as the run-end fingerprints */
+  const H_LEN = 9, H_MAX = 10000;
+  function keyH(id) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; const t = String(id);
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
+    return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(H_LEN, '0');
+  }
+  function hList(t) { if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return []; const out = []; for (let i = 0; i + H_LEN <= t.length; i += H_LEN) out.push(t.slice(i, i + H_LEN)); return out; }
+  function hJoin(a, b) { const seen = new Set(), out = []; for (const x of hList(a).concat(hList(b))) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.slice(-H_MAX).join(''); }
+  function hSeal(h, ids) { const known = new Set(hList(h)); let add = ''; for (const k of ids) { const x = keyH(k); if (!known.has(x)) { known.add(x); add += x; } } return add ? hJoin(add, h) : hJoin(h, ''); }
+  // has this key been counted (in full among the newest 400, or by its fingerprint)?
+  function seen(P, key) { const p = P || {}; return (Array.isArray(p.ids) && p.ids.indexOf(key) >= 0) || hList(p.h).indexOf(keyH(key)) >= 0; }
   const ACC_IDS = () => ACC.map(a => a.id);
   function clean(d) {
     const o = blank();
@@ -90,7 +105,12 @@ const Personnel = (() => {
     }
     if (d.acc && typeof d.acc === 'object') for (const k in d.acc) if (isStr(k, 30)) o.acc[k] = 1;   // unknown ids kept: a newer build's survive
     if (d.c && typeof d.c === 'object') for (const k in d.c) if (isStr(k, 30)) o.c[k] = int(d.c[k], 0, 1e7);
-    o.ids = (Array.isArray(d.ids) ? d.ids : []).filter(x => isStr(x, 90)).slice(-400);
+    { const all = (Array.isArray(d.ids) ? d.ids : []).filter(x => isStr(x, 90)), more = [];   // follow-up X3: sealed, then cut
+      /* follow-up lifecycle sweep: the custodian's runs (32 kept) and each Manager's fight keys (64 kept) are fingerprinted too, so one
+         delivered again after they left their lists (a resumed run, a replayed shared step) counts once; an older profile's lists are sealed */
+      if (d.reg && Array.isArray(d.reg.runs)) for (const r of d.reg.runs) if (isStr(r, 60)) more.push('reg:' + r);
+      if (d.sm && typeof d.sm === 'object') for (const k in d.sm) { const s = d.sm[k]; if (BY_SM[k] && s && Array.isArray(s.keys)) for (const x of s.keys) if (isStr(x, 80)) more.push('sm:' + k + ':' + x); }
+      o.h = hSeal(hSeal(d.h, more), all); o.ids = all.slice(-400); }
     o.titles = (Array.isArray(d.titles) ? d.titles : []).filter(x => isStr(x, 30)).filter((x, i, l) => l.indexOf(x) === i).slice(0, 64);
     o.title = isStr(d.title, 30) && o.titles.indexOf(d.title) >= 0 ? d.title : '';
     if (d.learned && typeof d.learned === 'object') for (const k in d.learned) if (isStr(k, 30)) o.learned[k] = 1;
@@ -106,7 +126,7 @@ const Personnel = (() => {
     return o;
   }
   // a counted event: true the first time this key is seen (keys survive reloads, so a repeated settle adds nothing)
-  function once(P, key) { if (P.ids.indexOf(key) >= 0) return false; P.ids.push(key); if (P.ids.length > 400) P.ids.splice(0, P.ids.length - 400); return true; }
+  function once(P, key) { if (seen(P, key)) return false; P.ids.push(key); P.h = hJoin(P.h, keyH(key)); if (P.ids.length > 400) P.ids.splice(0, P.ids.length - 400); return true; }
   function bump(prof, stat, n, key) {
     const P = clean(prof);
     if (key && !once(P, 'c:' + stat + ':' + key)) return { prof: P, counted: false };
@@ -153,8 +173,8 @@ const Personnel = (() => {
   // the night custodian: one meeting per run. help moves the stage on and gives that stage's reward; pass keeps the stage, remembered
   function meet(prof, choice, runId) {
     const P = clean(prof), R = P.reg, run = String(runId || '').slice(0, 60);
-    if (!run || R.runs.indexOf(run) >= 0 || R.stage >= REGULAR.stages.length || (choice !== 'help' && choice !== 'pass')) return { prof: P, ok: false, stage: R.stage, gave: [] };
-    R.runs.push(run); R.runs = R.runs.slice(-32); R.met++; R.last = run; R.choice = choice;
+    if (!run || R.runs.indexOf(run) >= 0 || seen(P, 'reg:' + run) || R.stage >= REGULAR.stages.length || (choice !== 'help' && choice !== 'pass')) return { prof: P, ok: false, stage: R.stage, gave: [] };
+    R.runs.push(run); R.runs = R.runs.slice(-32); once(P, 'reg:' + run); R.met++; R.last = run; R.choice = choice;   // follow-up: past the 32 kept, by fingerprint
     const gave = [];
     if (choice === 'help') {
       const s = R.stage; R.stage++;
@@ -204,7 +224,7 @@ const Personnel = (() => {
     const P = clean(prof), S = BY_SM[id];
     if (!S || !isStr(key, 80)) return { prof: P, counted: false, first: false, grant: [] };
     const s = P.sm[id] || (P.sm[id] = { first: 0, n: 0, keys: [] });
-    if (s.keys.indexOf(key) >= 0) return { prof: P, counted: false, first: false, grant: [] };
+    if (s.keys.indexOf(key) >= 0 || !once(P, 'sm:' + id + ':' + key)) return { prof: P, counted: false, first: false, grant: [] };   // follow-up: also by fingerprint, past the 64 kept here
     s.keys.push(key); s.keys = s.keys.slice(-64); s.n++;
     const first = !s.first; s.first = 1;
     const grant = clone(first ? S.first : S.repeat);
@@ -408,6 +428,7 @@ const Personnel = (() => {
     for (const k in Q.acc) o.acc[k] = 1;
     for (const k in Q.learned) o.learned[k] = 1;
     for (const k in Q.fn) o.fn[k] = 1;
+    o.h = hJoin(hSeal(o.h, o.ids), hSeal(Q.h, Q.ids));   // follow-up X3: either copy's counted keys stay counted
     o.ids = join(o.ids, Q.ids, 400);
     o.titles = join(o.titles, Q.titles).slice(0, 64);
     o.title = o.title && o.titles.indexOf(o.title) >= 0 ? o.title : Q.title && o.titles.indexOf(Q.title) >= 0 ? Q.title : '';
@@ -421,7 +442,7 @@ const Personnel = (() => {
   }
 
   return { VERSION, VIS, SAFE, NUM, PROPS, TEMPER, TEMPERS, KINDS, DISGUISE, SPIRIT, REGULAR, SECRET_MGMT, TITLES, EXCLUSIVE, FAMS, FAM_NAME, ACC, CLUES, OPEN, SECTIONS, BAR,
-    blank, clean, once, bump, safe, encounter, met, mimicAct, tellLabel, unmask, spiritSeen, meet, regularLine,
+    blank, clean, once, seen, bump, safe, encounter, met, mimicAct, tellLabel, unmask, spiritSeen, meet, regularLine,
     standIn, tierCount, settle, smKnown, extraOpen, rewardStatus, inventory, grantable, award, setTitle,
     clueFind, clueSeen, clueRunEnd, clueRecover, progress, entry, view, totals, search, accEntries, clueEntries, histAdd, merge, hash, accIds: ACC_IDS };
 })();

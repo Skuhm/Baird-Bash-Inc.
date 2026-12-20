@@ -7869,7 +7869,7 @@ function pallbearer(e) {
 function applyMark(e,rank) {
   if(e.dead)return;
   const owner=g.p, held=!!hasCharm('grudge');
-  if(held) for(const other of g.enemies){
+  if(held) for(const other of g.enemies.concat(pvpFoes())){   // Audit 2 01.11 (follow-up): a mark held on a rival counts too
     if(other!==e && other.markOwner===owner){other.markT=0;other.heldMark=false;other.linger=false;}
   }
   if(!(e.markT>0)){const P=popAt(e);pop('MARKED',P[0],P[1]+.5,P[2],'shade');}
@@ -8177,7 +8177,7 @@ function damageEnemy(e, dmg, kx, kz, stagger, x) {
 }
 /* Contagion: a dying foe's statuses spread to foes close by. Death Mark: its mark jumps to the nearest foe */
 function spreadOnKill(e) {
-  const near = g.enemies.filter(o => o !== e && !o.dead && o.spawnT <= 0 && foeDist(o, e) < 2.5);
+  const near = g.enemies.filter(o => o !== e && !o.dead && o.spawnT <= 0 && foeDist(o, e) < 2.5).concat(pvpFoes().filter(o => o !== e && foeDist(o, e) < 2.5));   // Audit 2 01.11 (follow-up)
   if (lv('contag')) for (const o of near) {
     if (e.burn > 0) { o.burnOwner=e.burnOwner; o.burn = Math.max(o.burn || 0, e.burn); o.burnT = hasCharm('slowburn')?6:TUNE.burnTime; if (!o.burnTick) o.burnTick = TUNE.burnTick; }
     if (e.slowT > 0) { o.slow = Math.max(o.slow || 0, e.slow || 0); o.slowT = Math.max(o.slowT || 0, e.slowT); o.slowOwner = e.slowOwner; }
@@ -8185,7 +8185,7 @@ function spreadOnKill(e) {
     if (e.markT > 0 && !e.heldMark) { o.linger=!!hasCharm('linger'); o.markOwner=e.markOwner; o.markT = Math.max(o.markT || 0, e.markT); o.markP = Math.max(o.markP || 0, e.markP || 0); }
   }
   if (lv('deathmark') && e.markT > 0) {
-    const t = g.enemies.filter(o => o !== e && !o.dead && o.spawnT <= 0 && foeDist(o, e) < 6).sort((a, b) => foeDist(a, e) - foeDist(b, e))[0];
+    const t = g.enemies.filter(o => o !== e && !o.dead && o.spawnT <= 0 && foeDist(o, e) < 6).concat(pvpFoes().filter(o => o !== e && foeDist(o, e) < 6)).sort((a, b) => foeDist(a, e) - foeDist(b, e))[0];   // Audit 2 01.11 (follow-up)
     if(t && e.heldMark)applyMark(t,Math.max(1,lv('step')));
     else if (t) { t.linger=!!hasCharm('linger'); t.markOwner=e.markOwner; if (!(t.markT > 0)) { const P = popAt(t); pop('MARKED', P[0], P[1] + 0.5, P[2], 'shade'); } t.markT = TUNE.markTime * 2; t.markP = Math.max(t.markP || 0, e.markP || 0); }
   }
@@ -8539,13 +8539,15 @@ function updatePlayer(dt, c) {
       if (canStomp(e) && Math.hypot(e.x - p.landX, e.z - p.landZ) < e.r + TUNE.pR + 0.5) continue;   /* the foe you'll land on isn't kicked away */
       if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.2) { e.shoveId = p.dashId; shoveFoe(e, p.dashDx, p.dashDz, TUNE.shove); }
     }
-    if ((lv('step') || synDash()) && g.scene !== 'hub') for (const e of g.enemies) {
+    /* Audit 2 01.11 (follow-up): a dash through a hostile hero in campaign PvP does what a dash through a foe does (Shadow Step, the dash
+       synergies, Blade Dash), through the rival hit path; it used to look at foes only */
+    if ((lv('step') || synDash()) && g.scene !== 'hub') for (const e of g.enemies.concat(pvpFoes())) {
       if (e.dead || e.spawnT > 0 || e.off) continue;
       if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.35) dashCross(e);
     }
-    if (lv('bdash') && g.scene !== 'hub') for (const e of g.enemies) {
+    if (lv('bdash') && g.scene !== 'hub') for (const e of g.enemies.concat(pvpFoes())) {
       if (e.dead || e.spawnT > 0 || e.off || e.bdId === p.dashId) continue;
-      if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.35) { e.bdId = p.dashId; strike(e, 'slash', TUNE.base[0], p.dashDx * TUNE.kb[0], p.dashDz * TUNE.kb[0], 0); }
+      if (Math.hypot(e.x - p.x, e.z - p.z) < e.r + TUNE.pR + 0.35) { e.bdId = p.dashId; if (pvpHero(e)) vsHit(p, e, false, TUNE.base[0], p.dashDx * TUNE.kb[0], p.dashDz * TUNE.kb[0], false, 'slash'); else strike(e, 'slash', TUNE.base[0], p.dashDx * TUNE.kb[0], p.dashDz * TUNE.kb[0], 0); }
     }
     if (p.dashT <= 0) { p.vx *= 0.25; p.vz *= 0.25; if (g.scene !== 'hub') leapStomp(); dashEnd(); }
   } else {
@@ -8636,7 +8638,7 @@ function swingHit() {
 }
 function addFire(x, z) {
   const m = add(scene, geo.circle, M.fire, 0.45, 1, 0.45, x, 0.03, z);
-  g.fires.push({ x, z, life: 1.6, tick: 0, mesh: m });
+  g.fires.push({ x, z, life: 1.6, tick: 0, mesh: m, by: g.p });   // Audit 2 01.11 (follow-up): whose Trail of Embers it is
 }
 /* the dash is a leap: landing on a foe stomps it, so every stomp power works in every room */
 const NO_STOMP = { spiker: 1, bh_ringer: 1, cr_sparker: 1, pl_maw: 1, sw_bramble: 1 };   /* the Sarcophagus sets noStomp itself: it can be stomped only while stuck */
@@ -8645,7 +8647,8 @@ function leapStomp(kx, kz) {
   const p = g.p; let best = null, bd = 1e9;
   if (versus || g.pvp) {
     const target = vsOpponents(p).find(q => Math.hypot(q.x-p.x,q.z-p.z)<2*TUNE.pR+.5);
-    if(target && vsHit(p,target,false,TUNE.stompBase,3*p.dashDx,3*p.dashDz,false,'stomp')){
+    /* Audit 2 01.11 (follow-up): the stomp on a rival is a finisher with Boots and takes Still Water, as the stomp on a foe below */
+    if(target && vsHit(p,target,false,TUNE.stompBase,3*p.dashDx,3*p.dashDz,hasMast('boots'),'stomp',{ still: takeStill() })){
       sfx('stomp');p.iframe=Math.max(p.iframe,.2);return;
     }
   }
@@ -8666,7 +8669,7 @@ function dashEnd() {
   dashLand();
   if (!lv('undertow') || g.scene === 'hub') return;
   const amt = V3([0, 12, 18, 24], lv('undertow')), side = g.view === 'side';
-  for (const e of g.enemies) {
+  for (const e of g.enemies.concat(pvpFoes())) {   // Audit 2 01.11 (follow-up): hostile heroes in the wave too
     if (e.dead || e.spawnT > 0 || e.off) continue;
     const d = side ? Math.hypot(e.x - p.x, sideCY(e) - (p.y + 0.5)) : Math.hypot(e.x - p.x, e.z - p.z);
     if (d < 1.9 + e.r) famHit(e, 'tide', amt);
@@ -9076,10 +9079,15 @@ function updateWorld(dt) {
     f.life -= dt; f.tick -= dt;
     if (f.tick <= 0) {
       f.tick = 0.3;
-      for (const e of g.enemies) if (!e.dead && e.spawnT <= 0 && Math.hypot(e.x - f.x, e.z - f.z) < 0.6 + e.r && !(g.t - (e.fireT || -9) < 0.29)) {
-        e.fireT = g.t;
-        famHit(e, 'ember', V3([0, 4, 6, 8], lv('trail')) * 0.3);
-      }
+      /* Audit 2 01.11 (follow-up): a fire burns with its own hero's Trail of Embers, and in campaign PvP it burns that hero's rivals who stand
+         in it as it burns foes (it used to burn foes only, at the rank of whichever hero the game was looking at) */
+      const by = f.by && g.ps.indexOf(f.by) >= 0 && !f.by.dead ? f.by : g.p;
+      withP(by, () => {
+        for (const e of g.enemies.concat(pvpFoes())) if (!e.dead && !(e.spawnT > 0) && Math.hypot(e.x - f.x, e.z - f.z) < 0.6 + e.r && !(g.t - (e.fireT || -9) < 0.29)) {
+          e.fireT = g.t;
+          famHit(e, 'ember', V3([0, 4, 6, 8], lv('trail')) * 0.3);
+        }
+      });
     }
     if (f.life <= 0) f.dead = true;
   }
@@ -9373,13 +9381,13 @@ function updateSidePlayer(dt, c) {
     p.dashT -= dt;
     if (p.dive) { p.vx = mx * TUNE.airSpeed; p.vy = -TUNE.diveSpeed; }
     else { p.vx = p.dashDx * TUNE.airDash; p.vy = Math.max(0, p.vy * 0.5); }
-    if (lv('trail') || lv('step') || lv('bdash') || synDash()) for (const e of g.enemies) {
+    if (lv('trail') || lv('step') || lv('bdash') || synDash()) for (const e of g.enemies.concat(pvpFoes())) {   // Audit 2 01.11 (follow-up): rivals too
       if (e.dead || e.fDash === p.dashId) continue;
       const cy = sideCY(e);
       if (Math.abs(e.x - p.x) < e.r + 0.6 && Math.abs(cy - (p.y + 0.5)) < e.r + 0.6) {
         e.fDash = p.dashId;
         dashCross(e);
-        if (lv('bdash')) strike(e, 'side', TUNE.sideBase, 0, 0, 0);
+        if (lv('bdash')) { if (pvpHero(e)) vsHit(p, e, false, TUNE.sideBase, 0, 0, false, 'side'); else strike(e, 'side', TUNE.sideBase, 0, 0, 0); }
         if (lv('trail')) { famHit(e, 'ember', V3([0, 4, 6, 8], lv('trail'))); burst(e.x, cy, 0.3, 5, 0xff8a2a, 3, 0.1); }
       }
     }
@@ -21012,16 +21020,24 @@ const CampaignMap = (() => {
     for (const h of endHList(a).concat(endHList(b))) if (!seen.has(h)) { seen.add(h); out.push(h); }
     return out.slice(-END_H_MAX).join('');
   }
+  // Audit 2 follow-up X2: every run id in ended has its fingerprint in endH before any id can leave ended. A save from an older build
+  // brings ids with no fingerprints (and a merged list can hold more than 64): all of them are fingerprinted first, then the list is cut,
+  // so an id that was in the save is never forgotten (it used to be cut before it was fingerprinted). Fingerprints of ids sealed this way
+  // go in front (older than any counted since). Used by recordEnd and by the game wherever a save's ended list is read or joined
+  function endSeal(ended, endH) {
+    const ids = (Array.isArray(ended) ? ended : []).filter((x, i, l) => typeof x === 'string' && x && l.indexOf(x) === i);
+    const known = new Set(endHList(endH)); let add = '';
+    for (const id of ids) { const h = endHash(id); if (!known.has(h)) { known.add(h); add += h; } }
+    return { ended: ids.slice(-64), endH: add ? endHJoin(add, endH) : endHJoin(endH, '') };
+  }
   function recordEnd(saveData, run) {
-    const d = saveData || {}, S = { runs: confirmedWins(d.runs), wins: confirmedWins(d.wins), ended: (Array.isArray(d.ended) ? d.ended : []).filter(x => typeof x === 'string').slice(-64), endH: endHJoin(d.endH, '') };
-    const have = () => new Set(endHList(S.endH));
-    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0 || have().has(endHash(run.runId))) return { save: S, counted: false, won: false };
+    const d = saveData || {}, sealed = endSeal(d.ended, d.endH);
+    const S = { runs: confirmedWins(d.runs), wins: confirmedWins(d.wins), ended: sealed.ended, endH: sealed.endH };
+    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0 || endHList(S.endH).indexOf(endHash(run.runId)) >= 0) return { save: S, counted: false, won: false };
     const won = run.end === 'win';
     S.runs++; if (won) S.wins++;
     S.ended.push(run.runId); if (S.ended.length > 64) S.ended.splice(0, S.ended.length - 64);
-    const known = have(); let add = '';
-    for (const id of S.ended) { const h = endHash(id); if (!known.has(h)) { known.add(h); add += h; } }
-    S.endH = endHJoin(S.endH, add);
+    S.endH = endHJoin(S.endH, endHash(run.runId));
     return { save: S, counted: true, won };
   }
 
@@ -21103,7 +21119,7 @@ const CampaignMap = (() => {
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,
-    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHJoin, svg, svgY, hash, rng,
+    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHash, endHList, endHJoin, endSeal, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();
 /* ================= SECRETS (Task 15 of BBI-Claude-Tasks-10-18.md) =================
@@ -21401,32 +21417,47 @@ const CampaignSecrets = (() => {
   /* ----- milestones: cleared versus skipped, reusable for later Endless milestones (Phase 7) -----
      ev = { kind ('assignment' or any milestone name), id (unique per run), skipped, payout, credit, wager }.
      A skipped milestone grants no payout, no progression credit and completes no Wager. Each id counts once. */
+  /* Audit 2 follow-up (lifecycle sweep): a key that leaves a bounded list (the tally's 128 ids, a puzzle's 32 solving runs) keeps a
+     9-character fingerprint (the newest H_MAX, about 90 KB at most), so a milestone or a solve delivered again after it left counts once.
+     The same two-lane hash as the run-end and Personnel fingerprints; an older profile's lists are sealed before they are cut */
+  const H_LEN = 9, H_MAX = 10000;
+  function keyH(id) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; const t = String(id);
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
+    return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(H_LEN, '0');
+  }
+  function hList(t) { if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return []; const out = []; for (let i = 0; i + H_LEN <= t.length; i += H_LEN) out.push(t.slice(i, i + H_LEN)); return out; }
+  function hJoin(a, b) { const seen = new Set(), out = []; for (const x of hList(a).concat(hList(b))) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.slice(-H_MAX).join(''); }
+  function hSeal(h, ids) { const known = new Set(hList(h)); let add = ''; for (const k of ids) { const x = keyH(k); if (!known.has(x)) { known.add(x); add += x; } } return add ? hJoin(add, h) : hJoin(h, ''); }
+  function hHas(h, key) { return hList(h).indexOf(keyH(key)) >= 0; }
   function milestone(ledger, ev) {
     const L = ledger && typeof ledger === 'object' ? clone(ledger) : {};
-    L.cleared = L.cleared || {}; L.skipped = L.skipped || {}; L.ids = Array.isArray(L.ids) ? L.ids : [];
+    L.cleared = L.cleared || {}; L.skipped = L.skipped || {}; L.ids = Array.isArray(L.ids) ? L.ids : []; L.h = typeof L.h === 'string' ? L.h : '';
     const e = ev || {}, kind = String(e.kind || 'assignment'), id = String(e.id || '');
     const none = { payout: 0, credit: 0, wager: false };
-    if (!id || L.ids.indexOf(kind + ':' + id) >= 0) return { ledger: L, counted: false, grant: none };
-    L.ids.push(kind + ':' + id); if (L.ids.length > 128) L.ids.splice(0, L.ids.length - 128);
+    if (!id || L.ids.indexOf(kind + ':' + id) >= 0 || hHas(L.h, kind + ':' + id)) return { ledger: L, counted: false, grant: none };
+    L.ids.push(kind + ':' + id); L.h = hJoin(L.h, keyH(kind + ':' + id)); if (L.ids.length > 128) L.ids.splice(0, L.ids.length - 128);
     const bag = e.skipped ? L.skipped : L.cleared; bag[kind] = (bag[kind] | 0) + 1;
     return { ledger: L, counted: true, grant: e.skipped ? none : { payout: +e.payout || 0, credit: +e.credit || 0, wager: !!e.wager } };
   }
 
   /* ----- the profile: what a player has found, kept between runs (META.disc in the game) ----- */
   function blank() {
-    return { v: VERSION, found: {}, runs: {}, mast: {}, memo: [], env: {}, rescued: [], cross: { pick: 'mundane' }, tally: { cleared: {}, skipped: {}, ids: [] } };
+    return { v: VERSION, found: {}, runs: {}, mast: {}, memo: [], env: {}, rescued: [], cross: { pick: 'mundane' }, tally: { cleared: {}, skipped: {}, ids: [], h: '' }, runH: '' };
   }
   function clean(d) {
     const P = blank(); if (!d || typeof d !== 'object') return P;
     const n = v => (typeof v === 'number' && isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
     if (d.found && typeof d.found === 'object') for (const k in d.found) if (BY[k]) { const f = d.found[k] || {}; P.found[k] = { at: n(f.at), n: n(f.n) }; }
-    if (d.runs && typeof d.runs === 'object') for (const k in d.runs) if (PUZZLES[k] && Array.isArray(d.runs[k])) P.runs[k] = d.runs[k].filter(x => typeof x === 'string' && x.length < 48).slice(-CAP.runs);
+    { const more = [];
+      if (d.runs && typeof d.runs === 'object') for (const k in d.runs) if (PUZZLES[k] && Array.isArray(d.runs[k])) { const all = d.runs[k].filter(x => typeof x === 'string' && x.length < 48); for (const r of all) more.push(k + ':' + r); P.runs[k] = all.slice(-CAP.runs); }
+      P.runH = hSeal(d.runH, more); }   // follow-up: sealed, then cut
     if (d.mast && typeof d.mast === 'object') for (const k in d.mast) if (PUZZLES[k]) { const m = d.mast[k] || {}; P.mast[k] = { n: n(m.n), best: typeof m.best === 'number' && isFinite(m.best) ? m.best : 0 }; }
     if (Array.isArray(d.memo)) P.memo = d.memo.filter(k => Number.isInteger(k) && k >= 0 && k < PUZZLES.dials.code.length).filter((k, i, a) => a.indexOf(k) === i);
     if (d.env && typeof d.env === 'object') for (const k in d.env) if (ENV[k]) P.env[k] = Math.min(99, n(d.env[k]));
     if (Array.isArray(d.rescued)) P.rescued = d.rescued.filter(x => x && typeof x === 'object' && typeof x.z === 'string' && x.z.length < 16).map(x => ({ z: x.z, vi: n(x.vi) % 8, sp: x.sp === 'yokai' ? 'yokai' : 'employee', job: typeof x.job === 'string' && x.job.length < 24 ? x.job : null, run: typeof x.run === 'string' ? x.run.slice(0, 48) : '' })).slice(-CAP.rescued);
     if (d.cross && typeof d.cross === 'object' && CROSS.some(c => c.id === d.cross.pick)) P.cross.pick = d.cross.pick;
-    if (d.tally && typeof d.tally === 'object') P.tally = { cleared: Object.assign({}, d.tally.cleared || {}), skipped: Object.assign({}, d.tally.skipped || {}), ids: Array.isArray(d.tally.ids) ? d.tally.ids.filter(x => typeof x === 'string').slice(-128) : [] };
+    if (d.tally && typeof d.tally === 'object') { const all = Array.isArray(d.tally.ids) ? d.tally.ids.filter(x => typeof x === 'string') : []; P.tally = { cleared: Object.assign({}, d.tally.cleared || {}), skipped: Object.assign({}, d.tally.skipped || {}), ids: all.slice(-128), h: hSeal(d.tally.h, all) }; }
     return P;
   }
   // a puzzle solved in a run: Discovery the first time (kept, win or lose), Proficiency once solved on PUZZLES[x].proficiency separate runs
@@ -21436,7 +21467,7 @@ const CampaignSecrets = (() => {
     const f = P.found[sid] || (P.found[sid] = { at: 0, n: 0 });
     const runs = P.runs[S.puzzle] || (P.runs[S.puzzle] = []);
     let newRun = false;
-    if (typeof runId === 'string' && runId && runs.indexOf(runId) < 0) { runs.push(runId); if (runs.length > CAP.runs) runs.splice(0, runs.length - CAP.runs); newRun = true; f.n++; }
+    if (typeof runId === 'string' && runId && runs.indexOf(runId) < 0 && !hHas(P.runH, S.puzzle + ':' + runId)) { runs.push(runId); P.runH = hJoin(P.runH, keyH(S.puzzle + ':' + runId)); if (runs.length > CAP.runs) runs.splice(0, runs.length - CAP.runs); newRun = true; f.n++; }
     if (first) f.at = Object.keys(P.found).length;
     const need = PUZZLES[S.puzzle].proficiency || 0;
     const proficient = !!need && runs.length >= need, nowProficient = proficient && newRun && runs.length === need;
@@ -21542,7 +21573,8 @@ const CampaignSecrets = (() => {
     const rk = x => x.z + '|' + x.run + '|' + x.vi;
     o.rescued = Q.rescued.filter(x => !o.rescued.some(y => rk(y) === rk(x))).concat(o.rescued).slice(-CAP.rescued);
     for (const bag of ['cleared', 'skipped']) for (const k in Q.tally[bag]) o.tally[bag][k] = Math.max(o.tally[bag][k] | 0, Q.tally[bag][k] | 0);
-    o.tally.ids = join(o.tally.ids, Q.tally.ids, 128);
+    o.tally.ids = join(o.tally.ids, Q.tally.ids, 128); o.tally.h = hJoin(hSeal(o.tally.h, o.tally.ids), Q.tally.h);   // follow-up: both copies' fingerprints
+    o.runH = hJoin(o.runH, Q.runH);
     return clean(o);
   }
 
@@ -22653,6 +22685,19 @@ const Mystery = (() => {
   /* ----- records ----- */
   function blankRun(runId) { return { v: VERSION, run: isStr(runId) ? runId : '', n: 0, offered: [], visits: {}, fx: [], marks: {}, paid: [] }; }
   function blankProf() { return { v: VERSION, seen: {}, disc: {}, cast: {}, done: [] }; }
+  /* Audit 2 follow-up (lifecycle sweep): a lasting grant's key that leaves done (256 kept) keeps a 9-character fingerprint (the newest
+     H_MAX, about 90 KB at most), so a grant delivered again after it left (a resumed run, a replayed shared step) is not given twice. The
+     same two-lane hash as the run-end and Personnel fingerprints; an older profile's list is sealed before it is cut. doneH is left out of
+     a profile until it has a fingerprint, so a fresh profile keeps its old shape */
+  const H_LEN = 9, H_MAX = 10000;
+  function keyH(id) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; const t = String(id);
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
+    return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(H_LEN, '0');
+  }
+  function hList(t) { if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return []; const out = []; for (let i = 0; i + H_LEN <= t.length; i += H_LEN) out.push(t.slice(i, i + H_LEN)); return out; }
+  function hJoin(a, b) { const seen = new Set(), out = []; for (const x of hList(a).concat(hList(b))) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.slice(-H_MAX).join(''); }
+  function hSeal(h, ids) { const known = new Set(hList(h)); let add = ''; for (const k of ids) { const x = keyH(k); if (!known.has(x)) { known.add(x); add += x; } } return add ? hJoin(add, h) : hJoin(h, ''); }
   const FX_KINDS = ['temp', 'contract', 'payoff'], FX_STATES = ['active', 'done', 'expired', 'cancelled', 'void'];
   function cleanFx(f) {
     if (!f || !isStr(f.id, 40) || !isStr(f.e, 40) || FX_KINDS.indexOf(f.kind) < 0) return null;
@@ -22705,7 +22750,7 @@ const Mystery = (() => {
       const c = s.cast[k]; if (!isStr(k, 40) || !c || typeof c !== 'object') continue;
       o.cast[k] = { n: Math.max(0, Math.min(99, c.n | 0)), rep: Math.max(0, Math.min(99, c.rep | 0)), last: isStr(c.last, 40) ? c.last : '' };
     }
-    o.done = (Array.isArray(s.done) ? s.done : []).filter(x => isStr(x, 200)).filter((x, i, l) => l.indexOf(x) === i).slice(-DONE);
+    { const all = (Array.isArray(s.done) ? s.done : []).filter(x => isStr(x, 200)).filter((x, i, l) => l.indexOf(x) === i), h = hSeal(s.doneH, all); if (h) o.doneH = h; o.done = all.slice(-DONE); }   // follow-up: sealed, then cut
     return o;
   }
 
@@ -22721,6 +22766,7 @@ const Mystery = (() => {
       const x = o.cast[k], y = Q.cast[k];
       o.cast[k] = x ? { n: Math.max(x.n, y.n), rep: Math.max(x.rep, y.rep), last: y.n > x.n ? y.last : x.last } : clone(y);
     }
+    { const h = hJoin(hSeal(o.doneH, o.done), hSeal(Q.doneH, Q.done)); if (h) o.doneH = h; }   // follow-up: both copies' fingerprints, before the join is cut
     o.done = Q.done.filter(x => o.done.indexOf(x) < 0).concat(o.done).slice(-DONE);
     return normProf(o);
   }
@@ -22953,7 +22999,7 @@ const Mystery = (() => {
     R.roll = () => rng(hash(base + ':roll:' + (rolls++)))();
     R.out = k => { R.out_ = k; };
     // persistent grants: once each, keyed in the profile, so a reload or a replayed choice never grants twice
-    const once = (k, fn) => { const key = base + ':' + k; if (prof.done.indexOf(key) >= 0) return; fn(); prof.done.push(key); if (prof.done.length > DONE) prof.done.splice(0, prof.done.length - DONE); R.profChanged = true; };
+    const once = (k, fn) => { const key = base + ':' + k; if (prof.done.indexOf(key) >= 0 || hList(prof.doneH).indexOf(keyH(key)) >= 0) return; fn(); prof.done.push(key); prof.doneH = hJoin(prof.doneH || '', keyH(key)); if (prof.done.length > DONE) prof.done.splice(0, prof.done.length - DONE); R.profChanged = true; };
     R.disc = id => once('disc:' + id, () => { prof.disc[id] = 1; });
     R.cast = (who, n) => once('cast:' + who, () => { const k = prof.cast[who] || (prof.cast[who] = { n: 0, rep: 0, last: '' }); k.n = Math.min(99, k.n + n); });
     R.rep = who => once('rep:' + who, () => { const k = prof.cast[who] || (prof.cast[who] = { n: 0, rep: 0, last: '' }); k.rep = Math.min(99, k.rep + 1); });
@@ -23157,9 +23203,24 @@ const Personnel = (() => {
 
   /* ----- the profile ----- */
   function blank() {
-    return { v: VERSION, enc: {}, reg: { stage: 0, met: 0, last: '', choice: '', runs: [] }, unm: 0, spirit: 0, sm: {}, acc: {}, c: {}, ids: [],
+    return { v: VERSION, enc: {}, reg: { stage: 0, met: 0, last: '', choice: '', runs: [] }, unm: 0, spirit: 0, sm: {}, acc: {}, c: {}, ids: [], h: '',
       titles: [], title: '', learned: {}, cons: { found: {}, seen: {}, miss: [] }, hist: [], fn: {} };
   }
+  /* Audit 2 follow-up X3 (16.46): ids keeps the newest 400 counted keys in full; h keeps a 9-character fingerprint of every counted key
+     (H_MAX of them, about 90 KB at most), so a key delivered again after 400 others still counts once (401 waiting competitive wins and
+     a repeat of the first used to count 402). Every key in ids is fingerprinted before any can leave it, a profile from an older build
+     included (clean seals its ids first), and two copies join their fingerprints. The same two-lane hash as the run-end fingerprints */
+  const H_LEN = 9, H_MAX = 10000;
+  function keyH(id) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; const t = String(id);
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
+    return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(H_LEN, '0');
+  }
+  function hList(t) { if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return []; const out = []; for (let i = 0; i + H_LEN <= t.length; i += H_LEN) out.push(t.slice(i, i + H_LEN)); return out; }
+  function hJoin(a, b) { const seen = new Set(), out = []; for (const x of hList(a).concat(hList(b))) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.slice(-H_MAX).join(''); }
+  function hSeal(h, ids) { const known = new Set(hList(h)); let add = ''; for (const k of ids) { const x = keyH(k); if (!known.has(x)) { known.add(x); add += x; } } return add ? hJoin(add, h) : hJoin(h, ''); }
+  // has this key been counted (in full among the newest 400, or by its fingerprint)?
+  function seen(P, key) { const p = P || {}; return (Array.isArray(p.ids) && p.ids.indexOf(key) >= 0) || hList(p.h).indexOf(keyH(key)) >= 0; }
   const ACC_IDS = () => ACC.map(a => a.id);
   function clean(d) {
     const o = blank();
@@ -23177,7 +23238,12 @@ const Personnel = (() => {
     }
     if (d.acc && typeof d.acc === 'object') for (const k in d.acc) if (isStr(k, 30)) o.acc[k] = 1;   // unknown ids kept: a newer build's survive
     if (d.c && typeof d.c === 'object') for (const k in d.c) if (isStr(k, 30)) o.c[k] = int(d.c[k], 0, 1e7);
-    o.ids = (Array.isArray(d.ids) ? d.ids : []).filter(x => isStr(x, 90)).slice(-400);
+    { const all = (Array.isArray(d.ids) ? d.ids : []).filter(x => isStr(x, 90)), more = [];   // follow-up X3: sealed, then cut
+      /* follow-up lifecycle sweep: the custodian's runs (32 kept) and each Manager's fight keys (64 kept) are fingerprinted too, so one
+         delivered again after they left their lists (a resumed run, a replayed shared step) counts once; an older profile's lists are sealed */
+      if (d.reg && Array.isArray(d.reg.runs)) for (const r of d.reg.runs) if (isStr(r, 60)) more.push('reg:' + r);
+      if (d.sm && typeof d.sm === 'object') for (const k in d.sm) { const s = d.sm[k]; if (BY_SM[k] && s && Array.isArray(s.keys)) for (const x of s.keys) if (isStr(x, 80)) more.push('sm:' + k + ':' + x); }
+      o.h = hSeal(hSeal(d.h, more), all); o.ids = all.slice(-400); }
     o.titles = (Array.isArray(d.titles) ? d.titles : []).filter(x => isStr(x, 30)).filter((x, i, l) => l.indexOf(x) === i).slice(0, 64);
     o.title = isStr(d.title, 30) && o.titles.indexOf(d.title) >= 0 ? d.title : '';
     if (d.learned && typeof d.learned === 'object') for (const k in d.learned) if (isStr(k, 30)) o.learned[k] = 1;
@@ -23193,7 +23259,7 @@ const Personnel = (() => {
     return o;
   }
   // a counted event: true the first time this key is seen (keys survive reloads, so a repeated settle adds nothing)
-  function once(P, key) { if (P.ids.indexOf(key) >= 0) return false; P.ids.push(key); if (P.ids.length > 400) P.ids.splice(0, P.ids.length - 400); return true; }
+  function once(P, key) { if (seen(P, key)) return false; P.ids.push(key); P.h = hJoin(P.h, keyH(key)); if (P.ids.length > 400) P.ids.splice(0, P.ids.length - 400); return true; }
   function bump(prof, stat, n, key) {
     const P = clean(prof);
     if (key && !once(P, 'c:' + stat + ':' + key)) return { prof: P, counted: false };
@@ -23240,8 +23306,8 @@ const Personnel = (() => {
   // the night custodian: one meeting per run. help moves the stage on and gives that stage's reward; pass keeps the stage, remembered
   function meet(prof, choice, runId) {
     const P = clean(prof), R = P.reg, run = String(runId || '').slice(0, 60);
-    if (!run || R.runs.indexOf(run) >= 0 || R.stage >= REGULAR.stages.length || (choice !== 'help' && choice !== 'pass')) return { prof: P, ok: false, stage: R.stage, gave: [] };
-    R.runs.push(run); R.runs = R.runs.slice(-32); R.met++; R.last = run; R.choice = choice;
+    if (!run || R.runs.indexOf(run) >= 0 || seen(P, 'reg:' + run) || R.stage >= REGULAR.stages.length || (choice !== 'help' && choice !== 'pass')) return { prof: P, ok: false, stage: R.stage, gave: [] };
+    R.runs.push(run); R.runs = R.runs.slice(-32); once(P, 'reg:' + run); R.met++; R.last = run; R.choice = choice;   // follow-up: past the 32 kept, by fingerprint
     const gave = [];
     if (choice === 'help') {
       const s = R.stage; R.stage++;
@@ -23291,7 +23357,7 @@ const Personnel = (() => {
     const P = clean(prof), S = BY_SM[id];
     if (!S || !isStr(key, 80)) return { prof: P, counted: false, first: false, grant: [] };
     const s = P.sm[id] || (P.sm[id] = { first: 0, n: 0, keys: [] });
-    if (s.keys.indexOf(key) >= 0) return { prof: P, counted: false, first: false, grant: [] };
+    if (s.keys.indexOf(key) >= 0 || !once(P, 'sm:' + id + ':' + key)) return { prof: P, counted: false, first: false, grant: [] };   // follow-up: also by fingerprint, past the 64 kept here
     s.keys.push(key); s.keys = s.keys.slice(-64); s.n++;
     const first = !s.first; s.first = 1;
     const grant = clone(first ? S.first : S.repeat);
@@ -23495,6 +23561,7 @@ const Personnel = (() => {
     for (const k in Q.acc) o.acc[k] = 1;
     for (const k in Q.learned) o.learned[k] = 1;
     for (const k in Q.fn) o.fn[k] = 1;
+    o.h = hJoin(hSeal(o.h, o.ids), hSeal(Q.h, Q.ids));   // follow-up X3: either copy's counted keys stay counted
     o.ids = join(o.ids, Q.ids, 400);
     o.titles = join(o.titles, Q.titles).slice(0, 64);
     o.title = o.title && o.titles.indexOf(o.title) >= 0 ? o.title : Q.title && o.titles.indexOf(Q.title) >= 0 ? Q.title : '';
@@ -23508,7 +23575,7 @@ const Personnel = (() => {
   }
 
   return { VERSION, VIS, SAFE, NUM, PROPS, TEMPER, TEMPERS, KINDS, DISGUISE, SPIRIT, REGULAR, SECRET_MGMT, TITLES, EXCLUSIVE, FAMS, FAM_NAME, ACC, CLUES, OPEN, SECTIONS, BAR,
-    blank, clean, once, bump, safe, encounter, met, mimicAct, tellLabel, unmask, spiritSeen, meet, regularLine,
+    blank, clean, once, seen, bump, safe, encounter, met, mimicAct, tellLabel, unmask, spiritSeen, meet, regularLine,
     standIn, tierCount, settle, smKnown, extraOpen, rewardStatus, inventory, grantable, award, setTitle,
     clueFind, clueSeen, clueRunEnd, clueRecover, progress, entry, view, totals, search, accEntries, clueEntries, histAdd, merge, hash, accIds: ACC_IDS };
 })();
@@ -24894,12 +24961,15 @@ function pfPvpApply() {   // the waiting credits onto the profile in memory; eac
 }
 function pfPvpPrune() {   // after a save that holds them, the waiting credits are done
   const L = pfPvpList(); if (!L.length) return;
-  const ids = (META.pf && META.pf.ids) || [], left = L.filter(k => !PF_PVP_ON.has(k) && ids.indexOf('c:pvp:' + k) < 0);
+  const left = L.filter(k => !PF_PVP_ON.has(k) && !Personnel.seen(META.pf, 'c:pvp:' + k));   // follow-up X3: counted, in full or by fingerprint
   try { if (left.length) localStorage.setItem(PF_PVP, JSON.stringify(left)); else localStorage.removeItem(PF_PVP); } catch (e) { /* storage blocked */ }
 }
 function pfMatch(won, mode, matchId) {
   if (!won || !matchId) return;
   const k = 'm' + String(matchId).slice(0, 40) + ':' + String(mode || '').slice(0, 12);
+  /* Audit 2 follow-up X3: a win already counted, on this page or in the profile (by its key or its fingerprint), is never counted or listed
+     again; a waiting win not yet applied on this page still counts once */
+  if (PF_PVP_ON.has(k) || Personnel.seen(META.pf, 'c:pvp:' + k)) { PF_PVP_ON.add(k); return; }
   const L = pfPvpList(); if (L.indexOf(k) < 0) { L.push(k); try { localStorage.setItem(PF_PVP, JSON.stringify(L)); } catch (e) { /* storage blocked: memory only */ } }
   const r = Personnel.bump(pfProf(), 'pvp', 1, k);
   if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof;
@@ -25051,7 +25121,10 @@ function wkClean(s) {
   w.refund = s.refund || w.marks.length >= 3 ? 1 : 0;
   w.rec = ids(s.rec, () => true, 64);           // unknown ids are kept, so a newer build's entries survive
   w.bp = ids(s.bp, x => !!WK[x] && WK[x].cat === 'disc', 16);
-  w.sk = (Array.isArray(s.sk) ? s.sk : []).filter(x => typeof x === 'string' && x.length < 160).filter((x, i, l) => l.indexOf(x) === i).slice(-600);   // Audit 2 07.43: event keys run longer than other ids
+  { const all = (Array.isArray(s.sk) ? s.sk : []).filter(x => typeof x === 'string' && x.length < 160).filter((x, i, l) => l.indexOf(x) === i);   // Audit 2 07.43: event keys run longer than other ids
+    w.sk = all.slice(-600);
+    w.skH = CampaignMap.endHJoin(typeof s.skH === 'string' ? s.skH : '', all.slice(0, Math.max(0, all.length - 600)).map(CampaignMap.endHash).join(''));   // follow-up sweep: sealed, then cut
+    if (!w.skH) delete w.skH; }
   w.oldR = ids(s.oldR, () => true, 300);   // Audit 2 07.43: runs whose settled keys have all been retired from sk
   if (s.run && typeof s.run === 'object' && typeof s.run.id === 'string') w.run = { id: s.run.id.slice(0, 40), pr: s.run.pr ? 1 : 0, b: Math.max(0, n(s.run.b)), f: Math.max(0, n(s.run.f)), d: ids(s.run.d, () => true, 24) };
   return w;
@@ -25124,8 +25197,7 @@ function takeEconomy(d, dw) {
   const n = v => (typeof v === 'number' && isFinite(v) ? v : 0);
   META.shards = Math.max(0, Math.floor(n(d.shards)));
   META.runs = n(d.runs); META.wins = n(d.wins); META.best = n(d.best); META.total = n(d.total);
-  META.ended = Array.isArray(d.ended) ? d.ended.filter(x => typeof x === 'string').slice(-64) : [];
-  META.endH = CampaignMap.endHJoin(d.endH, '');   // Audit 2 07.43 (mergeSave then joins the fingerprints this copy had)
+  { const s = CampaignMap.endSeal(d.ended, d.endH); META.ended = s.ended; META.endH = s.endH; }   // 07.43, follow-up X2: every id fingerprinted before the list is cut (mergeSave then joins the fingerprints this copy had)
   META.ups = {};
   if (d.ups && typeof d.ups === 'object') for (const w of WORK) { const v = Math.floor(n(d.ups[w.id])); if (v > 0) META.ups[w.id] = Math.min(w.max, v); }
   if (d.look && typeof d.look === 'object') for (const k of ['shell', 'glow', 'head']) { const v = Math.floor(n(d.look[k])); META.look[k] = v >= 0 && v < LOOK_OPT[k].length ? v : 0; }
@@ -25155,7 +25227,7 @@ function mergeSave(d) {
     if (leg.total > META.total) { META.shards = Math.max(0, Math.floor(META.shards + leg.total - META.total)); META.total = leg.total; took = true; }
     for (const k of ['runs', 'wins', 'best']) if (leg[k] > META[k]) { META[k] = leg[k]; took = true; }
     for (const x of leg.ended) if (typeof x === 'string' && META.ended.indexOf(x) < 0) META.ended.push(x);
-    META.ended = META.ended.slice(-64);
+    { const s = CampaignMap.endSeal(META.ended, META.endH); META.ended = s.ended; META.endH = s.endH; }   // follow-up X2: the joined list can hold more than 64
   } else {
     const dt = n(d.total), older = n(d.at) && SAVE.at && n(d.at) < SAVE.at;
     took = dt > META.total || dt === META.total && (META.wk.rev === 0 || !!dw && (n(dw.rev) > META.wk.rev || n(dw.rev) === META.wk.rev && !older));
@@ -25170,7 +25242,7 @@ function mergeSave(d) {
   }
   /* Audit 2 07.43: the counted-run fingerprints only grow, whichever economy won and in either order (a copy from an older build has none),
      so a run counted in either copy never counts again here */
-  META.endH = CampaignMap.endHJoin(CampaignMap.endHJoin(endH0, META.endH), d.endH);
+  META.endH = CampaignMap.endHJoin(CampaignMap.endHJoin(endH0, META.endH), CampaignMap.endSeal(d.ended, d.endH).endH);   // follow-up X2: the other copy's ids too, fingerprinted
   mergeProfile(d, prefer);
   return took;
 }
@@ -25237,6 +25309,10 @@ let WK_NOTE = [];   // discovery notices waiting for the next pick or result scr
 function wkHash(a, b) { let h = Math.imul((a ^ 0x9e3779b9) >>> 0, 0x85ebca6b) ^ (b >>> 0); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; }
 /* a roll the Workshop adds runs on its own stream, so owning an upgrade never shifts the rolls that follow */
 function sideRoll(salt, fn) { const a = RW.s, b = RP.s; RW.s = wkHash(a, salt); RP.s = wkHash(b, salt + 0x51); try { return fn(); } finally { RW.s = a; RP.s = b; } }
+/* Audit 2 06.15 (follow-up): a roll whose streams come from a node's seed alone, so what it draws is the node's whatever the run did before
+   (sideRoll above also leaves the run's own streams where they were, but draws from them, so the same node held another shelf after
+   another path, and another on another page) */
+function seedRoll(seed, fn) { const a = RW.s, b = RP.s; RW.s = wkHash(seed >>> 0, 0x5eed1) || 1; RP.s = wkHash(seed >>> 0, 0x5eed2) || 1; try { return fn(); } finally { RW.s = a; RP.s = b; } }
 function wkCampaign() { return !versus && !g.practice; }
 function wkEvent(t, o, who, hold) {   // hold: queue it for the next settle (Task 14's records ride along without settling early)
   if (versus || !g.runId) return;
@@ -25277,12 +25353,16 @@ function wkFlush(conf) {
      on this page and on this device, however many writes fail, until one lands */
   const me = WKNET.me(), ev = g.wkEv;
   if (WK_PEND.length) {
+    /* Audit 2 follow-up X1: the waiting events settle one encounter per write, exactly as the live queue below (they used to settle one
+       event per write, so after a reload a failed second write left a boss payout saved without its defeat record, or the other way round) */
     const keep = [], n0 = WK_PEND.length;
-    for (const e of WK_PEND) { if (WK_DONE.has(e.k) || META.wk.sk.indexOf(e.k) >= 0) continue; if (wkSettle(e) || metaTry.threw) WK_DONE.add(e.k); else keep.push(e); }
+    for (const grp of wkGroups(WK_PEND.filter(e => !WK_DONE.has(e.k) && !wkHas(e.k)))) {
+      if (wkSettleAll(grp) || metaTry.threw) for (const x of grp) WK_DONE.add(x.k); else keep.push(...grp);
+    }
     WK_PEND = keep;
     if (keep.length) {
       /* the save still fails: this run's confirmed events wait behind the older ones, marked and kept on the device too */
-      for (const x of ev || []) if (x.f < conf && !WK_DONE.has(x.k) && x.ps.indexOf(me) >= 0 && META.wk.sk.indexOf(x.k) < 0) x.wf = 1;
+      for (const x of ev || []) if (x.f < conf && !WK_DONE.has(x.k) && x.ps.indexOf(me) >= 0 && !wkHas(x.k)) x.wf = 1;
       wkPendStore();
       return false;
     }
@@ -25290,15 +25370,13 @@ function wkFlush(conf) {
   }
   if (!ev || !ev.length) return true;
   /* Audit 2 07.41: one encounter's events (its payout, a blueprint, a recipe, a record: the same run, zone count and room) settle in
-     one write, so a failed write never leaves half of them saved */
-  const enc = e => e.k.split(':').slice(0, 3).join(':');
-  for (let i = 0; i < ev.length; i++) {
-    const e = ev[i];
-    if (WK_DONE.has(e.k) && e.mk && !mapPaid(e.mk) && META.wk.sk.indexOf(e.k) >= 0) mapPay(e.mk);   // settled on this page before the run came back (07.42)
-    if (!(e.f < conf) || WK_DONE.has(e.k)) continue;
-    if (e.ps.indexOf(me) < 0) { WK_DONE.add(e.k); continue; }   // you were not in that room
-    const grp = [e];
-    for (let j = i + 1; j < ev.length && enc(ev[j]) === enc(e); j++) if (ev[j].f < conf && !WK_DONE.has(ev[j].k) && ev[j].ps.indexOf(me) >= 0) grp.push(ev[j]);
+     one write, so a failed write never leaves half of them saved. Follow-up X1: the group is every event of that encounter in the queue,
+     next to each other or not, and in a shared run it waits until all of them are confirmed (none settles ahead of the rest) */
+  for (const e of ev) if (WK_DONE.has(e.k) && e.mk && !mapPaid(e.mk) && wkHas(e.k)) mapPay(e.mk);   // settled on this page before the run came back (07.42)
+  for (const e of ev) if (e.f < conf && !WK_DONE.has(e.k) && e.ps.indexOf(me) < 0) WK_DONE.add(e.k);   // you were not in that room
+  for (const all of wkGroups(ev.filter(e => !WK_DONE.has(e.k)))) {
+    if (!all.every(x => x.f < conf)) continue;   // part of the encounter is not confirmed yet: all of it waits
+    const grp = all;
     if (!wkSettleAll(grp)) {
       if (metaTry.threw) { for (const x of grp) WK_DONE.add(x.k); continue; }
       /* wf: its write failed. Every confirmed event still unsaved is marked, carried into the next run and kept on the device, so a
@@ -25316,7 +25394,7 @@ function wkFlush(conf) {
 const WK_PEND_KEY = 'bbi_wk_pend';
 function wkPendList() {
   const out = WK_PEND.slice();
-  for (const e of g.wkEv || []) if (e.wf && !WK_DONE.has(e.k) && META.wk.sk.indexOf(e.k) < 0 && !out.some(x => x.k === e.k)) out.push(e);
+  for (const e of g.wkEv || []) if (e.wf && !WK_DONE.has(e.k) && !wkHas(e.k) && !out.some(x => x.k === e.k)) out.push(e);
   return out;   // 07.42: every unsettled credit, never only the newest 64
 }
 function wkPendStore() { try { const l = wkPendList(); if (l.length) localStorage.setItem(WK_PEND_KEY, JSON.stringify(l)); else localStorage.removeItem(WK_PEND_KEY); } catch (e) { /* storage blocked */ } }
@@ -25325,7 +25403,7 @@ function wkPendLoad() {
   if (!Array.isArray(l)) return;
   for (const e of l) {
     if (!e || typeof e !== 'object' || typeof e.k !== 'string' || typeof e.t !== 'string' || e.k.length > 160) continue;
-    if (WK_DONE.has(e.k) || META.wk.sk.indexOf(e.k) >= 0 || WK_PEND.some(x => x.k === e.k)) continue;
+    if (WK_DONE.has(e.k) || wkHas(e.k) || WK_PEND.some(x => x.k === e.k)) continue;
     e.ps = Array.isArray(e.ps) ? e.ps : [0]; e.f = -1; e.wf = 1;
     WK_PEND.push(e);
   }
@@ -25334,10 +25412,21 @@ function wkPendLoad() {
 /* Audit 2 07.43: the settled keys keep the newest 600; a run whose keys have all been retired is remembered by its id, so an event
    of that run replayed later (an old checkpoint, a resent result) still counts as settled. Policy: such an event is never paid */
 const wkRunOf = k => String(k).split(':')[0];
+/* Audit 2 follow-up (lifecycle sweep): a settled key that leaves the full list (600) keeps a 9-character fingerprint in skH (the newest
+   10,000, about 90 KB at most, as the run results and the profile's keys), so a run resumed after 600 later keys (co-op runs played as a
+   guest do not replace a saved solo run) or a run that left the retired-run list (300) never pays twice. One question everywhere: wkHas */
+const WK_HC = { t: null, s: null };
+function wkHas(k) {
+  const W = META.wk; if (W.sk.indexOf(k) >= 0) return true;
+  if (!W.skH) return false;
+  if (WK_HC.t !== W.skH) { WK_HC.t = W.skH; WK_HC.s = new Set(CampaignMap.endHList(W.skH)); }
+  return WK_HC.s.has(CampaignMap.endHash(k));
+}
 function wkStale(e) { const W = META.wk; return !!(W.oldR && W.oldR.indexOf(wkRunOf(e.k)) >= 0 && wkRunOf(e.k) !== g.runId); }
 function wkTrim(W) {
   if (W.sk.length <= 600) return;
   const gone = W.sk.splice(0, W.sk.length - 600);
+  W.skH = CampaignMap.endHJoin(W.skH || '', gone.map(CampaignMap.endHash).join(''));   // follow-up sweep: fingerprinted as they leave
   W.oldR = W.oldR || [];
   for (const k of gone) { const r = wkRunOf(k); if (r && r !== g.runId && W.oldR.indexOf(r) < 0 && !W.sk.some(x => wkRunOf(x) === r)) W.oldR.push(r); }
   if (W.oldR.length > 300) W.oldR.splice(0, W.oldR.length - 300);
@@ -25346,11 +25435,15 @@ function wkZoneName(z) { return z === 'crawl' ? 'The Crawl' : (AREAS[z] && AREAS
 function wkBossName(z) { return z === 'crawl' ? 'The Belfry Keeper' : (AREAS[z] && AREAS[z].boss && AREAS[z].boss.name) || z; }
 function wkRecName(id) { const P = PW[id]; return P ? P.name : id; }
 function wkSettle(e) { return wkSettleAll([e]); }
+/* Audit 2 follow-up X1: the encounter an event belongs to (its run, zone count and room), and a list split by encounter, in order of first
+   appearance; every settle (the live queue, the waiting list after a reload, a run carried over) goes one encounter per write */
+function wkEnc(e) { return String(e.k).split(':').slice(0, 3).join(':'); }
+function wkGroups(list) { const m = new Map(); for (const e of list) { const c = wkEnc(e); if (!m.has(c)) m.set(c, []); m.get(c).push(e); } return [...m.values()]; }
 /* Audit 2 07.41: every event of one encounter in one write (metaTry): all of them are saved, or none */
 function wkSettleAll(list) {
   const W = META.wk;
-  const todo = list.filter((e, i) => W.sk.indexOf(e.k) < 0 && !mapPaid(e.mk) && !wkStale(e) && list.findIndex(x => x.k === e.k) === i);   // already had, paid on the map run, or a retired run's (07.43)
-  for (const e of list) if (e.mk && W.sk.indexOf(e.k) >= 0) mapPay(e.mk);   // the profile already holds it (settled on another load): the map run's debt is paid too
+  const todo = list.filter((e, i) => !wkHas(e.k) && !mapPaid(e.mk) && !wkStale(e) && list.findIndex(x => x.k === e.k) === i);   // already had, paid on the map run, or a retired run's (07.43)
+  for (const e of list) if (e.mk && wkHas(e.k)) mapPay(e.mk);   // the profile already holds it (settled on another load): the map run's debt is paid too
   if (!todo.length) return true;
   let total = 0; const notes = [];
   const ok = metaTry(() => {
@@ -25421,7 +25514,7 @@ function applyMeta() {
   g.wk = { spare: on('spare'), wider: on('wider'), shelves: on('shelves'), finds: on('finds'), lost: on('lost'), bounty: on('bounty'), beat: on('beat'), twins: on('twins') };
   if (g.wk.spare) p.dice = (p.dice | 0) + 1;
   /* Audit 2 P0: a confirmed event of the run before (alone: every event is) that could not be saved is not dropped with it */
-  for (const e of g.wkEv || []) if (e.wf && e.f < 0 && !WK_DONE.has(e.k) && META.wk.sk.indexOf(e.k) < 0 && !WK_PEND.some(x => x.k === e.k)) WK_PEND.push(e);
+  for (const e of g.wkEv || []) if (e.wf && e.f < 0 && !WK_DONE.has(e.k) && !wkHas(e.k) && !WK_PEND.some(x => x.k === e.k)) WK_PEND.push(e);
   g.wkEv = []; g.bounty = false; g.bountyZ = -1; g.wkRoomPick = -1;   // 07.42: WK_PEND keeps every unsettled credit (no cut to the newest 64)
   g.wgSeen = []; g.wgOffer = null; g.wgLog = []; g.rkEnv = 0;   // Task 14: a new run, a new offer per Assignment
   g.runId = 'r' + Date.now().toString(36) + (Math.random() * 1e9 | 0).toString(36) + '.' + (META.runs | 0);   // co-op replaces it with the shared run's id
@@ -34672,7 +34765,7 @@ function buyHeal(j) {
 function shopTab(t) { if (g.ui !== 'shop') return; g.shopTab = t; g.sel = -1; sfx('pick'); renderShop(); }
 function rollStock() {
   const seed = !g.stock && typeof mapStockSeed === 'function' ? mapStockSeed() : 0;   // Task 10: a map merchant's first stock comes from its node
-  if (seed) { sideRoll(seed, rollStockNow); return; }
+  if (seed) { seedRoll(seed, rollStockNow); return; }   // 06.15 (follow-up): from the node alone
   rollStockNow();
 }
 function rollStockNow() {

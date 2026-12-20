@@ -38,6 +38,19 @@ const Mystery = (() => {
   /* ----- records ----- */
   function blankRun(runId) { return { v: VERSION, run: isStr(runId) ? runId : '', n: 0, offered: [], visits: {}, fx: [], marks: {}, paid: [] }; }
   function blankProf() { return { v: VERSION, seen: {}, disc: {}, cast: {}, done: [] }; }
+  /* Audit 2 follow-up (lifecycle sweep): a lasting grant's key that leaves done (256 kept) keeps a 9-character fingerprint (the newest
+     H_MAX, about 90 KB at most), so a grant delivered again after it left (a resumed run, a replayed shared step) is not given twice. The
+     same two-lane hash as the run-end and Personnel fingerprints; an older profile's list is sealed before it is cut. doneH is left out of
+     a profile until it has a fingerprint, so a fresh profile keeps its old shape */
+  const H_LEN = 9, H_MAX = 10000;
+  function keyH(id) {
+    let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995; const t = String(id);
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
+    return ((a >>> 0) * 1024 + ((b >>> 0) & 1023)).toString(36).padStart(H_LEN, '0');
+  }
+  function hList(t) { if (typeof t !== 'string' || !/^[0-9a-z]*$/.test(t)) return []; const out = []; for (let i = 0; i + H_LEN <= t.length; i += H_LEN) out.push(t.slice(i, i + H_LEN)); return out; }
+  function hJoin(a, b) { const seen = new Set(), out = []; for (const x of hList(a).concat(hList(b))) if (!seen.has(x)) { seen.add(x); out.push(x); } return out.slice(-H_MAX).join(''); }
+  function hSeal(h, ids) { const known = new Set(hList(h)); let add = ''; for (const k of ids) { const x = keyH(k); if (!known.has(x)) { known.add(x); add += x; } } return add ? hJoin(add, h) : hJoin(h, ''); }
   const FX_KINDS = ['temp', 'contract', 'payoff'], FX_STATES = ['active', 'done', 'expired', 'cancelled', 'void'];
   function cleanFx(f) {
     if (!f || !isStr(f.id, 40) || !isStr(f.e, 40) || FX_KINDS.indexOf(f.kind) < 0) return null;
@@ -90,7 +103,7 @@ const Mystery = (() => {
       const c = s.cast[k]; if (!isStr(k, 40) || !c || typeof c !== 'object') continue;
       o.cast[k] = { n: Math.max(0, Math.min(99, c.n | 0)), rep: Math.max(0, Math.min(99, c.rep | 0)), last: isStr(c.last, 40) ? c.last : '' };
     }
-    o.done = (Array.isArray(s.done) ? s.done : []).filter(x => isStr(x, 200)).filter((x, i, l) => l.indexOf(x) === i).slice(-DONE);
+    { const all = (Array.isArray(s.done) ? s.done : []).filter(x => isStr(x, 200)).filter((x, i, l) => l.indexOf(x) === i), h = hSeal(s.doneH, all); if (h) o.doneH = h; o.done = all.slice(-DONE); }   // follow-up: sealed, then cut
     return o;
   }
 
@@ -106,6 +119,7 @@ const Mystery = (() => {
       const x = o.cast[k], y = Q.cast[k];
       o.cast[k] = x ? { n: Math.max(x.n, y.n), rep: Math.max(x.rep, y.rep), last: y.n > x.n ? y.last : x.last } : clone(y);
     }
+    { const h = hJoin(hSeal(o.doneH, o.done), hSeal(Q.doneH, Q.done)); if (h) o.doneH = h; }   // follow-up: both copies' fingerprints, before the join is cut
     o.done = Q.done.filter(x => o.done.indexOf(x) < 0).concat(o.done).slice(-DONE);
     return normProf(o);
   }
@@ -338,7 +352,7 @@ const Mystery = (() => {
     R.roll = () => rng(hash(base + ':roll:' + (rolls++)))();
     R.out = k => { R.out_ = k; };
     // persistent grants: once each, keyed in the profile, so a reload or a replayed choice never grants twice
-    const once = (k, fn) => { const key = base + ':' + k; if (prof.done.indexOf(key) >= 0) return; fn(); prof.done.push(key); if (prof.done.length > DONE) prof.done.splice(0, prof.done.length - DONE); R.profChanged = true; };
+    const once = (k, fn) => { const key = base + ':' + k; if (prof.done.indexOf(key) >= 0 || hList(prof.doneH).indexOf(keyH(key)) >= 0) return; fn(); prof.done.push(key); prof.doneH = hJoin(prof.doneH || '', keyH(key)); if (prof.done.length > DONE) prof.done.splice(0, prof.done.length - DONE); R.profChanged = true; };
     R.disc = id => once('disc:' + id, () => { prof.disc[id] = 1; });
     R.cast = (who, n) => once('cast:' + who, () => { const k = prof.cast[who] || (prof.cast[who] = { n: 0, rep: 0, last: '' }); k.n = Math.min(99, k.n + n); });
     R.rep = who => once('rep:' + who, () => { const k = prof.cast[who] || (prof.cast[who] = { n: 0, rep: 0, last: '' }); k.rep = Math.min(99, k.rep + 1); });
