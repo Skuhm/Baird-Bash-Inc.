@@ -1,6 +1,6 @@
 # BBI Audit 2 · Implementation review
 
-> **19 December 2026 · Hold Testing 1.** [Independent follow-up through 6b14f5b](BBI-Audit-2-Followup.md) supersedes the [previous 106-item review](BBI-Audit-2-Reaudit.md). Of 106 items, 79 are verified, 22 partial, 2 missing and 3 incorrect. See X1–X3 for reproducible failures and the browser evidence section for rejoin limits. The original baseline remains below.
+> **19 December 2026 · Hold Testing 1.** [Recovery and combat audit through 59bd82c](BBI-Audit-2-Recovery.md) updates the [prior follow-up](BBI-Audit-2-Followup.md). Of 106 items, 79 are verified, 20 partial, 2 missing and 5 incorrect. Prioritize Y1–Y3 for saved progress and Y4–Y5 for rival combat. Y6 covers the known retention limit. Earlier material below remains historical.
 
 ## Independent follow-up · hold Testing 1
 
