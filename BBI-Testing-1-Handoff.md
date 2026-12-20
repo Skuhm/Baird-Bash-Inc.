@@ -1,5 +1,17 @@
 # BBI Testing 1 • Current entry criteria
 
+> **Current gate at 89fde5b** · [Independent re-audit and exact probes](BBI-Audit-3-Reaudit.md). Hold comprehensive Testing 1. Use these additions with the historical checklist below. Repaired cases remain regression controls.
+
+## Additional retests after the validation review
+
+- [ ] A3-01. Earn B during a failed account read with A remote. Refuse just the PvP list, just the profile, both, then neither. Leave open through automatic retry. Repeat with reload, a fresh device and B already remote. Verify total, both identities and unlocks after replay. Record the bridge in use. A public browser without the bridge only tests device storage.
+- [ ] A3-11. Read actual result, Workshop and practice text with all keys refused. Compare the listed credits, held revision, displayed balance and leave prompt. Restore profile only, list only and account only. Check for stale claims after each transition and repeat from mobile suspension with and without prior user activation.
+- [ ] A3-12. Queue a refund behind a purchase, replay the confirmation, reject the purchase, withhold the refund acknowledgment across the idle retry, then acknowledge. Require one refund, accurate receipts, no redundant save or guard. Also run with a genuine intervening purchase and an old page answering after reopen.
+- [ ] A3-05 and A3-13. Record the destination on slow exits and actual Save now taps. Prove a missing button or late navigation fails cleanly. Keep all sample histories by run, seat and frame. Omit one expected input, change a paired hash, remove a peer and force an unstable reread in separate controls. Require failures in all applicable modes, especially Possession and Arena. Verify the lock with the boss alive. Preserve both archived co-op traces as unexplained.
+- [ ] Use two independent networks and real devices for a public host, guest acceptance, one common decision and consistent outcome. Record direct versus relay, reconnection, camera and touch recovery. Keep 17.04, 17.06, 17.08, 17.10, 17.11, 17.22 and the broader device matrix below. Retain the intermittent rejoin, stop, impostor and departure checks.
+
+## Historical baseline and continuing scenarios
+
 20 December 2026 • [Audit 3](BBI-Audit-3.md) at 82fe021 • [Repair queue](BBI-Audit-3-Remediation.md) • [Decisions](BBI-Audit-3-Decisions.md)
 
 **Hold comprehensive playtesting.** No Testing 1 campaign was started. Targeted implementation verification may continue. Before widening the test, close the reproducible save failures, establish trustworthy rollback and replay checks, and prove a real shared decision on the public build. Keep all profiles disposable. Never use live player histories to inject failures.

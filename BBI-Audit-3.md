@@ -1,5 +1,7 @@
 # BBI Audit 3 • Independent implementation and regression review
 
+> **Update for 89fde5b** · [Independent re-audit, new probes and current scores](BBI-Audit-3-Reaudit.md). A3-01 and A3-05 remain open. The original A3-02, A3-03 and A3-04 reproductions are repaired. Keep A3-06–10 and add A3-11–13. The material below records the earlier 82fe021 baseline.
+
 **20 December 2026 • Hold comprehensive Testing 1.** Strict coverage is **508/603 (84.2%)**. Two confirmed high-impact persistence failures invalidate progress comparisons. A third leaves recoverable awards volatile. Public multiplayer reached signaling but no guest link. The repair queue also covers three presentation and profile issues and four test reliability findings. No gameplay changes in this audit.
 
 [Repairs and individual prompts](BBI-Audit-3-Remediation.md) · [Decisions](BBI-Audit-3-Decisions.md) · [Testing 1](BBI-Testing-1-Handoff.md)

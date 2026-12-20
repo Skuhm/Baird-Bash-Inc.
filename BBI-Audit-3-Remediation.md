@@ -1,5 +1,7 @@
 # BBI Audit 3 repair queue
 
+> **Update for 89fde5b** · [Independent re-audit, new probes and current scores](BBI-Audit-3-Reaudit.md). A3-01 and A3-05 remain open. The original A3-02, A3-03 and A3-04 reproductions are repaired. Keep A3-06–10 and add A3-11–13. The material below records the earlier 82fe021 baseline.
+
 20 December 2026 • [Source at 82fe021](https://github.com/Skuhm/Baird-Bash-Inc./blob/82fe021/index.html) • [Coverage](BBI-Audit-3.md) • [Decisions](BBI-Audit-3-Decisions.md)
 
 Open findings are ordered by impact within two work streams. Stabilize the harness before relying on it to certify the fixes. Work from current main. Use disposable profiles and keep the historical failure cases. References to HTML mean index.html at this pin. The [V1–V5 report](BBI-Audit-2-Validation-Review.md) contains runnable V1 and V4 snippets. No newer implementation was present at baseline. A separate public join or device failure needs its own reproduction before assigning blame to gameplay.
