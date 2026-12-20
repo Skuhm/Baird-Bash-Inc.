@@ -1,5 +1,16 @@
 # BBI Testing 1 • Current entry criteria
 
+> **Current review at aaebddf** · [Findings, reproduction scripts, scores and repair prompts](BBI-Audit-3-Remediation-Review.md). The high-severity competitive recovery case passed. Carry forward A3-05, A3-11 and A3-13 with narrower scope, plus A3-14. Earlier statuses below are historical.
+
+## Next checks after aaebddf
+
+- [ ] On a viable public network connect two devices, record direct versus relay, make one shared campaign choice and compare the resulting room, payment and both profiles. Keep the device matrix below for Testing 1. Isolated implementation and usability checks can proceed.
+- [ ] A3-11. Return to Character with an older device copy while the account is unreadable. Attempt an affordable purchase, then recover an account with the boss mark. Check pending estimates, final 20 versus 30, warning removal and the actual stored delta. Repeat for starting choices and refund errors.
+- [ ] A3-13. In each mode perturb each active input within the four-step sample, including null at F−4, while preserving legitimate followers and transfer boundaries. Keep the run, seat, used and received values, reread and paired state checks.
+- [ ] A3-05. Delay restoration beyond the first retry and force a second dismissed prompt. Check clean failure and safe reload in a fresh tab for both destinations. Prove the visible manual control works separately from automatic retry.
+- [ ] A3-14. Repeat locked Overtime and free retreat with slow setup and aligned HUD time. Verify visible text, position, defender presence, wallet, ticket and damage. Recheck seed 1022 departure and immediate arrival.
+- [ ] Retain the repaired cases below as positive and historical negative controls. Keep the two old co-op traces unresolved unless their original replay state can be reconstructed.
+
 > **Current gate at 89fde5b** · [Independent re-audit and exact probes](BBI-Audit-3-Reaudit.md). Hold comprehensive Testing 1. Use these additions with the historical checklist below. Repaired cases remain regression controls.
 
 ## Additional retests after the validation review

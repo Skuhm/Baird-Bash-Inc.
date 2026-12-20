@@ -1,5 +1,7 @@
 # BBI Audit 3 repair queue
 
+> **Current review at aaebddf** · [Findings, reproduction scripts, scores and repair prompts](BBI-Audit-3-Remediation-Review.md). The high-severity competitive recovery case passed. Carry forward A3-05, A3-11 and A3-13 with narrower scope, plus A3-14. Earlier statuses below are historical.
+
 > **Update for 89fde5b** · [Independent re-audit, new probes and current scores](BBI-Audit-3-Reaudit.md). A3-01 and A3-05 remain open. The original A3-02, A3-03 and A3-04 reproductions are repaired. Keep A3-06–10 and add A3-11–13. The material below records the earlier 82fe021 baseline.
 
 20 December 2026 • [Source at 82fe021](https://github.com/Skuhm/Baird-Bash-Inc./blob/82fe021/index.html) • [Coverage](BBI-Audit-3.md) • [Decisions](BBI-Audit-3-Decisions.md)
