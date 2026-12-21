@@ -1,0 +1,14 @@
+host duel 8
+AssertionError [ERR_ASSERTION]: a link is not relay {"peers":[{"on":true,"path":"direct"}],"info":{"linked":true,"path":"","rtt":0,"relay":false,"why":"","broker":true}}
+
+'direct' !== 'relay'
+
+    at match (/home/user/baird-bash-inc./tests/online.cjs:140:106)
+    at async /home/user/baird-bash-inc./tests/online.cjs:236:7 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'direct',
+  expected: 'relay',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
