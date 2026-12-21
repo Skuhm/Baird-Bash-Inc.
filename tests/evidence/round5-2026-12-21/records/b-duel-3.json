@@ -1,0 +1,1774 @@
+{
+ "commit": "3a04f6c",
+ "started": "2026-12-21T22:32:54.483Z",
+ "checks": [
+  {
+   "id": "01.15",
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "name": "both browsers show the same Barrage Halls and Mothlight Hollow rooms: foes, health, positions, hazards, room rule, view",
+   "ok": true,
+   "info": {
+    "same": true,
+    "areas": [
+     "bullet",
+     "swarm"
+    ]
+   }
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "name": "the Duel's Barrage Halls room has solo's rule, foe families, view and control mode",
+   "ok": true,
+   "info": {
+    "duel": [
+     "top",
+     true,
+     "bh",
+     null
+    ],
+    "solo": [
+     "top",
+     true,
+     "bh",
+     null
+    ]
+   }
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "name": "duel 1 host: a held shot is confirmed in the settled record with the firing step's own input held (own last-shot time, Barrage counter, own shot in flight), and in solo; no void observation is counted",
+   "ok": true,
+   "info": {
+    "duel": {
+     "f": 1571,
+     "ammo": [
+      8,
+      7
+     ],
+     "shots": [
+      12,
+      13
+     ],
+     "own": [
+      0,
+      1
+     ]
+    },
+    "duelTries": [
+     {
+      "k": 0,
+      "valid": true,
+      "fires": 4,
+      "unconfirmed": 0,
+      "unknown": 0,
+      "spot": {
+       "x": 2.7,
+       "z": -5.05,
+       "heading": 8
+      }
+     }
+    ],
+    "solo": {
+     "f": 0,
+     "ammo": [
+      8,
+      7
+     ],
+     "shots": [
+      0,
+      1
+     ],
+     "own": [
+      0,
+      1
+     ]
+    },
+    "soloTries": [
+     {
+      "k": 0,
+      "valid": true,
+      "fires": 3,
+      "unconfirmed": 0,
+      "unknown": 0,
+      "spot": {
+       "x": 0.2,
+       "z": 9.95,
+       "heading": 10
+      }
+     }
+    ],
+    "old": [
+     {
+      "verdict": true,
+      "ammo": [
+       8,
+       4
+      ],
+      "generic": [
+       0,
+       0
+      ]
+     },
+     {
+      "verdict": true,
+      "ammo": [
+       8,
+       5
+      ],
+      "generic": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "name": "duel 1 host: withheld input fires nothing (no own shot without the shot held), in the Duel and in solo; enemy shots never count; no step with unknown input",
+   "ok": true,
+   "info": {
+    "duel": 0,
+    "solo": 0,
+    "unknown": [
+     [],
+     []
+    ],
+    "enemyShots": [
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "name": "duel 1 host: the solo control has the measured hero's kit (Inspiration, charms, masteries, speed)",
+   "ok": true,
+   "info": {
+    "duel": {
+     "insp": "feet",
+     "charms": "",
+     "masts": "",
+     "sp": 5.4
+    },
+    "solo": {
+     "insp": "feet",
+     "charms": "",
+     "masts": "",
+     "sp": 5.4
+    },
+    "tries": 2
+   }
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "name": "duel 1 host: a matched pair (same heading, start within 0.15, area, room, kit and speed on every step, floor step by step, 30 accepted steps from rest, forward progress along the stick on every step, no wall or table contact, clear) was taken; every try kept",
+   "ok": true,
+   "info": [
+    {
+     "k": 0,
+     "dir": 4,
+     "at": {
+      "x": -3.3,
+      "z": 9.95,
+      "area": "bullet",
+      "room": null
+     },
+     "quiet": {
+      "ok": true,
+      "waited": 0,
+      "duel": {
+       "foe": 10.51,
+       "shot": 16.17
+      },
+      "solo": {
+       "foe": 10.03,
+       "shot": 99
+      }
+     },
+     "ok": true,
+     "why": [],
+     "duel": {
+      "heading": 4,
+      "start": [
+       -3.3,
+       9.95
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "feet||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 9.74,
+      "kv": 0
+     },
+     "solo": {
+      "heading": 4,
+      "start": [
+       -3.3,
+       9.95
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "feet||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 9.65,
+      "kv": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "name": "duel 1 host: over the matched 30 played steps, speed against the game's own speed agrees with solo within 5 %, and the absolute speeds agree within 5 %",
+   "ok": true,
+   "info": {
+    "duel": {
+     "ok": true,
+     "steps": 30,
+     "secs": 0.5,
+     "dist": 2.453,
+     "speed": 4.905,
+     "sp": 5.4,
+     "ratio": 0.908,
+     "rest": true,
+     "clear": true,
+     "dev": 0,
+     "drop": false,
+     "start": [
+      -3.3,
+      9.95
+     ],
+     "fwd": 2.453,
+     "aDev": 0,
+     "stalls": 0,
+     "touch": 0,
+     "blocked": [],
+     "heading": 4,
+     "inDev": 0,
+     "inputs": 30,
+     "dashed": false,
+     "shotHeld": 0,
+     "floor": "0x31",
+     "floors": "0",
+     "area": "bullet",
+     "room": 0,
+     "kit": "feet||",
+     "st": 0,
+     "sw": 0,
+     "kv": 0,
+     "ne": 9.74,
+     "pushed": false
+    },
+    "solo": {
+     "ok": true,
+     "steps": 30,
+     "secs": 0.5,
+     "dist": 2.453,
+     "speed": 4.905,
+     "sp": 5.4,
+     "ratio": 0.908,
+     "rest": true,
+     "clear": true,
+     "dev": 0,
+     "drop": false,
+     "start": [
+      -3.3,
+      9.95
+     ],
+     "fwd": 2.453,
+     "aDev": 0,
+     "stalls": 0,
+     "touch": 0,
+     "blocked": [],
+     "heading": 4,
+     "inDev": 0,
+     "inputs": 30,
+     "dashed": false,
+     "shotHeld": 0,
+     "floor": "0x31",
+     "floors": "0",
+     "area": "bullet",
+     "room": 0,
+     "kit": "feet||",
+     "st": 0,
+     "sw": 0,
+     "kv": 0,
+     "ne": 9.65,
+     "pushed": false
+    },
+    "dir": {
+     "i": 4,
+     "dx": 1,
+     "dz": 0
+    }
+   }
+  },
+  {
+   "id": "01.14",
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "name": "duel 1: both browsers show the result screen and agree on the winner",
+   "ok": true,
+   "info": [
+    {
+     "fin": true,
+     "win": 1,
+     "title": "Orange wins the duel",
+     "lines": "Blue (you): out after 72sOrange: standing at the endPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Menu",
+     "again": "block"
+    },
+    {
+     "fin": true,
+     "win": 1,
+     "title": "You win the duel!",
+     "lines": "Blue: out after 72sOrange (you): standing at the endPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Lobby",
+     "again": "none"
+    }
+   ]
+  },
+  {
+   "id": "01.14",
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "name": "duel 1: no desync, no error, no page error",
+   "ok": true,
+   "info": [
+    {
+     "who": "A-host",
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": true,
+     "errors": 0
+    },
+    {
+     "who": "A-guest",
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": true,
+     "errors": 0
+    }
+   ]
+  },
+  {
+   "id": "01.14",
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "name": "duel 2 with roles reversed: the second browser hosts the room and plays seat 1; the first joins as seat 2",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 2,
+     "m": "duel"
+    },
+    {
+     "me": 1,
+     "wid": 1,
+     "ws": 2,
+     "m": "duel"
+    }
+   ]
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "name": "duel 2 guest (roles reversed, lab lag): a held shot is confirmed in the settled record with the firing step's own input held (own last-shot time, Barrage counter, own shot in flight), and in solo; no void observation is counted",
+   "ok": true,
+   "info": {
+    "duel": {
+     "f": 1077,
+     "ammo": [
+      8,
+      7
+     ],
+     "shots": [
+      0,
+      1
+     ],
+     "own": [
+      0,
+      1
+     ]
+    },
+    "duelTries": [
+     {
+      "k": 0,
+      "valid": true,
+      "fires": 3,
+      "unconfirmed": 0,
+      "unknown": 0,
+      "spot": {
+       "x": 1.7,
+       "z": 9.45,
+       "heading": 7
+      }
+     }
+    ],
+    "solo": {
+     "f": 6,
+     "ammo": [
+      8,
+      7
+     ],
+     "shots": [
+      0,
+      1
+     ],
+     "own": [
+      0,
+      1
+     ]
+    },
+    "soloTries": [
+     {
+      "k": 0,
+      "valid": true,
+      "fires": 3,
+      "unconfirmed": 0,
+      "unknown": 0,
+      "spot": {
+       "x": 0.2,
+       "z": 9.95,
+       "heading": 9
+      }
+     }
+    ],
+    "old": [
+     {
+      "verdict": true,
+      "ammo": [
+       8,
+       5
+      ],
+      "generic": [
+       0,
+       0
+      ]
+     },
+     {
+      "verdict": true,
+      "ammo": [
+       8,
+       5
+      ],
+      "generic": [
+       0,
+       0
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "name": "duel 2 guest (roles reversed, lab lag): withheld input fires nothing (no own shot without the shot held), in the Duel and in solo; enemy shots never count; no step with unknown input",
+   "ok": true,
+   "info": {
+    "duel": 0,
+    "solo": 0,
+    "unknown": [
+     [],
+     []
+    ],
+    "enemyShots": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "name": "duel 2 guest (roles reversed, lab lag): the solo control has the measured hero's kit (Inspiration, charms, masteries, speed)",
+   "ok": true,
+   "info": {
+    "duel": {
+     "insp": "spark",
+     "charms": "",
+     "masts": "",
+     "sp": 5.4
+    },
+    "solo": {
+     "insp": "spark",
+     "charms": "",
+     "masts": "",
+     "sp": 5.4
+    },
+    "tries": 4
+   }
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "name": "duel 2 guest (roles reversed, lab lag): a matched pair (same heading, start within 0.15, area, room, kit and speed on every step, floor step by step, 30 accepted steps from rest, forward progress along the stick on every step, no wall or table contact, clear) was taken; every try kept",
+   "ok": true,
+   "info": [
+    {
+     "k": 0,
+     "dir": 6,
+     "at": {
+      "x": -0.8,
+      "z": 9.95,
+      "area": "bullet",
+      "room": null
+     },
+     "quiet": {
+      "ok": true,
+      "waited": 2250,
+      "duel": {
+       "foe": 4.72,
+       "shot": 99
+      },
+      "solo": {
+       "foe": 5.14,
+       "shot": 99
+      }
+     },
+     "ok": false,
+     "why": [
+      "starting positions differ: -0.94,10.48 / -0.80,9.95",
+      "a window is not clear: false/true [no forward progress on 1 of 30 steps (first at offset 0)]",
+      "something besides the stick acted on a hero (swing or after-shot slowdown, knock-back, a foe within 0.35): sw 0 kv 2.45 foe 2.95 / sw 0 kv 0 foe 2.7"
+     ],
+     "duel": {
+      "heading": 6,
+      "start": [
+       -0.9412235741124296,
+       10.475837976063657
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.206,
+      "fwd": 2.201,
+      "aDev": 3.8,
+      "ratio": 0.817,
+      "kit": "spark||",
+      "clear": false,
+      "blocked": [
+       "no forward progress on 1 of 30 steps (first at offset 0)"
+      ],
+      "floor": "0x31",
+      "ne": 2.95,
+      "kv": 2.45
+     },
+     "solo": {
+      "heading": 6,
+      "start": [
+       -0.8,
+       9.95
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "spark||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 2.7,
+      "kv": 0
+     }
+    },
+    {
+     "k": 20,
+     "dir": 8,
+     "at": {
+      "x": 1.2,
+      "z": 8.45,
+      "area": "bullet",
+      "room": null
+     },
+     "quiet": {
+      "ok": true,
+      "waited": 1000,
+      "duel": {
+       "foe": 3.25,
+       "shot": 99
+      },
+      "solo": {
+       "foe": 3.65,
+       "shot": 99
+      }
+     },
+     "ok": false,
+     "why": [
+      "starting positions differ: 1.30,8.88 / 1.20,8.45",
+      "a window is not clear: false/true [no forward progress on 2 of 30 steps (first at offset 0)]",
+      "something besides the stick acted on a hero (swing or after-shot slowdown, knock-back, a foe within 0.35): sw 0 kv 3.307 foe 1.66 / sw 0 kv 0 foe 0.97"
+     ],
+     "duel": {
+      "heading": 8,
+      "start": [
+       1.2973330366378253,
+       8.881077537730988
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.073,
+      "fwd": 2.071,
+      "aDev": 2.4,
+      "ratio": 0.768,
+      "kit": "spark||",
+      "clear": false,
+      "blocked": [
+       "no forward progress on 2 of 30 steps (first at offset 0)"
+      ],
+      "floor": "0x31",
+      "ne": 1.66,
+      "kv": 3.307
+     },
+     "solo": {
+      "heading": 8,
+      "start": [
+       1.2,
+       8.45
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "spark||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 0.97,
+      "kv": 0
+     }
+    },
+    {
+     "k": 40,
+     "dir": 4,
+     "at": {
+      "x": -3.8,
+      "z": -8.55,
+      "area": "bullet",
+      "room": null
+     },
+     "quiet": {
+      "ok": true,
+      "waited": 0,
+      "duel": {
+       "foe": 4.4,
+       "shot": 99
+      },
+      "solo": {
+       "foe": 3.73,
+       "shot": 99
+      }
+     },
+     "ok": true,
+     "why": [],
+     "duel": {
+      "heading": 4,
+      "start": [
+       -3.8,
+       -8.55
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "spark||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 1.95,
+      "kv": 0
+     },
+     "solo": {
+      "heading": 4,
+      "start": [
+       -3.8,
+       -8.55
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "spark||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 2.2,
+      "kv": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "01.15",
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "name": "duel 2 guest (roles reversed, lab lag): over the matched 30 played steps, speed against the game's own speed agrees with solo within 5 %, and the absolute speeds agree within 5 %",
+   "ok": true,
+   "info": {
+    "duel": {
+     "ok": true,
+     "steps": 30,
+     "secs": 0.5,
+     "dist": 2.453,
+     "speed": 4.905,
+     "sp": 5.4,
+     "ratio": 0.908,
+     "rest": true,
+     "clear": true,
+     "dev": 0,
+     "drop": false,
+     "start": [
+      -3.8,
+      -8.55
+     ],
+     "fwd": 2.453,
+     "aDev": 0,
+     "stalls": 0,
+     "touch": 0,
+     "blocked": [],
+     "heading": 4,
+     "inDev": 0,
+     "inputs": 30,
+     "dashed": false,
+     "shotHeld": 0,
+     "floor": "0x31",
+     "floors": "0",
+     "area": "bullet",
+     "room": 0,
+     "kit": "spark||",
+     "st": 0,
+     "sw": 0,
+     "kv": 0,
+     "ne": 1.95,
+     "pushed": false
+    },
+    "solo": {
+     "ok": true,
+     "steps": 30,
+     "secs": 0.5,
+     "dist": 2.453,
+     "speed": 4.905,
+     "sp": 5.4,
+     "ratio": 0.908,
+     "rest": true,
+     "clear": true,
+     "dev": 0,
+     "drop": false,
+     "start": [
+      -3.8,
+      -8.55
+     ],
+     "fwd": 2.453,
+     "aDev": 0,
+     "stalls": 0,
+     "touch": 0,
+     "blocked": [],
+     "heading": 4,
+     "inDev": 0,
+     "inputs": 30,
+     "dashed": false,
+     "shotHeld": 0,
+     "floor": "0x31",
+     "floors": "0",
+     "area": "bullet",
+     "room": 0,
+     "kit": "spark||",
+     "st": 0,
+     "sw": 0,
+     "kv": 0,
+     "ne": 2.2,
+     "pushed": false
+    },
+    "dir": {
+     "i": 4,
+     "dx": 1,
+     "dz": 0
+    }
+   }
+  },
+  {
+   "id": "01.14",
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "name": "duel 2 (reversed): both browsers show the result screen and agree on the winner",
+   "ok": true,
+   "info": [
+    {
+     "fin": true,
+     "win": 0,
+     "title": "You win the duel!",
+     "lines": "Blue (you): standing at the endOrange: out after 58sPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Menu",
+     "again": "block"
+    },
+    {
+     "fin": true,
+     "win": 0,
+     "title": "Blue wins the duel",
+     "lines": "Blue: standing at the endOrange (you): out after 58sPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Lobby",
+     "again": "none"
+    }
+   ]
+  },
+  {
+   "id": "01.16",
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "name": "duel 2 under lag: both result screens agree",
+   "ok": true,
+   "info": [
+    {
+     "fin": true,
+     "win": 0,
+     "title": "You win the duel!",
+     "lines": "Blue (you): standing at the endOrange: out after 58sPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Menu",
+     "again": "block"
+    },
+    {
+     "fin": true,
+     "win": 0,
+     "title": "Blue wins the duel",
+     "lines": "Blue: standing at the endOrange (you): out after 58sPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Lobby",
+     "again": "none"
+    }
+   ]
+  },
+  {
+   "id": "01.16",
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "name": "duel 2 under lag: no desync, no error, no page error",
+   "ok": true,
+   "info": [
+    {
+     "who": "B-host",
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": true,
+     "errors": 0
+    },
+    {
+     "who": "B-guest",
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": true,
+     "errors": 0
+    }
+   ]
+  },
+  {
+   "id": "01.16",
+   "section": "Lobby rematch under lab lag",
+   "name": "from the result screens both players are back in the same room lobby (the host still sees the guest)",
+   "ok": true,
+   "info": [
+    {
+     "screen": [
+      "lobby"
+     ],
+     "st": "host",
+     "lt": "Your codeRZJVUp to 3 friends open this game on their phone or computer and tap Play with Friends! · co-op RZJV, then PvP campaign · online (not Arena · online),"
+    },
+    {
+     "screen": [
+      "lobby"
+     ],
+     "st": "guest",
+     "lt": "Route: the classic crossroads campaign.Your host picked a PvP match. Each player plays their own full campaign run from the same start, with their own build, go"
+    }
+   ]
+  },
+  {
+   "id": "01.16",
+   "section": "Lobby rematch under lab lag",
+   "name": "the host starts a rematch from the lobby and both browsers are in the new duel",
+   "ok": true,
+   "info": null
+  },
+  {
+   "id": "01.16",
+   "section": "Lobby rematch under lab lag",
+   "name": "the rematch under lag ends with both result screens agreeing on the winner",
+   "ok": true,
+   "info": [
+    {
+     "fin": true,
+     "win": 1,
+     "title": "Orange wins the duel",
+     "lines": "Blue (you): out after 55sOrange: standing at the endPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Menu",
+     "again": "block"
+    },
+    {
+     "fin": true,
+     "win": 1,
+     "title": "You win the duel!",
+     "lines": "Blue: out after 55sOrange (you): standing at the endPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Lobby",
+     "again": "none"
+    }
+   ]
+  },
+  {
+   "id": "01.16",
+   "section": "Lobby rematch under lab lag",
+   "name": "rematch under lag: no desync, no error, no page error",
+   "ok": true,
+   "info": [
+    {
+     "who": "B-host",
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": true,
+     "errors": 0
+    },
+    {
+     "who": "B-guest",
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": true,
+     "errors": 0
+    }
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "k": "duel zones",
+   "v": {
+    "host": [
+     "bullet",
+     "top",
+     null,
+     true,
+     5,
+     0
+    ],
+    "guest": [
+     "swarm",
+     "top",
+     "Survive 30s",
+     false,
+     10,
+     0
+    ]
+   }
+  },
+  {
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "k": "solo control for duel 1: kit",
+   "v": {
+    "duel": {
+     "insp": "feet",
+     "charms": "",
+     "masts": "",
+     "sp": 5.4
+    },
+    "solo": {
+     "insp": "feet",
+     "charms": "",
+     "masts": "",
+     "sp": 5.4
+    },
+    "restarts": 2,
+    "wagerLapsed": true
+   }
+  },
+  {
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "k": "duel 1 host: spots open in both rooms with a common clear heading",
+   "v": {
+    "duel": 577,
+    "solo": 584,
+    "both": 287,
+    "farthestFoe": 10.5
+   }
+  },
+  {
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "k": "T1-06 duel 1 host (Barrage Halls), shot, settled record",
+   "v": {
+    "steps": 86,
+    "dbg": {
+     "held": 40,
+     "last": 4,
+     "up": 4,
+     "own": 2
+    },
+    "shotStart": {
+     "f": 1568,
+     "ammo": 8,
+     "max": 8,
+     "reload": 0,
+     "dash": 0
+    },
+    "fires": 4,
+    "firstFire": {
+     "f": 1571,
+     "ammo": [
+      8,
+      7
+     ],
+     "shots": [
+      12,
+      13
+     ],
+     "own": [
+      0,
+      1
+     ]
+    },
+    "unconfirmed": [],
+    "unasked": 0,
+    "unknown": [],
+    "enemyShotsSeen": 1,
+    "old": {
+     "verdict": true,
+     "ammo": [
+      8,
+      4
+     ],
+     "generic": [
+      0,
+      0
+     ]
+    },
+    "sources": [
+     "used"
+    ],
+    "areas": [
+     "bullet"
+    ],
+    "seat": 0,
+    "tries": [
+     {
+      "k": 0,
+      "valid": true,
+      "fires": 4,
+      "unconfirmed": 0,
+      "unknown": 0,
+      "spot": {
+       "x": 2.7,
+       "z": -5.05,
+       "heading": 8
+      }
+     }
+    ]
+   }
+  },
+  {
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "k": "T1-06 solo control (Barrage Halls), shot",
+   "v": {
+    "steps": 43,
+    "dbg": {
+     "held": 28,
+     "last": 3,
+     "up": 3,
+     "own": 2
+    },
+    "shotStart": {
+     "f": 0,
+     "ammo": 8,
+     "max": 8,
+     "reload": 0,
+     "dash": 0
+    },
+    "fires": 3,
+    "firstFire": {
+     "f": 0,
+     "ammo": [
+      8,
+      7
+     ],
+     "shots": [
+      0,
+      1
+     ],
+     "own": [
+      0,
+      1
+     ]
+    },
+    "unconfirmed": [],
+    "unasked": 0,
+    "unknown": [],
+    "enemyShotsSeen": 0,
+    "old": {
+     "verdict": true,
+     "ammo": [
+      8,
+      5
+     ],
+     "generic": [
+      0,
+      0
+     ]
+    },
+    "sources": [
+     "solo-start",
+     "solo-step"
+    ],
+    "areas": [
+     "bullet"
+    ],
+    "tries": [
+     {
+      "k": 0,
+      "valid": true,
+      "fires": 3,
+      "unconfirmed": 0,
+      "unknown": 0,
+      "spot": {
+       "x": 0.2,
+       "z": 9.95,
+       "heading": 10
+      }
+     }
+    ]
+   }
+  },
+  {
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "k": "T1-06 duel 1 host, matched movement tries",
+   "v": [
+    {
+     "k": 0,
+     "dir": 4,
+     "at": {
+      "x": -3.3,
+      "z": 9.95,
+      "area": "bullet",
+      "room": null
+     },
+     "quiet": {
+      "ok": true,
+      "waited": 0,
+      "duel": {
+       "foe": 10.51,
+       "shot": 16.17
+      },
+      "solo": {
+       "foe": 10.03,
+       "shot": 99
+      }
+     },
+     "ok": true,
+     "why": [],
+     "duel": {
+      "heading": 4,
+      "start": [
+       -3.3,
+       9.95
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "feet||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 9.74,
+      "kv": 0
+     },
+     "solo": {
+      "heading": 4,
+      "start": [
+       -3.3,
+       9.95
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "feet||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 9.65,
+      "kv": 0
+     }
+    }
+   ]
+  },
+  {
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "k": "solo Barrage Halls",
+   "v": {
+    "view": "top",
+    "rule": null,
+    "bh": true,
+    "en": [
+     "bh_grunt",
+     "bh_spread",
+     "bh_spread"
+    ]
+   }
+  },
+  {
+   "section": "Duel 1 (A hosts), non-Crawl rooms",
+   "k": "duel 1 result",
+   "v": [
+    {
+     "fin": true,
+     "win": 1,
+     "title": "Orange wins the duel",
+     "lines": "Blue (you): out after 72sOrange: standing at the endPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Menu",
+     "again": "block"
+    },
+    {
+     "fin": true,
+     "win": 1,
+     "title": "You win the duel!",
+     "lines": "Blue: out after 72sOrange (you): standing at the endPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Lobby",
+     "again": "none"
+    }
+   ]
+  },
+  {
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "k": "solo control for duel 2: kit",
+   "v": {
+    "duel": {
+     "insp": "spark",
+     "charms": "",
+     "masts": "",
+     "sp": 5.4
+    },
+    "solo": {
+     "insp": "spark",
+     "charms": "",
+     "masts": "",
+     "sp": 5.4
+    },
+    "restarts": 4,
+    "wagerLapsed": true
+   }
+  },
+  {
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "k": "duel 2 guest: spots open in both rooms with a common clear heading",
+   "v": {
+    "duel": 471,
+    "solo": 540,
+    "both": 249,
+    "farthestFoe": 5.6
+   }
+  },
+  {
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "k": "T1-06 duel 2 guest (seat 2, Barrage Halls, lab lag), shot, settled record",
+   "v": {
+    "steps": 53,
+    "dbg": {
+     "held": 33,
+     "last": 3,
+     "up": 3,
+     "own": 2
+    },
+    "shotStart": {
+     "f": 1074,
+     "ammo": 8,
+     "max": 8,
+     "reload": 0,
+     "dash": 0
+    },
+    "fires": 3,
+    "firstFire": {
+     "f": 1077,
+     "ammo": [
+      8,
+      7
+     ],
+     "shots": [
+      0,
+      1
+     ],
+     "own": [
+      0,
+      1
+     ]
+    },
+    "unconfirmed": [],
+    "unasked": 0,
+    "unknown": [],
+    "enemyShotsSeen": 0,
+    "old": {
+     "verdict": true,
+     "ammo": [
+      8,
+      5
+     ],
+     "generic": [
+      0,
+      0
+     ]
+    },
+    "sources": [
+     "used"
+    ],
+    "areas": [
+     "bullet"
+    ],
+    "seat": 1,
+    "tries": [
+     {
+      "k": 0,
+      "valid": true,
+      "fires": 3,
+      "unconfirmed": 0,
+      "unknown": 0,
+      "spot": {
+       "x": 1.7,
+       "z": 9.45,
+       "heading": 7
+      }
+     }
+    ]
+   }
+  },
+  {
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "k": "T1-06 duel 2 solo control, shot",
+   "v": {
+    "steps": 48,
+    "dbg": {
+     "held": 27,
+     "last": 3,
+     "up": 3,
+     "own": 3
+    },
+    "shotStart": {
+     "f": 6,
+     "ammo": 8,
+     "max": 8,
+     "reload": 0,
+     "dash": 0
+    },
+    "fires": 3,
+    "firstFire": {
+     "f": 6,
+     "ammo": [
+      8,
+      7
+     ],
+     "shots": [
+      0,
+      1
+     ],
+     "own": [
+      0,
+      1
+     ]
+    },
+    "unconfirmed": [],
+    "unasked": 0,
+    "unknown": [],
+    "enemyShotsSeen": 0,
+    "old": {
+     "verdict": true,
+     "ammo": [
+      8,
+      5
+     ],
+     "generic": [
+      0,
+      0
+     ]
+    },
+    "sources": [
+     "solo-start",
+     "solo-step"
+    ],
+    "areas": [
+     "bullet"
+    ],
+    "tries": [
+     {
+      "k": 0,
+      "valid": true,
+      "fires": 3,
+      "unconfirmed": 0,
+      "unknown": 0,
+      "spot": {
+       "x": 0.2,
+       "z": 9.95,
+       "heading": 9
+      }
+     }
+    ]
+   }
+  },
+  {
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "k": "T1-06 duel 2 guest, matched movement tries",
+   "v": [
+    {
+     "k": 0,
+     "dir": 6,
+     "at": {
+      "x": -0.8,
+      "z": 9.95,
+      "area": "bullet",
+      "room": null
+     },
+     "quiet": {
+      "ok": true,
+      "waited": 2250,
+      "duel": {
+       "foe": 4.72,
+       "shot": 99
+      },
+      "solo": {
+       "foe": 5.14,
+       "shot": 99
+      }
+     },
+     "ok": false,
+     "why": [
+      "starting positions differ: -0.94,10.48 / -0.80,9.95",
+      "a window is not clear: false/true [no forward progress on 1 of 30 steps (first at offset 0)]",
+      "something besides the stick acted on a hero (swing or after-shot slowdown, knock-back, a foe within 0.35): sw 0 kv 2.45 foe 2.95 / sw 0 kv 0 foe 2.7"
+     ],
+     "duel": {
+      "heading": 6,
+      "start": [
+       -0.9412235741124296,
+       10.475837976063657
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.206,
+      "fwd": 2.201,
+      "aDev": 3.8,
+      "ratio": 0.817,
+      "kit": "spark||",
+      "clear": false,
+      "blocked": [
+       "no forward progress on 1 of 30 steps (first at offset 0)"
+      ],
+      "floor": "0x31",
+      "ne": 2.95,
+      "kv": 2.45
+     },
+     "solo": {
+      "heading": 6,
+      "start": [
+       -0.8,
+       9.95
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "spark||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 2.7,
+      "kv": 0
+     }
+    },
+    {
+     "k": 20,
+     "dir": 8,
+     "at": {
+      "x": 1.2,
+      "z": 8.45,
+      "area": "bullet",
+      "room": null
+     },
+     "quiet": {
+      "ok": true,
+      "waited": 1000,
+      "duel": {
+       "foe": 3.25,
+       "shot": 99
+      },
+      "solo": {
+       "foe": 3.65,
+       "shot": 99
+      }
+     },
+     "ok": false,
+     "why": [
+      "starting positions differ: 1.30,8.88 / 1.20,8.45",
+      "a window is not clear: false/true [no forward progress on 2 of 30 steps (first at offset 0)]",
+      "something besides the stick acted on a hero (swing or after-shot slowdown, knock-back, a foe within 0.35): sw 0 kv 3.307 foe 1.66 / sw 0 kv 0 foe 0.97"
+     ],
+     "duel": {
+      "heading": 8,
+      "start": [
+       1.2973330366378253,
+       8.881077537730988
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.073,
+      "fwd": 2.071,
+      "aDev": 2.4,
+      "ratio": 0.768,
+      "kit": "spark||",
+      "clear": false,
+      "blocked": [
+       "no forward progress on 2 of 30 steps (first at offset 0)"
+      ],
+      "floor": "0x31",
+      "ne": 1.66,
+      "kv": 3.307
+     },
+     "solo": {
+      "heading": 8,
+      "start": [
+       1.2,
+       8.45
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "spark||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 0.97,
+      "kv": 0
+     }
+    },
+    {
+     "k": 40,
+     "dir": 4,
+     "at": {
+      "x": -3.8,
+      "z": -8.55,
+      "area": "bullet",
+      "room": null
+     },
+     "quiet": {
+      "ok": true,
+      "waited": 0,
+      "duel": {
+       "foe": 4.4,
+       "shot": 99
+      },
+      "solo": {
+       "foe": 3.73,
+       "shot": 99
+      }
+     },
+     "ok": true,
+     "why": [],
+     "duel": {
+      "heading": 4,
+      "start": [
+       -3.8,
+       -8.55
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "spark||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 1.95,
+      "kv": 0
+     },
+     "solo": {
+      "heading": 4,
+      "start": [
+       -3.8,
+       -8.55
+      ],
+      "steps": 30,
+      "secs": 0.5,
+      "dist": 2.453,
+      "fwd": 2.453,
+      "aDev": 0,
+      "ratio": 0.908,
+      "kit": "spark||",
+      "clear": true,
+      "blocked": [],
+      "floor": "0x31",
+      "ne": 2.2,
+      "kv": 0
+     }
+    }
+   ]
+  },
+  {
+   "section": "Duel 2 (roles reversed: B hosts), lab lag on",
+   "k": "duel 2 result",
+   "v": [
+    {
+     "fin": true,
+     "win": 0,
+     "title": "You win the duel!",
+     "lines": "Blue (you): standing at the endOrange: out after 58sPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Menu",
+     "again": "block"
+    },
+    {
+     "fin": true,
+     "win": 0,
+     "title": "Blue wins the duel",
+     "lines": "Blue: standing at the endOrange (you): out after 58sPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Lobby",
+     "again": "none"
+    }
+   ]
+  },
+  {
+   "section": "Lobby rematch under lab lag",
+   "k": "after the result screens",
+   "v": [
+    {
+     "screen": [
+      "lobby"
+     ],
+     "st": "host",
+     "lt": "Your codeRZJVUp to 3 friends open this game on their phone or computer and tap Play with Friends! · co-op RZJV, then PvP campaign · online (not Arena · online),"
+    },
+    {
+     "screen": [
+      "lobby"
+     ],
+     "st": "guest",
+     "lt": "Route: the classic crossroads campaign.Your host picked a PvP match. Each player plays their own full campaign run from the same start, with their own build, go"
+    }
+   ]
+  },
+  {
+   "section": "Lobby rematch under lab lag",
+   "k": "rematch result",
+   "v": [
+    {
+     "fin": true,
+     "win": 1,
+     "title": "Orange wins the duel",
+     "lines": "Blue (you): out after 55sOrange: standing at the endPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Menu",
+     "again": "block"
+    },
+    {
+     "fin": true,
+     "win": 1,
+     "title": "You win the duel!",
+     "lines": "Blue: out after 55sOrange (you): standing at the endPvP awards no shards or campaign milestones.",
+     "screen": true,
+     "menu": "Lobby",
+     "again": "none"
+    }
+   ]
+  },
+  {
+   "section": "Lobby rematch under lab lag",
+   "k": "lab lag counters",
+   "v": [
+    {
+     "lag": 60,
+     "jit": 20,
+     "down": false,
+     "deaf": false,
+     "sent": 723,
+     "dropped": 0,
+     "delayed": 721,
+     "unheard": 0,
+     "held": 0,
+     "heard": 0,
+     "order": 721
+    },
+    {
+     "lag": 60,
+     "jit": 20,
+     "down": false,
+     "deaf": false,
+     "sent": 792,
+     "dropped": 0,
+     "delayed": 792,
+     "unheard": 0,
+     "held": 0,
+     "heard": 0,
+     "order": 792
+    }
+   ]
+  }
+ ],
+ "shots": [
+  "01-duel1-host-barrage-halls.png",
+  "01-duel1-guest-mothlight.png",
+  "02-solo-barrage-halls.png",
+  "03-duel1-host-result.png",
+  "03-duel1-guest-result.png",
+  "04-duel2-host-result-lag.png",
+  "04-duel2-guest-result-lag.png",
+  "05-rematch-host-result-lag.png",
+  "05-rematch-guest-result-lag.png"
+ ],
+ "aids": [
+  "medic: heroes below 60% health are put back to full every 2 s, at the same step on every browser",
+  "T1-06 solo control: a separate browser in Barrage Halls, its run started again until the measured hero's Inspiration is offered and then picked (the same kit), its hero with health the room cannot take",
+  "T1-06 controls only: while a hero is measured (and its solo control set up) both seats' heroes are put back to full below 60% health (medic, the same step on both browsers), and the solo control's hero has health the room cannot take; both are off again before the Duel is played on",
+  "T1-06 shots: before each shot window the hero is put on open floor (in the Duel inside the shared simulation, at the same step on both browsers) and that page's pointer, which aims a desktop player's shots, on a heading clear of tables and walls; a retry takes another spot",
+  "T1-06 matched movement: the Duel hero is moved, inside the shared simulation at the same step on both Duel browsers, to a spot that is open floor with a heading clear of tables and walls in both rooms; the solo hero is put on the same spot (solo page only); then both walk that heading",
+  "lab lag: every WebRTC message each browser sends is held 60 ms +-20 (both ways), from B on"
+ ],
+ "ended": "2026-12-21T22:38:47.662Z"
+}

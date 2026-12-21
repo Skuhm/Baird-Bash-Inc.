@@ -1,0 +1,9 @@
+PASS one encounter's payout and blueprint: a failed write saves neither, the retry saves both, once
+PASS a failed write is kept on the device
+PASS the next page load settles it and clears the device copy
+PASS settled once: the same event again pays nothing
+PASS a run whose keys have all been retired is remembered; a replay of its event pays nothing; the current run's 30 events pay
+PASS long event keys survive a reload of the record
+PASS no page errors
+
+all 7 passed

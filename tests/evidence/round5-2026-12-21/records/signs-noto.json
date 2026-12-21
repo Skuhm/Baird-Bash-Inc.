@@ -1,0 +1,2590 @@
+{
+ "commit": "3a04f6c",
+ "started": "2026-12-21T22:06:52.188Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 320x568 touch",
+   "name": "320x568 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 320x568 touch",
+   "name": "320x568 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (20 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hintSeen": 20
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 320x568 touch",
+   "name": "320x568 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     }
+    ],
+    "code": "▲◆■"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 320x568 touch",
+   "name": "320x568 touch: each dial turns when stood on, and its chip shows the new symbol",
+   "ok": true,
+   "info": {
+    "after": [
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "■",
+       "want": "■",
+       "size": 16
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 320x568 touch",
+   "name": "320x568 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 320x568 touch",
+   "name": "320x568 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (17 readings; 1 walk(s) ended where a service's screen opened)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Map crossroads with the dials, 320x568 touch",
+   "name": "320x568 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 320x568 touch",
+   "name": "320x568 touch a returning saved run (reload, Resume): the same (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Revealed side door, 320x568 touch",
+   "name": "320x568 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "TRAP VAULT"
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Two gates with one name, 320x568 touch",
+   "name": "320x568 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Break Room, Utility Closet and R&D hubs, 320x568 touch",
+   "name": "320x568 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 320x568 touch",
+   "name": "320x568 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 320x568 touch",
+   "name": "320x568 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 375x667 touch",
+   "name": "375x667 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 375x667 touch",
+   "name": "375x667 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (20 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hintSeen": 20
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 375x667 touch",
+   "name": "375x667 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     }
+    ],
+    "code": "▲◆■"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 375x667 touch",
+   "name": "375x667 touch: each dial turns when stood on, and its chip shows the new symbol",
+   "ok": true,
+   "info": {
+    "after": [
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "■",
+       "want": "■",
+       "size": 16
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 375x667 touch",
+   "name": "375x667 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 375x667 touch",
+   "name": "375x667 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Map crossroads with the dials, 375x667 touch",
+   "name": "375x667 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 375x667 touch",
+   "name": "375x667 touch a returning saved run (reload, Resume): the same (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Revealed side door, 375x667 touch",
+   "name": "375x667 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "TRAP VAULT"
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Two gates with one name, 375x667 touch",
+   "name": "375x667 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Break Room, Utility Closet and R&D hubs, 375x667 touch",
+   "name": "375x667 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 375x667 touch",
+   "name": "375x667 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 375x667 touch",
+   "name": "375x667 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (18 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hintSeen": 18
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     }
+    ],
+    "code": "▲◆■"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch: each dial turns when stood on, and its chip shows the new symbol",
+   "ok": true,
+   "info": {
+    "after": [
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "■",
+       "want": "■",
+       "size": 16
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (14 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch a returning saved run (reload, Resume): the same (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Revealed side door, 390x844 touch",
+   "name": "390x844 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "TRIAL HALLS"
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Two gates with one name, 390x844 touch",
+   "name": "390x844 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Break Room, Utility Closet and R&D hubs, 390x844 touch",
+   "name": "390x844 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 390x844 touch",
+   "name": "390x844 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 390x844 touch",
+   "name": "390x844 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hintSeen": 27
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 20
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 20
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 20
+     }
+    ],
+    "code": "▲◆■"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch: each dial turns when stood on, and its chip shows the new symbol",
+   "ok": true,
+   "info": {
+    "after": [
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 20
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 20
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 20
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 20
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 20
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 20
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 20
+      },
+      {
+       "txt": "■",
+       "want": "■",
+       "size": 20
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 20
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (20 readings; 1 walk(s) ended where a service's screen opened)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch a returning saved run (reload, Resume): the same (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Revealed side door, 568x320 touch",
+   "name": "568x320 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "THE CRAWL"
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Two gates with one name, 568x320 touch",
+   "name": "568x320 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Break Room, Utility Closet and R&D hubs, 568x320 touch",
+   "name": "568x320 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 568x320 touch",
+   "name": "568x320 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 568x320 touch",
+   "name": "568x320 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 844x390 touch",
+   "name": "844x390 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 844x390 touch",
+   "name": "844x390 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (25 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hintSeen": 25
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 844x390 touch",
+   "name": "844x390 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 25
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 25
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 25
+     }
+    ],
+    "code": "▲◆■"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 844x390 touch",
+   "name": "844x390 touch: each dial turns when stood on, and its chip shows the new symbol",
+   "ok": true,
+   "info": {
+    "after": [
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 25
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 25
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 25
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 25
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 25
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 25
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 25
+      },
+      {
+       "txt": "■",
+       "want": "■",
+       "size": 25
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 25
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 844x390 touch",
+   "name": "844x390 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 844x390 touch",
+   "name": "844x390 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (17 readings; 1 walk(s) ended where a service's screen opened)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Map crossroads with the dials, 844x390 touch",
+   "name": "844x390 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 844x390 touch",
+   "name": "844x390 touch a returning saved run (reload, Resume): the same (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Revealed side door, 844x390 touch",
+   "name": "844x390 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "TRIAL HALLS"
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Two gates with one name, 844x390 touch",
+   "name": "844x390 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Break Room, Utility Closet and R&D hubs, 844x390 touch",
+   "name": "844x390 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 844x390 touch",
+   "name": "844x390 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 844x390 touch",
+   "name": "844x390 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop: the screen is what was asked for (touch controls on a phone, none on the desktop)",
+   "ok": true,
+   "info": {
+    "touch": false,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hintSeen": 16
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 26
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 26
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 26
+     }
+    ],
+    "code": "▲◆■"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop: each dial turns when stood on, and its chip shows the new symbol",
+   "ok": true,
+   "info": {
+    "after": [
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 26
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 26
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 26
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 26
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 26
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 26
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 26
+      },
+      {
+       "txt": "■",
+       "want": "■",
+       "size": 26
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 26
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (18 readings; 1 walk(s) ended where a service's screen opened)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop a returning saved run (reload, Resume): the same (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Revealed side door, 1280x800 desktop",
+   "name": "1280x800 desktop the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "TRAP VAULT"
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Two gates with one name, 1280x800 desktop",
+   "name": "1280x800 desktop two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Break Room, Utility Closet and R&D hubs, 1280x800 desktop",
+   "name": "1280x800 desktop Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 1280x800 desktop",
+   "name": "1280x800 desktop a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 1280x800 desktop",
+   "name": "1280x800 desktop a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: the shared opening crossroads on both screens (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: the shared run walks the branching map on both screens",
+   "ok": true,
+   "info": [
+    true,
+    true
+   ]
+  },
+  {
+   "id": "T1-01",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: during the gate vote, a held thumb contact on each touch screen shows the stick",
+   "ok": true,
+   "info": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: a gate vote under way, the vote line showing on both screens: signs, pointers and chips clear of it, the hero and the HUD (12 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "seen": {
+     "host": 3,
+     "guest": 3
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync",
+   "ok": true,
+   "info": {
+    "before": -1,
+    "after": [
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     },
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     }
+    ],
+    "health": [
+     {
+      "who": "coop-host-320",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     },
+     {
+      "who": "coop-guest-568",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: a room's exits after its deadline on both screens (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: during the door vote, a held thumb contact on each touch screen shows the stick",
+   "ok": true,
+   "info": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: a door vote under way, the vote line showing on both screens: room signs and pointers clear of it, the hero and the HUD (12 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "seen": {
+     "host": 3,
+     "guest": 3
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync",
+   "ok": true,
+   "info": {
+    "before": {
+     "area": "vault",
+     "step": 0,
+     "room": 0
+    },
+    "after": [
+     {
+      "sc": "area",
+      "area": "vault",
+      "step": 1,
+      "room": 2
+     },
+     {
+      "sc": "area",
+      "area": "vault",
+      "step": 1,
+      "room": 2
+     }
+    ],
+    "health": [
+     {
+      "who": "coop-host-320",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     },
+     {
+      "who": "coop-guest-568",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 375x667 + guest 844x390",
+   "name": "co-op host 375x667 + guest 844x390: the shared opening crossroads on both screens (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 375x667 + guest 844x390",
+   "name": "co-op host 375x667 + guest 844x390: the shared run walks the branching map on both screens",
+   "ok": true,
+   "info": [
+    true,
+    true
+   ]
+  },
+  {
+   "id": "T1-01",
+   "section": "co-op host 375x667 + guest 844x390",
+   "name": "co-op host 375x667 + guest 844x390: during the gate vote, a held thumb contact on each touch screen shows the stick",
+   "ok": true,
+   "info": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 375x667 + guest 844x390",
+   "name": "co-op host 375x667 + guest 844x390: a gate vote under way, the vote line showing on both screens: signs, pointers and chips clear of it, the hero and the HUD (12 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "seen": {
+     "host": 3,
+     "guest": 3
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 375x667 + guest 844x390",
+   "name": "co-op host 375x667 + guest 844x390: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync",
+   "ok": true,
+   "info": {
+    "before": -1,
+    "after": [
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     },
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     }
+    ],
+    "health": [
+     {
+      "who": "coop-host-375",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     },
+     {
+      "who": "coop-guest-844",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 375x667 + guest 844x390",
+   "name": "co-op host 375x667 + guest 844x390: a room's exits after its deadline on both screens (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "co-op host 375x667 + guest 844x390",
+   "name": "co-op host 375x667 + guest 844x390: during the door vote, a held thumb contact on each touch screen shows the stick",
+   "ok": true,
+   "info": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 375x667 + guest 844x390",
+   "name": "co-op host 375x667 + guest 844x390: a door vote under way, the vote line showing on both screens: room signs and pointers clear of it, the hero and the HUD (12 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "seen": {
+     "host": 3,
+     "guest": 3
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 375x667 + guest 844x390",
+   "name": "co-op host 375x667 + guest 844x390: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync",
+   "ok": true,
+   "info": {
+    "before": {
+     "area": "vault",
+     "step": 0,
+     "room": 0
+    },
+    "after": [
+     {
+      "sc": "area",
+      "area": "vault",
+      "step": 1,
+      "room": 2
+     },
+     {
+      "sc": "area",
+      "area": "vault",
+      "step": 1,
+      "room": 2
+     }
+    ],
+    "health": [
+     {
+      "who": "coop-host-375",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     },
+     {
+      "who": "coop-guest-844",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: the shared opening crossroads on both screens (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: the shared run walks the branching map on both screens",
+   "ok": true,
+   "info": [
+    true,
+    true
+   ]
+  },
+  {
+   "id": "T1-01",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: during the gate vote, a held thumb contact on each touch screen shows the stick",
+   "ok": true,
+   "info": {
+    "host": 3,
+    "guest": -1
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: a gate vote under way, the vote line showing on both screens: signs, pointers and chips clear of it, the hero and the HUD (9 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "seen": {
+     "host": 3,
+     "guest": 3
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync",
+   "ok": true,
+   "info": {
+    "before": -1,
+    "after": [
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     },
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     }
+    ],
+    "health": [
+     {
+      "who": "coop-host-390",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     },
+     {
+      "who": "coop-guest-1280",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: a room's exits after its deadline on both screens (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: during the door vote, a held thumb contact on each touch screen shows the stick",
+   "ok": true,
+   "info": {
+    "host": 3,
+    "guest": -1
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: a door vote under way, the vote line showing on both screens: room signs and pointers clear of it, the hero and the HUD (9 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "seen": {
+     "host": 3,
+     "guest": 3
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync",
+   "ok": true,
+   "info": {
+    "before": {
+     "area": "vault",
+     "step": 0,
+     "room": 0
+    },
+    "after": [
+     {
+      "sc": "area",
+      "area": "vault",
+      "step": 1,
+      "room": 2
+     },
+     {
+      "sc": "area",
+      "area": "vault",
+      "step": 1,
+      "room": 2
+     }
+    ],
+    "health": [
+     {
+      "who": "coop-host-390",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     },
+     {
+      "who": "coop-guest-1280",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     }
+    ]
+   }
+  }
+ ],
+ "notes": [
+  {
+   "section": "Map crossroads with the dials, 320x568 touch",
+   "k": "fresh 320x568 touch",
+   "v": {
+    "tries": 0,
+    "hint": "Pause (or M) shows your map",
+    "hud": [
+     "pause",
+     "goalbar",
+     "hint",
+     "ctl:bAttack",
+     "ctl:bDash"
+    ],
+    "gates": [
+     "sign:UTILITY CLOSET",
+     "cue:TRIAL HALLS",
+     "cue:MOTHLIGHT HOLLOW"
+    ],
+    "items": [
+     "gate:UTILITY CLOSET@258,145,314,240",
+     "cue:TRIAL HALLS@218,241,314,261",
+     "cue:MOTHLIGHT HOLLOW@172,319,314,339",
+     "sign:SHOP@96,175,166,221",
+     "sign:PERSONNEL FILE@23,253,127,277",
+     "chip:◆@197,281,213,297",
+     "chip:◆@208,299,224,315",
+     "chip:◆@238,302,254,318",
+     "sign:THREE DIALS@148,378,252,424"
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 320x568 touch",
+   "k": "320x568 touch: a stick walk reached the shop's mat and the shop opened; that walk ended there and the shop was closed (the readings before it count)",
+   "v": {
+    "walks": 1,
+    "readings": 17
+   }
+  },
+  {
+   "section": "Revealed side door, 320x568 touch",
+   "k": "secret 320x568 touch try 0",
+   "v": {
+    "ok": false,
+    "why": "no dark lamp on this map"
+   }
+  },
+  {
+   "section": "Revealed side door, 320x568 touch",
+   "k": "secret 320x568 touch try 1",
+   "v": {
+    "ok": true,
+    "host": "n11.1",
+    "scene": "hub"
+   }
+  },
+  {
+   "section": "Revealed side door, 320x568 touch",
+   "k": "secret 320x568 touch",
+   "v": {
+    "tries": 1,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "TRAP VAULT"
+    }
+   }
+  },
+  {
+   "section": "Two gates with one name, 320x568 touch",
+   "k": "dupes 320x568 touch",
+   "v": {
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ],
+    "gates": [
+     {
+      "name": "THE CRAWL",
+      "mode": "sign",
+      "ok": true,
+      "why": ""
+     },
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     }
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 375x667 touch",
+   "k": "fresh 375x667 touch",
+   "v": {
+    "tries": 0,
+    "hint": "Pause (or M) shows your map",
+    "hud": [
+     "pause",
+     "goalbar",
+     "hint",
+     "ctl:bAttack",
+     "ctl:bDash"
+    ],
+    "gates": [
+     "sign:UTILITY CLOSET",
+     "cue:TRAP VAULT",
+     "cue:TRIAL HALLS"
+    ],
+    "items": [
+     "gate:UTILITY CLOSET@303,170,369,299",
+     "cue:TRAP VAULT@276,331,369,351",
+     "cue:TRIAL HALLS@273,148,369,168",
+     "sign:SHOP@226,283,296,330",
+     "sign:PERSONNEL FILE@46,298,150,322",
+     "chip:◆@232,331,248,347",
+     "chip:◆@244,349,260,365",
+     "chip:◆@280,355,296,371",
+     "sign:THREE DIALS@182,372,286,419"
+    ]
+   }
+  },
+  {
+   "section": "Revealed side door, 375x667 touch",
+   "k": "secret 375x667 touch try 0",
+   "v": {
+    "ok": true,
+    "host": "n4.4",
+    "scene": "hub"
+   }
+  },
+  {
+   "section": "Revealed side door, 375x667 touch",
+   "k": "secret 375x667 touch",
+   "v": {
+    "tries": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "TRAP VAULT"
+    }
+   }
+  },
+  {
+   "section": "Two gates with one name, 375x667 touch",
+   "k": "dupes 375x667 touch",
+   "v": {
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ],
+    "gates": [
+     {
+      "name": "THE CRAWL",
+      "mode": "sign",
+      "ok": true,
+      "why": ""
+     },
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     }
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "k": "fresh 390x844 touch",
+   "v": {
+    "tries": 0,
+    "hint": "Pause (or M) shows your map",
+    "hud": [
+     "pause",
+     "goalbar",
+     "hint",
+     "ctl:bAttack",
+     "ctl:bDash"
+    ],
+    "gates": [
+     "sign:UTILITY CLOSET",
+     "cue:THE PLUNGE",
+     "cue:THE DRUM VAULTS"
+    ],
+    "items": [
+     "gate:UTILITY CLOSET@315,252,384,370",
+     "cue:THE PLUNGE@289,421,384,441",
+     "cue:THE DRUM VAULTS@257,232,384,252",
+     "sign:SHOP@281,372,351,419",
+     "sign:PERSONNEL FILE@53,386,157,410",
+     "chip:◆@242,420,258,436",
+     "chip:◆@254,439,270,455",
+     "chip:◆@292,445,308,461",
+     "sign:THREE DIALS@192,462,296,509"
+    ]
+   }
+  },
+  {
+   "section": "Revealed side door, 390x844 touch",
+   "k": "secret 390x844 touch try 0",
+   "v": {
+    "ok": true,
+    "host": "n8.0",
+    "scene": "hub"
+   }
+  },
+  {
+   "section": "Revealed side door, 390x844 touch",
+   "k": "secret 390x844 touch",
+   "v": {
+    "tries": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "TRIAL HALLS"
+    }
+   }
+  },
+  {
+   "section": "Two gates with one name, 390x844 touch",
+   "k": "dupes 390x844 touch",
+   "v": {
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ],
+    "gates": [
+     {
+      "name": "THE CRAWL",
+      "mode": "sign",
+      "ok": true,
+      "why": ""
+     },
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     }
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "k": "fresh 568x320 touch",
+   "v": {
+    "tries": 0,
+    "hint": "Pause (or M) shows your map",
+    "hud": [
+     "pause",
+     "goalbar",
+     "hint",
+     "ctl:bAttack",
+     "ctl:bDash"
+    ],
+    "gates": [
+     "cue:UTILITY CLOSET",
+     "cue:THE PLUNGE",
+     "cue:BARRAGE HALL"
+    ],
+    "items": [
+     "cue:UTILITY CLOSET@420,58,532,78",
+     "cue:THE PLUNGE@467,79,562,99",
+     "cue:BARRAGE HALL@207,58,315,78",
+     "sign:SHOP@394,105,464,158",
+     "sign:PERSONNEL FILE@317,55,421,98",
+     "chip:◆@340,158,360,178",
+     "chip:◆@355,180,375,200",
+     "chip:◆@399,187,419,207",
+     "sign:THREE DIALS@230,207,334,260"
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "k": "568x320 touch: a stick walk reached the shop's mat and the shop opened; that walk ended there and the shop was closed (the readings before it count)",
+   "v": {
+    "walks": 1,
+    "readings": 20
+   }
+  },
+  {
+   "section": "Revealed side door, 568x320 touch",
+   "k": "secret 568x320 touch try 0",
+   "v": {
+    "ok": true,
+    "host": "n4.3",
+    "scene": "hub"
+   }
+  },
+  {
+   "section": "Revealed side door, 568x320 touch",
+   "k": "secret 568x320 touch",
+   "v": {
+    "tries": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "THE CRAWL"
+    }
+   }
+  },
+  {
+   "section": "Two gates with one name, 568x320 touch",
+   "k": "dupes 568x320 touch",
+   "v": {
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ],
+    "gates": [
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     },
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     }
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 844x390 touch",
+   "k": "fresh 844x390 touch",
+   "v": {
+    "tries": 0,
+    "hint": "Pause (or M) shows your map",
+    "hud": [
+     "pause",
+     "goalbar",
+     "hint",
+     "ctl:bAttack",
+     "ctl:bDash"
+    ],
+    "gates": [
+     "cue:UTILITY CLOSET",
+     "cue:THE CRAWL",
+     "cue:BARRAGE HALL"
+    ],
+    "items": [
+     "cue:UTILITY CLOSET@490,58,602,78",
+     "cue:THE CRAWL@608,58,697,78",
+     "cue:BARRAGE HALL@730,76,838,96",
+     "sign:SHOP@563,141,633,194",
+     "sign:PERSONNEL FILE@267,139,371,182",
+     "chip:◆@490,192,515,217",
+     "chip:◆@508,219,533,244",
+     "chip:◆@562,228,587,253",
+     "sign:THREE DIALS@441,245,545,298"
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 844x390 touch",
+   "k": "844x390 touch: a stick walk reached the shop's mat and the shop opened; that walk ended there and the shop was closed (the readings before it count)",
+   "v": {
+    "walks": 1,
+    "readings": 17
+   }
+  },
+  {
+   "section": "Revealed side door, 844x390 touch",
+   "k": "secret 844x390 touch try 0",
+   "v": {
+    "ok": true,
+    "host": "n12.1",
+    "scene": "hub"
+   }
+  },
+  {
+   "section": "Revealed side door, 844x390 touch",
+   "k": "secret 844x390 touch",
+   "v": {
+    "tries": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "TRIAL HALLS"
+    }
+   }
+  },
+  {
+   "section": "Two gates with one name, 844x390 touch",
+   "k": "dupes 844x390 touch",
+   "v": {
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ],
+    "gates": [
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     },
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     }
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "k": "fresh 1280x800 desktop",
+   "v": {
+    "tries": 0,
+    "hint": "Pause (or M) shows your map",
+    "hud": [
+     "pause",
+     "goalbar",
+     "hint"
+    ],
+    "gates": [
+     "cue:UTILITY CLOSET",
+     "cue:TRIAL HALLS",
+     "cue:THE PLUNGE"
+    ],
+    "items": [
+     "cue:UTILITY CLOSET@925,58,1037,78",
+     "cue:TRIAL HALLS@1178,80,1274,100",
+     "cue:THE PLUNGE@1179,201,1274,221",
+     "sign:SHOP@967,408,1037,466",
+     "sign:PERSONNEL FILE@440,289,544,367",
+     "chip:◆@792,404,818,430",
+     "chip:◆@829,460,855,486",
+     "chip:◆@941,479,967,505",
+     "sign:THREE DIALS@674,462,778,540"
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "k": "1280x800 desktop: a stick walk reached the shop's mat and the shop opened; that walk ended there and the shop was closed (the readings before it count)",
+   "v": {
+    "walks": 1,
+    "readings": 18
+   }
+  },
+  {
+   "section": "Revealed side door, 1280x800 desktop",
+   "k": "secret 1280x800 desktop try 0",
+   "v": {
+    "ok": true,
+    "host": "n13.2",
+    "scene": "hub"
+   }
+  },
+  {
+   "section": "Revealed side door, 1280x800 desktop",
+   "k": "secret 1280x800 desktop",
+   "v": {
+    "tries": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "TRAP VAULT"
+    }
+   }
+  },
+  {
+   "section": "Two gates with one name, 1280x800 desktop",
+   "k": "dupes 1280x800 desktop",
+   "v": {
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ],
+    "gates": [
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     },
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     }
+    ]
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320: shared run id for the dials",
+   "v": {
+    "sid": 1,
+    "started": true
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)",
+   "v": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing",
+   "v": {
+    "chips": 3,
+    "hint": 6
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320 gate vote",
+   "v": {
+    "seen": {
+     "host": 3,
+     "guest": 3
+    },
+    "text": ""
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320: gate vote outcome",
+   "v": {
+    "before": -1,
+    "after": [
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     },
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     }
+    ],
+    "came": ""
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)",
+   "v": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320 door vote",
+   "v": {
+    "seen": {
+     "host": 3,
+     "guest": 3
+    },
+    "text": ""
+   }
+  },
+  {
+   "section": "co-op host 375x667 + guest 844x390",
+   "k": "co-op host 375x667 + guest 844x390: shared run id for the dials",
+   "v": {
+    "sid": 1,
+    "started": true
+   }
+  },
+  {
+   "section": "co-op host 375x667 + guest 844x390",
+   "k": "co-op host 375x667 + guest 844x390 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)",
+   "v": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "section": "co-op host 375x667 + guest 844x390",
+   "k": "co-op host 375x667 + guest 844x390 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing",
+   "v": {
+    "chips": 3,
+    "hint": 6
+   }
+  },
+  {
+   "section": "co-op host 375x667 + guest 844x390",
+   "k": "co-op host 375x667 + guest 844x390 gate vote",
+   "v": {
+    "seen": {
+     "host": 3,
+     "guest": 3
+    },
+    "text": ""
+   }
+  },
+  {
+   "section": "co-op host 375x667 + guest 844x390",
+   "k": "co-op host 375x667 + guest 844x390: gate vote outcome",
+   "v": {
+    "before": -1,
+    "after": [
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     },
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     }
+    ],
+    "came": ""
+   }
+  },
+  {
+   "section": "co-op host 375x667 + guest 844x390",
+   "k": "co-op host 375x667 + guest 844x390 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)",
+   "v": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "section": "co-op host 375x667 + guest 844x390",
+   "k": "co-op host 375x667 + guest 844x390 door vote",
+   "v": {
+    "seen": {
+     "host": 3,
+     "guest": 3
+    },
+    "text": ""
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800: shared run id for the dials",
+   "v": {
+    "sid": 1,
+    "started": true
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)",
+   "v": {
+    "host": 3,
+    "guest": -1
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing",
+   "v": {
+    "chips": 3,
+    "hint": 6
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800 gate vote",
+   "v": {
+    "seen": {
+     "host": 3,
+     "guest": 3
+    },
+    "text": ""
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800: gate vote outcome",
+   "v": {
+    "before": -1,
+    "after": [
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     },
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     }
+    ],
+    "came": ""
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)",
+   "v": {
+    "host": 3,
+    "guest": -1
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800 door vote",
+   "v": {
+    "seen": {
+     "host": 3,
+     "guest": 3
+    },
+    "text": ""
+   }
+  }
+ ],
+ "shots": [
+  "fresh-320x568.png",
+  "dial-on-pad-320x568.png",
+  "gates-320x568.png",
+  "resumed-320x568.png",
+  "secret-door-320x568.png",
+  "dupes-320x568.png",
+  "svc-break-320x568.png",
+  "svc-closet-320x568.png",
+  "svc-rnd-320x568.png",
+  "vault-timeout-320x568.png",
+  "vault-win-320x568.png",
+  "fresh-375x667.png",
+  "dial-on-pad-375x667.png",
+  "gates-375x667.png",
+  "resumed-375x667.png",
+  "secret-door-375x667.png",
+  "dupes-375x667.png",
+  "svc-break-375x667.png",
+  "svc-closet-375x667.png",
+  "svc-rnd-375x667.png",
+  "vault-timeout-375x667.png",
+  "vault-win-375x667.png",
+  "fresh-390x844.png",
+  "dial-on-pad-390x844.png",
+  "gates-390x844.png",
+  "resumed-390x844.png",
+  "secret-door-390x844.png",
+  "dupes-390x844.png",
+  "svc-break-390x844.png",
+  "svc-closet-390x844.png",
+  "svc-rnd-390x844.png",
+  "vault-timeout-390x844.png",
+  "vault-win-390x844.png",
+  "fresh-568x320.png",
+  "dial-on-pad-568x320.png",
+  "gates-568x320.png",
+  "resumed-568x320.png",
+  "secret-door-568x320.png",
+  "dupes-568x320.png",
+  "svc-break-568x320.png",
+  "svc-closet-568x320.png",
+  "svc-rnd-568x320.png",
+  "vault-timeout-568x320.png",
+  "vault-win-568x320.png",
+  "fresh-844x390.png",
+  "dial-on-pad-844x390.png",
+  "gates-844x390.png",
+  "resumed-844x390.png",
+  "secret-door-844x390.png",
+  "dupes-844x390.png",
+  "svc-break-844x390.png",
+  "svc-closet-844x390.png",
+  "svc-rnd-844x390.png",
+  "vault-timeout-844x390.png",
+  "vault-win-844x390.png",
+  "fresh-1280x800.png",
+  "dial-on-pad-1280x800.png",
+  "gates-1280x800.png",
+  "resumed-1280x800.png",
+  "secret-door-1280x800.png",
+  "dupes-1280x800.png",
+  "svc-break-1280x800.png",
+  "svc-closet-1280x800.png",
+  "svc-rnd-1280x800.png",
+  "vault-timeout-1280x800.png",
+  "vault-win-1280x800.png",
+  "coop-320-host-cross.png",
+  "coop-320-guest-cross.png",
+  "coop-320-host-gate-vote.png",
+  "coop-320-guest-gate-vote.png",
+  "coop-320-host-exits.png",
+  "coop-320-guest-exits.png",
+  "coop-320-host-door-vote.png",
+  "coop-320-guest-door-vote.png",
+  "coop-375-host-cross.png",
+  "coop-375-guest-cross.png",
+  "coop-375-host-gate-vote.png",
+  "coop-375-guest-gate-vote.png",
+  "coop-375-host-exits.png",
+  "coop-375-guest-exits.png",
+  "coop-375-host-door-vote.png",
+  "coop-375-guest-door-vote.png",
+  "coop-390-host-cross.png",
+  "coop-390-guest-cross.png",
+  "coop-390-host-gate-vote.png",
+  "coop-390-guest-gate-vote.png",
+  "coop-390-host-exits.png",
+  "coop-390-guest-exits.png",
+  "coop-390-host-door-vote.png",
+  "coop-390-guest-door-vote.png"
+ ],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile",
+  "the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back",
+  "the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)",
+  "a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start",
+  "a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)",
+  "the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)",
+  "the relic is put in the hero's hands at the door (the game's own rule then wins the room)",
+  "co-op: the shared run's id is chosen so its opening crossroads hosts the three dials (the host's one random draw for the id is set for that click)",
+  "co-op heroes are moved inside the shared simulation (the same step on both browsers): into a gate mouth, onto a door pad",
+  "both co-op browsers move into a Trap Vault room at the same simulation step with its clock 2 s before the deadline and sturdy heroes"
+ ],
+ "ended": "2026-12-21T22:30:23.189Z"
+}

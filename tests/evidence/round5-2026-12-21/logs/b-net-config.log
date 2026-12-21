@@ -1,0 +1,44 @@
+ok   the old one-argument call setLink(profile) is refused (setLink(a, b, options) needs two different peer labels, got [{"lat":40,"jitter":...)
+ok   the default link stays as it was after the refused call
+ok   a wrong link call is refused: setLink(label, profile) with one label
+ok   a wrong link call is refused: the same label twice
+ok   a wrong link call is refused: an empty label
+ok   a wrong link call is refused: no options
+ok   a wrong link call is refused: options as an array
+ok   a wrong link call is refused: an unknown option name (latency)
+ok   a wrong link call is refused: a loss of 2
+ok   a wrong link call is refused: a negative lag
+ok   a wrong link call is refused: a jitter that is not a number
+ok   a wrong link call is refused: down as a string
+ok   no refused call configured a link
+ok   a pair that was not configured fails verification (it runs on the default)
+ok   a pair that was not configured is reported as unconfigured once it carries traffic
+ok   a different profile on the pair fails verification
+ok   useProfile refuses a profile it cannot verify (one label is no link)
+ok   a cut link fails verification
+ok   a link back up passes verification with its profile
+network profile minimum {"lat":1,"jitter":0,"loss":0} on P-minimum|Q-minimum
+ok   minimum: read back exactly on the pair P-minimum|Q-minimum
+ok   minimum: unreliable channel, 3000 messages: delays drawn 1.0 to 1.0 ms (set 1 to 1), seen on arrival 21 to 36 ms (sends took 23 ms)
+ok   minimum: unreliable channel losses 0 of 3000 (0.00 %, set 0 %), counted on the link and globally alike, lost messages never arrive
+ok   minimum: reliable channel, 400 messages: all arrive, in order, 0 simulated losses delivered late (as a resend)
+ok   minimum: the profile's report finds it in force on every link the probe used
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P-normal|Q-normal
+ok   normal: read back exactly on the pair P-normal|Q-normal
+ok   normal: unreliable channel, 3000 messages: delays drawn 48.0 to 72.0 ms (set 48 to 72), seen on arrival 48 to 73 ms (sends took 9 ms)
+ok   normal: unreliable channel losses 52 of 3000 (1.73 %, set 2 %), counted on the link and globally alike, lost messages never arrive
+ok   normal: reliable channel, 400 messages: all arrive, in order, 10 simulated losses delivered late (as a resend)
+ok   normal: the profile's report finds it in force on every link the probe used
+network profile jitter {"lat":80,"jitter":60,"loss":0} on P-jitter|Q-jitter
+ok   jitter: read back exactly on the pair P-jitter|Q-jitter
+ok   jitter: unreliable channel, 3000 messages: delays drawn 20.0 to 139.9 ms (set 20 to 140), seen on arrival 20 to 142 ms (sends took 7 ms)
+ok   jitter: unreliable channel losses 0 of 3000 (0.00 %, set 0 %), counted on the link and globally alike, lost messages never arrive
+ok   jitter: reliable channel, 400 messages: all arrive, in order, 0 simulated losses delivered late (as a resend)
+ok   jitter: the profile's report finds it in force on every link the probe used
+network profile loss {"lat":40,"jitter":8,"loss":0.1} on P-loss|Q-loss
+ok   loss: read back exactly on the pair P-loss|Q-loss
+ok   loss: unreliable channel, 3000 messages: delays drawn 32.0 to 48.0 ms (set 32 to 48), seen on arrival 32 to 49 ms (sends took 5 ms)
+ok   loss: unreliable channel losses 283 of 3000 (9.43 %, set 10 %), counted on the link and globally alike, lost messages never arrive
+ok   loss: reliable channel, 400 messages: all arrive, in order, 35 simulated losses delivered late (as a resend)
+ok   loss: the profile's report finds it in force on every link the probe used
+done: 39 passed, 0 failed

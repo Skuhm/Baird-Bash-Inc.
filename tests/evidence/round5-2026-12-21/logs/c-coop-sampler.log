@@ -1,0 +1,9 @@
+PASS seed 1171, on time: the old and the new acceptance both take the sample at once, nothing pending, one simulation, used inputs equal to the received ones
+PASS seed 1171, late and different (the negative control): the old acceptance takes the record while the rollback is pending, and that record is the prediction, not the on-time value
+PASS seed 1171, late and different: the new read refuses while the rollback is pending; after the next frame it reads exactly the on-time record (simulated twice: the prediction, then the replay), the used inputs of the four steps before equal to the received ones, and a reread 64 steps later is the same
+PASS seed 1171, late but equal to the prediction: nothing to replay, the new read takes it at once, one simulation, the used inputs equal to the received ones
+PASS seed 2203, on time: the old and the new acceptance both take the sample at once, nothing pending, one simulation, used inputs equal to the received ones
+PASS seed 2203, late and different (the negative control): the old acceptance takes the record while the rollback is pending, and that record is the prediction, not the on-time value
+PASS seed 2203, late and different: the new read refuses while the rollback is pending; after the next frame it reads exactly the on-time record (simulated twice: the prediction, then the replay), the used inputs of the four steps before equal to the received ones, and a reread 64 steps later is the same
+PASS seed 2203, late but equal to the prediction: nothing to replay, the new read takes it at once, one simulation, the used inputs equal to the received ones
+ALL PASS 8/8

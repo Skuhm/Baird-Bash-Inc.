@@ -1,0 +1,18 @@
+BUILD /home/user/work/ctl85/index.html
+PASS retest row K 65, C 71: the result (seat 0 wins) shows before any extra press, unchanged after one; no desync
+PASS retest row K 69, C 75: the result (seat 0 wins) shows before any extra press, unchanged after one; no desync
+PASS retest row K 3313, C 3319: the result (seat 0 wins) shows before any extra press, unchanged after one; no desync
+PASS sweep: every confirmed elimination is settled without another press (68 cells, K 64..71, caps 1..10 past it)
+PASS sweep: an elimination whose step is not yet confirmed is never decided (12 cells)
+PASS sweep: every result is seat 0's win, with no desync or error
+PASS near: two knock-outs close together give one result however the presses arrive (28 cases, steady and bursts of 9 and 13)
+PASS near: that result is the first settled boundary's (same 4-step block: a draw; otherwise the side out later wins), no desync
+PASS near: the grid includes legitimate draws (both runs lost in the same block) and wins both ways
+PASS modes, duel 2: every confirmed deciding knock-out settles without more presses (24 cells), none decides early, winner side 0, no desync
+PASS modes, ffa 3: every confirmed deciding knock-out settles without more presses (24 cells), none decides early, winner side 0, no desync
+PASS modes, ffa 4: every confirmed deciding knock-out settles without more presses (24 cells), none decides early, winner side 0, no desync
+PASS modes, teams 4 separate runs: every confirmed deciding knock-out settles without more presses (24 cells), none decides early, winner side 0, no desync
+PASS modes, teams 4 shared runs: every confirmed deciding knock-out settles without more presses (24 cells), none decides early, winner side 0, no desync
+PASS modes, pvpve 3: every confirmed deciding knock-out settles without more presses (24 cells), none decides early, winner side 0, no desync
+PASS modes, arena 3: every confirmed deciding knock-out settles without more presses (24 cells), none decides early, winner side 0, no desync
+ALL PASS 16/16

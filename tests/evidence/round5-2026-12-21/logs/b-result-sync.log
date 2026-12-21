@@ -1,0 +1,16 @@
+network profile normal {"lat":40,"jitter":8,"loss":0.01} on g1|host, host|mw-host, host|mw-guest, g1|mw-host, g1|mw-guest, mw-guest|mw-host
+ok   quick arena code, host victory: the host shows the result at once and both screens agree (164 ms)
+ok   quick arena code, host victory: the host stays on the result while the match is resent
+ok   quick arena code, guest victory: the host shows the result at once and both screens agree (161 ms)
+ok   quick arena code, guest victory: the host stays on the result while the match is resent
+ok   quick arena code, draw: the host shows the result at once and both screens agree (120 ms)
+ok   quick arena code, draw: the host stays on the result while the match is resent
+ok   campaign Duel, host victory: both clients show the result screen with the same winner
+ok   campaign Duel, host victory: no practice and no old wave battle started
+ok   campaign Duel, guest victory: both clients show the result screen with the same winner
+ok   campaign Duel, guest victory: no practice and no old wave battle started
+ok   campaign Duel, draw (both runs lost at the same step): both clients show the result screen with the same winner
+ok   campaign Duel, draw (both runs lost at the same step): no practice and no old wave battle started
+network links: {"g1|host":{"sent":677,"lost":5,"relay":0,"n":672,"min":32.004566743772614,"max":47.990044003371125,"sum":26957.690196804597,"mean":40.12},"mw-guest|mw-host":{"sent":362,"lost":7,"relay":0,"n":355,"min":32.00878055600253,"max":47.98686204043773,"sum":14236.973393931434,"mean":40.1}}
+ok   network profile {"lat":40,"jitter":8,"loss":0.01} in force on every link the test used (no traffic on the default link; simulated losses 12)
+ALL OK

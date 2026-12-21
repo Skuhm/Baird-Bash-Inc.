@@ -1,0 +1,67 @@
+ok   [2 players] into a won room with its doors open
+ok   [2 players] the room offers two or more doors
+ok   [2 players] the vote holds a moment before the door is taken (no snap decision)
+ok   [2 players] the bar says where the party is going and why
+ok   [2 players] host A, guest B: the guest's door is taken (ties favor guests)
+ok   [2 players] one transition: one room further, once
+ok   [2 players] gold, builds and charms are each player's own and untouched by the vote
+ok   [2 players] into the next won room
+ok   [2 players] the host alone in a door: the run waits for the friend, and the bar says so
+ok   [2 players] the friend joins the same door: it is taken once
+ok   [2 players] into another won room
+ok   [2 players] the bar counts down while the friend waits
+ok   [2 players] the friend alone in a door: after the wait the run goes on their vote
+ok   [2 players] into a fourth won room
+ok   [2 players] without the friend's late presses this game took the shared door (the predicted step)
+ok   [2 players] the late presses rewind the game
+ok   [2 players] late input: the friend's real move wins (tie on the friend's door), and the door is taken once
+ok   [3 players] into a won room with its doors open
+ok   [3 players] host A, guest A, guest B: A wins by majority
+ok   [3 players] one transition, and everyone's own things untouched
+ok   [3 players] into a won room
+ok   [3 players] host B, guests A and A: the guests' majority wins
+ok   [3 players] into a won room
+ok   [3 players] two of three in a door is a majority: no wait for the third
+ok   [3 players] into a won Crawl room (three doors)
+ok   [3 players] the Crawl room offers three doors
+ok   [3 players] OPEN CASE host A, guest B, guest C (a tie among guests with equal support): no door is taken, the bar asks someone to switch
+ok   [3 players] guest C switches to B: B has a majority and is taken, once
+ok   [3 players] into a won room
+ok   [3 players] host A, guest C, guest B not voting: 1-1 of 3, the run waits
+ok   [3 players] guest B disconnects: two voters left, 1-1, the guest's door is taken once
+ok   [3 players] the game is still in step
+ok   [4 players] into a won room with its doors open
+ok   [4 players] host A, guest A, guests B and B (2-2): B wins on guest support
+ok   [4 players] one transition, and everyone's own things untouched
+ok   [4 players] into a won room
+ok   [4 players] three guests against the host (3-1): the majority wins
+ok   [4 players] into a won Crawl room (three doors)
+ok   [4 players] OPEN CASE 2-1-1 (host A, guest A, guest B, guest C), a split with no majority: no door is taken, the bar asks someone to switch
+ok   [4 players] guest C joins A (3-1): A is taken, once
+ok   [4 players] into a won Crawl room
+ok   [4 players] OPEN CASE 2-1-1 with the host in the minority (host C, guests A, A, B): no door, not the host's either
+ok   [4 players] the host switches to A (3-1): A is taken, once
+ok   [4 players] into a won room
+ok   [4 players] a downed friend does not vote: 2-1 among the three standing
+ok   [Co-op on the map] a co-op run walks the branching map when the host plays on it
+ok   [Co-op on the map] the opening hub has a gate per stop on offer
+ok   [Co-op on the map] host at one gate, friend at another: the friend's stop is entered (ties favor guests)
+ok   [Co-op on the map] the map's run stands at that stop, entered once
+ok   [Co-op on the map] gold and builds untouched by the vote
+ok   [Co-op on the map] the map comes from the shared run's id, so every phone builds the same one
+ok   [PvPvE] into a won room of the shared run
+ok   [PvPvE] three rivals share the run: a 2-1 majority picks the door
+ok   [PvPvE] into a won room
+ok   [PvPvE] a rival who is out does not vote: host A, guest B, the guest's door
+ok   [Duel (independent runs)] into a won room of P1's own run
+ok   [Duel (independent runs)] an independent run has no vote: its owner walks straight through their own door
+ok   [Campaign PvP on the map] a Duel on the map: each run walks its own map (independent routes)
+ok   [Campaign PvP on the map] PvPvE on the map: one shared run on one map, its opening gates ready for a vote
+ok   [Campaign PvP on the map] three rivals at the gates: the 2-1 majority's stop is entered
+
+Open cases (no rule invented: no door until someone switches):
+  3 players 1-1-1 (host A, guest B, guest C): why=guestTie, no door taken; bar: NO MAJORITY · HOLD 1 · STORM 1 · BRAWL 1 · SOMEONE NEEDS TO SWITCH DOORS
+  4 players 2-1-1 (host+guest A, guest B, guest C): why=noMajority, no door taken; bar: NO MAJORITY · BRAWL 2 · STORM 1 · HOLD 1 · SOMEONE NEEDS TO SWITCH DOORS
+  4 players 2-1-1 with the host alone (host C, guests A A B): why=noMajority, no door taken
+
+all 60 checks passed
