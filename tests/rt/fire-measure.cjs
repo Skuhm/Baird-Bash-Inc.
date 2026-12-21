@@ -22,6 +22,17 @@
 //     the same kit (insp, charms, masteries, speed), the same accepted input duration (30 steps) and the same movement state (from
 //     rest, no dash, no slow or stun, a clear window, and nothing but the stick acting on the hero along it: no swing or after-shot
 //     slowdown, no knock-back, no foe's body within 0.35). Anything else is reported, never compared.
+// Testing 1 Round 4:
+//   - A window must show the hero actually walking where the stick points: forward progress along the accepted stick direction on
+//     every measured step, a travel direction within 4 degrees of that stick, no step on which the hero touches a wall or a table
+//     (the record's `ob`), and no fall in step speed of more than 15 % from the best step so far. A hero pinned against a wall from
+//     the first step (no displacement, no speed) or slid along one is therefore not clear, and two such windows are never compared.
+//     There is deliberately no floor on speed itself: a slow hero walking freely is a valid window, so a real slowdown is still
+//     measured as a speed difference and never hidden as an "obstructed" one; a hero that cannot move at all leaves no valid window,
+//     and the Duel test then fails with every refusal kept.
+//   - Every measured step must keep the first step's area, room, kit and kit speed (a change anywhere inside the window refuses
+//     it, a change after it does not count), and the floor is compared step by step (two windows that touch the same floor
+//     heights at different steps differ). A dash, a held shot or the after-shot slowdown on any measured step is refused.
 "use strict";
 /* the record of one hero; HERO is the expression that finds it, SPD whether this run's own speed multiplier applies to it */
 const fields = (HERO, SPD) => `(() => { const h = ${HERO}; if (!h) return null; const B = h.bh || null;
@@ -29,6 +40,7 @@ const fields = (HERO, SPD) => `(() => { const h = ${HERO}; if (!h) return null; 
     shots: g.ad ? g.ad.shots | 0 : 0, own: g.ad && g.ad.pb ? g.ad.pb.filter(b => b.pl === h && !b.dead).length : 0, eb: g.ad && g.ad.eb ? g.ad.eb.filter(b => !b.dead).length : 0,
     count: g.countT || 0, done: !!g.roomDone, area: g.area || null, sp: TUNE.pSpeed * (${SPD} ? speedMul() : 1),
     gen: (g.bullets ? g.bullets.length : 0) + (g.shots ? g.shots.length : 0),
+    ob: (() => { const r = TUNE.pR + 0.02; if (Math.abs(h.x) > W - r || Math.abs(h.z) > D - r) return 1; for (const pr of (g.props || [])) if (!pr.dead && !pr.walk && propOverlap(pr, h.x, h.z, r)) return 2; return 0; })(),
     room: g.ad && g.ad.kind !== undefined ? g.ad.kind : (g.areaRoom === undefined ? null : g.areaRoom), fl: typeof standTop === 'function' ? Math.round(standTop(h.x, h.z) * 1000) / 1000 : 0,
     st: (h.slowT > 0 ? 1 : 0) + (h.stunT > 0 ? 2 : 0) + (h.down ? 4 : 0),
     sw: (h.swingT > 0 ? 1 : 0) + (B && B.shootT > 0 ? 2 : 0), kv: Math.round(Math.hypot(h.kvx || 0, h.kvz || 0) * 1000) / 1000,
@@ -130,7 +142,10 @@ function move(tr, solo, lim) {
   const a = tr[s], b = tr[e + 1], secs = solo ? b.t - a.t : (b.f - a.f) / 60, dx = b.x - a.x, dz = b.z - a.z, dist = Math.hypot(dx, dz);
   const rest = Math.hypot(a.vx, a.vz) < 0.2 && !(a.dash > 0);
   // A row count alone cannot establish a contiguous window. Check only the measured interval.
-  let status = 0, dev = 0, drop = false, peak = 0;
+  let status = 0, dev = 0, drop = false, peak = 0, dashRow = false;
+  /* Round 4: the conditions every measured step must share with the first (a change after the window does not count) */
+  const KEEP = [["area", "area"], ["room", "room"], ["kit", "kit"], ["sp", "kit speed"]];
+  const same = (u, v) => (typeof u === "number" && typeof v === "number") ? Math.abs(u - v) <= 1e-9 : u === v;
   for (let i = s; i <= e + 1; i++) {
     const p = tr[i];
     if (!Number.isInteger(p.f) || p.f !== a.f + i - s)
@@ -139,9 +154,14 @@ function move(tr, solo, lim) {
       return { ok: false, why: "world, run or seat changed at frame " + p.f };
     if (a.t !== undefined && !(Math.abs((p.t - a.t) - (i - s) / 60) < 1e-6))
       return { ok: false, why: "elapsed simulation time differs at frame " + p.f };
+    for (const [k, label] of KEEP) if (!same(p[k], a[k]))
+      return { ok: false, why: label + " changed inside the window at offset " + (i - s) + " (frame " + p.f + "): " + a[k] + " -> " + p[k] };
     status |= p.st | 0;
+    if (i > s && p.dash > 0) dashRow = true;
     const t = dist > 1e-6 ? Math.abs((p.x - a.x) * dz - (p.z - a.z) * dx) / dist : 0; dev = Math.max(dev, t);
-    if (i > s) { const q = tr[i - 1], dt = solo ? p.t - q.t : 1 / 60; if (dt > 0) { const v = Math.hypot(p.x - q.x, p.z - q.z) / dt; if (v < peak * 0.85 && peak > a.sp * 0.6) drop = true; peak = Math.max(peak, v); } }
+    /* Round 4: a fall in step speed counts from the first step (the old gate, at speed above 60 % of the game's, let a hero held back
+       from the start through) */
+    if (i > s) { const q = tr[i - 1], dt = solo ? p.t - q.t : 1 / 60; if (dt > 0) { const v = Math.hypot(p.x - q.x, p.z - q.z) / dt; if (v < peak * 0.85 && peak > 1e-6) drop = true; peak = Math.max(peak, v); } }
   }
   const speed = secs > 0 ? dist / secs : 0;
   /* Round 2: what the window was taken under, for matched(): the stick of every step (its heading and spread), the floor along it,
@@ -155,14 +175,34 @@ function move(tr, solo, lim) {
     for (const [x, z, d] of ins) { const t = Math.atan2(x, z), dd = Math.abs(((t - want) * 180 / Math.PI + 540) % 360 - 180); inDev = Math.max(inDev, dd); if (d) dashed = true; }
     inDev = Math.round(inDev * 10) / 10;
   }
-  const fl = [...new Set(tr.slice(s, e + 2).map((o) => o.fl === undefined ? 0 : o.fl))];
+  /* Round 4: the hero must walk where the stick points. The accepted steps' own decoded stick gives the direction; every measured
+     step must gain ground along it, the whole window must travel within 4 degrees of it, and no step may touch a wall or a table */
+  let ux = 0, uz = 0; for (const [x, z] of ins) { ux += x; uz += z; }
+  const un = Math.hypot(ux, uz); if (un > 0) { ux /= un; uz /= un; }
+  const blocked = [], stalls = [], touch = [];
+  const fwd = (b.x - a.x) * ux + (b.z - a.z) * uz, lat = Math.abs((b.x - a.x) * uz - (b.z - a.z) * ux);
+  for (let i = s; i <= e; i++) { const p = tr[i], q = tr[i + 1]; if (!(((q.x - p.x) * ux + (q.z - p.z) * uz) > 1e-6)) stalls.push(i - s); }
+  for (let i = s; i <= e + 1; i++) if (tr[i].ob) touch.push(i - s);
+  const aDev = un > 0 && fwd > 1e-6 ? Math.atan2(lat, fwd) * 180 / Math.PI : null;
+  if (!(un > 0)) blocked.push("no stick direction in the accepted input");
+  else if (!(fwd > 1e-6)) blocked.push("no forward movement along the stick (" + Math.round(fwd * 1000) / 1000 + " units)");
+  if (stalls.length) blocked.push("no forward progress on " + stalls.length + " of " + (e + 1 - s) + " steps (first at offset " + stalls[0] + ")");
+  if (aDev !== null && aDev > 4) blocked.push("travel " + Math.round(aDev * 10) / 10 + " degrees off the stick direction");
+  if (touch.length) blocked.push("touching a wall or a table at " + touch.length + " step(s) (first at offset " + touch[0] + ")");
+  let shotHeld = 0;
+  for (let i = s; i <= e; i++) { const r = solo ? tr[i] : tr[i + 1]; if (r && r.sh === true) shotHeld++; }
+  /* the floor under the hero, step by step (run-length): two windows match only if they meet the same floor at the same steps */
+  const flSeq = tr.slice(s, e + 2).map((o) => o.fl === undefined ? 0 : o.fl), flRle = [];
+  for (const v of flSeq) { const last = flRle[flRle.length - 1]; if (last && last[0] === v) last[1]++; else flRle.push([v, 1]); }
+  const fl = [...new Set(flSeq)];
   /* Round 2: what could slow or push the hero along the window besides its stick: a swing or the after-shot slowdown (sw), a knock-back
      (kv), or a foe's body within 0.35 of it (ne); none must happen for the window to count as clear */
   let sw = 0, kv = 0, ne = 99;
   for (const o of tr.slice(s, e + 2)) { sw |= o.sw | 0; kv = Math.max(kv, o.kv || 0); if (o.ne !== undefined && o.ne !== null) ne = Math.min(ne, o.ne); }
   return { ok: true, steps: e + 1 - s, secs: Math.round(secs * 1000) / 1000, dist: Math.round(dist * 1000) / 1000, speed: Math.round(speed * 1000) / 1000, sp: a.sp,
-    ratio: Math.round((speed / a.sp) * 1000) / 1000, rest, clear: dev < 0.15 && !drop, dev: Math.round(dev * 1000) / 1000, drop, start: [a.x, a.z],
-    heading, inDev, inputs: ins.length, dashed, floor: fl.join(','), area: a.area === undefined ? null : a.area, room: a.room === undefined ? null : a.room, kit: a.kit === undefined ? null : a.kit, st: status,
+    ratio: Math.round((speed / a.sp) * 1000) / 1000, rest, clear: dev < 0.15 && !drop && !blocked.length, dev: Math.round(dev * 1000) / 1000, drop, start: [a.x, a.z],
+    fwd: Math.round(fwd * 1000) / 1000, aDev: aDev === null ? null : Math.round(aDev * 10) / 10, stalls: stalls.length, touch: touch.length, blocked,
+    heading, inDev, inputs: ins.length, dashed: dashed || dashRow, shotHeld, floor: flRle.map(([v, n]) => v + "x" + n).join(","), floors: fl.join(","), area: a.area === undefined ? null : a.area, room: a.room === undefined ? null : a.room, kit: a.kit === undefined ? null : a.kit, st: status,
     sw, kv: Math.round(kv * 1000) / 1000, ne, pushed: !!sw || kv > 0.05 || ne < 0.35 };
 }
 /* Round 2: may two movement windows be compared? Only when taken under the same conditions; `dir` is the direction both were asked to
@@ -181,7 +221,8 @@ function matched(d, s, dir, o = {}) {
   if (!(Math.abs(d.secs - n / 60) <= 0.0005 && Math.abs(s.secs - n / 60) <= 0.0005))
     why.push("elapsed durations differ from " + n + " steps: " + d.secs + " / " + s.secs);
   if (!d.rest || !s.rest || d.dashed || s.dashed || d.st || s.st) why.push("movement states differ: rest " + d.rest + "/" + s.rest + ", dash " + d.dashed + "/" + s.dashed + ", status " + d.st + "/" + s.st);
-  if (!d.clear || !s.clear) why.push("a window is not clear: " + d.clear + "/" + s.clear);
+  if (!d.clear || !s.clear) why.push("a window is not clear: " + d.clear + "/" + s.clear + [d, s].map((w) => w.blocked && w.blocked.length ? " [" + w.blocked.join("; ") + "]" : (w.drop ? " [step speed fell]" : w.dev >= 0.15 ? " [off its line]" : "")).join(""));
+  if (d.shotHeld || s.shotHeld) why.push("the shot was held during a window: " + (d.shotHeld | 0) + " / " + (s.shotHeld | 0) + " steps");
   if (d.pushed || s.pushed) why.push("something besides the stick acted on a hero (swing or after-shot slowdown, knock-back, a foe within 0.35): " + [d, s].map((w) => "sw " + (w.sw | 0) + " kv " + w.kv + " foe " + w.ne).join(" / "));
   return { ok: why.length === 0, why };
 }

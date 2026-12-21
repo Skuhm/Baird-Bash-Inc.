@@ -20,6 +20,8 @@
 //             the way on
 //   rooms     a Trap Vault room after its deadline (timed out) and after the relic is delivered (cleared): the exits from the spot and
 //             on the walk toward each exit (stopping short of its pad); aid: the clock is moved near the deadline, sturdy hero
+//   Testing 1 Round 4: during both co-op votes each touch screen also holds a thumb contact (real touch events, pressed on the hint's
+//             words or low on the left, held still so the vote is unchanged) and is read with the stick showing.
 //   coop      two browsers in one co-op run, each at its own size (320x568 with 568x320, 375x667 with 844x390, 390x844 with 1280x800):
 //             the shared opening crossroads; a gate vote under way (host in a gate mouth: the vote line on both screens), its
 //             resolution (guest joins) and both browsers in the same stop; a room's exits after its deadline, a door vote under way on
@@ -145,6 +147,24 @@ const GOTO_LAMP = `(() => {
       if (best) out.push({ n: d.name, x: best.x, z: best.z }); }
     return out; })()`);
   const home = (P) => J(P, "({ x: g.p.x, z: g.p.z })");
+  /* Testing 1 Round 4: a held thumb contact (real touch events into the game's touch handler) on a touch screen during a shared vote:
+     pressed on the hint's words when the hint shows (else low on the left), held still (no drag, so no hero leaves its place and the
+     vote is unchanged), read three times with the stick showing, released. Returns how many readings had the stick held */
+  const SPOT_JS = `(() => { const VW = innerWidth, VH = innerHeight, el = document.getElementById('hint'), rg = document.createRange(); rg.selectNodeContents(el);
+    const rs = [...rg.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5), on = el.classList.contains('on') && rs.length > 0;
+    const mx = Math.min(LAY.stickMaxX, VW * 0.55) - 12, my = LAY.stickMinY + 12; let x = 70, y = VH - 110;
+    if (on) { x = (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2; y = (Math.min(...rs.map(r => r.top)) + Math.max(...rs.map(r => r.bottom))) / 2; }
+    return { x: Math.round(Math.max(30, Math.min(mx, x))), y: Math.round(Math.max(my, Math.min(VH - 30, y))), hint: on }; })()`;
+  const heldRead = async (P, bag, tag) => {
+    if (!(await J(P, "document.documentElement.classList.contains('touch')"))) return -1;
+    const cdp = await P.context().newCDPSession(P), s = await J(P, SPOT_JS);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: s.x, y: s.y }] });
+    let n = 0;
+    try { for (let i = 0; i < 3; i++) { const r = await read(P, bag, tag + " with a held contact at " + s.x + "," + s.y + " " + i); if (r.hudNames.includes("stick")) n++; if (s.hint && r.hudNames.includes("stick") && !r.hint) bag.bad.push(tag + ": the hint was showing and is not shown while the stick is held"); } }
+    finally { await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await cdp.detach().catch(() => {}); }
+    await sleep(200);
+    return n;
+  };
   const backTo = (P, h) => ev(P, `(() => { g.p.x = ${h.x}; g.p.z = ${h.z}; g.p.vx = g.p.vz = 0; return 1; })()`);
 
   try {
@@ -373,6 +393,9 @@ const GOTO_LAMP = `(() => {
           await until(async () => (await Promise.all([H, G].map((P) => J(P, "!!document.getElementById('voteBar').textContent")))).every(Boolean), 15000, "the vote line on both screens").catch(() => {});
           let chipsV = 0, hintV = 0;
           for (let i = 0; i < 3; i++) for (const [P, who] of [[H, "host"], [G, "guest"]]) { const r = await read(P, vote, who + " gate vote " + i); if (r.vote) seenV[who]++; chipsV = Math.max(chipsV, r.chips.filter((c) => c.size > 0).length); if (r.hint) hintV++; }
+          const heldV = { host: await heldRead(H, vote, "host gate vote"), guest: await heldRead(G, vote, "guest gate vote") };
+          note(tag + " gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)", heldV);
+          check("T1-01", tag + ": during the gate vote, a held thumb contact on each touch screen shows the stick", [heldV.host, heldV.guest].every((n) => n === -1 || n === 3), heldV);
           note(tag + " gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing", { chips: chipsV, hint: hintV });
           await shot(H, "coop-" + hw + "-host-gate-vote"); await shot(G, "coop-" + hw + "-guest-gate-vote");
           note(tag + " gate vote", { seen: seenV, text: await J(H, "document.getElementById('voteBar').textContent") });
@@ -405,6 +428,9 @@ const GOTO_LAMP = `(() => {
           const dv = Bag(); const seenD = { host: 0, guest: 0 };
           await until(async () => (await Promise.all([H, G].map((P) => J(P, "!!document.getElementById('voteBar').textContent")))).every(Boolean), 15000, "the door vote line on both screens").catch(() => {});
           for (let i = 0; i < 3; i++) for (const [P, who] of [[H, "host"], [G, "guest"]]) { const r = await read(P, dv, who + " door vote " + i); if (r.vote) seenD[who]++; }
+          const heldD = { host: await heldRead(H, dv, "host door vote"), guest: await heldRead(G, dv, "guest door vote") };
+          note(tag + " door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)", heldD);
+          check("T1-01", tag + ": during the door vote, a held thumb contact on each touch screen shows the stick", [heldD.host, heldD.guest].every((n) => n === -1 || n === 3), heldD);
           await shot(H, "coop-" + hw + "-host-door-vote"); await shot(G, "coop-" + hw + "-guest-door-vote");
           note(tag + " door vote", { seen: seenD, text: await J(G, "document.getElementById('voteBar').textContent") });
           verdict("T1-02", tag + ": a door vote under way, the vote line showing on both screens: room signs and pointers clear of it, the hero and the HUD", dv, seenD.host > 0 && seenD.guest > 0, { seen: seenD });

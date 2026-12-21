@@ -31894,7 +31894,7 @@ const NET = (function () {
   const MW_TK = ['visitor', 'bounty', 'overtime', 'eviction'];
   const MW_HOLD = 20000;   /* how long a silent phone keeps its seat in campaign PvP */
   const MW_CP_TIME = 90;   /* Audit 2 03.40: a checkpoint round's length in seconds (provisional) */
-  const MW = { ws: [], pend: [], ev: [], res: null, ok: 0, lo: 0, base: null, fin: null, finF: -1, dU: [], dS: new Map(), curIn: '', f0: 0, bgOn: false, hudAt: 0, hudKey: '' };
+  const MW = { ws: [], pend: [], ev: [], res: null, ok: 0, lo: 0, base: null, fin: null, finF: -1, dU: [], dS: new Map(), curIn: '', f0: 0, bgOn: false, hudAt: 0, hudKey: '', cfSeen: -1 };
   const mwTk = k => k >= 0 && k < 4 ? InvasionRules.tickets[MW_TK[k]] : null;
   const mwPrice = k => { const c = RS.mw && RS.mw.pr; return c && c[k] >= 0 ? c[k] : mwTk(k).cost; };
   const mwJ = o => JSON.parse(JSON.stringify(o));
@@ -32204,13 +32204,27 @@ const NET = (function () {
     }
     return '';
   }
+  /* Testing 1 Round 4: the match is decided at the first settled boundary (a multiple of RB_K, the unit every phone settles in)
+     at which one side or none is left, counting only the eliminations before that boundary. Phones settle different stretches
+     at a time, so judging from everything settled so far let one phone count a later knock-out that another phone, deciding a
+     few steps earlier, never counted (a draw on one screen, a win on the other). Knock-outs inside the same block still count
+     together, as before: a draw when they remove the last two sides */
+  function mwDecided(st) {
+    const M = RS.mw, bs = [...new Set([...st.out.values()].map(f => (Math.floor(f / RB_K) + 1) * RB_K))].sort((a, b) => a - b);
+    for (const B of bs) {
+      const out = new Map(); let at = 0;
+      for (const [s, f] of st.out) if (f < B) { out.set(s, f); at = Math.max(at, f); }
+      const teams = new Set(); for (let s = 0; s < RS.n; s++) if (!out.has(s)) teams.add(M.team[s]);
+      if (teams.size <= 1) return { win: teams.size ? [...teams][0] : null, at, out };
+    }
+    return null;
+  }
   function mwEval() {
     if (MW.res || !RS.mw) return;
     if (RS.mw.m === 'poss') { pzEval(); return; }
-    const M = RS.mw, st = mwState(), teams = new Set(st.alive.map(s => M.team[s]));
-    if (teams.size <= 1) {
-      let at = 0; for (const f of st.out.values()) at = Math.max(at, f);
-      MW.res = { win: teams.size ? [...teams][0] : null, at, out: st.out };
+    const M = RS.mw, st = mwState(), end = mwDecided(st);
+    if (end) {
+      MW.res = end;
       mwFinish();
       return;
     }
@@ -32329,8 +32343,14 @@ const NET = (function () {
   /* inside the step loop, after the run you are in has stepped */
   function mwAfterSim() {
     /* an ending (a player out, a Possession win) waits on the settled step: settle every step from then on, because a
-       client that has already finished stops sending presses and the 8-step batches would never fill */
-    mwBg(!mwHere() || !!MW.fin || MW.ev.some(e => e.f >= MW.lo && (e.t === 'w' || e.t === 'x')));
+       client that has already finished stops sending presses and the 8-step batches would never fill.
+       Testing 1 Round 4: that test only sees an ending this phone has already played. A rival's run is played here only when
+       it settles, so a rival knocked out inside an unfilled batch stayed unplayed: the rival's phone had finished and stopped
+       sending presses, the batch never filled, and this phone waited for ever with the elimination already confirmed. So
+       whenever no new confirmed step has arrived since the last frame, every confirmed step settles now, whatever the batch.
+       Settling earlier changes no outcome (the runs replay the same confirmed presses); it only stops the wait */
+    const cf = rbConf(), idle = cf === MW.cfSeen; MW.cfSeen = cf;
+    mwBg(idle || !mwHere() || !!MW.fin || MW.ev.some(e => e.f >= MW.lo && (e.t === 'w' || e.t === 'x')));
     mwEval();
     if (MW.res) return;
     const w = mwWhere();
@@ -32640,7 +32660,7 @@ const NET = (function () {
   /* every run starts from the same saved game: the normal campaign opening, one per side */
   function mwBuild(st, base, me) {
     const M = RS.mw;
-    MW.ws = []; MW.pend = []; MW.ev = []; MW.res = null; MW.ok = 0; MW.lo = 0; MW.base = base; MW.fin = null; MW.finF = -1; MW.curIn = ''; MW.hudKey = '';
+    MW.ws = []; MW.pend = []; MW.ev = []; MW.res = null; MW.ok = 0; MW.lo = 0; MW.base = base; MW.fin = null; MW.finF = -1; MW.curIn = ''; MW.hudKey = ''; MW.cfSeen = -1;
     MW.dU = []; for (let p = 0; p < RS.n; p++) MW.dU.push(new Map());
     MW.dS = new Map();
     M.worlds.forEach((w, i) => {
@@ -36868,11 +36888,33 @@ function signChipSteps(h) {
   cand.sort((a, b) => a[2] - b[2]);
   return (SIGN_STEPS[k] = cand);
 }
+/* Testing 1 Round 4: a held stick never sits on the hint's words. Round 3 moved the hint only while dial chips were on screen, so
+   when the last pad left the view during one continuous touch the words went back under the stick; and a screen with no signs (a
+   room in play, with its own hints) never moved them. Now, whenever the stick is shown over the words, however many pads are in
+   view, the words move to the nearest clear height in their own column (the hint keeps its words, place across and look), and
+   that box is the one the signs then keep clear of. `placed` is what this frame's layout reserves (null: measure it here) */
+function hintStick(placed, me, VH) {
+  const hint = $('hint');
+  if (!hint.classList.contains('on') || !$('stickBase').classList.contains('on')) return;
+  if (!placed) { placed = signKeep(); const hb = me && !me.dead && g.view !== 'side' ? signHero(me) : null; if (hb) placed.push(hb); }
+  const over = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+  const tip = placed.find(q => q.sel === '#hint');
+  if (!tip || !placed.some(q => (q.sel === '#stickBase' || q.sel === '#stickKnob') && over(q, tip))) return;
+  const others = placed.filter(q => q !== tip && q.l < tip.r && q.r > tip.l);
+  const shifts = others.flatMap(q => [q.t - tip.b, q.b - tip.t]).sort((a, b) => Math.abs(a) - Math.abs(b));
+  for (const dy of shifts) {
+    const moved = { ...tip, t: tip.t + dy, b: tip.b + dy };
+    if (moved.t < 2 || moved.b > VH - 2 || others.some(q => over(q, moved))) continue;
+    hint.style.transform = 'translateY(' + dy + 'px)';
+    Object.assign(tip, moved);
+    break;
+  }
+}
 function signLayout(show, me) {
   const list = g.signs || [], VW = window.innerWidth || 390, VH = window.innerHeight || 844;
   const hint = $('hint');
   if (hint.style.transform) hint.style.transform = '';
-  if (!show) { for (const s of list) { s.el.style.display = 'none'; if (s.cue) s.cue.style.display = 'none'; } return; }
+  if (!show) { for (const s of list) { s.el.style.display = 'none'; if (s.cue) s.cue.style.display = 'none'; } hintStick(null, me, VH); return; }
   /* writes: project every sign, show it, size the chips; a gate's pointer is shown too, to be measured */
   const live = [], chips = [];
   for (const s of list) {
@@ -36902,21 +36944,9 @@ function signLayout(show, me) {
   const onScr = (r) => r.l >= 2 && r.t >= 2 && r.r <= VW - 2 && r.b <= VH - 2;
   const free = (r) => onScr(r) && !placed.some(q => over(r, q));
   const put = (el, l, t) => { el.style.left = l.toFixed(1) + 'px'; el.style.top = t.toFixed(1) + 'px'; };
-  // The stick can start anywhere on the left, even on the dial hub's first-visit tip.
+  // The stick can start anywhere on the left, even on the first-visit tip.
   // Move just the text to the nearest clear height and reserve its new box this frame.
-  const dialStick = chips.length && keep.some(q => q.sel === '#stickBase');
-  const tip = dialStick && keep.find(q => q.sel === '#hint');
-  if (tip && keep.some(q => (q.sel === '#stickBase' || q.sel === '#stickKnob') && over(q, tip))) {
-    const others = placed.filter(q => q !== tip && q.l < tip.r && q.r > tip.l);
-    const shifts = others.flatMap(q => [q.t - tip.b, q.b - tip.t]).sort((a, b) => Math.abs(a) - Math.abs(b));
-    for (const dy of shifts) {
-      const moved = { ...tip, t: tip.t + dy, b: tip.b + dy };
-      if (moved.t < 2 || moved.b > VH - 2 || others.some(q => over(q, moved))) continue;
-      hint.style.transform = 'translateY(' + dy + 'px)';
-      Object.assign(tip, moved);
-      break;
-    }
-  }
+  hintStick(placed, me, VH);
   /* chips first (they belong on their pads): on the pad, else the nearest free place, upward and downward first, within five chips */
   for (const s of chips) {
     let w = s.ww, h = s.hh;

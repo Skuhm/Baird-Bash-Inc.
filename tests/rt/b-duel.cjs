@@ -18,6 +18,9 @@
 //     hero put there on its own page: labelled aids), and both walk that heading at the same time, from rest, for the same 30 accepted
 //     steps, on the same area, room and floor. A retry takes a fresh matched pair from another such spot (up to four compared pairs);
 //     an unmatched pair is reported with its reasons and never compared. Every try is kept in the record.
+//     Testing 1 Round 4: the reader also refuses windows with no forward progress along the stick, contact with a wall or table, or a
+//     change of area, room, kit, speed or floor inside the window. Pairs are walked at a quiet moment in both rooms (no foe or enemy shot
+//     within 3 of either hero), from the spots farthest from foes, up to eight compared pairs; with none, the check fails as unavailable.
 //   Duel 2 (roles reversed): B hosts a new room, A joins (01.14); A takes Barrage Halls and is measured the same way as seat 2 under lag
 //     (seed 2046). Both play to the end; both result screens agree on the winner.
 //   01.16: lab lag on both browsers' WebRTC sends from Duel 2 on (60 ms +-20 each way, labelled). From Duel 2's result screens both
@@ -164,15 +167,33 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
      both rooms: the Duel hero is moved there inside the shared simulation (the same step on both Duel browsers) and the solo hero
      is put there (solo page only); both then walk that heading at the same time, from rest. Up to four compared pairs, each a fresh
      spot (from the nearest outward); every try is kept. */
+  /* Testing 1 Round 4: how close the nearest foe's body and the nearest enemy shot are to a page's hero. Round 3's refusals were foes and
+     shots reaching a hero during its window (a foe at zero separation, knock-back, a hit that froze the solo clock), so a pair is now
+     walked only at a quiet moment in both rooms, and the spots tried are the ones farthest from the foes. The reader's refusals are
+     unchanged; this only picks a better moment and keeps every try */
+  const QUIET = `(() => { const h = g.p; if (!h) return { foe: 0, shot: 0 }; let m = 99, b = 99;
+    for (const e of (g.enemies || [])) if (!e.dead && !e.off && !(e.spawnT > 0)) m = Math.min(m, Math.hypot(e.x - h.x, e.z - h.z) - (e.r || 0));
+    for (const s of [...((g.ad && g.ad.eb) || []), ...(g.bullets || [])]) if (s && !s.dead && typeof s.x === 'number') b = Math.min(b, Math.hypot(s.x - h.x, s.z - h.z));
+    return { foe: Math.round(m * 100) / 100, shot: Math.round(b * 100) / 100 }; })()`;
+  const FOES = "(g.enemies || []).filter(e => !e.dead && !e.off).map(e => [e.x, e.z])";
+  const quiet = (q) => q.foe > 3 && q.shot > 3;
+  async function quietBoth(P, S) {
+    let last = null;
+    for (let t = 0; t < 60; t++) { const [d, s] = await Promise.all([J(P, QUIET), J(S, QUIET)]); last = { duel: d, solo: s }; if (quiet(d) && quiet(s)) return { ok: true, waited: t * 250, ...last }; await sleep(250); }
+    return { ok: false, waited: 15000, ...last };
+  }
   async function matchedMove(P, S, tag, pages) {
     const tries = []; let last = null, pairs = 0;
     await still(P, tag); await still(S, "solo");
     const seat = await J(P, "g.p.seat"), here = await J(P, SPOT);
     const dS = await J(P, SPOTS), sS = await J(S, SPOTS), sMap = new Map(sS.map((q) => [q[0] + "," + q[1], q[2]]));
+    const foes = [...(await J(P, FOES)), ...(await J(S, FOES))], far = (q) => Math.min(99, ...foes.map((e) => Math.hypot(e[0] - q.x, e[1] - q.z)));
+    /* Round 4: spots open in both rooms with a common clear heading, the farthest from every foe first (then the nearest to the hero) */
     const both = dS.map((q) => ({ x: q[0], z: q[1], h: q[2].filter((i) => (sMap.get(q[0] + "," + q[1]) || []).includes(i)) })).filter((q) => q.h.length)
-      .sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z));
-    note(tag + ": spots open in both rooms with a common clear heading", { duel: dS.length, solo: sS.length, both: both.length });
-    for (let k = 0; k < both.length && pairs < 4; k += Math.max(1, Math.floor(both.length / 6))) {
+      .map((q) => Object.assign(q, { far: Math.round(far(q) * 10) / 10 }))
+      .sort((a, b) => (Math.round(b.far) - Math.round(a.far)) || (Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z)));
+    note(tag + ": spots open in both rooms with a common clear heading", { duel: dS.length, solo: sS.length, both: both.length, farthestFoe: both.length ? both[0].far : null });
+    for (let k = 0; k < both.length && pairs < 8 && tries.length < 16; k += Math.max(1, Math.floor(both.length / 12))) {
       const q = both[k];
       const F = Math.ceil(((await L.frame(pages)) + 60) / 4) * 4;
       await L.atF(pages, F, `{ for (const h of g.ps) if (h.seat === ${seat} && (h.mwH === undefined || h.mwH === g.mwW)) { h.x = ${q.x}; h.z = ${q.z}; h.vx = h.vz = 0; h.kvx = h.kvz = 0; } }`);
@@ -185,14 +206,18 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
       const dirs = await J(P, M.clearDirsJs("g.p", 3.2)), sdirs = await J(S, M.clearDirsJs("g.p", 3.2));
       const dir = M.commonDir(dirs, sdirs);
       if (!dir) { tries.push({ k, why: ["no heading clear of tables and walls for both heroes from this spot"], at }); continue; }
+      const qt = await quietBoth(P, S);
+      if (!qt.ok) { tries.push({ k, why: ["no quiet moment in both rooms within 15 s (foe within 3 or enemy shot within 3)"], at, quiet: qt }); continue; }
       pairs++;
       const [d, s0] = await Promise.all([moveDuel1(P, dir, tag), (async () => { await placeSolo(S, at); return moveSolo1(S, dir); })()]);
       const m = M.matched(d.mv, s0.mv, dir);
-      tries.push({ k, dir: dir.i, at, ok: m.ok, why: m.why, duel: { heading: d.mv.heading, start: d.mv.start, steps: d.mv.steps, ratio: d.mv.ratio, kit: d.mv.kit, clear: d.mv.clear }, solo: { heading: s0.mv.heading, start: s0.mv.start, steps: s0.mv.steps, ratio: s0.mv.ratio, kit: s0.mv.kit, clear: s0.mv.clear } });
+      const brief = (w) => ({ heading: w.heading, start: w.start, steps: w.steps, secs: w.secs, dist: w.dist, fwd: w.fwd, aDev: w.aDev, ratio: w.ratio, kit: w.kit, clear: w.clear, blocked: w.blocked, floor: w.floor, ne: w.ne, kv: w.kv, why: w.ok === false ? w.why : undefined });
+      tries.push({ k, dir: dir.i, at, quiet: qt, ok: m.ok, why: m.why, duel: brief(d.mv), solo: brief(s0.mv) });
       last = { d, s: s0, dir, m };
       if (m.ok) return { ok: true, d, s: s0, dir, tries };
     }
-    return Object.assign({ ok: false, tries }, last || {});
+    /* no legitimate pair: the check fails and says so; the refused attempts are the record, never counted as coverage */
+    return Object.assign({ ok: false, tries, unavailable: "no matched movement pair from " + tries.length + " tries (" + pairs + " compared)" }, last || {});
   }
   /* the solo control for one measured hero: a separate browser in Barrage Halls whose hero has the measured hero's kit (its Inspiration
      picked from the game's own offer; the run is started again until it is offered) */
@@ -230,7 +255,7 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
   }
   function moveCheck(tag, mm, sc) {
     check("01.15", tag + ": the solo control has the measured hero's kit (Inspiration, charms, masteries, speed)", !!sc && sc.same, sc && { duel: sc.kit, solo: sc.skit, tries: sc.tries });
-    check("01.15", tag + ": a matched pair (same heading, start within 0.15, area, room, floor, kit, 30 accepted steps from rest, clear) was taken; every try kept", !!mm && mm.ok, mm && mm.tries);
+    check("01.15", tag + ": a matched pair (same heading, start within 0.15, area, room, kit and speed on every step, floor step by step, 30 accepted steps from rest, forward progress along the stick on every step, no wall or table contact, clear) was taken; every try kept", !!mm && mm.ok, mm && (mm.ok ? mm.tries : { unavailable: mm.unavailable || mm.error, tries: mm.tries }));
     check("01.15", tag + ": over the matched 30 played steps, speed against the game's own speed agrees with solo within 5 %, and the absolute speeds agree within 5 %",
       !!mm && mm.ok && Math.abs(mm.d.mv.ratio - mm.s.mv.ratio) <= 0.05 && Math.abs(mm.d.mv.speed - mm.s.mv.speed) <= 0.05 * mm.s.mv.speed, mm && mm.ok ? { duel: mm.d.mv, solo: mm.s.mv, dir: mm.dir } : { why: mm && mm.m && mm.m.why });
   }

@@ -93,9 +93,66 @@ function recordControls() {
       check("match control: move() marks " + what + " as pushed, and matched() refuses it", m.pushed === true && !M.matched(base, m, { i: 8 }).ok, { pushed: m.pushed, sw: m.sw, kv: m.kv, ne: m.ne });
     }
   }
+  if (has) round4Controls();
   /* the old comparison (the round 1 moveCheck): clear windows from rest whose ratios agree within 5 % */
   const oldCmp = (d, s2) => d.ok && s2.ok && d.rest && s2.rest && d.clear && s2.clear && Math.abs(d.ratio - s2.ratio) <= 0.05;
   check("match control: the old comparison accepted the unmatched heading 4 against 10 pair (the weakness repaired)", oldCmp(W({}), W({ heading: 10 })) === true, null);
+}
+
+/* ---------- Round 4: blocked windows and conditions that change inside a window (BBI-Testing-1-Round-3-Retest.md) ---------- */
+function round4Controls() {
+  /* the retest's own trace: 30 steps of heading 4 (stick +x), 0.085 a step at kit speed 5.4, rows 0..30 */
+  const trace = (n = 31) => Array.from({ length: n }, (_, i) => ({ f: i, t: i / 60, w: 0, x: i * 0.085, z: 0, mv: i ? 1 : null, ix: 1, iz: 0, vx: i ? 5.1 : 0,
+    vz: 0, dash: 0, dsh: false, area: "bullet", room: 0, kit: "feet||", sp: 5.4, fl: 0, st: 0, kv: 0, sw: 0, ne: 4 }));
+  const read = (t) => M.move(t, false, 30), pair = (x, y) => M.matched(read(x), read(y), { i: 4 });
+  const refuse = (what, m, ...extra) => check("Round 4 control: " + what + " is refused, never compared", !!m && !m.ok && m.why.length >= 1 && extra.every(Boolean), m);
+  const accept = (what, m, ...extra) => check("Round 4 control: " + what + " is compared", !!m && m.ok && extra.every(Boolean), m);
+  /* the retest's four reader controls, verbatim: only the first pair qualifies */
+  { const a = trace(), b = trace(), c = trace(), d = trace(); b.slice(12).forEach((r) => (r.room = 1)); c[7].fl = 1; d[20].fl = 1;
+    const pinned = trace().map((r) => ({ ...r, x: 0, vx: 0 }));
+    const r = [pair(a, a).ok, pair(a, b).ok, pair(c, d).ok, pair(pinned, pinned).ok];
+    check("Round 4 control: the retest's four reader checks give true, false, false, false (unchanged pair, room from row 12, floors at different steps, both pinned)", JSON.stringify(r) === "[true,false,false,false]", r); }
+  /* blocked from the first step: both pinned, one pinned */
+  const pin = () => trace().map((r) => ({ ...r, x: 7.42, z: 7.45, vx: 0, ob: 1 }));
+  const pr = read(pin());
+  check("Round 4 control: a hero pinned against a wall from the first step (30 accepted inputs, 0.500 s, no displacement) reads as not clear, with no forward movement", pr.ok && !pr.clear && pr.steps === 30 && pr.secs === 0.5 && pr.dist === 0 && pr.blocked.some((w) => /no forward movement/.test(w)), pr);
+  refuse("both heroes pinned against walls", pair(pin(), pin()));
+  refuse("one hero pinned against a wall", pair(trace(), pin()));
+  refuse("one hero stationary with no wall recorded (zero displacement and zero speed)", pair(trace(), trace().map((r) => ({ ...r, x: 0, vx: 0 }))));
+  /* partial obstruction */
+  { const slide = trace().map((r, i) => ({ ...r, ix: 0.7, iz: 0.7, x: i * 0.06, z: 0, ob: i ? 1 : 0 }));   /* stick at 45 degrees, the hero slides along a wall */
+    const m = M.move(slide, false, 30); check("Round 4 control: a hero slid along a wall (stick 45 degrees off its travel) reads as not clear", m.ok && !m.clear && m.aDev > 4, m);
+    refuse("a hero slid along a wall", M.matched(M.move(slide.map((r) => ({ ...r })), false, 30), m, { i: 2 })); }
+  { const part = trace().map((r, i) => (i >= 15 ? { ...r, x: 15 * 0.085, vx: 0, ob: 2 } : r));   /* walks 15 steps, then a table stops it */
+    const m = read(part); check("Round 4 control: a hero stopped by a table halfway reads as not clear (steps with no progress, contact, fallen speed)", m.ok && !m.clear && m.stalls >= 15 && m.touch >= 1 && m.drop, m);
+    refuse("a hero stopped halfway", pair(trace(), part)); }
+  { const rub = trace().map((r, i) => ({ ...r, x: i * 0.06, ob: 1 }));   /* held to 70 % along a wall it rubs from the start, travel straight along the stick */
+    const m = read(rub); check("Round 4 control: a hero rubbing a wall from the start reads as not clear (contact on every step)", m.ok && !m.clear && m.touch === 31, m);
+    refuse("a hero substantially obstructed from the start", pair(trace(), rub)); }
+  { const hitch = trace().map((r, i) => (i >= 13 ? { ...r, x: (i - 1) * 0.085 } : r));   /* one step with no progress (a freeze or a snag) */
+    refuse("a hero with one step of no progress at offset 12", pair(trace(), hitch)); }
+  /* no concealment: a slower hero walking freely is a valid window, so the slowdown is measured as a speed difference */
+  { const slow = trace().map((r, i) => ({ ...r, x: i * 0.085 * 0.6, vx: i ? 5.1 * 0.6 : 0 })), ms = read(slow), mn = read(trace()), m = M.matched(mn, ms, { i: 4 });
+    accept("a hero walking freely at 60 % speed (a real slowdown, not an obstruction)", m, ms.clear, Math.abs(mn.ratio - ms.ratio) > 0.05); }
+  /* conditions changing inside the window: from row 12, and row 12 alone */
+  for (const [k, v] of [["room", 1], ["area", "swarm"], ["kit", "spark||"], ["sp", 6.2]]) {
+    const from = trace(); from.slice(12).forEach((r) => (r[k] = v));
+    const one = trace(); one[12][k] = v;
+    refuse(k + " changed from row 12 in the solo trace", pair(trace(), from));
+    refuse(k + " changed on row 12 alone", pair(trace(), one));
+    const after = trace(33); after.slice(31).forEach((r) => (r[k] = v));
+    accept(k + " changed only after the measured interval (rows 31-32)", pair(trace(33), after));
+  }
+  { const after = trace(33); after[31].st = 2; after[32].ob = 1; after[31].fl = 1; after[32].kv = 0.6;
+    accept("a status, a wall contact, a floor change and a knock-back only after the measured interval", pair(trace(33), after)); }
+  /* floors by step */
+  { const c = trace(), d = trace(); c[7].fl = 1; d[20].fl = 1;
+    const mc = read(c), md = read(d);
+    refuse("floors 0 and 1 met at different steps (the same set of floor heights)", M.matched(mc, md, { i: 4 }), mc.floors === md.floors);
+    const c2 = trace(); c2[7].fl = 1; accept("the same floor change at the same step on both", pair(c, c2)); }
+  /* interfering actions on one step inside the window */
+  { const dsh = trace(); dsh[12].dash = 0.1; refuse("a dash on one step inside the window", pair(trace(), dsh));
+    const sh = trace(); sh[12].sh = true; refuse("the shot held on one step inside the window", pair(trace(), sh)); }
 }
 
 (async () => {
@@ -178,6 +235,13 @@ function recordControls() {
     I({ moveX: sp0.x / d0, moveY: sp0.z / d0 }); L("L.step(200)"); I({ moveX: 0, moveY: 0 }); L("L.step(20)");
     const mc = M.move(settled(Tc));
     check("movement negative control: a hero pushed into the room's edge is reported as not a clear window (so it is never compared)", mc.ok && !mc.clear, mc);
+    /* Round 4: pinned from the first step. The hero now stands where that walk ended (against the edge or a table); after it settles it
+       walks the same heading for 30 steps, twice. Neither window gains ground, neither is clear, and the two are never compared */
+    I({ moveX: sp0.x / d0, moveY: sp0.z / d0 }); L("L.step(120)"); I({ moveX: 0, moveY: 0 }); L("L.step(30)");
+    const pinWin = () => { const T2 = traced(0, 120); I({ moveX: sp0.x / d0, moveY: sp0.z / d0 }); L("L.step(30)"); I({ moveX: 0, moveY: 0 }); L("L.step(30)"); return M.move(settled(T2), false, 30); };
+    const pw1 = pinWin(), pw2 = pinWin(), pm = M.matched(pw1, pw2, { i: pw1.heading });
+    check("movement negative control (Round 4, settled record): a hero pinned from the first step reads as not clear, twice (no forward progress, touching), and the pair is refused",
+      [pw1, pw2].every((w) => w.ok && w.steps === 30 && !w.clear && w.touch >= 1 && w.stalls >= 25) && !pm.ok, { pw1, pw2, why: pm.why });
     check("no game errors", P.errors.length === 0, P.errors.slice(0, 3).map(String));
     /* the solo control's trace (a solo page, no rollback: the game's own step wrapped): the same 30 steps of stick from rest on a clear line
        read the same speed against the game's speed as the Duel's settled record, and a held shot is confirmed the same way */
@@ -211,6 +275,33 @@ function recordControls() {
       const str = JSON.parse(SE(M.soloStopJs("__fmS"))), sm = M.move(str, false, 30), sf = M.fires(str, fS - 1, fS + 36), su = M.unasked(str, false);
       check("solo control: 30 steps of stick from rest on a clear line read the same speed against the game's speed as the Duel's settled record (within 2 %)", sm.ok && sm.rest && sm.clear && Math.abs(sm.ratio - ma.ratio) <= 0.02, { solo: sm, duel: ma });
       check("solo control: a held shot is confirmed and nothing fires without the shot held", sf.length >= 1 && su.length === 0 && !su.unknown.length, { sf: sf.slice(0, 2), su, unknown: su.unknown });
+      /* Round 4, the retest's wall case in a real solo Barrage Halls room: the hero on open floor near the right wall walks into it and
+         settles, then walks heading 4 (+x) into the wall for 30 steps and releases for 30, twice. 30 inputs, 0.500 s, no displacement:
+         neither window is clear and the two are never compared (the Round 3 reader returned clear and matched) */
+      /* the right wall first (the retest's case), then the left and the far wall: a strip of open floor 2.5 deep up to the wall */
+      const wl = SJ(`(() => { const r = TUNE.pR + 0.05;
+        for (const [i, ax, sg] of [[4, 'x', 1], [12, 'x', -1], [0, 'z', 1]]) { const lim = ax === 'x' ? D : W;
+          for (let u = 0; u < lim - 1; u += 0.5) for (const su of [1, -1]) { const c = su * u; let ok = true;
+            for (let v = (ax === 'x' ? W : D) - 2.5; v <= (ax === 'x' ? W : D) - r; v += 0.1) { const x = ax === 'x' ? sg * v : c, z = ax === 'x' ? c : sg * v; if (propAt(x, z, r)) ok = false; }
+            if (ok) return { i, x: ax === 'x' ? sg * (W - 1.5) : c, z: ax === 'x' ? c : sg * (D - 1.5), mx: ax === 'x' ? sg : 0, mz: ax === 'x' ? 0 : sg }; } }
+        return null; })()`);
+      if (!wl) check("solo wall control: a strip of open floor up to a wall", false, null);
+      else {
+        console.log("TEST AID: solo wall control puts the hero on open floor 1.5 from a wall, heading " + wl.i, JSON.stringify(wl));
+        SE(`(g.p.x = ${wl.x}, g.p.z = ${wl.z}, g.p.vx = g.p.vz = 0, 1)`);
+        const push = `(Object.assign(window.__T.input, { moveX: ${wl.mx}, moveY: ${wl.mz} }), 1)`;
+        SE(push); st(40); SE("(Object.assign(window.__T.input, { moveX: 0, moveY: 0 }), 1)"); st(30);
+        const wallWin = (k) => { SE(M.soloTraceJs("__fmW" + k)); SE(push); st(30); SE("(Object.assign(window.__T.input, { moveX: 0, moveY: 0 }), 1)"); st(30);
+          return M.move(JSON.parse(SE(M.soloStopJs("__fmW" + k))), false, 30); };
+        /* a window the room disturbs (a hit freezes the solo clock: elapsed time differs) is refused for that reason and taken again;
+           every attempt is kept */
+        const wins = [], tries = [];
+        for (let k = 1; k <= 6 && wins.length < 2; k++) { const w = wallWin(k); tries.push(w.ok ? { ok: true, dist: w.dist } : { ok: false, why: w.why }); if (w.ok) wins.push(w); }
+        const [ww1, ww2] = wins, wm = ww2 ? M.matched(ww1, ww2, { i: wl.i }) : null;
+        check("solo wall control (Round 4): two windows walking into a wall (30 inputs, 0.500 s, no ground gained along the stick) are not clear and are never compared",
+          !!ww2 && [ww1, ww2].every((w) => w.ok && w.steps === 30 && w.secs === 0.5 && w.fwd < 0.001 && w.stalls === 30 && !w.clear && w.touch >= 1 && w.blocked.some((x) => /no forward movement/.test(x))) && !wm.ok, { wl, ww1, ww2, why: wm && wm.why, tries });
+        if (tries.some((t) => !t.ok)) console.log("solo wall control: attempts", JSON.stringify(tries));
+      }
       /* found by the Duel run (Duel 2 under lab lag): the two screens' out-of-step check compared the Barrage core's hit jolt, which each
          screen eases as it draws (so a run drawn on one screen and only simulated on the other read as out of step) */
       const hh = SJ(`(() => { enterArea('bullet', 0); g.trans = 0; const c = bh_coreSetup(); c.hitK = 0; const h0 = window.__RB.hash(true); c.hitK = 0.37; const h1 = window.__RB.hash(true); c.hp -= 1; const h2 = window.__RB.hash(true); return { h0, h1, h2 }; })()`);
