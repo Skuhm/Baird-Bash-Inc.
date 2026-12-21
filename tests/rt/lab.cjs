@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NETSHIM = `(() => { if (window.__net) return; const S = RTCDataChannel.prototype.send;
   /* down: nothing goes out; deaf: nothing comes in. As on a real cut link, a reliable (ordered, resending) channel keeps what it could not
      deliver and hands it over in order once the link is back; an unreliable channel (the game's fast lane) loses it */
-  const N = window.__net = { lag: 0, jit: 0, down: false, deaf: false, sent: 0, dropped: 0, delayed: 0, unheard: 0, held: 0, heard: 0 }; const last = new WeakMap();
+  const N = window.__net = { lag: 0, jit: 0, down: false, deaf: false, sent: 0, dropped: 0, delayed: 0, unheard: 0, held: 0, heard: 0 }; const last = new WeakMap(), lagQ = new WeakMap();
   const rel = ch => ch.ordered !== false && ch.maxRetransmits === null && ch.maxPacketLifeTime === null;
   const outQ = [], inQ = [];
   setInterval(() => {
@@ -34,7 +34,15 @@ const NETSHIM = `(() => { if (window.__net) return; const S = RTCDataChannel.pro
     if (!N.lag && !N.jit) { N.sent++; return S.call(this, d); }
     const now = performance.now(), t = Math.max(last.get(this) || 0, now + N.lag + (Math.random() * 2 - 1) * N.jit); last.set(this, t);
     const ch = this; N.delayed++;
-    setTimeout(() => { if (N.down) { if (rel(ch)) { outQ.push([ch, d]); N.held++; } else N.dropped++; return; } if (ch.readyState === 'open') { try { S.call(ch, d); N.sent++; } catch (e) { N.dropped++; } } }, Math.max(0, t - now));
+    const go = () => { if (N.down) { if (rel(ch)) { outQ.push([ch, d]); N.held++; } else N.dropped++; return; } if (ch.readyState === 'open') { try { S.call(ch, d); N.sent++; } catch (e) { N.dropped++; } } };
+    /* Testing 1 Round 5: a reliable (ordered) channel hands its delayed messages over in the order they were sent. One timer per message
+       for the channel's running time can fire out of order (timers round to whole ms), so the lab lag reordered a reliable channel, which
+       a real one never does; now each reliable channel keeps a queue and one timer for its head. The fast lane keeps a timer per message */
+    if (!rel(ch)) { setTimeout(go, Math.max(0, t - now)); return; }
+    let q = lagQ.get(ch); if (!q) { q = { list: [], t: 0 }; lagQ.set(ch, q); }
+    q.list.push([t, go]); N.order = (N.order | 0) + 1;
+    const pump = () => { q.t = 0; while (q.list.length && q.list[0][0] <= performance.now() + 0.5) { const [, f] = q.list.shift(); f(); } if (q.list.length) q.t = setTimeout(pump, Math.max(0, q.list[0][0] - performance.now())); };
+    if (!q.t) q.t = setTimeout(pump, Math.max(0, q.list[0][0] - now));
   }; })();`;
 
 async function lab(opts = {}) {

@@ -36893,13 +36893,13 @@ function signChipSteps(h) {
    room in play, with its own hints) never moved them. Now, whenever the stick is shown over the words, however many pads are in
    view, the words move to the nearest clear height in their own column (the hint keeps its words, place across and look), and
    that box is the one the signs then keep clear of. `placed` is what this frame's layout reserves (null: measure it here) */
-function hintStick(placed, me, VH) {
+function hintStick(placed, me, VH, wish) {
   const hint = $('hint');
-  if (!hint.classList.contains('on') || !$('stickBase').classList.contains('on')) return;
+  if (!hint.classList.contains('on') || !$('stickBase').classList.contains('on')) { HINT_FIT.last = null; return; }
   if (!placed) { placed = signKeep(); const hb = me && !me.dead && g.view !== 'side' ? signHero(me) : null; if (hb) placed.push(hb); }
   const over = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
   const tip = placed.find(q => q.sel === '#hint');
-  if (!tip || !placed.some(q => (q.sel === '#stickBase' || q.sel === '#stickKnob') && over(q, tip))) return;
+  if (!tip || !placed.some(q => (q.sel === '#stickBase' || q.sel === '#stickKnob') && over(q, tip))) { HINT_FIT.last = null; return; }
   const others = placed.filter(q => q !== tip && q.l < tip.r && q.r > tip.l);
   const shifts = others.flatMap(q => [q.t - tip.b, q.b - tip.t]).sort((a, b) => Math.abs(a) - Math.abs(b));
   for (const dy of shifts) {
@@ -36907,13 +36907,110 @@ function hintStick(placed, me, VH) {
     if (moved.t < 2 || moved.b > VH - 2 || others.some(q => over(q, moved))) continue;
     hint.style.transform = 'translateY(' + dy + 'px)';
     Object.assign(tip, moved);
-    break;
+    HINT_FIT.last = null;
+    return;
   }
+  hintFit(hint, tip, placed, VH, wish, over);
+}
+/* Testing 1 Round 5: when no height in the hint's own column is clear of the held stick (Barrage Halls' four-line first hint at
+   568x320 in Noto Sans: its words need 78 px with their margin and only 73 are left below a centred stick, 14 above it), the words
+   may also be laid out at another width and moved across. Every width is measured from the words as this browser draws them (its
+   own font, line breaks and line height), so another font, a longer hint or a smaller screen is handled the same way. The nearest
+   clear place is taken: moving across costs more than up or down, and a width further from its own costs more, so the hint stays as
+   close to its own place and shape as the screen allows. Clear means clear of the stick's base and knob, the hero, the HUD, the thumb
+   controls, the network and vote lines and the dial chips on their pads (signs and pointers are placed after it and keep clear of
+   it; a place over a sign's own spot costs more). The words, their size, weight, colour and shadow never change, and the hint is
+   never hidden, cut or dismissed; if nothing on the screen is clear, it takes the place that covers the stick least. Its own place
+   and width come back the frame the stick no longer covers it (signLayout resets both every frame) */
+const HINT_FIT = { gen: 0, cache: new Map(), last: null, n: 0 };
+window.addEventListener('resize', () => { HINT_FIT.gen++; HINT_FIT.cache.clear(); });
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { HINT_FIT.gen++; HINT_FIT.cache.clear(); });
+/* the hint's words as drawn at outer width W (null: its own width), in its own place, with the 3 px margin signKeep gives them */
+function hintBoxAt(hint, W) {
+  const key = hint.textContent + '|' + W + '|' + innerWidth + 'x' + innerHeight + '|' + HINT_FIT.gen;
+  if (HINT_FIT.cache.has(key)) return HINT_FIT.cache.get(key);
+  const was = hint.style.width, tf = hint.style.transform;
+  hint.style.width = W === null ? '' : W + 'px'; hint.style.transform = '';
+  SIGN_RG.selectNodeContents(hint);
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity; const rows = new Set();
+  for (const q of SIGN_RG.getClientRects()) if (q.width > 0.5 && q.height > 0.5) { l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); rows.add(Math.round(q.top)); }
+  const m = r > l ? { l: l - 3, t: t - 3, r: r + 3, b: b + 3, lines: rows.size, W } : null;
+  hint.style.width = was; hint.style.transform = tf;
+  if (HINT_FIT.cache.size > 400) HINT_FIT.cache.clear();
+  HINT_FIT.cache.set(key, m);
+  return m;
+}
+function hintFit(hint, tip, placed, VH, wish, over) {
+  const VW = innerWidth || 390, W0 = hint.offsetWidth, text = hint.textContent;
+  if (!(W0 > 0)) return;
+  const hard = placed.filter(q => q !== tip), chips = (wish && wish.chips) || [], soft = (wish && wish.signs) || [];
+  const inScr = (r) => r.l >= 2 && r.t >= 2 && r.r <= VW - 2 && r.b <= VH - 2;
+  const clearOf = (list, r) => { for (const q of list) if (over(q, r)) return false; return true; };
+  const apply = (W, m, r, clear) => {
+    hint.style.width = W === null ? '' : W + 'px';
+    hint.style.transform = 'translate(' + (r.l - m.l) + 'px, ' + (r.t - m.t) + 'px)';
+    Object.assign(tip, { l: r.l, t: r.t, r: r.r, b: r.b });
+    HINT_FIT.last = { text, W, x: r.l, y: r.t, clear, lines: m.lines };
+    HINT_FIT.n++;
+  };
+  /* the last place is kept while it stays clear, so a moving stick does not make the words jump about */
+  const last = HINT_FIT.last;
+  if (last && last.text === text && last.clear) {
+    const m = hintBoxAt(hint, last.W);
+    if (m) { const r = { l: last.x, t: last.y, r: last.x + m.r - m.l, b: last.y + m.b - m.t }; if (inScr(r) && clearOf(hard, r) && clearOf(chips, r)) return apply(last.W, m, r, true); }
+  }
+  const mk = 'min|' + text + '|' + innerWidth + 'x' + innerHeight + '|' + HINT_FIT.gen;
+  if (!HINT_FIT.cache.has(mk)) { const was = hint.style.width; hint.style.width = 'min-content'; HINT_FIT.cache.set(mk, hint.offsetWidth); hint.style.width = was; }
+  const Wmin = Math.min(W0, Math.ceil(HINT_FIT.cache.get(mk)) + 2), Wmax = Math.max(W0, Math.min(VW - 4, Math.max(230, VW * 0.42)));
+  const step = Math.max(16, Math.round(W0 * 0.12)), widths = [null];
+  for (let W = W0 + step; W <= Wmax + 0.5; W += step) widths.push(Math.round(W));
+  if (Wmax - W0 > 2 && Math.abs(widths[widths.length - 1] - Wmax) > 2) widths.push(Math.floor(Wmax));
+  for (let W = W0 - step; W >= Math.max(Wmin, W0 * 0.5) - 0.5; W -= step) widths.push(Math.round(W));
+  /* nearest first: for each width, every place whose edges meet the screen's or an obstacle's, in order of cost, until one is clear */
+  const search = (avoidChips) => {
+    let best = null;
+    const wl = widths.map(W => ({ W, ww: W === null ? 0 : Math.abs(W - W0) })).sort((a, b) => a.ww - b.ww);
+    for (const { W, ww } of wl) {
+      if (best && ww * 0.6 >= best.cost) break;
+      const m = hintBoxAt(hint, W); if (!m) continue;
+      const bw = m.r - m.l, bh = m.b - m.t, xs = new Set([m.l, 2, VW - 2 - bw]), ys = new Set([m.t, 2, VH - 2 - bh]);
+      for (const q of avoidChips ? hard.concat(chips) : hard) { xs.add(q.l - bw); xs.add(q.r); ys.add(q.t - bh); ys.add(q.b); }
+      const cand = [];
+      for (const x of xs) for (const y of ys) cand.push([x, y, Math.abs(x - m.l) * 1.6 + Math.abs(y - m.t) + ww * 0.6]);
+      cand.sort((a, b) => a[2] - b[2]);
+      for (const [x, y, c0] of cand) {
+        if (best && c0 >= best.cost) break;
+        const r = { l: x, t: y, r: x + bw, b: y + bh };
+        if (!inScr(r) || !clearOf(hard, r) || (avoidChips && !clearOf(chips, r))) continue;
+        const cost = c0 + soft.filter(q => over(q, r)).length * 40;
+        if (!best || cost < best.cost) best = { W, m, r, cost };
+      }
+    }
+    return best;
+  };
+  const best = search(true) || search(false);
+  if (best) return apply(best.W, best.m, best.r, true);
+  /* nothing on this screen is clear: the place that covers the stick least, then the rest least; still shown, never cut */
+  const stick = hard.filter(q => q.sel === '#stickBase' || q.sel === '#stickKnob');
+  const area = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+  let least = null;
+  for (const W of [null, widths.reduce((a, w) => w !== null && w > (a || 0) ? w : a, null), widths.reduce((a, w) => w !== null && w < (a || Infinity) ? w : a, null)]) {
+    const m = hintBoxAt(hint, W); if (!m) continue;
+    const bw = m.r - m.l, bh = m.b - m.t;
+    for (let y = 2; y + bh <= VH - 2 || y === 2; y += 8) for (let x = 2; x + bw <= VW - 2 || x === 2; x += 8) {
+      const r = { l: x, t: y, r: x + bw, b: y + bh }, s = stick.reduce((a, q) => a + area(q, r), 0), o = hard.reduce((a, q) => a + area(q, r), 0);
+      const k = s * 1e4 + o + Math.abs(x - m.l) * 1.6 + Math.abs(y - m.t);
+      if (!least || k < least.k) least = { W, m, r, k };
+      if (x + bw > VW - 2) break;
+    }
+  }
+  if (least) apply(least.W, least.m, least.r, false);
 }
 function signLayout(show, me) {
   const list = g.signs || [], VW = window.innerWidth || 390, VH = window.innerHeight || 844;
   const hint = $('hint');
   if (hint.style.transform) hint.style.transform = '';
+  if (hint.style.width) hint.style.width = '';
   if (!show) { for (const s of list) { s.el.style.display = 'none'; if (s.cue) s.cue.style.display = 'none'; } hintStick(null, me, VH); return; }
   /* writes: project every sign, show it, size the chips; a gate's pointer is shown too, to be measured */
   const live = [], chips = [];
@@ -36946,7 +37043,10 @@ function signLayout(show, me) {
   const put = (el, l, t) => { el.style.left = l.toFixed(1) + 'px'; el.style.top = t.toFixed(1) + 'px'; };
   // The stick can start anywhere on the left, even on the first-visit tip.
   // Move just the text to the nearest clear height and reserve its new box this frame.
-  hintStick(placed, me, VH);
+  // Round 5: the dial chips' boxes on their pads (and the other signs' own spots) go with it, so a hint that has to move across
+  // keeps off the chips' places and the chips keep theirs.
+  hintStick(placed, me, VH, { chips: chips.map(s => box(s.sx - s.ww / 2, s.sy - s.hh / 2, s.ww, s.hh)),
+    signs: live.filter(s => !s.chip && s.sv).map(s => box(s.sx - s.ww / 2, s.sy - (s.ay || 0) * s.hh, s.ww, s.hh)) });
   /* chips first (they belong on their pads): on the pad, else the nearest free place, upward and downward first, within five chips */
   for (const s of chips) {
     let w = s.ww, h = s.hh;

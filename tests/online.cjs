@@ -49,9 +49,13 @@ const until = async (p, expr) => {
       "--enable-unsafe-swiftshader",
       "--disable-background-timer-throttling",
       "--disable-renderer-backgrounding",
+      /* Testing 1 Round 5: as tests/rt/lab.cjs, host candidates carry the loopback address instead of an mDNS name that this machine
+         cannot resolve; without it a direct link on one computer never connects and the first guest's join timed out */
+      "--disable-features=WebRtcHideLocalIpsWithMdns",
     ],
   });
   let pages = [];
+  const paths = [];
   async function client(i) {
     const p = await b.newPage({
       viewport: i === 1 ? { width: 390, height: 844 } : { width: 1000, height: 720 },
@@ -122,8 +126,19 @@ const until = async (p, expr) => {
     await until(h, "c.ids.length===" + n);
     await h.click("#netStart");
     await Promise.all(group.map((p) => until(p, "s?.t>0")));
-    for (const p of group) {
-      assert.equal(await read(p, "c.room.info().relay"), relay);
+    /* Testing 1 Round 5: the path each player actually uses. room.info() describes the link to the host, so the host (which has no
+       single host link) always read relay: false and a RELAY=1 run failed here whatever its links did. Now every player's own links
+       are checked: the host has one live link per guest, each guest one live link to the host, every link on the expected path
+       (relay, or direct) and connected, and a guest's info() agrees with its link */
+    const want = relay ? "relay" : "direct";
+    for (const [i, p] of group.entries()) {
+      const t = await read(p, "({ peers: c.room.peers().map(x => ({ on: !!x.on, path: x.path })), info: c.room.info() })");
+      const nPeers = i === 0 ? n - 1 : 1;
+      assert.equal(t.peers.length, nPeers, (i ? "guest " + i : "host") + " links " + JSON.stringify(t));
+      for (const L of t.peers) { assert.equal(L.on, true, "a link is down " + JSON.stringify(t)); assert.equal(L.path, want, "a link is not " + want + " " + JSON.stringify(t)); }
+      assert.equal(t.info.linked, true, "not linked " + JSON.stringify(t));
+      if (i) assert.equal(t.info.relay, relay, "guest info disagrees with its link " + JSON.stringify(t));
+      paths.push({ mode, n, player: i ? "guest " + i : "host", peers: t.peers, relay: t.info.relay });
       await ev(p, "render();void 0");
     }
     console.log(relay ? "relay connected" : "direct connected", mode, n);
@@ -217,6 +232,7 @@ const until = async (p, expr) => {
       ? process.argv.slice(2)
       : ["duel", "trio", "ffa", "teams", "shared", "arena"])
       await match(mode, mode === "duel" ? 2 : mode === "trio" ? 3 : 4);
+    for (const x of paths) console.log("path", JSON.stringify(x));
     console.log("PASS");
   } finally {
     await b.close();

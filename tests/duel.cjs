@@ -11,6 +11,7 @@
 //    a second duel the other way round.
 // Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/duel.cjs
 "use strict";
+const { useProfile, linkStats } = require("./net-lab.cjs");
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const SEED = 1022;   // this start offers the Crawl, Mothlight Hollow (swarm) and Barrage Hall
@@ -19,7 +20,8 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
 (async () => {
   const out = { checks: [], errors: [], notes: [], ev: {} };
   const check = (name, ok, info) => { out.checks.push({ name, ok: !!ok, info }); log((ok ? "ok   " : "FAIL ") + name, ok ? "" : JSON.stringify(info || "").slice(0, 400)); };
-  setLink({ lat: 60, jitter: 12, loss: 0.02 });
+  /* Testing 1 Round 5: the profile goes on the peer labels this test plays with (setLink(profile) with one argument set nothing) */
+  const NETP = useProfile(["host", "friend", "host2", "friend2"], { lat: 60, jitter: 12, loss: 0.02 }, "normal");
   const pages = [];
   const pilots = [];
   try {
@@ -251,12 +253,25 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     check("the invader's death is final: both clients agree the room host won", res2[0].win === 0 && res2[1].win === 0 && /You win the duel/.test(res2[0].title), res2);
     check("no out of sync (duel 2)", two2.every((P) => (rs(P, "RS.desync") | 0) === 0), two2.map((P) => [rs(P, "RS.desync"), rs(P, "RS.err"), J(P, "RS.errAt || null")]));
   } catch (e) {
-    out.errors.push("threw " + e.message.split("\n")[0]);
+    out.errors.push("threw " + e.message.split("\n")[0].slice(0, 4000));
     for (const p of pilots) out.notes.push(JSON.stringify({ plan: p.plan, esc: p.st.esc | 0, trail: (p.st.trail || []).slice(-6), last: p.st.last, picks: p.st.picks, buys: p.st.buys, uis: p.st.uis }).slice(0, 900));
     for (const P of pages) try { out.notes.push(P.label + " " + JSON.stringify(J(P, "{ f: RS.f, ok: MW.ok, wid: RS.wid, err: RS.err, desync: RS.desync, scene: g.scene, ui: g.ui, gold: g.gold, hud: (document.getElementById('mwHud')||{}).textContent }"))); } catch (e2) { /* closed */ }
+    /* Testing 1 Round 5 (BBI-Testing-1-Round-4-Retest.md, "Duel invasion timing"): the failed runs' logs had no finish flags or titles, so
+       a timeout could not be attributed. On any failure every page now records, in the run's evidence file: the step, the settled and
+       confirmed steps, each seat's known input, the match's finish state and result, the result screen and its title, where the page's
+       own hero is and its health, every hero's run, health and status, and the network link counters. Diagnostics only: no assertion
+       or deadline changed */
+    out.failState = pages.map((P) => { try { return Object.assign({ label: P.label, errors: P.errors.length }, J(P, `{ f: RS.f, ok: MW.ok, lo: MW.lo, conf: RS.T.conf(), known: Array.from(RS.known), on: !!RS.on, fin: !!RS.fin,
+      res: MW.res ? { win: MW.res.win, at: MW.res.at, out: [...MW.res.out.entries()] } : null, wsFin: MW.ws.map(W => !!W.fin), wid: RS.wid, me: RS.me, desync: RS.desync | 0, err: RS.err || '',
+      title: document.getElementById('rTitle').textContent, shown: !document.getElementById('result').classList.contains('hidden'), scene: g.scene, area: g.area || null, ui: g.ui || null, trans: g.trans || 0,
+      hp: g.p ? [Math.round(g.p.hp), g.p.maxHp, !!g.p.dead, g.p.mwOut || ''] : null, heroes: g.ps.filter(q => q.seat >= 0).map(q => [q.seat, q.mwH, Math.round(q.hp), q.mwOut || (q.dead ? 'dead' : '')]),
+      bag: g.p && g.p.mwBag ? g.p.mwBag.join('') : null, gold: g.gold, visit: !!(g.p && g.p.mwVisit) }`)); } catch (e2) { return { label: P.label, closed: String(e2).slice(0, 120) }; } });
+    out.failNet = linkStats();
+    for (const x of out.failState) console.log("state at the failure " + JSON.stringify(x).slice(0, 1500));
   }
   for (const p of pilots) await p.end();
   await sleep(300);
+  { const nr = NETP.report(); console.log("network links: " + JSON.stringify(nr.stats)); check("network profile " + JSON.stringify(NETP.o) + " in force on every link the test used (no traffic on the default link; simulated losses " + Object.values(nr.stats).reduce((a, x) => a + x.lost, 0) + ")", nr.ok, nr); }
   for (const P of pages) for (const e of P.errors) out.errors.push(P.label + ": " + String(e).split("\n").slice(0, 3).join(" | "));
   const ok = !out.errors.length && out.checks.length && out.checks.every((c) => c.ok);
   for (const c of out.checks) console.log((c.ok ? "ok   " : "FAIL ") + c.name + (c.ok || c.info === undefined ? "" : " " + JSON.stringify(c.info).slice(0, 700)));

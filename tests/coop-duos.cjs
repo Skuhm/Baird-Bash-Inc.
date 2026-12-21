@@ -5,7 +5,7 @@
 // Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/coop-duos.cjs [players]
 "use strict";
 const path = require("path");
-const { NET, setLink, makePage, sleep, until } = require("./net-lab.cjs");
+const { NET, setLink, useProfile, makePage, sleep, until } = require("./net-lab.cjs");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const players = Math.max(2, Math.min(4, +process.argv[2] || 4));
 
@@ -95,7 +95,8 @@ async function atAll(pages, code, lead) {
 
 (async () => {
   const out = { players, checks: [], errors: [], desync: [], notes: [] };
-  setLink({ lat: 60, jitter: 12, loss: 0.02 });
+  /* Testing 1 Round 5: the profile goes on the peer labels this test plays with (setLink(profile) with one argument set nothing) */
+  const NETP = useProfile(["host", "g1", "g2", "g3"], { lat: 60, jitter: 12, loss: 0.02 }, "normal");
   const host = await makePage(file, "host");
   const guests = [];
   for (let k = 1; k < players; k++) guests.push(await makePage(file, "g" + k));
@@ -159,6 +160,9 @@ async function atAll(pages, code, lead) {
   }
   await sleep(300);
   for (const P of pages) for (const e of P.errors) out.errors.push(P.label + ": " + String(e).split("\n").slice(0, 2).join(" | "));
+  out.net = NETP.report();
+  if (!out.net.ok) out.errors.push("network profile " + JSON.stringify(NETP.o) + " not in force on every link used: " + JSON.stringify({ unconfigured: out.net.unconfigured, lossOk: out.net.lossOk }));
+  if (NET.stats.rangeStandIn) out.notes.push("jsdom Range.getClientRects stand-in (test aid, tests/net-lab.cjs): called " + (NET.stats.rangeRects | 0) + " times");
   const ok = !out.errors.length && out.checks.length && out.checks.every((c) => c.agree) && (out.desync || []).every((n) => n === 0);
   console.log(ok ? "ok  " : "FAIL", JSON.stringify(out, null, 1));
   for (const P of pages) try { P.close(); } catch (e) { /* closed */ }

@@ -11,6 +11,7 @@
 //   PvPvE, 3 clients: one shared run on every client, a knock-out between rivals is final on every client, the run goes on.
 // Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/group-online.cjs   (ONLY=teams,coop,pvpve runs some parts)
 "use strict";
+const { useProfile } = require("./net-lab.cjs");
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const { setLink, sleep, until, lobbyBtn, rs, J, host, join } = require("./mw-lab.cjs");
@@ -59,7 +60,8 @@ async function picks(pages) {
 const healthy = (pages) => pages.map((P) => J(P, "({ on: RS.on, desync: RS.desync | 0, err: RS.err || '', drop: RS.dropF.map(x => x === Infinity ? 'in' : x).join(','), errors: 0 })"));
 
 (async () => {
-  setLink({ lat: 50, jitter: 10, loss: 0.01 });
+  /* Testing 1 Round 5: the profile goes on the peer labels this test plays with (setLink(profile) with one argument set nothing) */
+  const NETP = useProfile(["P1", "P2", "P3", "P4"], { lat: 50, jitter: 10, loss: 0.01 }, "normal");
 
   /* ======================= Teams, shared runs, four clients ======================= */
   if (want("teams")) {
@@ -161,6 +163,7 @@ const healthy = (pages) => pages.map((P) => J(P, "({ on: RS.on, desync: RS.desyn
     for (const P of pages) P.close();
   }
 
+  { const nr = NETP.report(); console.log("network links: " + JSON.stringify(nr.stats)); check("network profile " + JSON.stringify(NETP.o) + " in force on every link the test used (no traffic on the default link; simulated losses " + Object.values(nr.stats).reduce((a, x) => a + x.lost, 0) + ")", nr.ok, nr); }
   const bad = checks.filter((x) => !x).length;
   console.log(bad ? bad + " of " + checks.length + " checks failed" : "all " + checks.length + " checks passed");
   process.exit(bad ? 1 : 0);

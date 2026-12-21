@@ -153,7 +153,7 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
       const fields = (() => { try { const a = JSON.parse(JSON.parse(recs[0])[Object.keys(JSON.parse(recs[0]))[0]]), b = JSON.parse(JSON.parse(recs[1])[Object.keys(JSON.parse(recs[1]))[0]]); return Object.keys(a).filter((x) => JSON.stringify(a[x]) !== JSON.stringify(b[x])).map((x) => [x, a[x], b[x]]); } catch (e) { return String(e); } })();
       const file = path.join(OUT, "differ-" + tag.replace(/\W+/g, "_") + "-" + F + ".json");
       fs.writeFileSync(file, JSON.stringify({ F, recs, reads, later, hashes, fields }, null, 1));
-      note("differing or incomplete sample traced", { F, same, stable, mismatch, missing, hashSame, RA, HA, fields, sims: reads.map((r) => r.sims), pending: reads.map((r) => r.pending), file });
+      note("differing or incomplete sample traced", { F, same, stable, mismatch, missing, hashSame, RA, HA, fields, sims: reads.map((r) => r.sims), pending: reads.map((r) => r.pending), diag: reads.map((r) => r.diag || null), autoWait: reads.map((r) => r.autoWait || null), file });
     }
     return { F, same, stable, mismatch, missing, hashSame, ok: same && stable && !mismatch && !missing.length && hashSame, recs: recs.map((r) => JSON.parse(r)) };
   }

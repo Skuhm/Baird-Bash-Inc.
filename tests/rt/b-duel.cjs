@@ -95,10 +95,21 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
   }
   /* a shot observation that is void (a shot-like step without its own input, or a moved last-shot time without known input) or shows no
      shot is sampled again, up to three times; every try is kept */
+  /* Testing 1 Round 5: the tries belong to the whole measure, not to one attempt. An attempt that throws (a page timeout, a lost hero)
+     ends the measure as a failure that keeps every completed try and records the interrupted one with its stage and error; fn(k, mark)
+     reports its stage through mark. Before, the error reached guard() and the completed tries were replaced by an empty record */
   async function shotRetry(fn) {
     let r = null; const tries = [];
     for (let k = 0; k < 3; k++) {
-      r = await fn(k); tries.push({ valid: r.valid, fires: r.fs.length, unconfirmed: r.sum.unconfirmed.length, unknown: r.sum.unknown.length, spot: r.spot || null });
+      const cur = { k, stage: "start" };
+      try { r = await fn(k, (stage, info) => Object.assign(cur, { stage }, info || {})); }
+      catch (e) {
+        const error = String((e && e.message) || e).slice(0, 200);
+        tries.push(Object.assign(cur, { interrupted: true, error }));
+        const base = r || { tr: [], fs: [], un: Object.assign([], { unknown: [] }), sum: { unconfirmed: [], unknown: [] } };
+        return Object.assign({}, base, { valid: false, error, sum: Object.assign({}, base.sum, { error: "interrupted at try " + k + " (" + cur.stage + "): " + error, tries }) });
+      }
+      tries.push({ k, valid: r.valid, fires: r.fs.length, unconfirmed: r.sum.unconfirmed.length, unknown: r.sum.unknown.length, spot: r.spot || null });
       if (r.valid && r.fs.length >= 1) break;
     }
     r.sum.tries = tries; return r;
@@ -182,8 +193,14 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
     for (let t = 0; t < 60; t++) { const [d, s] = await Promise.all([J(P, QUIET), J(S, QUIET)]); last = { duel: d, solo: s }; if (quiet(d) && quiet(s)) return { ok: true, waited: t * 250, ...last }; await sleep(250); }
     return { ok: false, waited: 15000, ...last };
   }
+  /* Testing 1 Round 5: every try survives an exception. The tries array is the measure's own record; the attempt in progress is
+     tracked with its spot and stage, and an error (a page timeout during a placement, a measurement that never settles) ends the
+     measure with ok false, every completed try, and the interrupted try with its spot, stage and error. Before, the error reached
+     guard(), which returned a new empty list and lost the earlier refusals (BBI-Testing-1-Round-4-Retest.md, T1-06). A measure that
+     ends this way is still no pair: moveCheck fails it, and the speed check cannot pass without a valid pair */
   async function matchedMove(P, S, tag, pages) {
-    const tries = []; let last = null, pairs = 0;
+    const tries = []; let last = null, pairs = 0, cur = { k: null, stage: "setup: rest and the spots open in both rooms" };
+    try {
     await still(P, tag); await still(S, "solo");
     const seat = await J(P, "g.p.seat"), here = await J(P, SPOT);
     const dS = await J(P, SPOTS), sS = await J(S, SPOTS), sMap = new Map(sS.map((q) => [q[0] + "," + q[1], q[2]]));
@@ -195,21 +212,28 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
     note(tag + ": spots open in both rooms with a common clear heading", { duel: dS.length, solo: sS.length, both: both.length, farthestFoe: both.length ? both[0].far : null });
     for (let k = 0; k < both.length && pairs < 8 && tries.length < 16; k += Math.max(1, Math.floor(both.length / 12))) {
       const q = both[k];
+      cur = { k, spot: q, stage: "placement: the Duel hero moved to the spot in the shared simulation" };
       const F = Math.ceil(((await L.frame(pages)) + 60) / 4) * 4;
       await L.atF(pages, F, `{ for (const h of g.ps) if (h.seat === ${seat} && (h.mwH === undefined || h.mwH === g.mwW)) { h.x = ${q.x}; h.z = ${q.z}; h.vx = h.vz = 0; h.kvx = h.kvz = 0; } }`);
       await until(async () => (await J(P, "RS.f")) > F + 8, 30000, tag + ": moved to the spot");
+      cur.stage = "placement: the Duel hero at rest on the spot";
       await still(P, tag);
       const at = await J(P, SPOT);
       if (Math.hypot(at.x - q.x, at.z - q.z) > 0.05) { tries.push({ k, why: ["the Duel hero did not stay on the spot"], at, spot: q }); continue; }
+      cur.stage = "placement: the solo hero on the same spot"; cur.at = at;
       if (!(await placeSolo(S, at))) { tries.push({ k, why: ["the spot is not open floor in the solo room"], at }); continue; }
       await sleep(300); await still(S, "solo");
+      cur.stage = "heading: a common heading clear of tables and walls";
       const dirs = await J(P, M.clearDirsJs("g.p", 3.2)), sdirs = await J(S, M.clearDirsJs("g.p", 3.2));
       const dir = M.commonDir(dirs, sdirs);
       if (!dir) { tries.push({ k, why: ["no heading clear of tables and walls for both heroes from this spot"], at }); continue; }
+      cur.stage = "quiet: waiting for a quiet moment in both rooms"; cur.dir = dir.i;
       const qt = await quietBoth(P, S);
       if (!qt.ok) { tries.push({ k, why: ["no quiet moment in both rooms within 15 s (foe within 3 or enemy shot within 3)"], at, quiet: qt }); continue; }
       pairs++;
+      cur.stage = "measurement: 30 steps walked in the Duel and in solo"; cur.quiet = qt;
       const [d, s0] = await Promise.all([moveDuel1(P, dir, tag), (async () => { await placeSolo(S, at); return moveSolo1(S, dir); })()]);
+      cur.stage = "comparison: the two windows matched";
       const m = M.matched(d.mv, s0.mv, dir);
       const brief = (w) => ({ heading: w.heading, start: w.start, steps: w.steps, secs: w.secs, dist: w.dist, fwd: w.fwd, aDev: w.aDev, ratio: w.ratio, kit: w.kit, clear: w.clear, blocked: w.blocked, floor: w.floor, ne: w.ne, kv: w.kv, why: w.ok === false ? w.why : undefined });
       tries.push({ k, dir: dir.i, at, quiet: qt, ok: m.ok, why: m.why, duel: brief(d.mv), solo: brief(s0.mv) });
@@ -218,6 +242,12 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
     }
     /* no legitimate pair: the check fails and says so; the refused attempts are the record, never counted as coverage */
     return Object.assign({ ok: false, tries, unavailable: "no matched movement pair from " + tries.length + " tries (" + pairs + " compared)" }, last || {});
+    } catch (e) {
+      /* the try in progress is kept with its spot, stage and error, after every completed try; never a pair */
+      const error = String((e && e.message) || e).slice(0, 200);
+      tries.push(Object.assign({}, cur, { interrupted: true, error }));
+      return { ok: false, error, tries, unavailable: "no matched movement pair: interrupted at " + (cur.k === null ? "setup" : "try " + cur.k) + " (" + cur.stage + ") after " + (tries.length - 1) + " completed tries (" + pairs + " compared): " + error };
+    }
   }
   /* the solo control for one measured hero: a separate browser in Barrage Halls whose hero has the measured hero's kit (its Inspiration
      picked from the game's own offer; the run is started again until it is offered) */
@@ -298,8 +328,8 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
     L.aid("T1-06 controls only: while a hero is measured (and its solo control set up) both seats' heroes are put back to full below 60% health (medic, the same step on both browsers), and the solo control's hero has health the room cannot take; both are off again before the Duel is played on");
     L.aid("T1-06 shots: before each shot window the hero is put on open floor (in the Duel inside the shared simulation, at the same step on both browsers) and that page's pointer, which aims a desktop player's shots, on a heading clear of tables and walls; a retry takes another spot");
     L.aid("T1-06 matched movement: the Duel hero is moved, inside the shared simulation at the same step on both Duel browsers, to a spot that is open floor with a heading clear of tables and walls in both rooms; the solo hero is put on the same spot (solo page only); then both walk that heading");
-    const duelS = await guard(() => shotRetry(async (k) => { const spot = await faceOpen(A, d1.pages, k); return Object.assign(await shotDuel1(A, "duel 1 host"), { spot }); }), NOSHOT);
-    const soloS = await guard(() => shotRetry(async (k) => { const spot = await faceOpen(S, null, k); return Object.assign(await shotSolo1(S), { spot }); }), NOSHOT);
+    const duelS = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(A, d1.pages, k); mark("measurement: the shot window", { spot }); return Object.assign(await shotDuel1(A, "duel 1 host"), { spot }); }), NOSHOT);
+    const soloS = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(S, null, k); mark("measurement: the shot window", { spot }); return Object.assign(await shotSolo1(S), { spot }); }), NOSHOT);
     const mm1 = await guard(() => matchedMove(A, S, "duel 1 host", d1.pages), { ok: false, tries: [] });
     await L.medicOff(d1.pages);
     note("T1-06 duel 1 host (Barrage Halls), shot, settled record", duelS.error ? { error: duelS.error } : duelS.sum);
@@ -344,8 +374,8 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
       await L.medic(d2.pages, [0, 1]);
       const sc2 = await soloFor(A2, "duel2");
       note("solo control for duel 2: kit", { duel: sc2.kit, solo: sc2.skit, restarts: sc2.tries, wagerLapsed: sc2.wager });
-      const guestS = await guard(() => shotRetry(async (k) => { const spot = await faceOpen(A2, d2.pages, k); return Object.assign(await shotDuel1(A2, "duel 2 guest"), { spot }); }), NOSHOT);
-      const solo2S = await guard(() => shotRetry(async (k) => { const spot = await faceOpen(sc2.S, null, k); return Object.assign(await shotSolo1(sc2.S), { spot }); }), NOSHOT);
+      const guestS = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(A2, d2.pages, k); mark("measurement: the shot window", { spot }); return Object.assign(await shotDuel1(A2, "duel 2 guest"), { spot }); }), NOSHOT);
+      const solo2S = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(sc2.S, null, k); mark("measurement: the shot window", { spot }); return Object.assign(await shotSolo1(sc2.S), { spot }); }), NOSHOT);
       const mm2 = await guard(() => matchedMove(A2, sc2.S, "duel 2 guest", d2.pages), { ok: false, tries: [] });
       await L.medicOff(d2.pages);
       note("T1-06 duel 2 guest (seat 2, Barrage Halls, lab lag), shot, settled record", guestS.error ? { error: guestS.error } : guestS.sum);

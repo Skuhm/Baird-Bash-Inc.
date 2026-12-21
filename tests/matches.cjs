@@ -17,6 +17,7 @@
 // simple pilot lives), and, where the step would take an hour of play, a scripted step on every client at the same frame.
 // Usage: MODE=ffa3 NODE_PATH=<node_modules with jsdom, three@0.128> node tests/matches.cjs
 "use strict";
+const { useProfile } = require("./net-lab.cjs");
 const path = require("path");
 const fs = require("fs");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
@@ -71,7 +72,8 @@ async function start(pages, check) {
 (async () => {
   const out = { mode: MODE, checks: [], errors: [], notes: [], ev: {} };
   const check = (name, ok, info) => { out.checks.push({ name, ok: !!ok, info }); log((ok ? "ok   " : "FAIL ") + name, ok ? "" : JSON.stringify(info === undefined ? "" : info).slice(0, 500)); };
-  setLink({ lat: 60, jitter: 12, loss: 0.02 });
+  /* Testing 1 Round 5: the profile goes on the peer labels this test plays with (setLink(profile) with one argument set nothing) */
+  const NETP = useProfile(["P1", "P2", "P3", "P4"], { lat: 60, jitter: 12, loss: 0.02 }, "normal");
   let pages = [];
   const pilots = [];
   try {
@@ -348,6 +350,7 @@ async function start(pages, check) {
   }
   for (const p of pilots) await p.end();
   await sleep(300);
+  { const nr = NETP.report(); console.log("network links: " + JSON.stringify(nr.stats)); check("network profile " + JSON.stringify(NETP.o) + " in force on every link the test used (no traffic on the default link; simulated losses " + Object.values(nr.stats).reduce((a, x) => a + x.lost, 0) + ")", nr.ok, nr); }
   for (const P of pages) for (const e of P.errors) out.errors.push(P.label + ": " + String(e).split("\n").slice(0, 3).join(" | "));
   const ok = !out.errors.length && out.checks.length && out.checks.every((c) => c.ok);
   for (const c of out.checks) console.log((c.ok ? "ok   " : "FAIL ") + c.name + (c.ok || c.info === undefined ? "" : " " + JSON.stringify(c.info).slice(0, 700)));

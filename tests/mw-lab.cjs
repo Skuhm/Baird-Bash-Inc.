@@ -193,7 +193,16 @@ async function at(pages, world, expr, tag) {
   const F = Math.ceil((now + 60) / 4) * 4;
   const key = "__rec" + F + "_" + (world === null ? "all" : world);
   for (const P of pages) P.ev(`(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); if (${world === null ? "true" : "g.mwW === " + world}) { (window.${key} = window.${key} || {})[g.mwW] = JSON.stringify(${expr}); } }; })()`);
-  await until(() => pages.every((P) => rs(P, "Math.min(RS.f, MW.ok)") > F + 4), 40000, tag + " settle");
+  /* Testing 1 Round 5: a sample that never settles says why. The Round 4 retest saw this wait time out with each page's step and settled
+     step only; now the timeout carries, per page, the step, settled and confirmed steps, each seat's known input, the match's finish state,
+     its result and title, and the rollback and stall state, so the next one can be attributed (the wait and its deadline are unchanged) */
+  try { await until(() => pages.every((P) => rs(P, "Math.min(RS.f, MW.ok)") > F + 4), 40000, tag + " settle"); }
+  catch (e) {
+    const st = pages.map((P) => { try { return P.label + " " + JSON.stringify(J(P, `{ f: RS.f, ok: MW.ok, lo: MW.lo, conf: RS.T.conf(), known: Array.from(RS.known), fin: !!RS.fin, res: MW.res ? MW.res.win : null, wsFin: MW.ws.map(W => !!W.fin),
+      title: document.getElementById('rTitle').textContent, shown: !document.getElementById('result').classList.contains('hidden'), rbTo: RS.rbTo === Infinity ? null : RS.rbTo, stall: RS.stallAt ? 1 : 0, speed: RS.speed, wid: RS.wid,
+      drop: RS.dropF.map(x => x === Infinity ? 'in' : x), last: RS.lastMsg.map(t => Math.round(performance.now() - t)), desync: RS.desync | 0, err: RS.err || '' }`)); } catch (e2) { return P.label + " unreadable"; } });
+    throw Error(e.message + " (sample at step " + F + "; " + st.join("; ") + ")");
+  }
   const recs = pages.map((P) => P.ev(`JSON.stringify(window.${key} || null)`));
   return { F, same: recs.every((r) => r === recs[0]), recs: recs.map((r) => JSON.parse(r)) };
 }

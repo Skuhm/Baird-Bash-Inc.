@@ -7,13 +7,14 @@
 "use strict";
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
-const { setLink, makePage, sleep, until } = require("./net-lab.cjs");
+const { setLink, useProfile, makePage, sleep, until } = require("./net-lab.cjs");
 const { rs, J, host, join, lobbyBtn, pilot, medic } = require("./mw-lab.cjs");
 const checks = [];
 const check = (name, ok, info) => { checks.push(ok); console.log((ok ? "ok   " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 600))); };
 
 (async () => {
-  setLink({ lat: 50, jitter: 10, loss: 0.01 });
+  /* Testing 1 Round 5: the profile goes on the peer labels this test plays with (setLink(profile) with one argument set nothing) */
+  const NETP = useProfile(["menu", "host", "guest"], { lat: 50, jitter: 10, loss: 0.01 }, "normal");
   /* the old quick-fight dialog offers no Duel to players */
   const P0 = await makePage(file, "menu");
   const opts = [...P0.w.document.querySelectorAll("#netMode option")].map((o) => ({ v: o.value, hidden: o.hidden, disabled: o.disabled, sel: o.selected }));
@@ -41,6 +42,7 @@ const check = (name, ok, info) => { checks.push(ok); console.log((ok ? "ok   " :
   check("after more than 3 minutes: no practice, no old wave battle, no quick-fight state on either client", st.every((x) => x.watch.practice === 0 && x.watch.battle === 0 && !x.quick), st);
   check("both clients in sync", st.every((x) => x.desync === 0), st);
   await pa.end(); await pb.end();
+  { const nr = NETP.report(); console.log("network links: " + JSON.stringify(nr.stats)); check("network profile " + JSON.stringify(NETP.o) + " in force on every link the test used (no traffic on the default link; simulated losses " + Object.values(nr.stats).reduce((a, x) => a + x.lost, 0) + ")", nr.ok, nr); }
   for (const P of two) P.close();
   const ok = checks.length && checks.every(Boolean);
   console.log(ok ? "ALL OK" : "FAILED");

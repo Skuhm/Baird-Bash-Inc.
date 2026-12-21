@@ -15,6 +15,7 @@
 // and marking zones as cleared, where the real path would take an hour of play.
 // Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/possession.cjs
 "use strict";
+const { useProfile } = require("./net-lab.cjs");
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const SEED = 1022;
@@ -72,7 +73,8 @@ function spirit(P) {
 (async () => {
   const out = { checks: [], errors: [], notes: [] };
   const check = (name, ok, info) => { out.checks.push({ name, ok: !!ok, info }); console.log((ok ? "ok   " : "FAIL ") + name + (ok ? "" : "  " + JSON.stringify(info === undefined ? "" : info).slice(0, 600))); };
-  setLink({ lat: 60, jitter: 12, loss: 0.02 });
+  /* Testing 1 Round 5: the profile goes on the peer labels this test plays with (setLink(profile) with one argument set nothing) */
+  const NETP = useProfile(["P1", "P2", "P3", "P2b", "P1b"], { lat: 60, jitter: 12, loss: 0.02 }, "normal");
   let pages = [];
   const pilots = [];
   try {
@@ -229,6 +231,7 @@ function spirit(P) {
   for (const p of pilots) { try { await p.end(); } catch (e) { /* ignore */ } }
   for (const P of pages) { try { const err = rs(P, "RS.err") || ""; if (err) out.errors.push(P.label + ": " + err); if (rs(P, "RS.desync")) out.errors.push(P.label + ": out of sync " + rs(P, "RS.desync")); } catch (e) { /* closed */ } }
   for (const P of pages) { for (const e of P.errors || []) out.errors.push(P.label + " page: " + String(e).split("\n")[0]); }
+  { const nr = NETP.report(); console.log("network links: " + JSON.stringify(nr.stats)); check("network profile " + JSON.stringify(NETP.o) + " in force on every link the test used (no traffic on the default link; simulated losses " + Object.values(nr.stats).reduce((a, x) => a + x.lost, 0) + ")", nr.ok, nr); }
   const failed = out.checks.filter((c) => !c.ok).length;
   console.log(JSON.stringify({ passed: out.checks.length - failed, failed, errors: out.errors, notes: out.notes }, null, 1));
   for (const P of pages) { try { P.close(); } catch (e) { /* ignore */ } }

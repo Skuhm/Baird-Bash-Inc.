@@ -9,13 +9,14 @@
 "use strict";
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
-const { setLink, startMatch, sleep, until } = require("./net-lab.cjs");
+const { setLink, useProfile, startMatch, sleep, until } = require("./net-lab.cjs");
 const { rs, J, host, join, lobbyBtn } = require("./mw-lab.cjs");
 const checks = [];
 const check = (name, ok, info) => { checks.push(ok); console.log((ok ? "ok   " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 600))); };
 
 (async () => {
-  setLink({ lat: 40, jitter: 8, loss: 0.01 });
+  /* Testing 1 Round 5: the profile goes on the peer labels this test plays with (setLink(profile) with one argument set nothing) */
+  const NETP = useProfile(["host", "g1", "mw-host", "mw-guest"], { lat: 40, jitter: 8, loss: 0.01 }, "normal");
   /* ---------- part 1: the quick arena network code ---------- */
   for (const [name, ids, want] of [["host victory", [1], /^P1 wins!$/], ["guest victory", [0], /^P2 wins!$/], ["draw", [0, 1], /^Draw$/]]) {
     const { pages } = await startMatch(file, "duel");
@@ -57,6 +58,7 @@ const check = (name, ok, info) => { checks.push(ok); console.log((ok ? "ok   " :
     check("campaign Duel, " + name + ": no practice and no old wave battle started", watch.every((w) => w.practice === 0 && w.battle === 0), watch);
     for (const P of two) P.close();
   }
+  { const nr = NETP.report(); console.log("network links: " + JSON.stringify(nr.stats)); check("network profile " + JSON.stringify(NETP.o) + " in force on every link the test used (no traffic on the default link; simulated losses " + Object.values(nr.stats).reduce((a, x) => a + x.lost, 0) + ")", nr.ok, nr); }
   const ok = checks.length && checks.every(Boolean);
   console.log(ok ? "ALL OK" : "FAILED");
   process.exit(ok ? 0 : 1);

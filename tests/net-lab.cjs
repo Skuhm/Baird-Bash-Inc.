@@ -47,10 +47,78 @@ const key = (a, b) => [a, b].sort().join("|");
 function link(a, b) {
   return NET.links.get(key(a, b)) || NET.base;
 }
+/* Testing 1 Round 5: a link is set between two peer labels, setLink(a, b, options). The Round 4 retest found tests calling
+   setLink(profile) with one argument: that stored the profile under the key "[object Object]|" and every real link kept the default
+   40 ms, 8 ms jitter and no loss, so named network conditions were never applied. setLink now refuses anything but two different
+   labels and an options object of known keys and sane values, so a wrong call stops the test instead of silently passing */
+const LINK_KEYS = ["lat", "jitter", "loss", "down"];
 function setLink(a, b, o) {
+  if (typeof a !== "string" || !a || typeof b !== "string" || !b || a === b)
+    throw TypeError("setLink(a, b, options) needs two different peer labels, got " + JSON.stringify([a, b]) +
+      (a && typeof a === "object" ? " (a profile object as the first argument configures no link: use setLink(a, b, profile) or profile(labels, profile))" : ""));
+  if (!o || typeof o !== "object" || Array.isArray(o)) throw TypeError("setLink(" + a + ", " + b + ", options): options must be an object, got " + JSON.stringify(o));
+  for (const k of Object.keys(o)) if (!LINK_KEYS.includes(k)) throw TypeError("setLink: unknown link option " + JSON.stringify(k) + " (known: " + LINK_KEYS.join(", ") + ")");
+  if ("lat" in o && !(Number.isFinite(o.lat) && o.lat >= 0)) throw TypeError("setLink: lat must be a number of ms >= 0, got " + o.lat);
+  if ("jitter" in o && !(Number.isFinite(o.jitter) && o.jitter >= 0)) throw TypeError("setLink: jitter must be a number of ms >= 0, got " + o.jitter);
+  if ("loss" in o && !(Number.isFinite(o.loss) && o.loss >= 0 && o.loss <= 1)) throw TypeError("setLink: loss must be a fraction from 0 to 1, got " + o.loss);
+  if ("down" in o && typeof o.down !== "boolean") throw TypeError("setLink: down must be true or false, got " + o.down);
   NET.links.set(key(a, b), Object.assign({}, link(a, b), o));
+  return link(a, b);
 }
+/* every pair of these labels gets the profile; returns the effective links */
+function profile(labels, o) {
+  for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) setLink(labels[i], labels[j], o);
+  return links(labels);
+}
+/* the effective link of every pair of these labels, and whether it was configured or is the default */
+function links(labels) {
+  const out = [];
+  for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) {
+    const k = key(labels[i], labels[j]), L = link(labels[i], labels[j]);
+    out.push({ pair: k, lat: L.lat, jitter: L.jitter, loss: L.loss, down: !!L.down, configured: NET.links.has(k) });
+  }
+  return out;
+}
+/* the profile is in force on every pair of these labels (configured, same latency, jitter and loss, not cut) */
+function verifyLinks(labels, o) {
+  const bad = links(labels).filter((L) => !L.configured || L.down || L.lat !== o.lat || L.jitter !== o.jitter || L.loss !== o.loss);
+  return { ok: bad.length === 0 && labels.length > 1, links: links(labels), bad };
+}
+/* per link (sorted label pair): messages sent, simulated losses, and the drawn one-way delay of the messages that were not lost */
+NET.stats.by = {};
+function traffic(a, b, d, lost, relay) {
+  const k = key(a, b), s = NET.stats.by[k] || (NET.stats.by[k] = { sent: 0, lost: 0, relay: 0, n: 0, min: null, max: null, sum: 0 });
+  s.sent++;
+  if (relay) { s.relay++; return; }
+  if (lost) { s.lost++; return; }
+  s.n++; s.sum += d; s.min = s.min === null ? d : Math.min(s.min, d); s.max = s.max === null ? d : Math.max(s.max, d);
+}
+/* a copy of the per-link counters (all links, or these labels' pairs) */
+function linkStats(labels) {
+  const o = {};
+  for (const [k, v] of Object.entries(NET.stats.by)) if (!labels || links(labels).some((L) => L.pair === k)) o[k] = Object.assign({}, v, { mean: v.n ? Math.round((v.sum / v.n) * 100) / 100 : null });
+  return o;
+}
+/* links that carried traffic without being configured (they ran on the default) */
+const unconfigured = () => Object.keys(NET.stats.by).filter((k) => NET.stats.by[k].sent > 0 && !NET.links.has(k));
 const oneWay = (L) => Math.max(1, L.lat + (Math.random() * 2 - 1) * L.jitter);
+/* Testing 1 Round 5: delivery in send order on an ordered link. Each message used to get its own timer for the link's running tail
+   time; timers for the same moment set from different turns of the event loop can fire out of order, so under jitter a "reliable,
+   ordered" channel delivered about one message in seven out of order (80 +-60 ms: 216 of 1500), which a real reliable channel never
+   does. Now an ordered link keeps a queue in send order and one timer for its head: a message is handed over at its time, never
+   before the ones sent ahead of it. Unordered channels keep their own timer per message (they may reorder, as before) */
+const OQ = new WeakMap();
+function inOrder(owner, at, fn) {
+  let q = OQ.get(owner);
+  if (!q) { q = { list: [], t: null }; OQ.set(owner, q); }
+  q.list.push([at, fn]);
+  const pump = () => {
+    q.t = null;
+    while (q.list.length && q.list[0][0] <= Date.now() + 0.5) { const [, f] = q.list.shift(); try { f(); } catch (e) { /* the receiver's own error */ } }
+    if (q.list.length) q.t = setTimeout(pump, Math.max(0, q.list[0][0] - Date.now()));
+  };
+  if (!q.t) q.t = setTimeout(pump, Math.max(0, q.list[0][0] - Date.now()));
+}
 function count(lane, n) {
   const s = NET.stats[lane];
   s.n++;
@@ -120,20 +188,20 @@ class MockChannel {
       to = this.twin;
     if (L.down) return;
     let t = oneWay(L);
-    if (Math.random() < L.loss) {
+    const lost = Math.random() < L.loss;
+    traffic(this.pc.owner.label, this.pc.remoteLabel, t, lost);
+    if (lost) {
       NET.stats.lost++;
       if (!this.reliable) return;
       t += 2 * L.lat + 200;
     }
     const at = Date.now() + t;
-    if (this.ordered) this.tail = Math.max(this.tail, at);
-    setTimeout(
-      () => {
-        if (to && to.readyState === "open" && !link(this.pc.owner.label, this.pc.remoteLabel).down)
-          to.onmessage && to.onmessage({ data: txt });
-      },
-      (this.ordered ? this.tail : at) - Date.now(),
-    );
+    const deliver = () => {
+      if (to && to.readyState === "open" && !link(this.pc.owner.label, this.pc.remoteLabel).down)
+        to.onmessage && to.onmessage({ data: txt });
+    };
+    if (this.ordered) { this.tail = Math.max(this.tail, at); inOrder(this, this.tail, deliver); }
+    else setTimeout(deliver, at - Date.now());
   }
   close() {
     if (this.readyState === "closed") return;
@@ -188,14 +256,16 @@ function makePeerClass(w, label) {
         L = link(this.local.label, o ? o.local.label : "?");
       if (!o || L.down) return;
       let t = oneWay(L);
-      if (Math.random() < L.loss) {
+      const lost = Math.random() < L.loss;
+      traffic(this.local.label, o.local.label, t, lost);
+      if (lost) {
         NET.stats.lost++;
         t += 2 * L.lat + 200;
       }
       this.tail = Math.max(this.tail, Date.now() + t);
-      setTimeout(() => {
+      inOrder(this, this.tail, () => {
         if (o.open && !link(this.local.label, o.local.label).down) o._emit("data", o.local.w.JSON.parse(txt));
-      }, this.tail - Date.now());
+      });
     }
     close() {
       if (!this.open && !this.other) return;
@@ -305,7 +375,7 @@ function makePeerClass(w, label) {
     }
   };
 }
-const MB = { subs: [], pubs: 0, order: new Map() };
+const MB = { subs: [], pubs: 0, order: new Map(), owners: new Map() };
 function makeMqtt(w, label) {
   return {
     connect(url) {
@@ -337,11 +407,13 @@ function makeMqtt(w, label) {
             if (sb.url === url && sb.t === t && sb.cl.connected) {
               const L = link(label, sb.cl.label);
               if (L.down) continue;
+              if (sb.cl.label !== label) traffic(label, sb.cl.label, 0, false, true);
               // one TCP connection each way: messages keep their order
               const k = label + ">" + sb.cl.label + "@" + url,
                 at = Math.max(Date.now() + 2 * oneWay(L) + 30, (MB.order.get(k) || 0) + 1);
               MB.order.set(k, at);
-              setTimeout(() => sb.cl._emit("message", t, Buffer.from(str)), at - Date.now());
+              let ow = MB.owners.get(k); if (!ow) { ow = {}; MB.owners.set(k, ow); }
+              inOrder(ow, at, () => sb.cl._emit("message", t, Buffer.from(str)));
             }
         },
         end() {
@@ -405,6 +477,16 @@ function makePage(file, label, opts = {}) {
           };
         }
         if (!w.structuredClone) w.structuredClone = (v) => structuredClone(v); // browsers have it; jsdom does not
+        /* Testing 1 Round 5, test aid: jsdom lays nothing out and has no Range.getClientRects, which the vote line's placement
+           (voteSpot) and the hint's (hintStick) call whenever they show; without it a co-op page stopped with a page error at its first
+           door vote. Only where the browser lacks it, a range reports no boxes, as an element does in jsdom (Element.getClientRects
+           returns an empty list here). Layout itself is checked only in Chromium (tests/rt) */
+        if (w.Range && typeof w.Range.prototype.getClientRects !== "function") {
+          w.Range.prototype.getClientRects = function () { NET.stats.rangeRects = (NET.stats.rangeRects | 0) + 1; return []; };
+          NET.stats.rangeStandIn = true;
+        }
+        if (w.Range && typeof w.Range.prototype.getBoundingClientRect !== "function")
+          w.Range.prototype.getBoundingClientRect = function () { return { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; };
         w.AudioContext = undefined;
         w.webkitAudioContext = undefined;
         w.RTCPeerConnection = function () {};
@@ -489,4 +571,43 @@ async function startMatch(file, mode, opts = {}) {
   for (const G of pages.slice(1)) await until(() => G.ev("Online.session.state"), 10000, G.label + " in match");
   return { pages, code };
 }
-module.exports = { NET, MB, setLink, link, makePage, startMatch, seats, sleep, until, click, tabStore, signalOff };
+/* Testing 1 Round 5: a test's network profile on the peer labels it plays with. The profile is set on every pair of the labels and
+   verified at once (a profile that is not in force stops the test). report() says whether it held for the whole test: every link that
+   carried traffic was configured (no traffic on the default), and each pair's sent and lost counts (the simulated losses are counted
+   only on links with loss) */
+function useProfile(labels, o, name) {
+  profile(labels, o);
+  const v = verifyLinks(labels, o);
+  if (!v.ok) throw Error("network profile " + (name || JSON.stringify(o)) + " is not in force: " + JSON.stringify(v.bad));
+  console.log("network profile " + (name || "") + " " + JSON.stringify(o) + " on " + v.links.map((L) => L.pair).join(", "));
+  return {
+    labels, o, links: v.links,
+    report() {
+      const u = unconfigured(), st = linkStats(labels), used = Object.values(st).filter((x) => x.sent > 0);
+      const lossOk = o.loss > 0 ? used.reduce((a, x) => a + x.lost, 0) > 0 || used.reduce((a, x) => a + x.sent, 0) < 10 / o.loss : used.every((x) => x.lost === 0);
+      return { ok: verifyLinks(labels, o).ok && u.length === 0 && used.length > 0 && lossOk, unconfigured: u, stats: st, lossOk };
+    },
+  };
+}
+/* Testing 1 Round 5: a controlled pair of channels between two labels, outside any page, to measure what a link profile does:
+   n messages on one channel (reliable or not), each timestamped; returns what arrived, the delays seen and the simulated losses */
+async function probeLink(a, b, n, reliable = true) {
+  const A = new PcEnd({ label: a }, b), B = new PcEnd({ label: b }, a);
+  A.other = B; B.other = A;
+  const o = reliable ? { negotiated: true, id: 7 } : { negotiated: true, id: 7, ordered: false, maxRetransmits: 0 };
+  const ca = A.createDataChannel("probe", o), cb = B.createDataChannel("probe", o);
+  await new Promise((r) => { const t = setInterval(() => { if (ca.readyState === "open" && cb.readyState === "open") { clearInterval(t); r(); } }, 2); });
+  const got = [], lost0 = NET.stats.lost, by0 = Object.assign({ sent: 0, lost: 0 }, NET.stats.by[key(a, b)]);
+  cb.onmessage = (e) => { const m = JSON.parse(e.data); got.push({ i: m.i, d: Date.now() - m.t }); };
+  const s0 = Date.now();
+  for (let i = 0; i < n; i++) ca.send(JSON.stringify({ i, t: Date.now() }));
+  const sendMs = Date.now() - s0;   /* the sends run in one turn of the event loop: a delivery can run only after it */
+  const L = link(a, b), wait = 4 * L.lat + 2 * L.jitter + 400;
+  await sleep(wait);
+  const by = NET.stats.by[key(a, b)] || { sent: 0, lost: 0 };
+  ca.close();
+  const ds = got.map((x) => x.d);
+  return { sent: n, sendMs, arrived: got.length, lost: NET.stats.lost - lost0, linkLost: by.lost - by0.lost, linkSent: by.sent - by0.sent, min: ds.length ? Math.min(...ds) : null, max: ds.length ? Math.max(...ds) : null,
+    inOrder: got.every((x, i) => !i || x.i > got[i - 1].i) };
+}
+module.exports = { NET, MB, setLink, link, links, profile, verifyLinks, linkStats, unconfigured, useProfile, probeLink, makePage, startMatch, seats, sleep, until, click, tabStore, signalOff };

@@ -467,26 +467,43 @@ const acctSeen = (A, ids) => ids.map((k) => { const pf = A.data && A.data.pf; if
     try {
       /* the empty-bag hint on real generated routes: at the opening shop, at a Utility Closet, after an Assignment whose next stops hold a
          Utility Closet, after one whose next stops hold none, and with no shop left; Classic (no route) keeps the crossroads text */
+      /* Testing 1 Round 5 (BBI-Testing-1-Round-4-Retest.md, "A8 route dependence"): this check took its scenarios from the one unseeded
+         route a fresh run generated, and about one route in forty has no Assignment that leads on to a later shop without an immediate
+         one, so A8 failed at random. The hint is now read on the game's own generated map routes from fixed run ids (CampaignMap.forGame,
+         as a solo run builds its map, seeded by the run id), searched in a fixed order, at most 64 routes, until every scenario has
+         occurred: an Assignment with a Utility Closet among its next stops, one whose next stops have none but which still reaches one, a
+         stop from which no shop is left, and a Utility Closet. Every route searched is recorded with the scenarios it holds and the route
+         each scenario was read on; a scenario that never occurs fails the check (it is never skipped). The opening shop is still read on
+         a fresh run's own route, and Classic with no route */
       const p = await page({}, {});
-      const r = p.J(`startGame(1); while (g.ui === 'pick') choose(0); const R = g.route, out = { start: mwShopHint() };
-        const kind = i => R.stops[i] && R.stops[i].t;
-        const nextHas = i => stopNextOf(R, i).some(j => kind(j) === 'merchant');
-        const reach = i => { const seen = new Set(), todo = stopNextOf(R, i).slice(); while (todo.length) { const j = todo.shift(); if (seen.has(j) || !R.stops[j]) continue; seen.add(j); if (kind(j) === 'merchant') return true; todo.push(...stopNextOf(R, j)); } return false; };
-        const asg = R.stops.map((s, i) => i).filter(i => kind(i) === 'stretch');
-        const a1 = asg.find(i => nextHas(i)), a2 = asg.find(i => !nextHas(i) && reach(i)), a3 = R.stops.map((s, i) => i).find(i => kind(i) !== 'chair' && !reach(i) && stopNextOf(R, i).length);
-        const cl = R.stops.map((s, i) => i).find(i => kind(i) === 'merchant');
-        g.scene = 'room';
-        if (a1 !== undefined) { R.at = a1; out.nextShop = mwShopHint(); }
-        if (a2 !== undefined) { R.at = a2; out.laterShop = mwShopHint(); }
-        if (a3 !== undefined) { R.at = a3; out.noShop = mwShopHint(); }
-        if (cl !== undefined) { R.at = cl; g.scene = 'hub'; out.closet = mwShopHint(); }
+      const r = p.J(`startGame(1); while (g.ui === 'pick') choose(0); const out = { start: mwShopHint(), search: [], read: {} };
+        const scan = (R) => {
+          const kind = i => R.stops[i] && R.stops[i].t;
+          const nextHas = i => stopNextOf(R, i).some(j => kind(j) === 'merchant');
+          const reach = i => { const seen = new Set(), todo = stopNextOf(R, i).slice(); while (todo.length) { const j = todo.shift(); if (seen.has(j) || !R.stops[j]) continue; seen.add(j); if (kind(j) === 'merchant') return true; todo.push(...stopNextOf(R, j)); } return false; };
+          const asg = R.stops.map((s, i) => i).filter(i => kind(i) === 'stretch');
+          return { nextShop: asg.find(i => nextHas(i)), laterShop: asg.find(i => !nextHas(i) && reach(i)), noShop: R.stops.map((s, i) => i).find(i => kind(i) !== 'chair' && !reach(i) && stopNextOf(R, i).length),
+            closet: R.stops.map((s, i) => i).find(i => kind(i) === 'merchant') };
+        };
+        out.ownRoute = Object.entries(scan(g.route)).filter(([k, v]) => v !== undefined).map(([k]) => k);
+        const want = ['nextShop', 'laterShop', 'noShop', 'closet'];
+        for (let k = 0; k < 64 && want.some(w => !out.read[w]); k++) {
+          const id = 'a8-route-' + k, R = CampaignMap.forGame({ runId: id, wins: META.wins, secrets: m => secPlan(m) }), sc = scan(R);
+          out.search.push([id, want.filter(w => sc[w] !== undefined).map(w => w[0]).join('')]);
+          for (const w of want) if (!out.read[w] && sc[w] !== undefined) {
+            g.route = R; R.at = sc[w]; g.scene = w === 'closet' ? 'hub' : 'room';
+            out.read[w] = { route: id, stop: sc[w], hint: mwShopHint() };
+          }
+        }
         g.route = null; out.classic = mwShopHint();
-        out.found = [a1, a2, a3, cl].map(x => x !== undefined);
+        out.found = want.map(w => !!out.read[w]);
         return out`);
       done(p);
-      check("A8 the empty-bag hint follows the run's own route: at the opening shop and at a Utility Closet it says this stop has a shop; after an Assignment it names a Utility Closet among the next stops, or says the next stops have none and the Closets are further along, or that no shop is left; Classic keeps the crossroads text",
-        /This stop has a shop/.test(r.start) && /This stop has a shop/.test(r.closet) && /A Utility Closet is one of your next stops/.test(r.nextShop) && /next stops have no shop/.test(r.laterShop) &&
-        (r.noShop === undefined || /no shop is left/.test(r.noShop)) && /after each zone you clear/.test(r.classic) && r.found[0] && r.found[1] && r.found[3], r);
+      const H = (w) => (r.read[w] || {}).hint || "";
+      check("A8 the empty-bag hint follows the run's own route: at the opening shop and at a Utility Closet it says this stop has a shop; after an Assignment it names a Utility Closet among the next stops, or says the next stops have none and the Closets are further along, or that no shop is left; Classic keeps the crossroads text (every scenario read on the game's own map routes from fixed run ids: " +
+        ["nextShop", "laterShop", "noShop", "closet"].map((w) => w + " on " + ((r.read[w] || {}).route || "none")).join(", ") + ", after " + r.search.length + " routes)",
+        /This stop has a shop/.test(r.start) && /This stop has a shop/.test(H("closet")) && /A Utility Closet is one of your next stops/.test(H("nextShop")) && /next stops have no shop/.test(H("laterShop")) &&
+        /no shop is left/.test(H("noShop")) && /after each zone you clear/.test(r.classic) && r.found.every(Boolean), r);
     } catch (e) { check("A8 (this check could not run on this build: " + String(e).slice(0, 200) + ")", false); }
     try {
       /* in a Map Duel lab, the hint as the match screen draws it, before and after the run's state is saved and loaded again (a rejoin) */

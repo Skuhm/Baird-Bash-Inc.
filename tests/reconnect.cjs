@@ -8,14 +8,15 @@
 "use strict";
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
-const { setLink, sleep, until } = require("./net-lab.cjs");
+const { setLink, useProfile, sleep, until } = require("./net-lab.cjs");
 const { rs, J, host, join, lobbyBtn } = require("./mw-lab.cjs");
 const checks = [];
 const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "ok   " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 600))); };
 const hudText = (P) => (P.w.document.getElementById("mwHud") || { textContent: "" }).textContent;
 
 (async () => {
-  setLink({ lat: 40, jitter: 8, loss: 0 });
+  /* Testing 1 Round 5: the profile goes on the peer labels this test plays with (setLink(profile) with one argument set nothing) */
+  const NETP = useProfile(["host", "guest"], { lat: 40, jitter: 8, loss: 0 }, "steady");
   const A = await host(file, "host");
   const B = await join(file, "guest", A.ev("window.__NET.S.code"));
   await until(() => A.ev("window.__NET.S.gs.filter(Boolean).length") === 1, 30000, "host sees guest");
@@ -68,6 +69,7 @@ const hudText = (P) => (P.w.document.getElementById("mwHud") || { textContent: "
   await until(() => two.every((P) => J(P, "RS.T.mwWho()[1].w") === 1) && rs(B, "RS.wid") === 1, 30000, "guest home");
   const home = two.map((P) => J(P, "({ desync: RS.desync | 0, bag: RS.T.peek(1, () => g.p.mwBag.join('')) })"));
   check("the retreat brings the guest home on both clients, the pass spent once, still in step", home.every((x) => x.desync === 0 && x.bag === "0000"), home);
+  { const nr = NETP.report(); console.log("network links: " + JSON.stringify(nr.stats)); check("network profile " + JSON.stringify(NETP.o) + " in force on every link the test used (no traffic on the default link; simulated losses " + Object.values(nr.stats).reduce((a, x) => a + x.lost, 0) + ")", nr.ok, nr); }
   for (const P of two) P.close();
   const bad = checks.filter((x) => !x).length;
   console.log(bad ? bad + " of " + checks.length + " checks failed" : "all " + checks.length + " checks passed");

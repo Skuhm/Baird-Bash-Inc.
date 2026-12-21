@@ -98,6 +98,17 @@ function readJs(F, key, after) {
     out.ownSim = S.some(s => !s.bg && s.w === own);
     if (!out.ownSim && !out.exempt) out.missing.push('own run ' + own + ': no simulation of step ' + ${F} + ' played by this page');
     out.inputs = out.runs[own] ? out.runs[own].inputs : S.length ? rows(S[S.length - 1]) : undefined;   // the page's own run, for older readers
+    /* Testing 1 Round 5 (BBI-Testing-1-Round-4-Retest.md, "Mode samples": a co-op sample lacked P2's received seat 0 input at F - 4, a
+       Possession sample P3's from F - 4 on, with nothing else wrong, and the cause could not be told). Diagnostics only, no check changed:
+       when evidence is missing the read also says where the game's own clean-up stood. The game keeps a seat's received inputs down to
+       min(confirmed, that seat's known, this step, a match's settled low) - 60 and cleans up at most every 500 ms (rbAfter); an input
+       below that bound may have been received and let go before this read, one at or above it was never received. Each missing input
+       is listed with the bound, so the next failure says which */
+    if (out.missing.length) {
+      const lo = []; for (let q = 0; q < RQ.n; q++) lo.push(Math.min(conf, RQ.known[q], RQ.f, RQ.mw && RQ.T.mw ? RQ.T.mw.lo : Infinity) - 60);
+      out.diag = { at: Math.round(performance.now()), f: RQ.f, conf, known: Array.from(RQ.known), keptFrom: lo, cleanedAt: Math.round(RQ.pruneAt || 0), mwLo: RQ.mw && RQ.T.mw ? RQ.T.mw.lo : null,
+        recv: [].concat(...Object.values(out.runs).map(R => R.missRecv.map(([q, st]) => ({ seat: q, step: st, belowKeptBound: st < lo[q], inMap: RQ.inp[q].has(st) })))) };
+    }
     return out; })()`;
 }
 /* A3-13 (final): the same read made by the page itself at the first moment it is ready (a timer between screen frames), kept for the test
@@ -107,7 +118,8 @@ function readJs(F, key, after) {
 const autoKey = (key, after) => key + "_auto" + (after === undefined ? "" : "_" + after);
 function autoJs(F, key, after) {
   const k = autoKey(key, after);
-  return `(() => { if (window.${k}_t || window.${k}) return 1; window.${k}_t = setInterval(() => { try { const r = ${readJs(F, key, after)}; if (r.ready) { r.auto = true; window.${k} = r; clearInterval(window.${k}_t); window.${k}_t = 0; } } catch (e) {} }, 15); return 1; })()`;
+  /* Round 5 diagnostics: the read also keeps when the reader was set and how many polls it took, so a late read can be told apart */
+  return `(() => { if (window.${k}_t || window.${k}) return 1; const t0 = performance.now(), f0 = window.__RS.f; let polls = 0; window.${k}_t = setInterval(() => { polls++; try { const r = ${readJs(F, key, after)}; if (r.ready) { r.auto = true; r.autoWait = { set: Math.round(t0), ms: Math.round(performance.now() - t0), polls, fromStep: f0 }; window.${k} = r; clearInterval(window.${k}_t); window.${k}_t = 0; } } catch (e) {} }, 15); return 1; })()`;
 }
 function autoGetJs(F, key, after) { const k = autoKey(key, after); return `(window.${k} || ${readJs(F, key, after)})`; }
 /* the next state check after F on one page: its final fingerprint of the whole game (RS.finH), once confirmed.
