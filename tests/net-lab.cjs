@@ -114,7 +114,7 @@ function inOrder(owner, at, fn) {
   q.list.push([at, fn]);
   const pump = () => {
     q.t = null;
-    while (q.list.length && q.list[0][0] <= Date.now() + 0.5) { const [, f] = q.list.shift(); try { f(); } catch (e) { /* the receiver's own error */ } }
+    while (q.list.length && q.list[0][0] <= Date.now() + 0.5) { const [, f] = q.list.shift(); try { f(); } catch (e) { setTimeout(() => { throw e; }, 0); } }   /* the receiver's own error surfaces as before (uncaught), the queue goes on */
     if (q.list.length) q.t = setTimeout(pump, Math.max(0, q.list[0][0] - Date.now()));
   };
   if (!q.t) q.t = setTimeout(pump, Math.max(0, q.list[0][0] - Date.now()));

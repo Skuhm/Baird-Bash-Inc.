@@ -81,7 +81,7 @@ async function play(two, kind, spec, off, tag, labels, c, sids) {
   sids.add(r[0].sid);
   const net = { sent: after.sent - before.sent, lost: after.lost - before.lost };
   const ok = r.every((x) => x.fin && x.shown && x.win === want && x.desync === 0 && !x.err) && titles && quiet && recs.every(Boolean) && shards && sid;
-  check(tag + " " + kind + block + ", knock-out at batch offset " + off + ": both result screens, winner " + (want === null ? "none (draw)" : "seat " + want) + ", the same new match id, the finished client asked for nothing more, one record on the winner's page, no shards, no desync (link " + net.sent + " sent, " + net.lost + " lost)",
+  check(tag + " " + kind + block + ", knock-out at batch offset " + off + ": both result screens, winner " + (want === null ? "none (draw)" : "seat " + want) + ", the same new match id, the finished client asked for nothing more, " + (want === null ? "no record on either page" : "one record on the winner's page, none on the loser's") + ", no shards, no desync (link " + net.sent + " sent, " + net.lost + " lost)",
     ok, { F, want, first, sentAtFin, titles, quiet, recs, shards, sid, net, host: r[0], guest: r[1] });
   return { ok, F, want, net, kind, off, block, sid: r[0].sid, first, quiet, sentAtFin, host: { f: r[0].f, win: r[0].win, at: r[0].at, out: r[0].out, title: r[0].title, recs: r[0].recs, sent: r[0].sent, desync: r[0].desync },
     guest: { f: r[1].f, win: r[1].win, at: r[1].at, out: r[1].out, title: r[1].title, recs: r[1].recs, sent: r[1].sent, desync: r[1].desync }, shards: [shards0, r.map((x) => x.shards)] };
