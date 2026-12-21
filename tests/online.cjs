@@ -49,9 +49,13 @@ const until = async (p, expr) => {
       "--enable-unsafe-swiftshader",
       "--disable-background-timer-throttling",
       "--disable-renderer-backgrounding",
-      /* Testing 1 Round 5: as tests/rt/lab.cjs, host candidates carry the loopback address instead of an mDNS name that this machine
-         cannot resolve; without it a direct link on one computer never connects and the first guest's join timed out */
-      "--disable-features=WebRtcHideLocalIpsWithMdns",
+      /* Testing 1 Round 5: for the direct leg, as tests/rt/lab.cjs, host candidates carry the loopback address instead of an mDNS name
+         that this machine cannot resolve; without it a direct link on one computer never connects and the first guest's join timed out.
+         The relay leg is the network RELAY=1 is for, where no direct link can open (BBI-Testing-1-Round-4-Retest.md: on a loopback-only
+         host the browsers offer no ICE candidates): WebRTC is limited to proxied UDP and no proxy is given, so no candidate is gathered,
+         no direct link opens, and the game must fall back to the local relay. On this machine direct links otherwise open on one computer,
+         and the relay would never be exercised */
+      ...(relay ? ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] : ["--disable-features=WebRtcHideLocalIpsWithMdns"]),
     ],
   });
   let pages = [];
