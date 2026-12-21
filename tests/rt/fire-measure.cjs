@@ -12,13 +12,28 @@
 //   - Movement is measured on its own: the steps whose input held the stick, from rest (no dash, no shot), along a clear straight path,
 //     and normalized by the speed the game itself gives that hero (TUNE.pSpeed x speedMul), so equipment differences do not read as a
 //     fidelity difference.
+// Testing 1 Round 2:
+//   - A shot counts only when the decoded input of that exact step is known and held. A step whose record shows a shot (own last-shot
+//     time moved, counter up, own shot in flight) but whose own input is missing is not counted and not excused by the step before: it
+//     makes the whole observation void (fireRead's `unconfirmed`), and the caller samples again. Likewise a moved last-shot time on a
+//     step with no known input voids a withheld-input observation (unasked's `unknown`).
+//   - Two movement windows are compared only when they were taken under the same conditions (matched): the same heading (the decoded
+//     stick of every step within 4 degrees of it), starting positions within 0.15, the same area, room and floor along the window,
+//     the same kit (insp, charms, masteries, speed), the same accepted input duration (30 steps) and the same movement state (from
+//     rest, no dash, no slow or stun, a clear window, and nothing but the stick acting on the hero along it: no swing or after-shot
+//     slowdown, no knock-back, no foe's body within 0.35). Anything else is reported, never compared.
 "use strict";
 /* the record of one hero; HERO is the expression that finds it, SPD whether this run's own speed multiplier applies to it */
 const fields = (HERO, SPD) => `(() => { const h = ${HERO}; if (!h) return null; const B = h.bh || null;
   return { w: g.mwW | 0, x: h.x, z: h.z, vx: h.vx || 0, vz: h.vz || 0, dash: h.dashT || 0, ammo: h.ammo, max: h.ammoMax, rel: B ? B.rel : null, last: B ? B.lastShot : null,
     shots: g.ad ? g.ad.shots | 0 : 0, own: g.ad && g.ad.pb ? g.ad.pb.filter(b => b.pl === h && !b.dead).length : 0, eb: g.ad && g.ad.eb ? g.ad.eb.filter(b => !b.dead).length : 0,
     count: g.countT || 0, done: !!g.roomDone, area: g.area || null, sp: TUNE.pSpeed * (${SPD} ? speedMul() : 1),
-    gen: (g.bullets ? g.bullets.length : 0) + (g.shots ? g.shots.length : 0) }; })()`;
+    gen: (g.bullets ? g.bullets.length : 0) + (g.shots ? g.shots.length : 0),
+    room: g.ad && g.ad.kind !== undefined ? g.ad.kind : (g.areaRoom === undefined ? null : g.areaRoom), fl: typeof standTop === 'function' ? Math.round(standTop(h.x, h.z) * 1000) / 1000 : 0,
+    st: (h.slowT > 0 ? 1 : 0) + (h.stunT > 0 ? 2 : 0) + (h.down ? 4 : 0),
+    sw: (h.swingT > 0 ? 1 : 0) + (B && B.shootT > 0 ? 2 : 0), kv: Math.round(Math.hypot(h.kvx || 0, h.kvz || 0) * 1000) / 1000,
+    ne: (() => { let m = 99; for (const e of (g.enemies || [])) if (!e.dead) m = Math.min(m, Math.hypot(e.x - h.x, e.z - h.z) - (e.r || 0) - TUNE.pR); return Math.round(m * 100) / 100; })(),
+    kit: (${SPD} ? [g.insp || '', (g.charms || []).filter(Boolean).join('.'), (g.masts || []).join('.')] : [h.B ? h.B.insp || '' : '', h.B ? (h.B.charms || []).filter(Boolean).join('.') : '', h.B ? (h.B.masts || []).join('.') : '']).join('|') }; })()`;
 /* a rollback game: trace the hero of seat from step `from` to `to` (inclusive) into window[key] (a Map by step, rewritten on replay) */
 function traceJs(key, seat, from, to) {
   const F = fields(`g.p && g.p.seat === ${seat} ? g.p : g.ps.find(q => q.seat === ${seat})`, "h === g.p");
@@ -45,7 +60,7 @@ const commonDir = (...lists) => (lists[0] || []).find((d) => lists.every((l) => 
 function readJs(key, to) {
   return `(() => { const RQ = window.__RS, conf = RQ.mw ? RQ.T.mw.ok : RQ.T.conf(); const ready = Math.min(RQ.f, conf) > ${to} + 4 && RQ.rbTo === Infinity && !RQ.re;
     if (!ready) return { ready, f: RQ.f, conf };
-    const tr = [...(window.${key} || new Map()).values()].sort((a, b) => a.f - b.f).map(o => { const c = o.u === null ? null : RQ.T.dec(o.u); return Object.assign({}, o, { mv: c ? c.mag : null, sh: c ? !!(c.shootHeld || c.shoot) : null }); });
+    const tr = [...(window.${key} || new Map()).values()].sort((a, b) => a.f - b.f).map(o => { const c = o.u === null ? null : RQ.T.dec(o.u); return Object.assign({}, o, { mv: c ? c.mag : null, sh: c ? !!(c.shootHeld || c.shoot) : null, ix: c ? c.mx : null, iz: c ? c.mz : null, dsh: c ? !!c.dash : null }); });
     return { ready, f: RQ.f, conf, tr }; })()`;
 }
 /* a solo game (no rollback): trace the page's own hero after every simulation step the page plays (the game's fixed step, wrapped for
@@ -55,23 +70,30 @@ function soloTraceJs(key) {
   const F = fields("g.p", "true");
   return `(() => { if (window.${key}_U) return 0; window.${key} = []; const I = window.__T.input, U = update; let n = 0; window.${key}_U = U;
     const rec = (f, played) => { const o = ${F}; if (!o) return; o.f = f; o.t = g.time;
-      o.mv = played ? Math.min(1, Math.hypot(I.moveX || 0, I.moveY || 0)) : null; o.sh = played ? !!(I.shoot || I.attack) : null; o.src = played ? 'solo-step' : 'solo-start'; window.${key}.push(o); };
+      o.mv = played ? Math.min(1, Math.hypot(I.moveX || 0, I.moveY || 0)) : null; o.sh = played ? !!(I.shoot || I.attack) : null; o.src = played ? 'solo-step' : 'solo-start';
+      o.ix = played ? I.moveX || 0 : null; o.iz = played ? I.moveY || 0 : null; o.dsh = played ? !!I.dash : null; window.${key}.push(o); };
     rec(0, false);   /* the state the first traced step starts from */
     update = function (dt) { const r = U.apply(this, arguments); rec(++n, true); return r; };
     return 1; })()`;
 }
 function soloStopJs(key) { return `(() => { if (window.${key}_U) { update = window.${key}_U; window.${key}_U = null; } return JSON.stringify(window.${key} || []); })()`; }
-/* the hero's own shots in a trace: steps i where the input held the shot on that step and the next record shows the hero's own last-shot
-   time moved, the zone counter up and an own shot more in flight */
-function fires(tr, from, to) {
-  const out = [];
+/* the hero's own shots in a trace: steps i where the decoded input of that exact step (the next record's sh) held the shot and the next
+   record shows the hero's own last-shot time moved, the zone counter up and an own shot more in flight. A step whose own input is missing
+   never counts (the step before does not stand in for it) */
+function fires(tr, from, to) { return fireRead(tr, from, to).shots; }
+/* the same, with the observation's validity: `unconfirmed` lists steps that show a shot but whose own decoded input is missing; any such
+   step makes the observation void (valid false), and the caller samples again rather than counting or excusing it */
+function fireRead(tr, from, to) {
+  const shots = [], unconfirmed = [];
   for (let i = 0; i + 1 < tr.length; i++) {
     const a = tr[i], b = tr[i + 1];
     if (a.f < from || a.f > to || b.f !== a.f + 1 || a.w !== b.w) continue;
-    const input = b.sh === true || (b.sh === null && a.sh === true);   // b.sh: the input this seat was played with on step a.f
-    if (input && b.last !== null && a.last !== b.last && b.shots > a.shots && b.own >= 1) out.push({ f: a.f, ammo: [a.ammo, b.ammo], shots: [a.shots, b.shots], own: [a.own, b.own] });
+    const change = b.last !== null && b.last !== undefined && a.last !== b.last && b.shots > a.shots && b.own >= 1;
+    if (!change) continue;
+    if (b.sh === true) shots.push({ f: a.f, ammo: [a.ammo, b.ammo], shots: [a.shots, b.shots], own: [a.own, b.own] });
+    else if (b.sh === null || b.sh === undefined) unconfirmed.push({ f: a.f, prevHeld: a.sh });
   }
-  return out;
+  return { shots, unconfirmed, valid: unconfirmed.length === 0 };
 }
 /* what a shot window held, for the record when no shot is confirmed: steps with the shot held, own last-shot moves, counter rises, own
    shots seen in flight */
@@ -81,12 +103,17 @@ function fireParts(tr, from, to) {
     if (b.sh) held++; if (b.last !== null && a.last !== b.last) last++; if (b.shots > a.shots) up++; own = Math.max(own, b.own | 0); }
   return { held, last, up, own };
 }
-/* withheld input: steps where the hero's own last-shot time moved although the input did not hold the shot (must be none) */
+/* withheld input: steps where the hero's own last-shot time moved although the input of that step did not hold the shot (must be none).
+   A step whose own input is missing and whose last-shot time moved is `unknown`: it voids the observation (it is neither a pass nor an
+   excuse); the list returned carries it as .unknown */
 function unasked(tr, solo) {
-  const out = [];
+  const out = []; out.unknown = [];
   for (let i = 0; i + 1 < tr.length; i++) { const a = tr[i], b = tr[i + 1]; if (!solo && (b.f !== a.f + 1 || a.w !== b.w)) continue;
-    const held = solo ? (a.sh || b.sh) : (b.sh === true || (b.sh === null && a.sh !== false));
-    if (!held && b.last !== null && a.last !== b.last) out.push({ f: a.f }); }
+    const moved = b.last !== null && b.last !== undefined && a.last !== b.last;
+    if (!moved) continue;
+    if (solo) { if (!(a.sh || b.sh)) out.push({ f: a.f }); continue; }
+    if (b.sh === true) continue;
+    if (b.sh === false) out.push({ f: a.f }); else out.unknown.push({ f: a.f, prevHeld: a.sh }); }
   return out;
 }
 /* movement: the first run of consecutive records whose input held the stick (mag >= 0.9), starting from rest; distance from its first
@@ -108,9 +135,45 @@ function move(tr, solo, lim) {
     if (i > s) { const q = tr[i - 1], dt = solo ? p.t - q.t : 1 / 60; if (dt > 0) { const v = Math.hypot(p.x - q.x, p.z - q.z) / dt; if (v < peak * 0.85 && peak > a.sp * 0.6) drop = true; peak = Math.max(peak, v); } }
   }
   const speed = secs > 0 ? dist / secs : 0;
+  /* Round 2: what the window was taken under, for matched(): the stick of every step (its heading and spread), the floor along it,
+     the area and room, the kit and the movement state at its start */
+  const ins = [];
+  for (let i = s; i <= e; i++) { const r = solo ? tr[i] : tr[i + 1]; if (r && r.ix !== null && r.ix !== undefined) ins.push([r.ix, r.iz, r.dsh]); }
+  let heading = null, inDev = null, dashed = false;
+  if (ins.length) {
+    const a0 = Math.atan2(ins[0][0], ins[0][1]); heading = ((Math.round(a0 / (Math.PI / 8)) % 16) + 16) % 16;
+    const want = heading * Math.PI / 8; inDev = 0;
+    for (const [x, z, d] of ins) { const t = Math.atan2(x, z), dd = Math.abs(((t - want) * 180 / Math.PI + 540) % 360 - 180); inDev = Math.max(inDev, dd); if (d) dashed = true; }
+    inDev = Math.round(inDev * 10) / 10;
+  }
+  const fl = [...new Set(tr.slice(s, e + 2).map((o) => o.fl === undefined ? 0 : o.fl))];
+  /* Round 2: what could slow or push the hero along the window besides its stick: a swing or the after-shot slowdown (sw), a knock-back
+     (kv), or a foe's body within 0.35 of it (ne); none must happen for the window to count as clear */
+  let sw = 0, kv = 0, ne = 99;
+  for (const o of tr.slice(s, e + 2)) { sw |= o.sw | 0; kv = Math.max(kv, o.kv || 0); if (o.ne !== undefined && o.ne !== null) ne = Math.min(ne, o.ne); }
   return { ok: true, steps: e + 1 - s, secs: Math.round(secs * 1000) / 1000, dist: Math.round(dist * 1000) / 1000, speed: Math.round(speed * 1000) / 1000, sp: a.sp,
-    ratio: Math.round((speed / a.sp) * 1000) / 1000, rest, clear: dev < 0.15 && !drop, dev: Math.round(dev * 1000) / 1000, drop, start: [a.x, a.z] };
+    ratio: Math.round((speed / a.sp) * 1000) / 1000, rest, clear: dev < 0.15 && !drop, dev: Math.round(dev * 1000) / 1000, drop, start: [a.x, a.z],
+    heading, inDev, inputs: ins.length, dashed, floor: fl.join(','), area: a.area === undefined ? null : a.area, room: a.room === undefined ? null : a.room, kit: a.kit === undefined ? null : a.kit, st: a.st | 0,
+    sw, kv: Math.round(kv * 1000) / 1000, ne, pushed: !!sw || kv > 0.05 || ne < 0.35 };
+}
+/* Round 2: may two movement windows be compared? Only when taken under the same conditions; `dir` is the direction both were asked to
+   walk (its index i of 16). Returns { ok, why: [...] }; never substitutes one condition for another */
+function matched(d, s, dir, o = {}) {
+  const why = [], tolPos = o.pos === undefined ? 0.15 : o.pos, n = o.steps || 30;
+  if (!d || !s || !d.ok || !s.ok) return { ok: false, why: ["a window is missing: " + ((d && d.why) || (s && s.why) || "no window")] };
+  if (d.heading === null || s.heading === null) why.push("a window's own input is missing");
+  else if (d.heading !== s.heading || (dir && d.heading !== dir.i)) why.push("headings differ: " + d.heading + " / " + s.heading + (dir ? " (asked " + dir.i + ")" : ""));
+  if (!(d.inDev <= 4 && s.inDev <= 4)) why.push("the stick wandered from the heading: " + d.inDev + " / " + s.inDev + " degrees");
+  if (Math.hypot(d.start[0] - s.start[0], d.start[1] - s.start[1]) > tolPos) why.push("starting positions differ: " + d.start.map((v) => v.toFixed(2)) + " / " + s.start.map((v) => v.toFixed(2)));
+  if (d.area !== s.area || d.room !== s.room) why.push("areas or rooms differ: " + d.area + ":" + d.room + " / " + s.area + ":" + s.room);
+  if (d.floor !== s.floor) why.push("floors differ along the window: " + d.floor + " / " + s.floor);
+  if (d.kit !== s.kit || Math.abs(d.sp - s.sp) > 1e-9) why.push("kits differ: " + d.kit + " @" + d.sp + " / " + s.kit + " @" + s.sp);
+  if (d.steps !== n || s.steps !== n || d.inputs !== n || s.inputs !== n) why.push("accepted input durations differ: " + d.steps + "/" + d.inputs + " and " + s.steps + "/" + s.inputs + " steps (want " + n + ")");
+  if (!d.rest || !s.rest || d.dashed || s.dashed || d.st || s.st) why.push("movement states differ: rest " + d.rest + "/" + s.rest + ", dash " + d.dashed + "/" + s.dashed + ", status " + d.st + "/" + s.st);
+  if (!d.clear || !s.clear) why.push("a window is not clear: " + d.clear + "/" + s.clear);
+  if (d.pushed || s.pushed) why.push("something besides the stick acted on a hero (swing or after-shot slowdown, knock-back, a foe within 0.35): " + [d, s].map((w) => "sw " + (w.sw | 0) + " kv " + w.kv + " foe " + w.ne).join(" / "));
+  return { ok: why.length === 0, why };
 }
 /* the original measure, kept to show what it would have said */
 const oldShot = (p0, p2) => p2.ammo < p0.ammo || p2.gen > p0.gen;
-module.exports = { traceJs, readJs, soloTraceJs, soloStopJs, fires, move, oldShot, clearDirsJs, commonDir, unasked, fireParts };
+module.exports = { traceJs, readJs, soloTraceJs, soloStopJs, fires, fireRead, move, matched, oldShot, clearDirsJs, commonDir, unasked, fireParts };

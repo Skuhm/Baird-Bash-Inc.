@@ -1,63 +1,43 @@
 // Testing 1, Round 1: T1-01, T1-02, T1-03 (shared HUD), T1-04 and T1-05 in real Chromium with WebGL (tests/rt/lab.cjs), one process
 // per player. Test aids are labelled: a run is restarted until its opening crossroads hosts the three dials; the hero is moved onto a pad
 // (the same as walking onto it) to turn a dial; a room clock is moved near its deadline; nothing else is changed.
-//   T1-01/T1-02 at 320x568, 375x667, 390x844, 844x390 and 1280x800, fresh: at the opening crossroads no sign, chip or pointer overlaps
+//   T1-01/T1-02 at 320x568, 375x667, 390x844, 568x320 and 844x390 (touch screens) and 1280x800, fresh: at the opening crossroads no sign, chip or pointer overlaps
 //     another, none covers the hero, each dial's chip shows the dial's current symbol (never the code) and is at least 16 px; every
 //     gate is either its sign wholly on screen or a pointer at the edge, inside the band below the top bar and above the thumbs, whose
 //     arrow points at its gate. Each dial is turned (standing on it, then stepping off): the chip follows, and nothing overlaps while the
 //     hero stands on a pad. The same after a reload and Resume, and in a Trap Vault room after its deadline (the exits) and after a win.
 //   T1-03 shared: in a two-player co-op run, a room run out of time shows TIME UP and never TIME 0s on both screens.
-//   T1-04 at 320x568, 375x667, 844x390, 568x320 and 1280x800, fresh and with a saved run: Easy (fresh) or Resume (saved) is wholly on
+//   T1-04 at all six sizes, fresh and with a saved run: Easy (fresh) or Resume (saved) is wholly on
 //     the first screen, Play with Friends is above the guide, the guide is closed and opens; a Level button with a saved run asks first
 //     and Keep my run keeps it; Start Level replaces it.
 //   T1-05: the host's room says which buttons a friend presses; a fresh guest presses exactly those, by their visible words, and joins:
 //     co-op, PvP campaign (Duel picked), and the older quick Arena (its own room), which the PvP campaign's help names as not to use.
-// Run: NODE_PATH=... CHROMIUM_PATH=... node tests/rt/t1-ui.cjs <outdir> [commit]
+//   Round 2: the sign readings come from tests/rt/sign-audit.cjs (gate signs included in the hero check, gates matched by position,
+//     the HUD, hint, vote line, network line and thumb controls as drawn); the wider T1-01/T1-02 matrix is tests/rt/t1-signs.cjs.
+// Run: NODE_PATH=... CHROMIUM_PATH=... [BUILD=<index.html>] node tests/rt/t1-ui.cjs <outdir> [commit]
 "use strict";
 const { lab, sleep } = require("./lab.cjs");
 const OUT = process.argv[2] || "/tmp/rt-t1-ui", COMMIT = process.argv[3] || null;
-const SIGN_SIZES = [[320, 568], [375, 667], [390, 844], [844, 390], [1280, 800]];
-const TITLE_SIZES = [[320, 568], [375, 667], [844, 390], [568, 320], [1280, 800]];
-/* everything drawn for the signs at this moment, read from the page */
-const LAYOUT = `(() => {
-  /* also readable on a build without this round's layout (the negative control): the same hero box and a full-screen band */
-  const VW = innerWidth, VH = innerHeight, S = typeof signSafe === 'function' ? signSafe(VW, VH) : { t: 6, cb: VH - 6 }, me = g.me || g.p;
-  const hb = !me ? null : typeof signHero === 'function' ? signHero(me) : (() => { const o = {}, o2 = {}; project(me.x, 0, me.z, o); project(me.x, 1.15, me.z, o2); const hh = Math.max(18, o.y - o2.y), hw = Math.max(18, hh * 0.62); return { l: o.x - hw / 2, r: o.x + hw / 2, t: o2.y - 3, b: o.y + 3 }; })();
-  const R = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
-  const isGate = (s) => !!s.gate || ('door' in s) || s.el.classList.contains('rdoor');
-  const items = [];
-  for (const s of g.signs || []) {
-    if (!s.el.isConnected) continue;
-    if (!('gate' in s) && isGate(s)) s.gate = true;
-    const b0 = s.el.querySelector('b'), name = (b0 ? b0.textContent : s.el.textContent).replace(/\\s+/g, ' ').trim();
-    if (s.el.style.display !== 'none') items.push(Object.assign({ k: s.gate ? 'gate' : s.chip ? 'chip' : 'sign', name }, R(s.el)));
-    if (s.gate && s.cue && s.cue.style.display !== 'none') { const r = R(s.cue), cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2, want = Math.atan2(s.sy - cy, s.sx - cx) * 180 / Math.PI;
-      const m = /rotate\\((-?[\\d.]+)deg\\)/.exec((s.cue.firstChild && s.cue.firstChild.style.transform) || ''), got = m ? +m[1] : NaN;
-      items.push(Object.assign({ k: 'cue', name, err: Math.abs(((got - want + 540) % 360) - 180) }, r)); }
-  }
-  const ov = [], hit = [], outside = [];
-  const over = (a, b) => a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1;
-  for (let i = 0; i < items.length; i++) { const a = items[i];
-    if (a.l < -1 || a.t < -1 || a.r > VW + 1 || a.b > VH + 1) outside.push(a.k + ':' + a.name);
-    if (hb && a.k !== 'gate' && over(a, hb)) hit.push(a.k + ':' + a.name);
-    for (let j = i + 1; j < items.length; j++) if (over(a, items[j])) ov.push(a.k + ':' + a.name + ' / ' + items[j].k + ':' + items[j].name); }
-  const gates = (g.signs || []).filter(s => s.gate && s.el.isConnected).map(s => { const name = (s.el.querySelector('b') || s.el).textContent.replace(/\\s+/g, ' ').trim();
-    if (s.mode === 'sign' || !s.cue) { const r = R(s.el); return { name, mode: 'sign', ok: s.el.style.display !== 'none' && r.l >= -1 && r.t >= -1 && r.r <= VW + 1 && r.b <= VH + 1 }; }
-    const c = items.find(x => x.k === 'cue' && x.name === name); return { name, mode: 'cue', ok: !!c && c.t >= S.t - 1 && c.b <= S.cb + 1 && c.l >= -1 && c.r <= VW + 1 && c.err < 12 && !(hb && over(c, hb)), err: c ? Math.round(c.err) : null }; });
-  const sp = g.route && g.route.sp, chips = (g.secDialEls || []).filter(e => e.isConnected).map((e, k) => ({ txt: e.textContent, want: sp ? CampaignSecrets.SYMBOLS[sp.dials[k]] : null, size: Math.round(e.getBoundingClientRect().width) }));
-  const code = CampaignSecrets.PUZZLES.dials.code.map(i => CampaignSecrets.SYMBOLS[i]).join('');
-  return { vw: VW, vh: VH, ov, hit, outside, gates, chips, code, n: items.length, dials: !!secPuzzleHere('dials'), band: [Math.round(S.t), Math.round(S.cb)] };
-})()`;
+const SIGN_SIZES = [[320, 568], [375, 667], [390, 844], [568, 320], [844, 390], [1280, 800]];
+const TITLE_SIZES = [[320, 568], [375, 667], [390, 844], [568, 320], [844, 390], [1280, 800]];
+/* Round 2: the signs as drawn are read by tests/rt/sign-audit.cjs (independent of the game's layout code). It replaces this file's own
+   reading, which left gate signs out of the hero check and matched a gate to a pointer by its name (so two gates with one name could
+   share one pointer): now every sign, gate signs included, must keep clear of the hero, and each gate is matched to its own sign
+   object by its position in the world */
+const { AUDIT, faults } = require("./sign-audit.cjs");
+const touchOf = (w) => w < 1000;   /* the phone sizes run as touch screens (the game shows its thumb controls); 1280x800 is a desktop */
 
 (async () => {
   const L = await lab({ out: OUT, commit: COMMIT });
   const { check, note, J, ev, until, shot } = L;
   /* a few drawn frames: the sign layout is made as each frame is drawn, so it is read after the game has drawn the state being checked */
   const frames = (P, n = 3) => P.evaluate((k) => new Promise((res) => { const f = () => (k-- <= 0 ? res(1) : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
-  const layout = async (P) => { await frames(P); return J(P, LAYOUT); };
+  const layout = async (P) => { await frames(P); return J(P, AUDIT); };
   const layoutOk = (tag, r) => {
-    check("T1-01", tag + ": no sign, chip or pointer overlaps another, and none covers the hero", r.ov.length === 0 && r.hit.length === 0 && r.outside.length === 0, { ov: r.ov, hit: r.hit, outside: r.outside });
-    check("T1-02", tag + ": every gate is its sign wholly on screen or an edge pointer in the band, clear of the hero, pointing at it", r.gates.length > 0 && r.gates.every((x) => x.ok), { gates: r.gates, band: r.band });
+    check("T1-01", tag + ": no sign, chip or pointer overlaps another or the HUD, none covers the hero (gate signs included), none is cut off or off screen",
+      r.ov.length === 0 && r.hero.length === 0 && r.hud.length === 0 && r.outside.length === 0 && r.clipped.length === 0, { ov: r.ov, hero: r.hero, hud: r.hud, outside: r.outside, clipped: r.clipped });
+    check("T1-02", tag + ": every gate is its own sign wholly on screen or its own edge pointer (matched by position), clear of the hero and the thumbs, pointing at it",
+      r.gates.length > 0 && r.gates.every((x) => x.ok) && r.thumbs.length === 0, { gates: r.gates, thumbs: r.thumbs, faults: faults(r) });
   };
   const toCross = async (P, wantDials) => {
     for (let t = 0; t < 14; t++) {
@@ -74,11 +54,11 @@ const LAYOUT = `(() => {
     L.section("T1-01/T1-02 opening crossroads at five sizes");
     L.aid("a fresh Map run is started again until its opening crossroads hosts the three dials (the dials are a run's secret)");
     for (const [w, h] of SIGN_SIZES) {
-      const P = await L.client("cross-" + w + "x" + h, { viewport: { width: w, height: h } });
+      const P = await L.client("cross-" + w + "x" + h, { viewport: { width: w, height: h }, touch: touchOf(w) });
       const tries = await toCross(P, true);
       await sleep(2500);
       const r = await layout(P);
-      note("crossroads " + w + "x" + h, { tries, gates: r.gates.map((x) => x.mode + ":" + x.name), chips: r.chips, band: r.band });
+      note("crossroads " + w + "x" + h, { tries, gates: r.gates.map((x) => x.mode + ":" + x.name), chips: r.chips, hud: r.hudNames, hint: r.hint });
       layoutOk(w + "x" + h + " fresh", r);
       check("T1-01", w + "x" + h + ": each dial's chip shows that dial's current symbol (not the code) and is at least 16 px", r.dials && r.chips.length === 3 && r.chips.every((c) => c.txt === c.want && c.size >= 16), { chips: r.chips, code: r.code });
       await shot(P, "cross-" + w + "x" + h);
@@ -98,7 +78,7 @@ const LAYOUT = `(() => {
           if ((await J(P, "g.route.sp.dials[" + k + "]")) === before && !(await J(P, "secOpen('dials')"))) turned = false;
         }
         check("T1-01", w + "x" + h + ": each dial turns when stood on, and its chip shows the new symbol", turned && after.every((r2) => r2.chips.every((c) => c.txt === c.want)), { chips: after.map((r2) => r2.chips) });
-        check("T1-01", w + "x" + h + ": while the hero stands on a pad (and after stepping off) nothing overlaps and nothing covers the hero", on.concat(after).every((r2) => !r2.ov.length && !r2.hit.length), on.concat(after).map((r2) => ({ ov: r2.ov, hit: r2.hit })).filter((x) => x.ov.length || x.hit.length).slice(0, 2));
+        check("T1-01", w + "x" + h + ": while the hero stands on a pad (and after stepping off) nothing overlaps, nothing covers the hero or the HUD", on.concat(after).every((r2) => !r2.ov.length && !r2.hero.length && !r2.hud.length), on.concat(after).map((r2) => ({ ov: r2.ov, hero: r2.hero, hud: r2.hud })).filter((x) => x.ov.length || x.hero.length || x.hud.length).slice(0, 2));
         await shot(P, "cross-" + w + "x" + h + "-on-pad");
         /* resume: reload, Resume, and the same view */
         await L.reload(P); await sleep(800);
@@ -118,7 +98,7 @@ const LAYOUT = `(() => {
     /* ================= T1-02 / T1-03: a Trap Vault room's exits after its deadline, and after a win ================= */
     L.section("T1-02/T1-03 room exits after a deadline and after a win (375x667)");
     {
-      const P = await L.client("vault-375", { viewport: { width: 375, height: 667 } });
+      const P = await L.client("vault-375", { viewport: { width: 375, height: 667 }, touch: true });
       await ev(P, "localStorage.setItem('bbi_route','classic'); startGame(1); 1");
       await until(async () => (await J(P, "g.ui")) === "pick", 20000, "opening pick");
       await ev(P, "choose(0); 1"); await sleep(1500);
@@ -155,7 +135,7 @@ const LAYOUT = `(() => {
         ask: !!document.getElementById('newRunAsk') && !document.getElementById('newRunAsk').hidden, saved: !!runLoad() }; })()`;
     for (const [w, h] of TITLE_SIZES) {
       for (const saved of [false, true]) {
-        const P = await L.client("title-" + w + "x" + h + (saved ? "-saved" : ""), { viewport: { width: w, height: h } });
+        const P = await L.client("title-" + w + "x" + h + (saved ? "-saved" : ""), { viewport: { width: w, height: h }, touch: touchOf(w) });
         if (saved) { await toCross(P, false); await L.reload(P); await sleep(800); }
         const t = await J(P, TITLE);
         const first = saved ? t.resume : t.easy;

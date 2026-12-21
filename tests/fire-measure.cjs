@@ -14,14 +14,64 @@
                game's speed as the Duel's settled record (within 2 %), a held shot is confirmed and nothing fires without it
      hash      found by the Duel run: the two screens' out-of-step check no longer compares the Barrage core's hit jolt (eased by each
                screen as it draws); a real change (its health) still changes the check. On 50fc866 this one fails
-   Run: NODE_PATH=<jsdom, three@0.128.0> [BUILD=<index.html>] node tests/fire-measure.cjs [build] */
+   Testing 1 Round 2 (pure controls on records, no page; FM=<another fire-measure.cjs> runs them against that measure, e.g. 2926655's):
+     input     three shot records identical except for the firing step's own decoded input: held counts as one shot; released counts
+               none and is reported as fired without input; missing counts none and makes the observation void (sampled again), even
+               though the step before held the shot. The same missing input voids a withheld-input observation instead of passing it
+     match     two movement windows are compared only when matched: identical windows are; a different heading (the run's 4 against 10),
+               a different start, a different kit, floor or room, a different accepted duration, a dash or a start not from rest, or a
+               stick that wandered are each refused with the reason; the old comparison (ratio within 5 % on clear windows from rest)
+               accepted the heading 4 against 10 pair
+   Run: NODE_PATH=<jsdom, three@0.128.0> [BUILD=<index.html>] [FM=<fire-measure.cjs>] node tests/fire-measure.cjs [build] */
 "use strict";
 const { lab, AID } = require("./lab-kit.cjs");
-const M = require("./rt/fire-measure.cjs");
+const M = require(process.env.FM || "./rt/fire-measure.cjs");
 const { kit, pickBuild } = require("./save-kit.cjs");
 const checks = [];
 const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 1600))); };
+/* ---------- Round 2: controls on records alone ---------- */
+function recordControls() {
+  /* two records around one step: a held the shot before; b shows the hero's own last-shot time moved, the counter up and an own shot */
+  const rec = (sh) => [{ f: 100, w: 0, last: 1.0, shots: 3, own: 0, sh: true, ammo: 6 }, { f: 101, w: 0, last: 1.2, shots: 4, own: 1, sh, ammo: 5 }];
+  const read = (tr) => (typeof M.fireRead === "function" ? M.fireRead(tr, 100, 101) : { shots: M.fires(tr, 100, 101), unconfirmed: null, valid: null });
+  const held = read(rec(true)), rel = read(rec(false)), miss = read(rec(null));
+  const relU = M.unasked(rec(false), false), missU = M.unasked(rec(null), false);
+  check("input control, held: the firing step's own input held counts as one shot, the observation not void", held.shots.length === 1 && held.valid !== false, held);
+  check("input control, released: the firing step's own input released counts no shot and is reported as fired without the shot held", rel.shots.length === 0 && relU.length === 1, { rel, relU });
+  check("input control, missing: the firing step's own input missing counts no shot (the held step before does not stand in) and voids the observation",
+    miss.shots.length === 0 && miss.valid === false && Array.isArray(miss.unconfirmed) && miss.unconfirmed.length === 1, miss);
+  check("input control, missing: a moved last-shot time with the step's own input missing voids a withheld-input observation (unknown), never passes it",
+    missU.length === 0 && Array.isArray(missU.unknown) && missU.unknown.length === 1, { n: missU.length, unknown: missU.unknown });
+  /* movement windows */
+  const W = (o) => Object.assign({ ok: true, steps: 30, inputs: 30, rest: true, clear: true, dashed: false, st: 0, heading: 4, inDev: 1.2, start: [1.0, 2.0], area: "bullet", room: "pillars", floor: "0", kit: "brawler||", sp: 7, ratio: 0.908, speed: 6.356 }, o);
+  const dir = { i: 4 };
+  const has = typeof M.matched === "function";
+  const okP = has && M.matched(W({}), W({}), dir).ok;
+  check("match control: two windows taken under the same conditions are compared", okP, has ? M.matched(W({}), W({}), dir) : "this measure has no matched-window rule");
+  const bad = [["a different heading (4 against 10, as in the independent run)", W({}), W({ heading: 10 })], ["a different start", W({}), W({ start: [1.4, 2.0] })], ["a different kit", W({}), W({ kit: "swift||", sp: 7.56 })],
+    ["a different floor", W({}), W({ floor: "0,0.4" })], ["a different room", W({}), W({ room: "maze" })], ["a shorter accepted duration", W({}), W({ steps: 24, inputs: 24 })],
+    ["a dash", W({}), W({ dashed: true })], ["a start not from rest", W({}), W({ rest: false })], ["a stick that wandered", W({}), W({ inDev: 9 })], ["a window that met a table", W({}), W({ clear: false })],
+    ["a knock-back during the window", W({}), W({ kv: 0.4, pushed: true })], ["the after-shot slowdown during the window", W({}), W({ sw: 2, pushed: true })], ["a foe's body within 0.35", W({}), W({ ne: 0.1, pushed: true })]];
+  for (const [what, a, b2] of bad) { const m = has ? M.matched(a, b2, dir) : null; check("match control: " + what + " is refused with its reason, never compared", !!m && !m.ok && m.why.length >= 1, m || "this measure has no matched-window rule"); }
+  /* move() itself marks a window pushed from the records (a knock-back on one step, the after-shot slowdown, a foe close by) */
+  if (has) {
+    const T = (mod) => { const tr = []; for (let i = 0; i <= 32; i++) tr.push(Object.assign({ f: 100 + i, w: 0, x: 1, z: 2 - i * 0.09, vx: 0, vz: i ? -5.4 : 0, dash: 0, sp: 7, mv: i ? 1 : null, ix: i ? 0 : null, iz: i ? -1 : null, dsh: i ? false : null,
+      fl: 0, area: "bullet", room: "pillars", kit: "brawler||", st: 0, sw: 0, kv: 0, ne: 5 }, mod(i) || {})); return tr; };
+    const base = M.move(T(() => null), false, 30);
+    check("match control: move() reads a plain window as not pushed", base.ok && base.pushed === false, base);
+    for (const [what, mod] of [["a knock-back on one step", (i) => (i === 12 ? { kv: 0.6 } : null)], ["the after-shot slowdown on one step", (i) => (i === 3 ? { sw: 2 } : null)], ["a foe within 0.35 on one step", (i) => (i === 20 ? { ne: 0.2 } : null)]]) {
+      const m = M.move(T(mod), false, 30);
+      check("match control: move() marks " + what + " as pushed, and matched() refuses it", m.pushed === true && !M.matched(base, m, { i: 8 }).ok, { pushed: m.pushed, sw: m.sw, kv: m.kv, ne: m.ne });
+    }
+  }
+  /* the old comparison (the round 1 moveCheck): clear windows from rest whose ratios agree within 5 % */
+  const oldCmp = (d, s2) => d.ok && s2.ok && d.rest && s2.rest && d.clear && s2.clear && Math.abs(d.ratio - s2.ratio) <= 0.05;
+  check("match control: the old comparison accepted the unmatched heading 4 against 10 pair (the weakness repaired)", oldCmp(W({}), W({ heading: 10 })) === true, null);
+}
+
 (async () => {
+  recordControls();
+  if (process.env.FM_RECORDS_ONLY) { const pass = checks.filter(Boolean).length; console.log((pass === checks.length ? "ALL PASS " : "FAILED ") + pass + "/" + checks.length); process.exit(pass === checks.length ? 0 : 1); }
   const { P, L, J, ev } = await lab("duel", 2, { seed: 1022 });
   try {
     L("L.step(20)"); L("L.clearUi()");

@@ -257,9 +257,10 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 #signs .sign.dial b{font-size:calc(var(--dz,26px) * 0.62);line-height:1;letter-spacing:0}
 #signs .sign.keep .tg{display:block}
 #cues{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-#cues .cue{position:absolute;display:none;align-items:center;gap:3px;max-width:112px;padding:2px 7px 2px 4px;border-radius:11px;background:#0b0914e6;border:2px solid #ffffff55;font-size:10px;font-weight:800;line-height:1.2;color:#fff;white-space:nowrap;box-sizing:border-box;overflow:hidden}
+#cues .cue{position:absolute;display:none;align-items:center;gap:3px;max-width:min(46vw,150px);padding:2px 7px 2px 4px;border-radius:11px;background:#0b0914e6;border:2px solid #ffffff55;font-size:10px;font-weight:800;line-height:1.2;color:#fff;white-space:nowrap;box-sizing:border-box;overflow:hidden}
 #cues .cue .ar{display:block;flex:none;width:12px;height:12px}
-#cues .cue b{overflow:hidden;text-overflow:ellipsis;letter-spacing:.3px;min-width:0}
+#cues .cue b{letter-spacing:.3px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+/* Testing 1 Round 2: a pointer always shows its gate's whole name (two lines when it is long), never cut off */
 /* landscape phone: the charms and readout move up into the top bar; goal, buffs and hints sit in the empty left column; pop-up text is smaller */
 @media (orientation:landscape) and (max-height:520px){
 #row2{top:calc(env(safe-area-inset-top) + 6px);left:calc(env(safe-area-inset-left) + 190px);right:calc(env(safe-area-inset-right) + 130px);justify-content:center;gap:10px}
@@ -36767,32 +36768,65 @@ function project(x, y, z, out) {
 }
 const scr = { x: 0, y: 0, vis: true };
 /* ---------- Testing 1 T1-01/T1-02: where the signs go on screen ----------
-   A gate's sign (a door you can take) shows where its door is in view, kept inside the screen; a gate whose door is off screen gets a
-   compact pointer at the screen's edge instead, on the line from your hero toward it, with the gate's name and an arrow, in the band
-   below the top bar and above the thumb controls; it slides along the edge clear of your hero and every other sign, and its arrow
-   points at the gate from wherever it ends up. A chip (a dial's symbol, a lift pad's
-   number) sits on its pad, sized to the space between the pads on screen, and steps above your hero when you stand on it. Every other
-   sign (the shop, the Personnel File, a puzzle's title) keeps clear of your hero, the chips, the gates' signs and each other, trying its
-   own spot first, then above, below, left and right. Nothing moves in the world: only where the words are drawn. */
-let SIGN_SAFE = null, SIGN_SAFE_N = 0;
+   A gate's sign (a door you can take) shows near its door when its door is in view and the sign fits there clear of everything else;
+   otherwise the gate gets a compact pointer at the screen's edge, on the line from your hero toward it, with the gate's whole name and
+   an arrow, in the band below the top bar and above the thumb controls; it slides along the edge to the nearest free place and its
+   arrow points at the gate from wherever it ends up. A chip (a dial's symbol, a lift pad's number) sits on its pad, sized to the space
+   between the pads on screen, and steps the shortest way off it only when something else is drawn there (your hero, the HUD, another
+   chip). Every other sign (the shop, the Personnel File, a puzzle's title) takes its own spot, else the nearest free one around it.
+   Round 2: nothing may cover your hero (gate signs included), and every sign, chip and pointer keeps clear of what this screen
+   actually draws over the game, measured each frame from the page itself: the top bar, pause button, charms, readout, goal, buffs,
+   ammo, the hint and the vote line (their words as drawn), the co-op network line, the PvP status box, the hero's mini bars and the
+   thumb controls. Each player's screen measures its own. Nothing moves in the world: only where the words are drawn. */
+let SIGN_SAFE = null;
+/* what this screen draws over the game, as boxes (a text line by its words, not its full-width box) */
+const SIGN_KEEP_EL = [['#hpbar'], ['#gold', 1], ['#score', 1], ['#stars', 1], ['#pauseBtn'], ['#charms > *'], ['#readout', 1], ['#goalLbl', 1], ['#goal .bar'], ['#goalClock', 1], ['#guardbar'],
+  ['#buffs > *'], ['#ammo', 1], ['#hint', 1], ['#voteBar', 1], ['#netTag', 1], ['#mwHud'], ['#bAttack'], ['#bDash'], ['#bShoot'], ['#bJump'], ['#stickBase'], ['#stickKnob'],
+  ['#netUI .netBar'], ['#radar'], ['#netAlert', 1]];
+const SIGN_RG = document.createRange();
+function signKeep() {
+  const out = [], pad = 3;
+  const hud = $('hud'), hudOff = hud.classList.contains('hidden'), netOff = $('netUI').hidden;
+  for (const [sel, text] of SIGN_KEEP_EL) {
+    if (netOff && (sel.indexOf('#netUI') === 0 || sel === '#radar' || sel === '#netAlert')) continue;
+    for (const el of document.querySelectorAll(sel)) {
+      if (!el.getClientRects().length || (hudOff && hud.contains(el))) continue;
+      const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < 0.05) continue;
+      let l, t, r, b;
+      if (text) { SIGN_RG.selectNodeContents(el); l = t = Infinity; r = b = -Infinity; for (const q of SIGN_RG.getClientRects()) if (q.width > 0.5 && q.height > 0.5) { l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); } if (!(r > l)) continue; }
+      else { const q = el.getBoundingClientRect(); if (!(q.width > 0.5 && q.height > 0.5)) continue; l = q.left; t = q.top; r = q.right; b = q.bottom; }
+      out.push({ l: l - pad, t: t - pad, r: r + pad, b: b + pad, keep: true });
+    }
+  }
+  /* the hero's own mini health bar (above its head) and ammo count (below its feet) follow the hero and are placed after the signs
+     each frame, so their places are reserved from the hero's position whenever they may show (they appear the frame a value changes) */
+  const G = typeof hero === 'object' && hero && hero.G, hpE = $('hpMini'), amE = $('ammoMini');
+  if (G && g.mode === 'play' && !hudOff) {
+    if (hpE && !HUDO.hp) { project(G.position.x, G.position.y + 1.75, G.position.z, scr); const w = hpE.offsetWidth || 44, h = hpE.offsetHeight || 7; out.push({ l: scr.x - w / 2 - pad, t: scr.y - 8 - h / 2 - pad, r: scr.x + w / 2 + pad, b: scr.y - 8 + h / 2 + pad, keep: true }); }
+    if (amE && !HUDO.shots && g.view !== 'side') { project(G.position.x, G.position.y, G.position.z, scr); const w = Math.max(amE.offsetWidth, 60), h = Math.max(amE.offsetHeight, 12); out.push({ l: scr.x - w / 2 - pad, t: scr.y + 14 - h / 2 - pad, r: scr.x + w / 2 + pad, b: scr.y + 14 + h / 2 + pad, keep: true }); }
+  }
+  return out;
+}
+/* the band the edge pointers use: below the top bar (or whatever sits at the top) and above the thumb controls */
 function signSafe(VW, VH) {
-  if (SIGN_SAFE && SIGN_SAFE.w === VW && SIGN_SAFE.h === VH && (SIGN_SAFE_N++ % 30)) return SIGN_SAFE;
   let t = 6, cb = VH - 6;
-  const seen = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return null; const cs = getComputedStyle(el); return cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0 ? null : r; };
+  const seen = (el) => { if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return null; const cs = getComputedStyle(el); return cs.visibility === 'hidden' || +cs.opacity === 0 ? null : r; };
   const hud = $('hud');
   if (hud && !hud.classList.contains('hidden')) {
     for (const el of [document.querySelector('#hud .top'), $('pauseBtn'), $('row2')]) { const r = seen(el); if (r && r.bottom < VH * 0.45) t = Math.max(t, r.bottom + 4); }
-    for (const el of [$('bAttack'), $('bDash'), $('bShoot'), $('stickBase')]) { const r = seen(el); if (r && r.top > VH * 0.45) cb = Math.min(cb, r.top - 6); }
+    for (const el of [$('bAttack'), $('bDash'), $('bShoot'), $('bJump')]) { const r = seen(el); if (r && r.top > VH * 0.45) cb = Math.min(cb, r.top - 6); }
   }
   /* a touch screen: the stick can open anywhere low on the left, so keep pointers out of the thumbs' band */
-  if (window.matchMedia && matchMedia('(pointer:coarse)').matches) cb = Math.min(cb, VH - Math.max(150, VH * 0.26));
-  SIGN_SAFE = { w: VW, h: VH, l: 6, r: VW - 6, t, cb: Math.max(t + 40, cb) };
+  const thumb = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+  if (thumb) cb = Math.min(cb, VH - Math.max(150, VH * 0.26));
+  SIGN_SAFE = { w: VW, h: VH, l: 6, r: VW - 6, t, cb: Math.max(t + 40, cb), thumb };
   return SIGN_SAFE;
 }
+/* your hero on screen: its model's extents (a column 0.84 wide and 1.25 tall around where it stands), whichever way it faces */
 function signHero(h) {
-  project(h.x, 0, h.z, scr); const fx = scr.x, fy = scr.y; project(h.x, 1.15, h.z, scr);
-  const hh = Math.max(18, fy - scr.y), hw = Math.max(18, hh * 0.62);
-  return { l: fx - hw / 2, r: fx + hw / 2, t: scr.y - 3, b: fy + 3, hero: true };
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const x of [-0.42, 0.42]) for (const z of [-0.42, 0.42]) for (const y of [0, 1.25]) { project(h.x + x, y, h.z + z, scr); l = Math.min(l, scr.x); r = Math.max(r, scr.x); t = Math.min(t, scr.y); b = Math.max(b, scr.y); }
+  return { l: l - 2, r: r + 2, t: t - 2, b: b + 2, hero: true };
 }
 function signCue(s) {
   const b = s.el.querySelector('b'), txt = b ? b.innerHTML : '', st = b ? b.getAttribute('style') || '' : '';
@@ -36804,6 +36838,15 @@ function signCue(s) {
   }
   return s.cue;
 }
+/* the places a chip may step to, nearest first (up and down cost less than sideways), within five chips of its pad */
+const SIGN_STEPS = {};
+function signChipSteps(h) {
+  const k = Math.round(h); if (SIGN_STEPS[k]) return SIGN_STEPS[k];
+  const far = 5 * k + 6, cand = [];
+  for (let dy = -far; dy <= far; dy += 2) for (let dx = -far; dx <= far; dx += 2) if (dx * dx + dy * dy <= far * far && (dx || dy)) cand.push([dx, dy, Math.abs(dx) * 1.6 + Math.abs(dy)]);
+  cand.sort((a, b) => a[2] - b[2]);
+  return (SIGN_STEPS[k] = cand);
+}
 function signLayout(show, me) {
   const list = g.signs || [], VW = window.innerWidth || 390, VH = window.innerHeight || 844;
   if (!show) { for (const s of list) { s.el.style.display = 'none'; if (s.cue) s.cue.style.display = 'none'; } return; }
@@ -36814,67 +36857,86 @@ function signLayout(show, me) {
     project(s.x, s.y, s.z, scr); s.sx = scr.x; s.sy = scr.y; s.sv = scr.vis;
     if (!s.lay) { s.lay = 1; s.el.style.marginLeft = '0px'; s.el.style.transform = 'none'; }
     if (!s.sv && !s.gate) { s.el.style.display = 'none'; continue; }
+    if (s.chip && (s.sx < 0 || s.sx > VW || s.sy < 0 || s.sy > VH)) { s.el.style.display = 'none'; continue; }   /* Round 2: a pad off screen shows no chip */
     s.el.style.display = s.chip ? 'flex' : 'block';
     if (s.gate) signCue(s).style.display = 'flex';
     if (s.chip) chips.push(s);
     live.push(s);
   }
+  if (!live.length) return;
   if (chips.length) {
     let m = Infinity;
     for (let i = 0; i < chips.length; i++) for (let j = i + 1; j < chips.length; j++) m = Math.min(m, Math.max(Math.abs(chips[i].sx - chips[j].sx), Math.abs(chips[i].sy - chips[j].sy)));
     const dz = Math.floor(clamp(isFinite(m) ? m - 2 : 26, 16, 26));   /* the chips' boxes fit between the pads (the larger of the two gaps on screen) */
     for (const s of chips) if (s.dz !== dz) { s.dz = dz; s.el.style.setProperty('--dz', dz + 'px'); }
   }
-  /* reads: sizes (one layout) */
+  /* reads: sizes and what the screen draws over the game (one layout) */
   for (const s of live) { s.ww = s.el.offsetWidth; s.hh = s.el.offsetHeight; if (s.cue) { s.cw = s.cue.offsetWidth; s.ch = s.cue.offsetHeight; } }
-  const S = signSafe(VW, VH), placed = [], hb = me && !me.dead ? signHero(me) : null;
-  if (hb) placed.push(hb);
+  const S = signSafe(VW, VH), keep = signKeep(), hb = me && !me.dead && g.view !== 'side' ? signHero(me) : null;
+  const placed = keep.slice(); if (hb) placed.push(hb);
   const over = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
   const box = (l, t, w, h) => ({ l, t, r: l + w, b: t + h });
+  const onScr = (r) => r.l >= 2 && r.t >= 2 && r.r <= VW - 2 && r.b <= VH - 2;
+  const free = (r) => onScr(r) && !placed.some(q => over(r, q));
   const put = (el, l, t) => { el.style.left = l.toFixed(1) + 'px'; el.style.top = t.toFixed(1) + 'px'; };
-  /* gates: the sign where its door is in view, else a pointer at the edge */
+  /* chips first (they belong on their pads): on the pad, else the nearest free place, upward and downward first, within five chips */
+  for (const s of chips) {
+    const w = s.ww, h = s.hh, l0 = s.sx - w / 2, t0 = s.sy - h / 2;
+    let best = null;
+    if (free(box(l0, t0, w, h))) best = [l0, t0];
+    else {
+      for (const [dx, dy] of signChipSteps(h)) if (free(box(l0 + dx, t0 + dy, w, h))) { best = [l0 + dx, t0 + dy]; break; }
+    }
+    if (!best) best = [clamp(l0, 2, VW - 2 - w), clamp(t0, 2, VH - 2 - h)];
+    s.px = best[0]; s.py = best[1]; s.crowd = !free(box(best[0], best[1], w, h)); put(s.el, best[0], best[1]);
+    placed.push(Object.assign(box(best[0], best[1], w, h), { chip: true }));
+  }
+  /* gates: the sign near its door when the door is in view and the sign fits there clear of everything, else its pointer */
   const cues = [];
   for (const s of live) {
     if (!s.gate) continue;
     const w = s.ww, h = s.hh, ay = s.ay || 0;
-    const l = clamp(s.sx - w / 2, S.l, Math.max(S.l, S.r - w)), t = clamp(s.sy - ay * h, 2, Math.max(2, VH - 4 - h)), r0 = box(l, t, w, h);
-    /* in view and clear of the gates' signs already placed: the sign; otherwise (off screen, or pushed onto a neighbour's) its pointer */
-    if (s.sv && s.sx >= S.l && s.sx <= S.r && s.sy >= S.t && s.sy <= VH - 4 && !placed.some(q => !q.hero && over(r0, q))) {
-      put(s.el, l, t); s.cue.style.display = 'none'; s.mode = 'sign'; placed.push(r0);
-    } else { s.el.style.display = 'none'; s.mode = 'cue'; cues.push(s); }
-  }
-  /* chips: on their pads; one under your hero steps above its head */
-  for (const s of chips) {
-    if (!s.el.isConnected) continue;
-    const w = s.ww, h = s.hh; let l = s.sx - w / 2, t = s.sy - h / 2, up = false;
-    /* under your hero: above its head; pads closer than a chip: the later one steps just below (or just above, once lifted) */
-    for (let n = 0; n < 8; n++) {
-      const r = box(l, t, w, h);
-      if (hb && over(r, hb)) { t = Math.min(t, hb.t - h - 2); up = true; continue; }
-      const q = placed.find(o => o.chip && over(r, o)); if (!q) break;
-      t = up ? Math.min(t, q.t - h - 1) : q.b + 1;   /* once lifted, only further up */
+    let k = -1;
+    if (s.sv && s.sx >= S.l && s.sx <= S.r && s.sy >= S.t && s.sy <= VH - 4) {
+      const l0 = clamp(s.sx - w / 2, S.l, Math.max(S.l, S.r - w)), t0 = s.sy - ay * h;
+      /* its own spot, then just above or below its door, then a little to either side, then beside it: always next to its door's point */
+      const spots = [[l0, t0], [l0, s.sy - h - 4], [l0, s.sy + 4], [s.sx - w + 6, t0], [s.sx - 6, t0], [s.sx - w + 6, s.sy - h - 4], [s.sx - 6, s.sy - h - 4], [s.sx - w + 6, s.sy + 4], [s.sx - 6, s.sy + 4],
+        [s.sx + 8, s.sy - h / 2], [s.sx - w - 8, s.sy - h / 2]];
+      if (s.gk !== undefined && s.gk >= 0 && free(box(spots[s.gk][0], spots[s.gk][1], w, h))) k = s.gk;
+      else for (let i = 0; i < spots.length; i++) if (free(box(spots[i][0], spots[i][1], w, h))) { k = i; break; }
+      if (k >= 0) { const r0 = box(spots[k][0], spots[k][1], w, h); put(s.el, r0.l, r0.t); s.cue.style.display = 'none'; s.mode = 'sign'; placed.push(r0); }
     }
-    s.px = l; s.py = t; put(s.el, l, t); placed.push(Object.assign(box(l, t, w, h), { chip: true }));
+    s.gk = k;
+    if (k < 0) { s.el.style.display = 'none'; s.mode = 'cue'; cues.push(s); }
   }
-  /* every other sign: its own spot, else the first free one around it (the last free choice is kept while it stays free) */
+  /* every other sign: its own spot, else the nearest free one around it (the last free choice is kept while it stays free) */
   for (const s of live) {
     if (s.gate || s.chip) continue;
     const w = s.ww, h = s.hh, ay = s.ay || 0, x = s.sx, y = s.sy;
     const c0 = [x - w / 2, y - ay * h], up = y - h - 6, dn = y + 6, lf = x - w - 8, rt = x + 8, mid = y - h / 2;
     const spots = [c0, [c0[0], up], [c0[0], dn], [lf, mid], [rt, mid], [lf, up], [rt, up], [lf, dn], [rt, dn]];
     /* then rings further out, so a free spot near its object is found whenever there is one */
-    for (let k = 2; k <= 4; k++) for (const [ux, uy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) spots.push([x - w / 2 + ux * k * (w / 2 + 8), y - h / 2 + uy * k * (h / 2 + 6)]);
-    /* the cost of a spot: how much of it lies over what is already placed, and far more if it leaves the screen */
-    const cost = (q) => { const r = box(q[0], q[1], w, h); let c = 0;
-      for (const o of placed) c += Math.max(0, Math.min(r.r, o.r) - Math.max(r.l, o.l)) * Math.max(0, Math.min(r.b, o.b) - Math.max(r.t, o.t)) * (o.hero || o.chip ? 6 : 1);
-      if (q[0] < 2 || q[0] + w > VW - 2 || q[1] < 2 || q[1] + h > VH - 2) c += 1e6; return c; };
-    let k = s.spot !== undefined && s.spot < spots.length && cost(spots[s.spot]) < 1 ? s.spot : -1;
-    if (k < 0) { let best = Infinity; spots.forEach((q, i) => { const c = cost(q); if (c < best - 0.5) { best = c; k = i; } }); }
-    s.crowd = cost(spots[k]) >= 1; s.spot = k;
-    const l = clamp(spots[k][0], 2, Math.max(2, VW - 2 - w)), t = clamp(spots[k][1], 2, Math.max(2, VH - 2 - h));
-    put(s.el, l, t); placed.push(box(l, t, w, h));
+    for (let k = 2; k <= 6; k++) for (const [ux, uy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) spots.push([x - w / 2 + ux * k * (w / 2 + 8), y - h / 2 + uy * k * (h / 2 + 6)]);
+    let at = null;
+    if (s.spot !== undefined && s.spot >= 0 && s.spot < spots.length && free(box(spots[s.spot][0], spots[s.spot][1], w, h))) at = spots[s.spot];
+    else if (s.spot === -2 && s.fo && free(box(x + s.fo[0], y + s.fo[1], w, h))) at = [x + s.fo[0], y + s.fo[1]];
+    else {
+      s.spot = undefined;
+      for (let i = 0; i < spots.length; i++) if (free(box(spots[i][0], spots[i][1], w, h))) { s.spot = i; at = spots[i]; break; }
+      if (!at) {   /* crowded: the nearest free place anywhere on the screen */
+        let bd = Infinity;
+        for (let ty = 4; ty + h <= VH - 4; ty += 6) for (let lx = 4; lx + w <= VW - 4; lx += 6) {
+          const d = Math.hypot(lx - c0[0], ty - c0[1]); if (d >= bd) continue;
+          if (free(box(lx, ty, w, h))) { bd = d; at = [lx, ty]; }
+        }
+        if (at) { s.spot = -2; s.fo = [at[0] - x, at[1] - y]; }
+      }
+    }
+    s.crowd = !at;
+    if (!at) at = [clamp(c0[0], 2, Math.max(2, VW - 2 - w)), clamp(c0[1], 2, Math.max(2, VH - 2 - h))];
+    put(s.el, at[0], at[1]); placed.push(box(at[0], at[1], w, h));
   }
-  /* last, the pointers: on the line from your hero toward the gate, at the edge, then slid along the edge clear of everything above */
+  /* last, the pointers: on the line from your hero toward the gate, at the edge of the band, then the nearest free place along it */
   const cx = hb ? (hb.l + hb.r) / 2 : VW / 2, cy = hb ? (hb.t + hb.b) / 2 : VH / 2;
   for (const s of cues) {
     const w = s.cw, h = s.ch, L = S.l + w / 2, R = Math.max(L, S.r - w / 2), T = S.t + h / 2, B = Math.max(T, S.cb - h / 2);
@@ -36884,19 +36946,26 @@ function signLayout(show, me) {
     if (dy > 1e-6) k = Math.min(k, (B - cy) / dy); if (dy < -1e-6) k = Math.min(k, (T - cy) / dy);
     if (!isFinite(k) || k < 0) k = 0;
     s.qx = clamp(cx + dx * k, L, R); s.qy = clamp(cy + dy * k, T, B);
-    s.edge = s.qx >= R - 0.5 || s.qx <= L + 0.5 ? 'side' : 'top';
   }
-  /* in order around the screen, then pushed apart along their edge */
-  cues.sort((a, b) => (a.edge === b.edge ? (a.edge === 'side' ? a.qy - b.qy : a.qx - b.qx) : a.edge === 'top' ? -1 : 1));
+  /* nearest gates first (the one most likely to be walked to keeps its best place) */
+  cues.sort((a, b) => Math.hypot(a.sx - cx, a.sy - cy) - Math.hypot(b.sx - cx, b.sy - cy));
   for (const s of cues) {
     const w = s.cw, h = s.ch, L = S.l + w / 2, R = Math.max(L, S.r - w / 2), T = S.t + h / 2, B = Math.max(T, S.cb - h / 2);
-    for (let n = 0; n < 12; n++) {
-      const r = box(s.qx - w / 2, s.qy - h / 2, w, h), hit = placed.find(q => over(r, q));
-      if (!hit) break;
-      if (s.edge === 'side') s.qy = hit.b + h / 2 + 3 <= B ? hit.b + h / 2 + 3 : hit.t - h / 2 - 3;
-      else s.qx = hit.r + w / 2 + 3 <= R ? hit.r + w / 2 + 3 : hit.l - w / 2 - 3;
-      s.qx = clamp(s.qx, L, R); s.qy = clamp(s.qy, T, B);
+    const ok = (x, y) => { const r = box(x - w / 2, y - h / 2, w, h); return r.l >= 2 && r.t >= 2 && r.r <= VW - 2 && r.b <= VH - 2 && !placed.some(q => over(r, q)); };
+    let best = ok(s.qx, s.qy) ? [s.qx, s.qy] : null;
+    if (!best) {   /* along the band's edges, nearest first; failing that, anywhere inside the band */
+      const cand = [];
+      for (let x = L; x <= R; x += 3) { cand.push([x, T]); cand.push([x, B]); }
+      for (let y = T; y <= B; y += 3) { cand.push([L, y]); cand.push([R, y]); }
+      cand.sort((a, b) => Math.hypot(a[0] - s.qx, a[1] - s.qy) - Math.hypot(b[0] - s.qx, b[1] - s.qy));
+      for (const c of cand) if (ok(c[0], c[1])) { best = c; break; }
+      const grid = (y0, y1) => { let bd = Infinity, at = null; for (let y = y0; y <= y1; y += 4) for (let x = L; x <= R; x += 4) { const d = Math.hypot(x - s.qx, y - s.qy); if (d < bd && ok(x, y)) { bd = d; at = [x, y]; } } return at; };
+      if (!best) best = grid(T, B);
+      /* a crowded short screen (a landscape phone with a vote showing): down to the top of the thumbs' quarter, never into it */
+      if (!best) best = grid(T, Math.max(T, (S.thumb ? VH * 0.74 : VH - 4) - h / 2));
     }
+    s.crowd = !best;
+    if (best) { s.qx = best[0]; s.qy = best[1]; }
     placed.push(box(s.qx - w / 2, s.qy - h / 2, w, h));
     put(s.cue, s.qx - w / 2, s.qy - h / 2);
     const a = Math.atan2(s.sy - s.qy, s.sx - s.qx) * 180 / Math.PI, ar = s.cue.firstChild;   /* the arrow is drawn pointing right */

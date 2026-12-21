@@ -79,7 +79,8 @@ async function lab(opts = {}) {
         "--disable-features=WebRtcHideLocalIpsWithMdns"],
     });
     browsers.push(b);
-    const ctx = await b.newContext({ viewport: o.viewport || { width: 560, height: 380 }, storageState: o.storageState });
+    /* o.touch: a phone (touch screen, coarse pointer), so the game shows its thumb controls (Testing 1 Round 2) */
+    const ctx = await b.newContext(Object.assign({ viewport: o.viewport || { width: 560, height: 380 }, storageState: o.storageState }, o.touch ? { hasTouch: true, isMobile: true } : {}));
     await ctx.addInitScript(NETSHIM);
     const p = await ctx.newPage();
     p.label = label; p.errors = []; p.browser = b; p.ctx = ctx;
