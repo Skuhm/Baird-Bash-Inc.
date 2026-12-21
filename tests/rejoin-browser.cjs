@@ -38,7 +38,11 @@ async function picks(pages) {
       const c = await P.J("(() => { const lp = RS.lp; if (!lp || lp.dead) return null; if (lp === g.p) return g.ui === 'pick' && g.choices && g.choices.length ? ['k', 0, g.pickSer | 0] : g.ui === 'shop' ? ['x', 0, 0] : null; const nx = lp.nx || {}; return nx.gpick ? ['k', Math.min(1, nx.gpick.l.length - 1), nx.gpick.n | 0] : nx.shop && !nx.left ? ['x', 0, 0] : null; })()");
       if (c) { any = true; await P.ev(`window.__RS.cq.push(${JSON.stringify(c)})`); }
     }
-    if (!any) return true;
+    /* Testing 1 Round 5: the friend's opening pick reaches its page only after the host's step settles, so a moment with no pick
+       offered anywhere is not the end of the picks. This returned on the first such moment, and on a loaded machine the friend
+       sometimes never picked (its Inspiration null, and "the friend's hero keeps the build it had" then failed with null before and
+       after). Now the picks end once nothing is offered and every seat's hero has its Inspiration, within the same 40 rounds */
+    if (!any && (await Promise.all(pages.map((P) => P.J("RS.pls.every((q) => !q || withP(q, () => !!g.insp))")))).every(Boolean)) return true;
     await sleep(400);
   }
   return false;

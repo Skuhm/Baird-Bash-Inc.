@@ -20,13 +20,18 @@
 //   fonts   the same contact with every font variant, and with the game's two longest hints in place of the room's own (aid)
 //   grid    constrained layouts: seven phone sizes (four landscape, three portrait), Noto Sans and Noto Sans at 130 %, a press at each
 //           point of a grid over the stick's zone, held, dragged, released
+//   walk    all six sizes (320x568, 375x667, 390x844, 568x320 and 844x390 touch, 1280x800 desktop), a fresh profile's dial crossroads:
+//           one contact on the hint that never lifts walks a fixed route (up the middle, right to the wall, up along it, left along the
+//           far side) and back, every game step read; the pad count must go 3, 2, 1, 0 and back 1, 2, 3. The game's clock drives the
+//           walk, so a loaded machine cannot cut it short (tests/rt/t1-hint-stick.cjs steers by wall-clock time and, on a loaded
+//           machine, may never walk the pads out of view: its pad counts are recorded, not required)
 //   dials   a dial crossroads at 568x320 with Noto Sans Bold and the game's longest hint shown (aid): the dial chips' sizes and
 //           places with the hint moved are the same as with the hint hidden under the same held contact
 // Each held reading fails when: the hint is not shown, or its words, size, weight, colour, opacity or shadow differ from before the
 // contact; its words leave the screen or touch the stick's base or knob, any other thumb control, the HUD, the network or vote line,
 // a sign, a chip or (when moved) the hero; or the sign audit finds any other fault. Each release must put the hint back in its own
 // place and width (no transform, no width, the same box as before the contact).
-// Run: NODE_PATH=... CHROMIUM_PATH=... [BUILD=<index.html>] [ONLY=exact,fonts,grid,dials] node tests/rt/t1-hint-fit.cjs <outdir>
+// Run: NODE_PATH=... CHROMIUM_PATH=... [BUILD=<index.html>] [ONLY=exact,fonts,grid,walk,dials] [WALK=568x320,...] node tests/rt/t1-hint-fit.cjs <outdir>
 "use strict";
 const fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
@@ -55,6 +60,7 @@ const LONG = [
 ];
 const checks = [], log = (...a) => console.log(...a);
 const check = (id, name, ok, info) => { checks.push({ id, name, ok: !!ok, info }); log((ok ? "ok   " : "FAIL ") + "[" + id + "] " + name + (ok ? "" : " " + JSON.stringify(info).slice(0, 1200))); return !!ok; };
+const notes = [], note = (m) => { notes.push(m); log("note " + m); };
 const record = { started: new Date().toISOString(), build: process.env.BUILD || "index.html", runs: [] };
 
 /* the hint's words as drawn, the stick, the thumb controls, its look, and the sign audit, in one reading */
@@ -72,7 +78,7 @@ const ov = (a, b) => !!(a && b) && a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b -
 const R2 = (b) => b && [b.l, b.t, b.r, b.b].map((v) => Math.round(v * 100) / 100);
 
 async function boot(browser, o) {
-  const ctx = await browser.newContext({ viewport: { width: o.w, height: o.h }, isMobile: true, hasTouch: true });
+  const ctx = await browser.newContext({ viewport: { width: o.w, height: o.h }, isMobile: o.touch !== false, hasTouch: o.touch !== false });
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   const V = VARIANTS[o.font];
@@ -242,6 +248,82 @@ function condition(ref, press, aboveLimit) {
         await B.close();
       }
     }
+    /* ============ walk: one never-lifted contact across the dial crossroads, the pads out of view and back, at all six sizes ============ */
+    /* A fresh profile's Map run whose opening crossroads hosts the three dials (aid: started again until it does, first-visit tips reset as
+       on a fresh profile), the first Inspiration, the arrival banner gone. One contact on the hint's words (on the desktop, the game's own
+       move input: no stick may show) that never lifts walks a fixed route through the crossroads: up the middle, right to the wall, up
+       along the wall and left along the far side (the pads leave the view one by one, at every screen shape), hold in the far left
+       corner, and the same way back to the start; then
+       release, press again, release. Every game step is read (the walk is driven by the game's own clock, so a loaded machine cannot cut
+       it short). The pad count must go 3, 2, 1, 0 and back 1, 2, 3; every reading must be clean: the held stick never covers the hint,
+       which stays shown with every word and its look; no other fault. */
+    if (want("walk")) {
+      const SIX = (process.env.WALK || "320x568,375x667,390x844,568x320,844x390,1280x800").split(",").map((z) => z.split("x").map(Number));
+      const ROUTE = [[0, 0], [4, 0], [4, -4.5], [-3, -4.5]];
+      for (const [w, h] of SIX) {
+        const touch = w < 1000, sz = w + "x" + h, tz = sz + (touch ? " touch" : " desktop");
+        const B = await boot(browser, { w, h, font: "noto", touch });
+        await B.page.click('[data-lv="1"]');
+        await B.page.locator("#cards > *").first().click();
+        let ok = false, restarts = 0;
+        for (; restarts < 24 && !(ok = await B.ev("!!secPuzzleHere('dials')")); restarts++) await B.ev("SEEN.clear(); localStorage.removeItem('bb_seen'); startGame(1); while (g.ui === 'pick') choose(0); 1");
+        await B.step(245);
+        await B.ev("runAuto(true); 1");
+        const spawn = JSON.parse(await B.ev("JSON.stringify([g.p.x, g.p.z])"));
+        const ctx = Ctx("walk " + sz), counts = [], reached = [], menus = [];
+        let held = 0, moved = 0, fit = 0;
+        const rd = async (tag, n, o) => {
+          const r = await reading(B, ctx, tag, n, Object.assign({ noGates: true }, o));
+          const c = r.a.chips.filter((q) => q.size > 0).length;
+          if (counts[counts.length - 1] !== c) counts.push(c);
+          if (r.row.held) { held++; if (r.h.tf) moved++; if (r.h.width) fit++; }
+          return c;
+        };
+        await rd("before", 1, { held: false, settle: 500 });
+        ctx.ref = ctx.rows[0] && JSON.parse(await B.ev("JSON.stringify(" + READ + ")"));
+        /* the contact starts on the hint's words, inside the stick's own zone */
+        const at = JSON.parse(await B.ev(`JSON.stringify((() => { const el = document.getElementById('hint'), rg = document.createRange(); rg.selectNodeContents(el);
+          const rs = [...rg.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5); const mx = Math.min(LAY.stickMaxX, innerWidth * 0.55) - 12, my = LAY.stickMinY + 12;
+          let x = 70, y = innerHeight - 110; if (rs.length) { x = (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2; y = (Math.min(...rs.map(r => r.top)) + Math.max(...rs.map(r => r.bottom))) / 2; }
+          return [Math.round(Math.max(30, Math.min(mx, x))), Math.round(Math.max(my, Math.min(innerHeight - 30, y)))]; })())`));
+        const still = async () => { if (touch) await B.touch("touchMove", at[0], at[1]); else await B.ev("Object.assign(window.__T.input, { moveX: 0, moveY: 0 }); 1"); };
+        /* walk to (x, z), one game step at a time: a touch drag points the way on this screen, the desktop's input is in the world's axes */
+        const walkTo = async (x, z, tag) => {
+          for (let k = 0; k < 400; k++) {
+            const v = JSON.parse(await B.ev(`JSON.stringify((() => { const a = window.__T.project(g.p.x, 0, g.p.z), b = window.__T.project(${x}, 0, ${z}); const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+              const wx = ${x} - g.p.x, wz = ${z} - g.p.z, wd = Math.hypot(wx, wz) || 1; return [dx / d, dy / d, wx / wd, wz / wd, Math.hypot(wx, wz), g.ui || null]; })())`));
+            if (v[5]) { menus.push(tag + ": " + v[5]); return false; }
+            if (v[4] < 0.25) { reached.push(tag); return true; }
+            if (touch) await B.touch("touchMove", at[0] + v[0] * 40, at[1] + v[1] * 40);
+            else await B.ev("Object.assign(window.__T.input, { moveX: " + v[2] + ", moveY: " + v[3] + " }); 1");
+            await rd(tag + " " + k, 1, { held: touch });
+          }
+          return false;
+        };
+        if (touch) await B.touch("touchStart", at[0], at[1]);
+        for (let i = 0; i < 4; i++) await rd("pressed " + i, 1, { held: touch });
+        for (const [k, [x, z]] of ROUTE.entries()) await walkTo(x, z, "out " + k);
+        await still();
+        for (let i = 0; i < 6; i++) await rd("held at the far left corner " + i, 1, { held: touch, shot: i === 5 ? "walk-far-" + sz : null });
+        for (const [k, [x, z]] of [...ROUTE.slice(0, -1).reverse().entries()]) await walkTo(x, z, "back " + k);
+        await walkTo(spawn[0], spawn[1], "back to the start");
+        await still();
+        for (let i = 0; i < 4; i++) await rd("back, held still " + i, 1, { held: touch });
+        if (touch) await B.touch("touchEnd"); else await B.ev("Object.assign(window.__T.input, { moveX: 0, moveY: 0 }); 1");
+        for (let i = 0; i < 4; i++) await rd("released " + i, 1, { held: false });
+        if (touch) await B.touch("touchStart", at[0], at[1]);
+        for (let i = 0; i < 6; i++) await rd("pressed again " + i, 1, { held: touch });
+        if (touch) await B.touch("touchEnd");
+        for (let i = 0; i < 4; i++) await rd("released again " + i, 1, { held: false });
+        const seq = counts.join(">"), full = /3>2>1>0/.test(seq) && /0>1>2>3/.test(seq), walked = reached.length === ROUTE.length * 2 && menus.length === 0;
+        record.runs.push({ scenario: "walk", size: sz, font: "noto", touch, restarts, spawn, contactAt: at, counts: seq, reached, menus, held, moved, fit, rows: ctx.rows });
+        check("T1-01", "walk " + tz + ": one contact that never lifts walks the route through the crossroads and back (" + reached.length + " of " + ROUTE.length * 2 + " points, no menu opened); pad counts " + seq + " (3>2>1>0 and 0>1>2>3 required)",
+          ok && walked && full, { ok, restarts, seq, reached, menus });
+        check("T1-01", "walk " + tz + ": every reading clean: the " + (touch ? "held stick never covers the hint, which stays shown with every word and its look" : "stick never shows (desktop), the hint stays shown") + "; no other fault (" + ctx.rows.length + " readings, " + held + " held, moved in " + moved + ", another width in " + fit + ")",
+          ctx.bad.length === 0 && B.errors.length === 0 && (touch || held === 0), { faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors, held });
+        await B.close();
+      }
+    }
     /* ============ dials: the chips keep their sizes and places while the hint moves across ============ */
     if (want("dials")) {
       const B = await boot(browser, { w: 568, h: 320, font: "noto" });
@@ -275,7 +357,7 @@ function condition(ref, press, aboveLimit) {
     }
   } catch (e) { check("run", "could not finish: " + String((e && e.stack) || e).slice(0, 600), false, null); }
   await browser.close();
-  record.ended = new Date().toISOString(); record.checks = checks;
+  record.ended = new Date().toISOString(); record.checks = checks; record.notes = notes;
   fs.writeFileSync(path.join(OUT, "t1-hint-fit.json"), JSON.stringify(record, null, 1));
   const bad = checks.filter((c) => !c.ok).length;
   log("done: " + (checks.length - bad) + " passed, " + bad + " failed");
