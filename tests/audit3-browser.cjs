@@ -79,7 +79,12 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
       /* A3-08: the how-to by route, as drawn, changed by real clicks */
       await store(() => localStorage.clear());
       try {
-      const txt = (sel) => p.innerText(sel, { timeout: 3000 });
+      /* Testing 1 T1-04 folded the guide into "How to play"; open it with a real click on its heading before reading
+         the text as drawn (builds before that have no fold and skip the click) */
+      const txt = async (sel) => {
+        if (await p.evaluate(() => { const d = document.getElementById("howGuide"); return !!d && !d.open; })) await p.click("#howGuide > summary");
+        return p.innerText(sel, { timeout: 3000 });
+      };
       const t0 = await txt("#howAreas");
       await p.click("#routeBtn"); const t1 = await txt("#howAreas"), r1 = await txt("#routeBtn");
       await p.click("#routeBtn"); const t2 = await txt("#howAreas"), r2 = await txt("#routeBtn");

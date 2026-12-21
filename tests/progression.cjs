@@ -368,13 +368,18 @@ e.st='walk';const z=e.z;updateEnemies(.1);if(e.z<=z)return false;
       const i=g.choices.findIndex(b=>b.max>=2),b=g.choices[i];if(!b)return false;
       choose(i);return lv(b.id)===2&&!g.queue.length`,
     );
+    /* Testing 1 T1-02: a door counts as signed only when its sign is on screen, or an arrow at the screen's
+       edge names it. The old check read the display flag alone, and on 50fc866 all three signs passed it while
+       they sat 500 to 900 px outside a 1280x800 screen. */
+    await ev(`window.doorReadable=s=>{const W=innerWidth,H=innerHeight,on=e=>{if(!e||e.style.display==='none')return false;const r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.top>=0&&r.right<=W&&r.bottom<=H};
+      const name=(s.el.querySelector('b')||s.el).textContent.trim();return on(s.el)||(on(s.cue)&&s.cue.textContent.trim()===name)}`);
     await test(
       "Crawl door signs and one reward",
       `META.ups={_insp:1};newRun(1);g.stage='floor';g.crawlLen=4;
       enterRoom({kind:'brawl',reward:'bless'});const s0=META.shards,f=META.wk.first;roomEnd(true);
       if(META.shards-s0!==4+(g.roomHits?0:1)+(f?0:16)||g.queue.length!==1||!openNextPick())return false;
       choose(0);openExit();render();
-      if(g.rdoors.length!==3||g.signs.length!==3||g.signs.some(s=>s.el.style.display==='none'))return false;
+      if(g.rdoors.length!==3||g.signs.length!==3||!g.signs.every(doorReadable))return false;
       const d=g.rdoors.find(d=>d.reward==='charm');takeDoor(d);
       for(let i=0;i<45;i++)update(1/60);
       return g.scene==='room'&&g.step===1&&g.reward==='charm'&&!g.rdoors&&!g.pickUp`,
@@ -384,7 +389,7 @@ e.st='walk';const z=e.z;updateEnemies(.1);if(e.z<=z)return false;
       `newRun(1);startArea('vault',3);
       if(heatNow()!==1||heatNow('mini')!==1.5||heatNow('boss')!==2)return false;
       areaRoomEnd(true);openNextPick();choose(0);areaNext();render();
-      if(g.rdoors.length!==2||g.signs.some(s=>s.el.style.display==='none'))return false;
+      if(g.rdoors.length!==2||!g.signs.every(doorReadable))return false;
       const d=g.rdoors[0];takeDoor(d);for(let i=0;i<45;i++)update(1/60);
       if(g.areaRoom!==d.design||g.reward!==d.reward||heatNow()<=1)return false;
       g.areaN=runLen();g.twist=null;
