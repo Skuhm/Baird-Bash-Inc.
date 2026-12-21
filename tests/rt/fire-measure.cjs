@@ -25,7 +25,7 @@
 "use strict";
 /* the record of one hero; HERO is the expression that finds it, SPD whether this run's own speed multiplier applies to it */
 const fields = (HERO, SPD) => `(() => { const h = ${HERO}; if (!h) return null; const B = h.bh || null;
-  return { w: g.mwW | 0, x: h.x, z: h.z, vx: h.vx || 0, vz: h.vz || 0, dash: h.dashT || 0, ammo: h.ammo, max: h.ammoMax, rel: B ? B.rel : null, last: B ? B.lastShot : null,
+  return { w: g.mwW | 0, seat: h.seat, run: g.runId, x: h.x, z: h.z, vx: h.vx || 0, vz: h.vz || 0, dash: h.dashT || 0, ammo: h.ammo, max: h.ammoMax, rel: B ? B.rel : null, last: B ? B.lastShot : null,
     shots: g.ad ? g.ad.shots | 0 : 0, own: g.ad && g.ad.pb ? g.ad.pb.filter(b => b.pl === h && !b.dead).length : 0, eb: g.ad && g.ad.eb ? g.ad.eb.filter(b => !b.dead).length : 0,
     count: g.countT || 0, done: !!g.roomDone, area: g.area || null, sp: TUNE.pSpeed * (${SPD} ? speedMul() : 1),
     gen: (g.bullets ? g.bullets.length : 0) + (g.shots ? g.shots.length : 0),
@@ -106,12 +106,12 @@ function fireParts(tr, from, to) {
 /* withheld input: steps where the hero's own last-shot time moved although the input of that step did not hold the shot (must be none).
    A step whose own input is missing and whose last-shot time moved is `unknown`: it voids the observation (it is neither a pass nor an
    excuse); the list returned carries it as .unknown */
-function unasked(tr, solo) {
+/* Both traces store the input that produced the new state on b, including the first step after release. */
+function unasked(tr) {
   const out = []; out.unknown = [];
-  for (let i = 0; i + 1 < tr.length; i++) { const a = tr[i], b = tr[i + 1]; if (!solo && (b.f !== a.f + 1 || a.w !== b.w)) continue;
+  for (let i = 0; i + 1 < tr.length; i++) { const a = tr[i], b = tr[i + 1]; if (b.f !== a.f + 1 || a.w !== b.w) continue;
     const moved = b.last !== null && b.last !== undefined && a.last !== b.last;
     if (!moved) continue;
-    if (solo) { if (!(a.sh || b.sh)) out.push({ f: a.f }); continue; }
     if (b.sh === true) continue;
     if (b.sh === false) out.push({ f: a.f }); else out.unknown.push({ f: a.f, prevHeld: a.sh }); }
   return out;
@@ -129,9 +129,18 @@ function move(tr, solo, lim) {
   if (lim && (solo ? full < lim / 60 - 0.02 : full < lim)) return { ok: false, why: "the stick was held for less than the compared window", full };
   const a = tr[s], b = tr[e + 1], secs = solo ? b.t - a.t : (b.f - a.f) / 60, dx = b.x - a.x, dz = b.z - a.z, dist = Math.hypot(dx, dz);
   const rest = Math.hypot(a.vx, a.vz) < 0.2 && !(a.dash > 0);
-  let dev = 0, drop = false, peak = 0;
+  // A row count alone cannot establish a contiguous window. Check only the measured interval.
+  let status = 0, dev = 0, drop = false, peak = 0;
   for (let i = s; i <= e + 1; i++) {
-    const p = tr[i], t = dist > 1e-6 ? Math.abs((p.x - a.x) * dz - (p.z - a.z) * dx) / dist : 0; dev = Math.max(dev, t);
+    const p = tr[i];
+    if (!Number.isInteger(p.f) || p.f !== a.f + i - s)
+      return { ok: false, why: "nonconsecutive frame at offset " + (i - s) + ": got " + p.f + ", expected " + (a.f + i - s) };
+    if (p.w !== a.w || p.run !== a.run || p.seat !== a.seat)
+      return { ok: false, why: "world, run or seat changed at frame " + p.f };
+    if (a.t !== undefined && !(Math.abs((p.t - a.t) - (i - s) / 60) < 1e-6))
+      return { ok: false, why: "elapsed simulation time differs at frame " + p.f };
+    status |= p.st | 0;
+    const t = dist > 1e-6 ? Math.abs((p.x - a.x) * dz - (p.z - a.z) * dx) / dist : 0; dev = Math.max(dev, t);
     if (i > s) { const q = tr[i - 1], dt = solo ? p.t - q.t : 1 / 60; if (dt > 0) { const v = Math.hypot(p.x - q.x, p.z - q.z) / dt; if (v < peak * 0.85 && peak > a.sp * 0.6) drop = true; peak = Math.max(peak, v); } }
   }
   const speed = secs > 0 ? dist / secs : 0;
@@ -153,7 +162,7 @@ function move(tr, solo, lim) {
   for (const o of tr.slice(s, e + 2)) { sw |= o.sw | 0; kv = Math.max(kv, o.kv || 0); if (o.ne !== undefined && o.ne !== null) ne = Math.min(ne, o.ne); }
   return { ok: true, steps: e + 1 - s, secs: Math.round(secs * 1000) / 1000, dist: Math.round(dist * 1000) / 1000, speed: Math.round(speed * 1000) / 1000, sp: a.sp,
     ratio: Math.round((speed / a.sp) * 1000) / 1000, rest, clear: dev < 0.15 && !drop, dev: Math.round(dev * 1000) / 1000, drop, start: [a.x, a.z],
-    heading, inDev, inputs: ins.length, dashed, floor: fl.join(','), area: a.area === undefined ? null : a.area, room: a.room === undefined ? null : a.room, kit: a.kit === undefined ? null : a.kit, st: a.st | 0,
+    heading, inDev, inputs: ins.length, dashed, floor: fl.join(','), area: a.area === undefined ? null : a.area, room: a.room === undefined ? null : a.room, kit: a.kit === undefined ? null : a.kit, st: status,
     sw, kv: Math.round(kv * 1000) / 1000, ne, pushed: !!sw || kv > 0.05 || ne < 0.35 };
 }
 /* Round 2: may two movement windows be compared? Only when taken under the same conditions; `dir` is the direction both were asked to
@@ -169,6 +178,8 @@ function matched(d, s, dir, o = {}) {
   if (d.floor !== s.floor) why.push("floors differ along the window: " + d.floor + " / " + s.floor);
   if (d.kit !== s.kit || Math.abs(d.sp - s.sp) > 1e-9) why.push("kits differ: " + d.kit + " @" + d.sp + " / " + s.kit + " @" + s.sp);
   if (d.steps !== n || s.steps !== n || d.inputs !== n || s.inputs !== n) why.push("accepted input durations differ: " + d.steps + "/" + d.inputs + " and " + s.steps + "/" + s.inputs + " steps (want " + n + ")");
+  if (!(Math.abs(d.secs - n / 60) <= 0.0005 && Math.abs(s.secs - n / 60) <= 0.0005))
+    why.push("elapsed durations differ from " + n + " steps: " + d.secs + " / " + s.secs);
   if (!d.rest || !s.rest || d.dashed || s.dashed || d.st || s.st) why.push("movement states differ: rest " + d.rest + "/" + s.rest + ", dash " + d.dashed + "/" + s.dashed + ", status " + d.st + "/" + s.st);
   if (!d.clear || !s.clear) why.push("a window is not clear: " + d.clear + "/" + s.clear);
   if (d.pushed || s.pushed) why.push("something besides the stick acted on a hero (swing or after-shot slowdown, knock-back, a foe within 0.35): " + [d, s].map((w) => "sw " + (w.sw | 0) + " kv " + w.kv + " foe " + w.ne).join(" / "));

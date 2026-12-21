@@ -42,8 +42,21 @@ function recordControls() {
     miss.shots.length === 0 && miss.valid === false && Array.isArray(miss.unconfirmed) && miss.unconfirmed.length === 1, miss);
   check("input control, missing: a moved last-shot time with the step's own input missing voids a withheld-input observation (unknown), never passes it",
     missU.length === 0 && Array.isArray(missU.unknown) && missU.unknown.length === 1, { n: missU.length, unknown: missU.unknown });
+  // Replay both API call sites, including a window with an earlier legitimate shot.
+  for (const solo of [false, true]) {
+    const label = solo ? "solo" : "Duel";
+    for (const sh of [true, false, null]) {
+      const tr = [{ f: 99, w: 0, last: 0.8, shots: 2, own: 0, sh: true }, ...rec(sh)];
+      tr[1].own = 1;
+      const r = M.fireRead(tr, 99, 100), u = M.unasked(tr, solo);
+      check(label + " after a confirmed shot, next input " + sh + " is judged on its own step",
+        r.shots.length === (sh === true ? 2 : 1) && r.valid === (sh !== null) &&
+        u.length === (sh === false ? 1 : 0) && u.unknown.length === (sh === null ? 1 : 0) &&
+        (sh === true || (sh === null ? u.unknown : u)[0].f === 100), { r, u, unknown: u.unknown });
+    }
+  }
   /* movement windows */
-  const W = (o) => Object.assign({ ok: true, steps: 30, inputs: 30, rest: true, clear: true, dashed: false, st: 0, heading: 4, inDev: 1.2, start: [1.0, 2.0], area: "bullet", room: "pillars", floor: "0", kit: "brawler||", sp: 7, ratio: 0.908, speed: 6.356 }, o);
+  const W = (o) => Object.assign({ ok: true, steps: 30, inputs: 30, secs: 0.5, rest: true, clear: true, dashed: false, st: 0, heading: 4, inDev: 1.2, start: [1.0, 2.0], area: "bullet", room: "pillars", floor: "0", kit: "brawler||", sp: 7, ratio: 0.908, speed: 6.356 }, o);
   const dir = { i: 4 };
   const has = typeof M.matched === "function";
   const okP = has && M.matched(W({}), W({}), dir).ok;
@@ -58,6 +71,22 @@ function recordControls() {
     const T = (mod) => { const tr = []; for (let i = 0; i <= 32; i++) tr.push(Object.assign({ f: 100 + i, w: 0, x: 1, z: 2 - i * 0.09, vx: 0, vz: i ? -5.4 : 0, dash: 0, sp: 7, mv: i ? 1 : null, ix: i ? 0 : null, iz: i ? -1 : null, dsh: i ? false : null,
       fl: 0, area: "bullet", room: "pillars", kit: "brawler||", st: 0, sw: 0, kv: 0, ne: 5 }, mod(i) || {})); return tr; };
     const base = M.move(T(() => null), false, 30);
+    const compare = m => M.matched(base, m, { i: 8 });
+    check("the unmodified trace matches itself", compare(base).ok, base);
+    for (const [name, mod] of [
+      ["skipped frame", i => i >= 12 && { f: 101 + i }],
+      ["duplicate frame", i => i === 12 && { f: 111 }],
+      ["mid-window stun", i => i === 12 && { st: 2 }],
+      ["world switch", i => i === 12 && { w: 1 }],
+      ["seat switch", i => i === 12 && { seat: 1 }],
+      ["run switch", i => i === 12 && { run: "other" }],
+      ["time jump", i => ({ t: (i + (i >= 12 ? 1 : 0)) / 60 })]
+    ]) {
+      const m = compare(M.move(T(mod), false, 30));
+      check("refuse " + name + " with the row count unchanged", !m.ok && m.why.length > 0, m);
+    }
+    check("refuse unequal elapsed time even with 30 inputs", !compare({ ...base, secs: 0.517 }).ok, base);
+    check("ignore a status after the measured window", compare(M.move(T(i => i === 31 && { st: 2 }), false, 30)).ok, base);
     check("match control: move() reads a plain window as not pushed", base.ok && base.pushed === false, base);
     for (const [what, mod] of [["a knock-back on one step", (i) => (i === 12 ? { kv: 0.6 } : null)], ["the after-shot slowdown on one step", (i) => (i === 3 ? { sw: 2 } : null)], ["a foe within 0.35 on one step", (i) => (i === 20 ? { ne: 0.2 } : null)]]) {
       const m = M.move(T(mod), false, 30);
@@ -160,13 +189,28 @@ function recordControls() {
       for (let i = 0; i < 400 && !SJ("g.scene === 'area' && g.area === 'bullet' && !g.ui && !(g.trans > 0) && !(g.countT > 0) && !g.wgOffer && !!g.p.bh"); i++) st(10);
       SE("(g.p.hp = g.p.maxHp = 9999, 1)");   /* a solo defender the room cannot finish off (the lab's sturdy aid does the same for the Duel) */
       for (let i = 0; i < 400 && !SJ("g.p.ammo === g.p.ammoMax && !(g.p.bh.rel > 0) && Math.hypot(g.p.vx || 0, g.p.vz || 0) < 0.05"); i++) st(5);
-      const sd = SJ(M.clearDirsJs("g.p", 3.2)), d = sd[0];
+      // A table can leave no clear line from spawn. Before tracing, find the nearest
+      // open grid point with a full 3.2-unit line, using the same test as at spawn.
+      let d = SJ(M.clearDirsJs("g.p", 3.2))[0];
+      if (!d) {
+        const at = SJ(`(() => {
+          const r = TUNE.pR + 0.05, spots = [];
+          for (let x = -W + 1; x <= W - 1; x += 0.5) for (let z = -D + 1; z <= D - 1; z += 0.5)
+            if (!propAt(x, z, r)) spots.push({ x, z, dist: Math.hypot(x - g.p.x, z - g.p.z) });
+          return spots.sort((a, b) => a.dist - b.dist).find(spot => ${M.clearDirsJs("spot", 3.2)}.length) || null;
+        })()`);
+        if (!at) throw Error("solo control has no open 3.2-unit line");
+        console.log("TEST AID: no line at spawn, solo control starts on open floor", at);
+        SE(`(g.p.x = ${at.x}, g.p.z = ${at.z}, 1)`);
+        d = SJ(M.clearDirsJs("g.p", 3.2))[0];
+        if (!d) throw Error("solo heading failed recheck");
+      }
       SE(M.soloTraceJs("__fmS"));
       SE(`(Object.assign(window.__T.input, { moveX: ${d.dx}, moveY: ${d.dz} }), 1)`); st(30); SE("(Object.assign(window.__T.input, { moveX: 0, moveY: 0 }), 1)"); st(40);
       const fS = SJ("window.__fmS.length"); SE("(window.__T.input.shoot = true, 1)"); st(24); SE("(window.__T.input.shoot = false, 1)"); st(12);
       const str = JSON.parse(SE(M.soloStopJs("__fmS"))), sm = M.move(str, false, 30), sf = M.fires(str, fS - 1, fS + 36), su = M.unasked(str, false);
       check("solo control: 30 steps of stick from rest on a clear line read the same speed against the game's speed as the Duel's settled record (within 2 %)", sm.ok && sm.rest && sm.clear && Math.abs(sm.ratio - ma.ratio) <= 0.02, { solo: sm, duel: ma });
-      check("solo control: a held shot is confirmed and nothing fires without the shot held", sf.length >= 1 && su.length === 0, { sf: sf.slice(0, 2), su });
+      check("solo control: a held shot is confirmed and nothing fires without the shot held", sf.length >= 1 && su.length === 0 && !su.unknown.length, { sf: sf.slice(0, 2), su, unknown: su.unknown });
       /* found by the Duel run (Duel 2 under lab lag): the two screens' out-of-step check compared the Barrage core's hit jolt, which each
          screen eases as it draws (so a run drawn on one screen and only simulated on the other read as out of step) */
       const hh = SJ(`(() => { enterArea('bullet', 0); g.trans = 0; const c = bh_coreSetup(); c.hitK = 0; const h0 = window.__RB.hash(true); c.hitK = 0.37; const h1 = window.__RB.hash(true); c.hp -= 1; const h2 = window.__RB.hash(true); return { h0, h1, h2 }; })()`);

@@ -36870,6 +36870,8 @@ function signChipSteps(h) {
 }
 function signLayout(show, me) {
   const list = g.signs || [], VW = window.innerWidth || 390, VH = window.innerHeight || 844;
+  const hint = $('hint');
+  if (hint.style.transform) hint.style.transform = '';
   if (!show) { for (const s of list) { s.el.style.display = 'none'; if (s.cue) s.cue.style.display = 'none'; } return; }
   /* writes: project every sign, show it, size the chips; a gate's pointer is shown too, to be measured */
   const live = [], chips = [];
@@ -36900,15 +36902,50 @@ function signLayout(show, me) {
   const onScr = (r) => r.l >= 2 && r.t >= 2 && r.r <= VW - 2 && r.b <= VH - 2;
   const free = (r) => onScr(r) && !placed.some(q => over(r, q));
   const put = (el, l, t) => { el.style.left = l.toFixed(1) + 'px'; el.style.top = t.toFixed(1) + 'px'; };
+  // The stick can start anywhere on the left, even on the dial hub's first-visit tip.
+  // Move just the text to the nearest clear height and reserve its new box this frame.
+  const dialStick = chips.length && keep.some(q => q.sel === '#stickBase');
+  const tip = dialStick && keep.find(q => q.sel === '#hint');
+  if (tip && keep.some(q => (q.sel === '#stickBase' || q.sel === '#stickKnob') && over(q, tip))) {
+    const others = placed.filter(q => q !== tip && q.l < tip.r && q.r > tip.l);
+    const shifts = others.flatMap(q => [q.t - tip.b, q.b - tip.t]).sort((a, b) => Math.abs(a) - Math.abs(b));
+    for (const dy of shifts) {
+      const moved = { ...tip, t: tip.t + dy, b: tip.b + dy };
+      if (moved.t < 2 || moved.b > VH - 2 || others.some(q => over(q, moved))) continue;
+      hint.style.transform = 'translateY(' + dy + 'px)';
+      Object.assign(tip, moved);
+      break;
+    }
+  }
   /* chips first (they belong on their pads): on the pad, else the nearest free place, upward and downward first, within five chips */
   for (const s of chips) {
-    const w = s.ww, h = s.hh, l0 = s.sx - w / 2, t0 = s.sy - h / 2;
+    let w = s.ww, h = s.hh;
+    const l0 = s.sx - w / 2, t0 = s.sy - h / 2;
     let best = null;
     if (free(box(l0, t0, w, h))) best = [l0, t0];
     else {
       for (const [dx, dy] of signChipSteps(h)) if (free(box(l0 + dx, t0 + dy, w, h))) { best = [l0 + dx, t0 + dy]; break; }
     }
-    if (!best) best = [clamp(l0, 2, VW - 2 - w), clamp(t0, 2, VH - 2 - h)];
+    if (!best) {
+      // A held stick can leave only a narrow strip beside the pad. Try the minimum chip
+      // size there. The closest free position lies on the target or an obstacle/screen
+      // edge along each axis. Include those exact edges, even between grid samples.
+      w = h = 16;
+      s.dz = w; s.el.style.setProperty('--dz', w + 'px');
+      const x = s.sx - w / 2, y = s.sy - h / 2;
+      const xs = [x, 2, VW - w - 2], ys = [y, 2, VH - h - 2];
+      for (const q of placed) {
+        xs.push(q.l - w, q.r);
+        ys.push(q.t - h, q.b);
+      }
+      let nearest = Infinity;
+      for (const l of xs) for (const t of ys) {
+        const d = (x - l) ** 2 + (y - t) ** 2;
+        if (d < nearest && free(box(l, t, w, h))) { best = [l, t]; nearest = d; }
+      }
+      // Preserve the symbol even on a screen with no free 16px square.
+      if (!best) best = [clamp(x, 2, VW - 2 - w), clamp(y, 2, VH - 2 - h)];
+    }
     s.px = best[0]; s.py = best[1]; s.crowd = !free(box(best[0], best[1], w, h)); put(s.el, best[0], best[1]);
     placed.push(Object.assign(box(best[0], best[1], w, h), { chip: true }));
   }
@@ -36988,6 +37025,9 @@ function signLayout(show, me) {
       if (!best) best = grid(T, B);
       /* a crowded short screen (a landscape phone with a vote showing): down to the top of the thumbs' quarter, never into it */
       if (!best) best = grid(T, Math.max(T, (S.thumb ? VH * 0.74 : VH - 4) - h / 2));
+      // A stick over the dial hub can fill that band. Try unused top space beside the
+      // HUD before allowing two pointers to collide. The same bounds and direction checks apply.
+      if (!best && dialStick) best = grid(6 + h / 2, T);
     }
     s.crowd = !best;
     if (best) { s.qx = best[0]; s.qy = best[1]; }
