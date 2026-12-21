@@ -251,6 +251,15 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 #signs.tight .sign{font-size:10px;padding:4px 3px 5px}
 #signs.tiny .sign b{font-size:10.5px}
 #signs.tiny .sign{font-size:9px;padding:3px 2px 4px;border-radius:8px}
+/* Testing 1 T1-01: a dial's symbol is a small chip on its pad (sized to the space between the pads on screen), and the dials' and lift's
+   instruction is kept on narrow screens. T1-02: a gate whose sign would sit off screen gets a compact pointer at the screen's edge */
+#signs .sign.dial{width:var(--dz,26px);height:var(--dz,26px);padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;border-color:#b06bff}
+#signs .sign.dial b{font-size:calc(var(--dz,26px) * 0.62);line-height:1;letter-spacing:0}
+#signs .sign.keep .tg{display:block}
+#cues{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#cues .cue{position:absolute;display:none;align-items:center;gap:3px;max-width:112px;padding:2px 7px 2px 4px;border-radius:11px;background:#0b0914e6;border:2px solid #ffffff55;font-size:10px;font-weight:800;line-height:1.2;color:#fff;white-space:nowrap;box-sizing:border-box;overflow:hidden}
+#cues .cue .ar{display:block;flex:none;width:12px;height:12px}
+#cues .cue b{overflow:hidden;text-overflow:ellipsis;letter-spacing:.3px;min-width:0}
 /* landscape phone: the charms and readout move up into the top bar; goal, buffs and hints sit in the empty left column; pop-up text is smaller */
 @media (orientation:landscape) and (max-height:520px){
 #row2{top:calc(env(safe-area-inset-top) + 6px);left:calc(env(safe-area-inset-left) + 190px);right:calc(env(safe-area-inset-right) + 130px);justify-content:center;gap:10px}
@@ -295,6 +304,17 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #title .pitch{color:#3a3157;font-weight:500}
 #title .how{background:#ffe9a8;border:3px solid var(--line);color:var(--line)}
 #title .how b{color:#d4136b}
+/* Testing 1 T1-04: the full guide opens on demand; a new run asks first while a saved run waits */
+#title details.guide{margin:4px 0 8px;text-align:left}
+#title details.guide summary{cursor:pointer;list-style:none;font-weight:800;font-size:14px;color:var(--line);padding:9px 12px;border:3px solid var(--line);border-radius:12px;background:#ffe9a8}
+#title details.guide summary::-webkit-details-marker{display:none}
+#title details.guide summary::before{content:'\25B8\00a0'}
+#title details.guide[open] summary::before{content:'\25BE\00a0'}
+#title details.guide .how{margin-top:8px}
+#title .nrAsk{border:3px solid var(--line);border-radius:12px;background:#fff;padding:8px 10px;margin:6px 0;color:var(--line);font-weight:700}
+#title .nrAsk p{margin:0 0 6px}
+#title #newRunLbl{margin:8px 0 2px}#title .nrAsk[hidden],#title #newRunLbl[hidden]{display:none}
+#title .pitch{margin:10px 0 8px;font-size:14px}
 #title .small,#title #metaLine{color:#4a4170}
 #title .btn.ghost{background:#fff;color:var(--line)}
 .logoWrap{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;margin:2px 0 40px;padding-right:26px}
@@ -309,6 +329,11 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 .logo .stamp{position:absolute;right:-8px;bottom:-50px;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:900 16px Rubik,system-ui,sans-serif;color:#fff;background:#e8262b;border:3px solid var(--line);-webkit-text-stroke:0;text-shadow:none;box-shadow:3px 3px 0 var(--line);transform:rotate(16deg)}
 @keyframes twob{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(-3deg) scale(1.04)}}
 @media (prefers-reduced-motion:reduce){#title .tbg,.logoWrap .burst,.mascot,.logo{animation:none}}
+/* Testing 1 T1-04: a short screen keeps the logo smaller, and a landscape phone puts the three levels in one row, so the start and
+   Play with Friends show without scrolling */
+@media (max-height:620px){#title .logoWrap{margin-bottom:26px}#title .logoWrap .mascot{width:66px;height:74px}#title .logo{font-size:36px}#title .logo .w2{font-size:46px}#title .logo .stamp{width:44px;height:44px;bottom:-40px;font-size:13px}}
+@media (orientation:landscape) and (max-height:500px){#title .panel{width:min(94vw,760px);padding-top:12px}#title .logoWrap{margin-bottom:12px}#title .logoWrap .mascot{width:48px;height:54px}#title .logo{font-size:26px}#title .logo .w2{font-size:32px}#title .logo .stamp{width:34px;height:34px;right:-30px;bottom:-14px;font-size:10px}
+#title .tActs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:8px}#title .tActs>*{grid-column:1/-1}#title .tActs>[data-lv]{grid-column:auto}}
 /* one button swings and shoots: tap = swing, hold = shoot */
 #bShoot{display:none!important}
 #bAttack::after{content:'HOLD: SHOOT';position:absolute;left:0;right:0;bottom:16%;text-align:center;font-size:8px;letter-spacing:.6px;opacity:.8}
@@ -449,13 +474,14 @@ html.hoNoBuffs #buffs{display:none!important}
 html.hoNoTips #hint{display:none!important}
 html.hoNoTitles #banner{display:none!important}
 html.hoTitleName #bs,html.hoTitleName #bk{display:none!important}
-html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-top:2px;font-weight:800;font-size:12px;letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #000c}html.hoNoGoalTxt #goalClock.on{display:block}#goalClock.low{color:#ff8a9a}
+html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-top:2px;font-weight:800;font-size:12px;letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #000c}html.hoNoGoalTxt #goalClock.on{display:block}#goalClock.low{color:#ff8a9a}#goalClock.done{color:#cfd6e6;letter-spacing:.5px}
 </style>
 </head>
 <body>
 <div id="game"></div>
 <div id="ui">
   <div id="signs"></div>
+  <div id="cues"></div>
   <div id="pops"></div>
   <div id="mret"><i></i><b class="t"></b><b class="b"></b><b class="l"></b><b class="r"></b></div>
   <div id="hud" class="hidden">
@@ -503,7 +529,18 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
       </svg>
       <div class="logo"><span class="w1">BAIRD</span><span class="w2">BRAWL</span><span class="stamp">INC.</span></div>
     </div>
+    <!-- Testing 1 T1-04: the start and Play with Friends come first; the full guide opens on demand below them -->
+    <div class="tActs">
+    <button class="btn" id="resumeRunBtn" hidden>Resume your run</button>
+    <p class="small" id="newRunLbl" hidden>Or start a new run (it replaces the saved one):</p>
+    <button class="btn" data-lv="1">Level 1 &middot; Easy</button>
+    <button class="btn l2" data-lv="2">Level 2 &middot; Normal</button>
+    <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
+    <div id="newRunAsk" class="nrAsk" hidden><p id="newRunTxt">Start a new run? Your saved run will be replaced.</p><div class="row2b"><button class="btn" id="newRunGo">Start new run</button><button class="btn ghost" id="newRunKeep">Keep my run</button></div></div>
+    <button class="btn" id="friendsBtn">Play with Friends!</button><div id="metaLine" class="small"></div>
+    </div>
     <p class="pitch">Baird Brawl Inc. is a Fortune 500 skyscraper of ordinary employees and y&#333;kai. Walk the floor, pick a door, build your hit. Every hit deals base damage plus a % bonus.</p>
+    <details class="guide" id="howGuide"><summary>How to play: controls and areas</summary>
     <ul class="how">
       <li><b>Move:</b> drag on the left side, or WASD / arrows.</li>
       <li><b>Attack:</b> tap ATTACK, or left click, to swing. In The Plunge, in the air, it shoots down.</li>
@@ -511,11 +548,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
       <li><b>Dash:</b> DASH, or Shift. You can't be hit mid-dash. On PC, Space hops, and landing on a foe stomps it. Change PC keys in Settings.</li>
       <li id="howAreas"><b>Areas:</b> pick a door at each crossroads. Each area has 3 to 5 rooms and a boss. Play alone or with up to 3 friends.</li>
     </ul>
-    <button class="btn" id="resumeRunBtn" hidden>Resume your run</button>
-    <button class="btn" data-lv="1">Level 1 &middot; Easy</button>
-    <button class="btn l2" data-lv="2">Level 2 &middot; Normal</button>
-    <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
-    <button class="btn" id="friendsBtn">Play with Friends!</button><div id="metaLine" class="small"></div>
+    </details>
     <div class="row2b"><button class="btn ghost" id="workBtn">Character</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
     <div class="row2b"><button class="btn ghost" id="routeBtn">Route: Map</button><button class="btn ghost" id="pfBtn0">Personnel File</button></div>
     <p class="small" id="routeNote"></p>
@@ -829,7 +862,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
 <div><button class="netBtn go" id="netHost">Create room</button></div>
 <hr><label>Join a friend’s room<br><input id="netPin" placeholder="Room code" maxlength="8" autocomplete="off" spellcheck="false"></label>
 <button class="netBtn" id="netJoin">Join</button></div>
-<div id="netWaiting" hidden><div id="netCode"></div><button class="netBtn" id="netCopy">Copy code</button><p id="netRoster"></p><button class="netBtn go" id="netStart" hidden>Start match</button><button class="netBtn" id="netBots" hidden>Start now · bots fill empty seats</button></div>
+<div id="netWaiting" hidden><div id="netCode"></div><button class="netBtn" id="netCopy">Copy code</button><p id="netJoinHelp" hidden></p><p id="netRoster"></p><button class="netBtn go" id="netStart" hidden>Start match</button><button class="netBtn" id="netBots" hidden>Start now · bots fill empty seats</button></div>
 <p id="netStatus" role="status"></p>
 <button class="netBtn" id="netExit">Back</button>
 </dialog>
@@ -7522,7 +7555,7 @@ function roomDoorSigns() {
     const rw = d.kind === 'boss' ? '<i style="color:#ffd166">+ boss spoils</i>' : d.line ? '<i style="color:' + c + '">' + d.line + '</i>' : d.reward && REWARDS[d.reward] ? '<i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>' : '';
     el.innerHTML = '<b style="color:' + c + '">' + (d.locked ? '&#128274; ' : '') + d.name + '</b><span class="tg">' + d.rule + '</span>' + rw + (d.bounty ? '<i style="color:#7ef2c0">No damage &bull; +1 die</i>' : '');
     box.appendChild(el);
-    g.signs.push({ el, x: d.x, y: 1.9, z: d.z });
+    g.signs.push({ el, x: d.x, y: 1.9, z: d.z, gate: true, ay: 1 });   // T1-02: a gate; its sign stands above the door
   }
 }
 function openRoomDoors() {
@@ -24070,9 +24103,9 @@ function secClearHub() {
   g.secRv = null; if (g.secRvM) { doorG.remove(g.secRvM); g.secRvM = null; }
   for (const L of HUB_LAMPS) { L.bulb.material.color.setHex(0xffe08a); L.glow.visible = true; }
 }
-function secSign(html, x, y, z, col) {
-  const el = document.createElement('div'); el.className = 'sign'; if (col) el.style.borderColor = col; el.innerHTML = html;
-  $('signs').appendChild(el); g.signs.push({ el, x, y, z }); return el;
+function secSign(html, x, y, z, col, o) {
+  const el = document.createElement('div'); el.className = 'sign' + (o && o.cls ? ' ' + o.cls : ''); if (col) el.style.borderColor = col; el.innerHTML = html;
+  $('signs').appendChild(el); g.signs.push(Object.assign({ el, x, y, z }, o && o.s)); return el;
 }
 function secPad(x, z, col, r) {
   add(secHG, geo.circle, basic(col, 0.3), r || SEC.pad, 1, r || SEC.pad, x, 0.021, z);
@@ -24096,17 +24129,17 @@ function secHub() {
     lift.pads.forEach((u, k) => {
       const x = u[0] * (W - 1.4), z = u[1] * (D - 1.4);
       secPad(x, z, gate ? 0x6a6478 : SEC_LIFT[k]);
-      secSign('<b style="color:#' + (gate ? '9a94a8' : SEC_LIFT[k].toString(16)) + '">' + (k + 1) + '</b>', x, 0.05, z);
+      secSign('<b style="color:#' + (gate ? '9a94a8' : SEC_LIFT[k].toString(16)) + '">' + (k + 1) + '</b>', x, 0.05, z, '#' + (gate ? '9a94a8' : SEC_LIFT[k].toString(16)), { cls: 'dial', s: { chip: true, ay: 0.5 } });   // T1-01: a chip on its pad
     });
-    if (!secOpen(lift.sid)) { const u = lift.pads[0]; secSign('<b>SERVICE LIFT</b><span class="tg">' + (gate ? 'Out of order: ' + CampaignSecrets.gateText(lift.sid) : 'Call it: 1, 2, 3 within ' + CampaignSecrets.PUZZLES.lift.window + ' s') + '</span>', u[0] * (W - 1.4), 1.2, u[1] * (D - 1.4)); }
+    if (!secOpen(lift.sid)) { const u = lift.pads[0]; secSign('<b>SERVICE LIFT</b><span class="tg">' + (gate ? 'Out of order: ' + CampaignSecrets.gateText(lift.sid) : 'Call it: 1, 2, 3 within ' + CampaignSecrets.PUZZLES.lift.window + ' s') + '</span>', u[0] * (W - 1.4), 1.2, u[1] * (D - 1.4), null, { cls: 'keep', s: { ay: 1 } }); }
   }
   if (dials) secDialsBuild(sp);
   secSideDoor();
 }
 function secDialsBuild(sp) {
   const SY = CampaignSecrets.SYMBOLS, ok = secOpen('dials');
-  g.secDialEls = SEC_DIALS.map((q, k) => { secPad(q[0], q[1], ok ? 0xffd166 : 0xb06bff, 0.42); return secSign('<b style="font-size:18px">' + SY[sp.dials[k]] + '</b>', q[0], 0.05, q[1]); });
-  secSign('<b>THREE DIALS</b><span class="tg">' + (ok ? 'The route has changed' : 'Step on a dial to turn it') + '</span>', SEC_DIALS[1][0], 1.3, SEC_DIALS[1][1] - 0.6);
+  g.secDialEls = SEC_DIALS.map((q, k) => { secPad(q[0], q[1], ok ? 0xffd166 : 0xb06bff, 0.42); return secSign('<b>' + SY[sp.dials[k]] + '</b>', q[0], 0.05, q[1], ok ? '#ffd166' : null, { cls: 'dial', s: { chip: true, ay: 0.5 } }); });   // T1-01: a chip on its pad
+  secSign('<b>THREE DIALS</b><span class="tg">' + (ok ? 'The route has changed' : 'Step on a dial to turn it') + '</span>', SEC_DIALS[1][0], 0.05, SEC_DIALS[1][1] + 0.75, null, { cls: 'keep', s: { ay: 0 } });   // T1-01: hangs below the dials (open ground), clear of the shop
 }
 /* the side door a hub secret opens: in the left wall, between the lamps. It leads where the secret edge leads */
 function secSideDoor() {
@@ -24116,7 +24149,7 @@ function secSideDoor() {
   d.x = SEC_SIDE[0]; d.z = SEC_SIDE[1]; d.armed = false;
   g.secDoorM = doorMesh(d);
   const c = '#' + doorColor(d).toString(16).padStart(6, '0');
-  secSign('<b style="color:' + c + '">' + d.name + '</b><span class="tg">' + d.rule + '</span>' + (d.line ? '<i style="color:' + c + '">' + d.line + '</i>' : ''), d.x, 1.9, d.z, c);
+  secSign('<b style="color:' + c + '">' + d.name + '</b><span class="tg">' + d.rule + '</span>' + (d.line ? '<i style="color:' + c + '">' + d.line + '</i>' : ''), d.x, 1.9, d.z, c, { s: { gate: true } });   // T1-02: a revealed side door is a direction too
   g.secDoor = d;
   /* Audit 2 14.11/14.12: a secret side entrance to an opponent whose Review is open (the ordinary opponent beaten before) offers the
      Review beside it, with the same preview as at the gates; the plain side door stays the ordinary fight */
@@ -24126,7 +24159,7 @@ function secSideDoor() {
     r.x = SEC_SIDE[0]; r.z = SEC_SIDE[1] + 1.8; r.armed = false;
     g.secRvM = doorMesh(r);
     const c2 = '#' + doorColor(r).toString(16).padStart(6, '0');
-    secSign('<b style="color:' + c2 + '">' + r.name + '</b><span class="tg">' + (r.rule || '') + '</span>' + (r.line ? '<i style="color:' + c2 + '">' + r.line + '</i>' : ''), r.x, 1.9, r.z, c2);
+    secSign('<b style="color:' + c2 + '">' + r.name + '</b><span class="tg">' + (r.rule || '') + '</span>' + (r.line ? '<i style="color:' + c2 + '">' + r.line + '</i>' : ''), r.x, 1.9, r.z, c2, { s: { gate: true } });
     g.secRv = r;
   }
 }
@@ -24203,7 +24236,7 @@ function secHubTick(dt) {
       SEC_DIALS.forEach((q, k) => {
         if (!secStep('dial' + k, q[0], q[1], 0.42)) return;
         sp.dials[k] = (sp.dials[k] + 1) % CampaignSecrets.PUZZLES.dials.symbols; sfx('pick');
-        if (g.secDialEls && g.secDialEls[k]) g.secDialEls[k].innerHTML = '<b style="font-size:18px">' + CampaignSecrets.SYMBOLS[sp.dials[k]] + '</b>';
+        if (g.secDialEls && g.secDialEls[k]) g.secDialEls[k].innerHTML = '<b>' + CampaignSecrets.SYMBOLS[sp.dials[k]] + '</b>';
       });
       if (CampaignSecrets.dialsOk(sp.dials) && secReveal('dials', 'dials')) {
         const rp = cm.map.sx.replace[0];
@@ -28771,6 +28804,7 @@ const NET = (function () {
       const me = c.h ? G.objs.get(c.h) : null, mine = G.own && G.pHas;
       const px = mine ? G.px : me && me.o ? me.o.position.x : c.x, pz = mine ? G.pz : me && me.o ? me.o.position.z : c.y;
       const wx = clamp(px, -W, W), wz = clamp(pz, -D, D);
+      G.heroAt = { x: px, z: pz };
       if (!G.camInit) { G.camX = wx; G.camZ = wz; G.camInit = true; }
       G.camX += (wx - G.camX) * 0.12; G.camZ += (wz - G.camZ) * 0.12;
       tgt.set(G.camX, 0, G.camZ);
@@ -28778,12 +28812,7 @@ const NET = (function () {
     }
     camera.updateMatrixWorld(); pixProj();
     const showSigns = g.scene === 'hub' && !!c && c.v === 'top';
-    for (const s of (g.signs || [])) {
-      if (!showSigns) { s.el.style.display = 'none'; continue; }
-      project(s.x, s.y, s.z, scr);
-      s.el.style.display = scr.vis ? 'block' : 'none';
-      s.el.style.left = scr.x.toFixed(1) + 'px'; s.el.style.top = scr.y.toFixed(1) + 'px';
-    }
+    signLayout(showSigns, G.heroAt || null);   // Testing 1 T1-01/T1-02: the older mirrored guest view places its signs the same way
     for (const P of POPS) {
       if (P.life <= 0) continue;
       const k = 1 - P.life / P.max;
@@ -29750,6 +29779,16 @@ const NET = (function () {
     });
     b.id = 'netReportBtn'; box.appendChild(b);
   }
+  /* Testing 1 T1-05: a friend's way in, read from the buttons they will see: the title's Play with Friends!, the entry for this kind of
+     game (co-op, or the PvP campaign, which is not the older Arena), then this lobby's Join with a code and Join */
+  const JOIN_CODE = 'Join with a code', JOIN_GO = 'Join';
+  const btnLabel = (id, d) => { const e = document.getElementById(id); const t = e && e.textContent.replace(/\s+/g, ' ').trim(); return t || d; };
+  function joinHelp(entry) {
+    const pvp = entry === 'onlineBtn';
+    return 'Up to 3 friends open this game on their phone or computer and tap ' + btnLabel('friendsBtn', 'Play with Friends!') + ', then ' + btnLabel(entry, pvp ? 'PvP campaign · online' : 'Co-op run · online') +
+      (pvp ? ' (not ' + btnLabel('arenaOnlineBtn', 'Arena · online') + ')' : '') + ', then ' + JOIN_CODE + '. They type this code and tap ' + JOIN_GO + '.';
+  }
+  window.__joinHelp = joinHelp;   // read again by the PvP campaign lobby
   function renderLobby() {
     const box = $('lobbyBody'); if (!box) return;
     box.textContent = '';
@@ -29772,7 +29811,7 @@ const NET = (function () {
     if (S.role === 'host') {
       P('Your code');
       box.appendChild(mk('div', 'code', S.code));
-      P('Up to 3 friends open this game on their phone or computer, tap Play together, then Join, and type this code.');
+      P(joinHelp('coopBtn'));   // Testing 1 T1-05: the steps a friend actually takes, in the buttons' own words
       const who = mk('p', 'small'), names = S.gs.map((sl, k) => sl ? GCOL[k].n : null).filter(Boolean);
       who.textContent = (1 + names.length) + ' of ' + (1 + MAXG) + ' players: you (host)' + (names.length ? ', ' + names.join(', ') + '.' : '. Waiting for friends…');
       box.appendChild(who);
@@ -29802,14 +29841,14 @@ const NET = (function () {
       inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.code === 'Enter') { e.preventDefault(); startJoin(inp.value); } });
       box.appendChild(inp);
       if (S.msg) P(S.msg);
-      box.appendChild(mkBtn('Join', '', () => startJoin(inp.value)));
+      box.appendChild(mkBtn(JOIN_GO, '', () => startJoin(inp.value)));
       box.appendChild(mkBtn('Cancel', 'ghost', () => { S.st = 'idle'; S.msg = ''; renderLobby(); }));
       setTimeout(() => { try { inp.focus(); } catch (e) { /* ignore */ } }, 50);
       return;
     }
     P('Play a run with up to 3 friends on other phones or computers. One of you hosts and gets a short code; the others join with it. Each of you picks your own powers and charms and has your own HP. Each of you also has your own wallet and shop: gold found or won in the run goes into everyone\'s wallet, and you spend only your own.');
     box.appendChild(mkBtn('Host a game', '', () => { startHost(); }));
-    box.appendChild(mkBtn('Join with a code', 'l2', () => { S.st = 'join'; S.msg = ''; renderLobby(); }));
+    box.appendChild(mkBtn(JOIN_CODE, 'l2', () => { S.st = 'join'; S.msg = ''; renderLobby(); }));
   }
   $('coopBtn').addEventListener('click', () => {
     const n = $('netNote'); if (n) n.textContent = '';
@@ -30785,7 +30824,8 @@ const NET = (function () {
      Keys are sorted so two phones that built the same object in a different order still agree.
      Looks that differ by phone on purpose (shakes, flashes, the swing arc, who "me" is) are left out. */
   const RB_HSKIP = new Set(['shopRsv', 'me', 'aimHeld', 'swV', 'shake', 'flash', 'arc', 'bannerT', 'bannerText', 'hintT', 'signs', 'onMat', 'sel', 'shopMsg', 'readT',
-    'rbLag', 'cam', 'lastW', 'drFxT', 'drFxOn', 'flashOn', 'hudStr', 'nHas', 'gHas', 'ctl', 'curB', 'last', 'best', 'camX', 'camZ', 'camInit', 'shopTab', 'netLag', 'hbWasRed', 'stpSpiky', 'openK', 'fx', 'dirty', 'drHop', 'redWas', 'html', 'globs', 'border', 'ping']);
+    'rbLag', 'cam', 'lastW', 'drFxT', 'drFxOn', 'flashOn', 'hudStr', 'nHas', 'gHas', 'ctl', 'curB', 'last', 'best', 'camX', 'camZ', 'camInit', 'shopTab', 'netLag', 'hbWasRed', 'stpSpiky', 'openK', 'fx', 'dirty', 'drHop', 'redWas', 'html', 'globs', 'border', 'ping',
+    'hitK']);   /* Testing 1 (found by the T1-06 Duel run): the Barrage core's hit jolt, eased on each screen as it draws, like openK */
   /* a list that holds only meshes (or nothing) is drawing, which each phone builds when it draws */
   function rbLooks(v, d) {
     if (rbView(v)) return true;
@@ -33993,6 +34033,7 @@ const NET = (function () {
       for (const p of box.querySelectorAll('p')) {
         const t = p.textContent;
         if (RB_WANT && S.role === 'host' && t.indexOf('Start when you are ready.') === 0) p.textContent = 'Start when you are ready. Friends who join during a run come in at the next run.';
+        else if (S.role === 'host' && t.indexOf('Up to 3 friends open this game') === 0 && window.__joinHelp) p.textContent = window.__joinHelp(mwPickM() ? 'onlineBtn' : 'coopBtn');   // Testing 1 T1-05: a PvP match is joined from PvP campaign · online
         else if (S.role === 'guest' && RS.hostRb && S.hostPh === 'play' && !RS.on && t.indexOf('Joined.') === 0) p.textContent = rbWasIn() ? 'Your host is still in your run. You rejoin it in a moment.' : 'Your host is in a run. You join at the next run.';
       }
       if (RS.lobbyMsg && S.role === 'guest') box.insertBefore(mk('p', 'small', RS.lobbyMsg), box.firstChild);
@@ -35568,6 +35609,8 @@ function runTitle() {
   const b = typeof document !== 'undefined' && document.getElementById('resumeRunBtn'); if (!b) return;
   const o = runLoad();
   b.hidden = !o; b.style.display = o ? '' : 'none';   // Audit 3 A3-06: no valid checkpoint, no button (not drawn, not clickable, not read out)
+  const nl = document.getElementById('newRunLbl'); if (nl) nl.hidden = !o;   // Testing 1 T1-04: the Level buttons say they start a new run
+  const na = document.getElementById('newRunAsk'); if (na && !o) na.hidden = true;
   if (o) {
     const R = o.flow.route, S = o.kind === 'enter' && R.stops[o.stop] ? R.stops[o.stop] : null, n = (R.done || []).length;
     b.textContent = 'Resume your run · Level ' + (o.level || 1) + ' · ' + n + ' Node' + (n === 1 ? '' : 's') + ' cleared' + (S ? ' · ' + stopName(S) : '');
@@ -35829,7 +35872,7 @@ function mysPool(boss) {
 }
 
 /* ================= SIGNS AND SLOT FLASH ================= */
-function clearSigns() { $('signs').innerHTML = ''; g.signs = []; }
+function clearSigns() { $('signs').innerHTML = ''; $('cues').innerHTML = ''; g.signs = []; }
 function buildSigns() {
   clearSigns();
   const box = $('signs');
@@ -35845,7 +35888,7 @@ function buildSigns() {
     else if (d.kind === 'area') { const A = AREAS[d.area]; el.style.borderColor = '#' + A.color.toString(16).padStart(6, '0'); el.innerHTML = '<b style="color:#' + A.color.toString(16).padStart(6, '0') + '">' + A.name.toUpperCase() + '</b><span class="tg">' + A.tag + '</span><i>' + (d.len || '3 to 5') + ' rooms + ' + A.boss.name + '</i>'; }
     else el.innerHTML = '<b>' + KINDS[d.kind].name + '</b><span class="tg">' + KINDS[d.kind].rule + '</span><i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>';
     box.appendChild(el);
-    g.signs.push({ el, x: d.x, y: 0.05, z: -D + 1.25, door: d.kind !== 'boss' });
+    g.signs.push({ el, x: d.x, y: 0.05, z: -D + 1.25, door: d.kind !== 'boss', gate: true });   // T1-02: a gate (pointer when off screen)
   }
   const el = document.createElement('div');
   el.className = 'sign shop'; el.innerHTML = g.stage === 'clock' ? '<b>TIME CLOCK</b>pick a gate' : g.stage === 'break' && routeOn() ? '<b>BREAK ROOM</b>step on the mat' : g.stage === 'mystery' && routeOn() ? '<b>MYSTERY ?</b>step on the mat' : g.stage === 'rnd' && routeOn() ? '<b>R&amp;D BENCH</b>step on the mat' : g.stage === 'lounge' && routeOn() ? '<b>CONCIERGE</b>step on the mat' : closetStage() ? '<b>UTILITY CLOSET</b>step on the mat' : '<b>SHOP</b>step on the mat';
@@ -35973,6 +36016,26 @@ function setHud(id, key, fn) { if (hudCache[id] !== key) { hudCache[id] = key; f
 /* Audit 2 07.99: a Room with a deadline always shows its clock. The goal's words carry it (m:ss or Ns); with the bar shown alone
    (Settings > Screen) the clock still shows under the bar, red for the last 10 seconds */
 function goalClock(lbl) { const m = /(?:^|[^\d:])(\d{1,2}:\d{2})(?![\d:])|(?:^|[^\d])(\d{1,3})s\b/.exec(String(lbl || '')); return m ? (m[1] || m[2] + 's') : ''; }
+/* Testing 1 T1-03: once a room is over (cleared, lost or out of time) and its exits are being chosen, its countdown is spent: the goal
+   line drops the clock and says how the room ended, and the clock shows that outcome for three seconds (CLEARED, TIME UP or ROOM LOST)
+   instead of a red TIME 0s. Only the words change: the deadline, its penalty and the next room's clock are the game's own. */
+const GOAL_RES = { key: null, at: 0, txt: '' };
+function goalStrip(lbl) {   /* the label without its clock: "0s · DART HALL · RELIC" -> "DART HALL · RELIC", "BRAWL · WAVE 3/3 · 0s" -> "BRAWL · WAVE 3/3" */
+  const T = '(?:\\d{1,2}:\\d{2}(?![\\d:])|\\d{1,3}s\\b)', s0 = String(lbl || '');
+  for (const re of [new RegExp('^\\s*' + T + '\\s*·\\s*'), new RegExp('\\s*·\\s*' + T), new RegExp('(?:^|\\s)' + T)]) { const s1 = s0.replace(re, ''); if (s1 !== s0) return s1.trim(); }
+  return s0.trim();
+}
+function goalSettled(lbl) {
+  const over = (g.scene === 'area' || g.scene === 'room') && !!g.roomDone && !versus;
+  if (!over) { GOAL_RES.key = null; return null; }
+  const key = g.scene + '|' + (g.area || '') + '|' + g.areaRoom + '|' + g.step + '|' + g.roomsWon + '|' + g.roomsLost;
+  if (GOAL_RES.key !== key) {
+    const ck = goalClock(lbl), zero = !!ck && /^0(?::00|s)$/.test(ck);
+    GOAL_RES.key = key; GOAL_RES.at = performance.now(); GOAL_RES.txt = g.roomWon ? 'CLEARED' : zero ? 'TIME UP' : 'ROOM LOST';
+  }
+  const base = goalStrip(lbl);
+  return { lbl: (base ? base + ' · ' : '') + GOAL_RES.txt, clock: performance.now() - GOAL_RES.at < 3000 ? GOAL_RES.txt : '' };
+}
 function goalClockLow(ck) { if (!ck) return false; const p = /^(\d+):(\d{2})$/.exec(ck), n = p ? +p[1] * 60 + +p[2] : parseInt(ck, 10); return n <= 10; }
 function goalInfo() {
   if (versus) return {lbl:'THE CRAWL · '+liveP().length+' LEFT',f:liveP().length/g.ps.length,boss:false};
@@ -36069,9 +36132,10 @@ function updateHud() {
   });
   const bk = g.scene === 'hub' ? '' : buffList(p).map(b => '<i class="' + b[0] + '">' + b[1] + '</i>').join('');
   setHud('buffs', bk, el => { el.innerHTML = bk; });
-  const gi = goalInfo();
-  setHud('goalLbl', gi.lbl, el => { el.textContent = gi.lbl; });
-  { const ck = goalClock(gi.lbl); setHud('goalClock', ck, el => { el.textContent = ck ? 'TIME ' + ck : ''; el.classList.toggle('on', !!ck); el.classList.toggle('low', goalClockLow(ck)); }); }   // Audit 2 07.99
+  const gi = goalInfo(), gr = goalSettled(gi.lbl), glbl = gr ? gr.lbl : gi.lbl;
+  setHud('goalLbl', glbl, el => { el.textContent = glbl; });
+  { const ck = gr ? gr.clock : goalClock(gi.lbl), txt = gr ? ck : ck ? 'TIME ' + ck : '';   // Audit 2 07.99; Testing 1 T1-03: no spent clock once the room is over
+    setHud('goalClock', txt + (gr ? '|r' : ''), el => { el.textContent = txt; el.classList.toggle('on', !!txt); el.classList.toggle('low', !gr && goalClockLow(ck)); el.classList.toggle('done', !!gr); }); }
   setHud('goalfill', Math.round(gi.f * 200), el => { el.style.width = (gi.f * 100).toFixed(1) + '%'; });
   setHud('goal', gi.boss, el => { el.classList.toggle('boss', gi.boss); });
   const b = boss();
@@ -36430,7 +36494,20 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
 
-document.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => { ensureAudio(); startGame(+b.dataset.lv); }));
+/* Testing 1 T1-04: while a saved run waits, a Level button asks before a new run replaces it (Resume stays the first choice) */
+let NEW_RUN_LV = 0;
+function newRunAsk(lv) {
+  const box = $('newRunAsk'); if (!box) return false;
+  const o = typeof runLoad === 'function' ? runLoad() : null;
+  if (!o) { box.hidden = true; return false; }
+  NEW_RUN_LV = lv; box.hidden = false;
+  $('newRunTxt').textContent = 'Start a new run at Level ' + lv + '? Your saved run (Level ' + (o.level || 1) + ') will be replaced.';
+  $('newRunGo').textContent = 'Start Level ' + lv;
+  return true;
+}
+document.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => { ensureAudio(); if (!newRunAsk(+b.dataset.lv)) startGame(+b.dataset.lv); }));
+$('newRunGo').addEventListener('click', () => { const lv = NEW_RUN_LV || 1; $('newRunAsk').hidden = true; NEW_RUN_LV = 0; ensureAudio(); startGame(lv); });
+$('newRunKeep').addEventListener('click', () => { $('newRunAsk').hidden = true; NEW_RUN_LV = 0; });
 $('soundBtn').addEventListener('click', () => { S.on = !S.on; $('soundBtn').textContent = 'Sound: ' + (S.on ? 'On' : 'Off'); if (S.on) ensureAudio(); musPlay(S.on ? musicKey() : null); });
 $('resumeBtn').addEventListener('click', resumeGame);
 function musicLbl() { for (const id of ['musicBtn', 'musicBtn2']) $(id).textContent = 'Music: ' + (OPT.music ? 'On' : 'Off'); }
@@ -36689,6 +36766,143 @@ function project(x, y, z, out) {
   return out;
 }
 const scr = { x: 0, y: 0, vis: true };
+/* ---------- Testing 1 T1-01/T1-02: where the signs go on screen ----------
+   A gate's sign (a door you can take) shows where its door is in view, kept inside the screen; a gate whose door is off screen gets a
+   compact pointer at the screen's edge instead, on the line from your hero toward it, with the gate's name and an arrow, in the band
+   below the top bar and above the thumb controls; it slides along the edge clear of your hero and every other sign, and its arrow
+   points at the gate from wherever it ends up. A chip (a dial's symbol, a lift pad's
+   number) sits on its pad, sized to the space between the pads on screen, and steps above your hero when you stand on it. Every other
+   sign (the shop, the Personnel File, a puzzle's title) keeps clear of your hero, the chips, the gates' signs and each other, trying its
+   own spot first, then above, below, left and right. Nothing moves in the world: only where the words are drawn. */
+let SIGN_SAFE = null, SIGN_SAFE_N = 0;
+function signSafe(VW, VH) {
+  if (SIGN_SAFE && SIGN_SAFE.w === VW && SIGN_SAFE.h === VH && (SIGN_SAFE_N++ % 30)) return SIGN_SAFE;
+  let t = 6, cb = VH - 6;
+  const seen = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return null; const cs = getComputedStyle(el); return cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0 ? null : r; };
+  const hud = $('hud');
+  if (hud && !hud.classList.contains('hidden')) {
+    for (const el of [document.querySelector('#hud .top'), $('pauseBtn'), $('row2')]) { const r = seen(el); if (r && r.bottom < VH * 0.45) t = Math.max(t, r.bottom + 4); }
+    for (const el of [$('bAttack'), $('bDash'), $('bShoot'), $('stickBase')]) { const r = seen(el); if (r && r.top > VH * 0.45) cb = Math.min(cb, r.top - 6); }
+  }
+  /* a touch screen: the stick can open anywhere low on the left, so keep pointers out of the thumbs' band */
+  if (window.matchMedia && matchMedia('(pointer:coarse)').matches) cb = Math.min(cb, VH - Math.max(150, VH * 0.26));
+  SIGN_SAFE = { w: VW, h: VH, l: 6, r: VW - 6, t, cb: Math.max(t + 40, cb) };
+  return SIGN_SAFE;
+}
+function signHero(h) {
+  project(h.x, 0, h.z, scr); const fx = scr.x, fy = scr.y; project(h.x, 1.15, h.z, scr);
+  const hh = Math.max(18, fy - scr.y), hw = Math.max(18, hh * 0.62);
+  return { l: fx - hw / 2, r: fx + hw / 2, t: scr.y - 3, b: fy + 3, hero: true };
+}
+function signCue(s) {
+  const b = s.el.querySelector('b'), txt = b ? b.innerHTML : '', st = b ? b.getAttribute('style') || '' : '';
+  if (!s.cue) { s.cue = document.createElement('div'); s.cue.className = 'cue'; $('cues').appendChild(s.cue); }
+  if (s.cueT !== txt + '|' + st) {
+    s.cueT = txt + '|' + st; s.cue.style.borderColor = s.el.style.borderColor || '';
+    s.cue.innerHTML = '<svg class="ar" viewBox="0 0 10 10" style="' + st + '"><path d="M0.6 4 H5.2 V1.6 L9.6 5 L5.2 8.4 V6 H0.6 Z" fill="currentColor"/></svg><b style="' + st + '">' + txt + '</b>';
+    s.cueA = null;   /* a fresh arrow: turn it again */
+  }
+  return s.cue;
+}
+function signLayout(show, me) {
+  const list = g.signs || [], VW = window.innerWidth || 390, VH = window.innerHeight || 844;
+  if (!show) { for (const s of list) { s.el.style.display = 'none'; if (s.cue) s.cue.style.display = 'none'; } return; }
+  /* writes: project every sign, show it, size the chips; a gate's pointer is shown too, to be measured */
+  const live = [], chips = [];
+  for (const s of list) {
+    if (!s.el.isConnected) { if (s.cue) s.cue.style.display = 'none'; continue; }   /* replaced since; its entry stays */
+    project(s.x, s.y, s.z, scr); s.sx = scr.x; s.sy = scr.y; s.sv = scr.vis;
+    if (!s.lay) { s.lay = 1; s.el.style.marginLeft = '0px'; s.el.style.transform = 'none'; }
+    if (!s.sv && !s.gate) { s.el.style.display = 'none'; continue; }
+    s.el.style.display = s.chip ? 'flex' : 'block';
+    if (s.gate) signCue(s).style.display = 'flex';
+    if (s.chip) chips.push(s);
+    live.push(s);
+  }
+  if (chips.length) {
+    let m = Infinity;
+    for (let i = 0; i < chips.length; i++) for (let j = i + 1; j < chips.length; j++) m = Math.min(m, Math.max(Math.abs(chips[i].sx - chips[j].sx), Math.abs(chips[i].sy - chips[j].sy)));
+    const dz = Math.floor(clamp(isFinite(m) ? m - 2 : 26, 16, 26));   /* the chips' boxes fit between the pads (the larger of the two gaps on screen) */
+    for (const s of chips) if (s.dz !== dz) { s.dz = dz; s.el.style.setProperty('--dz', dz + 'px'); }
+  }
+  /* reads: sizes (one layout) */
+  for (const s of live) { s.ww = s.el.offsetWidth; s.hh = s.el.offsetHeight; if (s.cue) { s.cw = s.cue.offsetWidth; s.ch = s.cue.offsetHeight; } }
+  const S = signSafe(VW, VH), placed = [], hb = me && !me.dead ? signHero(me) : null;
+  if (hb) placed.push(hb);
+  const over = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+  const box = (l, t, w, h) => ({ l, t, r: l + w, b: t + h });
+  const put = (el, l, t) => { el.style.left = l.toFixed(1) + 'px'; el.style.top = t.toFixed(1) + 'px'; };
+  /* gates: the sign where its door is in view, else a pointer at the edge */
+  const cues = [];
+  for (const s of live) {
+    if (!s.gate) continue;
+    const w = s.ww, h = s.hh, ay = s.ay || 0;
+    const l = clamp(s.sx - w / 2, S.l, Math.max(S.l, S.r - w)), t = clamp(s.sy - ay * h, 2, Math.max(2, VH - 4 - h)), r0 = box(l, t, w, h);
+    /* in view and clear of the gates' signs already placed: the sign; otherwise (off screen, or pushed onto a neighbour's) its pointer */
+    if (s.sv && s.sx >= S.l && s.sx <= S.r && s.sy >= S.t && s.sy <= VH - 4 && !placed.some(q => !q.hero && over(r0, q))) {
+      put(s.el, l, t); s.cue.style.display = 'none'; s.mode = 'sign'; placed.push(r0);
+    } else { s.el.style.display = 'none'; s.mode = 'cue'; cues.push(s); }
+  }
+  /* chips: on their pads; one under your hero steps above its head */
+  for (const s of chips) {
+    if (!s.el.isConnected) continue;
+    const w = s.ww, h = s.hh; let l = s.sx - w / 2, t = s.sy - h / 2, up = false;
+    /* under your hero: above its head; pads closer than a chip: the later one steps just below (or just above, once lifted) */
+    for (let n = 0; n < 8; n++) {
+      const r = box(l, t, w, h);
+      if (hb && over(r, hb)) { t = Math.min(t, hb.t - h - 2); up = true; continue; }
+      const q = placed.find(o => o.chip && over(r, o)); if (!q) break;
+      t = up ? Math.min(t, q.t - h - 1) : q.b + 1;   /* once lifted, only further up */
+    }
+    s.px = l; s.py = t; put(s.el, l, t); placed.push(Object.assign(box(l, t, w, h), { chip: true }));
+  }
+  /* every other sign: its own spot, else the first free one around it (the last free choice is kept while it stays free) */
+  for (const s of live) {
+    if (s.gate || s.chip) continue;
+    const w = s.ww, h = s.hh, ay = s.ay || 0, x = s.sx, y = s.sy;
+    const c0 = [x - w / 2, y - ay * h], up = y - h - 6, dn = y + 6, lf = x - w - 8, rt = x + 8, mid = y - h / 2;
+    const spots = [c0, [c0[0], up], [c0[0], dn], [lf, mid], [rt, mid], [lf, up], [rt, up], [lf, dn], [rt, dn]];
+    /* then rings further out, so a free spot near its object is found whenever there is one */
+    for (let k = 2; k <= 4; k++) for (const [ux, uy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) spots.push([x - w / 2 + ux * k * (w / 2 + 8), y - h / 2 + uy * k * (h / 2 + 6)]);
+    /* the cost of a spot: how much of it lies over what is already placed, and far more if it leaves the screen */
+    const cost = (q) => { const r = box(q[0], q[1], w, h); let c = 0;
+      for (const o of placed) c += Math.max(0, Math.min(r.r, o.r) - Math.max(r.l, o.l)) * Math.max(0, Math.min(r.b, o.b) - Math.max(r.t, o.t)) * (o.hero || o.chip ? 6 : 1);
+      if (q[0] < 2 || q[0] + w > VW - 2 || q[1] < 2 || q[1] + h > VH - 2) c += 1e6; return c; };
+    let k = s.spot !== undefined && s.spot < spots.length && cost(spots[s.spot]) < 1 ? s.spot : -1;
+    if (k < 0) { let best = Infinity; spots.forEach((q, i) => { const c = cost(q); if (c < best - 0.5) { best = c; k = i; } }); }
+    s.crowd = cost(spots[k]) >= 1; s.spot = k;
+    const l = clamp(spots[k][0], 2, Math.max(2, VW - 2 - w)), t = clamp(spots[k][1], 2, Math.max(2, VH - 2 - h));
+    put(s.el, l, t); placed.push(box(l, t, w, h));
+  }
+  /* last, the pointers: on the line from your hero toward the gate, at the edge, then slid along the edge clear of everything above */
+  const cx = hb ? (hb.l + hb.r) / 2 : VW / 2, cy = hb ? (hb.t + hb.b) / 2 : VH / 2;
+  for (const s of cues) {
+    const w = s.cw, h = s.ch, L = S.l + w / 2, R = Math.max(L, S.r - w / 2), T = S.t + h / 2, B = Math.max(T, S.cb - h / 2);
+    let dx = s.sx - cx, dy = s.sy - cy; if (!s.sv) { dx = -dx; dy = -dy; }
+    let k = Infinity;
+    if (dx > 1e-6) k = Math.min(k, (R - cx) / dx); if (dx < -1e-6) k = Math.min(k, (L - cx) / dx);
+    if (dy > 1e-6) k = Math.min(k, (B - cy) / dy); if (dy < -1e-6) k = Math.min(k, (T - cy) / dy);
+    if (!isFinite(k) || k < 0) k = 0;
+    s.qx = clamp(cx + dx * k, L, R); s.qy = clamp(cy + dy * k, T, B);
+    s.edge = s.qx >= R - 0.5 || s.qx <= L + 0.5 ? 'side' : 'top';
+  }
+  /* in order around the screen, then pushed apart along their edge */
+  cues.sort((a, b) => (a.edge === b.edge ? (a.edge === 'side' ? a.qy - b.qy : a.qx - b.qx) : a.edge === 'top' ? -1 : 1));
+  for (const s of cues) {
+    const w = s.cw, h = s.ch, L = S.l + w / 2, R = Math.max(L, S.r - w / 2), T = S.t + h / 2, B = Math.max(T, S.cb - h / 2);
+    for (let n = 0; n < 12; n++) {
+      const r = box(s.qx - w / 2, s.qy - h / 2, w, h), hit = placed.find(q => over(r, q));
+      if (!hit) break;
+      if (s.edge === 'side') s.qy = hit.b + h / 2 + 3 <= B ? hit.b + h / 2 + 3 : hit.t - h / 2 - 3;
+      else s.qx = hit.r + w / 2 + 3 <= R ? hit.r + w / 2 + 3 : hit.l - w / 2 - 3;
+      s.qx = clamp(s.qx, L, R); s.qy = clamp(s.qy, T, B);
+    }
+    placed.push(box(s.qx - w / 2, s.qy - h / 2, w, h));
+    put(s.cue, s.qx - w / 2, s.qy - h / 2);
+    const a = Math.atan2(s.sy - s.qy, s.sx - s.qx) * 180 / Math.PI, ar = s.cue.firstChild;   /* the arrow is drawn pointing right */
+    if (ar && s.cueA !== Math.round(a)) { s.cueA = Math.round(a); ar.style.transform = 'rotate(' + s.cueA + 'deg)'; }
+  }
+}
 let HGUN_G = null, HGUN_M = null;
 function heroGun(sw) {
   let gn = sw.userData.gun;
@@ -37036,13 +37250,8 @@ function render() {
     if (box.classList.contains('tiny') !== tiny) box.classList.toggle('tiny', tiny);
   }
   else if (showSigns) { const box = $('signs'), tight = innerWidth < 480; if (box.classList.contains('tight') !== tight) box.classList.toggle('tight', tight); if (box.classList.contains('tiny')) box.classList.remove('tiny'); }
-  for (const s of (g.signs || [])) {
-    if (!showSigns) { s.el.style.display = 'none'; continue; }
-    if (s.door && signW && s.w !== signW) { s.w = signW; s.el.style.width = signW + 'px'; s.el.style.marginLeft = (-signW / 2) + 'px'; }
-    project(s.x, s.y, s.z, scr);
-    s.el.style.display = scr.vis ? 'block' : 'none';
-    s.el.style.left = scr.x.toFixed(1) + 'px'; s.el.style.top = scr.y.toFixed(1) + 'px';
-  }
+  for (const s of (g.signs || [])) if (showSigns && s.door && signW && s.w !== signW) { s.w = signW; s.el.style.width = signW + 'px'; }
+  signLayout(showSigns, versus && !versus.online ? null : g.me || p);   // Testing 1 T1-01/T1-02
   for (const P of POPS) {
     if (P.life <= 0) continue;
     const k = 1 - P.life / P.max;
@@ -38119,6 +38328,10 @@ const Online = (() => {
       c.room = room;
       text("netCode", code);
       text("netStatus", host ? "Waiting for friends…" : "Looking for the host…");
+      /* Testing 1 T1-05: how a friend gets into this quick Arena room, in the buttons' own words (not the PvP campaign's lobby) */
+      { const jh = $("netJoinHelp"), lb = (id, d) => { const e = $(id); return (e && e.textContent.replace(/\s+/g, " ").trim()) || d; };
+        const join = (($("netPin") || {}).closest && $("netPin").closest("label") ? $("netPin").closest("label").textContent : "").replace(/\s+/g, " ").trim() || "Join a friend’s room";
+        if (jh) { jh.hidden = !host; jh.textContent = host ? "Friends tap " + lb("friendsBtn", "Play with Friends!") + ", then " + lb("arenaOnlineBtn", "Arena · online") + " (not " + lb("onlineBtn", "PvP campaign · online") + "), type this code under " + join + " and tap " + lb("netJoin", "Join") + "." : ""; } }
       if (host) hostWire(c, resume);
       else guestWire(c);
       c.timer = setInterval(() => pulse(c), 16);

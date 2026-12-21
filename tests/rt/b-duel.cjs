@@ -4,15 +4,21 @@
 // No healing aid (MEDIC off): a Duel ends when one side is out, so the first hero to fall decides it.
 //   Duel 1: browser A hosts, B joins. A takes Barrage Halls, B Mothlight Hollow (both non-Crawl, seed 1022 offers both).
 //     01.15: both browsers agree on both non-Crawl rooms (foes, health, hazards, room rule, view, controls); a third browser plays the
-//     same zone solo; the zone's rule, foe families, view and control mode match solo, and the same stick input moves the hero the
-//     same distance (and the same shot input fires) in the Duel and in solo.
-//   Duel 2 (roles reversed): B hosts a new room, A joins (01.14). Both play to the end; both result screens agree on the winner.
+//     same zone solo; the zone's rule, foe families, view and control mode match solo.
+//     Testing 1 T1-06: shot and movement are measured apart from the game's own records (tests/rt/fire-measure.cjs, controls in
+//     tests/fire-measure.cjs). A shot counts only when a step played with the shot held moves the hero's own last-shot time, raises the
+//     Barrage counter and puts one of its own shots in flight (a reload or enemy shots cannot hide or fake one); withheld input must fire
+//     nothing. Movement is 30 played steps of stick from rest along the same line clear of tables and walls, against each hero's own
+//     game speed. The old measure (ammo or generic projectile count) is kept as a note only.
+//   Duel 2 (roles reversed): B hosts a new room, A joins (01.14); A takes Barrage Halls and is measured the same way as seat 2 under lag
+//     (seed 2046). Both play to the end; both result screens agree on the winner.
 //   01.16: lab lag on both browsers' WebRTC sends from Duel 2 on (60 ms +-20 each way, labelled). From Duel 2's result screens both
 //     players go back to the room lobby (guest: Lobby, host: Menu), the host starts again (lobby rematch), and that rematch is played
 //     to its end under lag: both result screens agree, nobody out of step.
 // Run: NODE_PATH=... CHROMIUM_PATH=... node tests/rt/b-duel.cjs <outdir> [commit]
 "use strict";
 const { lab, sleep } = require("./lab.cjs");
+const M = require("./fire-measure.cjs");
 const OUT = process.argv[2] || "/tmp/rt-duel", COMMIT = process.argv[3] || null;
 const WORLD = `({ scene: g.scene, area: g.area || null, room: g.areaRoom, kind: g.kind, step: g.step, view: g.view,
   rule: g.area && AREAS[g.area] && AREAS[g.area].rooms && g.ad && AREAS[g.area].rooms[g.ad.kind] ? AREAS[g.area].rooms[g.ad.kind].rule || null : null,
@@ -27,6 +33,94 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
   const L = await lab({ out: OUT, commit: COMMIT });
   const { check, note, rs, J, until, at, shot, ev } = L;
   const result = async (P) => JSON.parse(await ev(P, RESULT));
+  /* ---------- Testing 1 T1-06: shot and movement measured apart (tests/rt/fire-measure.cjs) ---------- */
+  const REST = "(() => { const h = g.p; return !!h && !h.dead && Math.hypot(h.vx || 0, h.vz || 0) < 0.05 && !(h.dashT > 0) && !!h.bh && h.ammo === h.ammoMax && !(h.bh.rel > 0) && !(g.countT > 0) && !g.ui; })()";
+  const input = (P, o) => P.evaluate((x) => Object.assign(window.__T.input, x), o);
+  /* the hero stands still with a full magazine (a fresh magazine for the shot) */
+  async function still(P, tag) {
+    await P.evaluate(() => { if (window.__pilot) window.__pilot.stop(); Object.assign(window.__T.input, { moveX: 0, moveY: 0, attack: false, shoot: false }); });
+    await until(async () => !!(await J(P, REST)), 30000, tag + " at rest with a full magazine");
+  }
+  let nT = 0;
+  /* a Duel page's own hero: traced inside the simulation, read once every step is confirmed. 30 steps of stick along `dir`, a stop,
+     24 steps of shot; the windows are counted in played steps (the input each step was played with), not in wall time */
+  async function measureDuel1(P, dir, tag) {
+    await still(P, tag);
+    const seat = await J(P, "g.p.seat"), key = "__fmD" + (nT++), f0 = await J(P, "RS.f");
+    await ev(P, M.traceJs(key, seat, f0 + 1, f0 + 1200));
+    const played = (sel) => J(P, `[...(window.${key} || new Map()).values()].filter(o => o.u !== null && (${sel})(window.__RS.T.dec(o.u))).length`);
+    await input(P, { moveX: dir.dx, moveY: dir.dz });
+    await until(async () => (await played("c => c.mag >= 0.9")) >= 30, 30000, tag + ": 30 steps played with the stick");
+    await input(P, { moveX: 0, moveY: 0 });
+    await until(async () => !!(await J(P, "Math.hypot(g.p.vx || 0, g.p.vz || 0) < 0.05")), 15000, tag + ": stopped");
+    const fS = await J(P, "RS.f");
+    await input(P, { shoot: true });
+    await until(async () => (await played("c => !!(c.shootHeld || c.shoot)")) >= 24, 30000, tag + ": 24 steps played with the shot");
+    await input(P, { shoot: false });
+    const fE = (await J(P, "RS.f")) + 12;
+    let r = null;
+    await until(async () => (r = await J(P, M.readJs(key, fE))).ready, 60000, tag + ": record settled");
+    const tr = r.tr.filter((o) => o.f <= fE);
+    const mv = M.move(tr, false, 30), fs = M.fires(tr, fS, fE), un = M.unasked(tr, false);
+    const p0 = tr[0], p2 = tr[tr.length - 1], eb = Math.max(0, ...tr.map((o) => o.eb || 0));
+    const s0 = tr.find((o) => o.f >= fS) || p0;
+    const dbg = M.fireParts(tr, fS - 1, fE);
+    const sum = { seat, steps: tr.length, dbg, shotStart: { f: s0.f, ammo: s0.ammo, max: s0.max, reload: s0.rel, dash: s0.dash }, move: mv, fires: fs.length, firstFire: fs[0] || null, unasked: un.length, enemyShotsSeen: eb,
+      old: { verdict: M.oldShot(p0, p2), ammo: [p0.ammo, p2.ammo], generic: [p0.gen, p2.gen] }, sources: [...new Set(tr.map((o) => o.src))], areas: [...new Set(tr.map((o) => o.area))] };
+    return { tr, mv, fs, un, sum };
+  }
+  /* the solo control: no rollback, so the page's own hero is traced after every simulation step the page plays, with the input that step
+     was played with; the same windows, counted in played steps */
+  async function measureSolo1(P, dir) {
+    await still(P, "solo");
+    const key = "__fmS" + (nT++);
+    await ev(P, M.soloTraceJs(key));
+    const steps = (sel) => J(P, `(window.${key} || []).filter(o => ${sel}).length`), n = () => J(P, `(window.${key} || []).length`);
+    await input(P, { moveX: dir.dx, moveY: dir.dz });
+    await until(async () => (await steps("o.mv >= 0.9")) >= 30, 30000, "solo: 30 steps played with the stick");
+    await input(P, { moveX: 0, moveY: 0 });
+    await until(async () => !!(await J(P, "Math.hypot(g.p.vx || 0, g.p.vz || 0) < 0.05")), 15000, "solo: stopped");
+    const fS = await n();
+    await input(P, { shoot: true });
+    await until(async () => (await steps("o.sh")) >= 24, 30000, "solo: 24 steps played with the shot");
+    await input(P, { shoot: false });
+    const fE = (await n()) + 12;
+    await until(async () => (await n()) > fE + 1, 15000, "solo: 12 more steps");
+    const tr = JSON.parse(await ev(P, M.soloStopJs(key))).filter((o) => o.f <= fE + 1);
+    const mv = M.move(tr, false, 30), fs = M.fires(tr, fS - 1, fE), un = M.unasked(tr, false);
+    const p0 = tr[0], p2 = tr[tr.length - 1], eb = Math.max(0, ...tr.map((o) => o.eb || 0));
+    const s0 = tr.find((o) => o.f >= fS - 1) || p0;
+    const dbg = M.fireParts(tr, fS - 1, fE);
+    const sum = { steps: tr.length, dbg, shotStart: { f: s0.f, ammo: s0.ammo, max: s0.max, reload: s0.rel, dash: s0.dash }, move: mv, fires: fs.length, firstFire: fs[0] || null, unasked: un.length, enemyShotsSeen: eb,
+      old: { verdict: M.oldShot(p0, p2), ammo: [p0.ammo, p2.ammo], generic: [p0.gen, p2.gen] } };
+    return { tr, mv, fs, un, sum };
+  }
+  /* a window that met a foe or a shot (not clear) or did not start from rest is measured again, up to three times, on a fresh line */
+  async function retry(fn, P, dir, tag) {
+    let r = null; const tries = [];
+    for (let k = 0; k < 3; k++) {
+      const d = k === 0 ? dir : (await J(P, M.clearDirsJs("g.p", 3.2)))[0] || dir;
+      r = await fn(P, d, tag); tries.push({ clear: r.mv.clear, rest: r.mv.rest, ok: r.mv.ok, fires: r.fs.length });
+      if (r.mv.ok && r.mv.clear && r.mv.rest && r.fs.length >= 1) break;
+    }
+    r.sum.tries = tries; return r;
+  }
+  const measureDuel = (P, dir, tag) => retry(measureDuel1, P, dir, tag);
+  /* a measure that could not finish (a hero lost, a window never reached) is a failed check, not the end of the run */
+  const guard = async (fn) => { try { return await fn(); } catch (e) { const why = String(e && e.message || e).slice(0, 200);
+    return { tr: [], mv: { ok: false, why }, fs: [], un: [], sum: { error: why } }; } };
+  const measureSolo = (P, dir) => retry((Q, d) => measureSolo1(Q, d), P, dir, "solo");
+  function shotChecks(tag, d, s) {
+    const old = (x) => (x.sum && x.sum.old) || null;
+    check("01.15", tag + ": a held shot is confirmed in the settled record (own last-shot time, Barrage counter, own shot in flight) and in solo", d.fs.length >= 1 && s.fs.length >= 1, { duel: d.sum.firstFire || d.sum.error, solo: s.sum.firstFire || s.sum.error, old: [old(d), old(s)] });
+    check("01.15", tag + ": withheld input fires nothing (no own shot without the shot held), in the Duel and in solo; enemy shots never count", d.tr.length > 0 && s.tr.length > 0 && d.un.length === 0 && s.un.length === 0, { duel: d.sum.unasked, solo: s.sum.unasked, enemyShots: [d.sum.enemyShotsSeen, s.sum.enemyShotsSeen] });
+    if (old(d) && old(s) && (old(d).verdict !== (d.fs.length >= 1) || old(s).verdict !== (s.fs.length >= 1))) note("T1-06: the old measure (ammo or generic projectile count) disagrees with the game's own record here", { duel: old(d), solo: old(s) });
+  }
+  function moveCheck(tag, d, s) {
+    const ok = d.mv.ok && s.mv.ok && d.mv.rest && s.mv.rest && d.mv.clear && s.mv.clear;
+    check("01.15", tag + ": over the same 30 played steps of stick from rest on a clear line, speed against the game's own speed for each hero agrees with solo within 5 %",
+      ok && Math.abs(d.mv.ratio - s.mv.ratio) <= 0.05, { duel: d.mv, solo: s.mv });
+  }
   async function duel(tag, hostP, guestP, routes, opts = {}) {
     const R = await L.room(2, /Match: Duel/, { pages: hostP && guestP ? [hostP, guestP] : undefined, labels: [tag + "-host", tag + "-guest"] });
     const [H, G] = R.pages;
@@ -52,23 +146,9 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
     note("duel zones", { host: [w0.area, w0.view, w0.rule, w0.bh, w0.en.length, w0.hz.length], guest: [w1.area, w1.view, w1.rule, w1.bh, w1.en.length, w1.hz.length] });
     check("01.15", "both browsers show the same Barrage Halls and Mothlight Hollow rooms: foes, health, positions, hazards, room rule, view", r.same && w0.area === "bullet" && w1.area === "swarm", { same: r.same, areas: [w0.area, w1.area] });
     await shot(A, "01-duel1-host-barrage-halls"); await shot(B, "01-duel1-guest-mothlight");
-    /* controls in the Duel: the host's pilot pauses, the same stick input for 1 s, then a shot */
+    /* controls in the Duel (Testing 1 T1-06): shot and movement are measured apart, from the game's own records (tests/rt/fire-measure.cjs).
+       The host's pilot pauses; the solo browser opens first so both heroes take the same clear straight line from rest. */
     await L.plan(A, { hold: true }); await sleep(400);
-    const ctl = async (P) => {
-      /* the same stick input toward the middle of the room for about half a second of game time, then a shot: speed is distance per game second */
-      const p0 = await J(P, "({ x: g.p.x, z: g.p.z, t: g.time, shots: g.bullets.length + (g.shots ? g.shots.length : 0), ammo: g.p.ammo })");
-      const d = Math.hypot(p0.x, p0.z) || 1;
-      await P.evaluate((m) => { window.__pilot.stop(); Object.assign(window.__T.input, { moveX: m[0], moveY: m[1], attack: false, shoot: false }); }, [-p0.x / d, -p0.z / d]);
-      await L.until(async () => (await J(P, "g.time")) - p0.t >= 0.5, 20000, "half a game second");
-      const p1 = await J(P, "({ x: g.p.x, z: g.p.z, t: g.time })");
-      await P.evaluate(() => Object.assign(window.__T.input, { moveX: 0, moveY: 0, shoot: true }));
-      await sleep(400);
-      await P.evaluate(() => Object.assign(window.__T.input, { shoot: false }));
-      const p2 = await J(P, "({ shots: g.bullets.length + (g.shots ? g.shots.length : 0), ammo: g.p.ammo, view: g.view, bh: !!g.p.bh })");
-      return { speed: Math.round(Math.hypot(p1.x - p0.x, p1.z - p0.z) / Math.max(1e-3, p1.t - p0.t) * 100) / 100, gameSecs: Math.round((p1.t - p0.t) * 100) / 100, shotFired: p2.ammo < p0.ammo || p2.shots > p0.shots, view: p2.view, bh: p2.bh };
-    };
-    const duelCtl = await ctl(A);
-    note("duel controls (host, Barrage Halls)", duelCtl);
     /* solo: a third browser plays the same zone alone */
     const S = await L.client("solo");
     /* the solo crossroads offers its own zones, so the solo run walks straight into Barrage Halls the game's own way (startArea) */
@@ -82,14 +162,26 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
     note("solo room opened with a Wager offer that lapsed first", wg);
     await sleep(1500);
     const solo = await J(S, WORLD);
-    const soloCtl = await ctl(S);
-    note("solo Barrage Halls", { view: solo.view, rule: solo.rule, bh: solo.bh, en: solo.en.map((e) => e[1]), ctl: soloCtl });
+    await still(A, "duel host"); await still(S, "solo");
+    const dirA = await J(A, M.clearDirsJs("g.p", 3.2)), dirS = await J(S, M.clearDirsJs("g.p", 3.2));
+    const dir1 = M.commonDir(dirA, dirS) || dirA[0];
+    note("T1-06 movement line", { common: !!M.commonDir(dirA, dirS), dir: dir1, clearForHost: dirA.length, clearForSolo: dirS.length });
+    /* the measured heroes are kept standing while they are measured (a Duel ends when one side is out); off again afterwards */
+    await L.medic(d1.pages, [0]);
+    L.aid("T1-06 controls only: while a hero is measured it is put back to full below 60% health (medic, the same step on both browsers), and the solo control's hero has health the room cannot take; both are off again before the Duel is played on");
+    await ev(S, "(g.p.maxHp = g.p.hp = 9999, 1)");
+    const duelM = await guard(() => measureDuel(A, dir1, "duel 1 host"));
+    const soloM = await guard(() => measureSolo(S, dir1));
+    await L.medicOff(d1.pages);
+    note("T1-06 duel 1 host (Barrage Halls), settled record", duelM.sum);
+    note("T1-06 solo control (Barrage Halls)", soloM.sum);
+    note("solo Barrage Halls", { view: solo.view, rule: solo.rule, bh: solo.bh, en: solo.en.map((e) => e[1]) });
     await shot(S, "02-solo-barrage-halls");
     const fam = (w) => [...new Set(w.en.map((e) => e[1].split("_")[0]))].sort().join();
     check("01.15", "the Duel's Barrage Halls room has solo's rule, foe families, view and control mode", w0.view === solo.view && w0.bh === solo.bh && fam(w0) === fam(solo) && (w0.rule || "") === (solo.rule || "") ,
       { duel: [w0.view, w0.bh, fam(w0), w0.rule], solo: [solo.view, solo.bh, fam(solo), solo.rule] });
-    check("01.15", "the same stick input moves the hero at the same speed (per game second) in the Duel and solo, and a shot fires in both", Math.abs(duelCtl.speed - soloCtl.speed) <= Math.max(0.3, soloCtl.speed * 0.12) && duelCtl.shotFired === soloCtl.shotFired && duelCtl.shotFired,
-      { duel: duelCtl, solo: soloCtl });
+    shotChecks("duel 1 host", duelM, soloM);
+    moveCheck("duel 1 host", duelM, soloM);
     await L.closePage(S);
     await L.pilot(A, { pick: 0, route: "bullet", buy: -1, rewards: ["level", "bless", "heart", "gold"] });
     /* play on with no healing aid until one side is out */
@@ -106,10 +198,28 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
 
     /* ================= Duel 2: roles reversed (the earlier guest hosts), under lab lag ================= */
     L.section("Duel 2 (roles reversed: B hosts), lab lag on");
-    const d2 = await duel("B", null, null, ["crawl", "swarm"], { lag: true, seed: 2044 });
+    /* Testing 1 T1-06: the guest takes Barrage Halls so the reversed seat is measured too; seed 2046 offers Crawl and Barrage Halls at the
+       opening (seed 2044, used before, offers Crawl only, so its guest's Mothlight route fell back to Crawl) */
+    const d2 = await duel("B", null, null, ["crawl", "bullet"], { lag: true, seed: 2046 });
     const [B2, A2] = d2.pages;
     const o2 = await Promise.all(d2.pages.map((P) => J(P, "({ me: RS.me, wid: RS.wid, ws: MW.ws.length, m: RS.mw.m })")));
     check("01.14", "duel 2 with roles reversed: the second browser hosts the room and plays seat 1; the first joins as seat 2", o2[0].me === 0 && o2[1].me === 1 && o2.every((x) => x.m === "duel" && x.ws === 2), o2);
+    /* T1-06 reversed seat: the guest (seat 2) in its own Barrage Halls, measured the same way, under lab lag, against the same solo control */
+    const inBh = await until(async () => { const q = await J(A2, "({ a: g.area || null, sc: g.scene, ui: g.ui, c: g.countT || 0, tr: g.trans || 0, w: !!g.wgOffer })"); return q.sc === "area" && q.a === "bullet" && !q.ui && !(q.c > 0) && q.tr <= 0 && !q.w; }, 240000, "duel 2 guest in Barrage Halls").then(() => true, () => false);
+    if (inBh) {
+      await sleep(1500);
+      await still(A2, "duel 2 guest");
+      const dirG = await J(A2, M.clearDirsJs("g.p", 3.2));
+      if (dirG.length) {
+        await L.medic(d2.pages, [1]);
+        const guestM = await guard(() => measureDuel(A2, M.commonDir(dirG, dirS) || dirG[0], "duel 2 guest"));
+        await L.medicOff(d2.pages);
+        note("T1-06 duel 2 guest (seat 2, Barrage Halls, lab lag), settled record", guestM.sum);
+        shotChecks("duel 2 guest (roles reversed, lab lag)", guestM, soloM);
+        moveCheck("duel 2 guest (roles reversed, lab lag)", guestM, soloM);
+      } else check("01.15", "duel 2 guest: a clear straight line for the movement measure", false, null);
+      await L.pilot(A2, { pick: 1, route: "bullet", buy: -1, rewards: ["level", "bless", "heart", "gold"] });
+    } else check("01.15", "duel 2 guest reached Barrage Halls for the reversed-seat measure", false, await L.pst(A2));
     const end2 = await toEnd(d2.pages, 900000, "duel 2");
     const res2 = await Promise.all(d2.pages.map(result));
     note("duel 2 result", res2);
