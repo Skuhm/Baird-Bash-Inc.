@@ -35,7 +35,7 @@ const touchOf = (w) => w < 1000;   /* the phone sizes run as touch screens (the 
   const layout = async (P) => { await frames(P); return J(P, AUDIT); };
   const layoutOk = (tag, r) => {
     check("T1-01", tag + ": no sign, chip or pointer overlaps another or the HUD, none covers the hero (gate signs included), none is cut off or off screen",
-      r.ov.length === 0 && r.hero.length === 0 && r.hud.length === 0 && r.outside.length === 0 && r.clipped.length === 0, { ov: r.ov, hero: r.hero, hud: r.hud, outside: r.outside, clipped: r.clipped });
+      r.ov.length === 0 && r.hero.length === 0 && r.hud.length === 0 && !(r.hudOv || []).length && r.outside.length === 0 && r.clipped.length === 0, { ov: r.ov, hero: r.hero, hud: r.hud, hudOv: r.hudOv, outside: r.outside, clipped: r.clipped });
     check("T1-02", tag + ": every gate is its own sign wholly on screen or its own edge pointer (matched by position), clear of the hero and the thumbs, pointing at it",
       r.gates.length > 0 && r.gates.every((x) => x.ok) && r.thumbs.length === 0, { gates: r.gates, thumbs: r.thumbs, faults: faults(r) });
   };
@@ -103,9 +103,16 @@ const touchOf = (w) => w < 1000;   /* the phone sizes run as touch screens (the 
       await until(async () => (await J(P, "g.ui")) === "pick", 20000, "opening pick");
       await ev(P, "choose(0); 1"); await sleep(1500);
       L.aid("the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)");
-      await ev(P, "enterArea('vault', 0); g.trans = 0; g.countT = 0; g.p.maxHp = g.p.hp = 9999; g.roomT = vaultLimit() - 1.5; 1");
+      await ev(P, "enterArea('vault', 0); g.trans = 0; 1");
+      /* Round 2: the room's Wager offer is declined first, as a player would; while it is open the room has not started, so an
+         earlier version could sample the clock standing at TIME 1s for its whole window (it failed that way once on 2926655 and once
+         on the candidate) */
+      await until(async () => { await ev(P, "if (typeof wgMine === 'function' && wgMine()) wgDecline(); 1"); return !(await J(P, "typeof wgMine === 'function' && !!wgMine()")) && !(await J(P, "g.ui")); }, 20000, "Wager offer answered");
+      await ev(P, "g.countT = 0; g.p.maxHp = g.p.hp = 9999; g.roomT = vaultLimit() - 1.5; 1");
       const clocks = [];
-      for (let i = 0; i < 40; i++) { clocks.push(await J(P, "({ c: document.getElementById('goalClock').classList.contains('on') ? document.getElementById('goalClock').textContent : '', over: !!g.roomDone, exits: !!g.exitOpen })")); if (clocks[clocks.length - 1].exits) break; await sleep(150); }
+      /* sampled until the exits open (at most 60 s): under a heavy load the game's clock runs slower than the wall clock, and 40
+         samples could end before the deadline was reached */
+      for (let i = 0, t0 = Date.now(); i < 600 && Date.now() - t0 < 60000; i++) { clocks.push(await J(P, "({ c: document.getElementById('goalClock').classList.contains('on') ? document.getElementById('goalClock').textContent : '', over: !!g.roomDone, exits: !!g.exitOpen })")); if (clocks[clocks.length - 1].exits) break; await sleep(150); }
       await until(async () => !!(await J(P, "g.exitOpen")), 20000, "exits open");
       await sleep(800);
       const r = await layout(P);
@@ -117,7 +124,7 @@ const touchOf = (w) => w < 1000;   /* the phone sizes run as touch screens (the 
       await until(async () => { const s = await J(P, "({ sc: g.scene, tr: g.trans, a: g.area })"); return s.sc === "area" && s.a === "vault" && s.tr <= 0; }, 20000, "next vault room");
       await ev(P, "g.countT = 0; g.p.maxHp = g.p.hp = 9999; const R = g.ad.relic; if (R) { R.st = 1; R.k = 0; g.p.x = 0; g.p.z = D - 0.9; } 1");
       /* a won room offers its reward first (a pick); take the first, then the exits open */
-      await until(async () => { const u = await J(P, "({ ui: g.ui, ex: !!g.exitOpen })"); if (u.ui === "pick") await ev(P, "choose(0); 1"); return u.ex; }, 30000, "exits after the win");
+      await until(async () => { const u = await J(P, "({ ui: g.ui, ex: !!g.exitOpen })"); if (u.ui === "pick") await ev(P, "choose(0); 1"); await ev(P, "if (typeof wgMine === 'function' && wgMine()) wgDecline(); 1"); return u.ex && !u.ui; }, 30000, "exits after the win");
       await sleep(800);
       const r2 = await layout(P);
       check("T1-03", "375x667 relic delivered: the clock says CLEARED, not a spent TIME", /CLEARED|^$/.test(await J(P, "document.getElementById('goalClock').textContent")), null);

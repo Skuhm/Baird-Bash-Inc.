@@ -13,11 +13,11 @@
 //     Testing 1 Round 2: a shot counts only when the decoded input of that exact step is known and held; a shot-like step with its own
 //     input missing voids the observation, which is sampled again (never counted, never excused by the step before). Movement windows
 //     are compared only when matched (fire-measure.cjs matched()): the solo control's hero takes the Duel hero's own kit (the same
-//     Inspiration, picked from the game's own offer) and starts where the Duel hero stands (solo is a separate page: moving its hero is a
-//     labelled aid that cannot touch the Duel), both walk the same heading clear of tables and walls for both, from rest, for the same
-//     30 accepted steps, on the same area, room and floor. A retry takes a fresh matched pair (both windows again, a new common heading
-//     from the new spot, up to four compared pairs, both windows walked at the same time); an unmatched pair is reported with its
-//     reasons and never compared. Every try is kept in the record.
+//     Inspiration, picked from the game's own offer); both heroes stand on one spot that is open floor with a heading clear of tables
+//     and walls in both rooms (the Duel hero moved there inside the shared simulation at the same step on both Duel browsers, the solo
+//     hero put there on its own page: labelled aids), and both walk that heading at the same time, from rest, for the same 30 accepted
+//     steps, on the same area, room and floor. A retry takes a fresh matched pair from another such spot (up to four compared pairs);
+//     an unmatched pair is reported with its reasons and never compared. Every try is kept in the record.
 //   Duel 2 (roles reversed): B hosts a new room, A joins (01.14); A takes Barrage Halls and is measured the same way as seat 2 under lag
 //     (seed 2046). Both play to the end; both result screens agree on the winner.
 //   01.16: lab lag on both browsers' WebRTC sends from Duel 2 on (60 ms +-20 each way, labelled). From Duel 2's result screens both
@@ -95,7 +95,7 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
   async function shotRetry(fn) {
     let r = null; const tries = [];
     for (let k = 0; k < 3; k++) {
-      r = await fn(); tries.push({ valid: r.valid, fires: r.fs.length, unconfirmed: r.sum.unconfirmed.length, unknown: r.sum.unknown.length });
+      r = await fn(k); tries.push({ valid: r.valid, fires: r.fs.length, unconfirmed: r.sum.unconfirmed.length, unknown: r.sum.unknown.length, spot: r.spot || null });
       if (r.valid && r.fs.length >= 1) break;
     }
     r.sum.tries = tries; return r;
@@ -134,23 +134,57 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
      not open floor in the solo room */
   const placeSolo = (S, at) => J(S, `(() => { const r = TUNE.pR + 0.05; if (Math.abs(${at.x}) > W - r || Math.abs(${at.z}) > D - r || propAt(${at.x}, ${at.z}, r)) return false;
     g.p.x = ${at.x}; g.p.z = ${at.z}; g.p.vx = g.p.vz = 0; return true; })()`);
-  /* the Duel hero walks somewhere else (its own stick, 24 steps toward its widest clear direction), for a fresh matched pair */
-  async function moveOn(P, tag) {
-    const ds = await J(P, M.clearDirsJs("g.p", 3.2)); const d = ds[Math.floor(ds.length / 2)] || ds[0]; if (!d) return false;
-    await moveDuel1(P, d, tag + " (moving on)"); return true;
+  /* spots that are open floor, with a heading clear of tables and walls, in a page's room (a grid every 0.5) */
+  const SPOTS = `(() => { const r = TUNE.pR + 0.05, out = [], free = (x, z, dx, dz) => { for (let s = 0; s <= 3.2; s += 0.1) { const X = x + dx * s, Z = z + dz * s;
+      if (Math.abs(X) > W - r || Math.abs(Z) > D - r || propAt(X, Z, r)) return false; } return true; };
+    for (let x = -W + 1; x <= W - 1; x += 0.5) for (let z = -D + 1; z <= D - 1; z += 0.5) { const hs = [];
+      for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, dx = Math.round(Math.sin(a) * 1e6) / 1e6, dz = Math.round(Math.cos(a) * 1e6) / 1e6; if (free(x, z, dx, dz)) hs.push(i); }
+      if (hs.length) out.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, hs]); } return out; })()`;
+  /* Round 2: before a shot window the hero stands on open floor and the page's pointer (which aims a desktop player's shots) is put on
+     a heading clear of tables and walls, so the hero's own shot is seen in flight; a shot fired point-blank into a table dies the step
+     it is made and could not be confirmed. Try k takes another spot. pages: the Duel's browsers (the hero is moved inside the shared
+     simulation at the same step on both), or null for the solo page (its hero is put there) */
+  async function faceOpen(P, pages, k) {
+    await still(P, "shot setup");
+    const here = await J(P, SPOT), all = (await J(P, SPOTS)).filter((q) => q[2].length >= 3).sort((a, b) => Math.hypot(a[0] - here.x, a[1] - here.z) - Math.hypot(b[0] - here.x, b[1] - here.z));
+    const q = all[Math.min(all.length - 1, k * Math.max(1, Math.floor(all.length / 6)))]; if (!q) return null;
+    if (pages) {
+      const seat = await J(P, "g.p.seat"), F = Math.ceil(((await L.frame(pages)) + 60) / 4) * 4;
+      await L.atF(pages, F, `{ for (const h of g.ps) if (h.seat === ${seat} && (h.mwH === undefined || h.mwH === g.mwW)) { h.x = ${q[0]}; h.z = ${q[1]}; h.vx = h.vz = 0; h.kvx = h.kvz = 0; } }`);
+      await until(async () => (await J(P, "RS.f")) > F + 8, 30000, "moved to the shot spot");
+    } else await J(P, `(() => { g.p.x = ${q[0]}; g.p.z = ${q[1]}; g.p.vx = g.p.vz = 0; return 1; })()`);
+    await still(P, "shot setup");
+    const i = q[2][Math.floor(q[2].length / 2)], a = i * Math.PI / 8;
+    const o = await J(P, `(() => { const o = {}; project(g.p.x + ${Math.sin(a)} * 2.5, 0.5, g.p.z + ${Math.cos(a)} * 2.5, o); return o; })()`);
+    await P.mouse.move(o.x, o.y); await sleep(200);
+    return { x: q[0], z: q[1], heading: i };
   }
-  /* a matched movement pair: the Duel window and the solo window taken under the same conditions. Up to four compared pairs (eight
-     spots at most), each a fresh pair; every try is kept. The two windows are walked at the same time, the solo hero put back on the
-     Duel hero's spot just before its walk, so nothing in the solo room can move it between placing and walking */
-  async function matchedMove(P, S, tag) {
+  /* a matched movement pair: the Duel window and the solo window taken under the same conditions. The two rooms of one zone can
+     differ in their tables, so the pair is taken from a spot that is open floor with a common heading clear of tables and walls in
+     both rooms: the Duel hero is moved there inside the shared simulation (the same step on both Duel browsers) and the solo hero
+     is put there (solo page only); both then walk that heading at the same time, from rest. Up to four compared pairs, each a fresh
+     spot (from the nearest outward); every try is kept. */
+  async function matchedMove(P, S, tag, pages) {
     const tries = []; let last = null, pairs = 0;
-    for (let k = 0; k < 8 && pairs < 4; k++) {
-      await still(P, tag); await still(S, "solo");
+    await still(P, tag); await still(S, "solo");
+    const seat = await J(P, "g.p.seat"), here = await J(P, SPOT);
+    const dS = await J(P, SPOTS), sS = await J(S, SPOTS), sMap = new Map(sS.map((q) => [q[0] + "," + q[1], q[2]]));
+    const both = dS.map((q) => ({ x: q[0], z: q[1], h: q[2].filter((i) => (sMap.get(q[0] + "," + q[1]) || []).includes(i)) })).filter((q) => q.h.length)
+      .sort((a, b) => Math.hypot(a.x - here.x, a.z - here.z) - Math.hypot(b.x - here.x, b.z - here.z));
+    note(tag + ": spots open in both rooms with a common clear heading", { duel: dS.length, solo: sS.length, both: both.length });
+    for (let k = 0; k < both.length && pairs < 4; k += Math.max(1, Math.floor(both.length / 6))) {
+      const q = both[k];
+      const F = Math.ceil(((await L.frame(pages)) + 60) / 4) * 4;
+      await L.atF(pages, F, `{ for (const h of g.ps) if (h.seat === ${seat} && (h.mwH === undefined || h.mwH === g.mwW)) { h.x = ${q.x}; h.z = ${q.z}; h.vx = h.vz = 0; h.kvx = h.kvz = 0; } }`);
+      await until(async () => (await J(P, "RS.f")) > F + 8, 30000, tag + ": moved to the spot");
+      await still(P, tag);
       const at = await J(P, SPOT);
-      if (!(await placeSolo(S, at))) { tries.push({ k, why: ["the Duel hero's spot is not open floor in the solo room"], at }); await moveOn(P, tag); continue; }
+      if (Math.hypot(at.x - q.x, at.z - q.z) > 0.05) { tries.push({ k, why: ["the Duel hero did not stay on the spot"], at, spot: q }); continue; }
+      if (!(await placeSolo(S, at))) { tries.push({ k, why: ["the spot is not open floor in the solo room"], at }); continue; }
       await sleep(300); await still(S, "solo");
-      const dir = M.commonDir(await J(P, M.clearDirsJs("g.p", 3.2)), await J(S, M.clearDirsJs("g.p", 3.2)));
-      if (!dir) { tries.push({ k, why: ["no heading clear of tables and walls for both heroes from this spot"], at }); await moveOn(P, tag); continue; }
+      const dirs = await J(P, M.clearDirsJs("g.p", 3.2)), sdirs = await J(S, M.clearDirsJs("g.p", 3.2));
+      const dir = M.commonDir(dirs, sdirs);
+      if (!dir) { tries.push({ k, why: ["no heading clear of tables and walls for both heroes from this spot"], at }); continue; }
       pairs++;
       const [d, s0] = await Promise.all([moveDuel1(P, dir, tag), (async () => { await placeSolo(S, at); return moveSolo1(S, dir); })()]);
       const m = M.matched(d.mv, s0.mv, dir);
@@ -237,10 +271,11 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
     note("solo control for duel 1: kit", { duel: sc1.kit, solo: sc1.skit, restarts: sc1.tries, wagerLapsed: sc1.wager });
     const solo = await J(S, WORLD);
     L.aid("T1-06 controls only: while a hero is measured (and its solo control set up) both seats' heroes are put back to full below 60% health (medic, the same step on both browsers), and the solo control's hero has health the room cannot take; both are off again before the Duel is played on");
-    L.aid("T1-06 matched movement: the solo control's hero is put where the Duel hero stands (the solo page only), then both walk the same heading");
-    const duelS = await guard(() => shotRetry(() => shotDuel1(A, "duel 1 host")), NOSHOT);
-    const soloS = await guard(() => shotRetry(() => shotSolo1(S)), NOSHOT);
-    const mm1 = await guard(() => matchedMove(A, S, "duel 1 host"), { ok: false, tries: [] });
+    L.aid("T1-06 shots: before each shot window the hero is put on open floor (in the Duel inside the shared simulation, at the same step on both browsers) and that page's pointer, which aims a desktop player's shots, on a heading clear of tables and walls; a retry takes another spot");
+    L.aid("T1-06 matched movement: the Duel hero is moved, inside the shared simulation at the same step on both Duel browsers, to a spot that is open floor with a heading clear of tables and walls in both rooms; the solo hero is put on the same spot (solo page only); then both walk that heading");
+    const duelS = await guard(() => shotRetry(async (k) => { const spot = await faceOpen(A, d1.pages, k); return Object.assign(await shotDuel1(A, "duel 1 host"), { spot }); }), NOSHOT);
+    const soloS = await guard(() => shotRetry(async (k) => { const spot = await faceOpen(S, null, k); return Object.assign(await shotSolo1(S), { spot }); }), NOSHOT);
+    const mm1 = await guard(() => matchedMove(A, S, "duel 1 host", d1.pages), { ok: false, tries: [] });
     await L.medicOff(d1.pages);
     note("T1-06 duel 1 host (Barrage Halls), shot, settled record", duelS.error ? { error: duelS.error } : duelS.sum);
     note("T1-06 solo control (Barrage Halls), shot", soloS.sum);
@@ -284,9 +319,9 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
       await L.medic(d2.pages, [0, 1]);
       const sc2 = await soloFor(A2, "duel2");
       note("solo control for duel 2: kit", { duel: sc2.kit, solo: sc2.skit, restarts: sc2.tries, wagerLapsed: sc2.wager });
-      const guestS = await guard(() => shotRetry(() => shotDuel1(A2, "duel 2 guest")), NOSHOT);
-      const solo2S = await guard(() => shotRetry(() => shotSolo1(sc2.S)), NOSHOT);
-      const mm2 = await guard(() => matchedMove(A2, sc2.S, "duel 2 guest"), { ok: false, tries: [] });
+      const guestS = await guard(() => shotRetry(async (k) => { const spot = await faceOpen(A2, d2.pages, k); return Object.assign(await shotDuel1(A2, "duel 2 guest"), { spot }); }), NOSHOT);
+      const solo2S = await guard(() => shotRetry(async (k) => { const spot = await faceOpen(sc2.S, null, k); return Object.assign(await shotSolo1(sc2.S), { spot }); }), NOSHOT);
+      const mm2 = await guard(() => matchedMove(A2, sc2.S, "duel 2 guest", d2.pages), { ok: false, tries: [] });
       await L.medicOff(d2.pages);
       note("T1-06 duel 2 guest (seat 2, Barrage Halls, lab lag), shot, settled record", guestS.error ? { error: guestS.error } : guestS.sum);
       note("T1-06 duel 2 solo control, shot", solo2S.sum);

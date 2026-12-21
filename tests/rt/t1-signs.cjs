@@ -69,13 +69,32 @@ const GOTO_LAMP = `(() => {
   const Bag = () => ({ n: 0, bad: [], gates: 0, hints: 0, votes: 0, cues: 0, signs: 0, dups: 0 });
   const read = async (P, bag, tag, o = {}) => {
     const r = await audit(P, o.frames);
+    /* on a walk, a service's screen that opened as the hero reached its mat ends the walk there (not a sign reading) */
+    if (o.menuEnds && (r.state.menu.length || r.state.ui)) { bag.menus = (bag.menus | 0) + 1; r.menuHit = true; return r; }
     const f = faults(r, o); bag.n++;
+    /* a reading counts only on the screen a player would see there: no menu over it (Round 2: the rendered screenshots showed an
+       earlier version reading under the Wager offer and under a co-op guest's Inspiration pick); a room reading also needs its exits */
+    if (r.state.menu.length || (r.state.ui && !o.ui)) f.push("a menu is open over the screen: " + JSON.stringify(r.state));
+    if (o.room && (!r.state.ex || !r.state.rd)) f.push("not a room-exit screen: " + JSON.stringify(r.state));
     if (r.hint) bag.hints++; if (r.vote) bag.votes++; if (r.dup.length) bag.dups++;
     bag.gates = Math.max(bag.gates, r.gates.length); bag.cues += r.gates.filter((x) => x.mode === "cue").length; bag.signs += r.gates.filter((x) => x.mode === "sign").length;
     if (f.length) bag.bad.push(tag + ": " + f.join(" | "));
     return r;
   };
-  const verdict = (id, name, bag, extra = true, info = {}) => check(id, name + " (" + bag.n + " readings)", bag.n > 0 && bag.bad.length === 0 && extra, Object.assign({ faults: bag.bad.slice(0, 4), nBad: bag.bad.length }, info));
+  /* both co-op screens free of menus: each player answers their own pick (and declines a Wager offer), the same for a stable second */
+  const settle = async (Ps, what, cond = "true") => {
+    let calm = 0;
+    await until(async () => {
+      let ok = true;
+      for (const P of Ps) {
+        const u = await J(P, "g.ui"); if (u === "pick") await ev(P, "choose(0); 1"); else if (u === "shop") await ev(P, "leaveShop(); 1");
+        await ev(P, "if (typeof wgMine === 'function' && wgMine()) wgDecline(); 1");
+        if (!(await J(P, "!g.ui && !(g.trans > 0) && !['pick','shop','wager','breakroom','lostfound','rnd','lounge','mystery','personnel','result','pause'].some(id => { const e = document.getElementById(id); return e && !e.classList.contains('hidden'); }) && (" + cond + ")"))) ok = false;
+      }
+      calm = ok ? calm + 1 : 0; return calm >= 6;
+    }, 45000, what);
+  };
+  const verdict = (id, name, bag, extra = true, info = {}) => check(id, name + " (" + bag.n + " readings" + (bag.menus ? "; " + bag.menus + " walk(s) ended where a service's screen opened" : "") + (bag.taken ? "; " + bag.taken + " walk(s) ended where the game took an exit" : "") + ")", bag.n > 0 && bag.bad.length === 0 && extra, Object.assign({ faults: bag.bad.slice(0, 4), nBad: bag.bad.length }, info));
   const hub = async (P) => until(async () => { const s = await J(P, "({ sc: g.scene, ui: g.ui, tr: g.trans })"); return s.sc === "hub" && !s.ui && s.tr <= 0; }, 30000, "hub");
   /* walk the hero (moved a step at a time along the straight path, as walking there would) reading the screen at each step */
   const walk = async (P, bag, tag, x, z, n = 8, o = {}) => {
@@ -85,18 +104,28 @@ const GOTO_LAMP = `(() => {
       /* in a room: if the game took an exit during the walk (a trap knocked the hero onto a pad), the walk ends there; that reading is
          not a sign reading (the exits are gone by the game's own rule) and is counted apart */
       if (o.room && !(await J(P, "!!(g.rdoors && g.rdoors.length) && !g.doorTaken && !(g.trans > 0)"))) { bag.taken = (bag.taken | 0) + 1; return false; }
+      /* in a hub: a step onto a service's mat opens its screen (shop, Break Room, R&D); that walk ends there, the screen is closed as a
+         player leaving it would, and it is counted apart (not a sign reading) */
+      if (!o.room) { const r = await read(P, bag, tag + " step " + k, Object.assign({}, o, { menuEnds: true })); if (r.menuHit) { await closeMenu(P); return false; } continue; }
       await read(P, bag, tag + " step " + k, o);
     }
     return true;
   };
   /* the game's own input: the stick held for ms, reading while the hero moves */
   const drive = async (P, bag, tag, mx, mz, ms) => {
+    const p0 = await home(P);
     await P.evaluate((o) => Object.assign(window.__T.input, o), { moveX: mx, moveY: mz });
-    const end = Date.now() + ms; let k = 0;
-    while (Date.now() < end) { await read(P, bag, tag + " " + (k++), { frames: 1 }); }
+    const end = Date.now() + ms; let k = 0, menu = false;
+    while (Date.now() < end) {
+      /* walking onto a service's mat opens its screen: that walk ends there (counted apart, not a sign reading) */
+      if ((await read(P, bag, tag + " " + (k++), { frames: 1, menuEnds: true })).menuHit) { menu = true; break; }
+    }
     await P.evaluate(() => Object.assign(window.__T.input, { moveX: 0, moveY: 0 }));
-    await sleep(250); await read(P, bag, tag + " stopped");
+    await sleep(250);
+    if (!menu && (await read(P, bag, tag + " stopped", { menuEnds: true })).menuHit) menu = true;
+    if (menu) { await closeMenu(P); await backTo(P, p0); await sleep(300); }
   };
+  async function closeMenu(P) { await ev(P, "(() => { const u = g.ui; if (u === 'shop') leaveShop(); else if (u === 'break') leaveBreak(); else if (u === 'rnd') leaveRnd(); else if (u === 'lounge') leaveLounge(); else if (u === 'mys') leaveMystery(); else if (u === 'pf') pfClose(); return 1; })()"); await sleep(150); }
   const toMapHub = async (P, puzzle, fresh) => {
     for (let t = 0; t < 24; t++) {
       if (fresh) await ev(P, "(() => { SEEN.clear(); localStorage.removeItem('bb_seen'); return 1; })()");
@@ -161,6 +190,7 @@ const GOTO_LAMP = `(() => {
         if (want("moving") || !ONLY) {
           const mv = Bag();
           for (const [mx, mz, nm] of [[1, 0, "right"], [0, -1, "up"], [-1, 0, "left"], [0, 1, "down"]]) await drive(P, mv, "moving " + nm, mx, mz, 700);
+          if (mv.menus) note(tz + ": a stick walk reached the shop's mat and the shop opened; that walk ended there and the shop was closed (the readings before it count)", { walks: mv.menus, readings: mv.n });
           verdict("T1-01/T1-02", tz + " the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown", mv);
           await backTo(P, spawn); await sleep(300);
         }
@@ -262,13 +292,17 @@ const GOTO_LAMP = `(() => {
         await until(async () => (await J(P, "g.ui")) === "pick", 20000, "opening pick");
         await ev(P, "choose(0); 1"); await sleep(1500);
         L.aid("the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)");
-        await ev(P, "enterArea('vault', 0); g.trans = 0; g.countT = 0; g.p.maxHp = g.p.hp = 9999; g.roomT = vaultLimit() - 1.5; 1");
+        await ev(P, "enterArea('vault', 0); g.trans = 0; 1");
+        /* the room's Wager offer is declined as a player would (Round 2: earlier runs read the exits with the offer still open) */
+        await until(async () => { await ev(P, "if (typeof wgMine === 'function' && wgMine()) wgDecline(); 1"); return !(await J(P, "typeof wgMine === 'function' && !!wgMine()")) && !(await J(P, "g.ui")); }, 20000, "Wager offer answered");
+        await ev(P, "g.countT = 0; g.p.maxHp = g.p.hp = 9999; g.roomT = vaultLimit() - 1.5; 1");
         /* the clock is set again if the room was still starting when it was first set (a slow page); the state is kept if it never opens */
         { let k = 0; try { await until(async () => { if (++k % 40 === 0) await ev(P, "if (!g.exitOpen && g.scene === 'area' && g.area === 'vault') g.roomT = Math.max(g.roomT || 0, vaultLimit() - 1.5); 1"); return !!(await J(P, "g.exitOpen && !!g.rdoors")); }, 60000, "exits open"); }
           catch (e) { throw Error(e.message + " " + JSON.stringify(await J(P, "({ sc: g.scene, a: g.area, tr: g.trans, ui: g.ui, t: g.roomT, lim: vaultLimit(), dn: !!g.roomDone, ex: !!g.exitOpen, rd: !!g.rdoors })"))); } }
         await sleep(900);
+        await until(async () => (await J(P, "!(g.bannerT > 0) && !g.ui")), 15000, "the room's banner gone and no menu open");
         const ro = Bag(); let spot = await home(P);
-        await read(P, ro, "timed out: exits");
+        await read(P, ro, "timed out: exits", { room: true });
         await shot(P, "vault-timeout-" + sz);
         for (const t of await gateTargets(P)) { if (!(await walk(P, ro, "timed out: toward " + t.n, t.x, t.z, 8, { room: true }))) break; await backTo(P, spot); await sleep(120); }
         if (ro.taken) note(tz + ": during a timed-out walk the game took an exit (a trap knocked the hero onto its pad); the readings before it count, the walk ended there", { readings: ro.n });
@@ -280,8 +314,10 @@ const GOTO_LAMP = `(() => {
         await until(async () => { const s = await J(P, "({ sc: g.scene, tr: g.trans, a: g.area })"); return s.sc === "area" && s.a === "vault" && s.tr <= 0; }, 20000, "next vault room");
         await ev(P, "g.countT = 0; g.p.maxHp = g.p.hp = 9999; const R = g.ad.relic; if (R) { R.st = 1; R.k = 0; g.p.x = 0; g.p.z = D - 0.9; } 1");
         await until(async () => { const u = await J(P, "({ ui: g.ui, ex: !!g.exitOpen && !!g.rdoors })"); if (u.ui === "pick") await ev(P, "choose(0); 1"); return u.ex; }, 30000, "exits after the win");
-        await sleep(900); spot = await home(P);
-        await read(P, ro2, "cleared: exits");
+        await sleep(900);
+        await until(async () => { if ((await J(P, "g.ui")) === "pick") await ev(P, "choose(0); 1"); await ev(P, "if (typeof wgMine === 'function' && wgMine()) wgDecline(); 1"); return !!(await J(P, "!(g.bannerT > 0) && !g.ui && !!g.exitOpen && !!g.rdoors")); }, 20000, "the room's banner gone, no menu open, exits offered");
+        spot = await home(P);
+        await read(P, ro2, "cleared: exits", { room: true });
         await shot(P, "vault-win-" + sz);
         for (const t of await gateTargets(P)) { if (!(await walk(P, ro2, "cleared: toward " + t.n, t.x, t.z, 8, { room: true }))) break; await backTo(P, spot); await sleep(120); }
         if (ro2.taken) note(tz + ": during a cleared-room walk the game took an exit (a trap knocked the hero onto its pad); the readings before it count", { readings: ro2.n });
@@ -319,7 +355,9 @@ const GOTO_LAMP = `(() => {
           note(tag + ": shared run id for the dials", { sid, started });
           await until(async () => (await Promise.all([H, G].map((P) => L.rs(P, "RS.on && RS.n === 2")))).every(Boolean), 30000, "co-op run on");
           await until(async () => { for (const P of [H, G]) if ((await J(P, "g.ui")) === "pick") await ev(P, "choose(0); 1"); return (await Promise.all([H, G].map((P) => J(P, "g.scene === 'hub' && !g.ui && !(g.trans > 0)")))).every(Boolean); }, 60000, "both at the opening crossroads");
-          await sleep(3000);
+          await sleep(1500);
+          await settle([H, G], "both screens at the crossroads with no menu open, each player's own Inspiration picked", "g.scene === 'hub' && !!g.insp");
+          await sleep(1500);
           const cross = Bag();
           for (const [P, who] of [[H, "host"], [G, "guest"]]) { await read(P, cross, who + " opening crossroads"); await shot(P, "coop-" + hw + "-" + who + "-cross"); }
           verdict("T1-02", tag + ": the shared opening crossroads on both screens", cross);
@@ -355,6 +393,7 @@ const GOTO_LAMP = `(() => {
           /* each player answers their own reward pick (as the round 1 co-op check does), then the exits open on both */
           await until(async () => { for (const P of [H, G]) { const u = await J(P, "g.ui"); if (u === "pick") await ev(P, "choose(0); 1"); else if (u === "shop") await ev(P, "leaveShop(); 1"); }
             return (await Promise.all([H, G].map((P) => J(P, "!!g.exitOpen && !!(g.rdoors && g.rdoors.length) && !g.ui && !(g.trans > 0)")))).every(Boolean); }, 60000, "exits open on both").catch(() => {});
+          await settle([H, G], "both screens at the exits with no menu open", "!!g.exitOpen && !!(g.rdoors && g.rdoors.length)").catch(() => {});
           await sleep(1200);
           const ex = Bag();
           for (const [P, who] of [[H, "host"], [G, "guest"]]) { await read(P, ex, who + " exits after the deadline"); await shot(P, "coop-" + hw + "-" + who + "-exits"); }

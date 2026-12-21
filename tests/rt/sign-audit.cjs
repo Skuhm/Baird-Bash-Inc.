@@ -13,7 +13,8 @@
 //          exactly one of: its sign wholly on screen, or its own edge pointer on screen whose arrow points at that gate and whose
 //          words are the gate's whole name.
 // Checks the caller makes from the result: nothing overlaps anything else, nothing covers the hero (gate signs included), nothing
-// covers the HUD, nothing leaves the screen, no sign's or pointer's words are cut off, every gate is represented, and on a touch
+// covers the HUD, the hint, the vote line and the network line cover neither each other nor the rest of the HUD (hudOv, Round 2
+// after the rendered screens were inspected), nothing leaves the screen, no sign's or pointer's words are cut off, every gate is represented, and on a touch
 // screen no pointer sits in the lowest quarter (the thumbs' band).
 "use strict";
 
@@ -71,6 +72,10 @@ const AUDIT = `(() => {
     for (const h of hud) if (over(a, h)) hudHit.push(a.k + ':' + a.name + ' / ' + h.name);
     if (touch && a.k === 'cue' && a.b > VH * 0.75 + 1) thumbs.push(a.name);
     for (let j = i + 1; j < items.length; j++) if (over(a, items[j])) ov.push(a.k + ':' + a.name + ' / ' + items[j].k + ':' + items[j].name); }
+  /* the overlays that come and go (the hint, the vote line, the network line) must not cover each other or the rest of the HUD */
+  const hudOv = [], OVL = ['hint', 'vote', 'network'];
+  for (let i = 0; i < hud.length; i++) for (let j = i + 1; j < hud.length; j++) { const a = hud[i], b = hud[j];
+    if ((OVL.includes(a.name) || OVL.includes(b.name)) && over(a, b)) hudOv.push(a.name + ' / ' + b.name); }
   /* every gate the game offers here, matched to its own sign by position */
   const gl = [];
   if (g.scene === 'hub' && g.doors) for (const d of g.doors) gl.push({ x: d.x, z: -D + 1.25 });
@@ -95,8 +100,9 @@ const AUDIT = `(() => {
   const sp = g.route && g.route.sp, chips = (g.secDialEls || []).filter(e => e.isConnected).map((e, k) => ({ txt: e.textContent, want: sp ? CampaignSecrets.SYMBOLS[sp.dials[k]] : null, size: Math.round(e.getBoundingClientRect().width) }));
   const code = CampaignSecrets.PUZZLES.dials.code.map(i => CampaignSecrets.SYMBOLS[i]).join('');
   const hintEl = Q('#hint'), voteEl = Q('#voteBar');
-  const state = { sc: g.scene, ui: g.ui || null, tr: Math.round((g.trans || 0) * 100) / 100, rd: g.rdoors ? g.rdoors.length : 0, ex: !!g.exitOpen, area: g.area || null };
-  return { state, vw: VW, vh: VH, touch, ov, hero: heroHit, hud: hudHit, outside, clipped, thumbs, gates, dup, chips, code, n: items.length, hb: hb && [hb.l, hb.t, hb.r, hb.b].map(Math.round),
+  const menu = ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'personnel', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].filter(id => { const e = document.getElementById(id); return e && !e.classList.contains('hidden') && e.getClientRects().length > 0; });
+  const state = { sc: g.scene, ui: g.ui || null, menu, tr: Math.round((g.trans || 0) * 100) / 100, rd: g.rdoors ? g.rdoors.length : 0, ex: !!g.exitOpen, area: g.area || null };
+  return { state, vw: VW, vh: VH, touch, ov, hero: heroHit, hud: hudHit, hudOv, outside, clipped, thumbs, gates, dup, chips, code, n: items.length, hb: hb && [hb.l, hb.t, hb.r, hb.b].map(Math.round),
     hint: shown(hintEl) ? hintEl.textContent : '', vote: shown(voteEl) ? voteEl.textContent : '', hudNames: hud.map(h => h.name), dials: typeof secPuzzleHere === 'function' && !!secPuzzleHere('dials'),
     items: items.map(i => i.k + ':' + i.name + '@' + [i.l, i.t, i.r, i.b].map(Math.round).join(',')) };
 })()`;
@@ -107,6 +113,7 @@ function faults(r, o = {}) {
   if (r.ov.length) f.push("overlap: " + r.ov.join("; "));
   if (r.hero.length) f.push("covers the hero: " + r.hero.join("; "));
   if (r.hud.length) f.push("covers the HUD: " + r.hud.join("; "));
+  if (r.hudOv && r.hudOv.length) f.push("HUD over HUD: " + r.hudOv.join("; "));
   if (r.outside.length) f.push("off screen: " + r.outside.join("; "));
   if (r.clipped.length) f.push("words cut off: " + r.clipped.join("; "));
   if (r.thumbs.length) f.push("pointer in the thumbs' band: " + r.thumbs.join("; "));

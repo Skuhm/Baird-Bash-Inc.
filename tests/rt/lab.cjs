@@ -147,15 +147,21 @@ async function lab(opts = {}) {
   };
   /* test aid, the same on every client at the same steps: every 2 s a hero of these seats (all when null) below 60% health in their own
      run is put back to full, so the simple pilot lives long enough to show what the check needs */
+  /* Round 2: the medic's seats and its end are scheduled for one future step on every browser (window.__medSch), never read from a
+     page variable that each browser sets at its own moment: a heal that one browser made and the other did not put the two
+     simulations out of step under a heavy load */
   L.medic = async (pages, seats = null) => {
     const F = Math.ceil(((await L.frame(pages)) + 120) / 120) * 120;
     for (const P of pages)
-      await ev(P, `(() => { window.__medS = ${JSON.stringify(seats)}; if (window.__medOn) return; window.__medOn = 1; const A = window.__RB.atF = window.__RB.atF || {};
-        const heal = () => { const S = window.__medS; if (S === 'off') return; for (const q of g.ps) if (q.seat >= 0 && (!S || S.indexOf(q.seat) >= 0) && !q.dead && !q.down && !q.mwOut && (q.mwH === undefined || q.mwH === g.mwW) && q.hp < q.maxHp * 0.6) { q.hp = q.maxHp; window.__medN = (window.__medN | 0) + 1; } };
-        for (let f = ${F}; f < ${F} + 120 * 4000; f += 120) { const prev = A[f]; A[f] = () => { if (prev) prev(); heal(); }; } })()`);
+      await ev(P, `(() => { (window.__medSch = window.__medSch || []).push([${F}, ${JSON.stringify(seats)}]); if (window.__medOn) return; window.__medOn = 1; const A = window.__RB.atF = window.__RB.atF || {};
+        const heal = (f) => { let S = 'off'; for (const [at, s] of window.__medSch) if (at <= f) S = s; if (S === 'off') return; for (const q of g.ps) if (q.seat >= 0 && (!S || S.indexOf(q.seat) >= 0) && !q.dead && !q.down && !q.mwOut && (q.mwH === undefined || q.mwH === g.mwW) && q.hp < q.maxHp * 0.6) { q.hp = q.maxHp; window.__medN = (window.__medN | 0) + 1; } };
+        for (let f = ${F}; f < ${F} + 120 * 4000; f += 120) { const prev = A[f], ff = f; A[f] = () => { if (prev) prev(); heal(ff); }; } })()`);
     L.aid("medic: heroes below 60% health are put back to full every 2 s, at the same step on every browser");
   };
-  L.medicOff = (pages) => Promise.all(pages.map((P) => ev(P, "window.__medS = 'off'")));
+  L.medicOff = async (pages) => {
+    const F = Math.ceil(((await L.frame(pages)) + 120) / 120) * 120;
+    await Promise.all(pages.map((P) => ev(P, `(() => { (window.__medSch = window.__medSch || []).push([${F}, 'off']); return 1; })()`)));
+  };
   L.health = (pages) => Promise.all(pages.map(async (P) => ({ who: P.label, ...(await L.J(P, "({ on: RS.on, desync: RS.desync | 0, err: RS.err || '', fin: !!RS.fin })")), errors: P.errors.length })));
   L.healthy = (h) => h.every((x) => (x.on || x.fin) && !x.desync && !x.err && !x.errors);
   /* the room host makes a room, picks the mode, and the others join by its code; returns the pages and a start() */

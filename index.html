@@ -36101,7 +36101,7 @@ function buffList(p) {
 function updateHud() {
   const p = g.p; if (!p) return;
   miniHud(p);
-  { const vt = voteText(); setHud('voteBar', vt, el => { el.textContent = vt; el.classList.toggle('on', !!vt); }); }
+  { const vt = voteText(); setHud('voteBar', vt, el => { el.textContent = vt; el.classList.toggle('on', !!vt); }); voteSpot(); }
   setHud('hearts', p.hp + '/' + p.maxHp, () => {
     const f = Math.max(0, p.hp) / p.maxHp * 100;
     $('hpfill').style.width = f + '%'; $('hplag').style.width = f + '%';
@@ -36795,7 +36795,7 @@ function signKeep() {
       let l, t, r, b;
       if (text) { SIGN_RG.selectNodeContents(el); l = t = Infinity; r = b = -Infinity; for (const q of SIGN_RG.getClientRects()) if (q.width > 0.5 && q.height > 0.5) { l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); } if (!(r > l)) continue; }
       else { const q = el.getBoundingClientRect(); if (!(q.width > 0.5 && q.height > 0.5)) continue; l = q.left; t = q.top; r = q.right; b = q.bottom; }
-      out.push({ l: l - pad, t: t - pad, r: r + pad, b: b + pad, keep: true });
+      out.push({ l: l - pad, t: t - pad, r: r + pad, b: b + pad, keep: true, sel });
     }
   }
   /* the hero's own mini health bar (above its head) and ammo count (below its feet) follow the hero and are placed after the signs
@@ -36806,6 +36806,27 @@ function signKeep() {
     if (amE && !HUDO.shots && g.view !== 'side') { project(G.position.x, G.position.y, G.position.z, scr); const w = Math.max(amE.offsetWidth, 60), h = Math.max(amE.offsetHeight, 12); out.push({ l: scr.x - w / 2 - pad, t: scr.y + 14 - h / 2 - pad, r: scr.x + w / 2 + pad, b: scr.y + 14 + h / 2 + pad, keep: true }); }
   }
   return out;
+}
+/* Testing 1 Round 2: the vote line keeps clear of what this screen draws over the game (a two-line hint on a narrow phone, and the
+   network line on a landscape phone, reached it). It stays centred, at its own height when that is clear, else where it already
+   moved to while that stays clear, else the nearest clear height; nothing about the vote itself changes */
+const VOTE_DEF = {};
+function voteSpot() {
+  const vb = $('voteBar'); if (!vb) return;
+  if (!vb.classList.contains('on')) { if (vb.style.bottom) vb.style.bottom = ''; return; }
+  const VW = innerWidth, VH = innerHeight, key = VW + 'x' + VH;
+  if (!vb.style.bottom) VOTE_DEF[key] = parseFloat(getComputedStyle(vb).bottom) || 0;
+  const def = VOTE_DEF[key]; if (def === undefined) { vb.style.bottom = ''; return; }
+  SIGN_RG.selectNodeContents(vb); let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const q of SIGN_RG.getClientRects()) if (q.width > 0.5 && q.height > 0.5) { l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); }
+  if (!isFinite(l)) return;
+  const h = b - t, cur = vb.style.bottom ? parseFloat(vb.style.bottom) : def, keep = signKeep().filter(k => k.sel && k.sel !== '#voteBar');
+  const free = (bot) => { const tt = VH - bot - h - 2, bb = VH - bot + 2; if (tt < 4 || bb > VH - 4) return false; return !keep.some(k => l - 2 < k.r && k.l < r + 2 && tt < k.b && k.t < bb); };
+  let at = free(def) ? def : free(cur) ? cur : null;
+  for (let d = 2; at === null && d < VH; d += 2) { if (free(def + d)) at = def + d; else if (free(def - d)) at = def - d; }
+  if (at === null) at = def;
+  const want = at === def ? '' : Math.round(at) + 'px';
+  if (vb.style.bottom !== want) vb.style.bottom = want;
 }
 /* the band the edge pointers use: below the top bar (or whatever sits at the top) and above the thumb controls */
 function signSafe(VW, VH) {
@@ -36946,12 +36967,16 @@ function signLayout(show, me) {
     if (dy > 1e-6) k = Math.min(k, (B - cy) / dy); if (dy < -1e-6) k = Math.min(k, (T - cy) / dy);
     if (!isFinite(k) || k < 0) k = 0;
     s.qx = clamp(cx + dx * k, L, R); s.qy = clamp(cy + dy * k, T, B);
+    /* Round 2: a pointer keeps a little way off its own gate's point, so its arrow always has a direction (a gate whose point lies at
+       the band's edge put the pointer right on it); it then sits short of the gate, on the way from your hero */
+    s.near = s.sv ? Math.max(w, h) / 2 + 14 : 0;
+    if (s.near && Math.hypot(s.qx - s.sx, s.qy - s.sy) < s.near) { const d = Math.hypot(dx, dy) || 1; s.qx = clamp(s.sx - dx / d * s.near, L, R); s.qy = clamp(s.sy - dy / d * s.near, T, B); }
   }
   /* nearest gates first (the one most likely to be walked to keeps its best place) */
   cues.sort((a, b) => Math.hypot(a.sx - cx, a.sy - cy) - Math.hypot(b.sx - cx, b.sy - cy));
   for (const s of cues) {
     const w = s.cw, h = s.ch, L = S.l + w / 2, R = Math.max(L, S.r - w / 2), T = S.t + h / 2, B = Math.max(T, S.cb - h / 2);
-    const ok = (x, y) => { const r = box(x - w / 2, y - h / 2, w, h); return r.l >= 2 && r.t >= 2 && r.r <= VW - 2 && r.b <= VH - 2 && !placed.some(q => over(r, q)); };
+    const ok = (x, y) => { const r = box(x - w / 2, y - h / 2, w, h); return r.l >= 2 && r.t >= 2 && r.r <= VW - 2 && r.b <= VH - 2 && !placed.some(q => over(r, q)) && !(s.near && Math.hypot(x - s.sx, y - s.sy) < s.near); };
     let best = ok(s.qx, s.qy) ? [s.qx, s.qy] : null;
     if (!best) {   /* along the band's edges, nearest first; failing that, anywhere inside the band */
       const cand = [];
