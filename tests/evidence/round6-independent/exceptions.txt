@@ -1,0 +1,270 @@
+lifecycle-sweep reset
+PASS C every write refused from the j-th on (the page closes), then the next two pages refuse their 1st, 2nd, 3rd, 1st and 2nd, 2nd and 3rd, or all writes: atomic in every saved and in-memory state, then exactly the clean result
+PASS C only the profile save failing (the waiting lists still written), from its j-th write on (4 saves), then the next two pages' saves failing at their 1st, 2nd, 3rd, 1st and 2nd, 2nd and 3rd, or every save: atomic in every saved and in-memory state, then exactly the clean result
+PASS C a refused write, then a crash after each write of the recovery page: atomic, then exactly the clean result
+
+teams-shared 1
+FAILED {"errors":["threw timeout waiting for P1 buys a Visitor Pass for the team"],"notes":["{\"plan\":{\"pick\":0,\"route\":\"swarm\",\"want\":[1,0,0,0],\"price\":20,\"rewards\":[\"gold\",\"charm\",\"bless\",\"level\"]},\"last\":{\"ui\":null,\"scene\":\"area\",\"mode\":\"play\",
+
+tries5 1
+FAIL placement duelS: mouse.move throws after the spot and heading are chosen: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails {"tries":[{"k":0,"valid":false,"fires":0,"unco
+FAIL placement duelS: the hero's move to the chosen spot throws: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails {"tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"un
+FAIL placement soloS: mouse.move throws after the spot and heading are chosen: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails {"tries":[{"k":0,"valid":false,"fires":0,"unco
+FAIL placement soloS: the hero's move to the chosen spot throws: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails {"tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"un
+FAIL placement guestS: mouse.move throws after the spot and heading are chosen: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails {"tries":[{"k":0,"valid":false,"fires":0,"unc
+FAIL placement guestS: the hero's move to the chosen spot throws: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails {"tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"u
+FAIL placement solo2S: mouse.move throws after the spot and heading are chosen: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails {"tries":[{"k":0,"valid":false,"fires":0,"unc
+FAIL placement solo2S: the hero's move to the chosen spot throws: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails {"tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"u
+
+net5 1
+FAIL history: a profile installed after that traffic does not certify it: report() with no further traffic fails and keeps the eight default sends {"ok":true,"unconfigured":[],"stats":{"H1|H2":{"sent":8,"lost":0,"relay":0,"n":8,"min":37.8971377936272,"max":46.58365416426184,"sum"
+FAIL history: eight more sends under the profile are its own (undefined sent, delays undefined to undefined ms), and the earlier default sends still fail the report {"ok":true,"unconfigured":[],"stats":{"H1|H2":{"sent":16,"lost":0,"relay":0,"n":16,"min":1,"max":46.58365416426184,
+FAIL history: the pair's record shows the default segment (8 sent) before the profile's segment (8 sent) null
+FAIL history: a profile installed before any traffic: report() passes, undefined sends of its own, delays undefined to undefined ms inside undefined {"ok":true,"unconfigured":[],"stats":{"I1|I2":{"sent":300,"lost":11,"relay":0,"n":289,"min":48.09535256944248,"max":71.999174625685
+FAIL history: a declared transition (a second useProfile on the pair): the later profile's report passes, lists the earlier profile's 50 sends as before its window and counts only its own 200 {"ok":true,"unconfigured":[],"stats":{"J1|J2":{"sent":250,"lost":0,"relay":0,"n":250,"mi
+FAIL history: the earlier profile's report judges its closed window alone: its 50 sends, delays 1 ms, no fault {"ok":false,"unconfigured":[],"stats":{"J1|J2":{"sent":250,"lost":0,"relay":0,"n":250,"min":1,"max":139.90233771447032,"sum":16160.497652820683,"mean":64.64}},"lossOk":t
+FAIL history: a link cut and restored during the profile is listed as a cut and does not fail it (undefined sends of its own around the cut, 0 cut segment) {"ok":true,"unconfigured":[],"stats":{"K1|K2":{"sent":200,"lost":17,"relay":0,"n":183,"min":32.140465096836095,"max":47.8445
+FAIL history: a link set to other values during the profile without a new useProfile fails the report (an undeclared change, its 20 sends listed) {"ok":false,"unconfigured":[],"stats":{"M1|M2":{"sent":40,"lost":0,"relay":0,"n":40,"min":1,"max":90,"sum":1820,"mean":45.5}},"lossOk"
+FAIL history: drawn delays outside the profile's range fail the report (undefined to undefined ms against undefined) {"ok":false,"unconfigured":[],"stats":{"Q1|Q2":{"sent":30,"lost":0,"relay":0,"n":30,"min":32.06490275736769,"max":47.5924250403835,"sum":1192.9687673435585,"mean":
+
+hf 130
+FAIL [T1-01] flat 568x320 machine Roboto Bold, real line boxes: condition established before counting (NotoSans-Bold (system); 4 lines, 0 reported with no height, 4 measured; words painted at [12,154,159,223]; own box [12,150,159.34,222] under the centred stick [30,130,142,242];
+FAIL [T1-01] flat 568x320 machine Roboto Bold, real line boxes: the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (29 readings, 22 held, 6 painted readings) {"faults":[],"nBad":0,"errors":[]}
+FAIL [T1-01] flat 568x320 machine Roboto Bold, flat line boxes (aid): condition established before counting (NotoSans-Bold (system); 4 lines, 4 reported with no height, 0 measured; words painted at [12,154,159,223]; own box [12,150,159.34,222.73] under the centred stick [30,130,1
+FAIL [T1-01] flat 568x320 machine Roboto Bold, flat line boxes (aid): the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (29 readings, 22 held, 6 painted readings) {"faults":[],"nBad":0,"errors":[]}
+FAIL [T1-01] flat 480x320 machine Roboto, flat line boxes (aid): condition established before counting (NotoSans-Bold (system); 5 lines, 5 reported with no height, 0 measured; words painted at [12,154,132,241]; own box [12,150,132.58,240.73]; aid flattened 462 boxes) {"fonts":["N
+FAIL [T1-01] flat 480x320 machine Roboto, flat line boxes (aid): the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (29 readings, 22 held, 6 painted readings) {"faults":[],"nBad":0,"errors":[]}
+FAIL [T1-01] flat 480x320 machine Roboto, flat line boxes (aid), longer hint 1: condition established before counting (NotoSans-Bold (system); 9 lines, 9 reported with no height, 0 measured; words painted at [12,154,135,310]; own box [12,150,134.63,312.73]; aid flattened 1257 box
+FAIL [T1-01] flat 480x320 machine Roboto, flat line boxes (aid), longer hint 1: the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (29 readings, 22 held, 6 painted readings) {"faults":[],"nBad":0,"errors":[]}
+FAIL [T1-01] flat 480x320 machine Roboto, flat line boxes (aid), longer hint 2: condition established before counting (NotoSans-Bold (system); 6 lines, 6 reported with no height, 0 measured; words painted at [12,154,141,259]; own box [12,150,141.13,258.73]; aid flattened 1857 box
+FAIL [T1-01] flat 480x320 machine Roboto, flat line boxes (aid), longer hint 2: the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (29 readings, 22 held, 6 painted readings) {"faults":[],"nBad":0,"errors":[]}
+FAIL [T1-01] flat 480x320 machine DejaVu Sans: condition established before counting (NotoSans-Bold (system); 5 lines, 0 reported with no height, 5 measured; words painted at [12,154,132,241]; own box [12,150,132.58,240]; no aid) {"fonts":["NotoSans-Bold (system)"],"lines":5,"fla
+FAIL [T1-01] flat 480x320 machine DejaVu Sans: the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (29 readings, 22 held, 6 painted readings) {"faults":[],"nBad":0,"errors":[]}
+
+dh 1
+FAIL [run] could not finish: page.evaluate: Target crashed
+
+oldteams-shared 1
+FAILED {"errors":["threw timeout waiting for P1 buys a Visitor Pass for the team"],"notes":["{\"plan\":{\"pick\":0,\"route\":\"swarm\",\"want\":[1,0,0,0],\"price\":20,\"rewards\":[\"gold\",\"charm\",\"bless\",\"level\"]},\"last\":{\"ui\":null,\"scene\":\"area\",\"mode\":\"play\",
+
+undef5 1
+FAIL no undefined name is used: 'dialStick' at line 37160
+
+undef4 1
+FAIL no undefined name is used: 'dialStick' at line 37060
+
+servicesc51 1
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and the friend has its 8 gold, the host's gold is unchanged {"g0":[[4,4],[4,4]],"g1":[{"gold":[6,14],"done":true},{"gold":[6,14],"done":true}]}
+
+wkbad 1
+FAIL {
+
+shimStock 1
+FAIL reliable channel at 60 +-20 ms lab lag: undefined of undefined delivered, undefined out of send order {"open":false}
+FAIL reliable channel at 80 +-60 ms lab lag: undefined of undefined delivered, undefined out of send order {"open":false}
+
+signs 1
+1562s FAIL [run] could not finish: Error: timeout: the room's banner gone and no menu open
+
+direct 1
+page.evaluate: Target crashed
+
+relay 1
+Error: timeout s.ledger.players[2].visit Watching P2 · 25 HP · 8 shots · 1 alive · 20 gold
+
+rndr6-1 1
+FAIL [R&D, 2 clients, link break] both clients in step, nobody dropped [{"desync":3,"err":"","drop":"in,in","f":1430},{"desync":3,"err":"","drop":"in,in","f":1439}]
+
+audit3-browser 1
+FAIL A3-06 phone 390x844: with a valid checkpoint (a solo map run saved at its opening shop, the page reloaded) the button is drawn with its text and can be clicked, and a real click resumes that run {"made":{"ck":true,"rid":"rmxz043a84zraqg.0","at":-1},"valid":{"display":"block"
+FAIL A3-06 desktop 1280x800: with a valid checkpoint (a solo map run saved at its opening shop, the page reloaded) the button is drawn with its text and can be clicked, and a real click resumes that run {"made":{"ck":true,"rid":"rmxz08l9kfgtqg.0","at":-1},"valid":{"display":"bloc
+FAILED 5/7
+
+duel2 1
+FAILED {"errors":["threw timeout waiting for the guest buys a Bounty Notice"],"notes":["{\"plan\":{\"pick\":2,\"route\":\"crawl\",\"buy\":-1,\"rewards\":[\"bless\",\"level\",\"heart\"]},\"esc\":0,\"trail\":[\"room/0// g17 t247\",\"room/1// g17 t317\",\"room/1/pick/ g34 t493\",\"r
+
+pvpve 1
+FAILED {"errors":["threw timeout waiting for the shared run reaches its second room"],"notes":["{\"plan\":{\"pick\":0,\"route\":\"crawl\"},\"last\":{\"ui\":null,\"scene\":\"room\",\"mode\":\"play\",\"x\":-3.2049958764292046,\"z\":-9.55817767607126,\"hp\":100,\"out\":null,\"home\"
+
+oldpvpve 1
+FAILED {"errors":["threw timeout waiting for the shared run reaches its second room"],"notes":["{\"plan\":{\"pick\":0,\"route\":\"crawl\"},\"last\":{\"ui\":null,\"scene\":\"room\",\"mode\":\"play\",\"x\":-0.9222088939963309,\"z\":-4.838612160337862,\"hp\":50,\"out\":null,\"home\"
+
+rndc5-5 1
+FAIL [R&D, 2 clients, link break] both clients in step, nobody dropped [{"desync":3,"err":"","drop":"in,in","f":1190},{"desync":3,"err":"","drop":"in,in","f":1187}]
+
+rndr6-5 1
+FAIL [R&D, 2 clients, link break] both clients in step, nobody dropped [{"desync":1,"err":"","drop":"in,in","f":1293},{"desync":1,"err":"","drop":"in,in","f":1312}]
+
+encc5-26 1
+FAIL [Encounter, 2 clients] both clients have the same encounter in the same place [null,null]
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (0 here) {"g0":[[4,4],[4,4]],"g1":[{"gold":[4,4],"done":false,"f":853},{"gold":[4,4],"done"
+FAIL [Encounter, 2 clients] each player's own Personnel File records it once, on their own client [{"enc":0,"learned":0,"clue":false},{"enc":0,"learned":0,"clue":false}]
+
+encr6-26 1
+FAIL [Encounter, 2 clients] both clients have the same encounter in the same place [null,null]
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (0 here) {"g0":[[4,4],[4,4]],"g1":[{"gold":[4,4],"done":false,"f":879},{"gold":[4,4],"done"
+FAIL [Encounter, 2 clients] each player's own Personnel File records it once, on their own client [{"enc":0,"learned":0,"clue":false},{"enc":0,"learned":0,"clue":false}]
+
+saveblank 1
+FAIL V2 Chromium: a Workshop purchase the account has not answered (its writes hang) and this device refused: not called saved, and leaving asks; the visible, enabled Save now button, clicked once by the browser with storage given back on that click, holds it (80 shards, Old Purs
+FAILED 5/6
+
+whyr6-26 1
+FAIL [Encounter, 2 clients] both clients have the same encounter in the same place [null,null]
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (0 here) {"g0":[[4,4],[4,4]],"g1":[{"gold":[4,4],"done":false,"f":820},{"gold":[4,4],"done"
+FAIL [Encounter, 2 clients] each player's own Personnel File records it once, on their own client [{"enc":0,"learned":0,"clue":false},{"enc":0,"learned":0,"clue":false}]
+
+hfRetry 130
+ok   [T1-01] flat 720x400 machine DejaVu Sans, longer hint 2: condition established before counting (DejaVuSans-Bold (system); 5 lines, 0 reported with no height, 5 measured; words painted at [12,152,195,227]; own box [12,150,194.91,225]; no aid)
+ok   [T1-01] flat 720x400 machine DejaVu Sans, longer hint 2: the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (29 readings, 22 held, 6 painted readings)
+ok   [T1-01] flat 720x400 machine DejaVu Sans: no page error
+
+whyc5-26 1
+FAIL [Encounter, 2 clients] both clients have the same encounter in the same place [null,null]
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (0 here) {"g0":[[4,4],[4,4]],"g1":[{"gold":[4,4],"done":false,"f":837},{"gold":[4,4],"done"
+FAIL [Encounter, 2 clients] each player's own Personnel File records it once, on their own client [{"enc":0,"learned":0,"clue":false},{"enc":0,"learned":0,"clue":false}]
+
+modes 1
+453s FAIL [Possession, 3 browsers] every browser agrees on the dungeon and the roles at every sample, each sample final, fully recorded and with agreeing state checks [true,false,true,true,true,true,true,true]
+
+saveslow 2
+FAIL V2 Chromium: a Workshop purchase the account has not answered (its writes hang) and this device refused: not called saved, and leaving asks; the visible, enabled Save now button, clicked once by the browser with storage given back on that click, holds it (80 shards, Old Purs
+page.goto: Timeout 30000ms exceeded.
+
+ffa3 1
+FAILED {"errors":["threw timeout waiting for P1 and P2 buy their items"],"notes":["{\"plan\":{\"pick\":0,\"route\":\"swarm\",\"want\":[1,0,0,0],\"price\":20,\"holdAfterBuy\":true,\"rewards\":[\"gold\",\"charm\",\"bless\",\"level\"]},\"last\":null,\"buys\":0,\"trail\":[\"hub/0/pic
+
+encc5-55 1
+FAIL [Encounter, 2 clients] both clients have the same encounter in the same place [null,null]
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (0 here) {"g0":[[4,4],[4,4]],"g1":[{"gold":[4,4],"done":false,"f":843},{"gold":[4,4],"done"
+FAIL [Encounter, 2 clients] each player's own Personnel File records it once, on their own client [{"enc":0,"learned":0,"clue":false},{"enc":0,"learned":0,"clue":false}]
+
+encr6-55 1
+FAIL [Encounter, 2 clients] both clients have the same encounter in the same place [null,null]
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (0 here) {"g0":[[4,4],[4,4]],"g1":[{"gold":[4,4],"done":false,"f":791},{"gold":[4,4],"done"
+FAIL [Encounter, 2 clients] each player's own Personnel File records it once, on their own client [{"enc":0,"learned":0,"clue":false},{"enc":0,"learned":0,"clue":false}]
+
+encc5-58 1
+FAIL [Encounter, 2 clients] both clients have the same encounter in the same place [null,null]
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (0 here) {"g0":[[4,4],[4,4]],"g1":[{"gold":[4,4],"done":false,"f":793},{"gold":[4,4],"done"
+FAIL [Encounter, 2 clients] each player's own Personnel File records it once, on their own client [{"enc":0,"learned":0,"clue":false},{"enc":0,"learned":0,"clue":false}]
+
+encr6-58 1
+FAIL [Encounter, 2 clients] both clients have the same encounter in the same place [null,null]
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (0 here) {"g0":[[4,4],[4,4]],"g1":[{"gold":[4,4],"done":false,"f":816},{"gold":[4,4],"done"
+FAIL [Encounter, 2 clients] each player's own Personnel File records it once, on their own client [{"enc":0,"learned":0,"clue":false},{"enc":0,"learned":0,"clue":false}]
+
+duel3 1
+FAILED {"errors":["threw timeout waiting for host buys a Visitor Pass"],"notes":["{\"plan\":{\"pick\":0,\"route\":\"swarm\",\"buy\":0,\"price\":20,\"holdAfterBuy\":true,\"rewards\":[\"gold\",\"charm\",\"bless\",\"level\"]},\"esc\":2,\"trail\":[\"area/0/pick/swarm g7 t278\",\"area
+
+ui 1
+326s FAIL [run] could not finish: page.reload: Page crashed
+
+auditRetry 2
+page.isVisible: Target crashed
+
+duel-settle reset
+PASS near: two knock-outs close together give one result however the presses arrive (104 cases, steady and bursts of 9 and 13)
+PASS near: that result is the first settled boundary's (same 4-step block: a draw; otherwise the side out later wins), no desync
+PASS near: the grid includes legitimate draws (both runs lost in the same block) and wins both ways
+
+saveslowRetry 1
+FAIL V2 Chromium: a Workshop purchase the account has not answered (its writes hang) and this device refused: not called saved, and leaving asks; the visible, enabled Save now button, clicked once by the browser with storage given back on that click, holds it (80 shards, Old Purs
+FAILED 5/6
+
+coop-bots 1
+FAIL the friend sees the bots move {"1":{"moved":0,"busy":0,"insp":"feet","picks":0},"2":{"moved":0,"busy":0,"insp":"tidal","picks":0}}
+FAILED {"errors":["threw timeout waiting for after 11 s confirm"],"notes":[],"solo":{"0":{"moved":31.97,"busy":52,"insp":"tidal","picks":0},"1":{"moved":32.92,"busy":45,"insp":"veil","picks":0},"2":{"moved":33.83,"busy":60,"insp":"tidal","picks":0}},"online":{"1":{"moved":0,"busy
+
+encr6-22 1
+Error: timeout waiting for the Room's fight on (Wager offers answered or lapsed)
+
+dh5 130
+no detail
+
+saveblankRetry 2
+page.goto: Timeout 30000ms exceeded.
+
+teams 1
+FAILED {"errors":["threw timeout waiting for P1 and P3 buy"],"notes":["{\"plan\":{\"pick\":0,\"route\":\"swarm\",\"want\":[1,1,0,0],\"price\":30,\"holdAfterBuy\":true,\"rewards\":[\"gold\",\"charm\",\"bless\",\"level\"]},\"last\":null,\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\
+
+encr6-23 1
+Error: timeout waiting for the Room's fight on (Wager offers answered or lapsed)
+
+duel-fallback 1
+FAILED threw Error: timeout waiting for 190 seconds of game time
+
+net-stress reset
+ok   {"name":"long arena match","mode":"arena","link":{"lat":60,"jitter":10,"loss":0.02},"seconds":60.1,"hostTicksPerSec":60,"alive":[1984,1935,1938,1970],"hostHeld":[30,1,1,2],"ended":null,"guests":[{"held":[29,11,0],"seat":2,"path":"direct","rtt":147,"fixes":5.97,"done":false},{"held":[29,18,0],"seat":3,"path":"direct","rtt":262,"fixes":7.91,"done":false},{"held":[31,8,0],"seat":4,"path":"direct","rtt":130,"fixes":4.93,"done":false}],"kbPerSec":{"fast":46.9,"reliable":0.7},"biggest":1279,"tooBig":0,"disagreements":[],"errors":[],"notes":[]}
+ok   {"name":"links flap at random","mode":"ffa","link":{"lat":60,"jitter":10,"loss":0.02},"seconds":52.4,"hostTicksPerSec":null,"alive":[0,0,17,0],"hostHeld":[30,11,33,10],"ended":"P3 wins!","guests":[{"held":[31,11,0],"seat":2,"path":"direct","rtt":130,"fixes":4.52,"done":true},{"held":[31,33,0],"seat":3,"path":"direct","rtt":128,"fixes":3.3,"done":true},{"held":[24,11,0],"seat":4,"path":"direct","rtt":123,"fixes":0,"done":true}],"kbPerSec":{"fast":24.8,"reliable":2.1},"biggest":1493,"tooBig":0,"disagreements":[],"errors":[],"notes":["5 drops"]}
+ok   {"name":"the host's connection blips","mode":"shared","link":{"lat":60,"jitter":10,"loss":0.02},"seconds":10.1,"hostTicksPerSec":60,"alive":[78,23,100,15],"hostHeld":[30,3,2,2],"ended":null,"guests":[{"held":[30,10,0],"seat":2,"path":"direct","rtt":132,"fixes":3.74,"done":false},{"held":[30,12,0],"seat":3,"path":"direct","rtt":127,"fixes":3.08,"done":false},{"held":[30,10,0],"seat":4,"path":"direct","rtt":135,"fixes":3.5,"done":false}],"kbPerSec":{"fast":21.7,"reliable":0.7},"biggest":981,"tooBig":0,"disagreements":[],"errors":[],"notes":["all back"]}
+
+hfFinal reset
+ok   [T1-01] flat 360x740 machine Liberation Sans, longer hint 2: the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (29 readings, 22 held, 6 painted readings)
+ok   [T1-01] flat 360x740 machine Liberation Sans: no page error
+ok   [T1-01] grid 568x320 noto (4 lines): 9 presses over the stick's zone, held, dragged and released, no fault (55 readings, moved in 20, another width in 5)
+
+dhFinal reset
+     hub 568x320 test-contact-6: 210 steps, 0 exceptions, 0 gate faults, 0 with an overlap, top space 0
+     hub 568x320 test-contact-7: 210 steps, 0 exceptions, 0 gate faults, 0 with an overlap, top space 0
+     hub 568x320 test-contact-8: 210 steps, 0 exceptions, 0 gate faults, 0 with an overlap, top space 18
+
+followup-defects reset
+PASS X3 adjacent: an older build's profile with 400 counted keys keeps them counted after new ones push them out of the full list
+PASS X3 adjacent: two copies of the profile joined in either order keep every key counted in either (450 + 450)
+PASS X3 adjacent: a secret Manager fight settled again after 64 later fights pays nothing (its list keeps 64)
+
+ffa3Retry reset
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P1|P2, P1|P3, P1|P4, P2|P3, P2|P4, P3|P4
+
+hf6 reset
+FAIL [T1-01] flat 720x400 machine Liberation Sans: the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (29 readings, 22 held, 6 painted readings) {"faults":["before: the painted words [12,132,228,197] lie outside the measur
+
+lifecycle6 reset
+PASS B every write refused: nothing saved and nothing half-credited in memory; delivered again on a working page: the clean result
+PASS C a refused write, then refused writes on the recovery page (the 1st, the 2nd, both, all) while everything is delivered again: atomic throughout, then exactly the clean result
+PASS C every write refused from the j-th on (the page closes), then the next two pages refuse their 1st, 2nd, 3rd, 1st and 2nd, 2nd and 3rd, or all writes: atomic in every saved and in-memory state, then exactly the clean result
+
+settle6 reset
+PASS near: two knock-outs close together give one result however the presses arrive (104 cases, steady and bursts of 9 and 13)
+PASS near: that result is the first settled boundary's (same 4-step block: a draw; otherwise the side out later wins), no desync
+PASS near: the grid includes legitimate draws (both runs lost in the same block) and wins both ways
+
+auditGL 1
+FAIL A3-06 phone 390x844: with a valid checkpoint (a solo map run saved at its opening shop, the page reloaded) the button is drawn with its text and can be clicked, and a real click resumes that run {"made":{"ck":true,"rid":"rmxz1tbijhe4l9.0","at":-1},"valid":{"display":"block",
+FAIL A3-06 desktop 1280x800: with a valid checkpoint (a solo map run saved at its opening shop, the page reloaded) the button is drawn with its text and can be clicked, and a real click resumes that run {"made":{"ck":true,"rid":"rmxz1uytb9p2mtd.0","at":-1},"valid":{"display":"blo
+FAILED 5/7
+
+stick5 1
+FAIL fresh [
+FAIL before [ 'chip:●@4,287,24,307', 'chip:◆@25,297,45,317' ] [ 'covers the HUD: sign:PERSONNEL FILE / hint' ]
+FAIL hold [ 'chip:●@2,299,18,315', 'chip:◆@18,302,34,318' ] [ 'covers the HUD: sign:PERSONNEL FILE / hint' ]
+FAIL drag [ 'chip:●@2,299,18,315', 'chip:◆@18,302,34,318' ] [ 'covers the HUD: sign:PERSONNEL FILE / hint' ]
+FAIL release [ 'chip:●@4,287,24,307', 'chip:◆@25,297,45,317' ] [ 'covers the HUD: sign:PERSONNEL FILE / hint' ]
+FAIL high [ 'chip:●@4,287,24,307', 'chip:◆@25,297,45,317' ] [ 'HUD over HUD: hint / stick; hint / stickknob' ]
+FAIL continuous up 1 at 0.00,5.19 with 3 pad(s): HUD over HUD: hint / stick
+FAIL continuous up 2 at 0.00,5.18 with 3 pad(s): HUD over HUD: hint / stick
+FAIL continuous up 3 at 0.00,5.15 with 3 pad(s): HUD over HUD: hint / stick
+FAIL continuous up 4 at 0.00,5.11 with 3 pad(s): HUD over HUD: hint / stick
+FAIL continuous up 5 at 0.00,5.06 with 3 pad(s): HUD over HUD: hint / stick
+FAIL continuous up 6 at 0.00,5.01 with 3 pad(s): HUD over HUD: hint / stick
+
+saveblankGL 1
+FAIL V2 Chromium: a Workshop purchase the account has not answered (its writes hang) and this device refused: not called saved, and leaving asks; the visible, enabled Save now button, clicked once by the browser with storage given back on that click, holds it (80 shards, Old Purs
+FAILED 5/6
+
+hs reset
+ 1259s ok   [T1-01] 390x844 touch a room's own hint (Barrage Halls) with a held contact on it, dragged far and back: the stick never covers the hint, which stays shown (the hint's lines reported with no height: 2) (13 readings, 12 with the stick held, 12 of them with the hint showing)
+ 1260s == Dial crossroads with a held contact, 568x320 touch
+ 1260s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+
+directGL 130
+host ffa 8
+direct connected ffa 4
+simultaneous invasion, bounty, eviction
+
+teams6 reset
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P1|P2, P1|P3, P1|P4, P2|P3, P2|P4, P3|P4
+
+auditGL2 reset
+FAIL A3-06 phone 390x844: with a valid checkpoint (a solo map run saved at its opening shop, the page reloaded) the button is drawn with its text and can be clicked, and a real click resumes that run {"made":{"ck":true,"rid":"rmxz2kvxid1zy76.0","at":-1},"valid":{"display":"block"
