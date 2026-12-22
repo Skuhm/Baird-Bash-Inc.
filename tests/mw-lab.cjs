@@ -28,7 +28,7 @@ const LOOK = `(() => {
   const RS = window.__RS, me = RS.lp;
   if (!RS.on || !RS.mw || !me || RS.fin) return null;
   const live = q => !q.dead && !q.mwOut && !q.down;
-  return { ui: g.ui, scene: g.scene, mode: g.mode, x: me.x, z: me.z, hp: me.hp, out: me.mwOut || (me.dead ? 'dead' : null), home: me.mwH === g.mwW,
+  return { f: RS.f, ui: g.ui, scene: g.scene, mode: g.mode, x: me.x, z: me.z, hp: me.hp, out: me.mwOut || (me.dead ? 'dead' : null), home: me.mwH === g.mwW,
     w: g.mwW, gold: g.gold, exit: !!g.exitOpen, W, D, trans: g.trans || 0, count: g.countT || 0, view: g.view, area: g.area || null,
     doors: g.scene === 'hub' ? (g.doors || []).map(d => [d.x, d.kind === 'area' ? d.area : d.kind]) : [],
     en: g.enemies.filter(e => !e.dead && !e.off && !(e.spawnT > 0)).map(e => [e.x, e.z]),
@@ -50,8 +50,15 @@ function pilot(P, plan) {
      inputs stay as they were (a spirit's DASH jumps to another foe), and never when the plan says hop: false */
   const canHop = (s) => plan.hop !== false && !s.pz && s.view === 'top';
   try { P.ev(NAV); } catch (e) { /* page not ready */ }
+  /* Testing 1 Round 7, arriving at a mark (a door pad, the shop mat): on a busy machine this loop decides far less often than the hero
+     moves (all the clients and pilots share one thread), and at full stick the hero ran past the pad and back, 1.8 units at a time, for
+     minutes: nobody stood in a shared run's door for the vote's 0.6 s, so the vote never closed (the Round 6 retest's PvPvE and Teams
+     shared stalls). reach is how far the hero walks between two decisions, measured from the match's own steps; inside twice that distance
+     of a mark the stick eases off, as a thumb does. The game's rules and the hero's speed are untouched */
+  let lastF = null, reach = 0.35;
   let prog = null;   /* progress toward the current target: [tx, tz, best distance, tick of best] */
-  const go = (s, tx, tz, attack, shoot) => {
+  const go = (s, tx, tz, attack, shoot, mark) => {
+    const mx = tx, mz = tz;
     /* no progress toward the same target for a while (pinned on cover the path finder missed): walk to a random clear spot, then try again */
     if (!attack && !(detour && detour.t > 0)) {
       const dist = Math.hypot(tx - s.x, tz - s.z);
@@ -82,7 +89,8 @@ function pilot(P, plan) {
     let dx = tx - s.x, dz = tz - s.z;
     const d = Math.hypot(dx, dz) || 1;
     dx /= d; dz /= d;
-    const k = d < 0.25 ? 0 : 1;
+    let k = d < 0.25 ? 0 : 1;
+    if (mark && k && !(detour && detour.t > 0)) { const left = Math.hypot(mx - s.x, mz - s.z); if (left < 0.25) k = 0; else if (left < reach * 2) { k = Math.max(0.12, left / (reach * 2)); st.eased = (st.eased || 0) + 1; } }
     Object.assign(I(), { moveX: dx * k, moveY: dz * k, attack: !!attack, shoot: !!shoot });
   };
   const stop = () => Object.assign(I(), { moveX: 0, moveY: 0, attack: false, shoot: false, dash: false, jump: false });
@@ -93,6 +101,7 @@ function pilot(P, plan) {
       let s = null;
       try { s = JSON.parse(P.ev("JSON.stringify(" + LOOK + ")")); } catch (e) { s = null; }
       st.last = s; st.ticks++;
+      if (s && s.f != null) { if (lastF != null && s.f > lastF) { const adv = Math.min(3, (s.f - lastF + 3) / 60 * 5.6); reach = Math.max(0.3, adv, reach * 0.9); } lastF = s.f; st.reach = Math.round(reach * 100) / 100; }
       if (s) { const k = [s.scene, s.step, s.ui, s.area].join("/"); if (k !== st.lastK) { st.lastK = k; (st.trail = st.trail || []).push(k + " g" + s.gold + " t" + t); if (st.trail.length > 30) st.trail.shift(); } }
       if (!s || s.out) { stop(); await sleep(70); continue; }
       if (plan.hold && !s.ui) { stop(); await sleep(70); continue; }
@@ -150,8 +159,8 @@ function pilot(P, plan) {
           /* the shop opens on stepping onto the mat, so someone already standing on it steps off and back */
           const onMat = Math.hypot(s.x - (s.W - 1.9), s.z - 1.6) < 0.5;
           matT = onMat ? matT + 1 : 0;
-          if (offT > 0) { offT--; go(s, s.W - 1.9, 3.4, false, false); }
-          else go(s, s.W - 1.9, 1.6, false, false);
+          if (offT > 0) { offT--; go(s, s.W - 1.9, 3.4, false, false, true); }
+          else go(s, s.W - 1.9, 1.6, false, false, true);
           if (onMat) visited = true;
           if (matT > 12) { offT = 12; matT = 0; }
         } else if (plan.stay) stop();
@@ -175,7 +184,7 @@ function pilot(P, plan) {
         if (Math.hypot(d[0] - s.x, d[1] - s.z) < 0.6) doorT++; else doorT = 0;
         /* in a shared run a door is a vote with a countdown (Task 8): stay in it while the vote runs */
         if (doorT > (s.vote > 1 ? 220 : 15)) { doorT = 0; detour = { x: d[0], z: d[1] + 1.8, t: 20 }; }
-        go(s, d[0], d[1], false, false);
+        go(s, d[0], d[1], false, false, true);
       } else if (s.exit) go(s, 0, -s.D - 1.5, false, false);
       else if (s.coins.length) { const [, c] = near(s.coins); go(s, c[0], c[1], false, false); }
       else go(s, Math.sin(t / 9) * 2, Math.cos(t / 13) * 2, false, false);
@@ -187,6 +196,22 @@ function pilot(P, plan) {
   return { plan, st, async end() { on = false; await run; } };
 }
 
+/* Testing 1 Round 7: a long wait counted in the match's own time. The Round 6 retest ran several matches at once on one machine: they stepped
+   at 9 to 13 steps a second instead of 60 (11,296 steps in the 900 s of its Teams shared run, 188 s of play), so a pilot was cut off three
+   minutes into a run that needs more. untilPlay gives the wait the same length in confirmed match steps (60 a second); what must happen is
+   unchanged. It fails when that much play has passed, when the match stops stepping for 90 s, or at six times the wall-clock length; each says
+   which, with the steps used and the rate. */
+async function untilPlay(pages, fn, ms, what) {
+  const at = () => { try { return Math.min(...pages.map((P) => rs(P, "Math.min(RS.f, MW.ok)"))); } catch (e) { return 0; } };
+  const f0 = at(), t0 = Date.now(), budget = Math.round(ms / 1000 * 60); let last, moved = Date.now(), lf = f0;
+  for (;;) {
+    try { if (fn()) { (untilPlay.log = untilPlay.log || []).push({ what, steps: at() - f0, s: Math.round((Date.now() - t0) / 1000) }); return true; } } catch (e) { last = e; }
+    const f = at(), wall = Date.now() - t0; if (f > lf) { lf = f; moved = Date.now(); }
+    const why = f - f0 >= budget ? "the match time allowed is used up" : Date.now() - moved > 90000 ? "the match has not stepped for 90 s" : wall > ms * 6 ? "six times the wall-clock length passed" : null;
+    if (why) throw new Error("timeout waiting for " + what + ": " + why + " (" + (f - f0) + " of " + budget + " steps in " + Math.round(wall / 1000) + " s, " + Math.round((f - f0) / wall * 1000) + " a second)" + (last ? " (" + last.message + ")" : ""));
+    await sleep(40);
+  }
+}
 /* the same record on every client at one settled step, in the run with the given number (or every run) */
 async function at(pages, world, expr, tag) {
   const now = Math.max(...pages.map((P) => rs(P, "RS.f")));
@@ -321,4 +346,4 @@ async function join(file, label, code) {
 }
 
 
-module.exports = { tkBtn, NAV, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, guard, doorAid, WORLD, host, join };
+module.exports = { tkBtn, NAV, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, guard, doorAid, WORLD, host, join };

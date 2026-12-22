@@ -13,6 +13,7 @@ const { chromium } = require("playwright");
 const { PeerServer } = require("peer");
 const { PILOT } = require("../browser-pilot.cjs");
 const { FLAT_AID, FLAT_ON } = require("./flat-aid.cjs");
+const { FONT_WANT, pageFaces, facesOk, facesLine } = require("./font-gate.cjs");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const NETSHIM = `(() => { if (window.__net) return; const S = RTCDataChannel.prototype.send;
@@ -127,8 +128,10 @@ async function lab(opts = {}) {
     p.flatOn = (p.flatOn === undefined ? true : p.flatOn) && r[0];
     if (reloading) { p.flatSum = (p.flatSum || 0) + r[1]; p.flatN = p.flatSum; } else p.flatN = Math.max(p.flatN || 0, (p.flatSum || 0) + r[1]);
   };
-  L.closePage = async (p) => { await L.flatCount(p); await p.browser.close().catch(() => {}); browsers = browsers.filter((x) => x !== p.browser); L.pages = L.pages.filter((x) => x !== p); };
-  L.closeAll = async () => { for (const p of L.pages) await L.flatCount(p); for (const b of browsers) await b.close().catch(() => {}); browsers = []; L.pages = []; };
+  /* Round 7: the face each page really draws with, read before it closes (tests/rt/font-gate.cjs, FONT_WANT) */
+  L.fontRead = async (p) => { if (!p.faces) p.faces = await pageFaces(p).catch(() => []); };
+  L.closePage = async (p) => { await L.fontRead(p); await L.flatCount(p); await p.browser.close().catch(() => {}); browsers = browsers.filter((x) => x !== p.browser); L.pages = L.pages.filter((x) => x !== p); };
+  L.closeAll = async () => { for (const p of L.pages) { await L.fontRead(p); await L.flatCount(p); } for (const b of browsers) await b.close().catch(() => {}); browsers = []; L.pages = []; };
 
   const ev = L.ev = (P, code) => P.evaluate((c) => window.__T.ev(c), code);
   L.rs = (P, e) => ev(P, "(()=>{const RS=window.__RS, MW=RS.T.mw;return " + e + "})()");
@@ -233,6 +236,9 @@ async function lab(opts = {}) {
       const tot = L.everPages.reduce((a, P) => a + (P.flatN || 0), 0);
       L.check("run", "flat text ranges in force (FLAT_RANGES=1): the aid is installed on all " + L.everPages.length + " pages and flattened " + tot + " text boxes", L.everPages.length > 0 && L.everPages.every((P) => P.flatOn) && tot > 0, { pages: n });
     }
+    out.faces = L.everPages.map((P) => ({ page: P.label, faces: P.faces || [] }));
+    if (FONT_WANT) L.check("run", "every one of the run's " + L.everPages.length + " pages draws its words in the declared face (FONT_WANT=" + FONT_WANT.source + ")", L.everPages.length > 0 && L.everPages.every((P) => facesOk(P.faces || [])), { pages: L.everPages.filter((P) => !facesOk(P.faces || [])).map((P) => P.label + ": " + facesLine(P.faces || [])).slice(0, 6) });
+    else if (L.everPages.length) log("note faces drawn (none declared): " + facesLine(L.everPages[0].faces || []));
     if (fo.pageErrors === "fail") {
       const errs = L.everPages.flatMap((P) => P.errors.map((e) => P.label + ": " + e.split("\n")[0].slice(0, 300)));
       L.check("run", "no uncaught page error in any of the run's " + L.everPages.length + " pages", errs.length === 0, { errors: errs.slice(0, 8), n: errs.length });

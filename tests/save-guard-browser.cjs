@@ -24,6 +24,7 @@ const root = path.join(__dirname, "..");
 { const arg = process.argv.slice(2).find((a) => !a.startsWith("-")); if (arg) process.env.BUILD = path.resolve(arg);
   const f = process.env.BUILD || path.join(root, "index.html");
   console.log("BUILD " + f + " sha256 " + require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex")); }
+const { frameTime, clickMs, throttle } = require("./frame-time.cjs");
 const SAVE = "charmcrawl.save.v1", PEND = "bbi_wk_pend";
 const DEST = process.env.DEST === "slow" ? "slow" : "blank", SLOW_MS = 9000, LEAVE_MS = 25000;
 console.log("DEST " + DEST + (DEST === "slow" ? " (the destination answers after " + SLOW_MS + " ms)" : " (about:blank)"));
@@ -54,7 +55,7 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     const r = await Promise.race([asked, arrived]);
     if (r.how === "asked") {
       /* the question was dismissed: the navigation is cancelled; the page must still be the game, answering */
-      const still = await page.waitForFunction(() => !!window.__T && location.href.indexOf("http") === 0, null, { timeout: 5000 }).then(() => true, () => false);
+      const still = await page.waitForFunction(() => !!window.__T && location.href.indexOf("http") === 0, null, { timeout: 5000, polling: 100 }).then(() => true, () => false);
       return { asked: true, arrived: false, timeout: !still, url: page.url(), n: dl.length - n };
     }
     if (r.how === "arrived") { await page.waitForLoadState("domcontentloaded").catch(() => {}); return { asked: dl.length > n, arrived: page.url() === dest, timeout: false, url: page.url() }; }
@@ -139,6 +140,7 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
       }, [SAVE, PEND, refuse]);
       await c2.route("**/*", (r) => (r.request().url().startsWith(url) ? r.continue() : r.abort()));
       const q = await c2.newPage(); const dl = [];
+      if (await throttle(q)) console.log("AID: a slow machine stood in for: SLOW=" + (process.env.SLOW || "") + " FRAME_MS=" + (process.env.FRAME_MS || ""));
       q.on("pageerror", (e) => errors.push(String(e)));
       q.on("dialog", async (d) => { dl.push(d.type()); await d.dismiss(); });
       await q.goto(url); await q.waitForFunction(() => !!window.__T); await q.waitForTimeout(500);
@@ -149,8 +151,11 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     {
       const P2 = await acctPage([SAVE]);
       const w0 = await P2.QJ(`META.shards = 100; META.total = 100; const ok = buyWork('purse'); return { ok, saved: buyWork.saved === undefined ? ok : buyWork.saved, msg: WK_UI.msg, shards: META.shards }`);
-      await P2.q.click("#workBtn").catch(() => {});   // the Workshop, opened as a player opens it
-      await P2.q.waitForTimeout(300);
+      /* the Workshop, opened as a player opens it. Round 7: a failed opening click was dropped here, and the Save now click then failed on a
+         screen that was never opened (the retest's second run: a button with no box, the title at its place); it is now kept and checked */
+      const ft = await frameTime(P2.q), tw = Date.now(); let opened = await P2.q.click("#workBtn", { timeout: clickMs(ft, 30000) }).then(() => "clicked", (e) => String(e).split("\n").slice(0, 4).join(" | ").slice(0, 300));
+      const shown = await P2.q.waitForFunction(() => { const b = document.getElementById("wkSaveNow"); return !!b && b.getBoundingClientRect().width > 0; }, null, { timeout: clickMs(ft, 5000), polling: 100 }).then(() => true, () => false);
+      console.log("note: the Workshop: frame " + JSON.stringify(ft) + " ms; opened in " + (Date.now() - tw) + " ms (" + opened + "), Save now drawn: " + shown);
       const L1 = await P2.qleave();
       let w1 = null, L2 = null, clicked = false, clickInfo = null;
       if (L1.asked && !L1.timeout && L1.url === url) {
@@ -159,19 +164,21 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
         await P2.q.evaluate((S) => { document.addEventListener("click", (e) => { if (e.target && e.target.id === "wkSaveNow") { window.__off = [S]; window.__clickSeen = (window.__clickSeen | 0) + 1; } }, true); }, SAVE);
         const btn = P2.q.locator("#wkSaveNow");
         const pre = await btn.evaluate((b) => { const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y);
-          return { visible: !!(r.width && r.height) && getComputedStyle(b).visibility !== "hidden", disabled: b.disabled, box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vw: innerWidth, vh: innerHeight, at: at ? (at.id || at.tagName) : null }; }, null, { timeout: 5000 }).catch((e) => ({ error: String(e).slice(0, 200) }));
-        try { await btn.scrollIntoViewIfNeeded({ timeout: 5000 }); await btn.click({ timeout: 15000 }); clicked = true; }
+          return { visible: !!(r.width && r.height) && getComputedStyle(b).visibility !== "hidden", disabled: b.disabled, box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vw: innerWidth, vh: innerHeight, at: at ? (at.id || at.tagName) : null }; }, null, { timeout: clickMs(ft, 5000) }).catch((e) => ({ error: String(e).slice(0, 200) }));
+        const tc = Date.now();
+        /* Round 7: the old limits, or 20 of the page's own drawn frames when those take longer (tests/frame-time.cjs) */
+        try { await btn.scrollIntoViewIfNeeded({ timeout: clickMs(ft, 5000) }); await btn.click({ timeout: clickMs(ft, 15000) }); clicked = true; }
         catch (e) { clickInfo = { error: String(e).split("\n").slice(0, 4).join(" | ").slice(0, 400) }; }
         const seen = await P2.q.evaluate(() => window.__clickSeen | 0).catch(() => null);
-        clickInfo = Object.assign({ pre, seen }, clickInfo || {});
+        clickInfo = Object.assign({ opened, shown, frame: ft, took: Date.now() - tc, pre, seen }, clickInfo || {});
         if (!clicked) console.log("note: the Save now click failed: " + JSON.stringify(clickInfo));
-        await P2.q.waitForFunction(() => { try { return !saveUnheld(); } catch (e) { return false; } }, null, { timeout: 3000 }).catch(() => {});
+        await P2.q.waitForFunction(() => { try { return !saveUnheld(); } catch (e) { return false; } }, null, { timeout: 3000, polling: 100 }).catch(() => {});
         w1 = await P2.QJ(`const d = JSON.parse(localStorage.getItem('${SAVE}') || 'null') || {}; return { unheld: typeof saveUnheld === 'function' ? saveUnheld() : null, saved: d.shards, rank: d.ups ? d.ups.purse | 0 : null, paid: d.wk && d.wk.paid ? d.wk.paid.purse || null : null, button: !!document.getElementById('wkSaveNow') }`);
         L2 = await P2.qleave();
       }
       await P2.c2.close();
       check("V2 Chromium: a Workshop purchase the account has not answered (its writes hang) and this device refused: not called saved, and leaving asks; the visible, enabled Save now button, clicked once by the browser with storage given back on that click, holds it (80 shards, Old Purse I and its receipt of 20 stored, the button gone), and leaving then does not ask and arrives at the destination",
-        w0.ok && !w0.saved && /not stored yet/.test(w0.msg || "") && L1.asked && !L1.timeout && clicked && clickInfo && clickInfo.seen === 1 && clickInfo.pre && clickInfo.pre.visible && !clickInfo.pre.disabled &&
+        w0.ok && opened === "clicked" && shown && !w0.saved && /not stored yet/.test(w0.msg || "") && L1.asked && !L1.timeout && clicked && clickInfo && clickInfo.seen === 1 && clickInfo.pre && clickInfo.pre.visible && !clickInfo.pre.disabled &&
         w1 && w1.unheld === false && w1.saved === 80 && w1.rank === 1 && JSON.stringify(w1.paid) === "[20]" && !w1.button && L2 && !L2.asked && L2.arrived && !L2.timeout, { w0, L1, clicked, clickInfo, w1, L2 });
     }
     {

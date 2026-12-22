@@ -19,7 +19,7 @@ const { reconcile } = require("./duel-attr.cjs");
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const SEED = 1022;   // this start offers the Crawl, Mothlight Hollow (swarm) and Barrage Hall
-const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, guard, doorAid, WORLD, host, join } = require("./mw-lab.cjs");
+const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, guard, doorAid, WORLD, host, join } = require("./mw-lab.cjs");
 
 (async () => {
   const out = { checks: [], errors: [], notes: [], ev: {} };
@@ -61,7 +61,7 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     const pa = pilot(A, { pick: 0, route: "swarm", buy: 0, price: 20, holdAfterBuy: true, rewards: ["gold", "charm", "bless", "level"] });
     const pb = pilot(B, { pick: 1, route: "crawl", buy: -1, rewards: ["bless", "level", "heart"] });
     pilots.push(pa, pb);
-    await until(() => { const a = pa.st.last, b = pb.st.last; return a && b && a.scene !== "hub" && b.scene !== "hub"; }, 60000, "both through a door");
+    await untilPlay(two, () => { const a = pa.st.last, b = pb.st.last; return a && b && a.scene !== "hub" && b.scene !== "hub"; }, 60000, "both through a door");
     await sleep(1500);
     let r = await at(two, null, WORLD, "routes");
     out.ev.routes = r.recs[0];
@@ -88,7 +88,7 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     }
     /* ---------- 2. the host plays rooms, earns gold and buys a Visitor Pass in the hub shop ---------- */
     const t0 = Date.now();
-    await until(() => pa.plan.bought || (pa.st.last && pa.st.last.out), 600000, "host buys a Visitor Pass");
+    await untilPlay(two, () => pa.plan.bought || (pa.st.last && pa.st.last.out), 600000, "host buys a Visitor Pass");
     out.ev.earnSec = Math.round((Date.now() - t0) / 1000);
     r = await at(two, null, WORLD, "after the buy");
     const b0 = JSON.parse(r.recs[0][0]), b1 = JSON.parse(r.recs[0][1]);
@@ -100,20 +100,20 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     const goldHome = b0.gold;
 
     /* regression: campaign PvP never starts practice or the old wave battle, and nothing forces a showdown after 180 seconds */
-    await until(() => two.every((P) => rs(P, "RS.f") > 185 * 60), 240000, "more than 3 minutes of play");
+    await untilPlay(two, () => two.every((P) => rs(P, "RS.f") > 185 * 60), 240000, "more than 3 minutes of play");
     const reg = two.map((P) => J(P, "{ sec: Math.round(RS.f / 60), fin: !!MW.fin, final: !!g.mwFinal, res: !!MW.res, practice: !!g.practice, watch: window.__watch }"));
     out.ev.regression = reg;
     check("no practice, no old wave battle and no 180-second showdown after more than 3 minutes of play", reg.every((x) => x.sec > 180 && !x.fin && !x.final && !x.res && !x.practice && x.watch && x.watch.practice === 0 && x.watch.battle === 0), reg);
 
     /* ---------- 3. the invasion: into the friend's fight once the friend has hurt an enemy ---------- */
     pa.plan.hold = true;
-    await until(() => pa.st.last && !pa.st.last.ui && pa.st.last.home && pa.st.last.trans <= 0, 60000, "host free to invade");
+    await untilPlay(two, () => pa.st.last && !pa.st.last.ui && pa.st.last.home && pa.st.last.trans <= 0, 60000, "host free to invade");
     out.ev.guard1 = { on: g1.on, off: await g1.off() };
     pa.plan.hold = true;
     /* Round 6: while waiting, a friend pilot that stands in a cleared room with no way to its door for 40 s is moved in front of that
        door at one step of the shared simulation (mw-lab doorAid, recorded in the evidence); everything after is the pilot's and the game's */
     out.ev.doorAid = [];
-    await until(() => { const e = J(B, "g.scene !== 'hub' && g.enemies.some(e => !e.dead && e.hp < e.maxHp && !(e.spawnT > 0))"); if (!e) out.ev.doorAid = doorAid(two, 1, B, pb).slice(); return e; }, 300000, "friend hurts an enemy");
+    await untilPlay(two, () => { const e = J(B, "g.scene !== 'hub' && g.enemies.some(e => !e.dead && e.hp < e.maxHp && !(e.spawnT > 0))"); if (!e) out.ev.doorAid = doorAid(two, 1, B, pb).slice(); return e; }, 300000, "friend hurts an enemy");
     if (out.ev.doorAid.length) log("TEST AID: the friend's pilot was moved in front of its room's door", JSON.stringify(out.ev.doorAid));
     pb.plan.hold = true;   /* the friend pauses for the moment the host steps in, so the hurt enemy is still there to compare */
     /* Round 6 test aid: the friend must live through this first invasion (the host's hit, then its retreat); in one run here the
@@ -139,7 +139,7 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     check("the host's own run is frozen while nobody is there", rs(A, "MW.ws[0].fz") && rs(B, "MW.ws[0].fz"));
     pa.plan.hold = false; pa.plan.hunt = true;
     pb.plan.stay = false; pb.plan.hold = false;
-    await until(() => J(A, "g.mwPvp | 0") > 0 || (pa.st.last && pa.st.last.out), 60000, "the host hurts the friend");
+    await untilPlay(two, () => J(A, "g.mwPvp | 0") > 0 || (pa.st.last && pa.st.last.out), 60000, "the host hurts the friend");
     r = await at(two, 1, WORLD, "after a hit");
     const h1 = JSON.parse(r.recs[0][1]);
     check("the host's hits hurt the friend (the same on both clients)", r.same && h1.pvp > 0, [h1.pvp, h1.heroes]);
@@ -199,11 +199,11 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     /* ---------- 5. an elimination: the host buys a Bounty Notice, invades again and takes the friend out ---------- */
     const g2 = await guard(two, [0], "duel 1: host shops for the Bounty Notice");   /* Round 6 test aid, off before the second invasion */
     pa.plan.hold = false; pa.plan.bought = false; pa.plan.buy = 1; pa.plan.price = 10; pa.plan.stay = false;
-    await until(() => pa.plan.bought || (pa.st.last && pa.st.last.out), 600000, "host buys a Bounty Notice");
+    await untilPlay(two, () => pa.plan.bought || (pa.st.last && pa.st.last.out), 600000, "host buys a Bounty Notice");
     pa.plan.hold = true;
-    await until(() => pa.st.last && !pa.st.last.ui && pa.st.last.home && pa.st.last.trans <= 0, 60000, "host free to invade again");
+    await untilPlay(two, () => pa.st.last && !pa.st.last.ui && pa.st.last.home && pa.st.last.trans <= 0, 60000, "host free to invade again");
     out.ev.guard2 = { on: g2.on, off: await g2.off() };
-    await until(() => rs(B, "g.scene !== 'hub' && !g.ui"), 120000, "friend in a fight");
+    await untilPlay(two, () => rs(B, "g.scene !== 'hub' && !g.ui"), 120000, "friend in a fight");
     /* the match bar redraws on its own clock after the shop closes: wait for the button rather than read it once */
     await until(() => { const x = tkBtn(A, 1, 1, 1); return !!x && !x.disabled; }, 30000, "host's Bounty button").catch(() => null);
     const ib2 = tkBtn(A, 1, 1, 1);
@@ -213,7 +213,7 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     await medic(two, [0]);
     pb.plan.hold = true;   // the friend stops fighting back
     pa.plan.hold = false; pa.plan.hunt = true;
-    await until(() => rs(A, "RS.fin") && rs(B, "RS.fin"), 180000, "the match is decided");
+    await untilPlay(two, () => rs(A, "RS.fin") && rs(B, "RS.fin"), 180000, "the match is decided");
     const res = two.map((P) => ({ title: P.ev("document.getElementById('rTitle').textContent"), lines: P.ev("document.getElementById('rLines').textContent"), win: rs(P, "MW.res && MW.res.win") }));
     out.ev.result = res;
     check("both clients agree the host won", res[0].win === 0 && res[1].win === 0 && /You win the duel/.test(res[0].title) && /Blue wins the duel/.test(res[1].title), res);
@@ -241,11 +241,11 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     const pc = pilot(C, { pick: 2, route: "crawl", buy: -1, rewards: ["bless", "level", "heart"] });
     const pd = pilot(D2, { pick: 0, route: "swarm", buy: 1, price: 10, holdAfterBuy: true, rewards: ["gold", "charm", "bless", "level"] });
     pilots.push(pc, pd);
-    await until(() => pd.plan.bought || (pd.st.last && pd.st.last.out), 600000, "the guest buys a Bounty Notice");
+    await untilPlay(two2, () => pd.plan.bought || (pd.st.last && pd.st.last.out), 600000, "the guest buys a Bounty Notice");
     pd.plan.hold = true;
-    await until(() => pd.st.last && !pd.st.last.ui && pd.st.last.home && pd.st.last.trans <= 0, 60000, "guest free to invade");
+    await untilPlay(two2, () => pd.st.last && !pd.st.last.ui && pd.st.last.home && pd.st.last.trans <= 0, 60000, "guest free to invade");
     out.ev.guard3 = { on: g3.on, off: await g3.off() };
-    await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "host2 in a fight");
+    await untilPlay(two2, () => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "host2 in a fight");
     await until(() => { const x = tkBtn(D2, 0, 1, 0); return !!x && !x.disabled; }, 30000, "guest's Bounty button").catch(() => null);
     const gb = tkBtn(D2, 0, 1, 0);
     check("the guest can invade the room host's run", !!gb && !gb.disabled, hud(D2));
@@ -256,7 +256,7 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     await medic(two2, [0]);
     pd.plan.hold = true;   // the invader stands still; the defender fights it
     pc.plan.hunt = true;
-    await until(() => rs(C, "RS.fin") && rs(D2, "RS.fin"), 180000, "duel 2 decided");
+    await untilPlay(two2, () => rs(C, "RS.fin") && rs(D2, "RS.fin"), 180000, "duel 2 decided");
     const res2 = two2.map((P) => ({ title: P.ev("document.getElementById('rTitle').textContent"), win: rs(P, "MW.res && MW.res.win") }));
     out.ev.result2 = res2;
     check("the invader's death is final: both clients agree the room host won", res2[0].win === 0 && res2[1].win === 0 && /You win the duel/.test(res2[0].title), res2);

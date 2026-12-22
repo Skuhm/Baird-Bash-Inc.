@@ -13,6 +13,7 @@ const root = path.join(__dirname, "..");
 { const arg = process.argv.slice(2).find((a) => !a.startsWith("-")); if (arg) process.env.BUILD = path.resolve(arg);
   const f = process.env.BUILD || path.join(root, "index.html");
   console.log("BUILD " + f + " sha256 " + require("crypto").createHash("sha256").update(fs.readFileSync(f)).digest("hex")); }
+const { frameTime, clickMs, throttle } = require("./frame-time.cjs");
 const RUN = "bbi_run";
 const checks = [];
 const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 1400))); };
@@ -33,6 +34,7 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
       const ctx = await b.newContext({ viewport: vp });
       await ctx.route("**/*", (r) => (r.request().url().startsWith(url) ? r.continue() : r.abort()));
       const p = await ctx.newPage();
+      if (await throttle(p)) console.log("AID: a slow machine stood in for: SLOW=" + (process.env.SLOW || "") + " FRAME_MS=" + (process.env.FRAME_MS || ""));
       p.on("pageerror", (e) => errors.push(String(e)));
       const open = async () => { await p.goto(url); await p.waitForFunction(() => !!window.__T); await p.waitForTimeout(300); };
       const ev = (c) => p.evaluate((x) => window.__T.ev(x), c);
@@ -45,7 +47,11 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
           const hit = bx.width > 0 && bx.height > 0 ? document.elementFromPoint(bx.left + bx.width / 2, bx.top + bx.height / 2) : null;
           return { display: cs.display, w: Math.round(bx.width), h: Math.round(bx.height), hit: hit === b, text: b.innerText }; });
         r.visible = await p.isVisible("#resumeRunBtn");
-        r.clickable = await p.click("#resumeRunBtn", { timeout: 1200, trial: true }).then(() => true, () => false);
+        /* Round 7: the trial's 1.2 s, or 20 of the page's own drawn frames when those take longer (tests/frame-time.cjs); a button that is
+           not there is waited for just as long, so its absence is no easier to pass */
+        r.frame = await frameTime(p); r.limit = clickMs(r.frame, 1200); const t0 = Date.now();
+        r.clickable = await p.click("#resumeRunBtn", { timeout: r.limit, trial: true }).then(() => true, (e) => { r.why = String(e).split("\n").slice(0, 8).join(" | ").replace(/\u001b\[\d+m/g, "").slice(0, 400); return false; });
+        r.took = Date.now() - t0;
         return r;
       };
       const gone = (r) => r.display === "none" && r.w === 0 && r.h === 0 && !r.hit && !r.visible && !r.clickable;
@@ -56,6 +62,7 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
       const ck = await p.evaluate((k) => localStorage.getItem(k), RUN);
       await open();
       const valid = await look();
+      console.log("note: " + label + " Resume: frame " + JSON.stringify(valid.frame) + " ms, trial click " + (valid.clickable ? "ready" : "not ready") + " after " + valid.took + " ms of " + valid.limit + (valid.took > 1200 && valid.clickable ? " (the old 1.2 s limit would have failed here)" : ""));
       const clicked = valid.clickable ? await p.click("#resumeRunBtn").then(() => true, () => false) : false;
       await p.waitForTimeout(400);
       const resumed = await J(`return { mode: g.mode, rid: g.runId, route: !!g.route, title: !document.getElementById('title') || document.getElementById('title').classList.contains('hidden') }`);

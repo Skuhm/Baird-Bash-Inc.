@@ -23,6 +23,7 @@
 const { lab, sleep } = require("./lab.cjs");
 const { AUDIT, faults } = require("./sign-audit.cjs");
 const { FLAT_ON } = require("./flat-aid.cjs");
+const { frameTime, gameMs, throttle } = require("../frame-time.cjs");
 const OUT = process.argv[2] || "/tmp/rt-t1-hint-stick", COMMIT = process.argv[3] || null;
 const SIZES = process.env.SZ ? process.env.SZ.split(",").map((x) => x.split("x").map(Number)) : [[320, 568], [375, 667], [390, 844], [568, 320], [844, 390], [1280, 800]];
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
@@ -90,13 +91,23 @@ const want = (k) => !ONLY || ONLY.includes(k);
       async up() { if (!on) return; on = false; if (touch) await send("touchEnd"); else await P.evaluate(() => Object.assign(window.__T.input, { moveX: 0, moveY: 0 })); },
       /* steer the hero toward (x, z) with the contact held: the drag points the way the hero must go on this screen */
       async steer(bag, tag, x, z, o = {}) {
-        const t0 = Date.now();
-        while (Date.now() - t0 < (o.ms || 9000)) {
+        /* Round 7: this loop decides once per drawn frame or two. On the retest's machine the 1280x800 software drawing let the hero walk so
+           far between two decisions that a full stick ran past the stop 1.6 short of a gate, into Trap Vault, and its Wager opened. The way
+           covered between two decisions is measured, and within twice that of the target the stick eases off, as a thumb does. o.within: a
+           box the hero must not leave on the way (short of the gates); leaving it is a fault of the walk, recorded as one, never a pass */
+        const t0 = Date.now(); let was = null, reach = 0.35, eased = 0;
+        /* o.tries: at least this many choices, up to two minutes: on a loaded machine one choice took seconds, and the time alone ran out on the way */
+        for (let n = 0; Date.now() - t0 < (o.ms || 9000) || (n < (o.tries || 0) && Date.now() - t0 < 120000); n++) {
           const v = await J(P, `(() => { const a = window.__T.project(g.p.x, 0, g.p.z), b = window.__T.project(${x}, 0, ${z}); const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d, Math.hypot(g.p.x - ${x}, g.p.z - ${z})]; })()`);
           if (v[2] < (o.near || 0.25)) break;
+          const at = await J(P, "[g.p.x, g.p.z, g.scene, g.trans > 0]");
+          if (was) reach = Math.min(3, Math.max(0.35, Math.hypot(at[0] - was[0], at[1] - was[1]) * 1.3 / (eased || 1), reach * 0.8)); was = at;
+          bag.reach = Math.max(bag.reach || 0, Math.round(reach * 100) / 100);
+          if (o.short !== undefined && (at[2] !== "hub" || at[3] || at[1] < o.short)) { bag.bad.push(tag + ": the walk did not stop short of the gate " + JSON.stringify(at)); await this.to(0, 0); return false; }
+          const k = eased = Math.max(0.15, Math.min(1, v[2] / (2 * reach)));
           /* a touch drag points the way on the screen; the desktop's own input is in the world's axes */
-          if (touch) await this.to(v[0] * 40, v[1] * 40);
-          else { const wv = await J(P, `(() => { const dx = ${x} - g.p.x, dz = ${z} - g.p.z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d]; })()`); await this.to(wv[0] * 40, wv[1] * 40); }
+          if (touch) await this.to(v[0] * 40 * k, v[1] * 40 * k);
+          else { const wv = await J(P, `(() => { const dx = ${x} - g.p.x, dz = ${z} - g.p.z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d]; })()`); await this.to(wv[0] * 40 * k, wv[1] * 40 * k); }
           const r = await read(P, bag, tag, Object.assign({ menuEnds: true }, o));
           if (r.menuHit) { bag.menus = (bag.menus | 0) + 1; await this.to(0, 0); await closeMenu(P); return false; }
           if (o.until && (await J(P, o.until))) break;
@@ -116,8 +127,9 @@ const want = (k) => !ONLY || ONLY.includes(k);
         L.section("Dial crossroads with a held contact, " + tz);
         L.aid("a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile");
         const P = await L.client("hs-dials-" + sz, { viewport: { width: w, height: h }, touch });
+        if (await throttle(P)) L.aid("a slow machine stood in for: SLOW=" + (process.env.SLOW || "") + " FRAME_MS=" + (process.env.FRAME_MS || ""));
         const tries = await toMapHub(P, "dials", true);
-        await until(async () => (await J(P, "!(g.bannerT > 0) && !g.ui && !(g.trans > 0)")), 15000, "the arrival banner gone");
+        await until(async () => (await J(P, "!(g.bannerT > 0) && !g.ui && !(g.trans > 0)")), gameMs(await frameTime(P), 15000), "the arrival banner gone");
         await sleep(600);
         const C = Contact(P, touch);
         const tdh = await J(P, "document.documentElement.classList.contains('touch')");
@@ -184,22 +196,31 @@ const want = (k) => !ONLY || ONLY.includes(k);
         if (want("gates")) {
           const ga = Bag();
           const gates = await J(P, "(g.doors || []).map(d => ({ n: d.kind + (d.stop !== undefined ? d.stop : ''), x: d.x, z: -D + 1.6 }))");
+          const pace = (await frameTime(P)).max, stops = [];
           for (const t of gates) {
             const s = await C.down();
-            await C.steer(ga, "toward gate " + t.n, t.x, t.z, { hintWas: s.hint, ms: 12000 });
+            /* Round 7: up the aisle first. Straight from the start to the right-hand gate a thumb drag brushed the shop's mat, the shop opened and
+               the walk ended there: at three phone sizes that gate had never been reached, and the old reading passed all the same */
+            await C.steer(ga, "up the aisle toward gate " + t.n, 0, -2.0, { hintWas: s.hint, near: 0.5, ms: 12000 + 20 * pace, short: t.z - 1.2, tries: 40 });
+            await C.steer(ga, "toward gate " + t.n, t.x, t.z, { hintWas: s.hint, ms: 12000 + 20 * pace, short: t.z - 1.2, tries: 40 });
             for (let i = 0; i < 3; i++) await read(P, ga, "held short of gate " + t.n, { hintWas: s.hint });
+            /* the reading counts only when the hero really stands short of this gate, in the crossroads */
+            const st = await J(P, "({ sc: g.scene, ui: g.ui, d: Math.hypot(g.p.x - (" + t.x + "), g.p.z - (" + t.z + ")), z: g.p.z })");
+            stops.push([t.n, Math.round(st.d * 100) / 100]);
+            if (st.sc !== "hub" || st.ui || st.d > 0.9) ga.bad.push("gate " + t.n + ": the hero is not standing short of it: " + JSON.stringify(st));
             await C.up(); await sleep(250); await read(P, ga, "released short of gate " + t.n);
             await ev(P, `(() => { g.p.x = ${spawn.x}; g.p.z = ${spawn.z}; g.p.vx = g.p.vz = 0; return 1; })()`); await sleep(300);
           }
           await shot(P, "hs-gates-" + sz);
-          verdict("T1-01/T1-02", tz + " a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no other fault", ga, gates.length > 0, { gates: gates.length });
+          verdict("T1-01/T1-02", tz + " a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no other fault", ga, gates.length > 0 && stops.length === gates.length, { gates: gates.length });
+          note(tz + " stops short of each gate", { distanceFromMark: stops, wayBetweenDecisions: ga.reach, slowestFrameMs: pace });
         }
         if (want("resume")) {
           await C.up(); await L.reload(P); await sleep(800);
           const can = await J(P, "!document.getElementById('resumeRunBtn').hidden");
           if (can) {
             await P.click("#resumeRunBtn"); await hub(P);
-            await until(async () => (await J(P, "!(g.bannerT > 0) && !g.ui && !(g.trans > 0)")), 15000, "the banner gone after Resume").catch(() => {});
+            await until(async () => (await J(P, "!(g.bannerT > 0) && !g.ui && !(g.trans > 0)")), gameMs(await frameTime(P), 15000), "the banner gone after Resume").catch(() => {});
             await sleep(500);
             const rs = Bag(), C2 = Contact(P, touch), sp2 = await home(P);
             const s = await C2.down();
@@ -223,7 +244,7 @@ const want = (k) => !ONLY || ONLY.includes(k);
         const sv = Bag(), C = Contact(P, touch);
         for (const [i, nm] of [[0, "break"], [1, "closet"], [2, "rnd"]]) {
           await ev(P, `(() => { if (g.ui) { showScreen(null); g.ui = null; } enterStop(${i}); g.trans = 0; return 1; })()`); await hub(P);
-          await until(async () => (await J(P, "!(g.bannerT > 0) && !g.ui")), 15000, nm + " banner gone").catch(() => {});
+          await until(async () => (await J(P, "!(g.bannerT > 0) && !g.ui")), gameMs(await frameTime(P), 15000), nm + " banner gone").catch(() => {});
           await sleep(400);
           const spawn = await home(P), stall = await J(P, "({ x: STALL.x, z: STALL.z + 1.6 })");
           const s = await C.down();
@@ -248,7 +269,7 @@ const want = (k) => !ONLY || ONLY.includes(k);
         await ev(P, "enterArea('bullet', 0); g.trans = 0; 1");
         await until(async () => { await ev(P, "if (typeof wgMine === 'function' && wgMine()) wgDecline(); 1"); return !(await J(P, "g.ui")) && (await J(P, "g.scene === 'area'")); }, 20000, "in the room, no menu");
         await ev(P, "g.p.maxHp = g.p.hp = 99999; 1");
-        const shown = await until(async () => (await J(P, "document.getElementById('hint').classList.contains('on') && !(g.bannerT > 0)")), 15000, "a room hint showing").then(() => true, () => false);
+        const shown = await until(async () => (await J(P, "document.getElementById('hint').classList.contains('on') && !(g.bannerT > 0)")), gameMs(await frameTime(P), 15000), "a room hint showing").then(() => true, () => false);
         const rm = Bag(), C = Contact(P, touch);
         let rmStart = null;
         if (shown) {

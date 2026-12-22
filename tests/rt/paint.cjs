@@ -37,16 +37,21 @@ function decodePng(buf) {
   return { w, h, data: out };
 }
 
-/* the box (CSS px) of the pixels that differ by more than `tol` in any channel, inside `clip` ({l,t,r,b}); null if none */
-function diffBox(a, b, clip, tol = 24) {
+/* the box (CSS px) of the pixels that differ by more than `tol` in any channel, inside `clip` ({l,t,r,b}); null if none.
+   Testing 1 Round 7: with a third picture `a2` (the element shown again), only pixels that came back count. Something else that changes on
+   its own between two pictures (a label fading beside the hint) changed the box once in the Round 6 retest: 720x400 Liberation Sans painted
+   from y 132 with the words at 150, clean on both repeats. Such pixels are counted apart (`moving`) and no longer join the words' box */
+function diffBox(a, b, clip, tol = 24, a2 = null) {
   const sx = a.w / clip.vw, sy = a.h / clip.vh;   /* device pixels per CSS px */
   const x0 = Math.max(0, Math.floor(clip.l * sx)), y0 = Math.max(0, Math.floor(clip.t * sy)), x1 = Math.min(a.w, Math.ceil(clip.r * sx)), y1 = Math.min(a.h, Math.ceil(clip.b * sy));
-  let l = Infinity, t = Infinity, r = -Infinity, bt = -Infinity, n = 0;
+  let l = Infinity, t = Infinity, r = -Infinity, bt = -Infinity, n = 0, moving = 0;
+  const far = (p, q, o) => Math.abs(p.data[o] - q.data[o]) > tol || Math.abs(p.data[o + 1] - q.data[o + 1]) > tol || Math.abs(p.data[o + 2] - q.data[o + 2]) > tol;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const o = (y * a.w + x) * 4;
-    if (Math.abs(a.data[o] - b.data[o]) > tol || Math.abs(a.data[o + 1] - b.data[o + 1]) > tol || Math.abs(a.data[o + 2] - b.data[o + 2]) > tol) { n++; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bt) bt = y; }
+    if (a2 && far(a, a2, o)) { moving++; continue; }
+    if (far(a, b, o)) { n++; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bt) bt = y; }
   }
-  return n ? { l: l / sx, t: t / sy, r: (r + 1) / sx, b: (bt + 1) / sy, n } : null;
+  return n ? { l: l / sx, t: t / sy, r: (r + 1) / sx, b: (bt + 1) / sy, n, moving } : null;
 }
 
 /* where `selector` is painted now: shown and hidden screenshots of the same frame, compared inside its box grown by `grow` px */
@@ -57,8 +62,9 @@ async function painted(page, selector, grow = 24) {
   await page.evaluate((s) => { document.querySelector(s).style.visibility = "hidden"; }, selector);
   const hidden = decodePng(await page.screenshot());
   await page.evaluate(([s, v]) => { document.querySelector(s).style.visibility = v; }, [selector, geo.vis]);
+  const again = decodePng(await page.screenshot());
   const clip = { l: geo.l - grow, t: geo.t - grow, r: geo.r + grow, b: geo.b + grow, vw: geo.vw, vh: geo.vh };
-  return diffBox(shown, hidden, clip);
+  return diffBox(shown, hidden, clip, 24, again);
 }
 
 module.exports = { decodePng, diffBox, painted };

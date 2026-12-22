@@ -30,6 +30,7 @@
 // Screenshots of the WebGL page are kept for every scenario. Run: NODE_PATH=... CHROMIUM_PATH=... [BUILD=<index.html>] node tests/rt/t1-signs.cjs <outdir> [commit]
 "use strict";
 const { lab, sleep } = require("./lab.cjs");
+const { frameTime, gameMs } = require("../frame-time.cjs");
 const { AUDIT, faults } = require("./sign-audit.cjs");
 const OUT = process.argv[2] || "/tmp/rt-t1-signs", COMMIT = process.argv[3] || null;
 const SIZES = process.env.SZ ? process.env.SZ.split(",").map((x) => x.split("x").map(Number)) : [[320, 568], [375, 667], [390, 844], [568, 320], [844, 390], [1280, 800]];
@@ -356,7 +357,7 @@ const GOTO_LAMP = `(() => {
         { let k = 0; try { await until(async () => { if (++k % 40 === 0) await ev(P, "if (!g.exitOpen && g.scene === 'area' && g.area === 'vault') g.roomT = Math.max(g.roomT || 0, vaultLimit() - 1.5); 1"); return !!(await J(P, "g.exitOpen && !!g.rdoors")); }, 60000, "exits open"); }
           catch (e) { throw Error(e.message + " " + JSON.stringify(await J(P, "({ sc: g.scene, a: g.area, tr: g.trans, ui: g.ui, t: g.roomT, lim: vaultLimit(), dn: !!g.roomDone, ex: !!g.exitOpen, rd: !!g.rdoors })"))); } }
         await sleep(900);
-        await until(async () => (await J(P, "!(g.bannerT > 0) && !g.ui")), 15000, "the room's banner gone and no menu open");
+        await until(async () => (await J(P, "!(g.bannerT > 0) && !g.ui")), gameMs(await frameTime(P), 15000), "the room's banner gone and no menu open");
         const ro = Bag(); let spot = await home(P);
         await read(P, ro, "timed out: exits", { room: true });
         await shot(P, "vault-timeout-" + sz);

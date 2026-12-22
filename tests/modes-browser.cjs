@@ -201,9 +201,12 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
   /* play for ms, checking every 15 s that every browser is still in step */
   async function play(pages, ms, world, expr, tag) {
     const samples = [];
-    const end = Date.now() + ms;
-    while (Date.now() < end) {
-      await sleep(Math.min(15000, Math.max(0, end - Date.now())));
+    /* Round 7: ms of play, counted in the match's own steps (60 a second). On a loaded machine without a graphics card the browsers step far
+       slower than that, and a fixed two minutes held only one room of the co-op run. At most six times ms by the clock */
+    const f = async () => Math.min(...(await Promise.all(pages.map((P) => rs(P, "RS.f"))))), f0 = await f(), t0 = Date.now(), need = ms / 1000 * 60;
+    const more = async () => { const n = (await f()) - f0, w = Date.now() - t0; if (n < need && w < ms * 6) return true; note(tag + ": played " + n + " steps in " + Math.round(w / 1000) + " s", Math.round(n / w * 1000) + " a second"); return false; };
+    while (await more()) {
+      await sleep(15000);
       if ((await Promise.all(pages.map((P) => rs(P, "!!RS.fin")))).some(Boolean)) break;
       const r = await at(pages, world, expr, tag).catch((e) => ({ same: false, err: String(e) }));
       /* a sample cut short because the match ended while it waited for its frame is no sample (every page stops at the end) */

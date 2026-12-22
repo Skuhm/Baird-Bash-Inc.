@@ -17,6 +17,8 @@
 // simple pilot lives), and, where the step would take an hour of play, a scripted step on every client at the same frame.
 // Round 6: the guard (tests/mw-lab.cjs): while the seats that must buy their tickets shop, their heroes cannot fall (set and taken off
 // on every client at one step each, recorded in out.ev.guard); it is off before any entry, eviction or fall the test checks.
+// Round 7: long waits count the match's own steps, not the wall clock (mw-lab.cjs untilPlay), and the pilots ease off at a door pad or
+// the shop mat instead of running past it on a busy machine, so a shared run's door vote can close.
 // Usage: MODE=ffa3 NODE_PATH=<node_modules with jsdom, three@0.128> node tests/matches.cjs
 "use strict";
 const { useProfile } = require("./net-lab.cjs");
@@ -25,7 +27,7 @@ const fs = require("fs");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const SEED = 1022;   // this start offers the Crawl, Mothlight Hollow (swarm) and Barrage Hall
 const MODE = process.env.MODE || "ffa3";
-const { tkBtn, setLink, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, pilot, at, medic, guard, WORLD, host, join } = require("./mw-lab.cjs");
+const { tkBtn, setLink, sleep, until, untilPlay, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, pilot, at, medic, guard, WORLD, host, join } = require("./mw-lab.cjs");
 
 const lobbyText = (P) => P.ev("document.getElementById('lobbyBody').textContent");
 async function pickMatch(A, re) {
@@ -97,17 +99,17 @@ async function start(pages, check) {
       const pb = pilot(B, { pick: 1, route: "swarm", want: [1, 1, 0, 1], price: 38, holdAfterBuy: true, rewards: ["gold", "charm", "bless", "level"] });
       const pc = pilot(C, { pick: 2, route: "crawl", rewards: ["bless", "level", "heart"] });
       pilots.push(pa, pb, pc);
-      await until(() => (pa.plan.bought && pb.plan.bought) || pilots.some((p) => p.st.last && p.st.last.out), 900000, "P1 and P2 buy their items");
+      await untilPlay(pages, () => (pa.plan.bought && pb.plan.bought) || pilots.some((p) => p.st.last && p.st.last.out), 900000, "P1 and P2 buy their items");
       out.ev.bags = { P1: bag(A), P2: bag(B) };
       check("P1 holds a Visitor Pass; P2 holds a Visitor Pass, a Bounty Notice and an Eviction Order", bag(A)[0] === 1 && bag(B).join("") === "1101", out.ev.bags);
-      await until(() => free(pa) && free(pb), 60000, "P1 and P2 free to leave");
+      await untilPlay(pages, () => free(pa) && free(pb), 60000, "P1 and P2 free to leave");
       out.ev.guard = { on: gd.on, off: await gd.off() };
-      await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "P3 in a fight");
+      await untilPlay(pages, () => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "P3 in a fight");
 
       /* ---------- a failed entry keeps its ticket ---------- */
       /* the button is honest (Task 2): with nobody to evict it shows why and stays off. The attempt is still sent, as a stale or
          raced press would be, to check the run's own refusal keeps the ticket */
-      await until(() => !!hudBtn(B, "V,2,3"), 60000, "P2 offered an Eviction");
+      await untilPlay(pages, () => !!hudBtn(B, "V,2,3"), 60000, "P2 offered an Eviction");
       check("P2's Eviction into P3's run is shown and says why it is off (nobody to evict)", hudBtn(B, "V,2,3").disabled && /no invader to evict/.test(hud(B)), hud(B));
       { const eb = hudBtn(B, "V,2,3"); eb.disabled = false; eb.click(); }
       await until(() => /turned you away/.test(J(B, "g.mwNote || ''")) || wid(B) !== 1, 30000, "the Eviction attempt resolves");
@@ -129,7 +131,7 @@ async function start(pages, check) {
       check("P3 was warned about the second visitor", rs(C, "!!g.mwWarn && g.mwWarn.s === 1") || /Green invaded/.test(hud(C)), hud(C));
       pc.plan.hold = false;
       pa.plan.hold = false; pa.plan.hunt = true;
-      await until(() => J(A, "g.mwPvp | 0") > 0, 60000, "a visitor lands a hit");
+      await untilPlay(pages, () => J(A, "g.mwPvp | 0") > 0, 60000, "a visitor lands a hit");
       check("visitors and the defender hurt each other in that run", J(A, "g.mwPvp | 0") > 0);
       pa.plan.hunt = false; pa.plan.hold = true;
 
@@ -146,7 +148,7 @@ async function start(pages, check) {
       await medic(pages, [1, 2]);
       pc.plan.hold = true;
       pb.plan.hold = false; pb.plan.hunt = true; pb.plan.target = 0;   /* the evictor hunts the invader P1 */
-      await until(() => pages.every((P) => isOut(P, 0)), 240000, "P1 falls");
+      await untilPlay(pages, () => pages.every((P) => isOut(P, 0)), 240000, "P1 falls");
       check("the invader's death is final on every client", pages.every((P) => isOut(P, 0)));
       pb.plan.hunt = false; pb.plan.hold = true; delete pb.plan.target;
       await until(() => wid(B) === 1, 30000, "P2 sent home when the threat clears");
@@ -156,8 +158,8 @@ async function start(pages, check) {
 
       /* ---------- a guest wins: P2 takes the Bounty Notice to P3 ---------- */
       pc.plan.hold = false;
-      await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "P3 in a fight again");
-      await until(() => free(pb), 60000, "P2 free");
+      await untilPlay(pages, () => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "P3 in a fight again");
+      await untilPlay(pages, () => free(pb), 60000, "P2 free");
       await until(() => !!tkBtn(B, 2, 1) && !tkBtn(B, 2, 1).disabled, 20000, "Bounty offered");
       tkBtn(B, 2, 1).click();
       await until(() => wid(B) === 2, 30000, "P2 in P3's run on the Bounty");
@@ -165,7 +167,7 @@ async function start(pages, check) {
       await medic(pages, [1]);
       pc.plan.hold = true;
       pb.plan.hold = false; pb.plan.hunt = true;
-      await until(() => pages.every((P) => rs(P, "RS.fin")), 240000, "the match is decided");
+      await untilPlay(pages, () => pages.every((P) => rs(P, "RS.fin")), 240000, "the match is decided");
       const res = results(pages);
       out.ev.result = res;
       check("every client agrees P2 (a guest) won the 3-way", res.every((x) => x.win === 1) && /You win/.test(res[1].title) && /wins/.test(res[0].title), res);
@@ -191,8 +193,8 @@ async function start(pages, check) {
         const pbb = pilot(B, { pick: 2, route: "crawl", rewards: ["bless", "level", "heart"] });
         const pd = pilot(D, { pick: 0, route: "crawl", rewards: ["bless", "level", "heart"] });
         pilots.push(pa, pbb, pc, pd);
-        await until(() => (pa.plan.bought && pc.plan.bought) || pilots.some((p) => p.st.last && p.st.last.out), 900000, "P1 and P3 buy");
-        await until(() => free(pa) && free(pc), 60000, "P1 and P3 free");
+        await untilPlay(pages, () => (pa.plan.bought && pc.plan.bought) || pilots.some((p) => p.st.last && p.st.last.out), 900000, "P1 and P3 buy");
+        await untilPlay(pages, () => free(pa) && free(pc), 60000, "P1 and P3 free");
         out.ev.guard = { on: gd.on, off: await gd.off() };
         /* the match bar is redrawn on its own clock, so give it a moment to show the invade buttons */
         const vbtns = () => [...A.w.document.querySelectorAll("#mwHud button[data-c]")].map((b) => b.getAttribute("data-c"));
@@ -200,7 +202,7 @@ async function start(pages, check) {
         const btns = vbtns();
         out.ev.p1Buttons = btns;
         check("P1 may invade P2's and P4's runs but not teammate P3's", btns.some((c) => c.startsWith("V,1,")) && btns.some((c) => c.startsWith("V,3,")) && !btns.some((c) => c.startsWith("V,2,")), btns);
-        await until(() => rs(B, "g.scene !== 'hub' && !g.ui"), 120000, "P2 in a fight");
+        await untilPlay(pages, () => rs(B, "g.scene !== 'hub' && !g.ui"), 120000, "P2 in a fight");
         pbb.plan.hold = true;
         hudBtn(A, "V,1,0").click();
         await until(() => wid(A) === 1 && rs(A, "!RS.lp.mwOut"), 30000, "P1 in P2's run");
@@ -217,20 +219,20 @@ async function start(pages, check) {
         /* P2 falls to the two visitors; P4 stands for team 2 */
         await medic(pages, [0, 2, 3]);
         pa.plan.hold = false; pa.plan.hunt = true; pc.plan.hold = false; pc.plan.hunt = true;
-        await until(() => pages.every((P) => isOut(P, 1)), 240000, "P2 falls");
+        await untilPlay(pages, () => pages.every((P) => isOut(P, 1)), 240000, "P2 falls");
         check("P2 is out and the match goes on for P4", pages.every((P) => !rs(P, "RS.fin")));
         pa.plan.hunt = false; pc.plan.hunt = false; pa.plan.hold = true; pc.plan.hold = true;
         await until(() => wid(A) === 0 && wid(C) === 2, 30000, "visitors home after P2's run ends");
         check("the visitors come home when the run they were in ends", wid(A) === 0 && wid(C) === 2);
         /* P1 takes the Bounty Notice to P4 */
-        await until(() => rs(D, "g.scene !== 'hub' && !g.ui"), 120000, "P4 in a fight");
-        await until(() => free(pa) && !!tkBtn(A, 3, 1), 60000, "P1 free with a Bounty");
+        await untilPlay(pages, () => rs(D, "g.scene !== 'hub' && !g.ui"), 120000, "P4 in a fight");
+        await untilPlay(pages, () => free(pa) && !!tkBtn(A, 3, 1), 60000, "P1 free with a Bounty");
         tkBtn(A, 3, 1).click();
         await until(() => wid(A) === 3, 30000, "P1 in P4's run");
         await medic(pages, [0, 2]);
         pd.plan.hold = true;
         pa.plan.hold = false; pa.plan.hunt = true;
-        await until(() => pages.every((P) => rs(P, "RS.fin")), 240000, "the match is decided");
+        await untilPlay(pages, () => pages.every((P) => rs(P, "RS.fin")), 240000, "the match is decided");
         const res = results(pages);
         out.ev.result = res;
         check("every client agrees team 1 (P1 + P3) won", res.every((x) => x.win === 0) && /You win/.test(res[2].title) && /Team 1/.test(res[1].title), res);
@@ -247,18 +249,24 @@ async function start(pages, check) {
         const pbb = pilot(B, { pick: 2, route: "crawl", rewards: ["bless", "level", "heart"] });
         const pd = pilot(D, { pick: 0, route: "crawl", rewards: ["bless", "level", "heart"] });
         pilots.push(pa, pbb, pc, pd);
-        await until(() => pa.plan.bought || pilots.some((p) => p.st.last && p.st.last.out), 900000, "P1 buys a Visitor Pass for the team");
+        await untilPlay(pages, () => pa.plan.bought || pilots.some((p) => p.st.last && p.st.last.out), 900000, "P1 buys a Visitor Pass for the team");
         out.ev.guard = { on: gd.on, off: await gd.off() };
+        /* Round 7, test aid: the visit checks clocks, tickets and allegiance, never a fall. In one run the Room's foes felled P2 and P4 during it
+           and the match, rightly, ended before the sample; all four are guarded until P3 is home again */
+        const g2 = await guard(pages, [0, 1, 2, 3], "teams shared: nobody falls during the visit");
         /* since the Audit 2 02.28 fix a teammate travels on a ticket only if it is lent: P1 lends the Visitor Pass to P3 */
-        await until(() => free(pa) && !!hudBtn(A, "L,0,2") && !hudBtn(A, "L,0,2").disabled, 120000, "P1 can lend the pass to P3");
+        await untilPlay(pages, () => free(pa) && !!hudBtn(A, "L,0,2") && !hudBtn(A, "L,0,2").disabled, 120000, "P1 can lend the pass to P3");
         hudBtn(A, "L,0,2").click();
         await until(() => rs(A, "!!(RS.lp.mwLend && RS.lp.mwLend[0] === 2 && RS.lp.mwLend[1] === 0)"), 20000, "P1's loan to P3 is made");
+        /* Round 7: P1's phone shows the loan at once; P3's shows it when P1's press has crossed the network, so P3 is given a moment to see it */
+        await until(() => rs(C, "!!g.ps.find(q => q.seat === 0 && q.mwLend && q.mwLend[0] === 2)"), 10000, "P3 sees the loan").catch(() => null);
         check("P1 lends the team's Visitor Pass to P3 (tickets are lent since the 02.28 fix)", rs(C, "!!g.ps.find(q => q.seat === 0 && q.mwLend && q.mwLend[0] === 2)"));
-        await until(() => free(pc) && !!hudBtn(C, "V,1,0") && !hudBtn(C, "V,1,0").disabled, 120000, "P3 can use the team's pass");
+        await untilPlay(pages, () => free(pc) && !!hudBtn(C, "V,1,0") && !hudBtn(C, "V,1,0").disabled, 120000, "P3 can use the team's pass");
         const t0 = await at(pages, 0, "{ t: Math.round(g.t * 100) / 100, step: g.step, scene: g.scene }", "team run before");
         hudBtn(C, "V,1,0").click();
         await until(() => wid(C) === 1 && rs(C, "!RS.lp.mwOut"), 30000, "P3 in team 2's run");
-        await sleep(6000);
+        /* Round 7: six seconds of play, counted in steps (a loaded machine gave 3.9 s of play in 6 s) */
+        { const f0 = rs(A, "RS.f"); await untilPlay(pages, () => rs(A, "RS.f") >= f0 + 360, 60000, "six seconds of play during the visit"); }
         const t1 = await at(pages, 0, "{ t: Math.round(g.t * 100) / 100, step: g.step, scene: g.scene, p3: g.ps.some(q => q.seat === 2) }", "team run during the visit");
         const a0 = rec(t0, 0), a1 = rec(t1, 0);
         out.ev.teamRun = { before: a0, during: a1, frozen: J(A, "MW.ws[0].fz") };
@@ -273,6 +281,7 @@ async function start(pages, check) {
         const hm = rec(r, 0);
         check("P3 comes home into the run P1 kept playing", r.same && hm && hm.some((h) => h[0] === 2), hm);
         out.ev.home = hm;
+        out.ev.guard2 = { on: g2.on, off: await g2.off() };
       }
     } else if (MODE === "pvpve") {
       const R = await room(3, /Match: PvPvE/);
@@ -282,17 +291,24 @@ async function start(pages, check) {
       const o = await start(pages, check);
       check("one shared run for all three", o.every((x) => x.ws === 1 && x.wid === 0), o);
       await medic(pages, [0, 1, 2]);
+      /* Round 7, test aid: in this mode rivals' swings also hit each other over the same foe, and the simple pilots lost a hero before the
+         second room in most runs; the guard keeps the three up until the sample is taken and is off before any hit or fall this test checks */
+      const gd = await guard(pages, [0, 1, 2], "pvpve: the three walk to the second room");
       const ps = [pilot(A, { pick: 0, route: "crawl" }), pilot(B, { pick: 1, route: "crawl" }), pilot(C, { pick: 2, route: "crawl" })];
       pilots.push(...ps);
-      await until(() => ps[0].st.last && ps[0].st.last.scene === "room" && ps[0].st.last.step >= 2, 600000, "the shared run reaches its second room");
+      await untilPlay(pages, () => ps[0].st.last && ps[0].st.last.scene === "room" && ps[0].st.last.step >= 2, 600000, "the shared run reaches its second room");
+      out.ev.guard = { on: gd.on, off: await gd.off() };
       let r = await at(pages, 0, WORLD, "shared run");
       const w = rec(r, 0);
       out.ev.shared = w;
       check("every client shows the same run, enemies and objective with all three heroes", r.same && w && w.heroes.length === 3 && w.en.length >= 0, w && w.heroes);
       ps[1].plan.hold = true; ps[2].plan.hold = true;
       await medic(pages, [0, 2]);
+      /* Round 7, test aid: P2 is on its own from here. P1 and P3 are guarded until the sample after P2's fall: in one run the Room's foes had
+         felled P3, standing still, before P2, and the match ended before the sample */
+      const g2 = await guard(pages, [0, 2], "pvpve: P1 and P3 outlast P2");
       ps[0].plan.hunt = true;
-      await until(() => pages.every((P) => isOut(P, 1)), 300000, "P2 falls");
+      await untilPlay(pages, () => pages.every((P) => isOut(P, 1)), 300000, "P2 falls");
       ps[0].plan.hunt = false;
       check("P1's hits hurt rivals in the shared run", J(A, "g.mwPvp | 0") > 0);
       await sleep(3000);
@@ -300,11 +316,12 @@ async function start(pages, check) {
       const w2 = rec(r, 0);
       out.ev.afterFall = w2;
       check("P2's death is final and the run keeps going for P1 and P3", r.same && w2 && w2.mode === "play" && w2.heroes.some((h) => h[0] === 1 && h[1]) && w2.heroes.filter((h) => !h[1]).length === 2 && pages.every((P) => !rs(P, "RS.fin")), w2);
+      out.ev.guard2 = { on: g2.on, off: await g2.off() };
       /* scripted: P1 and P3 both fall on the same step (a test aid: the step is run on every client at the same frame) */
       ps[0].plan.hold = true;
       await medic(pages, []);
       await script(pages, 0, "for (const q of g.ps) if ((q.seat === 0 || q.seat === 2) && !q.dead && !q.mwOut) { q.hp = 0; withP(q, knockOut); }", "both fall");
-      await until(() => pages.every((P) => rs(P, "RS.fin")), 60000, "the match is decided");
+      await untilPlay(pages, () => pages.every((P) => rs(P, "RS.fin")), 60000, "the match is decided");
       const res = results(pages);
       out.ev.result = res;
       check("two players falling on the same step is a draw on every client", res.every((x) => x.win === null && /Draw/.test(x.title)), res);
@@ -317,7 +334,7 @@ async function start(pages, check) {
       const pa = pilot(A, { pick: 0, route: "swarm", rewards: ["charm", "bless", "level", "gold"] });
       const pb = pilot(B, { pick: 1, route: "crawl", rewards: ["charm", "bless", "level"] });
       pilots.push(pa, pb);
-      await until(() => pa.st.last && pb.st.last && pa.st.last.scene !== "hub" && pb.st.last.scene !== "hub", 120000, "both through a door");
+      await untilPlay(pages, () => pa.st.last && pb.st.last && pa.st.last.scene !== "hub" && pb.st.last.scene !== "hub", 120000, "both through a door");
       await sleep(40000);
       const builds = await at(pages, null, "{ insp: g.insp, fams: (g.fams || []).slice(), charms: (g.charms || []).map(c => c && (c.id || c)), maxHp: g.p.maxHp }", "builds");
       const bA = rec(builds, 0), bB = rec(builds, 1);
@@ -345,7 +362,7 @@ async function start(pages, check) {
       check("each fighter brings the build from their own run", fr && same(fr.heroes.find((h) => h[0] === 0)[1], lA) && same(fr.heroes.find((h) => h[0] === 1)[1], lB), out.ev.final);
       await medic(pages, [0]);
       pa.plan.hold = false; pa.plan.hunt = true;
-      await until(() => pages.every((P) => rs(P, "RS.fin")), 240000, "the final is decided");
+      await untilPlay(pages, () => pages.every((P) => rs(P, "RS.fin")), 240000, "the final is decided");
       const res = results(pages);
       out.ev.result = res;
       check("both clients agree P1 won the final", res.every((x) => x.win === 0), res);

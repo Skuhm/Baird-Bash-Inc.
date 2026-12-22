@@ -9,7 +9,12 @@ const { AUDIT, faults } = require("./sign-audit.cjs");
 /* Round 6: FLAT_RANGES=1 runs both pages with text ranges that report no height (tests/rt/flat-aid.cjs, the retest's Roboto Bold);
    each page must then show the condition was in force */
 const { FLAT_AID, FLAT_ON } = require("./flat-aid.cjs");
+const { FONT_WANT, pageFaces, facesOk, facesLine } = require("./font-gate.cjs");
 async function flatOk(page, errors, tag) {
+  /* Round 7: the face the page really draws with; FONT_WANT=<regex> declares the run's face and must hold */
+  const faces = await pageFaces(page);
+  if (FONT_WANT) { const ok = facesOk(faces); console.log((ok ? "PASS" : "FAIL") + " " + tag + ": drawn in the declared face (FONT_WANT=" + FONT_WANT.source + "): " + facesLine(faces)); if (!ok) errors.push(tag + ": not drawn in the declared face: " + facesLine(faces)); }
+  else console.log("note " + tag + ": faces drawn (none declared): " + facesLine(faces));
   if (!FLAT_ON) return;
   const n = await page.evaluate(() => window.__flatRanges || 0);
   console.log((n > 0 ? "PASS" : "FAIL") + " " + tag + ": flat text ranges in force (" + n + " boxes reported with no height)");

@@ -40,7 +40,9 @@
 //           every line is reported with no height; and at the first press the hint's own box lies under the centred stick. Without
 //           these the check fails and is never counted as passed. The painted words are then checked at the press, far drag, return,
 //           release and higher press: never under the stick's base or knob, and inside the box the readings use
-//   sizes   machine fonts at more sizes (in flat, see above)
+//   controls  (Round 7) the Noto 130 % flat case with its font blocked (Roboto Bold drawn instead, the Round 6 retest's false pass),
+//           unavailable, replaced or served without the 130 %, with no painted words, no touch and no flat lines: each must be refused.
+//           Every other scenario names its face and passes the same gate before it counts (tests/rt/font-gate.cjs)
 // Each held reading fails when: the hint is not shown, or its words, size, weight, colour, opacity or shadow differ from before the
 // contact; its words leave the screen or touch the stick's base or knob, any other thumb control, the HUD, the network or vote line,
 // a sign, a chip or (when moved) the hero; or the sign audit finds any other fault. Each release must put the hint back in its own
@@ -49,12 +51,13 @@
 // Machine fonts: the test writes its own fontconfig files under <outdir> (Roboto from @fontsource/roboto; DejaVu Sans and Liberation
 // Sans from the machine, /usr/share/fonts) and launches a separate browser for each, with FONTCONFIG_FILE set for that browser only.
 // A machine font this computer lacks fails its check (unavailable coverage is never counted as passed).
-// Run: NODE_PATH=... CHROMIUM_PATH=... [BUILD=<index.html>] [ONLY=exact,fonts,grid,walk,dials,flat] [WALK=568x320,...] node tests/rt/t1-hint-fit.cjs <outdir>
+// Run: NODE_PATH=... CHROMIUM_PATH=... [BUILD=<index.html>] [ONLY=exact,fonts,grid,walk,dials,flat,controls] [WALK=568x320,...] [GRID=568x320,...] [FLATSZ=main,480x320,...] node tests/rt/t1-hint-fit.cjs <outdir>
 "use strict";
 const fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
 const { AUDIT, faults } = require("./sign-audit.cjs");
 const { painted } = require("./paint.cjs");
+const { fontFacts, reasons, faceLine } = require("./font-gate.cjs");
 const { execFileSync } = require("child_process");
 const root = path.resolve(__dirname, "../..");
 const OUT = process.argv[2] || "/tmp/rt-t1-hint-fit";
@@ -94,8 +97,23 @@ function fcConf(name) {
     alias("system-ui", "assign") + alias("sans-serif", "prepend") + alias("sans", "prepend") + "</fontconfig>");
   let have = "";
   try { have = execFileSync("fc-match", [m.family + ":bold"], { env: Object.assign({}, process.env, { FONTCONFIG_FILE: path.join(dir, "fonts.conf") }) }).toString(); } catch (e) { have = "fc-match failed: " + e.message; }
-  return { file: path.join(dir, "fonts.conf"), have, ok: have.includes('"' + m.family + '"') };
+  let file = null; try { file = execFileSync("fc-match", ["-f", "%{file}", m.family + ":bold"], { env: Object.assign({}, process.env, { FONTCONFIG_FILE: path.join(dir, "fonts.conf") }) }).toString(); } catch (e) { file = null; }
+  return { file: path.join(dir, "fonts.conf"), path: file, have, ok: have.includes('"' + m.family + '"') };
 }
+/* Testing 1 Round 7: the face every font case must really be drawn in, with the metrics its descriptors must give (tests/rt/font-gate.cjs).
+   The hint is weight 800. "system" names no face: it is this computer's own, recorded and required not to be a served one */
+const FACE = {
+  system: { name: /./, served: false },
+  noto: { name: /^NotoSans-Bold$/, served: true, scale: 1 },
+  "noto-800": { name: /^NotoSans-ExtraBold$/, served: true, scale: 1 },
+  rubik: { name: /^Rubik\w*-ExtraBold$/, served: true, scale: 1 },
+  "noto+115": { name: /^NotoSans-Bold$/, served: true, scale: 1.15 },
+  "noto+130": { name: /^NotoSans-Bold$/, served: true, scale: 1.3 },
+  "noto+tall": { name: /^NotoSans-Bold$/, served: true, scale: 1, taller: 1.15 },
+  "roboto-zero": { name: /^Roboto-Bold$/, served: true, scale: 1 },
+};
+for (const k of Object.keys(FACE)) { const V = VARIANTS[k] || ZERO[k]; if (V) { FACE[k].file = V.file[800]; FACE[k].desc = V.desc; } }
+const machineFace = (fc) => { const m = MACHINE[fc], bf = BROWSERS[fc] && BROWSERS[fc].fc; return { name: new RegExp(m.want.source + "$"), served: false, scale: 1, file: fc === "roboto" ? FONTS.roboto(700, "woff") : bf && bf.path }; };
 const BROWSERS = {};
 const ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 async function browserFor(fc) {
@@ -152,10 +170,10 @@ async function boot(browser, o) {
     if (u === "http://localhost/") return r.fulfill({ body: html, contentType: "text/html" });
     if (u.includes("three.min.js")) return r.fulfill({ path: path.join(root, "lib/three.min.js") });
     if (V && u.startsWith("https://fonts.googleapis.com/css")) {
-      const face = (st, w) => "@font-face{font-family:'Rubik';font-style:" + st + ";font-weight:" + w + ";font-display:swap;" + V.desc + "src:url(https://fonts.gstatic.com/t/" + w + ".woff2) format('woff2')}";
+      const face = (st, w) => "@font-face{font-family:'Rubik';font-style:" + st + ";font-weight:" + w + ";font-display:swap;" + (o.mutate === "plain" ? "" : V.desc) + "src:url(https://fonts.gstatic.com/t/" + w + ".woff2) format('woff2')}";
       return r.fulfill({ contentType: "text/css", body: [face("normal", 500), face("normal", 800), face("normal", 900), face("italic", 800), face("italic", 900)].join("\n") });
     }
-    if (V && u.startsWith("https://fonts.gstatic.com/t/")) return r.fulfill({ path: V.file[+path.basename(u, ".woff2")], contentType: "font/woff2" });
+    if (V && u.startsWith("https://fonts.gstatic.com/t/")) return o.mutate === "blocked" ? r.abort() : r.fulfill({ path: o.mutate === "wrong" ? FONTS.roboto(700) : V.file[+path.basename(u, ".woff2")], contentType: "font/woff2" });
     return r.abort();
   });
   await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (f.name === "frame" ? 0 : raf(f)); });
@@ -166,8 +184,9 @@ async function boot(browser, o) {
   const step = (n) => page.evaluate((n) => { for (let i = 0; i < n; i++) window.__T.step(); }, n);
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-  const fonts = async () => { await cdp.send("DOM.enable"); await cdp.send("CSS.enable"); const d = await cdp.send("DOM.getDocument"); const n = await cdp.send("DOM.querySelector", { nodeId: d.root.nodeId, selector: "#hint" }); return (await cdp.send("CSS.getPlatformFontsForNode", { nodeId: n.nodeId })).fonts.map((f) => f.postScriptName + (f.isCustomFont ? " (served)" : " (system)")); };
-  return { ctx, page, errors, ev, step, touch, fonts, close: () => ctx.close() };
+  const face = o.fc ? machineFace(o.fc) : FACE[o.font || "system"];
+  const B = { ctx, page, errors, ev, step, touch: o.mutate === "nocontact" ? async () => {} : touch, face, facts: () => fontFacts(page, cdp, "#hint", B.face), close: () => ctx.close() };
+  return B;
 }
 /* a fresh Classic profile, Easy, the first Inspiration, Barrage Halls room 0, its first hint kept, the banner gone */
 async function toBarrage(B) {
@@ -258,16 +277,19 @@ function condition(ref, press, aboveLimit) {
     /* ============ exact: the retest's reproduction, four lines in Noto Sans Bold ============ */
     if (want("exact")) {
       const B = await boot(browser, { w: 568, h: 320, font: "noto" });
-      const st = await toBarrage(B), fonts = await B.fonts();
+      const st = await toBarrage(B);
       const ctx = Ctx("exact");
-      const before = await reading(B, ctx, "before the contact", 1, { held: false, noGates: true, shot: "exact-before", settle: 500 });
+      const before = await reading(B, ctx, "before the contact", 1, { held: false, noGates: true, shot: "exact-before", settle: 500, paint: true });
       ctx.ref = before.h;
+      const facts = await B.facts();
       const clock = JSON.parse(await B.ev("JSON.stringify((() => { const e = document.getElementById('goalClock'), rg = document.createRange(); rg.selectNodeContents(e); const rs = [...rg.getClientRects()].filter(q => q.height > 0.5); return rs.length ? Math.max(...rs.map(q => q.bottom)) : 0; })())"));
       const { press, ret } = await retestContact(B, ctx, "568x320-noto", "", true);
       const cond = condition(before.h, press, clock + 3);
-      record.runs.push({ scenario: "exact", size: "568x320", font: "noto", fonts, state: st, condition: cond, rows: ctx.rows });
+      const why = reasons(B.face, facts, { shown: before.h.on && before.h.shown, painted: before.row.paint, contact: { at: [86, 186], base: press.h.base }, expectFlat: false, flat: before.h.flat, lines: before.h.lines, measured: before.h.measured });
+      cond.ok = cond.ok && !why.length;
+      record.runs.push({ scenario: "exact", size: "568x320", font: "noto", facts, why, state: st, condition: cond, rows: ctx.rows });
       check("T1-01", "exact: the room is Barrage Halls room 0 with its first hint, no menu, the banner gone", st.sc === "area" && st.area === "bullet" && st.room === 0 && !st.ui && !st.banner && /^Hold ATTACK to shoot/.test(st.hint), st);
-      check("T1-01", "exact: the hint is drawn in Noto Sans Bold (" + fonts.join(", ") + ")", fonts.some((f) => /^NotoSans-Bold/.test(f)), fonts);
+      check("T1-01", "exact: the hint is drawn in the served Noto Sans Bold, painted, and the press holds the stick (" + faceLine(facts) + ")", !why.length, { why, facts });
       check("T1-01", "exact: the four-line condition is reached before counting (" + cond.lines + " lines, " + cond.padded + " px with the margin, " + cond.below + " px clear below and " + cond.above + " px above the centred stick)", cond.ok, cond);
       const heldRows = ctx.rows.filter((r) => r.held);
       check("T1-01", "exact: through press, far drag, return without lifting, release and the higher press, the held stick never covers the hint and the screen has no fault (" + ctx.rows.length + " readings, " + heldRows.length + " held)",
@@ -287,27 +309,31 @@ function condition(ref, press, aboveLimit) {
         if (c.text) await B.ev("(() => { const e = document.getElementById('hint'); e.textContent = " + JSON.stringify(c.text) + "; e.classList.add('on'); return 1; })()");
         const ctx = Ctx(name);
         ctx.ownOff = await B.ev("(() => { const e = document.getElementById('hint'), rg = document.createRange(); rg.selectNodeContents(e); return [...rg.getClientRects()].some(q => q.height > 0.5 && q.bottom > innerHeight); })()");
-        const before = await reading(B, ctx, "before", 1, { held: false, noGates: true, settle: 500 });
-        const fonts = await B.fonts();   /* Round 6: read after the first reading, once a replaced text has been laid out and drawn (it was read before, and a longer hint's faces could come back empty) */
+        const before = await reading(B, ctx, "before", 1, { held: false, noGates: true, settle: 500, paint: true });
+        const facts = await B.facts();   /* Round 6: read after the first reading, once a replaced text has been laid out and drawn (it was read before, and a longer hint's faces could come back empty) */
         ctx.ref = before.h;
         const { press, ret } = await retestContact(B, ctx, "568x320-" + c.font.replace(/\W/g, "") + (c.text ? "-long" + (LONG.indexOf(c.text) + 1) : ""), "", false);
         const fit = ctx.rows.filter((r) => r.held && r.width).length;
-        record.runs.push({ scenario: "fonts", size: "568x320", font: c.font, text: c.text || "(the room's own)", fonts, lines: before.h.lines, ownOff: ctx.ownOff, separate: ctx.sep, rows: ctx.rows });
+        const why = reasons(B.face, facts, { shown: before.h.on && before.h.shown, painted: before.row.paint, contact: { at: [86, 186], base: press.h.base }, expectFlat: false, flat: before.h.flat, lines: before.h.lines, measured: before.h.measured });
+        record.runs.push({ scenario: "fonts", size: "568x320", font: c.font, text: c.text || "(the room's own)", facts, why, lines: before.h.lines, ownOff: ctx.ownOff, separate: ctx.sep, rows: ctx.rows });
         if (ctx.sep.length) log("note separate finding (not part of this repair): " + name + ": " + ctx.sep.length + " readings with no stick held where the hint's own place leaves the screen, e.g. " + ctx.sep[0]);
-        check("T1-01", "fonts 568x320, " + name + " (" + fonts.join(", ") + "; " + before.h.lines + " lines): the retest's contact, no fault (" + ctx.rows.length + " readings, the hint laid out at another width in " + fit + ")" +
+        check("T1-01", "fonts 568x320, " + name + " (" + faceLine(facts) + "; " + before.h.lines + " lines): the face, its metrics, the painted words and the contact established; the retest's contact, no fault (" + ctx.rows.length + " readings, the hint laid out at another width in " + fit + ")" +
           (ctx.ownOff ? "; with no stick held its own place leaves the screen (" + ctx.sep.length + " readings): a separate finding, not counted here" : ""),
-          ctx.bad.length === 0 && B.errors.length === 0 && press.h.text === before.h.text && ret.h.text === before.h.text, { faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors });
+          !why.length && ctx.rows.filter((r) => r.held).length === 22 && ctx.bad.length === 0 && B.errors.length === 0 && press.h.text === before.h.text && ret.h.text === before.h.text, { notEstablished: why, faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors });
         await B.close();
       }
     }
     /* ============ flat (Round 6): words painted, lines reported with no height ============ */
-    if (want("flat")) {
+    if (want("flat") || want("controls")) {
       const lineRects = (B) => B.ev("JSON.stringify((() => { const rg = document.createRange(); rg.selectNodeContents(document.getElementById('hint')); return [...rg.getClientRects()].map(q => [q.left, q.top, q.width, q.height].map(v => Math.round(v * 100) / 100)); })())").then(JSON.parse);
       const runFlat = async (c) => {
         const name = c.name, sz = c.w + "x" + c.h;
         let fcInfo = null;
         if (c.fc) { const bf = await browserFor(c.fc); fcInfo = bf.fc; if (!fcInfo.ok) { check("T1-01", "flat " + name + ": the machine font " + MACHINE[c.fc].family + " is available to the browser", false, fcInfo); return; } }
-        const B = await boot(browser, { w: c.w, h: c.h, font: c.font || "system", fc: c.fc, flat: c.flat });
+        const B = await boot(browser, { w: c.w, h: c.h, font: c.font || "system", fc: c.fc, flat: c.flat && c.mutate !== "noflat", mutate: c.mutate });
+        /* a wanted served face with the machine's fallback chosen (the retest's own setup: the served file blocked, Roboto on the machine) */
+        if (c.mutate && c.font) B.face = FACE[c.font];
+        if (c.mutate === "nopixels") await B.page.addStyleTag({ content: "#hint{-webkit-text-fill-color:transparent!important;text-shadow:none!important}" });
         const st = await toBarrage(B);
         const texts = c.texts || [null];
         for (const [ti, text] of texts.entries()) {
@@ -317,48 +343,76 @@ function condition(ref, press, aboveLimit) {
           ctx.ownOff = await B.ev("(() => { const e = document.getElementById('hint'), q = e.getBoundingClientRect(); return q.bottom > innerHeight || q.right > innerWidth; })()");
           const rects = await lineRects(B);
           const before = await reading(B, ctx, "before", 1, { held: false, noGates: true, settle: 500, paint: true, shot: ti === 0 && c.shot ? "flat-" + c.shot + "-before" : null });
-          const fonts = await B.fonts();   /* after a reading: a new text reports its faces once it has been laid out and drawn */
+          const facts = await B.facts(), fonts = facts.faces.map((f) => f.name + (f.served ? " (served)" : " (system)"));   /* after a reading: a new text reports its faces once it has been laid out and drawn */
           ctx.ref = before.h;
           const { press, ret } = await retestContact(B, ctx, "flat-" + (c.shot || sz), "", ti === 0 && !!c.shot, true, c.pts);
           const aid = await B.ev("window.__flatRanges === undefined ? -1 : window.__flatRanges");
           /* the condition, established before anything is counted */
           const cond = { fonts, lines: before.h.lines, flat: before.h.flat, measured: before.h.measured, rects, painted: before.row.paint, own: R2(before.h.box), element: R2(before.h.el), basePress: R2(press.h.base), aid,
             shown: before.h.on && before.h.shown, underStick: ov(before.h.el, press.h.base) || ov(before.h.box, press.h.base) };
-          const okFont = !c.want || fonts.some((f) => c.want.test(f));
-          const okFlat = c.expectFlat ? before.h.flat >= before.h.lines && before.h.measured === 0 && before.h.flat > 0 : before.h.flat === 0 && before.h.measured > 0;
-          const okCond = okFont && cond.shown && !!before.row.paint && okFlat && (c.underStick === false || cond.underStick) && (c.flat ? aid > 0 : aid === -1);
-          record.runs.push({ scenario: "flat", size: sz, case: tname, fc: c.fc || null, fcMatch: fcInfo && fcInfo.have, font: c.font || "system", aid: !!c.flat, state: st, condition: cond, separate: ctx.sep, rows: ctx.rows });
-          check("T1-01", "flat " + sz + " " + tname + ": condition established before counting (" + fonts.join(", ") + "; " + before.h.lines + " lines, " + before.h.flat + " reported with no height, " + before.h.measured + " measured; words painted at " + JSON.stringify(before.row.paint) +
-            "; own box " + JSON.stringify(cond.own) + (c.underStick === false ? "" : " under the centred stick " + JSON.stringify(cond.basePress)) + (c.flat ? "; aid flattened " + aid + " boxes" : "; no aid") + ")", okCond, cond);
+          /* Testing 1 Round 7: one decision for every case (tests/rt/font-gate.cjs). The Round 6 gate asked for a face only when a case named
+             one, and the Noto 130 % case named none */
+          const why = reasons(B.face, facts, { shown: cond.shown, painted: before.row.paint, contact: { at: (c.pts || { press: [86, 186] }).press, base: press.h.base }, expectFlat: !!c.expectFlat, flat: before.h.flat, lines: before.h.lines, measured: before.h.measured,
+            aid, wantAid: !!c.flat, underStick: c.underStick === false ? undefined : cond.underStick });
+          const okCond = !why.length;
+          if (c.mutate) {
+            const r6font = !c.r6want || fonts.some((f) => c.r6want.test(f)), r6flat = before.h.flat >= before.h.lines && before.h.measured === 0 && before.h.flat > 0;
+            const r6 = r6font && cond.shown && !!before.row.paint && r6flat && aid > 0, held6 = ctx.rows.filter((r) => r.held).length === 22 && ctx.rows.filter((r) => r.paint).length === 6 && !ctx.bad.length;
+            record.runs.push({ scenario: "control", case: tname, mutate: c.mutate, facts, why, round6Gate: r6, round6Case: r6 && held6, painted: before.row.paint, held: ctx.rows.filter((r) => r.held).length });
+            check("T1-01", "control, " + tname + ": the case is refused (" + faceLine(facts) + "): " + why.join("; ") + (r6 && held6 ? " [the Round 6 gate passed this case]" : ""), !okCond && c.expect.every((e) => why.some((w) => e.test(w))) && why.every((w) => c.expect.some((e) => e.test(w)) || (c.mutate !== "nopixels" && c.mutate !== "nocontact" && c.mutate !== "noflat" && /^metrics|^font/.test(w))) && (c.r6 === undefined || c.r6 === (r6 && held6)), { why, expect: c.expect.map(String), round6: [r6, held6], faults: ctx.bad.slice(0, 3) });
+            continue;
+          }
+          record.runs.push({ scenario: "flat", size: sz, case: tname, fc: c.fc || null, fcMatch: fcInfo && fcInfo.have, font: c.font || "system", aid: !!c.flat, state: st, facts, why, condition: cond, separate: ctx.sep, rows: ctx.rows });
+          check("T1-01", "flat " + sz + " " + tname + ": condition established before counting (" + faceLine(facts) + "; " + before.h.lines + " lines, " + before.h.flat + " reported with no height, " + before.h.measured + " measured; words painted at " + JSON.stringify(before.row.paint) +
+            "; own box " + JSON.stringify(cond.own) + (c.underStick === false ? "" : " under the centred stick " + JSON.stringify(cond.basePress)) + (c.flat ? "; aid flattened " + aid + " boxes" : "; no aid") + ")", okCond, { why, cond });
           const heldRows = ctx.rows.filter((r) => r.held), paintRows = ctx.rows.filter((r) => r.paint);
           check("T1-01", "flat " + sz + " " + tname + ": the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (" + ctx.rows.length + " readings, " + heldRows.length + " held, " + paintRows.length + " painted readings)",
             okCond && ctx.bad.length === 0 && B.errors.length === 0 && heldRows.length === 22 && paintRows.length === 6 && press.h.text === before.h.text && ret.h.text === before.h.text, { faults: ctx.bad.slice(0, 6), nBad: ctx.bad.length, errors: B.errors });
           if (ctx.sep.length) log("note separate finding (S-01, not part of this repair): flat " + tname + ": " + ctx.sep.length + " readings with no stick held where the hint's own place leaves the screen, e.g. " + ctx.sep[0]);
         }
-        check("T1-01", "flat " + sz + " " + name + ": no page error", B.errors.length === 0, B.errors);
+        if (!c.mutate) check("T1-01", "flat " + sz + " " + name + ": no page error", B.errors.length === 0, B.errors);
         await B.close();
       };
       const L568 = { press: [86, 186], far: [236, 146], back: [86, 216], higher: [86, 170] };
+      /* Testing 1 Round 7: negative controls, the Noto 130 % flat case with one thing taken away each time. Each must be refused, for that
+         reason. The first is the retest's: the served font blocked, the machine drawing Roboto Bold */
+      if (want("controls")) {
+        const N = { w: 568, h: 320, font: "noto+130", flat: true, expectFlat: true, texts: [LONG[0]], underStick: false };
+        await runFlat(Object.assign({}, N, { name: "Noto Sans at 130 %, served font blocked, the machine draws Roboto Bold (the retest's)", fc: "roboto", mutate: "blocked", expect: [/^font: drawn in Roboto-Bold \(system\)/, /^metrics: a line is/], r6: true }));
+        await runFlat(Object.assign({}, N, { name: "Noto Sans at 130 %, served font unavailable, the machine's default face", mutate: "blocked", expect: [/^font: drawn in/, /^metrics: a line is/] }));
+        await runFlat(Object.assign({}, N, { name: "Noto Sans at 130 %, Roboto Bold served in its place", mutate: "wrong", expect: [/^font: drawn in Roboto-Bold \(served\)/, /^metrics: a line is/] }));
+        await runFlat(Object.assign({}, N, { name: "Noto Sans at 130 %, served without the 130 %", mutate: "plain", expect: [/^metrics: the words are 1\.000 times/] }));
+        await runFlat(Object.assign({}, N, { name: "Noto Sans at 130 %, the words painted nowhere", mutate: "nopixels", expect: [/^pixels: /] }));
+        await runFlat(Object.assign({}, N, { name: "Noto Sans at 130 %, no touch sent", mutate: "nocontact", expect: [/^contact: /] }));
+        await runFlat(Object.assign({}, N, { name: "Noto Sans at 130 %, no flat lines (the aid left out)", mutate: "noflat", expect: [/^flat: 0 of/, /^flat: the aid flattened -1/] }));
+      }
+      if (want("flat")) {
+      /* FLATSZ=main,480x320,... runs part of this scenario (main: the four cases below), so a slow machine can take it in batches */
+      const FLATSZ = process.env.FLATSZ ? process.env.FLATSZ.split(",") : null;
+      if (!FLATSZ || FLATSZ.includes("main")) {
       /* the retest's three ways at 568x320, then the longest hint at 130 % with flat boxes */
       await runFlat({ name: "machine Roboto Bold, real line boxes", w: 568, h: 320, fc: "roboto", want: MACHINE.roboto.want, expectFlat: false, shot: "roboto" });
       await runFlat({ name: "machine Roboto Bold, flat line boxes (aid)", w: 568, h: 320, fc: "roboto", flat: true, want: MACHINE.roboto.want, expectFlat: true, shot: "roboto-aid" });
       await runFlat({ name: "Roboto Bold served with zero ascent and descent (no aid)", w: 568, h: 320, font: "roboto-zero", want: /Roboto-Bold \(served\)/, expectFlat: true, shot: "roboto-zero" });
       await runFlat({ name: "Noto Sans at 130 %, flat line boxes (aid)", w: 568, h: 320, font: "noto+130", flat: true, expectFlat: true, texts: [LONG[0]], underStick: false });
+      }
       /* machine fonts at more sizes, the room's hint and the game's two longest (the retest's extra matrix) */
-      const SIZES = [[480, 320, L568], [568, 320, L568], [720, 400, L568], [360, 740, { press: [86, 500], far: [210, 490], back: [86, 510], higher: [86, 480] }]];
+      const SIZES = [[480, 320, L568], [568, 320, L568], [720, 400, L568], [360, 740, { press: [86, 500], far: [210, 490], back: [86, 510], higher: [86, 480] }]].filter(([w, h]) => !FLATSZ || FLATSZ.includes(w + "x" + h));
       for (const [w, h, pts] of SIZES) for (const [fc, fl] of [["roboto", true], ["dejavu", false], ["liberation", false]]) {
         if (w === 568 && fc === "roboto") continue;   /* run above */
         await runFlat({ name: "machine " + MACHINE[fc].family + (fl ? ", flat line boxes (aid)" : ""), w, h, fc, flat: fl, want: MACHINE[fc].want, expectFlat: fl, texts: [null].concat(LONG), pts, underStick: false });
       }
+      }
     }
     /* ============ grid: constrained layouts, a press anywhere in the stick's zone ============ */
     if (want("grid")) {
-      for (const [w, h] of [[568, 320], [640, 360], [667, 375], [740, 360], [320, 568], [360, 640], [375, 667]]) for (const font of ["noto", "noto+130"]) {
+      for (const [w, h] of (process.env.GRID ? process.env.GRID.split(",").map((z) => z.split("x").map(Number)) : [[568, 320], [640, 360], [667, 375], [740, 360], [320, 568], [360, 640], [375, 667]])) for (const font of ["noto", "noto+130"]) {
         const sz = w + "x" + h, B = await boot(browser, { w, h, font });
         await toBarrage(B);
         const ctx = Ctx("grid " + sz + " " + font);
-        const before = await reading(B, ctx, "before", 1, { held: false, noGates: true, settle: 500 });
+        const before = await reading(B, ctx, "before", 1, { held: false, noGates: true, settle: 500, paint: true });
         ctx.ref = before.h;
+        const facts = await B.facts(), why = reasons(B.face, facts, { shown: before.h.on && before.h.shown, painted: before.row.paint, expectFlat: false, flat: before.h.flat, lines: before.h.lines, measured: before.h.measured });
         const zone = JSON.parse(await B.ev("JSON.stringify({ mx: Math.min(LAY.stickMaxX, innerWidth * 0.55), my: LAY.stickMinY })"));
         const xs = [36, Math.round((36 + zone.mx - 12) / 2), Math.round(zone.mx - 12)], ys = [Math.round(zone.my + 20), Math.round((zone.my + 20 + h - 36) / 2), h - 36];
         let presses = 0;
@@ -372,9 +426,9 @@ function condition(ref, press, aboveLimit) {
           await reading(B, ctx, "release " + x + "," + y, 1, { held: false, noGates: true });
         }
         const fit = ctx.rows.filter((r) => r.held && r.width).length, moved = ctx.rows.filter((r) => r.held && r.tf).length;
-        record.runs.push({ scenario: "grid", size: sz, font, lines: before.h.lines, rows: ctx.rows });
-        check("T1-01", "grid " + sz + " " + font + " (" + before.h.lines + " lines): " + presses + " presses over the stick's zone, held, dragged and released, no fault (" + ctx.rows.length + " readings, moved in " + moved + ", another width in " + fit + ")",
-          ctx.bad.length === 0 && B.errors.length === 0, { faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors });
+        record.runs.push({ scenario: "grid", size: sz, font, facts, why, lines: before.h.lines, rows: ctx.rows });
+        check("T1-01", "grid " + sz + " " + font + " (" + faceLine(facts) + "; " + before.h.lines + " lines): " + presses + " presses over the stick's zone, held, dragged and released, no fault (" + ctx.rows.length + " readings, moved in " + moved + ", another width in " + fit + ")",
+          !why.length && ctx.bad.length === 0 && B.errors.length === 0, { notEstablished: why, faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors });
         await B.close();
       }
     }
@@ -409,7 +463,8 @@ function condition(ref, press, aboveLimit) {
           if (r.row.held) { held++; if (r.h.tf) moved++; if (r.h.width) fit++; }
           return c;
         };
-        await rd("before", 1, { held: false, settle: 500 });
+        await rd("before", 1, { held: false, settle: 500, paint: true });
+        const facts = await B.facts(), why = reasons(B.face, facts, { painted: ctx.rows[0] && ctx.rows[0].paint });
         ctx.ref = ctx.rows[0] && JSON.parse(await B.ev("JSON.stringify(" + READ + ")"));
         /* the contact starts on the hint's words, inside the stick's own zone */
         const at = JSON.parse(await B.ev(`JSON.stringify((() => { const el = document.getElementById('hint'), rg = document.createRange(); rg.selectNodeContents(el);
@@ -446,11 +501,11 @@ function condition(ref, press, aboveLimit) {
         if (touch) await B.touch("touchEnd");
         for (let i = 0; i < 4; i++) await rd("released again " + i, 1, { held: false });
         const seq = counts.join(">"), full = /3>2>1>0/.test(seq) && /0>1>2>3/.test(seq), walked = reached.length === ROUTE.length * 2 && menus.length === 0;
-        record.runs.push({ scenario: "walk", size: sz, font: "noto", touch, restarts, spawn, contactAt: at, counts: seq, reached, menus, held, moved, fit, rows: ctx.rows });
+        record.runs.push({ scenario: "walk", size: sz, font: "noto", facts, why, touch, restarts, spawn, contactAt: at, counts: seq, reached, menus, held, moved, fit, rows: ctx.rows });
         check("T1-01", "walk " + tz + ": one contact that never lifts walks the route through the crossroads and back (" + reached.length + " of " + ROUTE.length * 2 + " points, no menu opened); pad counts " + seq + " (3>2>1>0 and 0>1>2>3 required)",
-          ok && walked && full, { ok, restarts, seq, reached, menus });
-        check("T1-01", "walk " + tz + ": every reading clean: the " + (touch ? "held stick never covers the hint, which stays shown with every word and its look" : "stick never shows (desktop), the hint stays shown") + "; no other fault (" + ctx.rows.length + " readings, " + held + " held, moved in " + moved + ", another width in " + fit + ")",
-          ctx.bad.length === 0 && B.errors.length === 0 && (touch || held === 0), { faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors, held });
+          !why.length && ok && walked && full, { notEstablished: why, ok, restarts, seq, reached, menus });
+        check("T1-01", "walk " + tz + " (" + faceLine(facts) + "): every reading clean: the " + (touch ? "held stick never covers the hint, which stays shown with every word and its look" : "stick never shows (desktop), the hint stays shown") + "; no other fault (" + ctx.rows.length + " readings, " + held + " held, moved in " + moved + ", another width in " + fit + ")",
+          !why.length && ctx.bad.length === 0 && B.errors.length === 0 && (touch || held === 0), { faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors, held });
         await B.close();
       }
     }
@@ -465,8 +520,9 @@ function condition(ref, press, aboveLimit) {
       await B.ev("runAuto(true); 1");
       await B.ev("(() => { const e = document.getElementById('hint'); e.textContent = " + JSON.stringify(LONG[0]) + "; e.classList.add('on'); return 1; })()");
       const ctx = Ctx("dials");
-      const before = await reading(B, ctx, "before", 1, { held: false, settle: 500 });
+      const before = await reading(B, ctx, "before", 1, { held: false, settle: 500, paint: true });
       ctx.ref = before.h;
+      const facts = await B.facts(), why = reasons(B.face, facts, { shown: before.h.on && before.h.shown, painted: before.row.paint });
       const chipRects = () => B.ev("JSON.stringify((g.secDialEls || []).filter(e => e.isConnected && e.style.display !== 'none').map(e => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map(v => Math.round(v * 100) / 100); }))").then(JSON.parse);
       const pairs = [];
       for (const [x, y] of [[86, 186], [60, 240], [120, 150], [86, 216]]) {
@@ -480,8 +536,8 @@ function condition(ref, press, aboveLimit) {
         await B.touch("touchEnd");
         await reading(B, ctx, "released " + x + "," + y, 2, { held: false });
       }
-      record.runs.push({ scenario: "dials", size: "568x320", font: "noto", lines: before.h.lines, pairs, rows: ctx.rows });
-      check("T1-01", "dials 568x320, Noto Sans Bold, the game's longest hint (" + before.h.lines + " lines): a dial crossroads; four held contacts, no fault", ok && ctx.bad.length === 0 && B.errors.length === 0, { ok, faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors });
+      record.runs.push({ scenario: "dials", size: "568x320", font: "noto", facts, why, lines: before.h.lines, pairs, rows: ctx.rows });
+      check("T1-01", "dials 568x320, Noto Sans Bold, the game's longest hint (" + before.h.lines + " lines): a dial crossroads; four held contacts, no fault (" + faceLine(facts) + ")", !why.length && ok && ctx.bad.length === 0 && B.errors.length === 0, { ok, faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors });
       check("T1-01", "dials: the chips' sizes and places with the hint moved are the same as with the hint hidden, at every contact (" + pairs.map((p) => p.withHint.length).join(",") + " chips in view)", pairs.every((p) => p.same && p.withHint.length > 0), pairs);
       await B.close();
     }

@@ -115,7 +115,12 @@ function spirit(P) {
     out.notes.push("room with the spirits' foes: " + JSON.stringify({ scene: t1 && t1.scene, area: t1 && t1.area, roomN: t1 && t1.roomN, taken: t1 && t1.taken }));
     const FOES = "g.pz.sp.map(s => s.e && !s.e.dead ? [s.e.id, Math.round(s.e.x * 100) / 100, Math.round(s.e.z * 100) / 100] : null)";
     let moved = [], same = true, tries = [];
+    /* Round 7: the hero's pilot goes on fighting while the foes are read, and in one run it had cleared the room by then: no foe was left to
+       move, or to strike the blow below. Each reading, and the blow, now start from spirits that hold a foe (the hero walks on to the next
+       room until they do); what is read and what must happen are unchanged */
+    const holding = (n, what) => until(() => { const z = PZ(A); return z && z.hero === 0 && [1, 2].filter((i) => z.sp[i]).length >= n; }, 90000, what);
     for (let k = 0; k < 6 && !moved.length; k++) {
+      await holding(1, "a spirit holds a foe to move");
       const m0 = await at(pages, null, FOES, "foes at");
       await sleep(1200);
       const m1 = await at(pages, null, FOES, "foes later");
@@ -126,6 +131,8 @@ function spirit(P) {
     check("the spirits move their foes, the same on every client", same && moved.length >= 1, tries);
 
     /* ---------- 3. a spirit's killing blow hands over the hero role ---------- */
+    await holding(1, "a spirit holds a foe for the blow");
+    hp.plan.hold = true;   /* the hero stops clearing the room */
     const before = await at(pages, null, REC, "before blow");
     const b0 = JSON.parse(before.recs[0][0]);
     /* test aid: the hero's health drops to 1, the foes nobody has taken stand still, the room clock waits, and the hero stands next to a
