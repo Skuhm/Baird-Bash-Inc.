@@ -214,11 +214,17 @@ const touchOf = (w) => w < 1000;   /* the phone sizes run as touch screens (the 
           const F = Math.ceil(((await L.frame([H, G])) + 90) / 4) * 4;
           await L.atF([H, G], F, "enterArea('vault', 0); g.trans = 0; g.countT = 0; for (const q of g.ps) { q.maxHp = 9999; q.hp = 9999; } g.roomT = vaultLimit() - 2;");
           const seenC = { host: [], guest: [] };
-          for (let i = 0; i < 60; i++) {
+          /* Round 6: the readings went on for a fixed 60 rounds (about 12 s of wall time); on a loaded machine the simulation ran at a
+             quarter of real time and the window ended 9 steps before the deadline on both builds (the new step/time notes show it).
+             The readings now go on until both clients are past the deadline step (F + 2 s + 1 s of steps) or have shown the room
+             over, within 90 s of wall time; what is required of every reading is unchanged */
+          const past = F + 180;
+          for (let i = 0; i < 450; i++) {
             /* Round 6: each sample also notes the page's simulation step, settled step and the wall time, so a clock that stays at
                TIME 1s can be told apart from a page whose simulation was not advancing (an observation only; the check is unchanged) */
             for (const [P, who] of [[H, "host"], [G, "guest"]]) seenC[who].push(await J(P, "({ c: document.getElementById('goalClock').classList.contains('on') ? document.getElementById('goalClock').textContent : '', over: !!g.roomDone, a: g.area || '', f: window.__RS ? window.__RS.f : null, conf: window.__RS && window.__RS.T ? window.__RS.T.conf() : null, rt: Math.round((g.roomT || 0) * 100) / 100, ms: Date.now() })"));
             if (seenC.host.slice(-1)[0].over && seenC.guest.slice(-1)[0].over) break;
+            if (i >= 59 && [seenC.host, seenC.guest].every((a) => a[a.length - 1].f > past)) break;   /* both read past the deadline step */
             await sleep(200);
           }
           const okC = (a) => a.some((c) => c.over && c.c === "TIME UP") && a.every((c) => c.c !== "TIME 0s");
