@@ -10,12 +10,16 @@
 // 5. A valid elimination decides the match; both clients show the same winner and get back to the lobby. Then the friend hosts
 //    a second duel the other way round.
 // Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/duel.cjs
+// Round 6 test aids: the guard (tests/mw-lab.cjs) keeps a shopping seat's hero from falling while its pilot earns and buys a ticket
+// (duel 1: the host, twice; duel 2: the guest), set and taken off on both clients at one step each and recorded in out.ev.guard1-3;
+// it is off before every invasion, so the invasions, the elimination and the invader's final death run as before.
 "use strict";
 const { useProfile, linkStats } = require("./net-lab.cjs");
+const { reconcile } = require("./duel-attr.cjs");
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const SEED = 1022;   // this start offers the Crawl, Mothlight Hollow (swarm) and Barrage Hall
-const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, WORLD, host, join } = require("./mw-lab.cjs");
+const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, guard, doorAid, WORLD, host, join } = require("./mw-lab.cjs");
 
 (async () => {
   const out = { checks: [], errors: [], notes: [], ev: {} };
@@ -52,6 +56,8 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     check("both start at the campaign crossroads with the Inspiration offered", open.scene === "hub" && openB.scene === "hub" && open.ui === "pick" && openB.ui === "pick" && open.n === 3 && !open.practice);
     check("both runs offer the same opening doors", JSON.stringify(open.doors) === JSON.stringify(openB.doors) && open.doors.indexOf("crawl") >= 0, open.doors);
     await medic(two, [0, 1]);
+    /* Round 6 test aid (tests/mw-lab.cjs guard): the host's hero cannot fall while its pilot earns and buys the Visitor Pass; off before the invasion */
+    const g1 = await guard(two, [0], "duel 1: host shops for the Visitor Pass");
     const pa = pilot(A, { pick: 0, route: "swarm", buy: 0, price: 20, holdAfterBuy: true, rewards: ["gold", "charm", "bless", "level"] });
     const pb = pilot(B, { pick: 1, route: "crawl", buy: -1, rewards: ["bless", "level", "heart"] });
     pilots.push(pa, pb);
@@ -102,9 +108,19 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     /* ---------- 3. the invasion: into the friend's fight once the friend has hurt an enemy ---------- */
     pa.plan.hold = true;
     await until(() => pa.st.last && !pa.st.last.ui && pa.st.last.home && pa.st.last.trans <= 0, 60000, "host free to invade");
+    out.ev.guard1 = { on: g1.on, off: await g1.off() };
     pa.plan.hold = true;
-    await until(() => { const e = J(B, "g.scene !== 'hub' && g.enemies.some(e => !e.dead && e.hp < e.maxHp && !(e.spawnT > 0))"); return e; }, 300000, "friend hurts an enemy");
+    /* Round 6: while waiting, a friend pilot that stands in a cleared room with no way to its door for 40 s is moved in front of that
+       door at one step of the shared simulation (mw-lab doorAid, recorded in the evidence); everything after is the pilot's and the game's */
+    out.ev.doorAid = [];
+    await until(() => { const e = J(B, "g.scene !== 'hub' && g.enemies.some(e => !e.dead && e.hp < e.maxHp && !(e.spawnT > 0))"); if (!e) out.ev.doorAid = doorAid(two, 1, B, pb).slice(); return e; }, 300000, "friend hurts an enemy");
+    if (out.ev.doorAid.length) log("TEST AID: the friend's pilot was moved in front of its room's door", JSON.stringify(out.ev.doorAid));
     pb.plan.hold = true;   /* the friend pauses for the moment the host steps in, so the hurt enemy is still there to compare */
+    /* Round 6 test aid: the friend must live through this first invasion (the host's hit, then its retreat); in one run here the
+       friend fell to the host's first exchange, the Duel ended at once and the "after a hit" sample never settled. The friend gets
+       the same guard as the shoppers until the host is home again; its own maxHp comes back, at full health, before the second
+       invasion, where it is taken out for real */
+    const gF = await guard(two, [1], "duel 1: the friend lives through the first invasion");
     const before = J(B, "g.enemies.filter(e => !e.dead && e.hp < e.maxHp).map(e => [e.id, e.type, Math.round(e.hp * 10) / 10])");
     out.ev.enemyBeforeEntry = before;
     const ib = hudBtn(A, "V,1,0");
@@ -143,6 +159,7 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     await until(() => rs(A, "RS.wid") === 0 && rs(A, "RS.lp && RS.lp.mwH === 0 && !RS.lp.mwOut"), 30000, "host home again");
     const sent = J(A, "MW.pend.filter(e => e.k === 'h' && e.seat === 0).map(e => [e.f, e.b.st.hp, e.b.bag.join('')])");
     r = await at(two, null, WORLD, "after the retreat");
+    out.ev.guardFriend = { on: gF.on, off: await gF.off() };
     const h0 = JSON.parse(r.recs[0][0]), f1 = JSON.parse(r.recs[0][1]);
     out.ev.afterRetreat = { home: h0, friendRun: f1, sent };
     check("both clients agree after the retreat", r.same);
@@ -168,23 +185,11 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
       const m = J(P, "withP(g.ps.find(h => h.seat === 0) || g.p, () => takeMul2() * (lv('glass') ? 1.25 : 1))"), landed = (x) => (x === undefined || x === null ? NaN : Math.max(1, Math.round(x * m)));
       const med = J(P, "(window.__med || []).map(x => [x[0], x[1]])"), medAt = (fr) => med.some(([f0, seats]) => fr >= f0 && (fr - f0) % 240 === 0 && seats.indexOf(0) >= 0);
       const tr = J(P, "[...(window.__tr || new Map()).entries()]").filter(([fr]) => fr > a.f && fr <= r.F).sort((x, y) => x[0] - y[0]);
-      let prev = [a.hp, 0, a.st.burn || 0, a.st.burnTick || 0, a.st.burnT || 0, a.st.shock || 0, a.st.shockTick || 0, a.st.shockT || 0, a.st.burnD, a.st.shockD, false, false, a.maxHp];
-      const un = [], seen = { burn: 0, shock: 0, hit: 0, medic: 0 };
-      let sum = 0;
-      for (const [fr, cur] of tr) {
-        if (cur[10] || cur[11]) break;
-        const d = Math.round((cur[0] - prev[0]) * 1000) / 1000;
-        if (d !== 0) {
-          const bT = prev[2] > 0 && cur[3] > prev[3] + 1e-9, sT = prev[5] > 0 && cur[6] > prev[6] + 1e-9, hit = cur[1] > prev[1] + 1e-9, ticks = (bT ? landed(prev[8]) : 0) + (sT ? landed(prev[9]) : 0);
-          if (d > 0 && medAt(fr) && cur[0] === cur[12]) seen.medic++;
-          else if (hit && d < 0) seen.hit++;
-          else if ((bT || sT) && Math.abs(-d - ticks) < 1e-6) { if (bT) seen.burn++; if (sT) seen.shock++; }
-          else un.push({ fr, d, bT, sT, hit, ticks });
-          sum += d;
-        }
-        prev = cur;
-      }
-      return { ok: tr.length > 0 && !un.length, steps: tr.length, seen, sum: Math.round(sum * 10) / 10, un: un.slice(0, 5) };
+      const start = [a.hp, 0, a.st.burn || 0, a.st.burnTick || 0, a.st.burnT || 0, a.st.shock || 0, a.st.shockTick || 0, a.st.shockT || 0, a.st.burnD, a.st.shockD, false, false, a.maxHp];
+      /* Testing 1 Round 6: the reader is tests/duel-attr.cjs (with its own controls). A pulse is due on a step by the game's own rule on the
+         step's starting state (tick timer less the step at or below 1e-8), so the pulse that ends a status, whose timer is cleared to zero in
+         the same step, is explained; Round 5's reader required the timer to go up and called that last pulse unexplained */
+      return reconcile(tr, start, { dt: J(P, "STEP"), landed, medAt });
     });
     out.ev.reconcile = recon;
     check("A3-10: every change of the host's health between the arrival and the old comparison's step is a status tick, a hit or the medic test aid, on both clients", recon.every((x) => x.ok), recon);
@@ -192,10 +197,12 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     check("the host is out of the friend's run, which keeps going", !f1.heroes.some((h) => h[0] === 0) && f1.heroes.some((h) => h[0] === 1 && !h[3]));
 
     /* ---------- 5. an elimination: the host buys a Bounty Notice, invades again and takes the friend out ---------- */
+    const g2 = await guard(two, [0], "duel 1: host shops for the Bounty Notice");   /* Round 6 test aid, off before the second invasion */
     pa.plan.hold = false; pa.plan.bought = false; pa.plan.buy = 1; pa.plan.price = 10; pa.plan.stay = false;
     await until(() => pa.plan.bought || (pa.st.last && pa.st.last.out), 600000, "host buys a Bounty Notice");
     pa.plan.hold = true;
     await until(() => pa.st.last && !pa.st.last.ui && pa.st.last.home && pa.st.last.trans <= 0, 60000, "host free to invade again");
+    out.ev.guard2 = { on: g2.on, off: await g2.off() };
     await until(() => rs(B, "g.scene !== 'hub' && !g.ui"), 120000, "friend in a fight");
     /* the match bar redraws on its own clock after the shop closes: wait for the button rather than read it once */
     await until(() => { const x = tkBtn(A, 1, 1, 1); return !!x && !x.disabled; }, 30000, "host's Bounty button").catch(() => null);
@@ -230,12 +237,14 @@ const { tkBtn, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud,
     const two2 = [C, D2];
     await until(() => two2.every((P) => rs(P, "RS.on && !!RS.mw")), 30000, "duel 2 on");
     await medic(two2, [0, 1]);
+    const g3 = await guard(two2, [1], "duel 2: the guest shops for the Bounty Notice");   /* Round 6 test aid, off before the guest invades */
     const pc = pilot(C, { pick: 2, route: "crawl", buy: -1, rewards: ["bless", "level", "heart"] });
     const pd = pilot(D2, { pick: 0, route: "swarm", buy: 1, price: 10, holdAfterBuy: true, rewards: ["gold", "charm", "bless", "level"] });
     pilots.push(pc, pd);
     await until(() => pd.plan.bought || (pd.st.last && pd.st.last.out), 600000, "the guest buys a Bounty Notice");
     pd.plan.hold = true;
     await until(() => pd.st.last && !pd.st.last.ui && pd.st.last.home && pd.st.last.trans <= 0, 60000, "guest free to invade");
+    out.ev.guard3 = { on: g3.on, off: await g3.off() };
     await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "host2 in a fight");
     await until(() => { const x = tkBtn(D2, 0, 1, 0); return !!x && !x.disabled; }, 30000, "guest's Bounty button").catch(() => null);
     const gb = tkBtn(D2, 0, 1, 0);

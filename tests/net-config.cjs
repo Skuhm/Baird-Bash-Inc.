@@ -9,7 +9,15 @@
 //   negative  the old one-argument call, a missing or repeated label, a non-object, unknown option names and out-of-range values are
 //             refused with an error; a pair that was not configured reads as the default and is reported as unconfigured once it
 //             carries traffic; a different profile on the pair fails verification; useProfile refuses a profile it cannot verify
-// B_NETLAB=<path> runs the controls against another net-lab.cjs (85da3a9's: the negative controls fail there, the old call passes silently).
+//   history   (Round 6, BBI-Testing-1-Round-5-Retest.md "OPEN diagnostic limitation if configured late") messages are counted against
+//             the link as it was when they were sent: eight probe messages before a pair is configured, then a 1 ms, zero-jitter,
+//             zero-loss profile and report() with no further traffic: the report fails and keeps the eight default sends (the old lab
+//             returned ok true); more traffic under the profile does not clear them; positive controls: a profile installed first, a
+//             declared transition (a second useProfile: each report judges its own window, the earlier profile's traffic is listed, not
+//             counted against the later one), a cut and restored link (listed as a cut); negative: a link changed to other values by
+//             setLink during a profile without a new useProfile; and the drawn delays checked against the profile's range.
+// B_NETLAB=<path> runs the controls against another net-lab.cjs (85da3a9's: the negative controls fail there, the old call passes silently;
+// 474f7d7's: the history controls fail there).
 // Run: NODE_PATH=<jsdom, three@0.128.0> node tests/net-config.cjs
 "use strict";
 const path = require("path");
@@ -73,6 +81,62 @@ const COND = { minimum: { lat: 1, jitter: 0, loss: 0 }, normal: { lat: 60, jitte
     check(c + ": reliable channel, 400 messages: all arrive, in order, " + r.lost + " simulated losses delivered late (as a resend)",
       r.arrived === 400 && r.inOrder && (P.loss === 0 ? r.lost === 0 : r.lost > 0) && r.linkLost === r.lost, r);
     check(c + ": the profile's report finds it in force on every link the probe used", eff.report().ok, eff.report());
+  }
+  /* ---------------- history (Round 6): traffic is judged by the link it was sent on ---------------- */
+  {
+    /* the retest's sequence, verbatim: eight sends before the pair is configured, then a late profile, report() with no more traffic */
+    const pre = await N.probeLink("H1", "H2", 8, false);
+    const u0 = N.unconfigured();
+    check("history: eight probe sends on a pair that was never configured are recorded as default traffic (" + pre.linkSent + " sent, delays " + pre.min + " to " + pre.max + " ms)", pre.linkSent === 8 && u0.includes("H1|H2"), { pre, u0 });
+    const late = N.useProfile(["H1", "H2"], COND.minimum, "late"), r1 = late.report();
+    check("history: a profile installed after that traffic does not certify it: report() with no further traffic fails and keeps the eight default sends",
+      r1.ok === false && N.unconfigured().includes("H1|H2") && (r1.unconfiguredTraffic || []).some((x) => x.pair === "H1|H2" && x.sent === 8) && r1.own && r1.own.sent === 0, r1);
+    await N.probeLink("H1", "H2", 8, false);
+    const r2 = late.report();
+    check("history: eight more sends under the profile are its own (" + (r2.own && r2.own.sent) + " sent, delays " + (r2.own && r2.own.min) + " to " + (r2.own && r2.own.max) + " ms), and the earlier default sends still fail the report",
+      r2.ok === false && r2.own && r2.own.sent === 8 && r2.own.min === 1 && r2.own.max === 1 && (r2.unconfiguredTraffic || []).some((x) => x.sent === 8), r2);
+    const h = typeof N.history === "function" ? N.history("H1", "H2") : null;
+    check("history: the pair's record shows the default segment (8 sent) before the profile's segment (8 sent)", !!h && h.length === 2 && h[0].by === "default" && h[0].sent === 8 && h[1].by === "profile" && h[1].profile === "late" && h[1].sent === 8, h);
+  }
+  {
+    /* positive: the profile first, then the traffic */
+    const p = N.useProfile(["I1", "I2"], COND.normal, "first"); await N.probeLink("I1", "I2", 300, false); const r = p.report();
+    check("history: a profile installed before any traffic: report() passes, " + (r.own || {}).sent + " sends of its own, delays " + ((r.own || {}).min && (r.own || {}).min.toFixed(1)) + " to " + ((r.own || {}).max && (r.own || {}).max.toFixed(1)) + " ms inside " + JSON.stringify(r.range),
+      r.ok === true && (r.own || {}).sent === 300 && (r.unconfigured || []).length === 0 && r.delayOk && r.lossOk, r);
+  }
+  {
+    /* a declared transition: profile A, traffic; profile B (a second useProfile), traffic. Each report judges its own window */
+    const a = N.useProfile(["J1", "J2"], COND.minimum, "phase A"); await N.probeLink("J1", "J2", 50, false);
+    const b = N.useProfile(["J1", "J2"], COND.jitter, "phase B"); await N.probeLink("J1", "J2", 200, false);
+    const ra = a.report(), rb = b.report();
+    check("history: a declared transition (a second useProfile on the pair): the later profile's report passes, lists the earlier profile's 50 sends as before its window and counts only its own 200",
+      rb.ok === true && (rb.own || {}).sent === 200 && (rb.before || []).some((x) => x.profile === "phase A" && x.sent === 50) && (rb.undeclared || []).length === 0, rb);
+    check("history: the earlier profile's report judges its closed window alone: its 50 sends, delays 1 ms, no fault",
+      ra.ok === true && ra.open === false && (ra.own || {}).sent === 50 && (ra.own || {}).min === 1 && (ra.own || {}).max === 1, ra);
+  }
+  {
+    /* a cut: the link goes down and comes back by setLink during the profile */
+    const p = N.useProfile(["K1", "K2"], COND.loss, "steady"); await N.probeLink("K1", "K2", 100, false);
+    N.setLink("K1", "K2", { down: true }); await N.probeLink("K1", "K2", 20, false); N.setLink("K1", "K2", { down: false }); await N.probeLink("K1", "K2", 100, false);
+    const r = p.report();
+    check("history: a link cut and restored during the profile is listed as a cut and does not fail it (" + (r.own || {}).sent + " sends of its own around the cut, " + (r.cuts || []).length + " cut segment)",
+      r.ok === true && (r.cuts || []).length === 1 && (r.own || {}).sent === 200 && (r.undeclared || []).length === 0, r);
+  }
+  {
+    /* negative: an undeclared change of values during the profile */
+    const p = N.useProfile(["M1", "M2"], COND.minimum, "minimum"); await N.probeLink("M1", "M2", 20, false);
+    N.setLink("M1", "M2", { lat: 90 }); await N.probeLink("M1", "M2", 20, false);
+    const r = p.report();
+    check("history: a link set to other values during the profile without a new useProfile fails the report (an undeclared change, its 20 sends listed)",
+      r.ok === false && (r.undeclared || []).some((x) => x.pair === "M1|M2" && x.sent === 20 && x.cfg.lat === 90), r);
+  }
+  {
+    /* negative: delays outside the profile's range would fail it (the profile on record says 1 ms, the link was really slower) */
+    const p = N.useProfile(["Q1", "Q2"], COND.minimum, "minimum"); 
+    N.NET.links.set("Q1|Q2", Object.assign({}, N.link("Q1", "Q2"), { lat: 40, jitter: 8 }));   /* test aid: the link changed behind the record's back */
+    await N.probeLink("Q1", "Q2", 30, false);
+    const r = p.report();
+    check("history: drawn delays outside the profile's range fail the report (" + (r.own && (r.own || {}).min && (r.own || {}).min.toFixed(1)) + " to " + (r.own && (r.own || {}).max && (r.own || {}).max.toFixed(1)) + " ms against " + JSON.stringify(r.range) + ")", r.ok === false && r.delayOk === false, r);
   }
   const bad = results.filter((x) => !x).length;
   console.log("done: " + (results.length - bad) + " passed, " + bad + " failed" + (process.env.B_NETLAB ? " (" + process.env.B_NETLAB + ")" : ""));

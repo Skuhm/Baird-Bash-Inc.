@@ -15,6 +15,8 @@
 //                 confrontation and the survivor wins.
 // Test aids are named where they are used: the medic (heals chosen seats below half health in their own run every 4 s so the
 // simple pilot lives), and, where the step would take an hour of play, a scripted step on every client at the same frame.
+// Round 6: the guard (tests/mw-lab.cjs): while the seats that must buy their tickets shop, their heroes cannot fall (set and taken off
+// on every client at one step each, recorded in out.ev.guard); it is off before any entry, eviction or fall the test checks.
 // Usage: MODE=ffa3 NODE_PATH=<node_modules with jsdom, three@0.128> node tests/matches.cjs
 "use strict";
 const { useProfile } = require("./net-lab.cjs");
@@ -23,7 +25,7 @@ const fs = require("fs");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const SEED = 1022;   // this start offers the Crawl, Mothlight Hollow (swarm) and Barrage Hall
 const MODE = process.env.MODE || "ffa3";
-const { tkBtn, setLink, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, pilot, at, medic, WORLD, host, join } = require("./mw-lab.cjs");
+const { tkBtn, setLink, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, pilot, at, medic, guard, WORLD, host, join } = require("./mw-lab.cjs");
 
 const lobbyText = (P) => P.ev("document.getElementById('lobbyBody').textContent");
 async function pickMatch(A, re) {
@@ -90,6 +92,7 @@ async function start(pages, check) {
       const o = await start(pages, check);
       check("three runs, one per player, each client in its own", o.every((x, i) => x.ws === 3 && x.me === i && x.wid === i), o);
       await medic(pages, [0, 1, 2]);
+      const gd = await guard(pages, [0, 1], "ffa3: P1 and P2 shop");   /* Round 6 test aid (tests/mw-lab.cjs guard), off before the entries */
       const pa = pilot(A, { pick: 0, route: "swarm", want: [1, 0, 0, 0], price: 20, holdAfterBuy: true, rewards: ["gold", "charm", "bless", "level"] });
       const pb = pilot(B, { pick: 1, route: "swarm", want: [1, 1, 0, 1], price: 38, holdAfterBuy: true, rewards: ["gold", "charm", "bless", "level"] });
       const pc = pilot(C, { pick: 2, route: "crawl", rewards: ["bless", "level", "heart"] });
@@ -98,6 +101,7 @@ async function start(pages, check) {
       out.ev.bags = { P1: bag(A), P2: bag(B) };
       check("P1 holds a Visitor Pass; P2 holds a Visitor Pass, a Bounty Notice and an Eviction Order", bag(A)[0] === 1 && bag(B).join("") === "1101", out.ev.bags);
       await until(() => free(pa) && free(pb), 60000, "P1 and P2 free to leave");
+      out.ev.guard = { on: gd.on, off: await gd.off() };
       await until(() => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "P3 in a fight");
 
       /* ---------- a failed entry keeps its ticket ---------- */
@@ -181,6 +185,7 @@ async function start(pages, check) {
       if (!shared) {
         check("four runs, one per player", o.every((x, i) => x.ws === 4 && x.wid === i), o);
         await medic(pages, [0, 1, 2, 3]);
+        const gd = await guard(pages, [0, 2], "teams: P1 and P3 shop");   /* Round 6 test aid, off before the entries */
         const pa = pilot(A, { pick: 0, route: "swarm", want: [1, 1, 0, 0], price: 30, holdAfterBuy: true, rewards: ["gold", "charm", "bless", "level"] });
         const pc = pilot(C, { pick: 1, route: "swarm", want: [1, 0, 0, 0], price: 20, holdAfterBuy: true, rewards: ["gold", "charm", "bless", "level"] });
         const pbb = pilot(B, { pick: 2, route: "crawl", rewards: ["bless", "level", "heart"] });
@@ -188,6 +193,7 @@ async function start(pages, check) {
         pilots.push(pa, pbb, pc, pd);
         await until(() => (pa.plan.bought && pc.plan.bought) || pilots.some((p) => p.st.last && p.st.last.out), 900000, "P1 and P3 buy");
         await until(() => free(pa) && free(pc), 60000, "P1 and P3 free");
+        out.ev.guard = { on: gd.on, off: await gd.off() };
         /* the match bar is redrawn on its own clock, so give it a moment to show the invade buttons */
         const vbtns = () => [...A.w.document.querySelectorAll("#mwHud button[data-c]")].map((b) => b.getAttribute("data-c"));
         await until(() => vbtns().some((c) => c.startsWith("V,")), 20000, "P1's invade buttons").catch(() => null);
@@ -235,12 +241,14 @@ async function start(pages, check) {
         out.ev.sharedStart = [rec(co, 0), rec(co, 1)];
         check("each pair plays together in its own run", co.same && JSON.stringify(rec(co, 0)) === "[[0,0,0],[2,0,0]]" && JSON.stringify(rec(co, 1)) === "[[1,1,1],[3,1,1]]", out.ev.sharedStart);
         await medic(pages, [0, 1, 2, 3]);
+        const gd = await guard(pages, [0], "teams shared: P1 shops");   /* Round 6 test aid, off once the pass is bought */
         const pa = pilot(A, { pick: 0, route: "swarm", want: [1, 0, 0, 0], price: 20, rewards: ["gold", "charm", "bless", "level"] });
         const pc = pilot(C, { pick: 1, route: "swarm", rewards: ["gold", "charm", "bless", "level"] });
         const pbb = pilot(B, { pick: 2, route: "crawl", rewards: ["bless", "level", "heart"] });
         const pd = pilot(D, { pick: 0, route: "crawl", rewards: ["bless", "level", "heart"] });
         pilots.push(pa, pbb, pc, pd);
         await until(() => pa.plan.bought || pilots.some((p) => p.st.last && p.st.last.out), 900000, "P1 buys a Visitor Pass for the team");
+        out.ev.guard = { on: gd.on, off: await gd.off() };
         /* since the Audit 2 02.28 fix a teammate travels on a ticket only if it is lent: P1 lends the Visitor Pass to P3 */
         await until(() => free(pa) && !!hudBtn(A, "L,0,2") && !hudBtn(A, "L,0,2").disabled, 120000, "P1 can lend the pass to P3");
         hudBtn(A, "L,0,2").click();

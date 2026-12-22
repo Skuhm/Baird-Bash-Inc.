@@ -10,6 +10,15 @@
 //   shots     three void tries; an exception on the second try after a completed one; an exception on the first try; a valid try after a
 //             void one, through shotChecks.
 //   retest    the retest's own probe, verbatim.
+//   placement (Round 6, BBI-Testing-1-Round-5-Retest.md "OPEN diagnostic detail") the driver's four shot call sites, taken from its
+//             source text as they run (host duel 1, its solo control, reversed guest duel 2, its solo control), with the real shotRetry,
+//             faceOpen, guard and shotChecks and stubbed page reads: spot (1,0) headings [1,2,3] then (3,0) headings [4,5,6]; the first
+//             try returns a void observation with an unknown step (101). Faults on try 1 after the spot is chosen: the pointer's
+//             mouse.move throws ("pointer lost", the retest's case), the hero's move throws (L.atF in the Duel, the page write in
+//             solo), and the settled read throws in the shot window (the retest's closed case, kept). Each must keep the completed
+//             void try with its spot and heading, and the interrupted try with k, stage, error, spot (3,0) and heading 5; the
+//             held-shot check must fail (no valid measurement is an explicit failure; the void or unknown observation never passes).
+//             A clean control with a valid second try must pass.
 // B_DUEL=<path to another b-duel.cjs> runs the same checks against that driver (the negative control: 85da3a9's driver).
 // Run: node tests/b-duel-tries.cjs
 "use strict";
@@ -18,6 +27,8 @@ const FILE = process.env.B_DUEL || path.join(__dirname, "rt", "b-duel.cjs");
 const src = fs.readFileSync(FILE, "utf8");
 const part = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw Error("driver text not found: " + a); return src.slice(i, j); };
 const MATCHED = part("async function matchedMove", "async function soloFor"), GUARD = part("const guard =", "async function duel("), SHOTS = part("async function shotRetry", "/* ---- movement");
+const FACE = part("async function faceOpen", "/* a matched movement pair");
+const SITE = (v) => { const l = src.split("\n").find((x) => x.includes("const " + v + " = await guard")); if (!l) throw Error("call site not found: " + v); return l.trim(); };
 const results = [];
 const check = (name, ok, info) => { results.push({ name, ok: !!ok, info }); console.log((ok ? "ok   " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info).slice(0, 900))); };
 
@@ -155,6 +166,47 @@ const SP = [[1, 0], [2, 0], [3, 0], [4, 0]];
     check("retest probe: three placements, three refusals, assertions [true,false,false]", a[0] === 3 && a[1].tries.length === 3 && JSON.stringify(a[2]) === "[true,false,false]", a);
     check("retest probe with the third placement throwing: the two refusals and the interrupted spot with its error are kept",
       b[1].tries.length === 3 && refused(b[1].tries[0]) && refused(b[1].tries[1]) && b[1].tries[2].interrupted === true && b[1].tries[2].error === "timeout at third placement" && b[1].tries[2].spot && b[1].tries[2].spot.x === 3 && JSON.stringify(b[2]) === "[true,false,false]", b[1]);
+  }
+  /* ---------------- placement faults at the four shot call sites (Round 6) ---------------- */
+  for (const v of ["duelS", "soloS", "guestS", "solo2S"]) {
+    const site = SITE(v), duel = v === "duelS" || v === "guestS";
+    for (const mode of ["pointer", "move", "shot", "clean"]) {
+      const out = await eval("(async () => {" + SHOTS + FACE + GUARD + `
+        const still = async () => {}, sleep = still, until = still, note = () => {}, SPOT = 'spot', SPOTS = 'spots';
+        let i = 0;
+        const moves = [], checks = [], check = (id, label, pass, info) => checks.push({ pass: !!pass, tries: info && info.duelTries });
+        const P = { mouse: { move: async () => { if (mode === 'pointer' && i === 1) throw Error('pointer lost'); } } }, A = P, A2 = P, S = P, sc2 = { S: P }, d1 = { pages: [1] }, d2 = { pages: [1] };
+        const L = { frame: async () => 12, atF: async (_, f, m) => { if (mode === 'move' && i === 1) throw Error('the shared simulation stopped'); moves.push(m.match(/h.x = .+?; h.z = .+?;/)[0]); } };
+        const J = async (p, e) => {
+          if (e === SPOT) return { x: 0, z: 0 };
+          if (e === SPOTS) return [[1, 0, [1, 2, 3]], [3, 0, [4, 5, 6]]];
+          if (e === 'g.p.seat') return 1;
+          if (e === 'RS.f') return 1e9;
+          if (typeof e === 'string' && e.indexOf('g.p.x = ') >= 0) { if (mode === 'move' && i === 1) throw Error('the solo page stopped'); moves.push(e); return 1; }
+          return { x: 16, y: 24 };
+        };
+        const shot = async () => { const k = i++; if (mode === 'shot' && k === 1) throw Error('settled read stopped');
+          if (mode === 'clean' && k === 1) return { tr: [{}], fs: [{ f: 30 }], valid: true, un: Object.assign([], { unknown: [] }), sum: { unconfirmed: [], unknown: [], firstFire: { f: 30 } } };
+          return { tr: [{}], fs: [], valid: false, un: Object.assign([], { unknown: [101] }), sum: { unconfirmed: [], unknown: [101] } }; };
+        const shotDuel1 = shot, shotSolo1 = shot;
+        ` + site + `
+        shotChecks('probe', ${v}, ${v});
+        return { tries: ${v}.sum.tries || null, error: ${v}.sum.error || null, valid: ${v}.valid, checks, moves };
+      })()`);
+      const t = out.tries || [], t0 = t[0] || {}, t1 = t[1] || {};
+      const keptFirst = t0.k === 0 && t0.valid === false && t0.unknown === 1 && t0.spot && t0.spot.x === 1 && t0.spot.heading === 2 && !t0.interrupted;
+      if (mode === "clean") {
+        check("placement " + v + ": clean control: the void try (spot (1,0), heading 2, one unknown step) is kept and the valid second try (spot (3,0), heading 5) passes",
+          t.length === 2 && keptFirst && t1.valid === true && t1.spot && t1.spot.x === 3 && t1.spot.heading === 5 && out.checks[0] && out.checks[0].pass === true, out);
+        continue;
+      }
+      const stage = mode === "pointer" ? /^placement: aiming the chosen heading/ : mode === "move" ? /^placement: moving the hero to the chosen spot/ : /^measurement: the shot window/;
+      const err = mode === "pointer" ? "pointer lost" : mode === "move" ? (duel ? "the shared simulation stopped" : "the solo page stopped") : "settled read stopped";
+      check("placement " + v + ": " + (mode === "pointer" ? "mouse.move throws after the spot and heading are chosen" : mode === "move" ? "the hero's move to the chosen spot throws" : "the settled read throws in the shot window") +
+        ": the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails",
+        t.length === 2 && keptFirst && t1.k === 1 && t1.interrupted === true && stage.test(t1.stage || "") && t1.error === err && t1.spot && t1.spot.x === 3 && t1.spot.z === 0 && t1.spot.heading === 5 &&
+        out.valid === false && /interrupted at try 1/.test(out.error || "") && out.checks[0] && out.checks[0].pass === false, out);
+    }
   }
   const bad = results.filter((r) => !r.ok).length;
   console.log("done: " + (results.length - bad) + " passed, " + bad + " failed (" + path.relative(process.cwd(), FILE) + ")");

@@ -158,20 +158,26 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
      a heading clear of tables and walls, so the hero's own shot is seen in flight; a shot fired point-blank into a table dies the step
      it is made and could not be confirmed. Try k takes another spot. pages: the Duel's browsers (the hero is moved inside the shared
      simulation at the same step on both), or null for the solo page (its hero is put there) */
-  async function faceOpen(P, pages, k) {
+  /* Testing 1 Round 6: `mark` (shotRetry's) records the chosen spot and heading the moment they are known, before the hero is moved
+     there or the aim is pointed, so a placement that throws afterwards (the move, the pointer) still keeps them in its try (the Round 5
+     retest: "pointer lost" from mouse.move left only k, stage and error) */
+  async function faceOpen(P, pages, k, mark) {
     await still(P, "shot setup");
     const here = await J(P, SPOT), all = (await J(P, SPOTS)).filter((q) => q[2].length >= 3).sort((a, b) => Math.hypot(a[0] - here.x, a[1] - here.z) - Math.hypot(b[0] - here.x, b[1] - here.z));
     const q = all[Math.min(all.length - 1, k * Math.max(1, Math.floor(all.length / 6)))]; if (!q) return null;
+    const i = q[2][Math.floor(q[2].length / 2)], spot = { x: q[0], z: q[1], heading: i };
+    if (mark) mark("placement: moving the hero to the chosen spot", { spot });
     if (pages) {
       const seat = await J(P, "g.p.seat"), F = Math.ceil(((await L.frame(pages)) + 60) / 4) * 4;
       await L.atF(pages, F, `{ for (const h of g.ps) if (h.seat === ${seat} && (h.mwH === undefined || h.mwH === g.mwW)) { h.x = ${q[0]}; h.z = ${q[1]}; h.vx = h.vz = 0; h.kvx = h.kvz = 0; } }`);
       await until(async () => (await J(P, "RS.f")) > F + 8, 30000, "moved to the shot spot");
     } else await J(P, `(() => { g.p.x = ${q[0]}; g.p.z = ${q[1]}; g.p.vx = g.p.vz = 0; return 1; })()`);
     await still(P, "shot setup");
-    const i = q[2][Math.floor(q[2].length / 2)], a = i * Math.PI / 8;
+    if (mark) mark("placement: aiming the chosen heading", { spot });
+    const a = i * Math.PI / 8;
     const o = await J(P, `(() => { const o = {}; project(g.p.x + ${Math.sin(a)} * 2.5, 0.5, g.p.z + ${Math.cos(a)} * 2.5, o); return o; })()`);
     await P.mouse.move(o.x, o.y); await sleep(200);
-    return { x: q[0], z: q[1], heading: i };
+    return spot;
   }
   /* a matched movement pair: the Duel window and the solo window taken under the same conditions. The two rooms of one zone can
      differ in their tables, so the pair is taken from a spot that is open floor with a common heading clear of tables and walls in
@@ -328,8 +334,8 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
     L.aid("T1-06 controls only: while a hero is measured (and its solo control set up) both seats' heroes are put back to full below 60% health (medic, the same step on both browsers), and the solo control's hero has health the room cannot take; both are off again before the Duel is played on");
     L.aid("T1-06 shots: before each shot window the hero is put on open floor (in the Duel inside the shared simulation, at the same step on both browsers) and that page's pointer, which aims a desktop player's shots, on a heading clear of tables and walls; a retry takes another spot");
     L.aid("T1-06 matched movement: the Duel hero is moved, inside the shared simulation at the same step on both Duel browsers, to a spot that is open floor with a heading clear of tables and walls in both rooms; the solo hero is put on the same spot (solo page only); then both walk that heading");
-    const duelS = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(A, d1.pages, k); mark("measurement: the shot window", { spot }); return Object.assign(await shotDuel1(A, "duel 1 host"), { spot }); }), NOSHOT);
-    const soloS = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(S, null, k); mark("measurement: the shot window", { spot }); return Object.assign(await shotSolo1(S), { spot }); }), NOSHOT);
+    const duelS = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(A, d1.pages, k, mark); mark("measurement: the shot window", { spot }); return Object.assign(await shotDuel1(A, "duel 1 host"), { spot }); }), NOSHOT);
+    const soloS = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(S, null, k, mark); mark("measurement: the shot window", { spot }); return Object.assign(await shotSolo1(S), { spot }); }), NOSHOT);
     const mm1 = await guard(() => matchedMove(A, S, "duel 1 host", d1.pages), { ok: false, tries: [] });
     await L.medicOff(d1.pages);
     note("T1-06 duel 1 host (Barrage Halls), shot, settled record", duelS.error ? { error: duelS.error } : duelS.sum);
@@ -374,8 +380,8 @@ const RESULT = `JSON.stringify({ fin: !!window.__RS.fin, win: window.__RS.T.mw &
       await L.medic(d2.pages, [0, 1]);
       const sc2 = await soloFor(A2, "duel2");
       note("solo control for duel 2: kit", { duel: sc2.kit, solo: sc2.skit, restarts: sc2.tries, wagerLapsed: sc2.wager });
-      const guestS = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(A2, d2.pages, k); mark("measurement: the shot window", { spot }); return Object.assign(await shotDuel1(A2, "duel 2 guest"), { spot }); }), NOSHOT);
-      const solo2S = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(sc2.S, null, k); mark("measurement: the shot window", { spot }); return Object.assign(await shotSolo1(sc2.S), { spot }); }), NOSHOT);
+      const guestS = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(A2, d2.pages, k, mark); mark("measurement: the shot window", { spot }); return Object.assign(await shotDuel1(A2, "duel 2 guest"), { spot }); }), NOSHOT);
+      const solo2S = await guard(() => shotRetry(async (k, mark) => { mark("placement: open floor and a clear heading"); const spot = await faceOpen(sc2.S, null, k, mark); mark("measurement: the shot window", { spot }); return Object.assign(await shotSolo1(sc2.S), { spot }); }), NOSHOT);
       const mm2 = await guard(() => matchedMove(A2, sc2.S, "duel 2 guest", d2.pages), { ok: false, tries: [] });
       await L.medicOff(d2.pages);
       note("T1-06 duel 2 guest (seat 2, Barrage Halls, lab lag), shot, settled record", guestS.error ? { error: guestS.error } : guestS.sum);

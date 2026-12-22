@@ -4,6 +4,8 @@
 // (as after a reconnect), the end of the run and leaving must not pay again, and the host's Workshop ranks used
 // in the run must never land in the guest's save.
 // Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/coop-workshop.cjs
+// Round 6 negative control: WK_RELEASE=<n> moves the guest's scheduled release to step F + n (default -2). With WK_RELEASE=2 the guest
+// is still pressing at F - 1, as in the Round 5 retest's loaded runs: the rollback fixture check must fail (no prediction to take back).
 "use strict";
 const path = require("path");
 const { setLink, makePage, sleep, until } = require("./net-lab.cjs");
@@ -148,16 +150,57 @@ async function shopScenario(out, check) {
     await sleep(800);
     const hr0 = wallet(host), gr0 = wallet(guest), rollH0 = rs(host, "RS.rolls|0");
     {
+      /* Testing 1 Round 6 (BBI-Testing-1-Round-5-Retest.md, "Co-op Workshop rollback fixture"): the guest's release used to be timed
+         by polling its frame from here (release once RS.f reached F - 4); on a loaded machine the release landed after the guest had
+         already recorded a pressed step for F - 1 (F 663: released at guest step 664, known 667), so both phones legitimately saw the
+         guest moving, both won and both were paid. The guest's presses are now scheduled by step inside the game: the stick reads 1 for
+         every step the guest records below F - 2 and 0 from F - 2 on (its input is sampled as each step is recorded, RS.known), so the
+         step the hook at F reads (the guest's F - 1, decoded before F) is 0 whatever the wall clock does. The host, 160 ms behind on the
+         guest's presses, predicts the last press it has (1) and wins; the guest's real 0 arrives, the host rolls back and replays
+         with 0: no win, no pay. Each run of the hook is logged on each phone ({ mag, f, rolls }), and the run must show that sequence
+         (the host's predicted 1, the guest's own 0, a rollback, the host's replay at 0) before the payout check counts */
       const F = Math.max(...pages.map((P) => rs(P, "RS.f"))) + 70;
-      for (const P of pages) P.ev(`(window.__RB.atF = window.__RB.atF || {})[${F}] = () => { const c = window.__RS.pls[1] && window.__RS.pls[1].ctl; if (c && c.mag > 0.5 && !g.roomDone) { window.__pred = (window.__pred || 0) + 1; roomEnd(true); } }`);
-      while (rs(guest, "RS.f") < F - 4) await sleep(2);
-      guest.w.__T.input.moveX = 0;
+      for (const P of pages) P.ev(`window.__hk = []; (window.__RB.atF = window.__RB.atF || {})[${F}] = () => { const c = window.__RS.pls[1] && window.__RS.pls[1].ctl; window.__hk.push({ mag: c ? c.mag : null, f: window.__RS.f, rolls: window.__RS.rolls | 0, done: !!g.roomDone }); if (c && c.mag > 0.5 && !g.roomDone) { window.__pred = (window.__pred || 0) + 1; roomEnd(true); } }`);
+      const REL = process.env.WK_RELEASE === undefined ? -2 : +process.env.WK_RELEASE;
+      out.schedule = guest.ev(`(() => { const RS = window.__RS, inp = window.__T.input, F = ${F}, R = F + (${REL}); window.__schedLog = [];
+        Object.defineProperty(inp, 'moveX', { configurable: true, enumerable: true, get() { const k = RS.known[RS.me], v = k < R ? 1 : 0; if (k >= F - 4 && k <= F + 3) window.__schedLog.push([k, v]); return v; }, set(v) {} });
+        return { F, release: R, knownAtInstall: RS.known[RS.me], fAtInstall: RS.f }; })()`);
+      /* Round 6, the host's side of the same condition: the host predicts the guest's press at F only if it steps F before any guest
+         message carrying step R (the first 0) arrives. Under load the host could fall far enough behind that the 0 was already there
+         (one loaded run here: the host stepped F once, with the 0, no prediction, so no rollback to check). So, as a test aid on the
+         guest's page only, the guest's rollback messages (its presses and acknowledgements, topic cc.rb) that already hold step R are
+         not sent until the host's own hook has run at F; each one is counted. The game's next message carries every press the host has
+         not acknowledged, so nothing is lost: the host simply learns the 0 after it has stepped F, as it would behind a slower link.
+         No other message, no timing and no game rule is touched; the hold is lifted as soon as the host has stepped F (or after 8 s,
+         which the fixture check then reports) */
+      const gS = guest.w.__NET.S, gRS = guest.w.__RS, emit0 = gS.rm.emit, hold = { R: out.schedule.release, held: 0, firstAt: null, liftedAt: null, timedOut: false };
+      const hostAtF = () => (host.w.__hk || []).length > 0;
+      gS.rm.emit = function (t, d) {
+        if (t === "cc.rb" && !hold.liftedAt && gRS.known[gRS.me] > hold.R && !hostAtF()) { hold.held++; if (hold.firstAt === null) hold.firstAt = { guestKnown: gRS.known[gRS.me], hostF: host.w.__RS.f }; return Promise.resolve(); }
+        return emit0.apply(this, arguments);
+      };
+      const t0 = Date.now();
+      while (!hostAtF() && Date.now() - t0 < 8000) await sleep(2);
+      hold.timedOut = !hostAtF(); hold.liftedAt = { hostF: host.w.__RS.f, guestKnown: gRS.known[gRS.me], ms: Date.now() - t0 };
+      gS.rm.emit = emit0;
+      out.schedule.hold = hold;
       await until(() => pages.every((P) => rs(P, "Math.min(RS.f, RS.T.conf())") > F + 10), 30000, "confirm " + F);
       await sleep(300);
+      out.schedule.sampled = JSON.parse(guest.ev("JSON.stringify(window.__schedLog)"));
+      guest.ev("(() => { const inp = window.__T.input; delete inp.moveX; inp.moveX = 0; return 1; })()");
     }
     guest.w.__T.input.moveX = 0;
     const hr1 = wallet(host), gr1 = wallet(guest);
-    out.rewind = { hostPredictedWins: host.ev("window.__pred|0"), guestWins: guest.ev("window.__pred|0"), hostRollbacks: rs(host, "RS.rolls|0") - rollH0, roomWon: pages.map((P) => P.ev("!!g.roomWon")) };
+    const hk = { host: JSON.parse(host.ev("JSON.stringify(window.__hk || [])")), guest: JSON.parse(guest.ev("JSON.stringify(window.__hk || [])")) };
+    out.rewind = { hostPredictedWins: host.ev("window.__pred|0"), guestWins: guest.ev("window.__pred|0"), hostRollbacks: rs(host, "RS.rolls|0") - rollH0, roomWon: pages.map((P) => P.ev("!!g.roomWon")), hook: hk, schedule: out.schedule };
+    /* the condition, before the payout counts: scheduled before the release step, the guest recorded 1 then 0 at F - 2, the host
+       predicted 1, the guest's own run read 0, the host rolled back and its replay read 0 */
+    const sch = out.schedule, smp = sch.sampled || [];
+    const scheduled = sch.knownAtInstall < sch.release && smp.some(([k, v]) => k === sch.release - 1 && v === 1) && smp.some(([k, v]) => k === sch.release && v === 0) && !!sch.hold && !sch.hold.timedOut;
+    const predicted = hk.host.length >= 1 && hk.host[0].mag > 0.5, guestReal = hk.guest.length >= 1 && hk.guest.every((x) => x.mag !== null && x.mag <= 0.5);
+    const replayed = hk.host.length >= 2 && hk.host[hk.host.length - 1].mag !== null && hk.host[hk.host.length - 1].mag <= 0.5 && hk.host[hk.host.length - 1].rolls > hk.host[0].rolls;
+    check("rollback fixture: the guest's presses are scheduled by step (1 below step " + sch.release + " = F " + (sch.release - sch.F) + ", 0 from it), the host predicts 1 at F, the guest's own step reads 0, and the host rolls back and replays F with 0",
+      scheduled && predicted && guestReal && replayed && out.rewind.hostRollbacks > 0, { scheduled, predicted, guestReal, replayed, sch, hk, hostRollbacks: out.rewind.hostRollbacks });
     check("a predicted win taken back by a rollback pays nothing", out.rewind.hostPredictedWins > 0 && out.rewind.hostRollbacks > 0 && hr1.s === hr0.s && gr1.s === gr0.s && out.rewind.roomWon.every((w) => !w), out.rewind);
     setLink("host", "guest", { lat: 70, jitter: 15, loss: 0.02 });
     // the run ends (knocked out): settlement at the end and leaving pay nothing more

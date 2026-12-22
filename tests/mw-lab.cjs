@@ -222,6 +222,75 @@ async function medic(pages, seats) {
   })()`);
   return F;
 }
+/* Testing 1 Round 6, test aid (BBI-Testing-1-Round-5-Retest.md, "Retries and gaps"): a guard for the seats whose pilots must shop.
+   The retest's runs lost a pilot in its zone before the purchase the test needs (duel.cjs: the second guest died in Mothlight Hollow
+   before buying its Bounty Notice; matches.cjs ffa3: P2 died with 91 gold and no tickets), so the invasion or the Eviction was never
+   exercised; the medic heals only every 4 s below half health. guard(pages, seats) runs, on every client at one step of the shared
+   simulation, a hook that gives each chosen seat's hero health its zone cannot take (its own maxHp is kept aside, per seat, on each
+   client); off() runs, again on every client at one later step, a hook that gives each seat back its own maxHp, at full health. Both
+   steps and seats are recorded in window.__guard on every client (the run's notes name them). Nothing else is touched: the pilots
+   still earn, walk and buy for themselves, and the tickets, invasions, evictions, deaths, results and sync are checked as before, after
+   the guard is off. */
+async function guard(pages, seats, label) {
+  const at = async (code, what) => {
+    const F = Math.max(...pages.map((P) => rs(P, "RS.f"))) + 60;
+    for (const P of pages) P.ev(`(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); ${code} }; return 1; })()`);
+    await until(() => pages.every((P) => rs(P, "Math.min(RS.f, RS.T.conf())") > F + 2), 30000, what + " at " + F);
+    return F;
+  };
+  const S = JSON.stringify(seats);
+  const on = await at(`{ const K = window.__guardMax = window.__guardMax || {}; for (const q of g.ps) if (${S}.indexOf(q.seat) >= 0 && !q.dead && !q.mwOut) { K[q.seat] = q.maxHp; q.maxHp = 99999; q.hp = 99999; } }`, "guard on");
+  for (const P of pages) P.ev(`(window.__guard = window.__guard || []).push({ label: ${JSON.stringify(label || "")}, seats: ${S}, on: ${on} }); 1`);
+  return {
+    on, seats,
+    async off() {
+      const F = await at(`{ const K = window.__guardMax || {}; for (const q of g.ps) if (${S}.indexOf(q.seat) >= 0 && K[q.seat] !== undefined) { q.maxHp = K[q.seat]; q.hp = q.maxHp; } }`, "guard off");
+      for (const P of pages) P.ev(`(() => { const G = window.__guard || []; const x = G[G.length - 1]; if (x) x.off = ${F}; return 1; })()`);
+      const left = pages.map((P) => J(P, `g.ps.filter(q => ${S}.indexOf(q.seat) >= 0).map(q => [q.seat, q.maxHp])`));
+      if (left.some((L) => L.some(([, m]) => m >= 99999))) throw Error("guard off: a guarded seat still has the guard's health " + JSON.stringify(left));
+      return F;
+    },
+  };
+}
+/* Testing 1 Round 6, test aid (a stall seen in this round's third tests/duel.cjs run): the friend's pilot stood in a cleared room with its
+   exit open and one door to take ((0, -8.85), the hero at (-0.37, 5.48)), made no way toward it for its whole 300 s wait (22 escapes
+   from a spot that made no progress) and so never reached a foe to hurt; the invasion that follows was never exercised. The pilot's
+   own path finding is unchanged. doorAid(pages, seat, P, pl) is called only while a test waits on that seat: when the seat's pilot
+   state (pl.st.last) shows its own world's room cleared, exit open, a door, no foe, without a break for `ms` (the room key, scene/step, unchanged), it moves that seat's hero, inside the shared simulation at one step on every client (the game's __RB.atF hook, the hero's
+   own world only), to a free spot 1.5 in front of the door the pilot is heading for (pl: the pilot, its plan and state). The pilot then walks the rest and takes the door
+   itself; the door still arms, votes, rewards and rooms are the game's own. Each use is recorded (window.__doorAid on every client
+   and in the returned list), and the caller puts the list in the run's evidence. Returns the uses so far. */
+function doorAid(pages, seat, P, pl, ms = 40000, max = 2) {
+  const S = doorAid.state = doorAid.state || new Map(), k = seat, o = S.get(k) || { key: null, since: Date.now(), uses: [] };
+  S.set(k, o);
+  const s = pl.st.last;
+  if (!s) return o.uses;
+  const key = [s.scene, s.step, s.ui, s.area, s.w].join("/");
+  /* the clock runs only while the stall holds without a break: the same room, cleared, its exit open with a door, no foe */
+  const stalled = !s.ui && s.home && !s.out && s.exit && s.rdoors.length > 0 && s.en.length === 0 && s.scene !== "hub";
+  if (key !== o.key || !stalled) { o.key = key; o.since = Date.now(); return o.uses; }
+  if (o.busy || o.uses.length >= max || Date.now() - o.since < ms) return o.uses;
+  const pref = pl.plan && pl.plan.rewards || [];
+  const d = s.rdoors.slice().sort((a, b) => (pref.indexOf(a[3]) < 0 ? 99 : pref.indexOf(a[3])) - (pref.indexOf(b[3]) < 0 ? 99 : pref.indexOf(b[3])))[0];
+  /* a free spot 1.5 from the door, toward the room's middle first */
+  let spot = null;
+  for (const r of [1.5, 1.9, 2.3]) {
+    for (let i = 0; i < 16 && !spot; i++) {
+      const a = Math.atan2(-d[0], -d[1]) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8, x = d[0] + Math.sin(a) * r, z = d[1] + Math.cos(a) * r;
+      let free = false; try { free = !!P.ev("window.__free ? window.__free(" + x + "," + z + ") : false"); } catch (e) { free = false; }
+      if (free) spot = [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000];
+    }
+    if (spot) break;
+  }
+  if (!spot) { o.uses.push({ seat, key, door: d, from: [s.x, s.z], spot: null, F: null, note: "no free spot near the door" }); o.since = Date.now(); return o.uses; }
+  o.busy = true;
+  const F = Math.max(...pages.map((Q) => rs(Q, "RS.f"))) + 60;
+  const use = { seat, key, door: d, from: [Math.round(s.x * 100) / 100, Math.round(s.z * 100) / 100], spot, F, stalledMs: Date.now() - o.since };
+  for (const Q of pages) Q.ev(`(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); for (const h of g.ps) if (h.seat === ${seat} && (h.mwH === undefined || h.mwH === g.mwW) && !h.dead && !h.mwOut) { h.x = ${spot[0]}; h.z = ${spot[1]}; h.vx = h.vz = 0; h.kvx = h.kvz = 0; } }; (window.__doorAid = window.__doorAid || []).push(${JSON.stringify(use)}); return 1; })()`);
+  o.uses.push(use); o.since = Date.now();
+  until(() => pages.every((Q) => rs(Q, "Math.min(RS.f, RS.T.conf())") > F + 2), 30000, "door aid at " + F).then(() => { o.busy = false; }, () => { o.busy = false; use.note = "the step was not confirmed in 30 s"; });
+  return o.uses;
+}
 const WORLD = `({ scene: g.scene, area: g.area || null, room: g.areaRoom === undefined ? null : g.areaRoom, kind: g.kind, roomN: g.roomN, step: g.step, objective: g.kind && typeof KINDS !== 'undefined' && KINDS[g.kind] ? KINDS[g.kind].sub : null,
   gold: g.gold, insp: g.insp, fams: (g.fams || []).slice(), charms: (g.charms || []).map(c => c && (c.id || c)),
   en: g.enemies.filter(e => !e.dead).map(e => [e.id, e.type, Math.round(e.hp * 10) / 10, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100]).slice(0, 12),
@@ -252,4 +321,4 @@ async function join(file, label, code) {
 }
 
 
-module.exports = { tkBtn, NAV, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, WORLD, host, join };
+module.exports = { tkBtn, NAV, setLink, makePage, sleep, until, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, guard, doorAid, WORLD, host, join };

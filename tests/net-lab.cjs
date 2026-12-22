@@ -63,8 +63,26 @@ function setLink(a, b, o) {
   if ("loss" in o && !(Number.isFinite(o.loss) && o.loss >= 0 && o.loss <= 1)) throw TypeError("setLink: loss must be a fraction from 0 to 1, got " + o.loss);
   if ("down" in o && typeof o.down !== "boolean") throw TypeError("setLink: down must be true or false, got " + o.down);
   NET.links.set(key(a, b), Object.assign({}, link(a, b), o));
+  segment(key(a, b), link(a, b));
   return link(a, b);
 }
+/* Testing 1 Round 6 (BBI-Testing-1-Round-5-Retest.md, "OPEN diagnostic limitation if configured late"): each message is counted against
+   the link's configuration at the moment it is sent, not at the moment a report is asked for. Every pair keeps a history of segments:
+   a segment starts each time the pair's link is set (its effective lat, jitter, loss and down, and the profile that set it, if any), and
+   a pair that carries traffic before it was ever set gets a first segment marked default. Messages are counted in the segment in force
+   when they are sent, so configuring a pair later can never turn its earlier default traffic into configured traffic. */
+NET.hist = new Map();
+NET.t0 = Date.now();
+let PROFILE_CTX = null, PROFILE_ID = 0;
+function segment(k, cfg) {
+  const h = NET.hist.get(k) || (NET.hist.set(k, []), NET.hist.get(k));
+  const s = { i: h.length, at: Date.now() - NET.t0, cfg: cfg ? { lat: cfg.lat, jitter: cfg.jitter, loss: cfg.loss, down: !!cfg.down } : null,
+    by: !cfg ? "default" : PROFILE_CTX ? "profile" : "setLink", profile: PROFILE_CTX ? PROFILE_CTX.name : null, handle: PROFILE_CTX ? PROFILE_CTX.id : null,
+    sent: 0, lost: 0, relay: 0, n: 0, min: null, max: null, sum: 0 };
+  h.push(s);
+  return s;
+}
+const current = (k) => { const h = NET.hist.get(k); return h && h.length ? h[h.length - 1] : segment(k, null); };
 /* every pair of these labels gets the profile; returns the effective links */
 function profile(labels, o) {
   for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) setLink(labels[i], labels[j], o);
@@ -88,10 +106,12 @@ function verifyLinks(labels, o) {
 NET.stats.by = {};
 function traffic(a, b, d, lost, relay) {
   const k = key(a, b), s = NET.stats.by[k] || (NET.stats.by[k] = { sent: 0, lost: 0, relay: 0, n: 0, min: null, max: null, sum: 0 });
-  s.sent++;
-  if (relay) { s.relay++; return; }
-  if (lost) { s.lost++; return; }
-  s.n++; s.sum += d; s.min = s.min === null ? d : Math.min(s.min, d); s.max = s.max === null ? d : Math.max(s.max, d);
+  for (const c of [s, current(k)]) {   /* Round 6: the pair's totals, and the segment in force now */
+    c.sent++;
+    if (relay) { c.relay++; continue; }
+    if (lost) { c.lost++; continue; }
+    c.n++; c.sum += d; c.min = c.min === null ? d : Math.min(c.min, d); c.max = c.max === null ? d : Math.max(c.max, d);
+  }
 }
 /* a copy of the per-link counters (all links, or these labels' pairs) */
 function linkStats(labels) {
@@ -99,8 +119,9 @@ function linkStats(labels) {
   for (const [k, v] of Object.entries(NET.stats.by)) if (!labels || links(labels).some((L) => L.pair === k)) o[k] = Object.assign({}, v, { mean: v.n ? Math.round((v.sum / v.n) * 100) / 100 : null });
   return o;
 }
-/* links that carried traffic without being configured (they ran on the default) */
-const unconfigured = () => Object.keys(NET.stats.by).filter((k) => NET.stats.by[k].sent > 0 && !NET.links.has(k));
+/* links that carried traffic without being configured (they ran on the default). Round 6: read from the history, so traffic sent
+   before a pair was configured stays reported after it is (it used to drop out the moment the pair was set) */
+const unconfigured = () => [...NET.hist.entries()].filter(([k, h]) => h.some((x) => x.by === "default" && x.sent > 0)).map(([k]) => k);
 const oneWay = (L) => Math.max(1, L.lat + (Math.random() * 2 - 1) * L.jitter);
 /* Testing 1 Round 5: delivery in send order on an ordered link. Each message used to get its own timer for the link's running tail
    time; timers for the same moment set from different turns of the event loop can fire out of order, so under jitter a "reliable,
@@ -575,17 +596,50 @@ async function startMatch(file, mode, opts = {}) {
    verified at once (a profile that is not in force stops the test). report() says whether it held for the whole test: every link that
    carried traffic was configured (no traffic on the default), and each pair's sent and lost counts (the simulated losses are counted
    only on links with loss) */
+/* Round 6: report() reads the history of every pair of these labels, segment by segment, as each message was counted when sent:
+     - default: traffic a pair carried before it was ever configured, at any time (before or during this profile) fails the report and
+       stays listed (configuring the pair later never validates it);
+     - this profile's window runs from its install to the next useProfile on that pair (a declared transition) or to now. In it, a
+       segment matching the profile counts as its own traffic; a cut link (down, set and lifted by setLink) is a legitimate cut, listed;
+       a segment set to other values without a new useProfile is an undeclared change and fails the report;
+     - before the window, traffic under another configured profile or link is an earlier, intentional configuration, listed, not a fault;
+     - own traffic must exist, its losses must fit the profile (none without loss; some, given enough messages, with loss) and every
+       drawn one-way delay must lie in the profile's range (max(1, lat - jitter) to max(1, lat + jitter)) (relayed messages draw none).
+   A window closed by a declared transition is judged on its own segments; an open one also needs the profile still in force now. */
 function useProfile(labels, o, name) {
-  profile(labels, o);
+  const id = ++PROFILE_ID;
+  PROFILE_CTX = { id, name: name || JSON.stringify(o) };
+  try { profile(labels, o); } finally { PROFILE_CTX = null; }
   const v = verifyLinks(labels, o);
   if (!v.ok) throw Error("network profile " + (name || JSON.stringify(o)) + " is not in force: " + JSON.stringify(v.bad));
   console.log("network profile " + (name || "") + " " + JSON.stringify(o) + " on " + v.links.map((L) => L.pair).join(", "));
+  const start = {};
+  for (const L of v.links) start[L.pair] = NET.hist.get(L.pair).findIndex((x) => x.handle === id);
+  const same = (c) => !!c && c.lat === o.lat && c.jitter === o.jitter && c.loss === o.loss;
   return {
-    labels, o, links: v.links,
+    labels, o, links: v.links, id,
     report() {
-      const u = unconfigured(), st = linkStats(labels), used = Object.values(st).filter((x) => x.sent > 0);
-      const lossOk = o.loss > 0 ? used.reduce((a, x) => a + x.lost, 0) > 0 || used.reduce((a, x) => a + x.sent, 0) < 10 / o.loss : used.every((x) => x.lost === 0);
-      return { ok: verifyLinks(labels, o).ok && u.length === 0 && used.length > 0 && lossOk, unconfigured: u, stats: st, lossOk };
+      const st = linkStats(labels), pairs = {}, unconf = [], undeclared = [], cuts = [], before = [];
+      let open = false, own = { sent: 0, lost: 0, n: 0, min: null, max: null };
+      for (const L of links(labels)) {
+        const h = NET.hist.get(L.pair) || [], s0 = start[L.pair];
+        let s1 = h.findIndex((x, i) => i > s0 && x.by === "profile" && x.handle !== id); if (s1 < 0) { s1 = h.length; open = true; }
+        const win = h.slice(s0, s1), mine = win.filter((x) => same(x.cfg) && !x.cfg.down);
+        for (const x of h) if (x.by === "default" && x.sent > 0) unconf.push({ pair: L.pair, sent: x.sent, segment: x.i, at: x.at });
+        for (const x of win) if (x.cfg && x.cfg.down) cuts.push({ pair: L.pair, segment: x.i, at: x.at, sent: x.sent });
+        for (const x of win) if (x.cfg && !x.cfg.down && !same(x.cfg) && x.sent > 0) undeclared.push({ pair: L.pair, segment: x.i, at: x.at, cfg: x.cfg, sent: x.sent });
+        for (const x of h.slice(0, s0)) if (x.cfg && x.sent > 0) before.push({ pair: L.pair, segment: x.i, cfg: x.cfg, profile: x.profile, sent: x.sent });
+        const p = { sent: 0, lost: 0, n: 0, min: null, max: null, segments: win.map((x) => x.i) };
+        for (const x of mine) { p.sent += x.sent; p.lost += x.lost; p.n += x.n; if (x.n) { p.min = p.min === null ? x.min : Math.min(p.min, x.min); p.max = p.max === null ? x.max : Math.max(p.max, x.max); } }
+        pairs[L.pair] = p;
+        own.sent += p.sent; own.lost += p.lost; own.n += p.n; if (p.n) { own.min = own.min === null ? p.min : Math.min(own.min, p.min); own.max = own.max === null ? p.max : Math.max(own.max, p.max); }
+      }
+      const lossOk = o.loss > 0 ? own.lost > 0 || own.sent < 10 / o.loss : own.lost === 0;
+      /* delays are drawn only for direct messages; a pair that carried only relayed messages (counted, no delay drawn) has none to check */
+      const lo = Math.max(1, o.lat - o.jitter), hi = Math.max(1, o.lat + o.jitter), delayOk = own.n === 0 ? own.sent > 0 : own.min >= lo - 1e-9 && own.max <= hi + 1e-9;
+      const inForce = !open || verifyLinks(labels, o).ok;
+      return { ok: inForce && unconf.length === 0 && undeclared.length === 0 && own.sent > 0 && lossOk && delayOk, profile: name || null, inForce, open,
+        unconfigured: [...new Set(unconf.map((x) => x.pair))], unconfiguredTraffic: unconf, undeclared, cuts, before, own, pairs, lossOk, delayOk, range: [lo, hi], stats: st };
     },
   };
 }
@@ -610,4 +664,6 @@ async function probeLink(a, b, n, reliable = true) {
   return { sent: n, sendMs, arrived: got.length, lost: NET.stats.lost - lost0, linkLost: by.lost - by0.lost, linkSent: by.sent - by0.sent, min: ds.length ? Math.min(...ds) : null, max: ds.length ? Math.max(...ds) : null,
     inOrder: got.every((x, i) => !i || x.i > got[i - 1].i) };
 }
-module.exports = { NET, MB, setLink, link, links, profile, verifyLinks, linkStats, unconfigured, useProfile, probeLink, makePage, startMatch, seats, sleep, until, click, tabStore, signalOff };
+/* Round 6: a pair's history as recorded at send time (copies) */
+const history = (a, b) => (NET.hist.get(key(a, b)) || []).map((x) => Object.assign({}, x, { cfg: x.cfg && Object.assign({}, x.cfg) }));
+module.exports = { NET, MB, setLink, link, links, profile, verifyLinks, linkStats, unconfigured, useProfile, probeLink, history, makePage, startMatch, seats, sleep, until, click, tabStore, signalOff };

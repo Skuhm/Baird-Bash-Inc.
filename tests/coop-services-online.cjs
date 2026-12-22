@@ -170,11 +170,41 @@ const same = (xs) => xs.every((x) => JSON.stringify(x) === JSON.stringify(xs[0])
     const e0 = pages.map((P) => J(P, "g.pfE ? { kind: g.pfE.kind, x: +g.pfE.x.toFixed(3), z: +g.pfE.z.toFixed(3) } : null"));
     if (!e0[0]) console.log(pages.map((P) => J(P, "({ on: pfOn(), sh: pfShared(), view: g.view, scene: g.scene, area: g.area, ar: g.areaRoom, mini: !!g.mini, res: !!g.secRes, gl: !!g.secGlint, ui: g.ui, count: g.countT })")));   // why, if it ever misses
     check("both clients have the same encounter in the same place", e0[0] && JSON.stringify(e0[0]) === JSON.stringify(e0[1]), e0);
+    /* Testing 1 Round 6 (BBI-Testing-1-Round-5-Retest.md, "Retries and gaps": once both clients ended at [5,13] against [4,12], the
+       source not established): an observation, no game state is touched. Every step from now for 600 steps, each client notes any
+       change of either hero's gold, with the step, the foes still standing, the coins on the floor and whether the encounter is done.
+       The check below explains every change from it (it found the source: a defeated foe's gold, see there) */
+    for (const P of pages) P.ev(`(() => { window.__goldTr = []; const A = window.__RB.atF = window.__RB.atF || {}; let last = null;
+      for (let f = window.__RS.f + 1; f < window.__RS.f + 600; f++) { const prev = A[f], fr = f; A[f] = () => { if (prev) prev(); const w = g.ps.map(q => walletOf(q)).join(','); if (w !== last) { window.__goldTr.push({ f: fr, gold: w, foes: g.enemies.filter(e => !e.dead && !e.off).length, coins: (g.coins || []).length, pf: !!(g.pfE && g.pfE.done) }); last = w; } }; } return 1; })()`);
     const g0 = pages.map((P) => J(P, "g.ps.map(q => walletOf(q))"));
     if (e0[0]) await script(pages, `{ const f = ${HERO(1)}; f.x = ${e0[0].x}; f.z = ${e0[0].z} + 0.5; f.vx = f.vz = 0; const a = ${HERO(0)}; a.x = -3; a.z = 2; }`, "the friend touches it");
     await calm(pages, 120);
-    const g1 = pages.map((P) => J(P, "({ gold: g.ps.map(q => walletOf(q)), done: !!(g.pfE && g.pfE.done) })"));
-    check("on both clients: the mimic is done and the friend has its 8 gold, the host's gold is unchanged", g1.every((x) => x.done && x.gold[1] === g0[0][1] + 8 && x.gold[0] === g0[0][0]) && same(g1), { g0, g1 });
+    const g1 = pages.map((P) => J(P, "({ gold: g.ps.map(q => walletOf(q)), done: !!(g.pfE && g.pfE.done), f: window.__RS.f })"));
+    const goldTr = pages.map((P) => J(P, "window.__goldTr || []"));
+    /* Round 6: the trace found the retest's [5, 13] (reproduced here once, csonline2): the mimic paid the friend its 8 at one step
+       (4,4 -> 4,12, the encounter done), and some 100 steps later one of the Room's remaining foes (the test leaves them at 1 health)
+       was defeated and its gold went to both heroes (4,12 -> 5,13, foes 3 -> 2). The old check counted every gold change in the
+       window as the mimic's. Now each change of either hero's gold, step by step on each client, must be explained: at the step the
+       encounter is done, exactly +8 for the friend and nothing for the host; at any other step, only alongside a defeated foe (the
+       standing foes fewer), never a loss; nothing else. Both clients' traces must match, and the gold read after the wait must be the
+       trace's last value up to that step */
+    const explain = (tr, upTo) => {
+      const rows = tr.filter((x) => x.f <= upTo), out = { mimic: 0, defeats: [], unexplained: [] };
+      for (let i = 1; i < rows.length; i++) {
+        const a = rows[i - 1], b = rows[i], ga = a.gold.split(",").map(Number), gb = b.gold.split(",").map(Number), d = gb.map((v, k) => v - ga[k]);
+        if (!a.pf && b.pf) { if (d[0] === 0 && d[1] === 8) out.mimic++; else out.unexplained.push({ f: b.f, d, why: "the encounter's step" }); }
+        else if (b.foes < a.foes && d.every((v) => v >= 0)) out.defeats.push({ f: b.f, d, foes: [a.foes, b.foes] });
+        else out.unexplained.push({ f: b.f, d, foes: [a.foes, b.foes] });
+      }
+      out.last = rows.length ? rows[rows.length - 1].gold.split(",").map(Number) : null;
+      return out;
+    };
+    const ex = goldTr.map((tr, i) => explain(tr, g1[i].f));
+    const goldOk = g1.every((x, i) => x.done && ex[i].mimic === 1 && ex[i].unexplained.length === 0 && JSON.stringify(ex[i].last) === JSON.stringify(x.gold) &&
+      x.gold[1] === g0[0][1] + 8 + ex[i].defeats.reduce((v, e) => v + e.d[1], 0) && x.gold[0] === g0[0][0] + ex[i].defeats.reduce((v, e) => v + e.d[0], 0)) &&
+      same(g1.map((x) => x.gold)) && JSON.stringify(ex[0]) === JSON.stringify(ex[1]);
+    check("on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (" + ex[0].defeats.length + " here)", goldOk, { g0, g1, explained: ex, goldTr });
+    console.log("note: gold changes by step during the encounter (host, friend): " + JSON.stringify(goldTr[0]).slice(0, 600));
     for (const P of pages) P.ev("wkFlush()");
     await calm(pages, 60);
     for (const P of pages) P.ev("wkFlush()");
