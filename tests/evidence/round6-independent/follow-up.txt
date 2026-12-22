@@ -1,0 +1,59 @@
+Round 6 follow-up observations after the second workspace reset
+2026-12-22, Pacific time. Candidate 94a81ed and control 474f7d7.
+Transcription of observed console output and run summaries. The environment went offline before the full later logs and screenshots could be copied. No exit inferred from progress or from a wrapper that logs child failures and exits zero.
+
+lifeDE    SECTIONS=D,E node tests/lifecycle-sweep.cjs
+    Two clean baseline assertions seen. No D or E verdict recovered.
+lifeFG    SECTIONS=F,G node tests/lifecycle-sweep.cjs
+    PASS no page errors
+    ALL PASS 24/24 (1 notes)
+settleTail    tests/duel-settle.cjs with lines 32–91 omitted in a scratch copy to resume at modes
+    PASS modes, duel 2: every confirmed deciding knock-out settles without more presses (52 cells), none decides early, winner side 0, no desync
+    PASS modes, ffa 3: every confirmed deciding knock-out settles without more presses (52 cells), none decides early, winner side 0, no desync
+    PASS modes, ffa 4: every confirmed deciding knock-out settles without more presses (52 cells), none decides early, winner side 0, no desync
+    PASS modes, teams 4 separate runs: every confirmed deciding knock-out settles without more presses (52 cells), none decides early, winner side 0, no desync
+    PASS modes, teams 4 shared runs: every confirmed deciding knock-out settles without more presses (52 cells), none decides early, winner side 0, no desync
+    PASS modes, pvpve 3: every confirmed deciding knock-out settles without more presses (52 cells), none decides early, winner side 0, no desync
+    Arena and final exit unknown. result-sync and recovery-sweep were queued with no recovered verdict.
+hfOld    ONLY=exact,fonts,flat BUILD=<474f7d7>/index.html node tests/rt/t1-hint-fit.cjs <out>
+    done: 94 passed, 12 failed
+    Failed contacts at 568x320 machine Roboto flat, served zero ascent and descent and Noto 130% flat long 1.
+    At 480x320, 720x400 and 360x740 the machine Roboto flat contacts failed with each of the three strings.
+    No missing font precondition in this control.
+hs5    FLAT_RANGES=1 ONLY=room BUILD=<474f7d7>/index.html node tests/rt/t1-hint-stick.cjs <out>
+    263s ok   [run] flat text ranges in force (FLAT_RANGES=1): the aid is installed on all 6 pages and flattened 1420 text boxes
+    263s ok   [run] no uncaught page error in any of the run's 6 pages
+    263s done: 3 passed, 5 failed
+    The five touch sizes failed. Desktop and both run checks passed.
+hsRooms    FLAT_RANGES=1 SZ=320x568,375x667,390x844 ONLY=room node tests/rt/t1-hint-stick.cjs <out>
+    93s ok   [run] flat text ranges in force (FLAT_RANGES=1): the aid is installed on all 3 pages and flattened 755 text boxes
+    93s ok   [run] no uncaught page error in any of the run's 3 pages
+    93s done: 5 passed, 0 failed
+hsTail    FLAT_RANGES=1 SZ=568x320,844x390,1280x800 node tests/rt/t1-hint-stick.cjs <out>
+    568x320 and 844x390 completed with no reported failures. 568x320 room hint registered four flat lines.
+    1280x800 desktop contact 2 pad counts 3>1>0>3. Stick hidden as expected.
+    849s FAIL [T1-01/T1-02] 1280x800 desktop a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no other fault (21 readings, 0 with the stick held, 0 of them with the hint showing)
+    held short of gate stop1: no gate offered here {"sc":"area","ui":null,"menu":["wager"],"tr":0,"rd":0,"ex":false,"area":"vault"} | a menu is open over the screen
+    No final aid count or exit recovered. Full-render co-op vote and UI reruns queued after this have no recovered verdict.
+dialFast    node tests/rt/t1-dial-hub.cjs <out> with the Three import pointing to the accelerated renderer
+    done: 14 passed, 0 failed
+dialOldFast    same driver, ONLY=exact,hubs,names HUBSIZES=568x320 MAXHUBS=4 BUILD=<474f7d7>/index.html
+    done: 5 passed, 5 failed
+    Exact reads 205/210. Generated reads 820/840. The generated test also requires at least five hubs.
+dial5GL    ONLY=exact,names BUILD=<474f7d7>/index.html node tests/rt/t1-dial-hub.cjs <out>
+    First exception at contact 3, far drag [210,116], step 31, dialStick is not defined.
+    done: 5 passed, 3 failed
+dialNamesGL    ONLY=names on the candidate. No verdict recovered. The planned full-render two-size hubs tail has no recovered verdict.
+walkTail    ONLY=walk,dials WALK=390x844,568x320,844x390,1280x800 node tests/rt/t1-hint-fit.cjs <out>
+    390x844 touch 8/8 points. 767 readings, 758 held, moved in 758. No fault.
+    Other walk sizes and ending dials case unverified.
+join-diag    all join diagnostics checks passed
+coop-charms    exit 0
+coop-duos    exit 0
+stress3    tests/net-stress.cjs, 22 ok rows, all scenarios passed
+auditPairedc5 and auditPairedr6    tests/audit3-browser.cjs
+    FAILED 5/7 on each. Valid Resume trial click at 390x844 and 1280x800 failed on both.
+savePairedc5    DEST=blank node tests/save-guard-browser.cjs
+    FAILED 5/6. Save now locator evaluation timeout.
+savePairedr6    same command, candidate
+    Visible enabled Save now at [455,616,779,46], click count zero. V2 FAIL observed. Final tally not recovered.
