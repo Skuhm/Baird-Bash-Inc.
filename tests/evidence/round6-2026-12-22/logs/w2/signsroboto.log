@@ -1,0 +1,33 @@
+    0s == Map crossroads with the dials, 320x568 touch
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+    2s ok   [T1-01] 320x568 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)
+    9s note fresh 320x568 touch: {"tries":0,"hint":"","hud":["pause","goalbar","ctl:bAttack","ctl:bDash"],"gates":["sign:TRAP VAULT","cue:THE CRUCIBLE","cue:TRIAL HALLS"],"items":["gate:TRAP VAULT@258,145,314,252","cue:THE CRUCIBLE@213,253,314,273","cue:TRIAL HALLS@220,274,314,294","sign:SHOP@225,322,295,369","sign:PERSONNEL FILE@23,253,127,277","chip:◆@197,281,213,297","chip:◆@208,299,224,315","chip:◆@238,302,254,318","sign:THREE DIALS@88,319,192,354"]}
+    9s ok   [T1-01] 320x568 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (3 readings)
+   11s ok   [T1-01] 320x568 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+   11s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+   52s ok   [T1-01] 320x568 touch: each dial turns when stood on, and its chip shows the new symbol
+   52s ok   [T1-01] 320x568 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+   60s ok   [T1-01/T1-02] 320x568 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (11 readings)
+   89s ok   [T1-02] 320x568 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+  108s ok   [T1-01/T1-02] 320x568 touch a returning saved run (reload, Resume): the same (16 readings)
+  109s == Revealed side door, 320x568 touch
+  110s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+  110s note secret 320x568 touch try 0: {"ok":false,"why":"no dark lamp on this map"}
+  111s note secret 320x568 touch try 1: {"ok":true,"host":"n4.4","scene":"hub"}
+  135s note secret 320x568 touch: {"tries":1,"open":true,"door":{"x":-3.5,"z":0,"n":"TRIAL HALLS"}}
+  135s ok   [T1-02] 320x568 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+  136s == Two gates with one name, 320x568 touch
+  138s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+  154s note dupes 320x568 touch: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"sign","ok":true,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+  154s ok   [T1-02] 320x568 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+  155s == Break Room, Utility Closet and R&D hubs, 320x568 touch
+  157s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+  168s FAIL [run] could not finish: page.evaluate: Target page, context or browser has been closed
+    at L.ev (/home/user/baird-bash-inc./tests/rt/lab.cjs:133:36)
+    at L.J (/home/user/baird-bash-inc./tests/rt/lab.cjs:135:42)
+    at audit (/home/user/baird-bash-inc./tests/rt/t1-signs.cjs:70:66)
+    at async read (/home/user/baird-bash-inc./tests/rt/t1-signs.cjs:73:22)
+    at async walk (/home/user/baird-bash-inc./tests/rt/t1-signs.cjs:115:32)
+    at /home/user/baird-bash-inc./async /home/user/baird-bash-inc./tests/rt/t1-signs.cj null
+  168s ok   [run] no uncaught page error in any of the run's 4 pages
+  168s done: 11 passed, 1 failed

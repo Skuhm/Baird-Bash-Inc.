@@ -1,0 +1,15 @@
+BUILD /home/user/baird-bash-inc./index.html sha256 473142ca5f16a6b054aeeed22b16c98e4434a9c008b53538d30443280d70485d
+PASS relic room: the last live second shows TIME 1s (the clock counts down to its deadline as before)
+PASS relic room: at the deadline the room ends lost and the clock shows TIME UP (not marked low), never TIME 0s; the goal line drops the clock
+PASS relic room: the deadline itself is unchanged (150 s) and the room ended at it
+PASS relic room: the loss is counted once, and the exits open
+PASS relic room: while the exits are chosen no step shows a spent clock (TIME 0s or any TIME n)
+PASS relic room: three seconds on, the outcome leaves the clock (nothing shown) and the goal line still says how the room ended
+PASS relic room: the next room starts its own clock (TIME 150s or just under, not marked done)
+PASS relic delivered: the room ends won and the clock shows CLEARED, the goal line no clock
+PASS Hold the Light cleared (meter full): CLEARED, no clock
+PASS Hold the Light out of time: the last live second shows TIME 1s, then TIME UP, never TIME 0s
+PASS boss room won: CLEARED, and the boss line carries no clock before or after
+PASS a room still running shows its clock as before (TIME 130s)
+PASS no game errors
+ALL PASS 13/13

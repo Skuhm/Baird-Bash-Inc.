@@ -1,0 +1,1047 @@
+{
+ "checks": [
+  {
+   "name": "the PvP campaign button opens a room with Duel picked",
+   "ok": true
+  },
+  {
+   "name": "the host sees the rules before the start",
+   "ok": true
+  },
+  {
+   "name": "bots are not offered in a match",
+   "ok": true
+  },
+  {
+   "name": "a duel will not start alone",
+   "ok": true
+  },
+  {
+   "name": "the friend sees the duel's rules",
+   "ok": true
+  },
+  {
+   "name": "two runs, one per player, each phone in its own",
+   "ok": true
+  },
+  {
+   "name": "both start at the campaign crossroads with the Inspiration offered",
+   "ok": true
+  },
+  {
+   "name": "both runs offer the same opening doors",
+   "ok": true,
+   "info": [
+    "crawl",
+    "swarm",
+    "bullet"
+   ]
+  },
+  {
+   "name": "both clients agree on both runs",
+   "ok": true,
+   "info": [
+    {
+     "0": "{\"scene\":\"area\",\"area\":\"swarm\",\"room\":0,\"kind\":\"area\",\"roomN\":1,\"step\":0,\"objective\":null,\"gold\":4,\"insp\":\"feet\",\"fams\":[],\"charms\":[null,null,null,null,null],\"en\":[[1,\"sw_crawler\",18,4.93,-4.2],[2,\"sw_mite\",8,-0.9,-5.67],[3,\"sw_crawler\",8,-2.6,5.91],[4,\"sw_mite\",8,-1.08,3.76],[5,\"sw_mite\",8,-1.33,-8.93],[6,\"sw_crawler\",18,0.88,1.63],[7,\"sw_mite\",8,-5.91,4.8],[8,\"sw_mite\",8,6.7,-6.49],[9,\"sw_mite\",8,-5.13,4.69],[10,\"sw_mite\",8,6.68,-5.93],[11,\"sw_mite\",8,7.55,-8.01]],\"hz\":0,\"pvp\":0,\"heroes\":[[0,0,99999,\"\",\"0000\"]]}",
+     "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"brawl\",\"roomN\":1,\"step\":0,\"objective\":\"Clear all three waves before time runs out.\",\"gold\":4,\"insp\":\"veil\",\"fams\":[],\"charms\":[null,null,null,null,null],\"en\":[[1,\"charger\",55,-3.41,6.51],[2,\"grub\",30,1.46,8.54],[3,\"grub\",30,2.44,4.52]],\"hz\":0,\"pvp\":0,\"heroes\":[[1,1,100,\"\",\"0000\"]]}"
+    },
+    {
+     "0": "{\"scene\":\"area\",\"area\":\"swarm\",\"room\":0,\"kind\":\"area\",\"roomN\":1,\"step\":0,\"objective\":null,\"gold\":4,\"insp\":\"feet\",\"fams\":[],\"charms\":[null,null,null,null,null],\"en\":[[1,\"sw_crawler\",18,4.93,-4.2],[2,\"sw_mite\",8,-0.9,-5.67],[3,\"sw_crawler\",8,-2.6,5.91],[4,\"sw_mite\",8,-1.08,3.76],[5,\"sw_mite\",8,-1.33,-8.93],[6,\"sw_crawler\",18,0.88,1.63],[7,\"sw_mite\",8,-5.91,4.8],[8,\"sw_mite\",8,6.7,-6.49],[9,\"sw_mite\",8,-5.13,4.69],[10,\"sw_mite\",8,6.68,-5.93],[11,\"sw_mite\",8,7.55,-8.01]],\"hz\":0,\"pvp\":0,\"heroes\":[[0,0,99999,\"\",\"0000\"]]}",
+     "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"brawl\",\"roomN\":1,\"step\":0,\"objective\":\"Clear all three waves before time runs out.\",\"gold\":4,\"insp\":\"veil\",\"fams\":[],\"charms\":[null,null,null,null,null],\"en\":[[1,\"charger\",55,-3.41,6.51],[2,\"grub\",30,1.46,8.54],[3,\"grub\",30,2.44,4.52]],\"hz\":0,\"pvp\":0,\"heroes\":[[1,1,100,\"\",\"0000\"]]}"
+    }
+   ]
+  },
+  {
+   "name": "different routes: the host in Mothlight Hollow, the friend in the Crawl",
+   "ok": true,
+   "info": [
+    "area",
+    "swarm",
+    "room"
+   ]
+  },
+  {
+   "name": "different Inspirations",
+   "ok": true,
+   "info": [
+    "feet",
+    "veil"
+   ]
+  },
+  {
+   "name": "the host's room has enemies; the friend's zone has its own",
+   "ok": true
+  },
+  {
+   "name": "Mothlight Hollow runs its own rules on both clients: the growing swarm, its gems and the room's goal",
+   "ok": true,
+   "info": {
+    "area": "swarm",
+    "rule": "Survive 30s",
+    "types": [
+     "sw_mite"
+    ],
+    "alive": 9,
+    "gems": 1,
+    "sched": true,
+    "lane": "mixed"
+   }
+  },
+  {
+   "name": "both clients agree after the buy",
+   "ok": true
+  },
+  {
+   "name": "the pass is in the host's bag",
+   "ok": true,
+   "info": [
+    [
+     0,
+     0,
+     99999,
+     "",
+     "1000"
+    ]
+   ]
+  },
+  {
+   "name": "each run keeps its own wallet: the host paid from their run only",
+   "ok": true,
+   "info": [
+    42,
+    62
+   ]
+  },
+  {
+   "name": "no practice, no old wave battle and no 180-second showdown after more than 3 minutes of play",
+   "ok": true,
+   "info": [
+    {
+     "sec": 185,
+     "fin": false,
+     "final": false,
+     "res": false,
+     "practice": false,
+     "watch": {
+      "practice": 0,
+      "battle": 0
+     }
+    },
+    {
+     "sec": 185,
+     "fin": false,
+     "final": false,
+     "res": false,
+     "practice": false,
+     "watch": {
+      "practice": 0,
+      "battle": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "the host has an Invade button for the friend's run",
+   "ok": true,
+   "info": "Duel · invasions on · final fight when every side finishesOrange · 0 zones · you · 1 zoneYour bag: Visitor Pass ×1 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Invade Orange's run · Visitor PassVisitor Pass bought for 20g."
+  },
+  {
+   "name": "the friend is warned (banner and match bar)",
+   "ok": true,
+   "info": "Duel · invasions on · final fight when every side finishesBlue in your run · you · 0 zonesYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Buy invasion items at your crossroads shop, at the start and after each zone you clear.Blue invaded with a Visitor Pass!"
+  },
+  {
+   "name": "both clients show the same run during the invasion",
+   "ok": true,
+   "info": [
+    {
+     "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"storm\",\"roomN\":6,\"step\":4,\"objective\":\"Clear all three waves in 45s. Lightning strikes the red circles, and it hits foes too.\",\"gold\":72,\"insp\":\"veil\",\"fams\":[\"shade\",\"volt\",\"tide\",\"ember\"],\"charms\":[null,null,null,null,null],\"en\":[[53,\"spitter\",22.9,5.26,-1.67],[54,\"spitter\",21.4,5.48,-2.54],[55,\"grub\",40.9,2.53,-6.45],[56,\"grub\",40.9,-0.42,-6.28]],\"hz\":0,\"pvp\":0,\"heroes\":[[1,1,99999,\"\",\"0000\"],[0,0,100,\"\",\"0000\"]]}"
+    },
+    {
+     "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"storm\",\"roomN\":6,\"step\":4,\"objective\":\"Clear all three waves in 45s. Lightning strikes the red circles, and it hits foes too.\",\"gold\":72,\"insp\":\"veil\",\"fams\":[\"shade\",\"volt\",\"tide\",\"ember\"],\"charms\":[null,null,null,null,null],\"en\":[[53,\"spitter\",22.9,5.26,-1.67],[54,\"spitter\",21.4,5.48,-2.54],[55,\"grub\",40.9,2.53,-6.45],[56,\"grub\",40.9,-0.42,-6.28]],\"hz\":0,\"pvp\":0,\"heroes\":[[1,1,99999,\"\",\"0000\"],[0,0,100,\"\",\"0000\"]]}"
+    }
+   ]
+  },
+  {
+   "name": "the enemy the friend hurt is there for both, at its lowered health",
+   "ok": true,
+   "info": {
+    "before": [
+     [
+      53,
+      "spitter",
+      22.9
+     ],
+     [
+      54,
+      "spitter",
+      25.9
+     ]
+    ],
+    "now": [
+     [
+      53,
+      "spitter",
+      22.9,
+      5.26,
+      -1.67
+     ],
+     [
+      54,
+      "spitter",
+      21.4,
+      5.48,
+      -2.54
+     ],
+     [
+      55,
+      "grub",
+      40.9,
+      2.53,
+      -6.45
+     ],
+     [
+      56,
+      "grub",
+      40.9,
+      -0.42,
+      -6.28
+     ]
+    ]
+   }
+  },
+  {
+   "name": "the host stands in the friend's run as a visitor with the pass used",
+   "ok": true,
+   "info": [
+    [
+     1,
+     1,
+     99999,
+     "",
+     "0000"
+    ],
+    [
+     0,
+     0,
+     100,
+     "",
+     "0000"
+    ]
+   ]
+  },
+  {
+   "name": "the host's own run is frozen while nobody is there",
+   "ok": true
+  },
+  {
+   "name": "the host's hits hurt the friend (the same on both clients)",
+   "ok": true,
+   "info": [
+    74,
+    [
+     [
+      1,
+      1,
+      99925,
+      "",
+      "0000"
+     ],
+     [
+      0,
+      0,
+      100,
+      "",
+      "0000"
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "the host has a Retreat button",
+   "ok": true,
+   "info": "Duel · invasions on · final fight when every side finishesOrange · 0 zones · you · 1 zoneYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0You are in Orange's run on a Visitor Pass.Retreat home"
+  },
+  {
+   "name": "both clients agree after the retreat",
+   "ok": true
+  },
+  {
+   "name": "the host is home with the ticket still spent",
+   "ok": true,
+   "info": [
+    0,
+    0,
+    100,
+    "",
+    "0000"
+   ]
+  },
+  {
+   "name": "A3-10: the retreat's arrival, put down at home, equals its departure exactly (health, statuses with their carried amounts, wallet, bag), one step apart, and both clients hold the same two notes",
+   "ok": true,
+   "info": [
+    {
+     "s": {
+      "ph": "send",
+      "f": 11567,
+      "from": 1,
+      "to": 0,
+      "seat": 0,
+      "kind": "h",
+      "hp": 100,
+      "maxHp": 100,
+      "st": {},
+      "gold": 42,
+      "bag": "0000"
+     },
+     "a": {
+      "ph": "arrive",
+      "f": 11568,
+      "from": 1,
+      "to": 0,
+      "seat": 0,
+      "kind": "h",
+      "hp": 100,
+      "maxHp": 100,
+      "st": {},
+      "gold": 42,
+      "bag": "0000",
+      "x": 2.4166037480393663,
+      "z": 2.022029005787364
+     }
+    },
+    {
+     "s": {
+      "ph": "send",
+      "f": 11567,
+      "from": 1,
+      "to": 0,
+      "seat": 0,
+      "kind": "h",
+      "hp": 100,
+      "maxHp": 100,
+      "st": {},
+      "gold": 42,
+      "bag": "0000"
+     },
+     "a": {
+      "ph": "arrive",
+      "f": 11568,
+      "from": 1,
+      "to": 0,
+      "seat": 0,
+      "kind": "h",
+      "hp": 100,
+      "maxHp": 100,
+      "st": {},
+      "gold": 42,
+      "bag": "0000",
+      "x": 2.4166037480393663,
+      "z": 2.022029005787364
+     }
+    }
+   ]
+  },
+  {
+   "name": "A3-10: every change of the host's health between the arrival and the old comparison's step is a status tick, a hit or the medic test aid, on both clients",
+   "ok": true,
+   "info": [
+    {
+     "ok": true,
+     "steps": 80,
+     "seen": {
+      "burn": 0,
+      "shock": 0,
+      "burnFinal": 0,
+      "shockFinal": 0,
+      "hit": 0,
+      "medic": 0
+     },
+     "sum": 0,
+     "un": []
+    },
+    {
+     "ok": true,
+     "steps": 80,
+     "seen": {
+      "burn": 0,
+      "shock": 0,
+      "burnFinal": 0,
+      "shockFinal": 0,
+      "hit": 0,
+      "medic": 0
+     },
+     "sum": 0,
+     "un": []
+    }
+   ]
+  },
+  {
+   "name": "the host's wallet is the one they left with (no refund, no visit gold)",
+   "ok": true,
+   "info": [
+    42,
+    42
+   ]
+  },
+  {
+   "name": "the host is out of the friend's run, which keeps going",
+   "ok": true
+  },
+  {
+   "name": "the host can use the Bounty Notice on the friend's run",
+   "ok": true,
+   "info": "Duel · invasions on · final fight when every side finishesOrange · 0 zones · you · 1 zoneYour bag: Visitor Pass ×0 · Bounty Notice ×1 · Overtime Contract ×0 · Eviction Order ×0Bounty on OrangeBounty Notice bought for 10g."
+  },
+  {
+   "name": "both clients agree the host won",
+   "ok": true,
+   "info": [
+    {
+     "title": "You win the duel!",
+     "lines": "Blue (you): standing at the endOrange: out after 205sPvP awards no shards or campaign milestones.",
+     "win": 0
+    },
+    {
+     "title": "Blue wins the duel",
+     "lines": "Blue: standing at the endOrange (you): out after 205sPvP awards no shards or campaign milestones.",
+     "win": 0
+    }
+   ]
+  },
+  {
+   "name": "the result says PvP awards no shards",
+   "ok": true
+  },
+  {
+   "name": "no out of sync",
+   "ok": true,
+   "info": [
+    [
+     0,
+     "",
+     null
+    ],
+    [
+     0,
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "name": "the guest can invade the room host's run",
+   "ok": true,
+   "info": "Duel · invasions on · final fight when every side finishesBlue · 0 zones · you · 1 zoneYour bag: Visitor Pass ×0 · Bounty Notice ×1 · Overtime Contract ×0 · Eviction Order ×0Bounty on BlueBounty Notice bought for 10g."
+  },
+  {
+   "name": "the room host is warned",
+   "ok": true
+  },
+  {
+   "name": "the invader's death is final: both clients agree the room host won",
+   "ok": true,
+   "info": [
+    {
+     "title": "You win the duel!",
+     "win": 0
+    },
+    {
+     "title": "Blue wins the duel",
+     "win": 0
+    }
+   ]
+  },
+  {
+   "name": "no out of sync (duel 2)",
+   "ok": true,
+   "info": [
+    [
+     0,
+     "",
+     null
+    ],
+    [
+     0,
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "name": "network profile {\"lat\":60,\"jitter\":12,\"loss\":0.02} in force on every link the test used (no traffic on the default link; simulated losses 194)",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "profile": "normal",
+    "inForce": true,
+    "open": true,
+    "unconfigured": [],
+    "unconfiguredTraffic": [],
+    "undeclared": [],
+    "cuts": [],
+    "before": [],
+    "own": {
+     "sent": 9208,
+     "lost": 194,
+     "n": 9014,
+     "min": 48.0027411768092,
+     "max": 71.99991097434307
+    },
+    "pairs": {
+     "friend|host": {
+      "sent": 5552,
+      "lost": 118,
+      "n": 5434,
+      "min": 48.0027411768092,
+      "max": 71.99991097434307,
+      "segments": [
+       0
+      ]
+     },
+     "host|host2": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "friend2|host": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "friend|host2": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "friend|friend2": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "friend2|host2": {
+      "sent": 3656,
+      "lost": 76,
+      "n": 3580,
+      "min": 48.00950781105753,
+      "max": 71.99720233187661,
+      "segments": [
+       0
+      ]
+     }
+    },
+    "lossOk": true,
+    "delayOk": true,
+    "range": [
+     48,
+     72
+    ],
+    "stats": {
+     "friend|host": {
+      "sent": 5552,
+      "lost": 118,
+      "relay": 0,
+      "n": 5434,
+      "min": 48.0027411768092,
+      "max": 71.99991097434307,
+      "sum": 326580.4678162327,
+      "mean": 60.1
+     },
+     "friend2|host2": {
+      "sent": 3656,
+      "lost": 76,
+      "relay": 0,
+      "n": 3580,
+      "min": 48.00950781105753,
+      "max": 71.99720233187661,
+      "sum": 214276.59598168978,
+      "mean": 59.85
+     }
+    }
+   }
+  }
+ ],
+ "errors": [],
+ "notes": [],
+ "ev": {
+  "opening": {
+   "host": {
+    "ws": 2,
+    "me": 0,
+    "wid": 0,
+    "ui": "pick",
+    "kind": "insp",
+    "n": 3,
+    "doors": [
+     "crawl",
+     "swarm",
+     "bullet"
+    ],
+    "practice": false,
+    "scene": "hub",
+    "battle": false
+   },
+   "friend": {
+    "ws": 2,
+    "me": 1,
+    "wid": 1,
+    "ui": "pick",
+    "n": 3,
+    "doors": [
+     "crawl",
+     "swarm",
+     "bullet"
+    ],
+    "scene": "hub"
+   }
+  },
+  "routes": {
+   "0": "{\"scene\":\"area\",\"area\":\"swarm\",\"room\":0,\"kind\":\"area\",\"roomN\":1,\"step\":0,\"objective\":null,\"gold\":4,\"insp\":\"feet\",\"fams\":[],\"charms\":[null,null,null,null,null],\"en\":[[1,\"sw_crawler\",18,4.93,-4.2],[2,\"sw_mite\",8,-0.9,-5.67],[3,\"sw_crawler\",8,-2.6,5.91],[4,\"sw_mite\",8,-1.08,3.76],[5,\"sw_mite\",8,-1.33,-8.93],[6,\"sw_crawler\",18,0.88,1.63],[7,\"sw_mite\",8,-5.91,4.8],[8,\"sw_mite\",8,6.7,-6.49],[9,\"sw_mite\",8,-5.13,4.69],[10,\"sw_mite\",8,6.68,-5.93],[11,\"sw_mite\",8,7.55,-8.01]],\"hz\":0,\"pvp\":0,\"heroes\":[[0,0,99999,\"\",\"0000\"]]}",
+   "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"brawl\",\"roomN\":1,\"step\":0,\"objective\":\"Clear all three waves before time runs out.\",\"gold\":4,\"insp\":\"veil\",\"fams\":[],\"charms\":[null,null,null,null,null],\"en\":[[1,\"charger\",55,-3.41,6.51],[2,\"grub\",30,1.46,8.54],[3,\"grub\",30,2.44,4.52]],\"hz\":0,\"pvp\":0,\"heroes\":[[1,1,100,\"\",\"0000\"]]}"
+  },
+  "swarm": {
+   "area": "swarm",
+   "rule": "Survive 30s",
+   "types": [
+    "sw_mite"
+   ],
+   "alive": 9,
+   "gems": 1,
+   "sched": true,
+   "lane": "mixed"
+  },
+  "earnSec": 252,
+  "afterBuy": {
+   "host": {
+    "scene": "hub",
+    "area": null,
+    "room": 3,
+    "kind": null,
+    "roomN": 5,
+    "step": 0,
+    "objective": null,
+    "gold": 42,
+    "insp": "feet",
+    "fams": [
+     "shade",
+     "volt"
+    ],
+    "charms": [
+     "tally",
+     "cutthroat",
+     "ripple",
+     null,
+     null
+    ],
+    "en": [],
+    "hz": 0,
+    "pvp": 0,
+    "heroes": [
+     [
+      0,
+      0,
+      99999,
+      "",
+      "1000"
+     ]
+    ]
+   },
+   "friend": {
+    "scene": "room",
+    "area": null,
+    "room": 0,
+    "kind": "brawl",
+    "roomN": 5,
+    "step": 3,
+    "objective": "Clear all three waves before time runs out.",
+    "gold": 62,
+    "insp": "veil",
+    "fams": [
+     "shade",
+     "volt",
+     "tide"
+    ],
+    "charms": [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "en": [
+     [
+      46,
+      "grub",
+      37.8,
+      -0.42,
+      -2.32
+     ]
+    ],
+    "hz": 0,
+    "pvp": 0,
+    "heroes": [
+     [
+      1,
+      1,
+      46,
+      "",
+      "0000"
+     ]
+    ]
+   }
+  },
+  "builds": {
+   "host": [
+    "feet",
+    [
+     "shade",
+     "volt"
+    ],
+    [
+     "tally",
+     "cutthroat",
+     "ripple",
+     null,
+     null
+    ]
+   ],
+   "friend": [
+    "veil",
+    [
+     "shade",
+     "volt",
+     "tide"
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ]
+  },
+  "regression": [
+   {
+    "sec": 185,
+    "fin": false,
+    "final": false,
+    "res": false,
+    "practice": false,
+    "watch": {
+     "practice": 0,
+     "battle": 0
+    }
+   },
+   {
+    "sec": 185,
+    "fin": false,
+    "final": false,
+    "res": false,
+    "practice": false,
+    "watch": {
+     "practice": 0,
+     "battle": 0
+    }
+   }
+  ],
+  "guard1": {
+   "on": 70,
+   "off": 11164
+  },
+  "doorAid": [],
+  "enemyBeforeEntry": [
+   [
+    53,
+    "spitter",
+    22.9
+   ],
+   [
+    54,
+    "spitter",
+    25.9
+   ]
+  ],
+  "warn": {
+   "banner": "BLUE INVADES!",
+   "hud": "Duel · invasions on · final fight when every side finishesBlue in your run · you · 0 zonesYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Buy invasion items at your crossroads shop, at the start and after each zone you clear.Blue invaded with a Visitor Pass!"
+  },
+  "duringInvasion": {
+   "host": {
+    "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"storm\",\"roomN\":6,\"step\":4,\"objective\":\"Clear all three waves in 45s. Lightning strikes the red circles, and it hits foes too.\",\"gold\":72,\"insp\":\"veil\",\"fams\":[\"shade\",\"volt\",\"tide\",\"ember\"],\"charms\":[null,null,null,null,null],\"en\":[[53,\"spitter\",22.9,5.26,-1.67],[54,\"spitter\",21.4,5.48,-2.54],[55,\"grub\",40.9,2.53,-6.45],[56,\"grub\",40.9,-0.42,-6.28]],\"hz\":0,\"pvp\":0,\"heroes\":[[1,1,99999,\"\",\"0000\"],[0,0,100,\"\",\"0000\"]]}"
+   },
+   "friend": {
+    "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"storm\",\"roomN\":6,\"step\":4,\"objective\":\"Clear all three waves in 45s. Lightning strikes the red circles, and it hits foes too.\",\"gold\":72,\"insp\":\"veil\",\"fams\":[\"shade\",\"volt\",\"tide\",\"ember\"],\"charms\":[null,null,null,null,null],\"en\":[[53,\"spitter\",22.9,5.26,-1.67],[54,\"spitter\",21.4,5.48,-2.54],[55,\"grub\",40.9,2.53,-6.45],[56,\"grub\",40.9,-0.42,-6.28]],\"hz\":0,\"pvp\":0,\"heroes\":[[1,1,99999,\"\",\"0000\"],[0,0,100,\"\",\"0000\"]]}"
+   }
+  },
+  "pvpHits": 74,
+  "guardFriend": {
+   "on": 11337,
+   "off": 11724
+  },
+  "afterRetreat": {
+   "home": {
+    "scene": "hub",
+    "area": null,
+    "room": 3,
+    "kind": null,
+    "roomN": 5,
+    "step": 0,
+    "objective": null,
+    "gold": 42,
+    "insp": "feet",
+    "fams": [
+     "shade",
+     "volt"
+    ],
+    "charms": [
+     "tally",
+     "cutthroat",
+     "ripple",
+     null,
+     null
+    ],
+    "en": [],
+    "hz": 0,
+    "pvp": 0,
+    "heroes": [
+     [
+      0,
+      0,
+      100,
+      "",
+      "0000"
+     ]
+    ]
+   },
+   "friendRun": {
+    "scene": "room",
+    "area": null,
+    "room": 0,
+    "kind": "storm",
+    "roomN": 6,
+    "step": 4,
+    "objective": "Clear all three waves in 45s. Lightning strikes the red circles, and it hits foes too.",
+    "gold": 73,
+    "insp": "veil",
+    "fams": [
+     "shade",
+     "volt",
+     "tide",
+     "ember"
+    ],
+    "charms": [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "en": [
+     [
+      53,
+      "spitter",
+      15.4,
+      3.34,
+      -2.19
+     ],
+     [
+      57,
+      "spitter",
+      40.9,
+      0.51,
+      5.75
+     ],
+     [
+      58,
+      "spitter",
+      40.9,
+      -0.02,
+      -3.97
+     ],
+     [
+      59,
+      "grub",
+      40.9,
+      -1.53,
+      -2.51
+     ],
+     [
+      60,
+      "charger",
+      74.9,
+      -2.44,
+      8.52
+     ]
+    ],
+    "hz": 0,
+    "pvp": 158,
+    "heroes": [
+     [
+      1,
+      1,
+      99841,
+      "",
+      "0000"
+     ]
+    ]
+   },
+   "sent": [
+    [
+     11567,
+     100,
+     "0000"
+    ]
+   ]
+  },
+  "transfer": [
+   {
+    "s": {
+     "ph": "send",
+     "f": 11567,
+     "from": 1,
+     "to": 0,
+     "seat": 0,
+     "kind": "h",
+     "hp": 100,
+     "maxHp": 100,
+     "st": {},
+     "gold": 42,
+     "bag": "0000"
+    },
+    "a": {
+     "ph": "arrive",
+     "f": 11568,
+     "from": 1,
+     "to": 0,
+     "seat": 0,
+     "kind": "h",
+     "hp": 100,
+     "maxHp": 100,
+     "st": {},
+     "gold": 42,
+     "bag": "0000",
+     "x": 2.4166037480393663,
+     "z": 2.022029005787364
+    }
+   },
+   {
+    "s": {
+     "ph": "send",
+     "f": 11567,
+     "from": 1,
+     "to": 0,
+     "seat": 0,
+     "kind": "h",
+     "hp": 100,
+     "maxHp": 100,
+     "st": {},
+     "gold": 42,
+     "bag": "0000"
+    },
+    "a": {
+     "ph": "arrive",
+     "f": 11568,
+     "from": 1,
+     "to": 0,
+     "seat": 0,
+     "kind": "h",
+     "hp": 100,
+     "maxHp": 100,
+     "st": {},
+     "gold": 42,
+     "bag": "0000",
+     "x": 2.4166037480393663,
+     "z": 2.022029005787364
+    }
+   }
+  ],
+  "oldComparison": {
+   "homeLater": 100,
+   "payload": 100,
+   "diff": 0,
+   "step": 11648
+  },
+  "reconcile": [
+   {
+    "ok": true,
+    "steps": 80,
+    "seen": {
+     "burn": 0,
+     "shock": 0,
+     "burnFinal": 0,
+     "shockFinal": 0,
+     "hit": 0,
+     "medic": 0
+    },
+    "sum": 0,
+    "un": []
+   },
+   {
+    "ok": true,
+    "steps": 80,
+    "seen": {
+     "burn": 0,
+     "shock": 0,
+     "burnFinal": 0,
+     "shockFinal": 0,
+     "hit": 0,
+     "medic": 0
+    },
+    "sum": 0,
+    "un": []
+   }
+  ],
+  "guard2": {
+   "on": 11802,
+   "off": 12159
+  },
+  "result": [
+   {
+    "title": "You win the duel!",
+    "lines": "Blue (you): standing at the endOrange: out after 205sPvP awards no shards or campaign milestones.",
+    "win": 0
+   },
+   {
+    "title": "Blue wins the duel",
+    "lines": "Blue: standing at the endOrange (you): out after 205sPvP awards no shards or campaign milestones.",
+    "win": 0
+   }
+  ],
+  "guard3": {
+   "on": 71,
+   "off": 9109
+  },
+  "result2": [
+   {
+    "title": "You win the duel!",
+    "win": 0
+   },
+   {
+    "title": "Blue wins the duel",
+    "win": 0
+   }
+  ]
+ }
+}

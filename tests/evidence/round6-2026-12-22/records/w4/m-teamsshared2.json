@@ -1,0 +1,349 @@
+{
+ "mode": "teams-shared",
+ "checks": [
+  {
+   "name": "the host can pick Teams",
+   "ok": true
+  },
+  {
+   "name": "the rules name the teams and the shared-run setting",
+   "ok": true,
+   "info": "it): it brings them back once at half health before a fall counts. If your connection drops for 20 seconds, or you leave the match, you are out (a forfeit). PvP awards no shards.Start Level 1 · EasyStart Level 2 · NormalStart Level 3 · HardPractice a roomConnection check: link server ok · direct open · relay 3 of 3 servers, 0 hellos heard · linked by direct, 3 linksCopy connection reportLeave room"
+  },
+  {
+   "name": "no practice, no old arena: every client starts at the campaign crossroads",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 3,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": null,
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teams are P1 + P3 against P2 + P4",
+   "ok": true,
+   "info": [
+    0,
+    1,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "two runs, one per team; each client in its team's run",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 3,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": null,
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "each pair plays together in its own run",
+   "ok": true,
+   "info": [
+    [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      2,
+      0,
+      0
+     ]
+    ],
+    [
+     [
+      1,
+      1,
+      1
+     ],
+     [
+      3,
+      1,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "network profile {\"lat\":60,\"jitter\":12,\"loss\":0.02} in force on every link the test used (no traffic on the default link; simulated losses 234)",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "profile": "normal",
+    "inForce": true,
+    "open": true,
+    "unconfigured": [],
+    "unconfiguredTraffic": [],
+    "undeclared": [],
+    "cuts": [],
+    "before": [],
+    "own": {
+     "sent": 11143,
+     "lost": 234,
+     "n": 10909,
+     "min": 48.00365394019735,
+     "max": 71.9963517008446
+    },
+    "pairs": {
+     "P1|P2": {
+      "sent": 3716,
+      "lost": 68,
+      "n": 3648,
+      "min": 48.00471191128725,
+      "max": 71.99595190172823,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P3": {
+      "sent": 3715,
+      "lost": 81,
+      "n": 3634,
+      "min": 48.03953771888774,
+      "max": 71.9963517008446,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P4": {
+      "sent": 3712,
+      "lost": 85,
+      "n": 3627,
+      "min": 48.00365394019735,
+      "max": 71.99292694324666,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P3": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P3|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     }
+    },
+    "lossOk": true,
+    "delayOk": true,
+    "range": [
+     48,
+     72
+    ],
+    "stats": {
+     "P1|P2": {
+      "sent": 3716,
+      "lost": 68,
+      "relay": 0,
+      "n": 3648,
+      "min": 48.00471191128725,
+      "max": 71.99595190172823,
+      "sum": 218965.06368930548,
+      "mean": 60.02
+     },
+     "P1|P3": {
+      "sent": 3715,
+      "lost": 81,
+      "relay": 0,
+      "n": 3634,
+      "min": 48.03953771888774,
+      "max": 71.9963517008446,
+      "sum": 218305.59197497732,
+      "mean": 60.07
+     },
+     "P1|P4": {
+      "sent": 3712,
+      "lost": 85,
+      "relay": 0,
+      "n": 3627,
+      "min": 48.00365394019735,
+      "max": 71.99292694324666,
+      "sum": 216965.8035097041,
+      "mean": 59.82
+     }
+    }
+   }
+  }
+ ],
+ "errors": [
+  "threw timeout waiting for P1 buys a Visitor Pass for the team"
+ ],
+ "notes": [
+  "{\"plan\":{\"pick\":0,\"route\":\"swarm\",\"want\":[1,0,0,0],\"price\":20,\"rewards\":[\"gold\",\"charm\",\"bless\",\"level\"]},\"last\":{\"ui\":null,\"scene\":\"area\",\"mode\":\"play\",\"x\":0.31492269848565363,\"z\":-12.971034218530148,\"hp\":99983,\"out\":null,\"home\":true,\"w\":0,\"gold\":15,\"exit\":true,\"W\":8.450000000000001,\"D\":14.950000000000001,\"trans\":-5.065392549852277e-16,\"count\":-1.394717674685353e-15,\"view\":\"top\",\"area\":\"swarm\",\"doors\":[],\"en\":[],\"rivals\":[],\"bag\":[0,0,0,0],\"nch\":0,\"max\":99999,\"step\":0,\"areas\":0,\"rdoors\":[[0,-12.75,\"mini\",\"gift\"]],\"hearts\":[],\"coins\":[],\"vote\":2,\"pz\":false},\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0// g4 t4\",\"hub/0/shop/ g4 t8\",\"hub/0// g4 t9\",\"area/0//swarm g4 t55\",\"area/0/pick/swarm g6 t",
+  "{\"plan\":{\"pick\":2,\"route\":\"crawl\",\"rewards\":[\"bless\",\"level\",\"heart\"]},\"last\":{\"ui\":null,\"scene\":\"room\",\"mode\":\"play\",\"x\":2.476047236749952,\"z\":-8.883611922739147,\"hp\":100,\"out\":null,\"home\":true,\"w\":1,\"gold\":18,\"exit\":true,\"W\":7.800000000000001,\"D\":11.05,\"trans\":-5.065392549852277e-16,\"count\":-1.394717674685353e-15,\"view\":\"top\",\"area\":null,\"doors\":[],\"en\":[],\"rivals\":[],\"bag\":[0,0,0,0],\"nch\":0,\"max\":100,\"step\":0,\"areas\":0,\"rdoors\":[[-2.6,-8.450000000000001,\"hold\",\"heart\"],[0,-8.850000000000001,\"brawl\",\"charm\"],[2.6,-8.450000000000001,\"storm\",\"bless\"]],\"hearts\":[],\"coins\":[],\"vote\":2,\"pz\":false},\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0// g4 t4\",\"hub/0/shop/ g4 t8\",\"hub/0// g4 t9\",\"room/0/",
+  "{\"plan\":{\"pick\":1,\"route\":\"swarm\",\"rewards\":[\"gold\",\"charm\",\"bless\",\"level\"]},\"last\":{\"ui\":null,\"scene\":\"area\",\"mode\":\"play\",\"x\":-0.039221923560892616,\"z\":-13.19692254600818,\"hp\":75,\"out\":null,\"home\":true,\"w\":0,\"gold\":15,\"exit\":true,\"W\":8.450000000000001,\"D\":14.950000000000001,\"trans\":-5.065392549852277e-16,\"count\":-1.394717674685353e-15,\"view\":\"top\",\"area\":\"swarm\",\"doors\":[],\"en\":[],\"rivals\":[],\"bag\":[0,0,0,0],\"nch\":0,\"max\":100,\"step\":0,\"areas\":0,\"rdoors\":[[0,-12.75,\"mini\",\"gift\"]],\"hearts\":[],\"coins\":[],\"vote\":2,\"pz\":false},\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0// g4 t4\",\"hub/0/shop/ g4 t9\",\"hub/0// g4 t13\",\"area/0//swarm g4 t56\",\"area/0/pick/swarm g6 t111\",\"area/0//swarm g6 t112\",\"a",
+  "{\"plan\":{\"pick\":0,\"route\":\"crawl\",\"rewards\":[\"bless\",\"level\",\"heart\"]},\"last\":{\"ui\":null,\"scene\":\"room\",\"mode\":\"play\",\"x\":3.057570980683737,\"z\":-7.689002569139285,\"hp\":100,\"out\":null,\"home\":true,\"w\":1,\"gold\":18,\"exit\":true,\"W\":7.800000000000001,\"D\":11.05,\"trans\":-5.065392549852277e-16,\"count\":-1.394717674685353e-15,\"view\":\"top\",\"area\":null,\"doors\":[],\"en\":[],\"rivals\":[],\"bag\":[0,0,0,0],\"nch\":0,\"max\":100,\"step\":0,\"areas\":0,\"rdoors\":[[-2.6,-8.450000000000001,\"hold\",\"heart\"],[0,-8.850000000000001,\"brawl\",\"charm\"],[2.6,-8.450000000000001,\"storm\",\"bless\"]],\"hearts\":[],\"coins\":[],\"vote\":2,\"pz\":false},\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0// g4 t4\",\"hub/0/shop/ g4 t9\",\"hub/0// g4 t13\",\"room/0",
+  "P1 {\"f\":14433,\"ok\":14424,\"wid\":0,\"err\":\"\",\"desync\":0,\"known\":[14436,14425,14430,14425],\"drop\":[\"inf\",\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":14424,\"stall\":0,\"fin\":false,\"res\":null,\"ev\":[],\"team\":[0,1,0,1],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.06666666666666667,\"peers\":[\"true:false\",\"true:false\",\"true:false\"],\"scene\":\"area\",\"ui\":null,\"gold\":15,\"bag\":[0,0,0,0],\"hud\":\"Teams · shared runs · invasions on · final fight when every side finishesOrange · 0 zones · Green · 0 zones · Pink · 0 zones · you · 0 zonesYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Buy invasion items at your crossroads shop, at the start and after each zone you clear.\"}",
+  "P2 {\"f\":14438,\"ok\":14412,\"wid\":1,\"err\":\"\",\"desync\":0,\"known\":[14428,14441,14414,14425],\"drop\":[\"inf\",\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":14412,\"stall\":0,\"fin\":false,\"res\":null,\"ev\":[],\"team\":[0,1,0,1],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.06666666666666667,\"peers\":[\"-\",\"-\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":18,\"bag\":[0,0,0,0],\"hud\":\"Teams · shared runs · invasions on · final fight when every side finishesBlue · 0 zones · Green · 0 zones · Pink · 0 zones · you · 0 zonesYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Buy invasion items at your crossroads shop, at the start and after each zone you clear.\"}",
+  "P3 {\"f\":14435,\"ok\":14424,\"wid\":0,\"err\":\"\",\"desync\":0,\"known\":[14428,14425,14438,14425],\"drop\":[\"inf\",\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":14424,\"stall\":0,\"fin\":false,\"res\":null,\"ev\":[],\"team\":[0,1,0,1],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.06666666666666667,\"peers\":[\"-\",\"-\",\"-\"],\"scene\":\"area\",\"ui\":null,\"gold\":15,\"bag\":[0,0,0,0],\"hud\":\"Teams · shared runs · invasions on · final fight when every side finishesBlue · 0 zones · Orange · 0 zones · Pink · 0 zones · you · 0 zonesYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Buy invasion items at your crossroads shop, at the start and after each zone you clear.\"}",
+  "P4 {\"f\":14438,\"ok\":14412,\"wid\":1,\"err\":\"\",\"desync\":0,\"known\":[14428,14425,14414,14441],\"drop\":[\"inf\",\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":14412,\"stall\":0,\"fin\":false,\"res\":null,\"ev\":[],\"team\":[0,1,0,1],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.06666666666666667,\"peers\":[\"-\",\"-\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":18,\"bag\":[0,0,0,0],\"hud\":\"Teams · shared runs · invasions on · final fight when every side finishesBlue · 0 zones · Orange · 0 zones · Green · 0 zones · you · 0 zonesYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Buy invasion items at your crossroads shop, at the start and after each zone you clear.\"}"
+ ],
+ "ev": {
+  "sharedStart": [
+   [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     3,
+     1,
+     1
+    ]
+   ]
+  ]
+ }
+}

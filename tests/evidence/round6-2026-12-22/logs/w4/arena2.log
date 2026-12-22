@@ -1,0 +1,59 @@
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P1|P2, P1|P3, P1|P2b, P1|P1b, P2|P3, P2|P2b, P1b|P2, P2b|P3, P1b|P3, P1b|P2b
+ok   the room host can pick Arena
+ok   the host sees Arena's rules before the start
+ok   Arena has no invasion toggle
+ok   Arena will not start alone
+ok   the friends see the Arena rules
+ok   every client starts the Arena: one shared map, three heroes, no practice room or old wave battle
+ok   the map is the same on every client
+ok   four sectors, four different zones from the pool
+ok   each hero starts in their own sector's outer room
+ok   each played sector's outer room holds its own zone's foes
+ok   the three outer rooms are three different encounters
+ok   the empty fourth seat's sector stays shut (no foes)
+ok   the center has its boss configuration: one boss with all four zones, or two zone champions
+ok   the center bosses stand in the center
+ok   the match bar names the Arena, the locks and each player's zone
+ok   an early rush reaches the center: P2 walked from their outer room through their inner room into the center
+ok   walking into the inner room woke its encounter: the zone's inner-room foes and a mini boss
+ok   the mini boss guards the door from the inner room to the center
+ok   the center boss fights at once when a hero walks in (not idle, past its intro)
+ok   foes in a sector nobody stands in wait: P2's own rooms idle while P2 is in the center
+ok   a rival sector stays shut while a center boss lives: a move into P1's sector is undone on every client
+ok   each zone's hazard runs in its own rooms while their owner stands there
+ok   the center throws the four zones' hazards in turn while a hero is in there
+ok   walking at another sector's door from the center stops at the door
+ok   ArenaRules: P2 in the center cannot hit P3 in their own sector
+ok   clearing the outer room offers its owner one pick of exactly three powers
+ok   the pick reaches every client (one more power) and the milestone is claimed once
+ok   P1's inner room holds the zone's inner-room foes and the mini boss
+ok   P2's and P1's inner rooms are different encounters
+ok   the mini boss gives its own pick of exactly three
+ok   a friend's milestone opens a pick of exactly three on their own screen
+ok   three milestones, three picks for P1; one for P3; the same on every client
+ok   with both in the center, P1 and P2 can hurt each other (ArenaRules and the game agree)
+ok   the last center boss kill opens every sector, the same on every client
+ok   exactly one contested pick of three, to the hero who landed the last kill from the center
+ok   the contested pick reaches every client
+ok   with the center down, a rival sector is open: P2 can now stand in P1's sector
+ok   the other configuration stands, the same on every client, and the sectors lock again
+ok   two champions: still locked and no pick after the first
+ok   the other configuration also opens every sector on the last kill, with one contested pick of three for its killer (P1)
+ok   P1's contested pick reaches every client
+ok   a death is final: P3 is out on every client and the match goes on
+ok   P3's screen says they are out
+ok   a boss kill credited to a hero who is out still opens every sector, and nobody gets the contested pick
+ok   the last one standing wins: P2 on every client, with the same result screen
+ok   a two-player Arena: two heroes in their own sectors, the other two sectors shut
+ok   the last survivor wins at once, with center bosses still standing, the same on both clients
+network links: {"P1|P2":{"sent":1319,"lost":32,"relay":0,"n":1287,"min":48.01284835669857,"max":71.98104115898504,"sum":77397.90287026638,"mean":60.14},"P1|P3":{"sent":1319,"lost":16,"relay":0,"n":1303,"min":48.006933168818044,"max":71.94127178972445,"sum":77937.41588303423,"mean":59.81},"P1b|P2b":{"sent":102,"lost":2,"relay":0,"n":100,"min":48.14191839687807,"max":71.94068741096511,"sum":6029.81878983873,"mean":60.3}}
+ok   network profile {"lat":60,"jitter":12,"loss":0.02} in force on every link the test used (no traffic on the default link; simulated losses 50)
+{
+ "passed": 48,
+ "failed": 0,
+ "errors": [],
+ "notes": [
+  "start: {\"zones\":[\"swarm\",\"crucible\",\"crawl\",\"bullet\"],\"bosses\":[[\"swarm\",\"crucible\",\"crawl\",\"bullet\"]]}",
+  "natural configuration: one boss with all four zones"
+ ]
+}

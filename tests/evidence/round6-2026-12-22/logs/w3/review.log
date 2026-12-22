@@ -1,0 +1,26 @@
+BUILD /home/user/baird-bash-inc./index.html sha256 473142ca5f16a6b054aeeed22b16c98e4434a9c008b53538d30443280d70485d
+PASS V1 the audit's case: A held by the account, B on this device's list, this device's copy refused; after each of two reloads the count is 2, both ids remembered, the list empty, and the account's own copy counts 2
+PASS V1 sweep, 72 cases (this device's copy absent, stale or present; one or two waiting wins; B already counted by the account or not; the first reload's read failing, its account write never answering, or both fine; this device refusing or allowing its copy): from the first reload that reads the account on, every distinct win counts once, never more, the list empties, the account's own count and a fresh read agree, and a replay of B adds nothing
+PASS V1 a reload whose account read never answers (the page gives up after 10 s): B stays on this device's list; the next reload that reads the account counts 2, and the account's own copy counts 2
+PASS V1 no account: two waiting wins count 2 at once after a reload, and the held save clears the list
+PASS V2 a purchase the account has not answered yet: not called saved (the message says it is not stored yet, Save now is offered, the status says not saved yet) and closing asks; once the account acknowledges it the message says saved, closing no longer asks, and a fresh read of the account holds 80 shards, Old Purse I and its 20-shard receipt
+PASS V2 a refund the account refuses: wkRefund answers pending, not ok; the message says not saved yet and being tried again, closing asks; a reload before the retry has the old state (80 shards, Old Purse I); the retry saves it: closing no longer asks, the message says saved, and a fresh read holds 100 shards, no Old Purse and no receipt
+PASS V2 a refund behind an account write that never answers: pending and closing asks; this device's copy coming back while idle holds it (the retry), closing no longer asks, and a reload (this device's copy and the account's older one) has 100 shards and no Old Purse
+PASS V2 a purchase queued behind an account write that never answers: not called saved, closing asks; a reload before anything holds it has the old balance (100) and no Old Purse: nothing charged
+PASS V2 Save now after this device's copy comes back holds the purchase at once (no waiting for the retry), and a reload has 80 shards and Old Purse I with its receipt
+PASS V2 offline play (no account, this device writable): the purchase and the refund are held at once: saved, nothing pending, closing does not ask, the refund answers ok
+PASS V2 while saves are pending: a rapid second purchase is refused (one charge), a stale preview and a repeated confirm are refused (one refund), and once acknowledged a fresh read holds exactly one purchase refunded once (30 shards, no Old Purse)
+PASS V2 a starting selection the account has not answered: the status says not saved yet, Save now is offered and closing asks; once acknowledged nothing is pending and a fresh read has the selection
+PASS V2 a pending refund of Lucky Start clears the saved charm and Second Draw preference in memory, says pending, and closing asks (the old ranks come back if the page closes anyway)
+PASS V3 the audit's setup (the account write hangs, both device keys refused, the swarm boss and the win settled into the unheld revision): three credits wait, nothing is stored, closing asks
+PASS V3 the profile key alone comes back while idle: the retry stores the whole save (the win, the boss record, the shards) without any new credit asking for it; nothing waits, closing no longer asks; two reloads keep the win once
+PASS V3 the list key alone comes back: the credits reach this device's list (nothing holds the revision, so closing still asks); the next page settles them from the list once: the win and the boss record stored, the list empty
+PASS V3 both keys come back: the save is stored, the list stays empty, closing no longer asks; reloads keep the win once
+PASS V3 an account that throws at once on every write, both keys refused: nothing is lost (the credits wait, closing asks); once the profile key comes back the retry stores the awarded state (the win and the boss record), not the state before them
+PASS V3 repeated failure: one retry timer whose pause doubles (tries at 3 s and 9 s: one try by 7.6 s, two by 9.6 s, the next pause 12 s); the credits stay waiting and closing still asks
+PASS R a page whose account read fails (after a page where only the account took run X): its runs wait on this device instead of settling into a copy the account does not descend from; the Workshop waits too; the next page that reads the account counts every run once: the shards (the first-room bonus once), runs and wins, the list empty, the account and a fresh read agree
+PASS R the same page: the account read fails, the run played meanwhile waits on this device, and the page reads the account again by itself after 5 s: the run settles once (36 shards, 2 runs), the account holds it, and the Workshop opens
+PASS R no account at all (the account reports no user id): not a failure; this device's copy is the save at once: the run settles, the Workshop works, and a competitive win counts and leaves the list at the next held save
+PASS no page errors
+SUBTOTALS V1 4/4, V2 9/9, V3 6/6, R 3/3, end 1/1
+ALL PASS 23/23

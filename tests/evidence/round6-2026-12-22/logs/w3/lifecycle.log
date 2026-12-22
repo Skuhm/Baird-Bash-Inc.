@@ -1,0 +1,101 @@
+PASS clean play-through: a room, a boss with its record, the result and 3 wins, all saved once
+  writes in the clean play-through: 9 (rm:bbi_run, set:save, set:save, set:save, set:bbi_pvp_pend, set:bbi_pvp_pend, set:bbi_pvp_pend, set:save, rm:bbi_pvp_pend)
+PASS clean: delivered again after a reload changes nothing
+PASS A crash after each of the 9 writes (and before the first): every state atomic and consistent, everything already durable recovered, and after the repeat and two reloads exactly the clean result
+PASS B each write refused in turn: atomic on the failing page, and after recovery, the repeat and a reload exactly the clean result
+PASS B every write refused: nothing saved and nothing half-credited in memory; delivered again on a working page: the clean result
+PASS C a refused write, then refused writes on the recovery page (the 1st, the 2nd, both, all) while everything is delivered again: atomic throughout, then exactly the clean result
+PASS C every write refused from the j-th on (the page closes), then the next two pages refuse their 1st, 2nd, 3rd, 1st and 2nd, 2nd and 3rd, or all writes: atomic in every saved and in-memory state, then exactly the clean result
+PASS C only the profile save failing (the waiting lists still written), from its j-th write on (4 saves), then the next two pages' saves failing at their 1st, 2nd, 3rd, 1st and 2nd, 2nd and 3rd, or every save: atomic in every saved and in-memory state, then exactly the clean result
+PASS C a refused write, then a crash after each write of the recovery page: atomic, then exactly the clean result
+PASS D 32, 33, 400, 401, 402 and 483 waiting wins, on a blank profile and on a full key history, crashed after the writes at each limit and after the save: never more than once, and after every win is delivered again and two reloads exactly once each
+PASS E 0b4b95c save, 63 runs, 400 saved + 33 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+NOTE E 0b4b95c with 33 waiting wins: the older build kept 32 on its list, so 1 were lost before this build saw the save (delivered again, they count once)
+PASS E 0b4b95c save, 63 runs, 400 saved + 33 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 63 runs, 400 saved + 33 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 63 runs, 400 saved + 401 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+NOTE E 0b4b95c with 401 waiting wins: the older build kept 32 on its list, so 369 were lost before this build saw the save (delivered again, they count once)
+PASS E 0b4b95c save, 63 runs, 400 saved + 401 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 63 runs, 400 saved + 401 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 32 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 32 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 32 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 33 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+NOTE E 0b4b95c with 33 waiting wins: the older build kept 32 on its list, so 1 were lost before this build saw the save (delivered again, they count once)
+PASS E 0b4b95c save, 64 runs, 400 saved + 33 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 33 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 400 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+NOTE E 0b4b95c with 400 waiting wins: the older build kept 32 on its list, so 368 were lost before this build saw the save (delivered again, they count once)
+PASS E 0b4b95c save, 64 runs, 400 saved + 400 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 400 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 401 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+NOTE E 0b4b95c with 401 waiting wins: the older build kept 32 on its list, so 369 were lost before this build saw the save (delivered again, they count once)
+PASS E 0b4b95c save, 64 runs, 400 saved + 401 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 401 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 402 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+NOTE E 0b4b95c with 402 waiting wins: the older build kept 32 on its list, so 370 were lost before this build saw the save (delivered again, they count once)
+PASS E 0b4b95c save, 64 runs, 400 saved + 402 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 64 runs, 400 saved + 402 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 65 runs, 400 saved + 33 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+NOTE E 0b4b95c with 65 runs: 1 run(s) the older build had itself already forgotten count again when replayed (m0); lost before this build saw the save
+NOTE E 0b4b95c with 33 waiting wins: the older build kept 32 on its list, so 1 were lost before this build saw the save (delivered again, they count once)
+PASS E 0b4b95c save, 65 runs, 400 saved + 33 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 65 runs, 400 saved + 33 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 65 runs, 400 saved + 401 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+NOTE E 0b4b95c with 65 runs: 1 run(s) the older build had itself already forgotten count again when replayed (m0); lost before this build saw the save
+NOTE E 0b4b95c with 401 waiting wins: the older build kept 32 on its list, so 369 were lost before this build saw the save (delivered again, they count once)
+PASS E 0b4b95c save, 65 runs, 400 saved + 401 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 0b4b95c save, 65 runs, 400 saved + 401 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 63 runs, 400 saved + 33 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 63 runs, 400 saved + 33 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 63 runs, 400 saved + 33 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 63 runs, 400 saved + 401 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 63 runs, 400 saved + 401 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 63 runs, 400 saved + 401 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 32 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 32 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 32 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 33 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 33 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 33 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 400 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 400 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 400 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 401 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 401 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 401 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 402 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 402 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 64 runs, 400 saved + 402 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 65 runs, 400 saved + 33 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 65 runs, 400 saved + 33 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 65 runs, 400 saved + 33 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 65 runs, 400 saved + 401 waiting wins, boss payout waiting; clean: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 65 runs, 400 saved + 401 waiting wins, boss payout waiting; first save refused: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E 24a696c save, 65 runs, 400 saved + 401 waiting wins, boss payout waiting; crash after the first write: nothing the old save held counts twice or is lost, the boss pair settles whole, stable over a reload
+PASS E a save from 0b4b95c played on 24a696c, then loaded here: no run other than what 24a696c had already lost counts again
+NOTE E a 0b4b95c save with 64 runs that counted one more run on 24a696c (the follow-up audit's build, deployed Dec 19) had already lost run m0's record there (X2); this build cannot bring it back, so replaying m0 counts again here
+PASS F 9999 counted runs: all 9999 fingerprints kept (no 10,000 cap); the oldest, the newest and a sample of 60 never count again
+PASS F 10000 counted runs: all 10000 fingerprints kept (no 10,000 cap); the oldest, the newest and a sample of 60 never count again
+PASS F 10001 counted runs: all 10001 fingerprints kept (no 10,000 cap); the oldest, the newest and a sample of 60 never count again
+PASS F 10064 counted runs: all 10064 fingerprints kept (no 10,000 cap); the oldest, the newest and a sample of 60 never count again
+PASS F 10065 counted runs: all 10065 fingerprints kept (no 10,000 cap); the oldest, the newest and a sample of 60 never count again
+PASS F 9999 profile keys: all 9999 fingerprints kept (no 10,000 cap), 400 in full; the oldest and a sample of 60 never count again
+PASS F 10000 profile keys: all 10000 fingerprints kept (no 10,000 cap), 400 in full; the oldest and a sample of 60 never count again
+PASS F 10001 profile keys: all 10001 fingerprints kept (no 10,000 cap), 400 in full; the oldest and a sample of 60 never count again
+PASS F 10064 profile keys: all 10064 fingerprints kept (no 10,000 cap), 400 in full; the oldest and a sample of 60 never count again
+PASS F 10065 profile keys: all 10065 fingerprints kept (no 10,000 cap), 400 in full; the oldest and a sample of 60 never count again
+PASS F no fingerprint collision among 100,000 ids
+NOTE F the run-end and profile-key fingerprint lists keep every fingerprint (9 characters each; size in the save at each mark): [[9999,90676],[10000,90687],[10001,90697],[10064,91327],[10065,91336]]
+PASS G a run resumed after 599 later payout keys: its boss replayed pays nothing (as the current run and with another run current)
+PASS G a run resumed after 600 later payout keys: its boss replayed pays nothing (as the current run and with another run current)
+PASS G a run resumed after 601 later payout keys: its boss replayed pays nothing (as the current run and with another run current)
+PASS G a run resumed after 2000 later payout keys: its boss replayed pays nothing (as the current run and with another run current)
+PASS G a run retired past the 300-run list, replayed with another run current and resumed: pays nothing
+PASS G the night custodian met again in a run older than its 32-run list: no second meeting
+PASS G a Manager fight settled again after 64 later fights: nothing
+PASS G an Assignment counted again after 128 later ones in the lifetime tally: nothing
+PASS G a puzzle solved again in a run older than its 32 kept solving runs: not a new solving run
+PASS G a Mystery's lasting grant delivered again after 256 later grants pushed its key out of the list: not given twice
+PASS no page errors
+ALL PASS 87/87 (12 notes)

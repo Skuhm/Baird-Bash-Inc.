@@ -1,0 +1,14 @@
+duel4|EVIDENCE=$R/duel4.json node tests/duel.cjs
+duel5|EVIDENCE=$R/duel5.json node tests/duel.cjs
+duel6|EVIDENCE=$R/duel6.json node tests/duel.cjs
+m-teamsshared2|MODE=teams-shared EVIDENCE=$R/m-teamsshared2.json node tests/matches.cjs
+m-pvpve2|MODE=pvpve EVIDENCE=$R/m-pvpve2.json node tests/matches.cjs
+csonline2|node tests/coop-services-online.cjs
+csonline3|node tests/coop-services-online.cjs
+arena2|node tests/arena.cjs
+battleequiv2|node tests/battle-equiv.cjs
+valdefects2|node tests/validation-defects.cjs
+recsweep2|node tests/recovery-sweep.cjs
+lifecycle2|node tests/lifecycle-sweep.cjs
+metrics2|env -u OUT node tests/metrics.cjs
+rivaleffects2|env -u OUT node tests/rival-effects.cjs

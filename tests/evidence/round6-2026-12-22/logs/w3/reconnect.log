@@ -1,0 +1,9 @@
+network profile steady {"lat":40,"jitter":8,"loss":0} on guest|host
+ok   the guest invades the host's run on a Visitor Pass (both clients agree)
+ok   while the link is down both screens say they are waiting, with the seconds left
+ok   12 seconds without a link: nobody was dropped or knocked out
+ok   after the link comes back both clients carry on in step, the guest still in the host's run
+ok   the retreat brings the guest home on both clients, the pass spent once, still in step
+network links: {"guest|host":{"sent":489,"lost":0,"relay":0,"n":489,"min":32.04837724409515,"max":47.993335695267504,"sum":19514.60961874305,"mean":39.91}}
+ok   network profile {"lat":40,"jitter":8,"loss":0} in force on every link the test used (no traffic on the default link; simulated losses 0)
+all 6 checks passed

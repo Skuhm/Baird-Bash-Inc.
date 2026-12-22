@@ -1,0 +1,15 @@
+host duel 8
+relay connected duel 2
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+  assert(await read(h, "s.fighters[1].z!==-3.5"))
+
+    at match (/home/user/baird-bash-inc./tests/online.cjs:163:7)
+    at async /home/user/baird-bash-inc./tests/online.cjs:238:7 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}

@@ -1,0 +1,238 @@
+    0s == Map crossroads with the dials, 320x568 touch
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+    2s ok   [T1-01] 320x568 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)
+   12s note fresh 320x568 touch: {"tries":0,"hint":"","hud":["pause","goalbar","ctl:bAttack","ctl:bDash"],"gates":["sign:BARRAGE HALL","cue:UTILITY CLOSET","cue:TRAP VAULT"],"items":["gate:BARRAGE HALL@258,145,314,252","cue:UTILITY CLOSET@204,253,314,273","cue:TRAP VAULT@223,274,314,294","sign:SHOP@225,322,295,369","sign:PERSONNEL FILE@23,253,127,277","chip:◆@197,281,213,297","chip:◆@208,299,224,315","chip:◆@238,302,254,318","sign:THREE DIALS@88,319,192,354"]}
+   12s ok   [T1-01] 320x568 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (10 readings)
+   14s ok   [T1-01] 320x568 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+   14s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+   51s ok   [T1-01] 320x568 touch: each dial turns when stood on, and its chip shows the new symbol
+   51s ok   [T1-01] 320x568 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+   59s ok   [T1-01/T1-02] 320x568 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (10 readings)
+   81s ok   [T1-02] 320x568 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+  105s ok   [T1-01/T1-02] 320x568 touch a returning saved run (reload, Resume): the same (16 readings)
+  106s == Revealed side door, 320x568 touch
+  108s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+  109s note secret 320x568 touch try 0: {"ok":true,"host":"n4.2","scene":"hub"}
+  143s note secret 320x568 touch: {"tries":0,"open":true,"door":{"x":-3.5,"z":0,"n":"THE DRUM VAULTS"}}
+  143s ok   [T1-02] 320x568 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+  145s == Two gates with one name, 320x568 touch
+  147s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+  164s note dupes 320x568 touch: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"sign","ok":true,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+  164s ok   [T1-02] 320x568 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+  165s == Break Room, Utility Closet and R&D hubs, 320x568 touch
+  167s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+  232s ok   [T1-01/T1-02] 320x568 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)
+  235s == Trap Vault exits after the deadline and after a win, 320x568 touch
+  238s TEST AID: the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)
+  289s ok   [T1-02] 320x568 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  289s TEST AID: the relic is put in the hero's hands at the door (the game's own rule then wins the room)
+  339s ok   [T1-02] 320x568 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  343s == Map crossroads with the dials, 375x667 touch
+  343s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+  344s ok   [T1-01] 375x667 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)
+  354s note fresh 375x667 touch: {"tries":0,"hint":"Pause (or M) shows your map","hud":["pause","goalbar","hint","ctl:bAttack","ctl:bDash"],"gates":["sign:UTILITY CLOSET","cue:TRAP VAULT","cue:BARRAGE HALL"],"items":["gate:UTILITY CLOSET@303,170,369,254","cue:TRAP VAULT@278,256,369,276","cue:BARRAGE HALL@263,331,369,351","sign:SHOP@269,283,339,330","sign:PERSONNEL FILE@46,298,150,322","chip:◆@232,331,248,347","chip:◆@244,349,260,365","chip:◆@280,355,296,371","sign:THREE DIALS@182,372,286,407"]}
+  354s ok   [T1-01] 375x667 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (7 readings)
+  358s ok   [T1-01] 375x667 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+  358s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+  396s ok   [T1-01] 375x667 touch: each dial turns when stood on, and its chip shows the new symbol
+  396s ok   [T1-01] 375x667 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+  404s ok   [T1-01/T1-02] 375x667 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (12 readings)
+  430s ok   [T1-02] 375x667 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+  455s ok   [T1-01/T1-02] 375x667 touch a returning saved run (reload, Resume): the same (16 readings)
+  456s == Revealed side door, 375x667 touch
+  458s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+  459s note secret 375x667 touch try 0: {"ok":true,"host":"n4.2","scene":"hub"}
+  498s note secret 375x667 touch: {"tries":0,"open":true,"door":{"x":-3.5,"z":0,"n":"THE CRAWL"}}
+  498s ok   [T1-02] 375x667 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+  501s == Two gates with one name, 375x667 touch
+  502s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+  521s note dupes 375x667 touch: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"sign","ok":true,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+  521s ok   [T1-02] 375x667 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+  522s == Break Room, Utility Closet and R&D hubs, 375x667 touch
+  524s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+  585s ok   [T1-01/T1-02] 375x667 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)
+  587s == Trap Vault exits after the deadline and after a win, 375x667 touch
+  591s TEST AID: the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)
+  645s ok   [T1-02] 375x667 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  645s TEST AID: the relic is put in the hero's hands at the door (the game's own rule then wins the room)
+  688s ok   [T1-02] 375x667 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  692s == Map crossroads with the dials, 390x844 touch
+  692s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+  694s ok   [T1-01] 390x844 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)
+  702s note fresh 390x844 touch: {"tries":0,"hint":"Pause (or M) shows your map","hud":["pause","goalbar","hint","ctl:bAttack","ctl:bDash"],"gates":["sign:THE CRUCIBLE","cue:UTILITY CLOSET","cue:THE CRAWL"],"items":["gate:THE CRUCIBLE@315,252,384,336","cue:UTILITY CLOSET@274,337,384,357","cue:THE CRAWL@296,421,384,441","sign:SHOP@281,372,351,419","sign:PERSONNEL FILE@53,386,157,410","chip:◆@242,420,258,436","chip:◆@254,439,270,455","chip:◆@292,445,308,461","sign:THREE DIALS@192,462,296,498"]}
+  702s ok   [T1-01] 390x844 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (6 readings)
+  706s ok   [T1-01] 390x844 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+  706s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+  742s ok   [T1-01] 390x844 touch: each dial turns when stood on, and its chip shows the new symbol
+  742s ok   [T1-01] 390x844 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+  750s ok   [T1-01/T1-02] 390x844 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (12 readings)
+  775s ok   [T1-02] 390x844 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+  800s ok   [T1-01/T1-02] 390x844 touch a returning saved run (reload, Resume): the same (16 readings)
+  800s == Revealed side door, 390x844 touch
+  802s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+  802s note secret 390x844 touch try 0: {"ok":false,"why":"no dark lamp on this map"}
+  805s note secret 390x844 touch try 1: {"ok":true,"host":"n11.1","scene":"hub"}
+  841s note secret 390x844 touch: {"tries":1,"open":true,"door":{"x":-3.5,"z":0,"n":"THE CRUCIBLE"}}
+  841s ok   [T1-02] 390x844 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+  843s == Two gates with one name, 390x844 touch
+  845s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+  864s note dupes 390x844 touch: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"sign","ok":true,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+  864s ok   [T1-02] 390x844 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+  865s == Break Room, Utility Closet and R&D hubs, 390x844 touch
+  867s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+  929s ok   [T1-01/T1-02] 390x844 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)
+  930s == Trap Vault exits after the deadline and after a win, 390x844 touch
+  934s TEST AID: the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)
+  977s ok   [T1-02] 390x844 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  977s TEST AID: the relic is put in the hero's hands at the door (the game's own rule then wins the room)
+ 1019s ok   [T1-02] 390x844 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+ 1021s == Map crossroads with the dials, 568x320 touch
+ 1021s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+ 1023s ok   [T1-01] 568x320 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)
+ 1032s note fresh 568x320 touch: {"tries":0,"hint":"Pause (or M) shows your map","hud":["pause","goalbar","hint","ctl:bAttack","ctl:bDash"],"gates":["cue:UTILITY CLOSET","cue:BARRAGE HALL","cue:TRAP VAULT"],"items":["cue:UTILITY CLOSET@420,58,530,78","cue:BARRAGE HALL@456,79,562,99","cue:TRAP VAULT@471,100,562,120","sign:SHOP@394,105,464,158","sign:PERSONNEL FILE@317,55,421,98","chip:◆@340,158,360,178","chip:◆@355,180,375,200","chip:◆@399,187,419,207","sign:THREE DIALS@230,207,334,260"]}
+ 1032s ok   [T1-01] 568x320 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (11 readings)
+ 1033s ok   [T1-01] 568x320 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+ 1033s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+ 1063s ok   [T1-01] 568x320 touch: each dial turns when stood on, and its chip shows the new symbol
+ 1063s ok   [T1-01] 568x320 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+ 1070s ok   [T1-01/T1-02] 568x320 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (12 readings)
+ 1094s ok   [T1-02] 568x320 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+ 1118s ok   [T1-01/T1-02] 568x320 touch a returning saved run (reload, Resume): the same (16 readings)
+ 1119s == Revealed side door, 568x320 touch
+ 1121s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+ 1123s note secret 568x320 touch try 0: {"ok":true,"host":"n11.1","scene":"hub"}
+ 1154s note secret 568x320 touch: {"tries":0,"open":true,"door":{"x":-3.5,"z":0,"n":"THE PLUNGE"}}
+ 1154s ok   [T1-02] 568x320 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+ 1156s == Two gates with one name, 568x320 touch
+ 1157s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+ 1176s note dupes 568x320 touch: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+ 1176s ok   [T1-02] 568x320 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+ 1177s == Break Room, Utility Closet and R&D hubs, 568x320 touch
+ 1179s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+ 1239s ok   [T1-01/T1-02] 568x320 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)
+ 1240s == Trap Vault exits after the deadline and after a win, 568x320 touch
+ 1243s TEST AID: the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)
+ 1289s ok   [T1-02] 568x320 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+ 1289s TEST AID: the relic is put in the hero's hands at the door (the game's own rule then wins the room)
+ 1329s ok   [T1-02] 568x320 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+ 1331s == Map crossroads with the dials, 844x390 touch
+ 1331s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+ 1333s ok   [T1-01] 844x390 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)
+ 1343s note fresh 844x390 touch: {"tries":0,"hint":"Pause (or M) shows your map","hud":["pause","goalbar","hint","ctl:bAttack","ctl:bDash"],"gates":["cue:TRIAL HALLS","cue:BARRAGE HALL","cue:THE CRAWL"],"items":["cue:TRIAL HALLS@499,58,593,78","cue:BARRAGE HALL@600,58,705,78","cue:THE CRAWL@750,74,838,94","sign:SHOP@563,141,633,194","sign:PERSONNEL FILE@267,139,371,182","chip:◆@490,192,515,217","chip:◆@508,219,533,244","chip:◆@562,228,587,253","sign:THREE DIALS@441,245,545,298"]}
+ 1343s ok   [T1-01] 844x390 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (10 readings)
+ 1345s ok   [T1-01] 844x390 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+ 1345s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+ 1380s ok   [T1-01] 844x390 touch: each dial turns when stood on, and its chip shows the new symbol
+ 1380s ok   [T1-01] 844x390 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+ 1388s ok   [T1-01/T1-02] 844x390 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (10 readings)
+ 1418s ok   [T1-02] 844x390 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+ 1443s ok   [T1-01/T1-02] 844x390 touch a returning saved run (reload, Resume): the same (16 readings)
+ 1444s == Revealed side door, 844x390 touch
+ 1445s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+ 1447s note secret 844x390 touch try 0: {"ok":true,"host":"n6.2","scene":"hub"}
+ 1480s note secret 844x390 touch: {"tries":0,"open":true,"door":{"x":-3.5,"z":0,"n":"THE PLUNGE"}}
+ 1480s ok   [T1-02] 844x390 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+ 1482s == Two gates with one name, 844x390 touch
+ 1484s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+ 1503s note dupes 844x390 touch: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+ 1503s ok   [T1-02] 844x390 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+ 1505s == Break Room, Utility Closet and R&D hubs, 844x390 touch
+ 1506s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+ 1577s ok   [T1-01/T1-02] 844x390 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)
+ 1579s == Trap Vault exits after the deadline and after a win, 844x390 touch
+ 1582s TEST AID: the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)
+ 1630s ok   [T1-02] 844x390 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+ 1630s TEST AID: the relic is put in the hero's hands at the door (the game's own rule then wins the room)
+ 1669s ok   [T1-02] 844x390 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+ 1672s == Map crossroads with the dials, 1280x800 desktop
+ 1672s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+ 1674s ok   [T1-01] 1280x800 desktop: the screen is what was asked for (touch controls on a phone, none on the desktop)
+ 1683s note fresh 1280x800 desktop: {"tries":0,"hint":"","hud":["pause","goalbar"],"gates":["cue:UTILITY CLOSET","cue:MOTHLIGHT HOLLOW","cue:THE CRUCIBLE"],"items":["cue:UTILITY CLOSET@926,58,1035,78","cue:MOTHLIGHT HOLLOW@1140,88,1274,108","cue:THE CRUCIBLE@1173,202,1274,222","sign:SHOP@967,408,1037,466","sign:PERSONNEL FILE@440,295,544,361","chip:◆@792,404,818,430","chip:◆@829,460,855,486","chip:◆@941,479,967,505","sign:THREE DIALS@734,501,838,580"]}
+ 1683s ok   [T1-01] 1280x800 desktop fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (5 readings)
+ 1685s ok   [T1-01] 1280x800 desktop: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+ 1685s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+ 1720s ok   [T1-01] 1280x800 desktop: each dial turns when stood on, and its chip shows the new symbol
+ 1720s ok   [T1-01] 1280x800 desktop walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+ 1728s ok   [T1-01/T1-02] 1280x800 desktop the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (10 readings)
+ 1755s ok   [T1-02] 1280x800 desktop walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+ 1781s ok   [T1-01/T1-02] 1280x800 desktop a returning saved run (reload, Resume): the same (16 readings)
+ 1782s == Revealed side door, 1280x800 desktop
+ 1783s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+ 1787s note secret 1280x800 desktop try 0: {"ok":true,"host":"n14.0","scene":"hub"}
+ 1826s note secret 1280x800 desktop: {"tries":0,"open":true,"door":{"x":-3.5,"z":0,"n":"THE CRAWL"}}
+ 1826s ok   [T1-02] 1280x800 desktop the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+ 1828s == Two gates with one name, 1280x800 desktop
+ 1829s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+ 1849s note dupes 1280x800 desktop: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+ 1849s ok   [T1-02] 1280x800 desktop two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+ 1851s == Break Room, Utility Closet and R&D hubs, 1280x800 desktop
+ 1853s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+ 1922s ok   [T1-01/T1-02] 1280x800 desktop Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)
+ 1923s == Trap Vault exits after the deadline and after a win, 1280x800 desktop
+ 1927s TEST AID: the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)
+ 1975s ok   [T1-02] 1280x800 desktop a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+ 1975s TEST AID: the relic is put in the hero's hands at the door (the game's own rule then wins the room)
+ 2017s ok   [T1-02] 1280x800 desktop a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+ 2020s == co-op host 320x568 + guest 568x320
+ 2063s TEST AID: co-op: the shared run's id is chosen so its opening crossroads hosts the three dials (the host's one random draw for the id is set for that click)
+ 2063s note co-op host 320x568 + guest 568x320: shared run id for the dials: {"sid":1,"started":true}
+ 2079s ok   [T1-02] co-op host 320x568 + guest 568x320: the shared opening crossroads on both screens (2 readings)
+ 2079s TEST AID: co-op heroes are moved inside the shared simulation (the same step on both browsers): into a gate mouth, onto a door pad
+ 2079s ok   [T1-02] co-op host 320x568 + guest 568x320: the shared run walks the branching map on both screens
+ 2098s note co-op host 320x568 + guest 568x320 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":3}
+ 2098s ok   [T1-01] co-op host 320x568 + guest 568x320: during the gate vote, a held thumb contact on each touch screen shows the stick
+ 2098s note co-op host 320x568 + guest 568x320 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing: {"chips":3,"hint":6}
+ 2105s note co-op host 320x568 + guest 568x320 gate vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:8","guest:8","host:7","guest:7","host:6","guest:6","host:5","guest:5","host:5","guest:4","host:4","guest:4"],"heldAt":{"host":{"x":108,"y":359,"hint":true},"guest":{"x":85,"y":165,"hint":true}},"text":""}
+ 2105s ok   [T1-02] co-op host 320x568 + guest 568x320: a gate vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:7 guest:7 host:6 guest:6 host:5 guest:5 host:5 guest:4 host:4 guest:4): signs, pointers and chips clear of it, the hero and the HUD (12 readings)
+ 2110s note co-op host 320x568 + guest 568x320: gate vote outcome: {"before":-1,"after":[{"at":0,"sc":"area","area":"crucible","step":0},{"at":0,"sc":"area","area":"crucible","step":0}],"came":""}
+ 2110s ok   [T1-02] co-op host 320x568 + guest 568x320: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync
+ 2110s TEST AID: both co-op browsers move into a Trap Vault room at the same simulation step with its clock 2 s before the deadline and sturdy heroes
+ 2146s ok   [T1-02] co-op host 320x568 + guest 568x320: a room's exits after its deadline on both screens (2 readings)
+ 2166s note co-op host 320x568 + guest 568x320 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":3}
+ 2166s ok   [T1-01] co-op host 320x568 + guest 568x320: during the door vote, a held thumb contact on each touch screen shows the stick
+ 2177s note co-op host 320x568 + guest 568x320 door vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:8","guest:8","host:7","guest:7","host:6","guest:6","host:5","guest:5","host:4","guest:4","host:4","guest:3"],"heldAt":{"host":{"x":108,"y":359,"hint":true},"guest":{"x":80,"y":165,"hint":true}},"text":""}
+ 2177s ok   [T1-02] co-op host 320x568 + guest 568x320: a door vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:7 guest:7 host:6 guest:6 host:5 guest:5 host:4 guest:4 host:4 guest:3): room signs and pointers clear of it, the hero and the HUD (12 readings)
+ 2181s ok   [T1-02] co-op host 320x568 + guest 568x320: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync
+ 2191s == co-op host 375x667 + guest 844x390
+ 2200s TEST AID: co-op: the shared run's id is chosen so its opening crossroads hosts the three dials (the host's one random draw for the id is set for that click)
+ 2200s note co-op host 375x667 + guest 844x390: shared run id for the dials: {"sid":1,"started":true}
+ 2226s ok   [T1-02] co-op host 375x667 + guest 844x390: the shared opening crossroads on both screens (2 readings)
+ 2226s TEST AID: co-op heroes are moved inside the shared simulation (the same step on both browsers): into a gate mouth, onto a door pad
+ 2226s ok   [T1-02] co-op host 375x667 + guest 844x390: the shared run walks the branching map on both screens
+ 2243s note co-op host 375x667 + guest 844x390 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":3}
+ 2243s ok   [T1-01] co-op host 375x667 + guest 844x390: during the gate vote, a held thumb contact on each touch screen shows the stick
+ 2243s note co-op host 375x667 + guest 844x390 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing: {"chips":3,"hint":3}
+ 2253s note co-op host 375x667 + guest 844x390 gate vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:8","guest:7","host:7","guest:7","host:6","guest:6","host:5","guest:5","host:4","guest:4","host:4","guest:4"],"heldAt":{"host":{"x":163,"y":458,"hint":true},"guest":{"x":70,"y":280,"hint":false}},"text":""}
+ 2253s ok   [T1-02] co-op host 375x667 + guest 844x390: a gate vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:7 host:7 guest:7 host:6 guest:6 host:5 guest:5 host:4 guest:4 host:4 guest:4): signs, pointers and chips clear of it, the hero and the HUD (12 readings)
+ 2257s note co-op host 375x667 + guest 844x390: gate vote outcome: {"before":-1,"after":[{"at":0,"sc":"area","area":"crucible","step":0},{"at":0,"sc":"area","area":"crucible","step":0}],"came":""}
+ 2257s ok   [T1-02] co-op host 375x667 + guest 844x390: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync
+ 2257s TEST AID: both co-op browsers move into a Trap Vault room at the same simulation step with its clock 2 s before the deadline and sturdy heroes
+ 2301s ok   [T1-02] co-op host 375x667 + guest 844x390: a room's exits after its deadline on both screens (2 readings)
+ 2321s note co-op host 375x667 + guest 844x390 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":3}
+ 2321s ok   [T1-01] co-op host 375x667 + guest 844x390: during the door vote, a held thumb contact on each touch screen shows the stick
+ 2333s note co-op host 375x667 + guest 844x390 door vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:7","guest:8","host:7","guest:7","host:6","guest:6","host:5","guest:5","host:4","guest:5","host:4","guest:4"],"heldAt":{"host":{"x":163,"y":458,"hint":true},"guest":{"x":122,"y":158,"hint":true}},"text":""}
+ 2333s ok   [T1-02] co-op host 375x667 + guest 844x390: a door vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:7 guest:8 host:7 guest:7 host:6 guest:6 host:5 guest:5 host:4 guest:5 host:4 guest:4): room signs and pointers clear of it, the hero and the HUD (12 readings)
+ 2335s ok   [T1-02] co-op host 375x667 + guest 844x390: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync
+ 2343s == co-op host 390x844 + guest 1280x800
+ 2356s TEST AID: co-op: the shared run's id is chosen so its opening crossroads hosts the three dials (the host's one random draw for the id is set for that click)
+ 2356s note co-op host 390x844 + guest 1280x800: shared run id for the dials: {"sid":1,"started":true}
+ 2386s ok   [T1-02] co-op host 390x844 + guest 1280x800: the shared opening crossroads on both screens (2 readings)
+ 2386s TEST AID: co-op heroes are moved inside the shared simulation (the same step on both browsers): into a gate mouth, onto a door pad
+ 2386s ok   [T1-02] co-op host 390x844 + guest 1280x800: the shared run walks the branching map on both screens
+ 2400s note co-op host 390x844 + guest 1280x800 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":-1}
+ 2400s ok   [T1-01] co-op host 390x844 + guest 1280x800: during the gate vote, a held thumb contact on each touch screen shows the stick
+ 2400s note co-op host 390x844 + guest 1280x800 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing: {"chips":3,"hint":3}
+ 2409s note co-op host 390x844 + guest 1280x800 gate vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:8","guest:8","host:7","guest:7","host:6","guest:6","host:5","guest:6","host:5","guest:5","host:4","guest:4"],"heldAt":{"host":{"x":178,"y":635,"hint":true}},"text":""}
+ 2409s ok   [T1-02] co-op host 390x844 + guest 1280x800: a gate vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:7 guest:7 host:6 guest:6 host:5 guest:6 host:5 guest:5 host:4 guest:4): signs, pointers and chips clear of it, the hero and the HUD (12 readings)
+ 2412s note co-op host 390x844 + guest 1280x800: gate vote outcome: {"before":-1,"after":[{"at":0,"sc":"area","area":"crucible","step":0},{"at":0,"sc":"area","area":"crucible","step":0}],"came":""}
+ 2412s ok   [T1-02] co-op host 390x844 + guest 1280x800: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync
+ 2412s TEST AID: both co-op browsers move into a Trap Vault room at the same simulation step with its clock 2 s before the deadline and sturdy heroes
+ 2443s ok   [T1-02] co-op host 390x844 + guest 1280x800: a room's exits after its deadline on both screens (2 readings)
+ 2459s note co-op host 390x844 + guest 1280x800 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":-1}
+ 2459s ok   [T1-01] co-op host 390x844 + guest 1280x800: during the door vote, a held thumb contact on each touch screen shows the stick
+ 2476s note co-op host 390x844 + guest 1280x800 door vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:8","guest:8","host:7","guest:7","host:6","guest:6","host:5","guest:5","host:5","guest:5","host:4","guest:4"],"heldAt":{"host":{"x":178,"y":635,"hint":true}},"text":""}
+ 2476s ok   [T1-02] co-op host 390x844 + guest 1280x800: a door vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:7 guest:7 host:6 guest:6 host:5 guest:5 host:5 guest:5 host:4 guest:4): room signs and pointers clear of it, the hero and the HUD (12 readings)
+ 2481s ok   [T1-02] co-op host 390x844 + guest 1280x800: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync
+ 2490s FAIL [run] flat text ranges in force (FLAT_RANGES=1): every page reported its text boxes with no height {"pages":["dials-320x568:0","secret-320x568:0","dupes-320x568:0","svc-320x568:0","vault-320x568:98","dials-375x667:0","secret-375x667:0","dupes-375x667:0","svc-375x667:0","vault-375x667:102","dials-390x844:0","secret-390x844:0","dupes-390x844:0","svc-390x844:0","vault-390x844:97","dials-568x320:0","secret-568x320:0","dupes-568x320:0","svc-568x320:0","vault-568x320:198","dials-844x390:0","secret-844x390:0","dupes-844x390:0","svc-844x390:0","vault-844x390:97","dials-1280x800:0","secret-1280x800:0","dupes-1280x800:0","svc-1280x800:0","vault-1280x800:95","coop-host-320:1312","coop-guest-568:1510","coop-host-375:1392","coop-guest-844:865","coop-host-390:1250","coop-guest-1280:867"]}
+ 2490s ok   [run] no uncaught page error in any of the run's 36 pages
+ 2490s done: 106 passed, 1 failed

@@ -1,0 +1,16 @@
+hintfit|node tests/rt/t1-hint-fit.cjs $R/hintfit
+dialhub|node tests/rt/t1-dial-hub.cjs $R/dialhub
+hintfit474|ONLY=exact,fonts,flat BUILD=$C474/index.html node tests/rt/t1-hint-fit.cjs $R/hintfit474
+dialhub474|ONLY=exact,hubs,names HUBSIZES=568x320 MAXHUBS=4 BUILD=$C474/index.html node tests/rt/t1-dial-hub.cjs $R/dialhub474
+undef|node tests/t1-undef.cjs
+undef474|BUILD=$C474/index.html node tests/t1-undef.cjs
+undef85|BUILD=$C85/index.html node tests/t1-undef.cjs
+btries|node tests/b-duel-tries.cjs
+btries474|B_DUEL=$C474/tests/rt/b-duel.cjs node tests/b-duel-tries.cjs
+netconfig|node tests/net-config.cjs
+netconfig474|B_NETLAB=$C474/tests/net-lab.cjs node tests/net-config.cjs
+duelattr|node tests/duel-attr.cjs
+wk1|node tests/coop-workshop.cjs
+wk2|node tests/coop-workshop.cjs
+wk3|node tests/coop-workshop.cjs
+wklate|WK_RELEASE=2 node tests/coop-workshop.cjs

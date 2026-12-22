@@ -1,0 +1,16 @@
+   14s ok   [Co-op, 2 browsers] the room host picks the mode in the lobby
+   23s ok   [Co-op, 2 browsers] every browser joined the room by its code (2 players, bots off)
+   23s ok   [Co-op, 2 browsers] the lobby explains co-op: one run, own build, picks, gold and shop, no friendly fire
+   24s ok   [Co-op, 2 browsers] both browsers start the same co-op run at the campaign crossroads, no match engine, no practice room
+   48s note [Co-op, 2 browsers] test aid: "medic on: heroes below 60% health are healed every 2 s on every browser at the same step"
+  180s note [Co-op, 2 browsers] samples: [["hub",null,0,0,0,[{"insp":"feet","gold":4,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":4,"pw":0,"ch":0,"pwk":"","chk":""}]],["room",null,0,1,0,[{"insp":"feet","gold":4,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":4,"pw":0,"ch":0,"pwk":"","chk":""}]],["room",null,0,1,0,[{"insp":"feet","gold":5,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":5,"pw":0,"ch":0,"pwk":"","chk
+  180s note [Co-op, 2 browsers] simulations of each sampled step per page [runs, of them predicted]: [[[1,0],[3,1]],[[1,1],[1,0]],[[1,0],[3,2]],[[1,0],[3,2]],[[1,0],[4,3]]]
+  180s ok   [Co-op, 2 browsers] both browsers agree on the whole run at every sample
+  180s note [Co-op, 2 browsers] each sample's later reread, used against received inputs, and the next state check: [{"F":524,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":2,"same":true}],"singles":[[],[]],"absent":[],"exempt":["",""],"checks":1,"compared":1,"checkMissing":[]},{"F":892,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":2,"same":true}],"singles":[[],[]],"absent":[],"exempt":["",""],"checks":1,"compared":1,"check
+  180s ok   [Co-op, 2 browsers] every sample was final (the same 64 steps later), every run compared on two browsers or more, each page's own run fully recorded and played with the inputs received, and the next state check of every run agreed on both browsers
+  180s ok   [Co-op, 2 browsers] the run moved through rooms together (room transitions on both browsers)
+  180s FAIL [Co-op, 2 browsers] each player made their own picks: different builds [{"insp":"feet","gold":8,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":8,"pw":0,"ch":0,"pwk":"","chk":""}]
+  180s note [Co-op, 2 browsers] pilots: [{"picks":1,"uis":{"pick":3,"wait":10,"shop":1},"err":null},{"picks":1,"uis":{"pick":3,"wait":467,"shop":3},"err":null}]
+  180s ok   [Co-op, 2 browsers] the guest answered picks on their own screen
+  196s ok   [Co-op, 2 browsers] no desync, no error, no page error
+  201s done: 9 passed, 1 failed

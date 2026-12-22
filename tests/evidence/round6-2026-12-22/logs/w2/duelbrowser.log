@@ -1,0 +1,55 @@
+   10s duel1 room code length 4
+   10s ok   duel1: the host's lobby shows Duel and its rules before the start
+   12s ok   duel1: the guest sees the duel's rules
+   12s ok   two runs, one per player, each browser in its own
+   12s ok   both start at the normal campaign crossroads with three Inspirations offered
+   27s screenshot /home/user/runs/w2/01-host-opening-inspiration.png
+   33s screenshot /home/user/runs/w2/01-guest-opening-inspiration.png
+   37s ok   test setup: 200 run gold seeded into the host's run on both browsers
+   63s ok   both browsers agree on both runs
+   63s ok   different Inspirations
+   73s screenshot /home/user/runs/w2/02-guest-crawl-room.png
+   80s screenshot /home/user/runs/w2/03-host-shop-before-buying.png
+   80s ok   the invasion items are in the crossroads shop itself, priced in run gold
+   82s ok   the Visitor Pass costs 20 of the host's run gold
+   90s screenshot /home/user/runs/w2/04-host-bought-visitor-pass.png
+  125s ok   both browsers agree after the buy
+  125s ok   each run keeps its own wallet and build
+  517s ok   no practice, no old wave battle and no 180-second showdown after more than 3 minutes
+  530s screenshot /home/user/runs/w2/05-guest-hurt-enemy-before-entry.png
+  534s ok   the guest is warned
+  539s ok   both browsers show the same run during the invasion (enemies, health, hazards, room)
+  539s ok   the enemy the guest hurt is there on both, at its lowered health
+  539s ok   the host is in the guest's run with the pass used
+  539s ok   the host's own run is frozen while nobody is in it
+  545s screenshot /home/user/runs/w2/06-host-view-invading.png
+  548s screenshot /home/user/runs/w2/06-guest-view-invaded.png
+  564s ok   the host's hits hurt the guest through the host's own build (the same on both browsers)
+  569s ok   both browsers agree after the retreat
+  569s ok   the host's home run resumes exactly as it was left (room, step, enemies, hazards, props, gold, build), with the ticket still spent
+  569s ok   the damage the host took on the visit stays (and a burn or shock carried home ticks no more than it had left)
+  569s ok   02.32 in Chromium: the burn on the visitor travels home in the note and ticks at home, no more than it had left, the same on both browsers
+  570s ok   no gold from the visit: the host's wallet is what they left with
+  570s ok   the host is out of the guest's run, which keeps going
+  575s screenshot /home/user/runs/w2/08-host-home-after-retreat.png
+  580s screenshot /home/user/runs/w2/08-guest-run-continues.png
+  599s ok   different routes: the host in Mothlight Hollow, the guest in the Crawl
+  604s screenshot /home/user/runs/w2/08b-host-mothlight-hollow.png
+  621s ok   Mothlight Hollow runs its own rules on both browsers (swarm foes, gems, the room's goal)
+ 1408s ok   both browsers show the result screen and agree the host won
+ 1408s ok   no out of sync in duel 1
+ 1413s screenshot /home/user/runs/w2/09-host-result.png
+ 1417s screenshot /home/user/runs/w2/09-guest-result.png
+ 1417s ok   an equipped charm and a family power changed the same hit, and it killed a foe that hit would have left standing without either
+ 1417s ok   both browsers return to the title after the duel
+ 1425s duel2 room code length 4
+ 1425s ok   duel2: the host's lobby shows Duel and its rules before the start
+ 1429s ok   duel2: the guest sees the duel's rules
+ 1452s ok   duel 2: the room host is warned when the guest invades
+ 1458s screenshot /home/user/runs/w2/10-duel2-host-invaded.png
+ 1463s screenshot /home/user/runs/w2/10-duel2-guest-invading.png
+ 1473s ok   duel 2: the invader's death is final and both browsers agree the room host won
+ 1473s ok   no out of sync in duel 2
+ 1477s screenshot /home/user/runs/w2/11-duel2-host-result.png
+ 1481s screenshot /home/user/runs/w2/11-duel2-guest-result.png
+ALL OK []

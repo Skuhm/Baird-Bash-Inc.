@@ -1,0 +1,56 @@
+ok   [Break Room, 2 clients] both clients answer their own opening pick
+ok   [Break Room, 2 clients] each client shows its own player's Break Room screen
+ok   [Break Room, 2 clients] both screens offer this Break Room's three activities
+ok   [Break Room, 2 clients] both clients agree on both heroes' records, health and max health
+ok   [Break Room, 2 clients] the host's tap chose for the host, the friend's tap for the friend
+ok   [Break Room, 2 clients] the friend's screen says what they chose
+ok   [Break Room, 2 clients] both clients in step, nobody dropped
+ok   [Break Room, 2 clients] the friend's Leave closes the friend's screen only
+ok   [R&D, 2 clients, link break] the friend's client shows their R&D screen; the host's shows none
+ok   [R&D, 2 clients, link break] the friend's preview is up on their screen
+ok   [R&D, 2 clients, link break] after the break both clients agree on both builds
+ok   [R&D, 2 clients, link break] the operation landed on the friend's build, once; the host's build is unchanged
+FAIL [R&D, 2 clients, link break] both clients in step, nobody dropped [{"desync":1,"err":"","drop":"in,in","f":1089},{"desync":1,"err":"","drop":"in,in","f":1090}]
+ok   [Corporate Restructuring, 2 clients] both clients answer their own opening pick
+ok   [Corporate Restructuring, 2 clients] the host's client shows the Lounge
+ok   [Corporate Restructuring, 2 clients] Corporate Restructuring is open to the host (it goes to a group vote)
+ok   [Corporate Restructuring, 2 clients] the proposal is open on both clients, and the route has not changed yet
+ok   [Corporate Restructuring, 2 clients] both on YES: the same route change on both clients, once, still legal
+ok   [Corporate Restructuring, 2 clients] both clients in step, nobody dropped
+ok   [Encounter, 2 clients] both clients answer their own opening pick
+ok   [Encounter, 2 clients] an Assignment Room free of Task 15 secrets to test in
+[
+  {
+    on: true,
+    sh: true,
+    view: 'top',
+    scene: 'area',
+    area: 'swarm',
+    ar: 0,
+    mini: false,
+    res: false,
+    gl: false,
+    ui: null,
+    count: -1.394717674685353e-15
+  },
+  {
+    on: true,
+    sh: true,
+    view: 'top',
+    scene: 'area',
+    area: 'swarm',
+    ar: 0,
+    mini: false,
+    res: false,
+    gl: false,
+    ui: null,
+    count: -1.394717674685353e-15
+  }
+]
+FAIL [Encounter, 2 clients] both clients have the same encounter in the same place [null,null]
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (0 here) {"g0":[[4,4],[4,4]],"g1":[{"gold":[4,4],"done":false,"f":822},{"gold":[4,4],"done":false,"f":822}],"explained":[{"mimic":0,"defeats":[],"unexplained":[],"last":[4,4]},{"mimic":0,"defeats":[],"unexplained":[],"last":[4,4]}],"goldTr":[[{"f":698,"gold":"4,4","foes":11,"coins":0,"pf":false}],[{"f":697,"gold":"4,4","foes":11,"coins":0,"pf":false}]]}
+note: gold changes by step during the encounter (host, friend): [{"f":698,"gold":"4,4","foes":11,"coins":0,"pf":false}]
+FAIL [Encounter, 2 clients] each player's own Personnel File records it once, on their own client [{"enc":0,"learned":0,"clue":false},{"enc":0,"learned":0,"clue":false}]
+ok   [Encounter, 2 clients] both clients in step, nobody dropped
+
+4 of 25 checks failed

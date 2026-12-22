@@ -1,0 +1,1654 @@
+{
+ "checks": [
+  {
+   "name": "duel1: the host's lobby shows Duel and its rules before the start",
+   "ok": true,
+   "info": "Your codePTZTUp to 3 friends open this game on their phone or computer and tap Play with Friends!, then PvP campaign · online (not Arena · online), then Join with a code. They type this code and tap Join.1 of 4 players: you (host). Waiting for friends…Start when you are ready. Friends who join during a run come in at the next run.Match: Duel (2 players)Invasions: onRoute: ClassicThis room plays th"
+  },
+  {
+   "name": "duel1: the guest sees the duel's rules",
+   "ok": true
+  },
+  {
+   "name": "two runs, one per player, each browser in its own",
+   "ok": true,
+   "info": {
+    "host": {
+     "ws": 2,
+     "me": 0,
+     "wid": 0,
+     "ui": "pick",
+     "kind": "insp",
+     "n": 3,
+     "doors": [
+      "crawl",
+      "swarm",
+      "bullet"
+     ],
+     "practice": false,
+     "scene": "hub"
+    },
+    "guest": {
+     "ws": 2,
+     "me": 1,
+     "wid": 1,
+     "ui": "pick",
+     "kind": "insp",
+     "n": 3,
+     "doors": [
+      "crawl",
+      "swarm",
+      "bullet"
+     ],
+     "scene": "hub"
+    }
+   }
+  },
+  {
+   "name": "both start at the normal campaign crossroads with three Inspirations offered",
+   "ok": true,
+   "info": {
+    "host": {
+     "ws": 2,
+     "me": 0,
+     "wid": 0,
+     "ui": "pick",
+     "kind": "insp",
+     "n": 3,
+     "doors": [
+      "crawl",
+      "swarm",
+      "bullet"
+     ],
+     "practice": false,
+     "scene": "hub"
+    },
+    "guest": {
+     "ws": 2,
+     "me": 1,
+     "wid": 1,
+     "ui": "pick",
+     "kind": "insp",
+     "n": 3,
+     "doors": [
+      "crawl",
+      "swarm",
+      "bullet"
+     ],
+     "scene": "hub"
+    }
+   }
+  },
+  {
+   "name": "test setup: 200 run gold seeded into the host's run on both browsers",
+   "ok": true,
+   "info": {
+    "world": 0,
+    "added": 200,
+    "step": 352,
+    "goldAfter": 204
+   }
+  },
+  {
+   "name": "both browsers agree on both runs",
+   "ok": true,
+   "info": [
+    {
+     "0": "{\"scene\":\"hub\",\"area\":null,\"room\":0,\"kind\":null,\"step\":0,\"objective\":null,\"gold\":204,\"insp\":\"feet\",\"fams\":[],\"charms\":[],\"powers\":[],\"en\":[],\"hz\":0,\"props\":0,\"pvp\":0,\"fz\":false,\"heroes\":[[0,0,100,\"\",\"0000\",null]]}",
+     "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"brawl\",\"step\":0,\"objective\":\"Clear all three waves before time runs out.\",\"gold\":4,\"insp\":\"veil\",\"fams\":[],\"charms\":[],\"powers\":[],\"en\":[[1,\"charger\",55,-3.41,6.51],[2,\"grub\",30,1.46,8.54],[3,\"grub\",30,2.44,4.52]],\"hz\":0,\"props\":48,\"pvp\":0,\"fz\":false,\"heroes\":[[1,1,100,\"\",\"0000\",null]]}"
+    },
+    {
+     "0": "{\"scene\":\"hub\",\"area\":null,\"room\":0,\"kind\":null,\"step\":0,\"objective\":null,\"gold\":204,\"insp\":\"feet\",\"fams\":[],\"charms\":[],\"powers\":[],\"en\":[],\"hz\":0,\"props\":0,\"pvp\":0,\"fz\":false,\"heroes\":[[0,0,100,\"\",\"0000\",null]]}",
+     "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"brawl\",\"step\":0,\"objective\":\"Clear all three waves before time runs out.\",\"gold\":4,\"insp\":\"veil\",\"fams\":[],\"charms\":[],\"powers\":[],\"en\":[[1,\"charger\",55,-3.41,6.51],[2,\"grub\",30,1.46,8.54],[3,\"grub\",30,2.44,4.52]],\"hz\":0,\"props\":48,\"pvp\":0,\"fz\":false,\"heroes\":[[1,1,100,\"\",\"0000\",null]]}"
+    }
+   ]
+  },
+  {
+   "name": "different Inspirations",
+   "ok": true,
+   "info": [
+    "feet",
+    "veil"
+   ]
+  },
+  {
+   "name": "the invasion items are in the crossroads shop itself, priced in run gold",
+   "ok": true
+  },
+  {
+   "name": "the Visitor Pass costs 20 of the host's run gold",
+   "ok": true,
+   "info": {
+    "before": {
+     "gold": 204,
+     "bag": [
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    "after": {
+     "gold": 184,
+     "bag": [
+      1,
+      0,
+      0,
+      0
+     ]
+    },
+    "charmBuys": 0,
+    "charms": []
+   }
+  },
+  {
+   "name": "both browsers agree after the buy",
+   "ok": true
+  },
+  {
+   "name": "each run keeps its own wallet and build",
+   "ok": true,
+   "info": {
+    "host": [
+     184,
+     "feet",
+     [],
+     []
+    ],
+    "guest": [
+     10,
+     "veil",
+     [],
+     []
+    ]
+   }
+  },
+  {
+   "name": "no practice, no old wave battle and no 180-second showdown after more than 3 minutes",
+   "ok": true,
+   "info": [
+    {
+     "sec": 185,
+     "fin": false,
+     "final": false,
+     "res": false,
+     "practice": false,
+     "watch": {
+      "practice": 0,
+      "battle": 0
+     }
+    },
+    {
+     "sec": 185,
+     "fin": false,
+     "final": false,
+     "res": false,
+     "practice": false,
+     "watch": {
+      "practice": 0,
+      "battle": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "the guest is warned",
+   "ok": true,
+   "info": {
+    "banner": "BLUE INVADES!",
+    "hud": "Duel · invasions on · final fight when every side finishesBlue in your run · you · 0 zonesYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Buy invasion items at your crossroads shop, at the start and after each zone you clear.Blue invaded with a Visitor Pass!"
+   }
+  },
+  {
+   "name": "both browsers show the same run during the invasion (enemies, health, hazards, room)",
+   "ok": true,
+   "info": [
+    {
+     "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"hold\",\"step\":3,\"objective\":\"Stand in the light to fill the bar. The light moves. They swarm.\",\"gold\":59,\"insp\":\"veil\",\"fams\":[\"tide\",\"shade\"],\"charms\":[],\"powers\":[\"riptide:1\",\"first:1\"],\"en\":[[54,\"grub\",31.8,-2.82,9.88],[55,\"grub\",37.8,-2.18,10.45],[56,\"charger\",69.3,0.52,5.34],[57,\"grub\",37.8,-3.35,-7.45]],\"hz\":0,\"props\":48,\"pvp\":0,\"fz\":false,\"heroes\":[[1,1,123,\"\",\"0000\",null],[0,0,100,\"\",\"0000\",null]]}"
+    },
+    {
+     "1": "{\"scene\":\"room\",\"area\":null,\"room\":0,\"kind\":\"hold\",\"step\":3,\"objective\":\"Stand in the light to fill the bar. The light moves. They swarm.\",\"gold\":59,\"insp\":\"veil\",\"fams\":[\"tide\",\"shade\"],\"charms\":[],\"powers\":[\"riptide:1\",\"first:1\"],\"en\":[[54,\"grub\",31.8,-2.82,9.88],[55,\"grub\",37.8,-2.18,10.45],[56,\"charger\",69.3,0.52,5.34],[57,\"grub\",37.8,-3.35,-7.45]],\"hz\":0,\"props\":48,\"pvp\":0,\"fz\":false,\"heroes\":[[1,1,123,\"\",\"0000\",null],[0,0,100,\"\",\"0000\",null]]}"
+    }
+   ]
+  },
+  {
+   "name": "the enemy the guest hurt is there on both, at its lowered health",
+   "ok": true,
+   "info": {
+    "hurt": [
+     [
+      54,
+      "grub",
+      31.8,
+      38
+     ]
+    ],
+    "now": [
+     [
+      54,
+      "grub",
+      31.8,
+      -2.82,
+      9.88
+     ],
+     [
+      55,
+      "grub",
+      37.8,
+      -2.18,
+      10.45
+     ],
+     [
+      56,
+      "charger",
+      69.3,
+      0.52,
+      5.34
+     ],
+     [
+      57,
+      "grub",
+      37.8,
+      -3.35,
+      -7.45
+     ]
+    ]
+   }
+  },
+  {
+   "name": "the host is in the guest's run with the pass used",
+   "ok": true,
+   "info": [
+    [
+     1,
+     1,
+     123,
+     "",
+     "0000",
+     null
+    ],
+    [
+     0,
+     0,
+     100,
+     "",
+     "0000",
+     null
+    ]
+   ]
+  },
+  {
+   "name": "the host's own run is frozen while nobody is in it",
+   "ok": true
+  },
+  {
+   "name": "the host's hits hurt the guest through the host's own build (the same on both browsers)",
+   "ok": true,
+   "info": {
+    "total": 20,
+    "hits": [
+     {
+      "f": 11941,
+      "w": 1,
+      "seat": 1,
+      "src": "slash",
+      "base": 10,
+      "pool": 0,
+      "mult": 1,
+      "dmg": 10,
+      "crit": false,
+      "famPool": 0,
+      "trig": [],
+      "charms": [],
+      "fams": [
+       "tide",
+       "shade"
+      ],
+      "powers": [
+       "riptide:1",
+       "first:1"
+      ],
+      "insp": "veil",
+      "target": "hero0",
+      "tid": -1,
+      "hpBefore": 100,
+      "kills": false,
+      "baseKills": false,
+      "noCharm": 10,
+      "noFamily": 10
+     },
+     {
+      "f": 12098,
+      "w": 1,
+      "seat": 0,
+      "src": "slash",
+      "base": 16,
+      "pool": 0,
+      "mult": 1,
+      "dmg": 16,
+      "crit": false,
+      "famPool": 0,
+      "trig": [],
+      "charms": [],
+      "fams": [],
+      "powers": [],
+      "insp": "feet",
+      "target": "hero1",
+      "tid": -1,
+      "hpBefore": 130,
+      "kills": false,
+      "baseKills": false,
+      "noCharm": 16,
+      "noFamily": 16
+     }
+    ]
+   }
+  },
+  {
+   "name": "both browsers agree after the retreat",
+   "ok": true
+  },
+  {
+   "name": "the host's home run resumes exactly as it was left (room, step, enemies, hazards, props, gold, build), with the ticket still spent",
+   "ok": true,
+   "info": {
+    "me0": [
+     0,
+     0,
+     56,
+     "",
+     "0000",
+     null
+    ],
+    "before": "[\"hub\",null,0,0,184,[],0,0,\"feet\",[],[]]",
+    "after": "[\"hub\",null,0,0,184,[],0,0,\"feet\",[],[]]"
+   }
+  },
+  {
+   "name": "the damage the host took on the visit stays (and a burn or shock carried home ticks no more than it had left)",
+   "ok": true,
+   "info": {
+    "me0": [
+     0,
+     0,
+     56,
+     "",
+     "0000",
+     null
+    ],
+    "sent": [
+     [
+      12178,
+      76,
+      "0000",
+      {
+       "burn": 2,
+       "shock": 0,
+       "left": 24
+      }
+     ]
+    ],
+    "lost": 20
+   }
+  },
+  {
+   "name": "02.32 in Chromium: the burn on the visitor travels home in the note and ticks at home, no more than it had left, the same on both browsers",
+   "ok": true,
+   "info": {
+    "carried": {
+     "burn": 2,
+     "shock": 0,
+     "left": 24
+    },
+    "noteHp": 76,
+    "homeHp": 56,
+    "lost": 20,
+    "burnPut": {
+     "step": 12140,
+     "host": {
+      "f": 12140,
+      "burn": 2,
+      "burnT": 3
+     }
+    }
+   }
+  },
+  {
+   "name": "no gold from the visit: the host's wallet is what they left with",
+   "ok": true,
+   "info": [
+    184,
+    184
+   ]
+  },
+  {
+   "name": "the host is out of the guest's run, which keeps going",
+   "ok": true
+  },
+  {
+   "name": "different routes: the host in Mothlight Hollow, the guest in the Crawl",
+   "ok": true,
+   "info": [
+    "area",
+    "swarm",
+    "room",
+    null
+   ]
+  },
+  {
+   "name": "Mothlight Hollow runs its own rules on both browsers (swarm foes, gems, the room's goal)",
+   "ok": true,
+   "info": {
+    "area": "swarm",
+    "rule": "Survive 30s",
+    "types": [
+     "sw_mite"
+    ],
+    "alive": 10,
+    "gems": 0,
+    "sched": true
+   }
+  },
+  {
+   "name": "both browsers show the result screen and agree the host won",
+   "ok": true,
+   "info": [
+    {
+     "title": "You win the duel!",
+     "lines": "Blue (you): standing at the endOrange: out after 463sPvP awards no shards or campaign milestones.",
+     "win": 0,
+     "screen": true
+    },
+    {
+     "title": "Blue wins the duel",
+     "lines": "Blue: standing at the endOrange (you): out after 463sPvP awards no shards or campaign milestones.",
+     "win": 0,
+     "screen": true
+    }
+   ]
+  },
+  {
+   "name": "no out of sync in duel 1",
+   "ok": true
+  },
+  {
+   "name": "an equipped charm and a family power changed the same hit, and it killed a foe that hit would have left standing without either",
+   "ok": true,
+   "info": {
+    "total": 2196,
+    "charmAndFamily": 2,
+    "fam": [
+     {
+      "f": 17424,
+      "w": 0,
+      "seat": 0,
+      "src": "slash",
+      "base": 16,
+      "pool": 0.3,
+      "mult": 1.3,
+      "dmg": 20.8,
+      "crit": false,
+      "famPool": 0.3,
+      "trig": [],
+      "charms": [],
+      "fams": [
+       "shade",
+       "ember"
+      ],
+      "powers": [
+       "first:1",
+       "hot:2",
+       "snuff:1",
+       "flash:1"
+      ],
+      "insp": "feet",
+      "target": "sw_crawler",
+      "tid": 230,
+      "hpBefore": 19.8,
+      "kills": true,
+      "baseKills": false,
+      "noCharm": 20.8,
+      "noFamily": 16
+     },
+     {
+      "f": 19248,
+      "w": 0,
+      "seat": 0,
+      "src": "slash",
+      "base": 10,
+      "pool": 0.3,
+      "mult": 1.3,
+      "dmg": 13,
+      "crit": false,
+      "famPool": 0.3,
+      "trig": [],
+      "charms": [],
+      "fams": [
+       "shade",
+       "ember"
+      ],
+      "powers": [
+       "first:1",
+       "hot:2",
+       "snuff:1",
+       "flash:1"
+      ],
+      "insp": "feet",
+      "target": "sw_mite",
+      "tid": 308,
+      "hpBefore": 10.9,
+      "kills": true,
+      "baseKills": false,
+      "noCharm": 13,
+      "noFamily": 10
+     }
+    ],
+    "ch": [
+     {
+      "f": 24601,
+      "w": 0,
+      "seat": 0,
+      "src": "slash",
+      "base": 16,
+      "pool": 1.15,
+      "mult": 2.5,
+      "dmg": 40,
+      "crit": true,
+      "famPool": 0,
+      "trig": [
+       "bully"
+      ],
+      "charms": [
+       "ripple",
+       "bully"
+      ],
+      "fams": [
+       "shade",
+       "ember"
+      ],
+      "powers": [
+       "first:2",
+       "hot:2",
+       "snuff:1",
+       "flash:2",
+       "kindling:1"
+      ],
+      "insp": "feet",
+      "target": "charger",
+      "tid": 546,
+      "hpBefore": 38.4,
+      "kills": true,
+      "baseKills": false,
+      "noCharm": 34.4,
+      "noFamily": 40
+     },
+     {
+      "f": 24773,
+      "w": 0,
+      "seat": 0,
+      "src": "slash",
+      "base": 16,
+      "pool": 0,
+      "mult": 1.35,
+      "dmg": 21.6,
+      "crit": false,
+      "famPool": 0,
+      "trig": [
+       "bully"
+      ],
+      "charms": [
+       "ripple",
+       "bully"
+      ],
+      "fams": [
+       "shade",
+       "ember"
+      ],
+      "powers": [
+       "first:2",
+       "hot:2",
+       "snuff:1",
+       "flash:2",
+       "kindling:1"
+      ],
+      "insp": "feet",
+      "target": "grub",
+      "tid": 547,
+      "hpBefore": 17.8,
+      "kills": true,
+      "baseKills": false,
+      "noCharm": 16,
+      "noFamily": 21.6
+     }
+    ]
+   }
+  },
+  {
+   "name": "both browsers return to the title after the duel",
+   "ok": true
+  },
+  {
+   "name": "duel2: the host's lobby shows Duel and its rules before the start",
+   "ok": true,
+   "info": "Your codeTQWPUp to 3 friends open this game on their phone or computer and tap Play with Friends!, then PvP campaign · online (not Arena · online), then Join with a code. They type this code and tap Join.1 of 4 players: you (host). Waiting for friends…Start when you are ready. Friends who join during a run come in at the next run.Match: Duel (2 players)Invasions: onRoute: ClassicThis room plays th"
+  },
+  {
+   "name": "duel2: the guest sees the duel's rules",
+   "ok": true
+  },
+  {
+   "name": "duel 2: the room host is warned when the guest invades",
+   "ok": true
+  },
+  {
+   "name": "duel 2: the invader's death is final and both browsers agree the room host won",
+   "ok": true,
+   "info": [
+    {
+     "title": "You win the duel!",
+     "win": 0,
+     "screen": true
+    },
+    {
+     "title": "Blue wins the duel",
+     "win": 0,
+     "screen": true
+    }
+   ]
+  },
+  {
+   "name": "no out of sync in duel 2",
+   "ok": true
+  }
+ ],
+ "errors": [],
+ "ev": {
+  "duel1Link": "null",
+  "opening": {
+   "host": {
+    "ws": 2,
+    "me": 0,
+    "wid": 0,
+    "ui": "pick",
+    "kind": "insp",
+    "n": 3,
+    "doors": [
+     "crawl",
+     "swarm",
+     "bullet"
+    ],
+    "practice": false,
+    "scene": "hub"
+   },
+   "guest": {
+    "ws": 2,
+    "me": 1,
+    "wid": 1,
+    "ui": "pick",
+    "kind": "insp",
+    "n": 3,
+    "doors": [
+     "crawl",
+     "swarm",
+     "bullet"
+    ],
+    "scene": "hub"
+   }
+  },
+  "seededGold": {
+   "world": 0,
+   "added": 200,
+   "step": 352,
+   "goldAfter": 204
+  },
+  "routes": {
+   "host": {
+    "scene": "hub",
+    "area": null,
+    "room": 0,
+    "kind": null,
+    "step": 0,
+    "objective": null,
+    "gold": 204,
+    "insp": "feet",
+    "fams": [],
+    "charms": [],
+    "powers": [],
+    "en": [],
+    "hz": 0,
+    "props": 0,
+    "pvp": 0,
+    "fz": false,
+    "heroes": [
+     [
+      0,
+      0,
+      100,
+      "",
+      "0000",
+      null
+     ]
+    ]
+   },
+   "guest": {
+    "scene": "room",
+    "area": null,
+    "room": 0,
+    "kind": "brawl",
+    "step": 0,
+    "objective": "Clear all three waves before time runs out.",
+    "gold": 4,
+    "insp": "veil",
+    "fams": [],
+    "charms": [],
+    "powers": [],
+    "en": [
+     [
+      1,
+      "charger",
+      55,
+      -3.41,
+      6.51
+     ],
+     [
+      2,
+      "grub",
+      30,
+      1.46,
+      8.54
+     ],
+     [
+      3,
+      "grub",
+      30,
+      2.44,
+      4.52
+     ]
+    ],
+    "hz": 0,
+    "props": 48,
+    "pvp": 0,
+    "fz": false,
+    "heroes": [
+     [
+      1,
+      1,
+      100,
+      "",
+      "0000",
+      null
+     ]
+    ]
+   },
+   "hostLater": {
+    "scene": "area",
+    "area": "swarm",
+    "room": 0,
+    "kind": "area",
+    "step": 0,
+    "objective": null,
+    "gold": 174,
+    "insp": "feet",
+    "fams": [],
+    "charms": [],
+    "powers": [],
+    "en": [
+     [
+      1,
+      "sw_crawler",
+      18,
+      4.38,
+      -3.51
+     ],
+     [
+      2,
+      "sw_mite",
+      8,
+      -1.09,
+      -4.56
+     ],
+     [
+      4,
+      "sw_mite",
+      2,
+      -1.66,
+      4.2
+     ],
+     [
+      5,
+      "sw_mite",
+      8,
+      -1.44,
+      -7.81
+     ],
+     [
+      6,
+      "sw_crawler",
+      18,
+      0.26,
+      2.27
+     ],
+     [
+      7,
+      "sw_mite",
+      8,
+      -4.85,
+      4.99
+     ],
+     [
+      8,
+      "sw_mite",
+      8,
+      6.01,
+      -5.62
+     ],
+     [
+      9,
+      "sw_mite",
+      8,
+      -4.1,
+      4.94
+     ],
+     [
+      10,
+      "sw_mite",
+      8,
+      5.96,
+      -5.06
+     ],
+     [
+      11,
+      "sw_mite",
+      8,
+      7.06,
+      -7.38
+     ],
+     [
+      12,
+      "sw_mite",
+      8,
+      7.55,
+      -7.43
+     ]
+    ],
+    "hz": 0,
+    "props": 59,
+    "pvp": 20,
+    "fz": false,
+    "heroes": [
+     [
+      0,
+      0,
+      100,
+      "",
+      "0100",
+      null
+     ]
+    ]
+   }
+  },
+  "earnSec": 0,
+  "buy": {
+   "before": {
+    "gold": 204,
+    "bag": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "after": {
+    "gold": 184,
+    "bag": [
+     1,
+     0,
+     0,
+     0
+    ]
+   },
+   "charmBuys": 0,
+   "charms": []
+  },
+  "afterBuy": {
+   "host": {
+    "scene": "hub",
+    "area": null,
+    "room": 0,
+    "kind": null,
+    "step": 0,
+    "objective": null,
+    "gold": 184,
+    "insp": "feet",
+    "fams": [],
+    "charms": [],
+    "powers": [],
+    "en": [],
+    "hz": 0,
+    "props": 0,
+    "pvp": 0,
+    "fz": false,
+    "heroes": [
+     [
+      0,
+      0,
+      100,
+      "",
+      "1000",
+      null
+     ]
+    ]
+   },
+   "guest": {
+    "scene": "room",
+    "area": null,
+    "room": 0,
+    "kind": "brawl",
+    "step": 0,
+    "objective": "Clear all three waves before time runs out.",
+    "gold": 10,
+    "insp": "veil",
+    "fams": [],
+    "charms": [],
+    "powers": [],
+    "en": [
+     [
+      11,
+      "grub",
+      30,
+      -1.67,
+      6.45
+     ],
+     [
+      12,
+      "charger",
+      55,
+      1.47,
+      3.53
+     ]
+    ],
+    "hz": 0,
+    "props": 47,
+    "pvp": 0,
+    "fz": false,
+    "heroes": [
+     [
+      1,
+      1,
+      100,
+      "",
+      "0000",
+      null
+     ]
+    ]
+   }
+  },
+  "regression": [
+   {
+    "sec": 185,
+    "fin": false,
+    "final": false,
+    "res": false,
+    "practice": false,
+    "watch": {
+     "practice": 0,
+     "battle": 0
+    }
+   },
+   {
+    "sec": 185,
+    "fin": false,
+    "final": false,
+    "res": false,
+    "practice": false,
+    "watch": {
+     "practice": 0,
+     "battle": 0
+    }
+   }
+  ],
+  "enemyBeforeEntry": [
+   [
+    54,
+    "grub",
+    31.8,
+    38
+   ]
+  ],
+  "homeBeforeLeaving": {
+   "scene": "hub",
+   "area": null,
+   "room": 0,
+   "kind": null,
+   "step": 0,
+   "objective": null,
+   "gold": 184,
+   "insp": "feet",
+   "fams": [],
+   "charms": [],
+   "powers": [],
+   "en": [],
+   "hz": 0,
+   "props": 0,
+   "pvp": 0,
+   "fz": false,
+   "heroes": [
+    [
+     0,
+     0,
+     100,
+     "",
+     "1000",
+     null
+    ]
+   ]
+  },
+  "warn": {
+   "banner": "BLUE INVADES!",
+   "hud": "Duel · invasions on · final fight when every side finishesBlue in your run · you · 0 zonesYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Buy invasion items at your crossroads shop, at the start and after each zone you clear.Blue invaded with a Visitor Pass!"
+  },
+  "duringInvasion": {
+   "scene": "room",
+   "area": null,
+   "room": 0,
+   "kind": "hold",
+   "step": 3,
+   "objective": "Stand in the light to fill the bar. The light moves. They swarm.",
+   "gold": 59,
+   "insp": "veil",
+   "fams": [
+    "tide",
+    "shade"
+   ],
+   "charms": [],
+   "powers": [
+    "riptide:1",
+    "first:1"
+   ],
+   "en": [
+    [
+     54,
+     "grub",
+     31.8,
+     -2.82,
+     9.88
+    ],
+    [
+     55,
+     "grub",
+     37.8,
+     -2.18,
+     10.45
+    ],
+    [
+     56,
+     "charger",
+     69.3,
+     0.52,
+     5.34
+    ],
+    [
+     57,
+     "grub",
+     37.8,
+     -3.35,
+     -7.45
+    ]
+   ],
+   "hz": 0,
+   "props": 48,
+   "pvp": 0,
+   "fz": false,
+   "heroes": [
+    [
+     1,
+     1,
+     123,
+     "",
+     "0000",
+     null
+    ],
+    [
+     0,
+     0,
+     100,
+     "",
+     "0000",
+     null
+    ]
+   ]
+  },
+  "exchange": {
+   "guestHeld": true,
+   "hostHitOnceAt": 7380,
+   "hostHp": 80,
+   "guestHp": 114
+  },
+  "burnPut": {
+   "step": 12140,
+   "host": {
+    "f": 12140,
+    "burn": 2,
+    "burnT": 3
+   }
+  },
+  "pvpHits": {
+   "total": 20,
+   "hits": [
+    {
+     "f": 11941,
+     "w": 1,
+     "seat": 1,
+     "src": "slash",
+     "base": 10,
+     "pool": 0,
+     "mult": 1,
+     "dmg": 10,
+     "crit": false,
+     "famPool": 0,
+     "trig": [],
+     "charms": [],
+     "fams": [
+      "tide",
+      "shade"
+     ],
+     "powers": [
+      "riptide:1",
+      "first:1"
+     ],
+     "insp": "veil",
+     "target": "hero0",
+     "tid": -1,
+     "hpBefore": 100,
+     "kills": false,
+     "baseKills": false,
+     "noCharm": 10,
+     "noFamily": 10
+    },
+    {
+     "f": 12098,
+     "w": 1,
+     "seat": 0,
+     "src": "slash",
+     "base": 16,
+     "pool": 0,
+     "mult": 1,
+     "dmg": 16,
+     "crit": false,
+     "famPool": 0,
+     "trig": [],
+     "charms": [],
+     "fams": [],
+     "powers": [],
+     "insp": "feet",
+     "target": "hero1",
+     "tid": -1,
+     "hpBefore": 130,
+     "kills": false,
+     "baseKills": false,
+     "noCharm": 16,
+     "noFamily": 16
+    }
+   ]
+  },
+  "afterRetreat": {
+   "home": {
+    "scene": "hub",
+    "area": null,
+    "room": 0,
+    "kind": null,
+    "step": 0,
+    "objective": null,
+    "gold": 184,
+    "insp": "feet",
+    "fams": [],
+    "charms": [],
+    "powers": [],
+    "en": [],
+    "hz": 0,
+    "props": 0,
+    "pvp": 20,
+    "fz": false,
+    "heroes": [
+     [
+      0,
+      0,
+      56,
+      "",
+      "0000",
+      null
+     ]
+    ]
+   },
+   "guestRun": {
+    "scene": "room",
+    "area": null,
+    "room": 0,
+    "kind": "hold",
+    "step": 3,
+    "objective": "Stand in the light to fill the bar. The light moves. They swarm.",
+    "gold": 61,
+    "insp": "veil",
+    "fams": [
+     "tide",
+     "shade"
+    ],
+    "charms": [],
+    "powers": [
+     "riptide:1",
+     "first:1"
+    ],
+    "en": [
+     [
+      57,
+      "grub",
+      37.8,
+      -3.35,
+      -7.45
+     ],
+     [
+      59,
+      "spitter",
+      31.8,
+      5.43,
+      5.61
+     ],
+     [
+      60,
+      "charger",
+      69.3,
+      -2.1,
+      7.27
+     ]
+    ],
+    "hz": 0,
+    "props": 48,
+    "pvp": 20,
+    "fz": false,
+    "heroes": [
+     [
+      1,
+      1,
+      114,
+      "",
+      "0000",
+      null
+     ]
+    ]
+   },
+   "sent": [
+    [
+     12178,
+     76,
+     "0000",
+     {
+      "burn": 2,
+      "shock": 0,
+      "left": 24
+     }
+    ]
+   ],
+   "hpAtRetreat": 80
+  },
+  "burnHome": {
+   "carried": {
+    "burn": 2,
+    "shock": 0,
+    "left": 24
+   },
+   "noteHp": 76,
+   "homeHp": 56,
+   "lost": 20,
+   "burnPut": {
+    "step": 12140,
+    "host": {
+     "f": 12140,
+     "burn": 2,
+     "burnT": 3
+    }
+   }
+  },
+  "swarm": {
+   "area": "swarm",
+   "rule": "Survive 30s",
+   "types": [
+    "sw_mite"
+   ],
+   "alive": 10,
+   "gems": 0,
+   "sched": true
+  },
+  "decisiveWaitSec": 781,
+  "result1": [
+   {
+    "title": "You win the duel!",
+    "lines": "Blue (you): standing at the endOrange: out after 463sPvP awards no shards or campaign milestones.",
+    "win": 0,
+    "screen": true
+   },
+   {
+    "title": "Blue wins the duel",
+    "lines": "Blue: standing at the endOrange (you): out after 463sPvP awards no shards or campaign milestones.",
+    "win": 0,
+    "screen": true
+   }
+  ],
+  "buildHits": {
+   "total": 2196,
+   "charmAndFamily": 2,
+   "decisive": [
+    {
+     "f": 27703,
+     "w": 0,
+     "seat": 0,
+     "src": "stomp",
+     "base": 14,
+     "pool": 0.45,
+     "mult": 1.8,
+     "dmg": 25.2,
+     "crit": false,
+     "famPool": 0.45,
+     "trig": [
+      "bully"
+     ],
+     "charms": [
+      "ripple",
+      "bully"
+     ],
+     "fams": [
+      "shade",
+      "ember",
+      "tide"
+     ],
+     "powers": [
+      "first:2",
+      "hot:2",
+      "snuff:1",
+      "flash:2",
+      "kindling:1",
+      "riptide:1"
+     ],
+     "insp": "feet",
+     "target": "spitter",
+     "tid": 570,
+     "hpBefore": 20.9,
+     "kills": true,
+     "baseKills": false,
+     "noCharm": 20.3,
+     "noFamily": 18.9
+    }
+   ],
+   "sampleBoth": [
+    {
+     "f": 24988,
+     "w": 0,
+     "seat": 0,
+     "src": "shove",
+     "base": 9,
+     "pool": 0.45,
+     "mult": 1.8,
+     "dmg": 16.2,
+     "crit": false,
+     "famPool": 0.45,
+     "trig": [
+      "bully"
+     ],
+     "charms": [
+      "ripple",
+      "bully"
+     ],
+     "fams": [
+      "shade",
+      "ember"
+     ],
+     "powers": [
+      "first:2",
+      "hot:2",
+      "snuff:1",
+      "flash:2",
+      "kindling:1"
+     ],
+     "insp": "feet",
+     "target": "grub",
+     "tid": 554,
+     "hpBefore": 11.7,
+     "kills": true,
+     "baseKills": false,
+     "noCharm": 13.1,
+     "noFamily": 12.1
+    },
+    {
+     "f": 27703,
+     "w": 0,
+     "seat": 0,
+     "src": "stomp",
+     "base": 14,
+     "pool": 0.45,
+     "mult": 1.8,
+     "dmg": 25.2,
+     "crit": false,
+     "famPool": 0.45,
+     "trig": [
+      "bully"
+     ],
+     "charms": [
+      "ripple",
+      "bully"
+     ],
+     "fams": [
+      "shade",
+      "ember",
+      "tide"
+     ],
+     "powers": [
+      "first:2",
+      "hot:2",
+      "snuff:1",
+      "flash:2",
+      "kindling:1",
+      "riptide:1"
+     ],
+     "insp": "feet",
+     "target": "spitter",
+     "tid": 570,
+     "hpBefore": 20.9,
+     "kills": true,
+     "baseKills": false,
+     "noCharm": 20.3,
+     "noFamily": 18.9
+    }
+   ],
+   "familyDecisive": [
+    {
+     "f": 17424,
+     "w": 0,
+     "seat": 0,
+     "src": "slash",
+     "base": 16,
+     "pool": 0.3,
+     "mult": 1.3,
+     "dmg": 20.8,
+     "crit": false,
+     "famPool": 0.3,
+     "trig": [],
+     "charms": [],
+     "fams": [
+      "shade",
+      "ember"
+     ],
+     "powers": [
+      "first:1",
+      "hot:2",
+      "snuff:1",
+      "flash:1"
+     ],
+     "insp": "feet",
+     "target": "sw_crawler",
+     "tid": 230,
+     "hpBefore": 19.8,
+     "kills": true,
+     "baseKills": false,
+     "noCharm": 20.8,
+     "noFamily": 16
+    },
+    {
+     "f": 19248,
+     "w": 0,
+     "seat": 0,
+     "src": "slash",
+     "base": 10,
+     "pool": 0.3,
+     "mult": 1.3,
+     "dmg": 13,
+     "crit": false,
+     "famPool": 0.3,
+     "trig": [],
+     "charms": [],
+     "fams": [
+      "shade",
+      "ember"
+     ],
+     "powers": [
+      "first:1",
+      "hot:2",
+      "snuff:1",
+      "flash:1"
+     ],
+     "insp": "feet",
+     "target": "sw_mite",
+     "tid": 308,
+     "hpBefore": 10.9,
+     "kills": true,
+     "baseKills": false,
+     "noCharm": 13,
+     "noFamily": 10
+    }
+   ],
+   "charmDecisive": [
+    {
+     "f": 24601,
+     "w": 0,
+     "seat": 0,
+     "src": "slash",
+     "base": 16,
+     "pool": 1.15,
+     "mult": 2.5,
+     "dmg": 40,
+     "crit": true,
+     "famPool": 0,
+     "trig": [
+      "bully"
+     ],
+     "charms": [
+      "ripple",
+      "bully"
+     ],
+     "fams": [
+      "shade",
+      "ember"
+     ],
+     "powers": [
+      "first:2",
+      "hot:2",
+      "snuff:1",
+      "flash:2",
+      "kindling:1"
+     ],
+     "insp": "feet",
+     "target": "charger",
+     "tid": 546,
+     "hpBefore": 38.4,
+     "kills": true,
+     "baseKills": false,
+     "noCharm": 34.4,
+     "noFamily": 40
+    },
+    {
+     "f": 24773,
+     "w": 0,
+     "seat": 0,
+     "src": "slash",
+     "base": 16,
+     "pool": 0,
+     "mult": 1.35,
+     "dmg": 21.6,
+     "crit": false,
+     "famPool": 0,
+     "trig": [
+      "bully"
+     ],
+     "charms": [
+      "ripple",
+      "bully"
+     ],
+     "fams": [
+      "shade",
+      "ember"
+     ],
+     "powers": [
+      "first:2",
+      "hot:2",
+      "snuff:1",
+      "flash:2",
+      "kindling:1"
+     ],
+     "insp": "feet",
+     "target": "grub",
+     "tid": 547,
+     "hpBefore": 17.8,
+     "kills": true,
+     "baseKills": false,
+     "noCharm": 16,
+     "noFamily": 21.6
+    }
+   ]
+  },
+  "resultButtons": [
+   "Again",
+   "Menu"
+  ],
+  "duel2Link": "null",
+  "seededGold2": {
+   "world": 1,
+   "added": 20,
+   "step": 60,
+   "goldAfter": 24
+  },
+  "result2": [
+   {
+    "title": "You win the duel!",
+    "win": 0,
+    "screen": true
+   },
+   {
+    "title": "Blue wins the duel",
+    "win": 0,
+    "screen": true
+   }
+  ],
+  "medicHeals": "on (test aid)"
+ },
+ "shots": [
+  "/home/user/runs/w2/01-host-opening-inspiration.png",
+  "/home/user/runs/w2/01-guest-opening-inspiration.png",
+  "/home/user/runs/w2/02-guest-crawl-room.png",
+  "/home/user/runs/w2/03-host-shop-before-buying.png",
+  "/home/user/runs/w2/04-host-bought-visitor-pass.png",
+  "/home/user/runs/w2/05-guest-hurt-enemy-before-entry.png",
+  "/home/user/runs/w2/06-host-view-invading.png",
+  "/home/user/runs/w2/06-guest-view-invaded.png",
+  "/home/user/runs/w2/08-host-home-after-retreat.png",
+  "/home/user/runs/w2/08-guest-run-continues.png",
+  "/home/user/runs/w2/08b-host-mothlight-hollow.png",
+  "/home/user/runs/w2/09-host-result.png",
+  "/home/user/runs/w2/09-guest-result.png",
+  "/home/user/runs/w2/10-duel2-host-invaded.png",
+  "/home/user/runs/w2/10-duel2-guest-invading.png",
+  "/home/user/runs/w2/11-duel2-host-result.png",
+  "/home/user/runs/w2/11-duel2-guest-result.png"
+ ],
+ "notes": [
+  "hurt read 1: [[54,\"grub\",31.8,38]]",
+  "hurt read again just before leaving: [[54,\"grub\",31.8,38]]"
+ ]
+}

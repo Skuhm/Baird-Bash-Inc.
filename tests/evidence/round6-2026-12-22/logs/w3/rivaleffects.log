@@ -1,0 +1,10 @@
+Error: EISDIR: illegal operation on a directory, open '/home/user/runs/w3'
+    at Object.writeFileSync (node:fs:2430:20)
+    at /home/user/baird-bash-inc./tests/rival-effects.cjs:183:6
+    at runNextTicks (node:internal/process/task_queues:64:5)
+    at process.processTimers (node:internal/timers:518:9) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'open',
+  path: '/home/user/runs/w3'
+}

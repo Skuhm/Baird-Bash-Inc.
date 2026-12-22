@@ -1,0 +1,631 @@
+{
+ "checks": [
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "the room host picks the mode in the lobby",
+   "ok": true,
+   "info": "Your codeSBHEUp to 3 friends open this game on their phone or computer and tap Play with Friends!, then Co-op run · online, then Join with a code. They type this code and tap Join.1 of 4 players: you (host). Waiting for friends…Start when you are ready. Friends who join during a run come in at the n"
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "every browser joined the room by its code (2 players, bots off)",
+   "ok": true
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "the lobby explains co-op: one run, own build, picks, gold and shop, no friendly fire",
+   "ok": true
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "both browsers start the same co-op run at the campaign crossroads, no match engine, no practice room",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "mw": false,
+     "scene": "hub",
+     "ps": 2,
+     "practice": false
+    },
+    {
+     "me": 1,
+     "mw": false,
+     "scene": "hub",
+     "ps": 2,
+     "practice": false
+    }
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "both browsers agree on the whole run at every sample",
+   "ok": true,
+   "info": [
+    true,
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "every sample was final (the same 64 steps later), every run compared on two browsers or more, each page's own run fully recorded and played with the inputs received, and the next state check of every run agreed on both browsers",
+   "ok": true,
+   "info": [
+    [
+     true,
+     false,
+     true,
+     []
+    ],
+    [
+     true,
+     false,
+     true,
+     []
+    ],
+    [
+     true,
+     false,
+     true,
+     []
+    ],
+    [
+     true,
+     false,
+     true,
+     []
+    ],
+    [
+     true,
+     false,
+     true,
+     []
+    ]
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "the run moved through rooms together (room transitions on both browsers)",
+   "ok": true,
+   "info": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "each player made their own picks: different builds",
+   "ok": false,
+   "info": [
+    {
+     "insp": "feet",
+     "gold": 7,
+     "pw": 0,
+     "ch": 0,
+     "pwk": "",
+     "chk": ""
+    },
+    {
+     "insp": "feet",
+     "gold": 7,
+     "pw": 0,
+     "ch": 0,
+     "pwk": "",
+     "chk": ""
+    }
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "the guest answered picks on their own screen",
+   "ok": true,
+   "info": [
+    {
+     "picks": 1,
+     "uis": {
+      "pick": 3,
+      "wait": 47,
+      "shop": 3
+     },
+     "err": null
+    },
+    {
+     "picks": 1,
+     "uis": {
+      "pick": 3,
+      "wait": 351,
+      "shop": 4
+     },
+     "err": null
+    }
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "name": "no desync, no error, no page error",
+   "ok": true,
+   "info": [
+    {
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": false,
+     "errors": 0
+    },
+    {
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": false,
+     "errors": 0
+    }
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "test aid",
+   "v": "medic on: heroes below 60% health are healed every 2 s on every browser at the same step"
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "samples",
+   "v": [
+    [
+     "hub",
+     null,
+     0,
+     0,
+     0,
+     [
+      {
+       "insp": "feet",
+       "gold": 4,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 4,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     0,
+     1,
+     0,
+     [
+      {
+       "insp": "feet",
+       "gold": 4,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 4,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     0,
+     1,
+     0,
+     [
+      {
+       "insp": "feet",
+       "gold": 4,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 4,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     0,
+     1,
+     0,
+     [
+      {
+       "insp": "feet",
+       "gold": 6,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 6,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      }
+     ]
+    ],
+    [
+     "room",
+     null,
+     0,
+     1,
+     0,
+     [
+      {
+       "insp": "feet",
+       "gold": 7,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      },
+      {
+       "insp": "feet",
+       "gold": 7,
+       "pw": 0,
+       "ch": 0,
+       "pwk": "",
+       "chk": ""
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "simulations of each sampled step per page [runs, of them predicted]",
+   "v": [
+    [
+     [
+      3,
+      2
+     ],
+     [
+      1,
+      0
+     ]
+    ],
+    [
+     [
+      1,
+      0
+     ],
+     [
+      1,
+      1
+     ]
+    ],
+    [
+     [
+      1,
+      0
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    [
+     [
+      1,
+      0
+     ],
+     [
+      3,
+      3
+     ]
+    ],
+    [
+     [
+      2,
+      1
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "each sample's later reread, used against received inputs, and the next state check",
+   "v": [
+    {
+     "F": 476,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 2,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      ""
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    },
+    {
+     "F": 856,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 2,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      ""
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    },
+    {
+     "F": 1192,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 2,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      ""
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    },
+    {
+     "F": 1488,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 2,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      ""
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    },
+    {
+     "F": 1672,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 2,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      ""
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    }
+   ]
+  },
+  {
+   "section": "Co-op, 2 browsers",
+   "k": "pilots",
+   "v": [
+    {
+     "picks": 1,
+     "uis": {
+      "pick": 3,
+      "wait": 47,
+      "shop": 3
+     },
+     "err": null
+    },
+    {
+     "picks": 1,
+     "uis": {
+      "pick": 3,
+      "wait": 351,
+      "shop": 4
+     },
+     "err": null
+    }
+   ]
+  }
+ ],
+ "shots": [
+  "/home/user/runs/w11/modescoop/coop-01-host-opening.png",
+  "/home/user/runs/w11/modescoop/coop-01-guest-opening.png",
+  "/home/user/runs/w11/modescoop/coop-02-host-later.png",
+  "/home/user/runs/w11/modescoop/coop-02-guest-later.png"
+ ],
+ "modes": {
+  "coop": {
+   "first": {
+    "scene": "hub",
+    "area": null,
+    "step": 0,
+    "roomN": 0,
+    "won": 0,
+    "ui": null,
+    "en": 0,
+    "heroes": [
+     [
+      null,
+      100,
+      "",
+      -3.3,
+      -7.7
+     ],
+     [
+      null,
+      100,
+      "",
+      -3,
+      -7.7
+     ]
+    ],
+    "builds": [
+     {
+      "insp": "feet",
+      "gold": 4,
+      "pw": 0,
+      "ch": 0,
+      "pwk": "",
+      "chk": ""
+     },
+     {
+      "insp": "feet",
+      "gold": 4,
+      "pw": 0,
+      "ch": 0,
+      "pwk": "",
+      "chk": ""
+     }
+    ]
+   },
+   "last": {
+    "scene": "room",
+    "area": null,
+    "step": 0,
+    "roomN": 1,
+    "won": 0,
+    "ui": null,
+    "en": 3,
+    "heroes": [
+     [
+      null,
+      67,
+      "",
+      1.6,
+      -2.9
+     ],
+     [
+      null,
+      63,
+      "",
+      4.3,
+      3.4
+     ]
+    ],
+    "builds": [
+     {
+      "insp": "feet",
+      "gold": 7,
+      "pw": 0,
+      "ch": 0,
+      "pwk": "",
+      "chk": ""
+     },
+     {
+      "insp": "feet",
+      "gold": 7,
+      "pw": 0,
+      "ch": 0,
+      "pwk": "",
+      "chk": ""
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,43 @@
+fatal: invalid object name '245094b'.
+node:child_process:991
+    throw err;
+    ^
+
+Error: Command failed: git show 245094b:index.html
+fatal: invalid object name '245094b'.
+
+    at genericNodeError (node:internal/errors:983:15)
+    at wrappedFn (node:internal/errors:537:14)
+    at checkExecSyncError (node:child_process:916:11)
+    at execSync (node:child_process:988:15)
+    at Object.<anonymous> (/home/user/baird-bash-inc./tests/battle-equiv.cjs:11:18)
+    at Module._compile (node:internal/modules/cjs/loader:1781:14)
+    at Object..js (node:internal/modules/cjs/loader:1913:10)
+    at Module.load (node:internal/modules/cjs/loader:1505:32)
+    at Function._load (node:internal/modules/cjs/loader:1309:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19) {
+  status: 128,
+  signal: null,
+  output: [
+    null,
+    Buffer(0) [Uint8Array] [],
+    Buffer(38) [Uint8Array] [
+      102, 97, 116,  97, 108, 58,  32, 105, 110,
+      118, 97, 108, 105, 100, 32, 111,  98, 106,
+      101, 99, 116,  32, 110, 97, 109, 101,  32,
+       39, 50,  52,  53,  48, 57,  52,  98,  39,
+       46, 10
+    ]
+  ],
+  pid: 14890,
+  stdout: Buffer(0) [Uint8Array] [],
+  stderr: Buffer(38) [Uint8Array] [
+    102, 97, 116,  97, 108, 58,  32, 105, 110,
+    118, 97, 108, 105, 100, 32, 111,  98, 106,
+    101, 99, 116,  32, 110, 97, 109, 101,  32,
+     39, 50,  52,  53,  48, 57,  52,  98,  39,
+     46, 10
+  ]
+}
+
+Node.js v22.24.0

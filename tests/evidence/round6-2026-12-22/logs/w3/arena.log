@@ -1,0 +1,48 @@
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P1|P2, P1|P3, P1|P2b, P1|P1b, P2|P3, P2|P2b, P1b|P2, P2b|P3, P1b|P3, P1b|P2b
+ok   the room host can pick Arena
+ok   the host sees Arena's rules before the start
+ok   Arena has no invasion toggle
+ok   Arena will not start alone
+ok   the friends see the Arena rules
+ok   every client starts the Arena: one shared map, three heroes, no practice room or old wave battle
+ok   the map is the same on every client
+ok   four sectors, four different zones from the pool
+ok   each hero starts in their own sector's outer room
+ok   each played sector's outer room holds its own zone's foes
+ok   the three outer rooms are three different encounters
+ok   the empty fourth seat's sector stays shut (no foes)
+ok   the center has its boss configuration: one boss with all four zones, or two zone champions
+ok   the center bosses stand in the center
+ok   the match bar names the Arena, the locks and each player's zone
+ok   an early rush reaches the center: P2 walked from their outer room through their inner room into the center
+ok   walking into the inner room woke its encounter: the zone's inner-room foes and a mini boss
+ok   the mini boss guards the door from the inner room to the center
+ok   the center boss fights at once when a hero walks in (not idle, past its intro)
+ok   foes in a sector nobody stands in wait: P2's own rooms idle while P2 is in the center
+ok   a rival sector stays shut while a center boss lives: a move into P1's sector is undone on every client
+ok   each zone's hazard runs in its own rooms while their owner stands there
+ok   the center throws the four zones' hazards in turn while a hero is in there
+ok   walking at another sector's door from the center stops at the door
+ok   ArenaRules: P2 in the center cannot hit P3 in their own sector
+ok   clearing the outer room offers its owner one pick of exactly three powers
+ok   the pick reaches every client (one more power) and the milestone is claimed once
+ok   P1's inner room holds the zone's inner-room foes and the mini boss
+ok   P2's and P1's inner rooms are different encounters
+ok   the mini boss gives its own pick of exactly three
+ok   a friend's milestone opens a pick of exactly three on their own screen
+ok   three milestones, three picks for P1; one for P3; the same on every client
+FAIL with both in the center, P1 and P2 can hurt each other (ArenaRules and the game agree)  ["center","center"]
+ERROR Error: timeout waiting for contested pick |     at until (/home/user/baird-bash-inc./tests/net-lab.cjs:561:9) |     at async /home/user/baird-bash-inc./tests/arena.cjs:216:5
+network links: {"P1|P2":{"sent":2631,"lost":51,"relay":0,"n":2580,"min":48.01221397268464,"max":71.99396956451007,"sum":155098.81031599335,"mean":60.12},"P1|P3":{"sent":2625,"lost":53,"relay":0,"n":2572,"min":48.004052385786515,"max":71.98524255601991,"sum":154060.5487729312,"mean":59.9}}
+ok   network profile {"lat":60,"jitter":12,"loss":0.02} in force on every link the test used (no traffic on the default link; simulated losses 104)
+{
+ "passed": 33,
+ "failed": 1,
+ "errors": [
+  "Error: timeout waiting for contested pick |     at until (/home/user/baird-bash-inc./tests/net-lab.cjs:561:9) |     at async /home/user/baird-bash-inc./tests/arena.cjs:216:5"
+ ],
+ "notes": [
+  "start: {\"zones\":[\"swarm\",\"crucible\",\"crawl\",\"bullet\"],\"bosses\":[[\"swarm\",\"crucible\",\"crawl\",\"bullet\"]]}",
+  "state: [{\"f\":3691,\"ok\":3684,\"fin\":false,\"err\":\"\",\"ui\":null,\"gp\":0,\"area\":\"arena\",\"hud\":\"Arena · every sector open · last one standing winsBlue (you) Mothlight Hollow · Orange The Crucible out · Green The CrawlYour picks: ✓ outer room ✓ inner room ✓ mini boss\"},{\"f\":3689,\"ok\":3668,\"fin\":false,\"err\":\"\",\"ui\":null,\"gp\":0,\"area\":\"arena\",\"hud\":\"Arena · every sector open · last one standing winsBlue Mothlight Hollow · Orange (you) The Crucible out · Green The CrawlYou are out of the match. You can watch until it ends.\"},{\"f\":3690,\"ok\":3680,\"fin\":false,\"err\":\"\",\"ui\":null,\"gp\":0,\"area\":\"arena\",\"hud\":\"Arena · every sector open · last one standing winsBlue Mothlight Hollow · Orange The Crucible out · Green (you) The CrawlYour picks: ✓ outer room · inner room · mini boss\"}]"
+ ]
+}

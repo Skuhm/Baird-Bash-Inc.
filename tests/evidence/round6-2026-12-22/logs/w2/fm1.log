@@ -1,0 +1,88 @@
+PASS input control, held: the firing step's own input held counts as one shot, the observation not void
+PASS input control, released: the firing step's own input released counts no shot and is reported as fired without the shot held
+PASS input control, missing: the firing step's own input missing counts no shot (the held step before does not stand in) and voids the observation
+PASS input control, missing: a moved last-shot time with the step's own input missing voids a withheld-input observation (unknown), never passes it
+PASS Duel after a confirmed shot, next input true is judged on its own step
+PASS Duel after a confirmed shot, next input false is judged on its own step
+PASS Duel after a confirmed shot, next input null is judged on its own step
+PASS solo after a confirmed shot, next input true is judged on its own step
+PASS solo after a confirmed shot, next input false is judged on its own step
+PASS solo after a confirmed shot, next input null is judged on its own step
+PASS match control: two windows taken under the same conditions are compared
+PASS match control: a different heading (4 against 10, as in the independent run) is refused with its reason, never compared
+PASS match control: a different start is refused with its reason, never compared
+PASS match control: a different kit is refused with its reason, never compared
+PASS match control: a different floor is refused with its reason, never compared
+PASS match control: a different room is refused with its reason, never compared
+PASS match control: a shorter accepted duration is refused with its reason, never compared
+PASS match control: a dash is refused with its reason, never compared
+PASS match control: a start not from rest is refused with its reason, never compared
+PASS match control: a stick that wandered is refused with its reason, never compared
+PASS match control: a window that met a table is refused with its reason, never compared
+PASS match control: a knock-back during the window is refused with its reason, never compared
+PASS match control: the after-shot slowdown during the window is refused with its reason, never compared
+PASS match control: a foe's body within 0.35 is refused with its reason, never compared
+PASS the unmodified trace matches itself
+PASS refuse skipped frame with the row count unchanged
+PASS refuse duplicate frame with the row count unchanged
+PASS refuse mid-window stun with the row count unchanged
+PASS refuse world switch with the row count unchanged
+PASS refuse seat switch with the row count unchanged
+PASS refuse run switch with the row count unchanged
+PASS refuse time jump with the row count unchanged
+PASS refuse unequal elapsed time even with 30 inputs
+PASS ignore a status after the measured window
+PASS match control: move() reads a plain window as not pushed
+PASS match control: move() marks a knock-back on one step as pushed, and matched() refuses it
+PASS match control: move() marks the after-shot slowdown on one step as pushed, and matched() refuses it
+PASS match control: move() marks a foe within 0.35 on one step as pushed, and matched() refuses it
+PASS Round 4 control: the retest's four reader checks give true, false, false, false (unchanged pair, room from row 12, floors at different steps, both pinned)
+PASS Round 4 control: a hero pinned against a wall from the first step (30 accepted inputs, 0.500 s, no displacement) reads as not clear, with no forward movement
+PASS Round 4 control: both heroes pinned against walls is refused, never compared
+PASS Round 4 control: one hero pinned against a wall is refused, never compared
+PASS Round 4 control: one hero stationary with no wall recorded (zero displacement and zero speed) is refused, never compared
+PASS Round 4 control: a hero slid along a wall (stick 45 degrees off its travel) reads as not clear
+PASS Round 4 control: a hero slid along a wall is refused, never compared
+PASS Round 4 control: a hero stopped by a table halfway reads as not clear (steps with no progress, contact, fallen speed)
+PASS Round 4 control: a hero stopped halfway is refused, never compared
+PASS Round 4 control: a hero rubbing a wall from the start reads as not clear (contact on every step)
+PASS Round 4 control: a hero substantially obstructed from the start is refused, never compared
+PASS Round 4 control: a hero with one step of no progress at offset 12 is refused, never compared
+PASS Round 4 control: a hero walking freely at 60 % speed (a real slowdown, not an obstruction) is compared
+PASS Round 4 control: room changed from row 12 in the solo trace is refused, never compared
+PASS Round 4 control: room changed on row 12 alone is refused, never compared
+PASS Round 4 control: room changed only after the measured interval (rows 31-32) is compared
+PASS Round 4 control: area changed from row 12 in the solo trace is refused, never compared
+PASS Round 4 control: area changed on row 12 alone is refused, never compared
+PASS Round 4 control: area changed only after the measured interval (rows 31-32) is compared
+PASS Round 4 control: kit changed from row 12 in the solo trace is refused, never compared
+PASS Round 4 control: kit changed on row 12 alone is refused, never compared
+PASS Round 4 control: kit changed only after the measured interval (rows 31-32) is compared
+PASS Round 4 control: sp changed from row 12 in the solo trace is refused, never compared
+PASS Round 4 control: sp changed on row 12 alone is refused, never compared
+PASS Round 4 control: sp changed only after the measured interval (rows 31-32) is compared
+PASS Round 4 control: a status, a wall contact, a floor change and a knock-back only after the measured interval is compared
+PASS Round 4 control: floors 0 and 1 met at different steps (the same set of floor heights) is refused, never compared
+PASS Round 4 control: the same floor change at the same step on both is compared
+PASS Round 4 control: a dash on one step inside the window is refused, never compared
+PASS Round 4 control: the shot held on one step inside the window is refused, never compared
+PASS match control: the old comparison accepted the unmatched heading 4 against 10 pair (the weakness repaired)
+PASS setup: both heroes are in Barrage Halls with the count-in over
+PASS fresh magazine: a shot held 24 steps is confirmed in the settled record (own last-shot time moved, zone counter up, own shot in flight)
+PASS reload spanning the old interval: the old measure (lower ammo or more generic projectiles) says no shot; the settled record confirms the shot
+PASS withheld input: no shot is confirmed over 120 steps while enemy shots are in flight (they never count)
+PASS reversed seat: a shot held by the other seat is confirmed for that seat in its own run, and none for the first seat in that window
+PASS movement setup: a straight line clear of tables and walls for both heroes
+PASS movement: both windows are clear and from rest; their speeds against each hero's own game speed agree within 5 %
+PASS movement negative control: a hero whose movement is cut by a quarter reads as a speed difference over 5 %
+PASS movement negative control: a hero pushed into the room's edge is reported as not a clear window (so it is never compared)
+PASS movement negative control (Round 4, settled record): a hero pinned from the first step reads as not clear, twice (no forward progress, touching), and the pair is refused
+PASS no game errors
+BUILD /home/user/baird-bash-inc./index.html sha256 473142ca5f16a6b054aeeed22b16c98e4434a9c008b53538d30443280d70485d
+PASS solo control: 30 steps of stick from rest on a clear line read the same speed against the game's speed as the Duel's settled record (within 2 %)
+PASS solo control: a held shot is confirmed and nothing fires without the shot held
+TEST AID: solo wall control puts the hero on open floor 1.5 from a wall, heading 4 {"i":4,"x":6.300000000000001,"z":4,"mx":1,"mz":0}
+PASS solo wall control (Round 4): two windows walking into a wall (30 inputs, 0.500 s, no ground gained along the stick) are not clear and are never compared
+PASS out-of-step check: the Barrage core's hit jolt (eased by each screen as it draws) is not compared; a real change (its health) still is
+PASS solo control: no game errors
+ALL PASS 85/85

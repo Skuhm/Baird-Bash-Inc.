@@ -1,0 +1,13 @@
+BUILD /home/user/ctl/c474f7d7/index.html sha256 81c733f2be5885994f43a06f1da184e5ba82b63baa9e7ec2f5d624a431bc7868
+DEST blank (about:blank)
+PASS Z2 Chromium: with no account and both keys refused, a won run's confirmed credits are unsaved, and leaving after a click shows the browser's leave-page question; staying keeps them
+PASS Z2 Chromium: storage restored right after a failed retry: the page saved the credits by itself with its next retry (observed within that retry's own delay), and leaving then shows no question and arrives at the destination
+PASS Z2 Chromium: after two reloads the win, the boss payout and its defeat record are stored once, nothing waiting
+page.goto: Timeout 30000ms exceeded.
+Call log:
+[2m  - navigating to "http://127.0.0.1:44879/", waiting until "load"[22m
+
+    at acctPage (/home/user/ctl/c474f7d7/tests/save-guard-browser.cjs:144:15)
+    at /home/user/ctl/c474f7d7/async /home/user/ctl/c474f7d7/tests/save-guard-browser.cjs:150:18 {
+  name: 'TimeoutError'
+}

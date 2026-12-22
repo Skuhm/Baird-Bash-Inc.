@@ -1,0 +1,447 @@
+{
+ "mode": "final",
+ "checks": [
+  {
+   "name": "no practice, no old arena: every client starts at the campaign crossroads",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "duel",
+     "team": [
+      0,
+      1
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "duel",
+     "team": [
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the two runs built different characters",
+   "ok": true,
+   "info": {
+    "P1": {
+     "insp": "feet",
+     "fams": [
+      "shade",
+      "tide"
+     ],
+     "charms": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "maxHp": 100
+    },
+    "P2": {
+     "insp": "veil",
+     "fams": [],
+     "charms": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "maxHp": 100
+    }
+   }
+  },
+  {
+   "name": "the first side to finish waits for the other",
+   "ok": true,
+   "info": "Duel · invasions on · final fight when every side finishesOrange · 0 zones · you · 0 zonesYou cleared your run. You wait here until the other sides finish or fall."
+  },
+  {
+   "name": "both builds meet in the final confrontation, the same on both clients",
+   "ok": true,
+   "info": {
+    "heroes": [
+     [
+      0,
+      {
+       "insp": "feet",
+       "fams": [
+        "shade",
+        "tide"
+       ],
+       "charms": [
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "maxHp": 100
+      }
+     ],
+     [
+      1,
+      {
+       "insp": "veil",
+       "fams": [],
+       "charms": [
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "maxHp": 100
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "name": "each fighter brings the build from their own run",
+   "ok": true,
+   "info": {
+    "builds": {
+     "heroes": [
+      [
+       0,
+       {
+        "insp": "feet",
+        "fams": [
+         "shade",
+         "tide"
+        ],
+        "charms": [
+         null,
+         null,
+         null,
+         null,
+         null
+        ],
+        "maxHp": 100
+       }
+      ],
+      [
+       1,
+       {
+        "insp": "veil",
+        "fams": [],
+        "charms": [
+         null,
+         null,
+         null,
+         null,
+         null
+        ],
+        "maxHp": 100
+       }
+      ]
+     ]
+    },
+    "atFinish": {
+     "P1": {
+      "insp": "feet",
+      "fams": [
+       "shade",
+       "tide"
+      ],
+      "charms": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "maxHp": 100
+     },
+     "P2": {
+      "insp": "veil",
+      "fams": [],
+      "charms": [
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "maxHp": 100
+     }
+    }
+   }
+  },
+  {
+   "name": "both clients agree P1 won the final",
+   "ok": true,
+   "info": [
+    {
+     "seat": 0,
+     "title": "You win the duel!",
+     "win": 0,
+     "out": [
+      1
+     ]
+    },
+    {
+     "seat": 1,
+     "title": "Blue wins the duel",
+     "win": 0,
+     "out": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "no out of sync on any client",
+   "ok": true,
+   "info": [
+    [
+     0,
+     "",
+     null
+    ],
+    [
+     0,
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "name": "network profile {\"lat\":60,\"jitter\":12,\"loss\":0.02} in force on every link the test used (no traffic on the default link; simulated losses 13)",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "profile": "normal",
+    "inForce": true,
+    "open": true,
+    "unconfigured": [],
+    "unconfiguredTraffic": [],
+    "undeclared": [],
+    "cuts": [],
+    "before": [],
+    "own": {
+     "sent": 1021,
+     "lost": 13,
+     "n": 1008,
+     "min": 48.023415380485446,
+     "max": 71.98400317790919
+    },
+    "pairs": {
+     "P1|P2": {
+      "sent": 1021,
+      "lost": 13,
+      "n": 1008,
+      "min": 48.023415380485446,
+      "max": 71.98400317790919,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P3": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P3": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P3|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     }
+    },
+    "lossOk": true,
+    "delayOk": true,
+    "range": [
+     48,
+     72
+    ],
+    "stats": {
+     "P1|P2": {
+      "sent": 1021,
+      "lost": 13,
+      "relay": 0,
+      "n": 1008,
+      "min": 48.023415380485446,
+      "max": 71.98400317790919,
+      "sum": 60728.279127090085,
+      "mean": 60.25
+     }
+    }
+   }
+  }
+ ],
+ "errors": [],
+ "notes": [],
+ "ev": {
+  "builds": {
+   "P1": {
+    "insp": "feet",
+    "fams": [
+     "shade",
+     "tide"
+    ],
+    "charms": [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "maxHp": 100
+   },
+   "P2": {
+    "insp": "veil",
+    "fams": [],
+    "charms": [
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "maxHp": 100
+   }
+  },
+  "final": {
+   "builds": {
+    "heroes": [
+     [
+      0,
+      {
+       "insp": "feet",
+       "fams": [
+        "shade",
+        "tide"
+       ],
+       "charms": [
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "maxHp": 100
+      }
+     ],
+     [
+      1,
+      {
+       "insp": "veil",
+       "fams": [],
+       "charms": [
+        null,
+        null,
+        null,
+        null,
+        null
+       ],
+       "maxHp": 100
+      }
+     ]
+    ]
+   },
+   "atFinish": {
+    "P1": {
+     "insp": "feet",
+     "fams": [
+      "shade",
+      "tide"
+     ],
+     "charms": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "maxHp": 100
+    },
+    "P2": {
+     "insp": "veil",
+     "fams": [],
+     "charms": [
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "maxHp": 100
+    }
+   }
+  },
+  "result": [
+   {
+    "seat": 0,
+    "title": "You win the duel!",
+    "win": 0,
+    "out": [
+     1
+    ]
+   },
+   {
+    "seat": 1,
+    "title": "Blue wins the duel",
+    "win": 0,
+    "out": [
+     1
+    ]
+   }
+  ]
+ }
+}

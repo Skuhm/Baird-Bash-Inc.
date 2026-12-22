@@ -1,0 +1,30 @@
+PASS the host has a button for each setting (powers, power rewards, Workshop, fights); PvPvE has no fight schedule; Arena keeps its own rules but has the Workshop switch
+PASS the start packet keeps valid settings and replaces anything else with the normal ones (Workshop on)
+PASS a guest reads the host's settings from the room, and an older host's room reads as the normal settings
+PASS the match and every run hold the host's settings
+PASS the rules before play name the power limit, the rewards, the Workshop, the schedule, waiting and the forfeit
+PASS Teams is strictly two against two
+PASS Play with Friends describes shared and separate runs as they are
+PASS Normal: each power stops at its own cap
+PASS Balanced: one rank of each power, and a level-up reward offers new powers instead
+PASS Unrestricted: a power with ranks stacks past its usual cap up to the provisional six, and no further
+PASS Base kits: no power card is offered and a granted rank does nothing
+PASS Choose: a power reward shows every eligible power
+PASS Random: a power reward gives one eligible power with no pick screen
+PASS Earn on Hit: a power reward pays the usual 8 gold and grants no power
+PASS Earn on Hit: each hit on a rival hero gives one power level, up to the provisional six per hero
+PASS Workshop off: no hero has any rank, the host included
+PASS each hero in a shared PvP run has their own Second Wind (one hero's revive does not spend the other's)
+PASS a resident friend starts with the same Workshop as the run's own hero (Lucky Start, starting charm), in PvP as in co-op (tests/batch4.cjs plays it)
+PASS a side that clears a zone goes to the checkpoint: its hero is written down, its run waits with nobody home
+PASS the match bar shows the waiting side and every side's cleared zones
+PASS a run whose side waits at the checkpoint cannot be invaded (the visit is turned away, the ticket kept)
+PASS when every side still running has reached it, the round starts with both heroes at full health
+PASS a knockout in the round takes nobody out of the match
+PASS everyone goes home exactly as they left (the winner at the 37 health they left with); nobody is out
+PASS the round's winner gets a normal power pick at home; the other side does not
+PASS a side that has been to a checkpoint does not go back for the same zone
+PASS the match bar shows each side's progress
+PASS no page errors
+
+all 28 passed

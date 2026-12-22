@@ -1,0 +1,62 @@
+   20s ok   [Co-op, 2 browsers] the room host picks the mode in the lobby
+   33s ok   [Co-op, 2 browsers] every browser joined the room by its code (2 players, bots off)
+   33s ok   [Co-op, 2 browsers] the lobby explains co-op: one run, own build, picks, gold and shop, no friendly fire
+   33s ok   [Co-op, 2 browsers] both browsers start the same co-op run at the campaign crossroads, no match engine, no practice room
+   59s note [Co-op, 2 browsers] test aid: "medic on: heroes below 60% health are healed every 2 s on every browser at the same step"
+  196s note [Co-op, 2 browsers] samples: [["room",null,0,1,0,[{"insp":"feet","gold":4,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":4,"pw":0,"ch":0,"pwk":"","chk":""}]],["room",null,0,1,0,[{"insp":"feet","gold":4,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":4,"pw":0,"ch":0,"pwk":"","chk":""}]],["room",null,0,1,0,[{"insp":"feet","gold":5,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":5,"pw":0,"ch":0,"pwk":"","ch
+  196s note [Co-op, 2 browsers] simulations of each sampled step per page [runs, of them predicted]: [[[1,0],[1,1]],[[1,1],[1,0]],[[3,2],[1,0]],[[1,0],[2,1]],[[4,3],[1,0]]]
+  196s ok   [Co-op, 2 browsers] both browsers agree on the whole run at every sample
+  196s note [Co-op, 2 browsers] each sample's later reread, used against received inputs, and the next state check: [{"F":576,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":2,"same":true}],"singles":[[],[]],"absent":[],"exempt":["",""],"checks":1,"compared":1,"checkMissing":[]},{"F":948,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":2,"same":true}],"singles":[[],[]],"absent":[],"exempt":["",""],"checks":1,"compared":1,"check
+  196s ok   [Co-op, 2 browsers] every sample was final (the same 64 steps later), every run compared on two browsers or more, each page's own run fully recorded and played with the inputs received, and the next state check of every run agreed on both browsers
+  196s FAIL [Co-op, 2 browsers] the run moved through rooms together (room transitions on both browsers) [[0,1,0],[0,1,0]]
+  196s FAIL [Co-op, 2 browsers] each player made their own picks: different builds [{"insp":"feet","gold":8,"pw":0,"ch":0,"pwk":"","chk":""},{"insp":"feet","gold":8,"pw":0,"ch":0,"pwk":"","chk":""}]
+  196s note [Co-op, 2 browsers] pilots: [{"picks":1,"uis":{"pick":3,"wait":13,"shop":2},"err":null},{"picks":1,"uis":{"pick":3,"wait":384,"shop":1},"err":null}]
+  196s ok   [Co-op, 2 browsers] the guest answered picks on their own screen
+  219s ok   [Co-op, 2 browsers] no desync, no error, no page error
+  239s ok   [3-way, 3 browsers] the room host picks the mode in the lobby
+  261s ok   [3-way, 3 browsers] every browser joined the room by its code (3 players, bots off)
+  261s ok   [3-way, 3 browsers] three independent runs, each browser in its own run, at the crossroads
+  261s note [3-way, 3 browsers] test aid: "medic on: heroes below 60% health are healed every 2 s on every browser at the same step"
+  342s ok   [3-way, 3 browsers] every browser agrees on all three runs at every sample
+  342s note [3-way, 3 browsers] each sample's later reread, used against received inputs, and the next state check: [{"F":144,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":3,"same":true},{"w":1,"n":3,"same":true},{"w":2,"n":3,"same":true}],"singles":[[],[]],"absent":[],"exempt":["","",""],"checks":3,"compared":3,"checkMissing":[]},{"F":484,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":3,"same":true},{"w":1,"n":3,"same":tru
+  342s ok   [3-way, 3 browsers] every sample was final (the same 64 steps later), every run compared on two browsers or more, each page's own run fully recorded and played with the inputs received, and the next state check of every run agreed on every browser
+  342s note [3-way, 3 browsers] runs: [[0,"area","swarm",0,10],[1,"room",null,0,3],[2,"area","bullet",0,4]]
+  342s ok   [3-way, 3 browsers] the runs went their own ways (not all in the same place)
+  358s ok   [3-way, 3 browsers] no desync, no error, no page error
+  378s ok   [PvPvE, 3 browsers] the room host picks the mode in the lobby
+  398s ok   [PvPvE, 3 browsers] every browser joined the room by its code (3 players, bots off)
+  398s ok   [PvPvE, 3 browsers] one shared run for all three browsers
+  399s note [PvPvE, 3 browsers] test aid: "medic on: heroes below 60% health are healed every 2 s on every browser at the same step"
+  461s ok   [PvPvE, 3 browsers] every browser agrees on the shared run at every sample
+  461s note [PvPvE, 3 browsers] each sample's later reread, used against received inputs, and the next state check: [{"F":168,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":3,"same":true}],"singles":[[],[]],"absent":[],"exempt":["","",""],"checks":1,"compared":1,"checkMissing":[]},{"F":500,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":3,"same":true}],"singles":[[],[]],"absent":[],"exempt":["","",""],"checks":1,"compared":1,
+  461s ok   [PvPvE, 3 browsers] every sample was final (the same 64 steps later), every run compared on two browsers or more, each page's own run fully recorded and played with the inputs received, and the next state check of every run agreed on every browser
+  461s note [PvPvE, 3 browsers] run: {"w":0,"scene":"room","area":null,"step":0,"room":0,"ui":null,"en":0,"heroes":[[0,0,100,"",-0.7,9.8],[1,0,100,"",0.7,9.8],[2,0,100,"",0.7,9.8]]}
+  470s ok   [PvPvE, 3 browsers] no desync, no error, no page error
+  483s ok   [Possession, 3 browsers] the room host picks the mode in the lobby
+  499s ok   [Possession, 3 browsers] every browser joined the room by its code (3 players, bots off)
+  500s ok   [Possession, 3 browsers] Possession starts in the real dungeon with P1 as the hero on every browser
+  642s ok   [Possession, 3 browsers] every browser agrees on the dungeon and the roles at every sample, each sample final, fully recorded and with agreeing state checks
+  642s note [Possession, 3 browsers] each sample's later reread, used against received inputs, and the next state check: [{"F":108,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":3,"same":true}],"singles":[[],[]],"absent":[],"exempt":["","no hero","no hero"],"checks":1,"compared":1,"checkMissing":[]},{"F":420,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":3,"same":true}],"singles":[[],[]],"absent":[],"exempt":["","no hero","no her
+  642s ok   [Possession, 3 browsers] a spirit took control of a live foe in the dungeon (the same foe on every browser)
+  642s note [Possession, 3 browsers] role transfer by a rival's killing blow: "none happened in this time (the jsdom suite tests/possession.cjs covers it with a test aid)"
+  642s ok   [Possession, 3 browsers] no desync, no error, no page error
+  658s ok   [Arena, 3 browsers] the room host picks the mode in the lobby
+  675s ok   [Arena, 3 browsers] every browser joined the room by its code (3 players, bots off)
+  707s ok   [Arena, 3 browsers] one round map on every browser: four sectors of different zones, the center bosses, each hero in their own outer room
+  723s note [Arena, 3 browsers] P2 start: [16,0,1]
+  774s FAIL [Arena, 3 browsers] an early rush: P2 walked through their sector into the center, on every browser [[0,"0:room1","",100],[1,"1:room2","",100],[2,"2:room1","",100]]
+  774s FAIL [Arena, 3 browsers] the center boss fights at once (not idle) with a hero in the center [["ar_boss",1000,1]]
+  809s ok   [Arena, 3 browsers] while a center boss lives (alive at the attempt), P2, alive, cannot walk into P1's sector (the rival-sector lock), on every browser
+  809s ok   [Arena, 3 browsers] every Arena sample was final, fully recorded and with agreeing state checks
+  809s note [Arena, 3 browsers] each sample's later reread, used against received inputs, and the next state check: [{"F":84,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":3,"same":true}],"singles":[[],[]],"absent":[],"exempt":["","",""],"checks":1,"compared":1,"checkMissing":[]},{"F":476,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":3,"same":true}],"singles":[[],[]],"absent":[],"exempt":["","",""],"checks":1,"compared":1,"
+  818s ok   [Arena, 3 browsers] no desync, no error, no page error
+  832s ok   [Teams (shared runs), 4 browsers] the room host picks the mode in the lobby
+  848s ok   [Teams (shared runs), 4 browsers] every browser joined the room by its code (4 players, bots off)
+  849s ok   [Teams (shared runs), 4 browsers] the host turns on shared team runs
+  850s ok   [Teams (shared runs), 4 browsers] two shared runs, each browser in its team's run (P1+P3, P2+P4)
+  850s note [Teams (shared runs), 4 browsers] test aid: "medic on: heroes below 60% health are healed every 2 s on every browser at the same step"
+  927s ok   [Teams (shared runs), 4 browsers] every browser agrees on both team runs at every sample
+  927s note [Teams (shared runs), 4 browsers] each sample's later reread, used against received inputs, and the next state check: [{"F":168,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":4,"same":true},{"w":1,"n":4,"same":true}],"singles":[[],[]],"absent":[],"exempt":["","","",""],"checks":2,"compared":2,"checkMissing":[]},{"F":484,"same":true,"stable":true,"mismatch":false,"missing":[],"hashSame":true,"runs":[{"w":0,"n":4,"same":true},{"w":1,"n":4,"same":true}],"singles":[[],[]],"
+  927s ok   [Teams (shared runs), 4 browsers] every sample was final (the same 64 steps later), every run compared on two browsers or more, each page's own run fully recorded and played with the inputs received, and the next state check of every run agreed on every browser
+  943s ok   [Teams (shared runs), 4 browsers] no desync, no error, no page error
+  955s done: 40 passed, 4 failed

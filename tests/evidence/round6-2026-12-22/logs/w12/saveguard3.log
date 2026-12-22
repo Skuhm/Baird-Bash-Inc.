@@ -1,0 +1,14 @@
+BUILD /home/user/baird-bash-inc./index.html sha256 473142ca5f16a6b054aeeed22b16c98e4434a9c008b53538d30443280d70485d
+DEST blank (about:blank)
+PASS Z2 Chromium: with no account and both keys refused, a won run's confirmed credits are unsaved, and leaving after a click shows the browser's leave-page question; staying keeps them
+PASS Z2 Chromium: storage restored right after a failed retry: the page saved the credits by itself with its next retry (observed within that retry's own delay), and leaving then shows no question and arrives at the destination
+PASS Z2 Chromium: after two reloads the win, the boss payout and its defeat record are stored once, nothing waiting
+PASS V2 Chromium: a Workshop purchase the account has not answered (its writes hang) and this device refused: not called saved, and leaving asks; the visible, enabled Save now button, clicked once by the browser with storage given back on that click, holds it (80 shards, Old Purse I and its receipt of 20 stored, the button gone), and leaving then does not ask and arrives at the destination
+page.goto: Timeout 30000ms exceeded.
+Call log:
+[2m  - navigating to "http://127.0.0.1:37269/", waiting until "load"[22m
+
+    at acctPage (/home/user/baird-bash-inc./tests/save-guard-browser.cjs:144:15)
+    at /home/user/baird-bash-inc./async /home/user/baird-bash-inc./tests/save-guard-browser.cjs:178:18 {
+  name: 'TimeoutError'
+}

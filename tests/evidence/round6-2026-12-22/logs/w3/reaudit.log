@@ -1,0 +1,30 @@
+PASS 07.41 the audit's case: a boss room's payout and its opponent record settle in one write, both saved
+PASS 07.41 a failed write saves neither the payout nor the defeat record, keeps both waiting; the retry saves both, once
+PASS 07.42 the audit's case: after 41 failed writes the payout still waits (on the device too), and the next good write pays it once
+PASS 07.42 the audit's case: 65 unsettled credits stay 65 on the list and on the device, and all 65 settle
+PASS 07.42 a new payout held behind an older one that still fails is kept on the device too
+PASS 07.43 the audit's case: after 65 distinct wins a replay of the first counts nothing; a new run still counts
+PASS 07.43 through the real save: 71 runs count 71 wins, and the first replayed after 70 others counts nothing
+PASS 16.46 the audit's case: 33 unsaved competitive wins all survive a reload
+PASS 16.46 483 waiting wins (more than the profile's 400 key history) all count once and leave the list after a save holds them
+PASS no page errors (single page)
+PASS 07.43 after a reload the old run's replay still counts nothing, a new run counts
+PASS 07.41/07.42 a page closed after failed writes: the next load settles the boss payout, its defeat record and all 65 waiting credits
+PASS 07.41/07.42 the same waiting list delivered again on another load pays nothing twice
+PASS 16.46 the same win delivered twice before a reload and again after it counts once
+PASS 07.43 merging, this build's copy first: a replay of a run counted long ago counts nothing; a run already in the ended list counts nothing
+PASS 07.43 merging, the older build's copy first: a replay of a run counted long ago counts nothing; a run already in the ended list counts nothing
+PASS 06.15 a shared run's merchant draws its first stock from the node's seed: the first hero's matches the solo stock, every draw repeats, the main rolls are untouched
+PASS 06.15 another hero in the shared run gets their own stream from the same node (repeats, and differs from the first hero's)
+PASS 02.32 the note carries the statuses: burn, slow, chill and mark, with their owners as seats and the burn's amount
+PASS 02.32 arriving where the owner is: the same statuses, pointing at the same hero, ticking with the owner's live build
+PASS 02.32 arriving where the owner is not: the burn keeps its amount and still hurts until it wears off
+PASS no page errors (match lab)
+PASS 02.32 real visit: P1 arrives in P2's run in a slot of that run, and both burns are on
+PASS 02.32 real return: P1 is home still burning (the time left only as far down as the trip took), owned by a hero not here, with P2's amount
+PASS 02.32 the burn P1 left on P2 stays in P2's run with P1's amount, the mark no longer points at a hero who left
+PASS 02.32 both burns keep hurting on their own side and then wear off
+PASS no page errors (duel lab)
+PASS 07.90 the Arena hand shown on the host's pick screen and on the friend's counts the Duo as seen for each of them
+PASS no page errors (arena lab)
+ALL OK (29)

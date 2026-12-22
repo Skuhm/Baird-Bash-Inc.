@@ -1,0 +1,37 @@
+ok   [Encounter, 2 clients] both clients answer their own opening pick
+ok   [Encounter, 2 clients] an Assignment Room free of Task 15 secrets to test in
+[
+  {
+    on: true,
+    sh: true,
+    view: 'top',
+    scene: 'area',
+    area: 'swarm',
+    ar: 0,
+    mini: false,
+    res: false,
+    gl: false,
+    ui: null,
+    count: -1.394717674685353e-15
+  },
+  {
+    on: true,
+    sh: true,
+    view: 'top',
+    scene: 'area',
+    area: 'swarm',
+    ar: 0,
+    mini: false,
+    res: false,
+    gl: false,
+    ui: null,
+    count: -1.394717674685353e-15
+  }
+]
+FAIL [Encounter, 2 clients] both clients have the same encounter in the same place [null,null]
+FAIL [Encounter, 2 clients] on both clients: the mimic is done and pays the friend its 8 gold at that step and the host nothing; any other gold change in the wait comes with a defeated foe (0 here) {"g0":[[4,4],[4,4]],"g1":[{"gold":[4,4],"done":false,"f":806},{"gold":[4,4],"done":false,"f":806}],"explained":[{"mimic":0,"defeats":[],"unexplained":[],"last":[4,4]},{"mimic":0,"defeats":[],"unexplained":[],"last":[4,4]}],"goldTr":[[{"f":684,"gold":"4,4","foes":11,"coins":0,"pf":false}],[{"f":684,"gold":"4,4","foes":11,"coins":0,"pf":false}]]}
+note: gold changes by step during the encounter (host, friend): [{"f":684,"gold":"4,4","foes":11,"coins":0,"pf":false}]
+FAIL [Encounter, 2 clients] each player's own Personnel File records it once, on their own client [{"enc":0,"learned":0,"clue":false},{"enc":0,"learned":0,"clue":false}]
+ok   [Encounter, 2 clients] both clients in step, nobody dropped
+
+3 of 6 checks failed

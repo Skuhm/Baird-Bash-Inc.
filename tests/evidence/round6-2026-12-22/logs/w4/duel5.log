@@ -1,0 +1,29 @@
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on friend|host, host|host2, friend2|host, friend|host2, friend|friend2, friend2|host2
+state at the failure {"label":"host","errors":0,"f":11377,"ok":11368,"lo":11368,"conf":11371,"known":[11380,11371],"on":true,"fin":true,"res":{"win":0,"at":11361,"out":[[1,11361]]},"wsFin":[false,false],"wid":1,"me":0,"desync":0,"err":"","title":"You win the duel!","shown":true,"scene":"room","area":null,"ui":null,"trans":-5.065392549852277e-16,"hp":[0,100,true,""],"heroes":[[1,1,0,"dead"]],"bag":"0000","gold":69,"visit":false}
+state at the failure {"label":"friend","errors":0,"f":11368,"ok":11364,"lo":11364,"conf":11371,"known":[11380,11371],"on":true,"fin":true,"res":{"win":0,"at":11361,"out":[[1,11361]]},"wsFin":[false,false],"wid":1,"me":1,"desync":0,"err":"","title":"Blue wins the duel","shown":true,"scene":"room","area":null,"ui":null,"trans":-5.065392549852277e-16,"hp":[0,100,true,""],"heroes":[[1,1,0,"dead"]],"bag":"0000","gold":69,"visit":false}
+network links: {"friend|host":{"sent":7051,"lost":134,"relay":0,"n":6917,"min":48.00017258113297,"max":71.99963925778867,"sum":415659.0544203063,"mean":60.09}}
+ok   the PvP campaign button opens a room with Duel picked
+ok   the host sees the rules before the start
+ok   bots are not offered in a match
+ok   a duel will not start alone
+ok   the friend sees the duel's rules
+ok   two runs, one per player, each phone in its own
+ok   both start at the campaign crossroads with the Inspiration offered
+ok   both runs offer the same opening doors
+ok   both clients agree on both runs
+ok   different routes: the host in Mothlight Hollow, the friend in the Crawl
+ok   different Inspirations
+ok   the host's room has enemies; the friend's zone has its own
+ok   Mothlight Hollow runs its own rules on both clients: the growing swarm, its gems and the room's goal
+ok   both clients agree after the buy
+ok   the pass is in the host's bag
+ok   each run keeps its own wallet: the host paid from their run only
+ok   no practice, no old wave battle and no 180-second showdown after more than 3 minutes of play
+ok   the host has an Invade button for the friend's run
+ok   the friend is warned (banner and match bar)
+ok   both clients show the same run during the invasion
+ok   the enemy the friend hurt is there for both, at its lowered health
+ok   the host stands in the friend's run as a visitor with the pass used
+ok   the host's own run is frozen while nobody is there
+ok   network profile {"lat":60,"jitter":12,"loss":0.02} in force on every link the test used (no traffic on the default link; simulated losses 134)
+FAILED {"errors":["threw timeout waiting for after a hit settle (sample at step 11392; host {\"f\":11377,\"ok\":11368,\"lo\":11368,\"conf\":11371,\"known\":[11380,11371],\"fin\":true,\"res\":0,\"wsFin\":[false,false],\"title\":\"You win the duel!\",\"shown\":true,\"rbTo\":null,\"stall\":0,\"speed\":0.75,\"wid\":1,\"drop\":[\"in\",\"in\"],\"last\":[299514,38],\"desync\":0,\"err\":\"\"}; friend {\"f\":11368,\"ok\":11364,\"lo\":11364,\"conf\":11371,\"known\":[11380,11371],\"fin\":true,\"res\":0,\"wsFin\":[false,false],\"title\":\"Blue wins the duel\",\"shown\":true,\"rbTo\":null,\"stall\":0,\"speed\":1.3599999999999999,\"wid\":1,\"drop\":[\"in\",\"in\"],\"last\":[39,296439],\"desync\":0,\"err\":\"\"})"],"notes":["{\"plan\":{\"pick\":0,\"route\":\"swarm\",\"buy\":0,\"price\":20,\"holdAfterBuy\":true,\"rewards\":[\"gold\",\"charm\",\"bless\",\"level\"],\"bought\":true,\"hold\":false,\"hunt\":true},\"esc\":0,\"trail\":[\"hub/0// g52 t1201\",\"hub/0/shop/ g52 t1216\",\"hub/0// g52 t1217\",\"hub/0/shop/ g52 t1233\",\"hub/0// g32 t1237\",\"room/3// g69 t1294\"],\"last\":null,\"picks\":14,\"buys\":1,\"uis\":{\"pick\":28,\"shop\":10}}","{\"plan\":{\"pick\":1,\"route\":\"crawl\",\"buy\":-1,\"rewards\":[\"bless\",\"level\",\"heart\"],\"hold\":false,\"stay\":false},\"esc\":0,\"trail\":[\"room/2// g30 t547\",\"room/2/pick/ g44 t777\",\"room/2// g44 t778\",\"room/3// g44 t788\",\"room/3/pick/ g59 t1052\",\"room/3// g59 t1054\"],\"last\":null,\"picks\":5,\"buys\":0,\"uis\":{\"pick\":10,\"shop\":2}}","host {\"f\":11377,\"ok\":11368,\"wid\":1,\"err\":\"\",\"desync\":0,\"scene\":\"room\",\"ui\":null,\"gold\":69,\"hud\":\"Duel · invasions on · final fight when every side finishesOrange · 0 zones · you · 1 zoneBlue (you) invaded with a Visitor Pass!\"}","friend {\"f\":11368,\"ok\":11364,\"wid\":1,\"err\":\"\",\"desync\":0,\"scene\":\"room\",\"ui\":null,\"gold\":69,\"hud\":\"Duel · invasions on · final fight when every side finishesBlue in your run · you · 0 zonesYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Buy invasion items at your crossroads shop, at the start and after each zone you clear.Blue invaded with a Visitor Pass!\"}"]}

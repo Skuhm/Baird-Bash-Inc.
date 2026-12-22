@@ -1,0 +1,148 @@
+{
+ "mode": "pvpve",
+ "checks": [
+  {
+   "name": "the host can pick PvPvE; invasions are off for it",
+   "ok": true
+  },
+  {
+   "name": "no practice, no old arena: every client starts at the campaign crossroads",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "one shared run for all three",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "network profile {\"lat\":60,\"jitter\":12,\"loss\":0.02} in force on every link the test used (no traffic on the default link; simulated losses 77)",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "unconfigured": [],
+    "stats": {
+     "P1|P2": {
+      "sent": 1869,
+      "lost": 40,
+      "relay": 0,
+      "n": 1829,
+      "min": 48.009621157906444,
+      "max": 71.99868188156583,
+      "sum": 109834.8738091688,
+      "mean": 60.05
+     },
+     "P1|P3": {
+      "sent": 1868,
+      "lost": 37,
+      "relay": 0,
+      "n": 1831,
+      "min": 48.01272837655566,
+      "max": 71.99608484349153,
+      "sum": 109527.4192076604,
+      "mean": 59.82
+     }
+    },
+    "lossOk": true
+   }
+  }
+ ],
+ "errors": [
+  "threw timeout waiting for the shared run reaches its second room"
+ ],
+ "notes": [
+  "{\"plan\":{\"pick\":0,\"route\":\"crawl\"},\"last\":{\"ui\":null,\"scene\":\"room\",\"mode\":\"play\",\"x\":-3.2320643953513897,\"z\":-8.803582985294053,\"hp\":80,\"out\":null,\"home\":true,\"w\":0,\"gold\":16,\"exit\":true,\"W\":7.800000000000001,\"D\":11.05,\"trans\":-5.065392549852277e-16,\"count\":-1.394717674685353e-15,\"view\":\"top\",\"area\":null,\"doors\":[],\"en\":[],\"rivals\":[[-2.0430009505790347,-6.728639051434909,1],[-2.5034784047645213,-7.741841917170077,2]],\"bag\":[0,0,0,0],\"nch\":0,\"max\":100,\"step\":1,\"areas\":0,\"rdoors\":[[-2.6,-8.450000000000001,\"brawl\",\"bless\"],[0,-8.850000000000001,\"storm\",\"heart\"],[2.6,-8.950000000000001,\"hold\",\"mastery\"]],\"hearts\":[],\"coins\":[],\"vote\":3,\"pz\":false},\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0//",
+  "{\"plan\":{\"pick\":1,\"route\":\"crawl\"},\"last\":{\"ui\":null,\"scene\":\"room\",\"mode\":\"play\",\"x\":-2.25791406969379,\"z\":-7.538667710300769,\"hp\":70,\"out\":null,\"home\":true,\"w\":0,\"gold\":16,\"exit\":true,\"W\":7.800000000000001,\"D\":11.05,\"trans\":-5.065392549852277e-16,\"count\":-1.394717674685353e-15,\"view\":\"top\",\"area\":null,\"doors\":[],\"en\":[],\"rivals\":[[-4.142896509669326,-9.282048351367626,0],[-2.4121772296534982,-6.372323782724979,2]],\"bag\":[0,0,0,0],\"nch\":0,\"max\":100,\"step\":1,\"areas\":0,\"rdoors\":[[-2.6,-8.450000000000001,\"brawl\",\"bless\"],[0,-8.850000000000001,\"storm\",\"heart\"],[2.6,-8.950000000000001,\"hold\",\"mastery\"]],\"hearts\":[],\"coins\":[],\"vote\":3,\"pz\":false},\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0// g4",
+  "{\"plan\":{\"pick\":2,\"route\":\"crawl\"},\"last\":{\"ui\":null,\"scene\":\"room\",\"mode\":\"play\",\"x\":-2.5037664741343413,\"z\":-7.746160440206161,\"hp\":100,\"out\":null,\"home\":true,\"w\":0,\"gold\":16,\"exit\":true,\"W\":7.800000000000001,\"D\":11.05,\"trans\":-5.065392549852277e-16,\"count\":-1.394717674685353e-15,\"view\":\"top\",\"area\":null,\"doors\":[],\"en\":[],\"rivals\":[[-3.7296297674671908,-9.104274964755563,0],[-3.03546692141702,-10.67,1]],\"bag\":[0,0,0,0],\"nch\":0,\"max\":100,\"step\":1,\"areas\":0,\"rdoors\":[[-2.6,-8.450000000000001,\"brawl\",\"bless\"],[0,-8.850000000000001,\"storm\",\"heart\"],[2.6,-8.950000000000001,\"hold\",\"mastery\"]],\"hearts\":[],\"coins\":[],\"vote\":3,\"pz\":false},\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0// g4 t4\",\"hub/",
+  "P1 {\"f\":7335,\"ok\":7320,\"wid\":0,\"err\":\"\",\"desync\":0,\"known\":[7338,7321,7324],\"drop\":[\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":7320,\"stall\":0,\"fin\":false,\"res\":null,\"ev\":[],\"team\":[0,1,2],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.06666666666666667,\"peers\":[\"true:false\",\"true:false\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":16,\"bag\":[0,0,0,0],\"hud\":\"PvPvE · one shared run · invasions off · final fight when every side finishesOrange · 0 zones · Green · 0 zones · you · 0 zones\"}",
+  "P2 {\"f\":7334,\"ok\":7308,\"wid\":0,\"err\":\"\",\"desync\":0,\"known\":[7330,7337,7308],\"drop\":[\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":7308,\"stall\":0,\"fin\":false,\"res\":null,\"ev\":[],\"team\":[0,1,2],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.06666666666666667,\"peers\":[\"-\",\"-\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":16,\"bag\":[0,0,0,0],\"hud\":\"PvPvE · one shared run · invasions off · final fight when every side finishesBlue · 0 zones · Green · 0 zones · you · 0 zones\"}",
+  "P3 {\"f\":7329,\"ok\":7304,\"wid\":0,\"err\":\"\",\"desync\":0,\"known\":[7322,7305,7332],\"drop\":[\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":7304,\"stall\":0,\"fin\":false,\"res\":null,\"ev\":[],\"team\":[0,1,2],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.06666666666666667,\"peers\":[\"-\",\"-\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":16,\"bag\":[0,0,0,0],\"hud\":\"PvPvE · one shared run · invasions off · final fight when every side finishesBlue · 0 zones · Orange · 0 zones · you · 0 zones\"}"
+ ],
+ "ev": {}
+}

@@ -1,0 +1,16 @@
+ok   direct: the guest is linked by direct and heard the host  {"linked":"direct","ack":{"direct":2,"relay":0},"direct":{"tries":1,"timeouts":0,"unav":0,"opened":1,"inbound":0,"closes":0}}
+ok   direct: both player counts agree (host 2 of 4, guest accepted)  {"host":2}
+ok   direct: the host's lobby shows its connection check line  "Connection check: link"
+ok   direct: neither report holds the room code or a peer id
+ok   direct: the guest is in the host's run (room transition reached the guest)  {"hostRoom":0}
+ok   direct: a 3 s link loss recovers with the guest still seated
+ok   relay: the join goes through the backup relay  {"linked":"relay","ack":{"direct":0,"relay":3}}
+ok   relay: the guest's report separates the stages (direct tries timed out, relay subscribed, hellos answered)  {"direct":{"tries":1,"timeouts":0,"unav":0,"opened":0,"inbound":0,"closes":0},"relay":{"lib":"ok","servers":3,"up":3,"sub":3,"errs":0,"hellos":1,"hellosIn":0,"answers":1,"opened":1,"startAt":21}}
+ok   relay: the host's report shows it listening and hearing the guest's hello  {"lib":"ok","servers":3,"up":3,"sub":3,"errs":0,"hellos":0,"hellosIn":3,"answers":0,"opened":1,"startAt":20}
+ok   relay: neither report holds the room code or a peer id
+ok   host off the relay: the guest says it is on the relay and the host has not answered there  "MDLCFound code MDLC. The direct link did not open (1 tries timed out). This device is on the backup relay (3 of 3 servers), but the host has not answered there. Ask the host to reload the game, or put one device on cell data.Connection check: link server ok · direct 2 tries, 1 timed out · relay 3 of"
+ok   host off the relay: no claim that the relay itself failed
+ok   host off the relay: the host's own check line shows 0 of 3 relay servers  "Connection check: link server ok · direct heard · relay 0 of 3 servers, 0 hellos heard · not linkedCopy connection reportLeave room"
+ok   guest off the relay: the message says this device reaches no relay server  "EBLCFound code EBLC. The direct link did not open (1 tries timed out). This device cannot reach any of the 3 backup relay servers. Try another network, or put one device on cell data.Connection check: link server ok · direct 2 tries, 1 timed out · relay 0 of 3"
+ok   no host: the guest says no game has that code, and the report counts the unavailable host  {"tries":5,"timeouts":0,"unav":5,"opened":0,"inbound":0,"closes":0}
+all join diagnostics checks passed

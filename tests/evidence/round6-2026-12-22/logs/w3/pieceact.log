@@ -1,0 +1,108 @@
+PASS hot on a foe: a swing crits at a chance a plain swing misses
+PASS hot on a rival hero: a swing crits at a chance a plain swing misses
+PASS step on a foe: a target dashed through takes more from the next hit (Shadow Step's mark)
+PASS step on a rival hero: a target dashed through takes more from the next hit (Shadow Step's mark)
+PASS dodge: two dash charges instead of one
+PASS crow on a foe: +60% against a guarded foe and against a boss
+PASS crow on a rival hero: unchanged (a rival hero has no guard bar and is no boss)
+PASS piggy: +1 gold for 3 kills
+PASS giant on a foe: +30% against a boss
+PASS giant on a rival hero: unchanged (a rival hero is no boss)
+PASS clover: +3 gold for a cleared room
+PASS kiln on a foe: after 15 burning foes finished, each burn tick deals 1 more
+PASS kiln on a rival hero: after 15 burning foes finished, each burn tick deals 1 more
+PASS chamber on a foe: after a multi-hit, one more strike (an echo) on a roll
+PASS chamber on a rival hero: after a multi-hit, one more strike (an echo) on a roll
+PASS deepwater on a foe: the multi-hit chance caps at 85% instead of 60%
+PASS deepwater on a rival hero: the multi-hit chance caps at 85% instead of 60%
+PASS cutthroat on a foe: after 5 marked foes finished, more damage to a marked target
+PASS cutthroat on a rival hero: after 5 marked foes finished, more damage to a marked target
+PASS feedback on a foe: when shock runs out, one more tick at double damage
+PASS feedback on a rival hero: when shock runs out, one more tick at double damage
+PASS battery on a foe: after 25 shock ticks, each shock tick deals 1 more
+PASS battery on a rival hero: after 25 shock ticks, each shock tick deals 1 more
+PASS ashbrand on a foe: a target reaching 3 burn stacks is marked
+PASS ashbrand on a rival hero: a target reaching 3 burn stacks is marked
+PASS pall on a foe: killing a marked foe burns targets within 2.5 m (2 stacks)
+PASS pall on a rival hero: killing a marked foe burns targets within 2.5 m (2 stacks)
+PASS coldread on a foe: a dash through a chilled target marks it
+PASS coldread on a rival hero: a dash through a chilled target marks it
+PASS rebound on a foe: an echo whose target died jumps to the nearest marked target
+PASS rebound on a rival hero: an echo whose target died jumps to the nearest marked target
+PASS slayer on a foe: +20% against a boss
+PASS slayer on a rival hero: unchanged (a rival hero is no boss)
+PASS crusher on a foe: +50% against a guarded foe
+PASS crusher on a rival hero: unchanged (a rival hero has no guard bar)
+PASS momentum: a kill gives back a dash charge
+PASS clean on a foe: the first hit after a dash is a finisher (Execute: a sure crit on a marked target)
+PASS clean on a rival hero: the first hit after a dash is a finisher (Execute: a sure crit on a marked target)
+PASS boots on a foe: a stomp is a finisher (Execute: a sure crit on a marked target)
+PASS boots on a rival hero: a stomp is a finisher (Execute: a sure crit on a marked target)
+PASS devotion on a foe: +5% damage for each power held from the Inspiration's family
+PASS devotion on a rival hero: +5% damage for each power held from the Inspiration's family
+PASS thirst: heal 2 HP on a kill
+PASS midas: +1 gold for 2 kills
+PASS frenzy on a foe: +3% damage for each kill in the room
+PASS frenzy on a rival hero: +3% damage for each kill in the room
+PASS quickdraw: the dash comes back 30% faster (frames to recharge)
+PASS arc on a foe: a target just outside a plain swing's arc is hit
+PASS arc on a rival hero: a target just outside a plain swing's arc is hit
+PASS scholar: 2 dice at once and 1 more after a boss
+PASS stout: +40 max HP and heal 40
+PASS fleet: moves about 12% farther in the same time
+piece | target | without | with
+hot | foe | 10 | 20
+hot | hero | 10 | 20
+step | foe | 10 | 11.5
+step | hero | 10 | 12
+dodge | self | 11 | 22
+crow | boss | 10 | 16
+crow | foe | 3.5 | 5.6
+crow | hero | 10 | 10
+piggy | self | 0 | 1
+giant | foe | 10 | 13
+giant | hero | 10 | 10
+clover | self | 0 | 3
+kiln | foe | 2 | 3
+kiln | hero | 2 | 3
+chamber | foe | 1 | 2
+chamber | hero | 1 | 2
+deepwater | foe | 60 | 85
+deepwater | hero | 60 | 85
+cutthroat | foe | 11.5 | 12.5
+cutthroat | hero | 12 | 13
+feedback | foe | 0 | 3
+feedback | hero | 0 | 3
+battery | foe | 1.5 | 2.5
+battery | hero | 2 | 3
+ashbrand | foe | 0 | 1
+ashbrand | hero | 0 | 1
+pall | foe | 0 | 2
+pall | hero | 0 | 2
+coldread | foe | 0 | 1
+coldread | hero | 0 | 1
+rebound | foe | 0 | 11.5
+rebound | hero | 0 | 12
+slayer | foe | 10 | 12
+slayer | hero | 10 | 10
+crusher | foe | 3.5 | 5.3
+crusher | hero | 10 | 10
+momentum | self | 0 | 1
+clean | foe | 11.5 | 21.5
+clean | hero | 12 | 22
+boots | foe | 16.1 | 30.1
+boots | hero | 16 | 30
+devotion | foe | 10 | 11.5
+devotion | hero | 10 | 12
+thirst | self | 0 | 2
+midas | self | 0 | 1
+frenzy | foe | 10 | 11.5
+frenzy | hero | 10 | 12
+quickdraw | self | 36 | 26
+arc | foe | 0 | 10
+arc | hero | 0 | 10
+scholar | self | 0 | 3
+stout | self | 100100 | 140140
+fleet | self | 3.106 | 3.479
+PASS no page errors
+ALL PASS 53/53 (Ground Wire: tests/recovery-combat.cjs)

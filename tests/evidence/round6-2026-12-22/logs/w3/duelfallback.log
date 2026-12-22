@@ -1,0 +1,10 @@
+network profile normal {"lat":50,"jitter":10,"loss":0.01} on host|menu, guest|menu, guest|host
+ok   the old quick-fight dialog offers players no Duel, and opens on Arena
+ok   Play with Friends! > PvP campaign · online opens a room with Duel picked
+ok   the duel starts at the campaign crossroads with the Inspiration pick, not practice or the quick fight
+ok   after more than 3 minutes: no showdown or final fight was forced and the match is still undecided
+ok   after more than 3 minutes: no practice, no old wave battle, no quick-fight state on either client
+ok   both clients in sync
+network links: {"guest|host":{"sent":5513,"lost":45,"relay":0,"n":5468,"min":40.00213312553615,"max":59.997345744094545,"sum":273335.602376916,"mean":49.99}}
+ok   network profile {"lat":50,"jitter":10,"loss":0.01} in force on every link the test used (no traffic on the default link; simulated losses 45)
+ALL OK

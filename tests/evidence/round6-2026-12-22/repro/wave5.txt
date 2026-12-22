@@ -1,0 +1,7 @@
+hsflat2|FLAT_RANGES=1 FONTCONFIG_FILE=$ROBOTO node tests/rt/t1-hint-stick.cjs $R/hsflat2
+hsflat474room|FLAT_RANGES=1 FONTCONFIG_FILE=$ROBOTO ONLY=room BUILD=$C474/index.html node tests/rt/t1-hint-stick.cjs $R/hsflat474room
+ui2|node tests/rt/t1-ui.cjs $R/ui2
+signsflat2|FLAT_RANGES=1 FONTCONFIG_FILE=$ROBOTO node tests/rt/t1-signs.cjs $R/signsflat2
+modes2|OUT=$R/modes2 node tests/modes-browser.cjs
+onlinerelay2|RELAY=1 MQTT_PATH=$MQTT node tests/online.cjs
+saveguard2|node tests/save-guard-browser.cjs

@@ -1,0 +1,308 @@
+{
+ "mode": "pvpve",
+ "checks": [
+  {
+   "name": "the host can pick PvPvE; invasions are off for it",
+   "ok": true
+  },
+  {
+   "name": "no practice, no old arena: every client starts at the campaign crossroads",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": null,
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "one shared run for all three",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": null,
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "every client shows the same run, enemies and objective with all three heroes",
+   "ok": true,
+   "info": [
+    [
+     0,
+     0,
+     52,
+     "",
+     "0000"
+    ],
+    [
+     1,
+     0,
+     86,
+     "",
+     "0000"
+    ],
+    [
+     2,
+     0,
+     61,
+     "",
+     "0000"
+    ]
+   ]
+  },
+  {
+   "name": "P1's hits hurt rivals in the shared run",
+   "ok": true
+  },
+  {
+   "name": "network profile {\"lat\":60,\"jitter\":12,\"loss\":0.02} in force on every link the test used (no traffic on the default link; simulated losses 199)",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "profile": "normal",
+    "inForce": true,
+    "open": true,
+    "unconfigured": [],
+    "unconfiguredTraffic": [],
+    "undeclared": [],
+    "cuts": [],
+    "before": [],
+    "own": {
+     "sent": 9169,
+     "lost": 199,
+     "n": 8970,
+     "min": 48.004168590270766,
+     "max": 71.98554967123435
+    },
+    "pairs": {
+     "P1|P2": {
+      "sent": 4584,
+      "lost": 86,
+      "n": 4498,
+      "min": 48.007256116127465,
+      "max": 71.98554967123435,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P3": {
+      "sent": 4585,
+      "lost": 113,
+      "n": 4472,
+      "min": 48.004168590270766,
+      "max": 71.98298161982498,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P3": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P3|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     }
+    },
+    "lossOk": true,
+    "delayOk": true,
+    "range": [
+     48,
+     72
+    ],
+    "stats": {
+     "P1|P2": {
+      "sent": 4584,
+      "lost": 86,
+      "relay": 0,
+      "n": 4498,
+      "min": 48.007256116127465,
+      "max": 71.98554967123435,
+      "sum": 269586.6807224099,
+      "mean": 59.93
+     },
+     "P1|P3": {
+      "sent": 4585,
+      "lost": 113,
+      "relay": 0,
+      "n": 4472,
+      "min": 48.004168590270766,
+      "max": 71.98298161982498,
+      "sum": 268889.3525762721,
+      "mean": 60.13
+     }
+    }
+   }
+  }
+ ],
+ "errors": [
+  "threw timeout waiting for after P2 falls settle (sample at step 8588; P1 {\"f\":8518,\"ok\":8504,\"lo\":8504,\"conf\":8521,\"known\":[8521,8528,8526],\"fin\":true,\"res\":0,\"wsFin\":[false],\"title\":\"You win the PvPvE match!\",\"shown\":true,\"rbTo\":null,\"stall\":0,\"speed\":1.2,\"wid\":0,\"drop\":[\"in\",\"in\",\"in\"],\"last\":[328400,173,35],\"desync\":0,\"err\":\"\"}; P2 {\"f\":8525,\"ok\":8504,\"lo\":8504,\"conf\":8521,\"known\":[8521,8528,8526],\"fin\":true,\"res\":0,\"wsFin\":[false],\"title\":\"Blue wins the PvPvE match\",\"shown\":true,\"rbTo\":null,\"stall\":0,\"speed\":0.75,\"wid\":0,\"drop\":[\"in\",\"in\",\"in\"],\"last\":[21,325570,325570],\"desync\":0,\"err\":\"\"}; P3 {\"f\":8523,\"ok\":8504,\"lo\":8504,\"conf\":8521,\"known\":[8521,8528,8526],\"fin\":true,\"res\":0,\"wsFin\":[false],\"title\":\"Blue wins the PvPvE match\",\"shown\":true,\"rbTo\":null,\"stall\":0,\"speed\":0.7999999999999999,\"wid\":0,\"drop\":[\"in\",\"in\",\"in\"],\"last\":[339,322908,322908],\"desync\":0,\"err\":\"\"})"
+ ],
+ "notes": [
+  "{\"plan\":{\"pick\":0,\"route\":\"crawl\",\"hunt\":false},\"last\":null,\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0// g4 t4\",\"hub/0/shop/ g4 t16\",\"hub/0// g4 t17\",\"room/0// g4 t56\",\"room/0/pick/ g11 t172\",\"room/0// g11 t175\",\"room/1// g11 t267\",\"room/2// g20 t591\"]}",
+  "{\"plan\":{\"pick\":1,\"route\":\"crawl\",\"hold\":true},\"last\":null,\"buys\":0,\"trail\":[\"hub/0// g4 t1\",\"hub/0/pick/ g4 t2\",\"hub/0// g4 t4\",\"hub/0/shop/ g4 t20\",\"hub/0// g4 t21\",\"room/0// g4 t55\",\"room/0/pick/ g11 t171\",\"room/0// g11 t172\",\"room/1// g11 t268\",\"room/2// g20 t590\"]}",
+  "{\"plan\":{\"pick\":2,\"route\":\"crawl\",\"hold\":true},\"last\":null,\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0// g4 t4\",\"hub/0/shop/ g4 t12\",\"hub/0// g4 t13\",\"hub/0/shop/ g4 t19\",\"hub/0// g4 t20\",\"room/0// g4 t56\",\"room/0/pick/ g11 t171\",\"room/0// g11 t172\",\"room/1// g11 t266\",\"room/2// g20 t590\"]}",
+  "P1 {\"f\":8518,\"ok\":8504,\"wid\":0,\"err\":\"\",\"desync\":0,\"known\":[8521,8528,8526],\"drop\":[\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":8504,\"stall\":0,\"fin\":true,\"res\":{\"win\":0,\"at\":8501,\"out\":[[2,8307],[1,8501]]},\"ev\":[{\"f\":8307,\"w\":0,\"t\":\"x\",\"s\":2,\"k\":-1},{\"f\":8501,\"w\":0,\"t\":\"x\",\"s\":1,\"k\":-1}],\"team\":[0,1,2],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.00913479195512612,\"peers\":[\"true:false\",\"true:false\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":20,\"bag\":[0,0,0,0],\"hud\":\"PvPvE · one shared run · invasions off · final fight when every side finishesOrange · 0 zones · Green out · you · 0 zones\"}",
+  "P2 {\"f\":8525,\"ok\":8504,\"wid\":0,\"err\":\"\",\"desync\":0,\"known\":[8521,8528,8526],\"drop\":[\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":8504,\"stall\":0,\"fin\":true,\"res\":{\"win\":0,\"at\":8501,\"out\":[[2,8307],[1,8501]]},\"ev\":[{\"f\":8307,\"w\":0,\"t\":\"x\",\"s\":2,\"k\":-1},{\"f\":8501,\"w\":0,\"t\":\"x\",\"s\":1,\"k\":-1}],\"team\":[0,1,2],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.009136201905506569,\"peers\":[\"-\",\"-\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":20,\"bag\":[0,0,0,0],\"hud\":\"PvPvE · one shared run · invasions off · final fight when every side finishesBlue · 0 zones · Green out · you · 0 zones\"}",
+  "P3 {\"f\":8523,\"ok\":8504,\"wid\":0,\"err\":\"\",\"desync\":0,\"known\":[8521,8528,8526],\"drop\":[\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":8504,\"stall\":0,\"fin\":true,\"res\":{\"win\":0,\"at\":8501,\"out\":[[2,8307],[1,8501]]},\"ev\":[{\"f\":8307,\"w\":0,\"t\":\"x\",\"s\":2,\"k\":-1},{\"f\":8501,\"w\":0,\"t\":\"x\",\"s\":1,\"k\":-1}],\"team\":[0,1,2],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.00014148289324337343,\"peers\":[\"-\",\"-\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":20,\"bag\":[0,0,0,0],\"hud\":\"PvPvE · one shared run · invasions off · final fight when every side finishesBlue · 0 zones · Orange · 0 zonesYou are out of the match. You can watch until it ends.\"}"
+ ],
+ "ev": {
+  "shared": {
+   "scene": "room",
+   "area": null,
+   "room": 0,
+   "kind": "hold",
+   "roomN": 3,
+   "step": 2,
+   "objective": "Stand in the light to fill the bar. The light moves. They swarm.",
+   "gold": 20,
+   "insp": "feet",
+   "fams": [
+    "shade"
+   ],
+   "charms": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "en": [],
+   "hz": 0,
+   "pvp": 868,
+   "heroes": [
+    [
+     0,
+     0,
+     52,
+     "",
+     "0000"
+    ],
+    [
+     1,
+     0,
+     86,
+     "",
+     "0000"
+    ],
+    [
+     2,
+     0,
+     61,
+     "",
+     "0000"
+    ]
+   ]
+  }
+ }
+}

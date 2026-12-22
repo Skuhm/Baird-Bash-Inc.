@@ -1,0 +1,25 @@
+hsflat|FLAT_RANGES=1 FONTCONFIG_FILE=$ROBOTO node tests/rt/t1-hint-stick.cjs $R/hsflat
+stickflat|FLAT_RANGES=1 FONTCONFIG_FILE=$ROBOTO node tests/rt/t1-stick.cjs $R/stickflat
+stickflat474|FLAT_RANGES=1 FONTCONFIG_FILE=$ROBOTO BUILD=$C474/index.html node tests/rt/t1-stick.cjs $R/stickflat474
+signsflat|FLAT_RANGES=1 FONTCONFIG_FILE=$ROBOTO node tests/rt/t1-signs.cjs $R/signsflat
+hintfit2|ONLY=fonts,flat node tests/rt/t1-hint-fit.cjs $R/hintfit2
+sticknoto|FONTCONFIG_FILE=$NOTO node tests/rt/t1-stick.cjs $R/sticknoto
+stickroboto|FONTCONFIG_FILE=$ROBOTO node tests/rt/t1-stick.cjs $R/stickroboto
+ui|node tests/rt/t1-ui.cjs $R/ui
+hud|node tests/t1-hud.cjs
+fm1|node tests/fire-measure.cjs
+fmrec|FM_RECORDS_ONLY=1 node tests/fire-measure.cjs
+bduel1|node tests/rt/b-duel.cjs $R/bduel1
+bduel2|node tests/rt/b-duel.cjs $R/bduel2
+bduel3|node tests/rt/b-duel.cjs $R/bduel3
+duelbrowser|node tests/duel-browser.cjs
+modes|OUT=$R/modes node tests/modes-browser.cjs
+rejoin|node tests/rejoin-browser.cjs
+netshim|node tests/rt/net-shim.cjs
+netshim474|LAB=$C474/tests/rt/lab.cjs node tests/rt/net-shim.cjs
+online|node tests/online.cjs
+onlinerelay|RELAY=1 MQTT_PATH=$MQTT node tests/online.cjs
+progression|node tests/progression.cjs
+saveguard|node tests/save-guard-browser.cjs
+audit3browser|node tests/audit3-browser.cjs
+signsroboto|FONTCONFIG_FILE=$ROBOTO node tests/rt/t1-signs.cjs $R/signsroboto
