@@ -1,0 +1,6 @@
+PASS clean play-through: a room, a boss with its record, the result and 3 wins, all saved once
+  writes in the clean play-through: 9 (rm:bbi_run, set:save, set:save, set:save, set:bbi_pvp_pend, set:bbi_pvp_pend, set:bbi_pvp_pend, set:save, rm:bbi_pvp_pend)
+PASS clean: delivered again after a reload changes nothing
+PASS A crash after each of the 9 writes (and before the first): every state atomic and consistent, everything already durable recovered, and after the repeat and two reloads exactly the clean result
+PASS no page errors
+ALL PASS 4/4

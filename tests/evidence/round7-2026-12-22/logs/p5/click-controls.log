@@ -1,0 +1,13 @@
+PASS ordinary frames: the old fixed 1.2 s is enough {"frame":{"n":6,"median":17,"max":18},"old":{"ok":true,"seen":1,"took":80,"limit":1200}}
+PASS ordinary frames: the measured limit clicks a good button exactly once {"ok":true,"seen":1,"took":38,"limit":1200}
+PASS ordinary frames: a hidden button is refused {"ok":false,"seen":0,"took":1204,"limit":1200}
+PASS ordinary frames: a disabled button is refused {"ok":false,"seen":0,"took":1214,"limit":1200}
+PASS ordinary frames: a covered button is refused {"ok":false,"seen":0,"took":1205,"limit":1200}
+PASS ordinary frames: a button that never stands still is refused {"ok":false,"seen":0,"took":1205,"limit":1200}
+PASS frames of 500 ms: the old fixed 1.2 s gives up on a good button {"frame":{"n":6,"median":501,"max":501},"old":{"ok":false,"seen":0,"took":1521,"limit":1200}}
+PASS frames of 500 ms: the measured limit clicks a good button exactly once {"ok":true,"seen":1,"took":6527,"limit":10020}
+PASS frames of 500 ms: a hidden button is refused {"ok":false,"seen":0,"took":10533,"limit":10020}
+PASS frames of 500 ms: a disabled button is refused {"ok":false,"seen":0,"took":10032,"limit":10020}
+PASS frames of 500 ms: a covered button is refused {"ok":false,"seen":0,"took":10030,"limit":10020}
+PASS frames of 500 ms: a button that never stands still is refused {"ok":false,"seen":0,"took":10058,"limit":10020}
+ALL PASS

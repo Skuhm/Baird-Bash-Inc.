@@ -1,0 +1,10 @@
+stick-noto | FONTCONFIG_FILE=/home/user/fc/noto/fonts.conf FONT_WANT=^NotoSans | node tests/rt/t1-stick.cjs $OUTD
+stick-roboto-flat | FONTCONFIG_FILE=/home/user/fc/roboto/fonts.conf FONT_WANT=^Roboto FLAT_RANGES=1 | node tests/rt/t1-stick.cjs $OUTD
+stick-wrongfont | FONT_WANT=^NotoSans | node tests/rt/t1-stick.cjs $OUTD
+dial-exact-names | ONLY=exact,names | node tests/rt/t1-dial-hub.cjs $OUTD
+dial-hubs-568 | ONLY=hubs HUBSIZES=568x320 | node tests/rt/t1-dial-hub.cjs $OUTD
+dial-hubs-844 | ONLY=hubs HUBSIZES=844x390 | node tests/rt/t1-dial-hub.cjs $OUTD
+dial-hubs-320 | ONLY=hubs HUBSIZES=320x568 | node tests/rt/t1-dial-hub.cjs $OUTD
+walk-320 | ONLY=walk WALK=320x568,375x667 | node tests/rt/t1-hint-fit.cjs $OUTD
+walk-390 | ONLY=walk WALK=390x844,568x320 | node tests/rt/t1-hint-fit.cjs $OUTD
+walk-844 | ONLY=walk WALK=844x390,1280x800 | node tests/rt/t1-hint-fit.cjs $OUTD

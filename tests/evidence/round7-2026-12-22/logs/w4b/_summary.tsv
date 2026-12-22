@@ -1,0 +1,11 @@
+stick-wrongfont	20:19:41	20:20:35	exit 1	54s	load 10.28	FONT_WANT=^NotoSans	node tests/rt/t1-stick.cjs $OUTD
+stick-noto	20:19:41	20:20:35	exit 1	54s	load 10.28	FONTCONFIG_FILE=/home/user/fc/noto/fonts.conf FONT_WANT=^NotoSans	node tests/rt/t1-stick.cjs $OUTD
+stick-roboto-flat	20:19:41	20:20:36	exit 1	55s	load 10.28	FONTCONFIG_FILE=/home/user/fc/roboto/fonts.conf FONT_WANT=^Roboto FLAT_RANGES=1	node tests/rt/t1-stick.cjs $OUTD
+dial-exact-names	20:20:35	20:23:39	exit 0	184s	load 13.56	ONLY=exact,names	node tests/rt/t1-dial-hub.cjs $OUTD
+dial-hubs-568	20:20:35	20:26:36	exit 0	361s	load 17.14	ONLY=hubs HUBSIZES=568x320	node tests/rt/t1-dial-hub.cjs $OUTD
+dial-hubs-844	20:20:36	20:27:29	exit 0	413s	load 18.74	ONLY=hubs HUBSIZES=844x390	node tests/rt/t1-dial-hub.cjs $OUTD
+dial-hubs-320	20:23:39	20:30:10	exit 0	391s	load 15.34	ONLY=hubs HUBSIZES=320x568	node tests/rt/t1-dial-hub.cjs $OUTD
+walk-320	20:26:36	20:32:01	exit 0	325s	load 15.12	ONLY=walk WALK=320x568,375x667	node tests/rt/t1-hint-fit.cjs $OUTD
+walk-390	20:27:29	20:32:57	exit 0	328s	load 13.25	ONLY=walk WALK=390x844,568x320	node tests/rt/t1-hint-fit.cjs $OUTD
+walk-844	20:30:10	20:34:01	exit 0	231s	load 8.37	ONLY=walk WALK=844x390,1280x800	node tests/rt/t1-hint-fit.cjs $OUTD
+DONE

@@ -1,0 +1,357 @@
+{
+ "mode": "teams-shared",
+ "checks": [
+  {
+   "name": "the host can pick Teams",
+   "ok": true
+  },
+  {
+   "name": "the rules name the teams and the shared-run setting",
+   "ok": true,
+   "info": "it): it brings them back once at half health before a fall counts. If your connection drops for 20 seconds, or you leave the match, you are out (a forfeit). PvP awards no shards.Start Level 1 · EasyStart Level 2 · NormalStart Level 3 · HardPractice a roomConnection check: link server ok · direct open · relay 3 of 3 servers, 0 hellos heard · linked by direct, 3 linksCopy connection reportLeave room"
+  },
+  {
+   "name": "no practice, no old arena: every client starts at the campaign crossroads",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": null,
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 3,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teams are P1 + P3 against P2 + P4",
+   "ok": true,
+   "info": [
+    0,
+    1,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "two runs, one per team; each client in its team's run",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": null,
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 3,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "each pair plays together in its own run",
+   "ok": true,
+   "info": [
+    [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      2,
+      0,
+      0
+     ]
+    ],
+    [
+     [
+      1,
+      1,
+      1
+     ],
+     [
+      3,
+      1,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "P1 lends the team's Visitor Pass to P3 (tickets are lent since the 02.28 fix)",
+   "ok": true
+  },
+  {
+   "name": "network profile {\"lat\":60,\"jitter\":12,\"loss\":0.02} in force on every link the test used (no traffic on the default link; simulated losses 269)",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "profile": "normal",
+    "inForce": true,
+    "open": true,
+    "unconfigured": [],
+    "unconfiguredTraffic": [],
+    "undeclared": [],
+    "cuts": [],
+    "before": [],
+    "own": {
+     "sent": 14837,
+     "lost": 269,
+     "n": 14568,
+     "min": 48.00250293108521,
+     "max": 71.99911735696799
+    },
+    "pairs": {
+     "P1|P2": {
+      "sent": 4945,
+      "lost": 85,
+      "n": 4860,
+      "min": 48.01678881984357,
+      "max": 71.99911735696799,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P3": {
+      "sent": 4946,
+      "lost": 100,
+      "n": 4846,
+      "min": 48.00260562459609,
+      "max": 71.99020702845993,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P4": {
+      "sent": 4946,
+      "lost": 84,
+      "n": 4862,
+      "min": 48.00250293108521,
+      "max": 71.98440499089007,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P3": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P3|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     }
+    },
+    "lossOk": true,
+    "delayOk": true,
+    "range": [
+     48,
+     72
+    ],
+    "stats": {
+     "P1|P2": {
+      "sent": 4945,
+      "lost": 85,
+      "relay": 0,
+      "n": 4860,
+      "min": 48.01678881984357,
+      "max": 71.99911735696799,
+      "sum": 291393.8176994606,
+      "mean": 59.96
+     },
+     "P1|P3": {
+      "sent": 4946,
+      "lost": 100,
+      "relay": 0,
+      "n": 4846,
+      "min": 48.00260562459609,
+      "max": 71.99020702845993,
+      "sum": 291190.3503091619,
+      "mean": 60.09
+     },
+     "P1|P4": {
+      "sent": 4946,
+      "lost": 84,
+      "relay": 0,
+      "n": 4862,
+      "min": 48.00250293108521,
+      "max": 71.98440499089007,
+      "sum": 291466.50581371936,
+      "mean": 59.95
+     }
+    }
+   }
+  }
+ ],
+ "errors": [
+  "threw timeout waiting for team run during the visit settle (sample at step 10872; P1 {\"f\":10799,\"ok\":10784,\"lo\":10784,\"conf\":10802,\"known\":[10802,10811,10812,10812],\"fin\":true,\"res\":0,\"wsFin\":[false,false],\"title\":\"You win the team match!\",\"shown\":true,\"rbTo\":null,\"stall\":0,\"speed\":1.3599999999999999,\"wid\":0,\"drop\":[\"in\",\"in\",\"in\",\"in\"],\"last\":[467143,30,7,20],\"desync\":0,\"err\":\"\"}; P2 {\"f\":10808,\"ok\":10788,\"lo\":10788,\"conf\":10802,\"known\":[10802,10811,10812,10812],\"fin\":true,\"res\":0,\"wsFin\":[false,false],\"title\":\"Team 1 (P1 + P3) wins the team match\",\"shown\":true,\"rbTo\":null,\"stall\":0,\"speed\":0.75,\"wid\":1,\"drop\":[\"in\",\"in\",\"in\",\"in\"],\"last\":[7,463192,463192,463192],\"desync\":0,\"err\":\"\"}; P3 {\"f\":10809,\"ok\":10784,\"lo\":10784,\"conf\":10802,\"known\":[10802,10811,10812,10812],\"fin\":true,\"res\":0,\"wsFin\":[false,false],\"title\":\"You win the team match!\",\"shown\":true,\"rbTo\":null,\"stall\":0,\"speed\":0.75,\"wid\":1,\"drop\":[\"in\",\"in\",\"in\",\"in\"],\"last\":[202,459714,459714,459714],\"desync\":0,\"err\":\"\"}; P4 {\"f\":10809,\"ok\":10784,\"lo\":10784,\"conf\":10802,\"known\":[10802,10811,10812,10812],\"fin\":true,\"res\":0,\"wsFin\":[false,false],\"title\":\"Team 1 (P1 + P3) wins the team match\",\"shown\":true,\"rbTo\":null,\"stall\":0,\"speed\":0.75,\"wid\":1,\"drop\":[\"in\",\"in\",\"in\",\"in\"],\"last\":[8,457055,457055,457055],\"desync\":0,\"err\":\"\"})"
+ ],
+ "notes": [
+  "{\"plan\":{\"pick\":0,\"route\":\"swarm\",\"want\":[1,0,0,0],\"price\":20,\"rewards\":[\"gold\",\"charm\",\"bless\",\"level\"],\"bought\":true},\"last\":null,\"buys\":1,\"trail\":[\"hub/0// g4 t13\",\"hub/0/shop/ g4 t19\",\"hub/0// g4 t21\",\"area/0//swarm g4 t53\",\"area/0/pick/swarm g6 t100\",\"area/0//swarm g6 t103\",\"area/0/pick/swarm g8 t155\",\"area/0//swarm g8 t157\",\"area/0/pick/swarm g8 t211\",\"area/0//swarm g8 t214\",\"area/0/pick/swarm g12 t250\",\"area/0//swarm g12 t253\",\"area/0/pick/swarm g12 t358\",\"area/0//swarm g12 t361\",\"area/0/pick/swarm g17 t377\",\"area/0//swarm g17 t379\",\"area/0/pick/swarm g32 t496\",\"area/0//swarm g32 t499\",\"area/0/pick/swarm g49 t628\",\"area/0//swarm g49 t631\",\"area/0/pick/swarm g53 t718\",\"area/0//swarm g5",
+  "{\"plan\":{\"pick\":2,\"route\":\"crawl\",\"rewards\":[\"bless\",\"level\",\"heart\"]},\"last\":null,\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0// g4 t4\",\"hub/0/shop/ g4 t12\",\"hub/0// g4 t13\",\"hub/0/shop/ g4 t19\",\"hub/0// g4 t21\",\"room/0// g4 t51\",\"room/0/pick/ g18 t186\",\"room/0// g18 t187\",\"room/1// g18 t225\",\"room/1/pick/ g32 t335\",\"room/1// g32 t337\",\"room/2// g32 t388\",\"room/2/pick/ g46 t515\",\"room/2// g46 t517\",\"room/3// g46 t548\",\"room/3/pick/ g61 t691\",\"room/3// g61 t694\"]}",
+  "{\"plan\":{\"pick\":1,\"route\":\"swarm\",\"rewards\":[\"gold\",\"charm\",\"bless\",\"level\"]},\"last\":null,\"buys\":0,\"trail\":[\"area/0/pick/swarm g8 t212\",\"area/0//swarm g8 t214\",\"area/0/pick/swarm g12 t251\",\"area/0//swarm g12 t253\",\"area/0/pick/swarm g12 t359\",\"area/0//swarm g12 t361\",\"area/0/pick/swarm g17 t377\",\"area/0//swarm g17 t379\",\"area/0/pick/swarm g32 t496\",\"area/0//swarm g32 t499\",\"area/0/pick/swarm g49 t628\",\"area/0//swarm g49 t631\",\"area/0/pick/swarm g53 t718\",\"area/0//swarm g53 t721\",\"area/0/pick/swarm g79 t761\",\"area/0//swarm g79 t763\",\"area/0/pick/swarm g79 t764\",\"area/0//swarm g79 t766\",\"area/0/pick/swarm g79 t767\",\"area/0//swarm g79 t769\",\"area/0/pick/swarm g79 t770\",\"area/0//swarm g79 t772\",",
+  "{\"plan\":{\"pick\":0,\"route\":\"crawl\",\"rewards\":[\"bless\",\"level\",\"heart\"]},\"last\":null,\"buys\":0,\"trail\":[\"hub/0/pick/ g4 t1\",\"hub/0// g4 t4\",\"hub/0/shop/ g4 t12\",\"hub/0// g4 t13\",\"room/0// g4 t51\",\"room/0/pick/ g18 t186\",\"room/0// g18 t187\",\"room/1// g18 t225\",\"room/1/pick/ g32 t334\",\"room/1// g32 t337\",\"room/2// g32 t387\",\"room/2/pick/ g46 t515\",\"room/2// g46 t517\",\"room/3// g46 t548\",\"room/3/pick/ g61 t691\",\"room/3// g61 t694\"]}",
+  "P1 {\"f\":10799,\"ok\":10784,\"wid\":0,\"err\":\"\",\"desync\":0,\"known\":[10802,10811,10812,10812],\"drop\":[\"inf\",\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":10784,\"stall\":0,\"fin\":true,\"res\":{\"win\":0,\"at\":10772,\"out\":[[1,10772],[3,10772]]},\"ev\":[{\"f\":10072,\"w\":0,\"t\":\"z\",\"s\":0,\"k\":1},{\"f\":10518,\"w\":1,\"t\":\"a\",\"s\":2,\"k\":0},{\"f\":10772,\"w\":1,\"t\":\"x\",\"s\":1,\"k\":-1},{\"f\":10772,\"w\":1,\"t\":\"x\",\"s\":3,\"k\":-1},{\"f\":10773,\"w\":0,\"t\":\"a\",\"s\":2,\"k\":-1}],\"team\":[0,1,0,1],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.014745181999984196,\"peers\":[\"true:false\",\"true:false\",\"true:false\"],\"scene\":\"room\",\"ui\":null,\"gold\":59,\"bag\":[0,0,0,0],\"hud\":\"Teams · shared runs · invasions on · final fight when every side finishesOrange · 0 zones · Green in Orange's run · Pink · 0 zones · you · 1 zoneYour bag: Visitor Pass ×0 · Bounty Notice ×0 · Overtime Contract ×0 · Eviction Order ×0Buy invasion items at your crossroads shop, at the start and after each zone you clear.You lent Green a Visitor Pass. It stays yours until they use it.\"}",
+  "P2 {\"f\":10808,\"ok\":10788,\"wid\":1,\"err\":\"\",\"desync\":0,\"known\":[10802,10811,10812,10812],\"drop\":[\"inf\",\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":10788,\"stall\":0,\"fin\":true,\"res\":{\"win\":0,\"at\":10772,\"out\":[[1,10772],[3,10772]]},\"ev\":[{\"f\":10072,\"w\":0,\"t\":\"z\",\"s\":0,\"k\":1},{\"f\":10518,\"w\":1,\"t\":\"a\",\"s\":2,\"k\":0},{\"f\":10772,\"w\":1,\"t\":\"x\",\"s\":1,\"k\":-1},{\"f\":10772,\"w\":1,\"t\":\"x\",\"s\":3,\"k\":-1},{\"f\":10773,\"w\":0,\"t\":\"a\",\"s\":2,\"k\":-1}],\"team\":[0,1,0,1],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.0016046586666877138,\"peers\":[\"-\",\"-\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":62,\"bag\":[0,0,0,0],\"hud\":\"Teams · shared runs · invasions on · final fight when every side finishesBlue · 1 zone · Green in your run · Pink · 0 zones · you · 0 zones\"}",
+  "P3 {\"f\":10809,\"ok\":10784,\"wid\":1,\"err\":\"\",\"desync\":0,\"known\":[10802,10811,10812,10812],\"drop\":[\"inf\",\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":10784,\"stall\":0,\"fin\":true,\"res\":{\"win\":0,\"at\":10772,\"out\":[[1,10772],[3,10772]]},\"ev\":[{\"f\":10072,\"w\":0,\"t\":\"z\",\"s\":0,\"k\":1},{\"f\":10518,\"w\":1,\"t\":\"a\",\"s\":2,\"k\":0},{\"f\":10772,\"w\":1,\"t\":\"x\",\"s\":1,\"k\":-1},{\"f\":10772,\"w\":1,\"t\":\"x\",\"s\":3,\"k\":-1},{\"f\":10773,\"w\":0,\"t\":\"a\",\"s\":2,\"k\":-1}],\"team\":[0,1,0,1],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.008570083886393416,\"peers\":[\"-\",\"-\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":62,\"bag\":null,\"hud\":\"Teams · shared runs · invasions on · final fight when every side finishesBlue · 1 zone · Orange · 0 zones · Pink · 0 zones · you · 1 zone\"}",
+  "P4 {\"f\":10809,\"ok\":10784,\"wid\":1,\"err\":\"\",\"desync\":0,\"known\":[10802,10811,10812,10812],\"drop\":[\"inf\",\"inf\",\"inf\",\"inf\"],\"dq\":[],\"lo\":10784,\"stall\":0,\"fin\":true,\"res\":{\"win\":0,\"at\":10772,\"out\":[[1,10772],[3,10772]]},\"ev\":[{\"f\":10072,\"w\":0,\"t\":\"z\",\"s\":0,\"k\":1},{\"f\":10518,\"w\":1,\"t\":\"a\",\"s\":2,\"k\":0},{\"f\":10772,\"w\":1,\"t\":\"x\",\"s\":1,\"k\":-1},{\"f\":10772,\"w\":1,\"t\":\"x\",\"s\":3,\"k\":-1},{\"f\":10773,\"w\":0,\"t\":\"a\",\"s\":2,\"k\":-1}],\"team\":[0,1,0,1],\"mode\":\"play\",\"mwEnd\":\"\",\"mwFinal\":false,\"mfin\":false,\"acc\":0.01065640445869918,\"peers\":[\"-\",\"-\",\"-\"],\"scene\":\"room\",\"ui\":null,\"gold\":62,\"bag\":[0,0,0,0],\"hud\":\"Teams · shared runs · invasions on · final fight when every side finishesBlue · 1 zone · Orange · 0 zones · Green in Orange's run · you · 0 zones\"}"
+ ],
+ "ev": {
+  "sharedStart": [
+   [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     3,
+     1,
+     1
+    ]
+   ]
+  ],
+  "guard": {
+   "on": 170,
+   "off": 10329
+  }
+ }
+}

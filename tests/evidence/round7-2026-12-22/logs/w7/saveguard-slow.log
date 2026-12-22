@@ -1,0 +1,10 @@
+BUILD /home/user/baird-bash-inc./index.html sha256 785e4439fddae93729cf279f042a8a46b330c039771c137a184492644db64c20
+DEST slow (the destination answers after 9000 ms)
+PASS Z2 Chromium: with no account and both keys refused, a won run's confirmed credits are unsaved, and leaving after a click shows the browser's leave-page question; staying keeps them
+PASS Z2 Chromium: storage restored right after a failed retry: the page saved the credits by itself with its next retry (observed within that retry's own delay), and leaving then shows no question and arrives at the destination
+PASS Z2 Chromium: after two reloads the win, the boss payout and its defeat record are stored once, nothing waiting
+note: the Workshop: frame {"n":6,"median":132,"max":318} ms; opened in 5108 ms (clicked), Save now drawn: true
+PASS V2 Chromium: a Workshop purchase the account has not answered (its writes hang) and this device refused: not called saved, and leaving asks; the visible, enabled Save now button, clicked once by the browser with storage given back on that click, holds it (80 shards, Old Purse I and its receipt of 20 stored, the button gone), and leaving then does not ask and arrives at the destination
+PASS V3 Chromium: the account write hangs and both keys are refused after a won run: leaving asks; the profile key alone coming back while idle lets the retry store the win (nothing left waiting), and leaving then does not ask and arrives at the destination
+PASS no page errors
+ALL PASS 6/6

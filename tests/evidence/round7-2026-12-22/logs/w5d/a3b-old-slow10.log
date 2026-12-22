@@ -1,0 +1,9 @@
+BUILD /home/user/baird-bash-inc./index.html sha256 785e4439fddae93729cf279f042a8a46b330c039771c137a184492644db64c20
+PASS A3-06 phone 390x844: with no valid checkpoint the Resume button is not drawn (display none, no box), a click at its place does not reach it and it cannot be clicked: a fresh save, a corrupt checkpoint, one cleared, one whose run already counted, after a lost run and after a won run
+PASS A3-06 phone 390x844: with a valid checkpoint (a solo map run saved at its opening shop, the page reloaded) the button is drawn with its text and can be clicked, and a real click resumes that run
+PASS A3-08 phone 390x844: the title's how-to on a fresh title is the map text; a click on Route (to Classic) shows the crossroads text, a second click (to the map) the map text again, and a reload keeps the map text
+PASS A3-06 desktop 1280x800: with no valid checkpoint the Resume button is not drawn (display none, no box), a click at its place does not reach it and it cannot be clicked: a fresh save, a corrupt checkpoint, one cleared, one whose run already counted, after a lost run and after a won run
+FAIL A3-06 desktop 1280x800: with a valid checkpoint (a solo map run saved at its opening shop, the page reloaded) the button is drawn with its text and can be clicked, and a real click resumes that run {"made":{"ck":true,"rid":"rmxz6l6fpbtwmc7.0","at":-1},"valid":{"display":"block","w":347,"h":82,"hit":true,"text":"Resume your run · Level 1 · 0 Nodes cleared","visible":true,"clickable":false},"clicked":false,"resumed":{"mode":"menu","route":false,"title":false}}
+PASS A3-08 desktop 1280x800: the title's how-to on a fresh title is the map text; a click on Route (to Classic) shows the crossroads text, a second click (to the map) the map text again, and a reload keeps the map text
+PASS no page errors
+FAILED 6/7

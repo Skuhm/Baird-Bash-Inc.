@@ -1,0 +1,63 @@
+    0s == Map crossroads with the dials, 390x844 touch
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+    2s ok   [T1-01] 390x844 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)
+   11s note fresh 390x844 touch: {"tries":0,"hint":"Pause (or M) shows your map","hud":["pause","goalbar","hint","ctl:bAttack","ctl:bDash"],"gates":["sign:BARRAGE HALL","cue:UTILITY CLOSET","cue:THE DRUM VAULTS"],"items":["gate:BARRAGE HALL@315,252,384,325","cue:UTILITY CLOSET@274,335,384,355","cue:THE DRUM VAULTS@261,232,384,252","sign:SHOP@281,372,351,419","sign:PERSONNEL FILE@53,386,157,410","chip:◆@242,420,258,436","chip:◆@254,439,270,455","chip:◆@292,445,308,461","sign:THREE DIALS@192,462,296,498"]}
+   11s ok   [T1-01] 390x844 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (10 readings)
+   13s ok   [T1-01] 390x844 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+   13s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+   47s ok   [T1-01] 390x844 touch: each dial turns when stood on, and its chip shows the new symbol
+   47s ok   [T1-01] 390x844 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+   55s ok   [T1-01/T1-02] 390x844 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (13 readings)
+   76s ok   [T1-02] 390x844 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+  101s ok   [T1-01/T1-02] 390x844 touch a returning saved run (reload, Resume): the same (16 readings)
+  102s == Revealed side door, 390x844 touch
+  104s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+  106s note secret 390x844 touch try 0: {"ok":true,"host":"n6.1","scene":"hub"}
+  142s note secret 390x844 touch: {"tries":0,"open":true,"door":{"x":-3.5,"z":0,"n":"THE CRUCIBLE"}}
+  142s ok   [T1-02] 390x844 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+  145s == Two gates with one name, 390x844 touch
+  148s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+  174s note dupes 390x844 touch: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"sign","ok":true,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+  174s ok   [T1-02] 390x844 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+  175s == Break Room, Utility Closet and R&D hubs, 390x844 touch
+  178s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+  247s ok   [T1-01/T1-02] 390x844 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)
+  248s == Trap Vault exits after the deadline and after a win, 390x844 touch
+  252s TEST AID: the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)
+  296s ok   [T1-02] 390x844 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  296s TEST AID: the relic is put in the hero's hands at the door (the game's own rule then wins the room)
+  332s ok   [T1-02] 390x844 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  335s == Map crossroads with the dials, 568x320 touch
+  335s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+  336s ok   [T1-01] 568x320 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)
+  344s note fresh 568x320 touch: {"tries":0,"hint":"Pause (or M) shows your map","hud":["pause","goalbar","hint","ctl:bAttack","ctl:bDash"],"gates":["cue:UTILITY CLOSET","cue:BARRAGE HALL","cue:THE CRAWL"],"items":["cue:UTILITY CLOSET@420,58,530,78","cue:BARRAGE HALL@456,79,562,99","cue:THE CRAWL@474,100,562,120","sign:SHOP@394,105,464,158","sign:PERSONNEL FILE@317,55,421,98","chip:◆@340,158,360,178","chip:◆@355,180,375,200","chip:◆@399,187,419,207","sign:THREE DIALS@230,207,334,260"]}
+  344s ok   [T1-01] 568x320 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (12 readings)
+  345s ok   [T1-01] 568x320 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+  345s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+  367s ok   [T1-01] 568x320 touch: each dial turns when stood on, and its chip shows the new symbol
+  367s ok   [T1-01] 568x320 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+  373s note 568x320 touch: a stick walk reached the shop's mat and the shop opened; that walk ended there and the shop was closed (the readings before it count): {"walks":1,"readings":14}
+  373s ok   [T1-01/T1-02] 568x320 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (14 readings; 1 walk(s) ended where a service's screen opened)
+  391s ok   [T1-02] 568x320 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+  409s ok   [T1-01/T1-02] 568x320 touch a returning saved run (reload, Resume): the same (16 readings)
+  410s == Revealed side door, 568x320 touch
+  412s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+  414s note secret 568x320 touch try 0: {"ok":true,"host":"n12.4","scene":"hub"}
+  440s note secret 568x320 touch: {"tries":0,"open":true,"door":{"x":-3.5,"z":0,"n":"THE CRAWL"}}
+  440s ok   [T1-02] 568x320 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+  441s == Two gates with one name, 568x320 touch
+  442s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+  456s note dupes 568x320 touch: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+  456s ok   [T1-02] 568x320 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+  456s == Break Room, Utility Closet and R&D hubs, 568x320 touch
+  458s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+  505s ok   [T1-01/T1-02] 568x320 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)
+  506s == Trap Vault exits after the deadline and after a win, 568x320 touch
+  509s TEST AID: the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)
+  543s ok   [T1-02] 568x320 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  543s TEST AID: the relic is put in the hero's hands at the door (the game's own rule then wins the room)
+  577s ok   [T1-02] 568x320 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  578s ok   [run] flat text ranges in force (FLAT_RANGES=1): the aid is installed on all 10 pages and flattened 1539 text boxes
+  578s ok   [run] every one of the run's 10 pages draws its words in the declared face (FONT_WANT=^Roboto)
+  578s ok   [run] no uncaught page error in any of the run's 10 pages
+  578s done: 29 passed, 0 failed

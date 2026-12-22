@@ -1,0 +1,25 @@
+network profile normal {"lat":50,"jitter":10,"loss":0.01} on P1|P2, P1|P3, P1|P4, P2|P3, P2|P4, P3|P4
+ok   [Teams (shared runs), 4 clients] the room host picks Teams with shared runs, and the lobby says how teammates play
+ok   [Teams (shared runs), 4 clients] all four clients start the same match: two shared runs, each client in its own team's run, at the crossroads
+ok   [Teams (shared runs), 4 clients] every client answers its own opening pick
+ok   [Teams (shared runs), 4 clients] P3's own screen shows P3's own shop with the invasion items and P3's own gold
+ok   [Teams (shared runs), 4 clients] every client agrees: P3 paid 20 of P3's own gold for the pass, P1's wallet and bag are untouched
+ok   [Teams (shared runs), 4 clients] P3's screen now reads 20 gold and one Visitor Pass
+ok   [Teams (shared runs), 4 clients] while the link is down, the host and P4 both say they are waiting, with the seconds left
+ok   [Teams (shared runs), 4 clients] 12 seconds later nobody has been dropped or knocked out
+ok   [Teams (shared runs), 4 clients] once the link is back all four clients carry on in step, with no errors
+ok   [Co-op, 2 clients] the room host's match is a co-op run, and the lobby says each player has their own gold and shop
+ok   [Co-op, 2 clients] both clients answer their own opening pick
+ok   [Co-op, 2 clients] both clients agree: the friend's reroll came out of the friend's own wallet, the host's gold is untouched
+ok   [Co-op, 2 clients] after a 3-second break mid-fight both clients carry on in step, the friend still in the run
+ok   [Co-op, 2 clients] the friend goes on into the next room with the host, on both clients
+ok   [Co-op, 2 clients] no game errors in co-op
+ok   [PvPvE, 3 clients] the room host picks PvPvE
+ok   [PvPvE, 3 clients] all three clients are in the same one shared run, invasions off
+ok   [PvPvE, 3 clients] every client answers its own opening pick
+ok   [PvPvE, 3 clients] every client agrees P3 is out for good and the shared run goes on
+ok   [PvPvE, 3 clients] P3's own screen says they are out and can watch
+ok   [PvPvE, 3 clients] all three clients stay in step, with no errors
+network links: {"P1|P2":{"sent":1005,"lost":8,"relay":0,"n":997,"min":40.00247370495932,"max":59.978373275162724,"sum":49529.00096918023,"mean":49.68},"P1|P3":{"sent":683,"lost":2,"relay":0,"n":681,"min":40.17664631153066,"max":59.990090473063155,"sum":34225.44511586019,"mean":50.26},"P1|P4":{"sent":166,"lost":2,"relay":0,"n":164,"min":40.16116205837331,"max":59.95201880337216,"sum":8074.422155944264,"mean":49.23}}
+ok   [PvPvE, 3 clients] network profile {"lat":50,"jitter":10,"loss":0.01} in force on every link the test used (no traffic on the default link; simulated losses 12)
+all 22 checks passed

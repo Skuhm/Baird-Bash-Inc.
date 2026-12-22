@@ -1,0 +1,495 @@
+{
+ "started": "2026-12-22T20:15:52.553Z",
+ "build": "index.html",
+ "runs": [
+  {
+   "scenario": "control",
+   "case": "Noto Sans at 130 %, served font blocked, the machine draws Roboto Bold (the retest's), longer hint 1",
+   "mutate": "blocked",
+   "facts": {
+    "faces": [
+     {
+      "name": "Roboto-Bold",
+      "served": false,
+      "glyphs": 149
+     }
+    ],
+    "size": "13px",
+    "weight": "800",
+    "lineHeight": "normal",
+    "family": "Rubik, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+    "own": {
+     "w": 321.015625,
+     "line": 15,
+     "w10": 3210.140625,
+     "line10": 153
+    },
+    "want": {
+     "w": 450,
+     "line": 23,
+     "w10": 4451,
+     "line10": 231
+    },
+    "plain": {
+     "w": 337,
+     "line": 18,
+     "w10": 3410,
+     "line10": 177
+    }
+   },
+   "why": [
+    "font: drawn in Roboto-Bold (system), not ^NotoSans-Bold$ (served)",
+    "metrics: a line is 3210 x 153 px at ten times the size, the wanted face gives 4451 x 231",
+    "metrics: the words are 0.941 times the plain face's width, not 1.3"
+   ],
+   "round6Gate": true,
+   "round6Case": true,
+   "painted": [
+    12,
+    152,
+    163,
+    239
+   ],
+   "held": 22
+  },
+  {
+   "scenario": "control",
+   "case": "Noto Sans at 130 %, served font unavailable, the machine's default face, longer hint 1",
+   "mutate": "blocked",
+   "facts": {
+    "faces": [
+     {
+      "name": "Inter-ExtraBold",
+      "served": false,
+      "glyphs": 149
+     }
+    ],
+    "size": "13px",
+    "weight": "800",
+    "lineHeight": "normal",
+    "family": "Rubik, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+    "own": {
+     "w": 351.609375,
+     "line": 16,
+     "w10": 3516.09375,
+     "line10": 157
+    },
+    "want": {
+     "w": 450,
+     "line": 23,
+     "w10": 4451,
+     "line10": 231
+    },
+    "plain": {
+     "w": 337,
+     "line": 18,
+     "w10": 3410,
+     "line10": 177
+    }
+   },
+   "why": [
+    "font: drawn in Inter-ExtraBold (system), not ^NotoSans-Bold$ (served)",
+    "metrics: a line is 3516 x 157 px at ten times the size, the wanted face gives 4451 x 231",
+    "metrics: the words are 1.031 times the plain face's width, not 1.3"
+   ],
+   "round6Gate": true,
+   "round6Case": true,
+   "painted": [
+    12,
+    153,
+    163,
+    261
+   ],
+   "held": 22
+  },
+  {
+   "scenario": "control",
+   "case": "Noto Sans at 130 %, Roboto Bold served in its place, longer hint 1",
+   "mutate": "wrong",
+   "facts": {
+    "faces": [
+     {
+      "name": "Roboto-Bold",
+      "served": true,
+      "glyphs": 146
+     }
+    ],
+    "size": "13px",
+    "weight": "800",
+    "lineHeight": "normal",
+    "family": "Rubik, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+    "own": {
+     "w": 428,
+     "line": 20,
+     "w10": 4172,
+     "line10": 198
+    },
+    "want": {
+     "w": 450,
+     "line": 23,
+     "w10": 4451,
+     "line10": 231
+    },
+    "plain": {
+     "w": 337,
+     "line": 18,
+     "w10": 3410,
+     "line10": 177
+    }
+   },
+   "why": [
+    "font: drawn in Roboto-Bold (served), not ^NotoSans-Bold$ (served)",
+    "metrics: a line is 4172 x 198 px at ten times the size, the wanted face gives 4451 x 231",
+    "metrics: the words are 1.223 times the plain face's width, not 1.3"
+   ],
+   "round6Gate": true,
+   "round6Case": true,
+   "painted": [
+    12,
+    153,
+    159,
+    320
+   ],
+   "held": 22
+  },
+  {
+   "scenario": "control",
+   "case": "Noto Sans at 130 %, served without the 130 %, longer hint 1",
+   "mutate": "plain",
+   "facts": {
+    "faces": [
+     {
+      "name": "NotoSans-Bold",
+      "served": true,
+      "glyphs": 147
+     }
+    ],
+    "size": "13px",
+    "weight": "800",
+    "lineHeight": "normal",
+    "family": "Rubik, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+    "own": {
+     "w": 337,
+     "line": 18,
+     "w10": 3410,
+     "line10": 177
+    },
+    "want": {
+     "w": 450,
+     "line": 23,
+     "w10": 4451,
+     "line10": 231
+    },
+    "plain": {
+     "w": 337,
+     "line": 18,
+     "w10": 3410,
+     "line10": 177
+    }
+   },
+   "why": [
+    "metrics: a line is 3410 x 177 px at ten times the size, the wanted face gives 4451 x 231",
+    "metrics: the words are 1.000 times the plain face's width, not 1.3"
+   ],
+   "round6Gate": true,
+   "round6Case": true,
+   "painted": [
+    12,
+    154,
+    158,
+    292
+   ],
+   "held": 22
+  },
+  {
+   "scenario": "control",
+   "case": "Noto Sans at 130 %, the words painted nowhere, longer hint 1",
+   "mutate": "nopixels",
+   "facts": {
+    "faces": [
+     {
+      "name": "NotoSans-Bold",
+      "served": true,
+      "glyphs": 146
+     }
+    ],
+    "size": "13px",
+    "weight": "800",
+    "lineHeight": "normal",
+    "family": "Rubik, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+    "own": {
+     "w": 450,
+     "line": 23,
+     "w10": 4451,
+     "line10": 231
+    },
+    "want": {
+     "w": 450,
+     "line": 23,
+     "w10": 4451,
+     "line10": 231
+    },
+    "plain": {
+     "w": 337,
+     "line": 18,
+     "w10": 3410,
+     "line10": 177
+    }
+   },
+   "why": [
+    "pixels: the words are painted nowhere"
+   ],
+   "round6Gate": false,
+   "round6Case": false,
+   "painted": null,
+   "held": 22
+  },
+  {
+   "scenario": "control",
+   "case": "Noto Sans at 130 %, no touch sent, longer hint 1",
+   "mutate": "nocontact",
+   "facts": {
+    "faces": [
+     {
+      "name": "NotoSans-Bold",
+      "served": true,
+      "glyphs": 146
+     }
+    ],
+    "size": "13px",
+    "weight": "800",
+    "lineHeight": "normal",
+    "family": "Rubik, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+    "own": {
+     "w": 450,
+     "line": 23,
+     "w10": 4451,
+     "line10": 231
+    },
+    "want": {
+     "w": 450,
+     "line": 23,
+     "w10": 4451,
+     "line10": 231
+    },
+    "plain": {
+     "w": 337,
+     "line": 18,
+     "w10": 3410,
+     "line10": 177
+    }
+   },
+   "why": [
+    "contact: the press shows no stick"
+   ],
+   "round6Gate": true,
+   "round6Case": false,
+   "painted": [
+    12,
+    155,
+    162,
+    320
+   ],
+   "held": 0
+  },
+  {
+   "scenario": "control",
+   "case": "Noto Sans at 130 %, no flat lines (the aid left out), longer hint 1",
+   "mutate": "noflat",
+   "facts": {
+    "faces": [
+     {
+      "name": "NotoSans-Bold",
+      "served": true,
+      "glyphs": 146
+     }
+    ],
+    "size": "13px",
+    "weight": "800",
+    "lineHeight": "normal",
+    "family": "Rubik, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif",
+    "own": {
+     "w": 450,
+     "line": 23,
+     "w10": 4451,
+     "line10": 231
+    },
+    "want": {
+     "w": 450,
+     "line": 23,
+     "w10": 4451,
+     "line10": 231
+    },
+    "plain": {
+     "w": 337,
+     "line": 18,
+     "w10": 3410,
+     "line10": 177
+    }
+   },
+   "why": [
+    "flat: 0 of 9 lines reported without a height, 9 with one",
+    "flat: the aid flattened -1 boxes, some expected"
+   ],
+   "round6Gate": false,
+   "round6Case": false,
+   "painted": [
+    12,
+    155,
+    162,
+    320
+   ],
+   "held": 22
+  }
+ ],
+ "ended": "2026-12-22T20:16:48.966Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "name": "control, Noto Sans at 130 %, served font blocked, the machine draws Roboto Bold (the retest's), longer hint 1: the case is refused (Roboto-Bold (system), 0.94x wide, 0.86x tall): font: drawn in Roboto-Bold (system), not ^NotoSans-Bold$ (served); metrics: a line is 3210 x 153 px at ten times the size, the wanted face gives 4451 x 231; metrics: the words are 0.941 times the plain face's width, not 1.3 [the Round 6 gate passed this case]",
+   "ok": true,
+   "info": {
+    "why": [
+     "font: drawn in Roboto-Bold (system), not ^NotoSans-Bold$ (served)",
+     "metrics: a line is 3210 x 153 px at ten times the size, the wanted face gives 4451 x 231",
+     "metrics: the words are 0.941 times the plain face's width, not 1.3"
+    ],
+    "expect": [
+     "/^font: drawn in Roboto-Bold \\(system\\)/",
+     "/^metrics: a line is/"
+    ],
+    "round6": [
+     true,
+     true
+    ],
+    "faults": []
+   }
+  },
+  {
+   "id": "T1-01",
+   "name": "control, Noto Sans at 130 %, served font unavailable, the machine's default face, longer hint 1: the case is refused (Inter-ExtraBold (system), 1.03x wide, 0.89x tall): font: drawn in Inter-ExtraBold (system), not ^NotoSans-Bold$ (served); metrics: a line is 3516 x 157 px at ten times the size, the wanted face gives 4451 x 231; metrics: the words are 1.031 times the plain face's width, not 1.3 [the Round 6 gate passed this case]",
+   "ok": true,
+   "info": {
+    "why": [
+     "font: drawn in Inter-ExtraBold (system), not ^NotoSans-Bold$ (served)",
+     "metrics: a line is 3516 x 157 px at ten times the size, the wanted face gives 4451 x 231",
+     "metrics: the words are 1.031 times the plain face's width, not 1.3"
+    ],
+    "expect": [
+     "/^font: drawn in/",
+     "/^metrics: a line is/"
+    ],
+    "round6": [
+     true,
+     true
+    ],
+    "faults": []
+   }
+  },
+  {
+   "id": "T1-01",
+   "name": "control, Noto Sans at 130 %, Roboto Bold served in its place, longer hint 1: the case is refused (Roboto-Bold (served), 1.22x wide, 1.12x tall): font: drawn in Roboto-Bold (served), not ^NotoSans-Bold$ (served); metrics: a line is 4172 x 198 px at ten times the size, the wanted face gives 4451 x 231; metrics: the words are 1.223 times the plain face's width, not 1.3 [the Round 6 gate passed this case]",
+   "ok": true,
+   "info": {
+    "why": [
+     "font: drawn in Roboto-Bold (served), not ^NotoSans-Bold$ (served)",
+     "metrics: a line is 4172 x 198 px at ten times the size, the wanted face gives 4451 x 231",
+     "metrics: the words are 1.223 times the plain face's width, not 1.3"
+    ],
+    "expect": [
+     "/^font: drawn in Roboto-Bold \\(served\\)/",
+     "/^metrics: a line is/"
+    ],
+    "round6": [
+     true,
+     true
+    ],
+    "faults": []
+   }
+  },
+  {
+   "id": "T1-01",
+   "name": "control, Noto Sans at 130 %, served without the 130 %, longer hint 1: the case is refused (NotoSans-Bold (served), 1.00x wide, 1.00x tall): metrics: a line is 3410 x 177 px at ten times the size, the wanted face gives 4451 x 231; metrics: the words are 1.000 times the plain face's width, not 1.3 [the Round 6 gate passed this case]",
+   "ok": true,
+   "info": {
+    "why": [
+     "metrics: a line is 3410 x 177 px at ten times the size, the wanted face gives 4451 x 231",
+     "metrics: the words are 1.000 times the plain face's width, not 1.3"
+    ],
+    "expect": [
+     "/^metrics: the words are 1\\.000 times/"
+    ],
+    "round6": [
+     true,
+     true
+    ],
+    "faults": []
+   }
+  },
+  {
+   "id": "T1-01",
+   "name": "control, Noto Sans at 130 %, the words painted nowhere, longer hint 1: the case is refused (NotoSans-Bold (served), 1.31x wide, 1.31x tall): pixels: the words are painted nowhere",
+   "ok": true,
+   "info": {
+    "why": [
+     "pixels: the words are painted nowhere"
+    ],
+    "expect": [
+     "/^pixels: /"
+    ],
+    "round6": [
+     false,
+     false
+    ],
+    "faults": [
+     "before: the hint's words are not painted anywhere on the screen",
+     "press 5: the hint's words are not painted anywhere on the screen",
+     "far 5: the hint's words are not painted anywhere on the screen"
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "name": "control, Noto Sans at 130 %, no touch sent, longer hint 1: the case is refused (NotoSans-Bold (served), 1.31x wide, 1.31x tall): contact: the press shows no stick",
+   "ok": true,
+   "info": {
+    "why": [
+     "contact: the press shows no stick"
+    ],
+    "expect": [
+     "/^contact: /"
+    ],
+    "round6": [
+     true,
+     false
+    ],
+    "faults": [
+     "press 0: the stick is not shown, expected shown",
+     "press 1: the stick is not shown, expected shown",
+     "press 2: the stick is not shown, expected shown"
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "name": "control, Noto Sans at 130 %, no flat lines (the aid left out), longer hint 1: the case is refused (NotoSans-Bold (served), 1.31x wide, 1.31x tall): flat: 0 of 9 lines reported without a height, 9 with one; flat: the aid flattened -1 boxes, some expected",
+   "ok": true,
+   "info": {
+    "why": [
+     "flat: 0 of 9 lines reported without a height, 9 with one",
+     "flat: the aid flattened -1 boxes, some expected"
+    ],
+    "expect": [
+     "/^flat: 0 of/",
+     "/^flat: the aid flattened -1/"
+    ],
+    "round6": [
+     false,
+     true
+    ],
+    "faults": []
+   }
+  }
+ ],
+ "notes": []
+}

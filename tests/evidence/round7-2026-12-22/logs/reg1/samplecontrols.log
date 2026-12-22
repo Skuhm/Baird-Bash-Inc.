@@ -1,0 +1,44 @@
+PASS coop genuine: both copies ready, every run's record on both and equal, the page's own run fully recorded (every seat's used input, every hero playing at F - 1, used equal to received), every run's state check on both and equal
+PASS coop baseline for the negatives: the untampered reread, made when the negatives are, passes
+PASS coop every step of the window (F - 4 .. F - 1): for a seat that took part, a null, missing or different used input fails on its own, and so does a missing participation record (13 controls)
+PASS coop departure exemption: a seat that took no part from step 94 on (as after leaving) may have null used inputs there; nothing missing, no mismatch
+PASS coop negatives: every kind of missing or wrong evidence fails the sample (usedMissing, heroIdle, usedDiffers, ownSimMissing, recordMissing, rereadChanged, checkDiffers, ownCheckMissing, oneCopy, recvMissing)
+PASS ffa genuine: both copies ready, every run's record on both and equal, the page's own run fully recorded (every seat's used input, every hero playing at F - 1, used equal to received), every run's state check on both and equal
+PASS ffa follower exemption: the runs this page only follows are simulated as followers (no used inputs kept) and their missing used inputs are not counted; seats with no hero in the page's own run are recorded as null, not as missing
+PASS ffa baseline for the negatives: the untampered reread, made when the negatives are, passes
+PASS ffa every step of the window (F - 4 .. F - 1): for a seat that took part, a null, missing or different used input fails on its own, and so does a missing participation record (13 controls)
+PASS ffa departure exemption: a seat that took no part from step 94 on (as after leaving) may have null used inputs there; nothing missing, no mismatch
+PASS ffa negatives: every kind of missing or wrong evidence fails the sample (usedMissing, heroIdle, usedDiffers, ownSimMissing, nothingRecordedAsOwn, recordMissing, rereadChanged, checkDiffers, ownCheckMissing, oneCopy, recvMissing)
+PASS ffa no-hero exemption: with this page's hero out of the match the read says so (exempt) and asks no own-run evidence; with the hero back it is not exempt
+PASS pvpve genuine: both copies ready, every run's record on both and equal, the page's own run fully recorded (every seat's used input, every hero playing at F - 1, used equal to received), every run's state check on both and equal
+PASS pvpve follower exemption: the runs this page only follows are simulated as followers (no used inputs kept) and their missing used inputs are not counted; seats with no hero in the page's own run are recorded as null, not as missing
+PASS pvpve baseline for the negatives: the untampered reread, made when the negatives are, passes
+PASS pvpve every step of the window (F - 4 .. F - 1): for a seat that took part, a null, missing or different used input fails on its own, and so does a missing participation record (13 controls)
+PASS pvpve departure exemption: a seat that took no part from step 94 on (as after leaving) may have null used inputs there; nothing missing, no mismatch
+PASS pvpve negatives: every kind of missing or wrong evidence fails the sample (usedMissing, heroIdle, usedDiffers, ownSimMissing, nothingRecordedAsOwn, recordMissing, rereadChanged, checkDiffers, ownCheckMissing, oneCopy, recvMissing)
+PASS pvpve no-hero exemption: with this page's hero out of the match the read says so (exempt) and asks no own-run evidence; with the hero back it is not exempt
+PASS teams genuine: both copies ready, every run's record on both and equal, the page's own run fully recorded (every seat's used input, every hero playing at F - 1, used equal to received), every run's state check on both and equal
+PASS teams follower exemption: the runs this page only follows are simulated as followers (no used inputs kept) and their missing used inputs are not counted; seats with no hero in the page's own run are recorded as null, not as missing
+PASS teams baseline for the negatives: the untampered reread, made when the negatives are, passes
+PASS teams every step of the window (F - 4 .. F - 1): for a seat that took part, a null, missing or different used input fails on its own, and so does a missing participation record (13 controls)
+PASS teams departure exemption: a seat that took no part from step 94 on (as after leaving) may have null used inputs there; nothing missing, no mismatch
+PASS teams negatives: every kind of missing or wrong evidence fails the sample (usedMissing, heroIdle, usedDiffers, ownSimMissing, nothingRecordedAsOwn, recordMissing, rereadChanged, checkDiffers, ownCheckMissing, oneCopy, recvMissing)
+PASS teams no-hero exemption: with this page's hero out of the match the read says so (exempt) and asks no own-run evidence; with the hero back it is not exempt
+PASS teams, Probe 4's case: the last simulation of all runs is the other team's run, played here as a follower, where this page's seats 0 and 2 have no input of their own (null or not recorded), and the old read took it as the evidence; the new read keeps each run's own final simulation, and on this page's run seats 0 and 2 are fully recorded and equal to what was received
+PASS poss genuine: both copies ready, every run's record on both and equal, the page's own run fully recorded (every seat's used input, every hero playing at F - 1, used equal to received), every run's state check on both and equal
+PASS poss follower exemption: the runs this page only follows are simulated as followers (no used inputs kept) and their missing used inputs are not counted; seats with no hero in the page's own run are recorded as null, not as missing
+PASS poss baseline for the negatives: the untampered reread, made when the negatives are, passes
+PASS poss every step of the window (F - 4 .. F - 1): for a seat that took part, a null, missing or different used input fails on its own, and so does a missing participation record (13 controls)
+PASS poss departure exemption: a seat that took no part from step 94 on (as after leaving) may have null used inputs there; nothing missing, no mismatch
+PASS poss negatives: every kind of missing or wrong evidence fails the sample (usedMissing, heroIdle, usedDiffers, ownSimMissing, nothingRecordedAsOwn, recordMissing, rereadChanged, checkDiffers, ownCheckMissing, oneCopy, recvMissing)
+PASS arena genuine: both copies ready, every run's record on both and equal, the page's own run fully recorded (every seat's used input, every hero playing at F - 1, used equal to received), every run's state check on both and equal
+PASS arena follower exemption: the runs this page only follows are simulated as followers (no used inputs kept) and their missing used inputs are not counted; seats with no hero in the page's own run are recorded as null, not as missing
+PASS arena baseline for the negatives: the untampered reread, made when the negatives are, passes
+PASS arena every step of the window (F - 4 .. F - 1): for a seat that took part, a null, missing or different used input fails on its own, and so does a missing participation record (13 controls)
+PASS arena departure exemption: a seat that took no part from step 94 on (as after leaving) may have null used inputs there; nothing missing, no mismatch
+PASS arena negatives: every kind of missing or wrong evidence fails the sample (usedMissing, heroIdle, usedDiffers, ownSimMissing, nothingRecordedAsOwn, recordMissing, rereadChanged, checkDiffers, ownCheckMissing, oneCopy, recvMissing)
+PASS arena no-hero exemption: with this page's hero out of the match the read says so (exempt) and asks no own-run evidence; with the hero back it is not exempt
+PASS transfer inside the window: just after P1 arrives in P2's run, the steps this page played as a follower are exempt (and reported), P1 takes part from the arrival on, and nothing is missing
+PASS transfer inside the window: after arriving, a null used input for P1 at a step P1 took part in fails (with the genuine read of that window passing)
+PASS Probe 4's three singleton keys (960, 961, 962, one page each): no comparison (compared 0) and not ok; two pages disagreeing on one key: not ok; two pages agreeing: ok
+ALL PASS 43/43

@@ -1,0 +1,22 @@
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P1|P2, P1|P3, P1|P4, P2|P3, P2|P4, P3|P4
+network links: {"P1|P2":{"sent":3836,"lost":77,"relay":0,"n":3759,"min":48.00448191714604,"max":71.99831046642626,"sum":226177.23704158296,"mean":60.17},"P1|P3":{"sent":3822,"lost":61,"relay":0,"n":3761,"min":48.01469280652998,"max":71.99370000664561,"sum":225828.87738863338,"mean":60.04}}
+ok   the host can pick 3-way
+ok   3-way will not start with two players
+ok   no practice, no old arena: every client starts at the campaign crossroads
+ok   three runs, one per player, each client in its own
+ok   P1 holds a Visitor Pass; P2 holds a Visitor Pass, a Bounty Notice and an Eviction Order
+ok   P2's Eviction into P3's run is shown and says why it is off (nobody to evict)
+ok   an Eviction with no invader to evict is turned away and the ticket is kept
+ok   all three clients show the same run with both visitors in it
+ok   P3 was warned about the second visitor
+ok   visitors and the defender hurt each other in that run
+ok   P2 retreats home with the Visitor Pass spent
+ok   P2 enters on the Eviction Order, the ticket is used once and the monsters fight P2
+ok   the invader's death is final on every client
+ok   with the invader gone, the evictor goes home on its own
+ok   P1 sees the match go on without them
+ok   on a Bounty Notice P2's mark is P3
+ok   every client agrees P2 (a guest) won the 3-way
+ok   no out of sync on any client
+ok   network profile {"lat":60,"jitter":12,"loss":0.02} in force on every link the test used (no traffic on the default link; simulated losses 138)
+ALL OK {"errors":[],"notes":[]}

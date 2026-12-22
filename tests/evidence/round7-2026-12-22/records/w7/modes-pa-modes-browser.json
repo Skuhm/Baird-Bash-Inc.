@@ -1,0 +1,710 @@
+{
+ "checks": [
+  {
+   "section": "Possession, 3 browsers",
+   "name": "the room host picks the mode in the lobby",
+   "ok": true,
+   "info": "Your codeFFZEUp to 3 friends open this game on their phone or computer and tap Play with Friends!, then PvP campaign · online (not Arena · online), then Join with a code. They type this code and tap Join.1 of 4 players: you (host). Waiting for friends…Start when you are ready. Friends who join durin"
+  },
+  {
+   "section": "Possession, 3 browsers",
+   "name": "every browser joined the room by its code (3 players, bots off)",
+   "ok": true
+  },
+  {
+   "section": "Possession, 3 browsers",
+   "name": "Possession starts in the real dungeon with P1 as the hero on every browser",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "m": "poss",
+     "hero": 0,
+     "scene": "hub",
+     "practice": false
+    },
+    {
+     "me": 1,
+     "m": "poss",
+     "hero": 0,
+     "scene": "hub",
+     "practice": false
+    },
+    {
+     "me": 2,
+     "m": "poss",
+     "hero": 0,
+     "scene": "hub",
+     "practice": false
+    }
+   ]
+  },
+  {
+   "section": "Possession, 3 browsers",
+   "name": "every browser agrees on the dungeon and the roles at every sample, each sample final, fully recorded and with agreeing state checks",
+   "ok": true,
+   "info": [
+    true,
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "section": "Possession, 3 browsers",
+   "name": "a spirit took control of a live foe in the dungeon (the same foe on every browser)",
+   "ok": true,
+   "info": {
+    "hero": 0,
+    "out": [
+     0,
+     0,
+     0
+    ],
+    "lives": 1,
+    "scene": "room",
+    "area": null,
+    "roomN": 1,
+    "taken": [
+     null,
+     [
+      1,
+      "charger"
+     ],
+     [
+      2,
+      "grub"
+     ]
+    ],
+    "heroHp": 100,
+    "en": 3,
+    "won": -1
+   }
+  },
+  {
+   "section": "Possession, 3 browsers",
+   "name": "no desync, no error, no page error",
+   "ok": true,
+   "info": [
+    {
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": false,
+     "errors": 0
+    },
+    {
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": false,
+     "errors": 0
+    },
+    {
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": false,
+     "errors": 0
+    }
+   ]
+  },
+  {
+   "section": "Arena, 3 browsers",
+   "name": "the room host picks the mode in the lobby",
+   "ok": true,
+   "info": "Your codeYDWXUp to 3 friends open this game on their phone or computer and tap Play with Friends!, then PvP campaign · online (not Arena · online), then Join with a code. They type this code and tap Join.1 of 4 players: you (host). Waiting for friends…Start when you are ready. Friends who join durin"
+  },
+  {
+   "section": "Arena, 3 browsers",
+   "name": "every browser joined the room by its code (3 players, bots off)",
+   "ok": true
+  },
+  {
+   "section": "Arena, 3 browsers",
+   "name": "one round map on every browser: four sectors of different zones, the center bosses, each hero in their own outer room",
+   "ok": true,
+   "info": {
+    "zones": [
+     "swarm",
+     "crucible",
+     "crawl",
+     "bullet"
+    ],
+    "bosses": [
+     [
+      "swarm",
+      "crucible",
+      "crawl",
+      "bullet"
+     ]
+    ],
+    "locked": true,
+    "be": [
+     [
+      "ar_boss",
+      1000,
+      1
+     ]
+    ],
+    "pos": [
+     [
+      0,
+      "0:room1",
+      "",
+      100
+     ],
+     [
+      1,
+      "1:room1",
+      "",
+      100
+     ],
+     [
+      2,
+      "2:room1",
+      "",
+      100
+     ]
+    ],
+    "alive": [
+     true,
+     true,
+     true,
+     false
+    ]
+   }
+  },
+  {
+   "section": "Arena, 3 browsers",
+   "name": "an early rush: P2 walked through their sector into the center, on every browser",
+   "ok": true,
+   "info": [
+    [
+     0,
+     "0:room1",
+     "",
+     100
+    ],
+    [
+     1,
+     "center",
+     "",
+     100
+    ],
+    [
+     2,
+     "2:room1",
+     "",
+     100
+    ]
+   ]
+  },
+  {
+   "section": "Arena, 3 browsers",
+   "name": "the center boss fights at once (not idle) with a hero in the center",
+   "ok": true,
+   "info": [
+    [
+     "ar_boss",
+     1000,
+     0
+    ]
+   ]
+  },
+  {
+   "section": "Arena, 3 browsers",
+   "name": "while a center boss lives (alive at the attempt), P2, alive, cannot walk into P1's sector (the rival-sector lock), on every browser",
+   "ok": true,
+   "info": {
+    "be": [
+     [
+      "ar_boss",
+      1000,
+      0
+     ]
+    ],
+    "pos": [
+     [
+      0,
+      "0:room1",
+      "",
+      84
+     ],
+     [
+      1,
+      "center",
+      "",
+      100
+     ],
+     [
+      2,
+      "2:room1",
+      "",
+      84
+     ]
+    ],
+    "live": true
+   }
+  },
+  {
+   "section": "Arena, 3 browsers",
+   "name": "every Arena sample was final, fully recorded and with agreeing state checks",
+   "ok": true,
+   "info": [
+    true,
+    true,
+    true
+   ]
+  },
+  {
+   "section": "Arena, 3 browsers",
+   "name": "no desync, no error, no page error",
+   "ok": true,
+   "info": [
+    {
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": false,
+     "errors": 0
+    },
+    {
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": false,
+     "errors": 0
+    },
+    {
+     "on": true,
+     "desync": 0,
+     "err": "",
+     "fin": false,
+     "errors": 0
+    }
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "section": "Possession, 3 browsers",
+   "k": "each sample's later reread, used against received inputs, and the next state check",
+   "v": [
+    {
+     "F": 128,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 3,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      "no hero",
+      "no hero"
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    },
+    {
+     "F": 496,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 3,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      "no hero",
+      "no hero"
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    },
+    {
+     "F": 808,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 3,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      "no hero",
+      "no hero"
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    },
+    {
+     "F": 1244,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 3,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      "no hero",
+      "no hero"
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    }
+   ]
+  },
+  {
+   "section": "Possession, 3 browsers",
+   "k": "role transfer by a rival's killing blow",
+   "v": "none happened in this time (the jsdom suite tests/possession.cjs covers it with a test aid)"
+  },
+  {
+   "section": "Arena, 3 browsers",
+   "k": "P2 start",
+   "v": [
+    16,
+    0,
+    1
+   ]
+  },
+  {
+   "section": "Arena, 3 browsers",
+   "k": "each sample's later reread, used against received inputs, and the next state check",
+   "v": [
+    {
+     "F": 80,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 3,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      "",
+      ""
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    },
+    {
+     "F": 516,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 3,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      "",
+      ""
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    },
+    {
+     "F": 832,
+     "same": true,
+     "stable": true,
+     "mismatch": false,
+     "missing": [],
+     "hashSame": true,
+     "runs": [
+      {
+       "w": 0,
+       "n": 3,
+       "same": true
+      }
+     ],
+     "singles": [
+      [],
+      []
+     ],
+     "absent": [],
+     "exempt": [
+      "",
+      "",
+      ""
+     ],
+     "checks": 1,
+     "compared": 1,
+     "checkMissing": []
+    }
+   ]
+  }
+ ],
+ "shots": [
+  "/home/user/runs/w7/modes-pa/poss-01-spirit-took-foe-p1.png",
+  "/home/user/runs/w7/modes-pa/poss-01-spirit-took-foe-p2.png",
+  "/home/user/runs/w7/modes-pa/poss-01-spirit-took-foe-p3.png",
+  "/home/user/runs/w7/modes-pa/arena-01-start-p1.png",
+  "/home/user/runs/w7/modes-pa/arena-01-start-p2.png",
+  "/home/user/runs/w7/modes-pa/arena-01-start-p3.png",
+  "/home/user/runs/w7/modes-pa/arena-02-rush-p1.png",
+  "/home/user/runs/w7/modes-pa/arena-02-rush-p3.png",
+  "/home/user/runs/w7/modes-pa/arena-02-rush-p2.png",
+  "/home/user/runs/w7/modes-pa/arena-03-lock-p3.png",
+  "/home/user/runs/w7/modes-pa/arena-03-lock-p1.png",
+  "/home/user/runs/w7/modes-pa/arena-03-lock-p2.png"
+ ],
+ "modes": {
+  "poss": {
+   "took": {
+    "hero": 0,
+    "out": [
+     0,
+     0,
+     0
+    ],
+    "lives": 1,
+    "scene": "room",
+    "area": null,
+    "roomN": 1,
+    "taken": [
+     null,
+     [
+      1,
+      "charger"
+     ],
+     [
+      2,
+      "grub"
+     ]
+    ],
+    "heroHp": 100,
+    "en": 3,
+    "won": -1
+   },
+   "transfer": null
+  },
+  "arena": {
+   "s0": {
+    "zones": [
+     "swarm",
+     "crucible",
+     "crawl",
+     "bullet"
+    ],
+    "bosses": [
+     [
+      "swarm",
+      "crucible",
+      "crawl",
+      "bullet"
+     ]
+    ],
+    "locked": true,
+    "be": [
+     [
+      "ar_boss",
+      1000,
+      1
+     ]
+    ],
+    "pos": [
+     [
+      0,
+      "0:room1",
+      "",
+      100
+     ],
+     [
+      1,
+      "1:room1",
+      "",
+      100
+     ],
+     [
+      2,
+      "2:room1",
+      "",
+      100
+     ]
+    ],
+    "alive": [
+     true,
+     true,
+     true,
+     false
+    ]
+   },
+   "s1": {
+    "zones": [
+     "swarm",
+     "crucible",
+     "crawl",
+     "bullet"
+    ],
+    "bosses": [
+     [
+      "swarm",
+      "crucible",
+      "crawl",
+      "bullet"
+     ]
+    ],
+    "locked": true,
+    "be": [
+     [
+      "ar_boss",
+      1000,
+      0
+     ]
+    ],
+    "pos": [
+     [
+      0,
+      "0:room1",
+      "",
+      100
+     ],
+     [
+      1,
+      "center",
+      "",
+      100
+     ],
+     [
+      2,
+      "2:room1",
+      "",
+      100
+     ]
+    ],
+    "alive": [
+     true,
+     true,
+     true,
+     false
+    ]
+   },
+   "s2": {
+    "zones": [
+     "swarm",
+     "crucible",
+     "crawl",
+     "bullet"
+    ],
+    "bosses": [
+     [
+      "swarm",
+      "crucible",
+      "crawl",
+      "bullet"
+     ]
+    ],
+    "locked": true,
+    "be": [
+     [
+      "ar_boss",
+      1000,
+      0
+     ]
+    ],
+    "pos": [
+     [
+      0,
+      "0:room1",
+      "",
+      84
+     ],
+     [
+      1,
+      "center",
+      "",
+      100
+     ],
+     [
+      2,
+      "2:room1",
+      "",
+      84
+     ]
+    ],
+    "alive": [
+     true,
+     true,
+     true,
+     false
+    ]
+   }
+  }
+ }
+}

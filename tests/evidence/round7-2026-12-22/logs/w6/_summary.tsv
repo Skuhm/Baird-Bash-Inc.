@@ -1,0 +1,16 @@
+signs-320	20:58:18	21:08:56	exit 0	638s	load 15.83	SZ=320x568	node tests/rt/t1-signs.cjs $OUTD
+signs-375	21:08:57	21:13:59	exit 0	302s	load 12.25	SZ=375x667 ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms	node tests/rt/t1-signs.cjs $OUTD
+signs-390	21:13:59	21:19:00	exit 0	301s	load 9.12	SZ=390x844 ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms	node tests/rt/t1-signs.cjs $OUTD
+signs-568	21:19:00	21:23:18	exit 0	258s	load 12.61	SZ=568x320 ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms	node tests/rt/t1-signs.cjs $OUTD
+signs-844	21:23:18	21:31:43	exit 0	505s	load 30.84	SZ=844x390 ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms	node tests/rt/t1-signs.cjs $OUTD
+signs-1280	21:31:43	21:41:58	exit 0	615s	load 16.94	SZ=1280x800 ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms	node tests/rt/t1-signs.cjs $OUTD
+ui-1	21:41:59	21:49:47	exit 0	468s	load 19.15		node tests/rt/t1-ui.cjs $OUTD
+hs-320	21:49:47	21:54:48	exit 1	301s	load 17.24	SZ=320x568	node tests/rt/t1-hint-stick.cjs $OUTD
+hs-375	21:54:48	22:00:00	exit 1	312s	load 19.26	SZ=375x667	node tests/rt/t1-hint-stick.cjs $OUTD
+hs-390	22:00:00	22:04:47	exit 1	287s	load 11.57	SZ=390x844	node tests/rt/t1-hint-stick.cjs $OUTD
+hs-568	22:04:47	22:09:35	exit 1	288s	load 18.44	SZ=568x320	node tests/rt/t1-hint-stick.cjs $OUTD
+hs-844	22:09:35	22:15:51	exit 0	376s	load 9.95	SZ=844x390	node tests/rt/t1-hint-stick.cjs $OUTD
+hs-1280	22:15:51	22:18:54	exit 0	183s	load 8.42	SZ=1280x800	node tests/rt/t1-hint-stick.cjs $OUTD
+signs-rflat	22:18:54	22:28:33	exit 0	579s	load 10.68	ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms SZ=390x844,568x320 FLAT_RANGES=1 FONTCONFIG_FILE=/home/user/fc/roboto/fonts.conf FONT_WANT=^Roboto	node tests/rt/t1-signs.cjs $OUTD
+signs-noto	22:28:33	22:38:27	exit 0	594s	load 10.57	ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms SZ=320x568,844x390 FONTCONFIG_FILE=/home/user/fc/noto/fonts.conf FONT_WANT=^NotoSans	node tests/rt/t1-signs.cjs $OUTD
+hs-rflat-p	22:38:27	22:49:29	exit 0	662s	load 15.74	SZ=320x568,390x844 FLAT_RANGES=1 FONTCONFIG_FILE=/home/user/fc/roboto/fonts.conf FONT_WANT=^Roboto	node tests/rt/t1-hint-stick.cjs $OUTD

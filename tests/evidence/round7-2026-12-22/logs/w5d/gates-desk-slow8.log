@@ -1,0 +1,11 @@
+    0s == Dial crossroads with a held contact, 1280x800 desktop
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+    1s TEST AID: the page's processor is slowed 8 times, to stand in for a loaded machine
+   11s ok   [T1-01] 1280x800 desktop: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials
+   43s ok   [T1-01/T1-02] 1280x800 desktop a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no other fault (50 readings, 0 with the stick held, 0 of them with the hint showing)
+   43s FAIL [run] could not finish: TypeError: Cannot read properties of undefined (reading 'slice')
+    at L.note (/home/user/baird-bash-inc./tests/rt/lab.cjs:65:101)
+    at /home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:212:11 null
+   44s note faces drawn (none declared): Inter-Bold 68, Inter-Regular 57, Inter-Medium 36, Inter-ExtraBold 29, Inter-BlackItalic 14, DejaVuSans 8
+   44s ok   [run] no uncaught page error in any of the run's 1 pages
+   44s done: 3 passed, 1 failed

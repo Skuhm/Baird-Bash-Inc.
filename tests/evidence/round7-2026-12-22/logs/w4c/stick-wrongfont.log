@@ -1,0 +1,17 @@
+PASS fresh [
+  'chip:◆@340,158,360,178',
+  'chip:◆@355,180,375,200',
+  'chip:◆@399,187,419,207'
+] []
+PASS before [ 'chip:●@4,287,24,307', 'chip:◆@25,297,45,317' ] []
+PASS hold [ 'chip:●@2,299,18,315', 'chip:◆@18,302,34,318' ] []
+PASS drag [ 'chip:●@2,299,18,315', 'chip:◆@18,302,34,318' ] []
+PASS release [ 'chip:●@4,287,24,307', 'chip:◆@25,297,45,317' ] []
+PASS high [ 'chip:●@4,287,24,307', 'chip:◆@25,297,45,317' ] []
+PASS restored [ 'chip:●@4,287,24,307', 'chip:◆@25,297,45,317' ] []
+FAIL Round 3 readings: drawn in the declared face (FONT_WANT=^NotoSans): Inter-ExtraBold 148, Inter-Bold 65, Inter-Regular 38, Inter-Medium 36, Inter-BlackItalic 14, DejaVuSans 8
+FAIL continuous: drawn in the declared face (FONT_WANT=^NotoSans): Inter-ExtraBold 82, Inter-Bold 76, Inter-Regular 38, Inter-Medium 36, Inter-BlackItalic 14, DejaVuSans 8
+FAIL continuous contact: 232 readings, pad counts 3>2>1>0>1>2>3, hint moved clear in 230 held readings
+Error: Round 3 readings: not drawn in the declared face: Inter-ExtraBold 148, Inter-Bold 65, Inter-Regular 38, Inter-Medium 36, Inter-BlackItalic 14, DejaVuSans 8
+continuous: not drawn in the declared face: Inter-ExtraBold 82, Inter-Bold 76, Inter-Regular 38, Inter-Medium 36, Inter-BlackItalic 14, DejaVuSans 8
+    at main (/home/user/baird-bash-inc./tests/rt/t1-stick.cjs:119:30)

@@ -1,0 +1,213 @@
+{
+ "commit": null,
+ "started": "2026-12-22T22:38:02.180Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "name": "844x390 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "name": "844x390 touch: released, the stick goes and the hint is back in its own place",
+   "ok": true,
+   "info": {
+    "homeTop": 150,
+    "topAfter": 150,
+    "stickNow": false,
+    "hint": "Pause (or M) shows your map"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "name": "844x390 touch contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault (18 readings, 17 with the stick held, 17 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "started": {
+     "x": 107,
+     "y": 158,
+     "hint": true,
+     "lit": true,
+     "flat": 0
+    }
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "name": "844x390 touch: each dial turns when the hero is steered onto it with a held contact, and its chip shows the new symbol (never the code)",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "●",
+      "want": "●",
+      "size": 25
+     },
+     {
+      "txt": "●",
+      "want": "●",
+      "size": 25
+     },
+     {
+      "txt": "●",
+      "want": "●",
+      "size": 25
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "name": "844x390 touch contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault (69 readings, 11 with the stick held, 11 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "padCounts": "3",
+    "moved": 11
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "name": "844x390 touch contact 3, pressed again low on the left: hold, drag, release, no fault (9 readings, 8 with the stick held, 8 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "started": {
+     "x": 70,
+     "y": 280,
+     "hint": true,
+     "lit": true,
+     "flat": 0
+    }
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "name": "844x390 touch a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no other fault (76 readings, 73 with the stick held, 73 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "gates": 3
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "name": "844x390 touch a returning saved run (reload, Resume): a held contact on the hint's place, steered and released, no fault (10 readings, 9 with the stick held, 0 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hint": false
+   }
+  },
+  {
+   "id": "run",
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "name": "no uncaught page error in any of the run's 1 pages",
+   "ok": true,
+   "info": {
+    "errors": [],
+    "n": 0
+   }
+  }
+ ],
+ "notes": [
+  {
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "k": "844x390 touch pad counts seen during contact 2",
+   "v": {
+    "counts": "3",
+    "hintMovedReadings": 11,
+    "heldReadings": 11,
+    "padRetries": 0
+   }
+  },
+  {
+   "section": "Dial crossroads with a held contact, 844x390 touch",
+   "k": "844x390 touch stops short of each gate",
+   "v": {
+    "distanceFromMark": [
+     [
+      "stop0",
+      0.12
+     ],
+     [
+      "stop1",
+      0.2
+     ],
+     [
+      "stop2",
+      0.19
+     ]
+    ],
+    "wayBetweenDecisions": 3,
+    "slowestFrameMs": 311
+   }
+  }
+ ],
+ "shots": [
+  "hs-contact1-far-844x390.png",
+  "hs-contact2-dial-844x390.png",
+  "hs-contact2-left-844x390.png",
+  "hs-gates-844x390.png",
+  "hs-resumed-844x390.png"
+ ],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile"
+ ],
+ "ended": "2026-12-22T22:41:39.259Z",
+ "faces": [
+  {
+   "page": "hs-dials-844x390",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 73
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 54
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 38
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 11
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 72
+    }
+   ]
+  }
+ ]
+}

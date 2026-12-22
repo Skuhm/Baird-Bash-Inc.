@@ -1,0 +1,13 @@
+netshim	21:21:33	21:21:48	exit 0	15s	load 10.55		node tests/rt/net-shim.cjs
+online-direct	21:21:48	21:22:51	exit 0	63s	load 11.92		node tests/online.cjs
+online-relay	21:22:51	21:25:17	exit 1	146s	load 13.45	RELAY=1 MQTT_PATH=/home/user/deps/node_modules/mqtt/dist/mqtt.min.js	node tests/online.cjs
+modes-coop	21:25:17	21:28:15	exit 1	178s	load 23.13	MODES=coop OUT=/home/user/runs/w7/modes-coop	node tests/modes-browser.cjs
+modes-poss-arena	21:28:15	21:34:44	exit 0	389s	load 35.81	MODES=poss,arena OUT=/home/user/runs/w7/modes-pa	node tests/modes-browser.cjs
+modes-ffa-pvpve-teams	21:34:44	21:40:28	exit 0	344s	load 24.45	MODES=ffa,pvpve,teams OUT=/home/user/runs/w7/modes-fpt	node tests/modes-browser.cjs
+rejoin	21:40:28	21:42:53	exit 0	145s	load 16.09		node tests/rejoin-browser.cjs
+duel-browser	21:42:53	21:55:36	exit 0	763s	load 16.45	OUT=/home/user/runs/w7/duel-browser	node tests/duel-browser.cjs
+bduel	21:55:36	22:02:01	exit 0	385s	load 17.52		node tests/rt/b-duel.cjs $OUTD
+workshop	22:02:01	22:02:27	exit 0	26s	load 15.84		node tests/workshop.cjs
+saveguard-slow	22:02:27	22:04:24	exit 0	117s	load 12.05	DEST=slow	node tests/save-guard-browser.cjs
+click-controls	22:04:24	22:05:30	exit 0	66s	load 10.54		node tests/click-controls.cjs
+DONE

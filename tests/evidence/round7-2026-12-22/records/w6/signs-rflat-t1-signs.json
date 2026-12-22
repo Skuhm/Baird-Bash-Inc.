@@ -1,0 +1,874 @@
+{
+ "commit": null,
+ "started": "2026-12-22T22:18:54.905Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (10 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hintSeen": 10
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     }
+    ],
+    "code": "▲◆■"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch: each dial turns when stood on, and its chip shows the new symbol",
+   "ok": true,
+   "info": {
+    "after": [
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "■",
+       "want": "■",
+       "size": 16
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (13 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch a returning saved run (reload, Resume): the same (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Revealed side door, 390x844 touch",
+   "name": "390x844 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "THE CRUCIBLE"
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Two gates with one name, 390x844 touch",
+   "name": "390x844 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Break Room, Utility Closet and R&D hubs, 390x844 touch",
+   "name": "390x844 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 390x844 touch",
+   "name": "390x844 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 390x844 touch",
+   "name": "390x844 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (12 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hintSeen": 12
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 20
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 20
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 20
+     }
+    ],
+    "code": "▲◆■"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch: each dial turns when stood on, and its chip shows the new symbol",
+   "ok": true,
+   "info": {
+    "after": [
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 20
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 20
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 20
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 20
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 20
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 20
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 20
+      },
+      {
+       "txt": "■",
+       "want": "■",
+       "size": 20
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 20
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (14 readings; 1 walk(s) ended where a service's screen opened)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "name": "568x320 touch a returning saved run (reload, Resume): the same (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Revealed side door, 568x320 touch",
+   "name": "568x320 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "THE CRAWL"
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Two gates with one name, 568x320 touch",
+   "name": "568x320 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Break Room, Utility Closet and R&D hubs, 568x320 touch",
+   "name": "568x320 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 568x320 touch",
+   "name": "568x320 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 568x320 touch",
+   "name": "568x320 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "run",
+   "section": "Trap Vault exits after the deadline and after a win, 568x320 touch",
+   "name": "flat text ranges in force (FLAT_RANGES=1): the aid is installed on all 10 pages and flattened 1539 text boxes",
+   "ok": true,
+   "info": {
+    "pages": [
+     "dials-390x844:410",
+     "secret-390x844:0",
+     "dupes-390x844:0",
+     "svc-390x844:0",
+     "vault-390x844:101",
+     "dials-568x320:826",
+     "secret-568x320:0",
+     "dupes-568x320:0",
+     "svc-568x320:0",
+     "vault-568x320:202"
+    ]
+   }
+  },
+  {
+   "id": "run",
+   "section": "Trap Vault exits after the deadline and after a win, 568x320 touch",
+   "name": "every one of the run's 10 pages draws its words in the declared face (FONT_WANT=^Roboto)",
+   "ok": true,
+   "info": {
+    "pages": []
+   }
+  },
+  {
+   "id": "run",
+   "section": "Trap Vault exits after the deadline and after a win, 568x320 touch",
+   "name": "no uncaught page error in any of the run's 10 pages",
+   "ok": true,
+   "info": {
+    "errors": [],
+    "n": 0
+   }
+  }
+ ],
+ "notes": [
+  {
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "k": "fresh 390x844 touch",
+   "v": {
+    "tries": 0,
+    "hint": "Pause (or M) shows your map",
+    "hud": [
+     "pause",
+     "goalbar",
+     "hint",
+     "ctl:bAttack",
+     "ctl:bDash"
+    ],
+    "gates": [
+     "sign:BARRAGE HALL",
+     "cue:UTILITY CLOSET",
+     "cue:THE DRUM VAULTS"
+    ],
+    "items": [
+     "gate:BARRAGE HALL@315,252,384,325",
+     "cue:UTILITY CLOSET@274,335,384,355",
+     "cue:THE DRUM VAULTS@261,232,384,252",
+     "sign:SHOP@281,372,351,419",
+     "sign:PERSONNEL FILE@53,386,157,410",
+     "chip:◆@242,420,258,436",
+     "chip:◆@254,439,270,455",
+     "chip:◆@292,445,308,461",
+     "sign:THREE DIALS@192,462,296,498"
+    ]
+   }
+  },
+  {
+   "section": "Revealed side door, 390x844 touch",
+   "k": "secret 390x844 touch try 0",
+   "v": {
+    "ok": true,
+    "host": "n6.1",
+    "scene": "hub"
+   }
+  },
+  {
+   "section": "Revealed side door, 390x844 touch",
+   "k": "secret 390x844 touch",
+   "v": {
+    "tries": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "THE CRUCIBLE"
+    }
+   }
+  },
+  {
+   "section": "Two gates with one name, 390x844 touch",
+   "k": "dupes 390x844 touch",
+   "v": {
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ],
+    "gates": [
+     {
+      "name": "THE CRAWL",
+      "mode": "sign",
+      "ok": true,
+      "why": ""
+     },
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     }
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "k": "fresh 568x320 touch",
+   "v": {
+    "tries": 0,
+    "hint": "Pause (or M) shows your map",
+    "hud": [
+     "pause",
+     "goalbar",
+     "hint",
+     "ctl:bAttack",
+     "ctl:bDash"
+    ],
+    "gates": [
+     "cue:UTILITY CLOSET",
+     "cue:BARRAGE HALL",
+     "cue:THE CRAWL"
+    ],
+    "items": [
+     "cue:UTILITY CLOSET@420,58,530,78",
+     "cue:BARRAGE HALL@456,79,562,99",
+     "cue:THE CRAWL@474,100,562,120",
+     "sign:SHOP@394,105,464,158",
+     "sign:PERSONNEL FILE@317,55,421,98",
+     "chip:◆@340,158,360,178",
+     "chip:◆@355,180,375,200",
+     "chip:◆@399,187,419,207",
+     "sign:THREE DIALS@230,207,334,260"
+    ]
+   }
+  },
+  {
+   "section": "Map crossroads with the dials, 568x320 touch",
+   "k": "568x320 touch: a stick walk reached the shop's mat and the shop opened; that walk ended there and the shop was closed (the readings before it count)",
+   "v": {
+    "walks": 1,
+    "readings": 14
+   }
+  },
+  {
+   "section": "Revealed side door, 568x320 touch",
+   "k": "secret 568x320 touch try 0",
+   "v": {
+    "ok": true,
+    "host": "n12.4",
+    "scene": "hub"
+   }
+  },
+  {
+   "section": "Revealed side door, 568x320 touch",
+   "k": "secret 568x320 touch",
+   "v": {
+    "tries": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "THE CRAWL"
+    }
+   }
+  },
+  {
+   "section": "Two gates with one name, 568x320 touch",
+   "k": "dupes 568x320 touch",
+   "v": {
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ],
+    "gates": [
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     },
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     }
+    ]
+   }
+  }
+ ],
+ "shots": [
+  "fresh-390x844.png",
+  "dial-on-pad-390x844.png",
+  "gates-390x844.png",
+  "resumed-390x844.png",
+  "secret-door-390x844.png",
+  "dupes-390x844.png",
+  "svc-break-390x844.png",
+  "svc-closet-390x844.png",
+  "svc-rnd-390x844.png",
+  "vault-timeout-390x844.png",
+  "vault-win-390x844.png",
+  "fresh-568x320.png",
+  "dial-on-pad-568x320.png",
+  "gates-568x320.png",
+  "resumed-568x320.png",
+  "secret-door-568x320.png",
+  "dupes-568x320.png",
+  "svc-break-568x320.png",
+  "svc-closet-568x320.png",
+  "svc-rnd-568x320.png",
+  "vault-timeout-568x320.png",
+  "vault-win-568x320.png"
+ ],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile",
+  "the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back",
+  "the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)",
+  "a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start",
+  "a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)",
+  "the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)",
+  "the relic is put in the hero's hands at the door (the game's own rule then wins the room)"
+ ],
+ "ended": "2026-12-22T22:28:33.289Z",
+ "faces": [
+  {
+   "page": "dials-390x844",
+   "faces": [
+    {
+     "name": "Roboto-Bold",
+     "served": false,
+     "glyphs": 134
+    },
+    {
+     "name": "Roboto-Regular",
+     "served": false,
+     "glyphs": 111
+    },
+    {
+     "name": "LiberationSans-Bold",
+     "served": false,
+     "glyphs": 3
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    }
+   ]
+  },
+  {
+   "page": "secret-390x844",
+   "faces": [
+    {
+     "name": "Roboto-Regular",
+     "served": false,
+     "glyphs": 76
+    },
+    {
+     "name": "Roboto-Bold",
+     "served": false,
+     "glyphs": 110
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    }
+   ]
+  },
+  {
+   "page": "dupes-390x844",
+   "faces": [
+    {
+     "name": "Roboto-Bold",
+     "served": false,
+     "glyphs": 70
+    },
+    {
+     "name": "Roboto-Regular",
+     "served": false,
+     "glyphs": 109
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    }
+   ]
+  },
+  {
+   "page": "svc-390x844",
+   "faces": [
+    {
+     "name": "Roboto-Bold",
+     "served": false,
+     "glyphs": 42
+    },
+    {
+     "name": "Roboto-Regular",
+     "served": false,
+     "glyphs": 108
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    }
+   ]
+  },
+  {
+   "page": "vault-390x844",
+   "faces": [
+    {
+     "name": "Roboto-Bold",
+     "served": false,
+     "glyphs": 80
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Roboto-Regular",
+     "served": false,
+     "glyphs": 191
+    }
+   ]
+  },
+  {
+   "page": "dials-568x320",
+   "faces": [
+    {
+     "name": "Roboto-Regular",
+     "served": false,
+     "glyphs": 110
+    },
+    {
+     "name": "Roboto-Bold",
+     "served": false,
+     "glyphs": 90
+    },
+    {
+     "name": "LiberationSans-Bold",
+     "served": false,
+     "glyphs": 3
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    }
+   ]
+  },
+  {
+   "page": "secret-568x320",
+   "faces": [
+    {
+     "name": "Roboto-Regular",
+     "served": false,
+     "glyphs": 76
+    },
+    {
+     "name": "Roboto-Bold",
+     "served": false,
+     "glyphs": 70
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    }
+   ]
+  },
+  {
+   "page": "dupes-568x320",
+   "faces": [
+    {
+     "name": "Roboto-Regular",
+     "served": false,
+     "glyphs": 67
+    },
+    {
+     "name": "Roboto-Bold",
+     "served": false,
+     "glyphs": 70
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    }
+   ]
+  },
+  {
+   "page": "svc-568x320",
+   "faces": [
+    {
+     "name": "Roboto-Bold",
+     "served": false,
+     "glyphs": 40
+    },
+    {
+     "name": "Roboto-Regular",
+     "served": false,
+     "glyphs": 108
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    }
+   ]
+  },
+  {
+   "page": "vault-568x320",
+   "faces": [
+    {
+     "name": "Roboto-Bold",
+     "served": false,
+     "glyphs": 45
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Roboto-Regular",
+     "served": false,
+     "glyphs": 68
+    }
+   ]
+  }
+ ]
+}

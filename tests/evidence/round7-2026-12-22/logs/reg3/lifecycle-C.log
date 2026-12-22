@@ -1,0 +1,9 @@
+PASS clean play-through: a room, a boss with its record, the result and 3 wins, all saved once
+  writes in the clean play-through: 9 (rm:bbi_run, set:save, set:save, set:save, set:bbi_pvp_pend, set:bbi_pvp_pend, set:bbi_pvp_pend, set:save, rm:bbi_pvp_pend)
+PASS clean: delivered again after a reload changes nothing
+PASS C a refused write, then refused writes on the recovery page (the 1st, the 2nd, both, all) while everything is delivered again: atomic throughout, then exactly the clean result
+PASS C every write refused from the j-th on (the page closes), then the next two pages refuse their 1st, 2nd, 3rd, 1st and 2nd, 2nd and 3rd, or all writes: atomic in every saved and in-memory state, then exactly the clean result
+PASS C only the profile save failing (the waiting lists still written), from its j-th write on (4 saves), then the next two pages' saves failing at their 1st, 2nd, 3rd, 1st and 2nd, 2nd and 3rd, or every save: atomic in every saved and in-memory state, then exactly the clean result
+PASS C a refused write, then a crash after each write of the recovery page: atomic, then exactly the clean result
+PASS no page errors
+ALL PASS 7/7

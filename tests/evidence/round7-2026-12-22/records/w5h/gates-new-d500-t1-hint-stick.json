@@ -1,0 +1,45 @@
+{
+ "commit": null,
+ "started": "2026-12-22T21:30:24.302Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "1280x800 desktop: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials",
+   "ok": true,
+   "info": {
+    "touch": false,
+    "tries": 0
+   }
+  },
+  {
+   "id": "run",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "could not finish: page.evaluate: Target page, context or browser has been closed\n    at frames (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:37:34)\n    at read (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:41:11)\n    at Object.steer (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:113:27)\n    at /home/user/baird-bash-inc./async /home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:204:13",
+   "ok": false,
+   "info": null
+  },
+  {
+   "id": "run",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "no uncaught page error in any of the run's 1 pages",
+   "ok": true,
+   "info": {
+    "errors": [],
+    "n": 0
+   }
+  }
+ ],
+ "notes": [],
+ "shots": [],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile"
+ ],
+ "ended": "2026-12-22T21:31:40.284Z",
+ "faces": [
+  {
+   "page": "hs-dials-1280x800",
+   "faces": []
+  }
+ ]
+}

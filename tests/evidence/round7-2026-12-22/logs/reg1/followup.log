@@ -1,0 +1,28 @@
+PASS X1 steps 1-2: the refused payout leaves 0 shards, no defeat record, and both boss and rk waiting on the device
+PASS X1 the audit's step 3: after the reload with the second recovery save refused, the payout and its record are saved together (both or neither), never 30 shards without the record
+PASS X1 another load after that pays nothing twice
+PASS X1 the first recovery save refused, page closed after each attempt: neither saved and both still waiting, then both saved once on the next load, and nothing more after
+PASS X1 every recovery save refused, page closed after each attempt: neither saved and both still waiting, then both saved once on the next load, and nothing more after
+PASS X1 the first two refused, page closed after each attempt: neither saved and both still waiting, then both saved once on the next load, and nothing more after
+PASS X1 adjacent, the live queue: a boss payout and its record with another room's payout between them, second write refused: the pair saved together or not at all
+PASS X1 adjacent, a shared run: an encounter whose events straddle the confirmed step waits whole, then settles whole
+PASS X1 adjacent: the save lands but the device's waiting list cannot be cleared; the next load finds both already settled and pays nothing again
+PASS X2 the audit's case: 64 legacy wins old0..old63 with no fingerprints, count NEW, replay old0: 65 and not counted
+PASS X2 63, 64, 65, 66 and 130 legacy ids (more than the list keeps): after a new win no old id counts again
+PASS X2 through the page, an older build's save with 63 counted ids: a new win counts, the oldest and newest old ids replayed count nothing, and after a reload no old id or the new one counts
+PASS X2 through the page, an older build's save with 64 counted ids: a new win counts, the oldest and newest old ids replayed count nothing, and after a reload no old id or the new one counts
+PASS X2 through the page, an older build's save with 65 counted ids: a new win counts, the oldest and newest old ids replayed count nothing, and after a reload no old id or the new one counts
+PASS X2 merging, this build's copy first: old0, old1, old63 and NEW replayed count nothing
+PASS X2 merging, the older build's copy first: old0, old1, old63 and NEW replayed count nothing
+PASS X3 the audit's case: 401 distinct waiting wins, the first delivered again before a save: 401, and 401 after the save empties the list
+PASS X3 399 waiting wins: repeats before the save, after it, and after a reload all count nothing (399 throughout)
+PASS X3 400 waiting wins: repeats before the save, after it, and after a reload all count nothing (400 throughout)
+PASS X3 401 waiting wins: repeats before the save, after it, and after a reload all count nothing (401 throughout)
+PASS X3 483 waiting wins: repeats before the save, after it, and after a reload all count nothing (483 throughout)
+PASS X3 401 wins waiting through a closed page: applied once on the next load, repeats there count nothing, and after its save and another reload still 401
+PASS X3 adjacent: an older build's profile with 400 counted keys keeps them counted after new ones push them out of the full list
+PASS X3 adjacent: two copies of the profile joined in either order keep every key counted in either (450 + 450)
+PASS X3 adjacent: a secret Manager fight settled again after 64 later fights pays nothing (its list keeps 64)
+NOTE run-end fingerprint cap (documented, unchanged): after 10,002 counted runs 10002 fingerprints are kept (90707 bytes of save); the replays of the two oldest runs count again: false, false; the third oldest: false
+PASS no page errors
+ALL PASS 26/26

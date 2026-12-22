@@ -1,0 +1,7 @@
+PASS clean play-through: a room, a boss with its record, the result and 3 wins, all saved once
+  writes in the clean play-through: 9 (rm:bbi_run, set:save, set:save, set:save, set:bbi_pvp_pend, set:bbi_pvp_pend, set:bbi_pvp_pend, set:save, rm:bbi_pvp_pend)
+PASS clean: delivered again after a reload changes nothing
+PASS B each write refused in turn: atomic on the failing page, and after recovery, the repeat and a reload exactly the clean result
+PASS B every write refused: nothing saved and nothing half-credited in memory; delivered again on a working page: the clean result
+PASS no page errors
+ALL PASS 5/5

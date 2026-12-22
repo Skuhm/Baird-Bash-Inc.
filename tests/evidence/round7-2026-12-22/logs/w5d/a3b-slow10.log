@@ -1,0 +1,15 @@
+BUILD /home/user/baird-bash-inc./index.html sha256 785e4439fddae93729cf279f042a8a46b330c039771c137a184492644db64c20
+AID: the page's processor is slowed 10 times
+note: phone 390x844 Resume: frame {"n":6,"median":74,"max":181} ms, trial click ready after 322 ms of 3620
+PASS A3-06 phone 390x844: with no valid checkpoint the Resume button is not drawn (display none, no box), a click at its place does not reach it and it cannot be clicked: a fresh save, a corrupt checkpoint, one cleared, one whose run already counted, after a lost run and after a won run
+PASS A3-06 phone 390x844: with a valid checkpoint (a solo map run saved at its opening shop, the page reloaded) the button is drawn with its text and can be clicked, and a real click resumes that run
+PASS A3-08 phone 390x844: the title's how-to on a fresh title is the map text; a click on Route (to Classic) shows the crossroads text, a second click (to the map) the map text again, and a reload keeps the map text
+AID: the page's processor is slowed 10 times
+page.goto: Timeout 30000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1:36955/", waiting until "load"
+
+    at open (/home/user/baird-bash-inc./tests/audit3-browser.cjs:39:42)
+    at /home/user/baird-bash-inc./tests/audit3-browser.cjs:63:13 {
+  name: 'TimeoutError'
+}

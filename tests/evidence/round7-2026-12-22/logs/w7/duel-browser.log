@@ -1,0 +1,55 @@
+    6s duel1 room code length 4
+    6s ok   duel1: the host's lobby shows Duel and its rules before the start
+    8s ok   duel1: the guest sees the duel's rules
+    8s ok   two runs, one per player, each browser in its own
+    8s ok   both start at the normal campaign crossroads with three Inspirations offered
+   16s screenshot /home/user/runs/w7/duel-browser/01-host-opening-inspiration.png
+   22s screenshot /home/user/runs/w7/duel-browser/01-guest-opening-inspiration.png
+   25s ok   test setup: 200 run gold seeded into the host's run on both browsers
+   46s ok   both browsers agree on both runs
+   46s ok   different Inspirations
+   50s screenshot /home/user/runs/w7/duel-browser/02-guest-crawl-room.png
+   55s screenshot /home/user/runs/w7/duel-browser/03-host-shop-before-buying.png
+   55s ok   the invasion items are in the crossroads shop itself, priced in run gold
+   56s ok   the Visitor Pass costs 20 of the host's run gold
+   61s screenshot /home/user/runs/w7/duel-browser/04-host-bought-visitor-pass.png
+   93s ok   both browsers agree after the buy
+   93s ok   each run keeps its own wallet and build
+  333s ok   no practice, no old wave battle and no 180-second showdown after more than 3 minutes
+  366s screenshot /home/user/runs/w7/duel-browser/05-guest-hurt-enemy-before-entry.png
+  368s ok   the guest is warned
+  371s ok   both browsers show the same run during the invasion (enemies, health, hazards, room)
+  371s ok   the enemy the guest hurt is there on both, at its lowered health
+  371s ok   the host is in the guest's run with the pass used
+  371s ok   the host's own run is frozen while nobody is in it
+  374s screenshot /home/user/runs/w7/duel-browser/06-host-view-invading.png
+  376s screenshot /home/user/runs/w7/duel-browser/06-guest-view-invaded.png
+  399s ok   the host's hits hurt the guest through the host's own build (the same on both browsers)
+  403s ok   both browsers agree after the retreat
+  403s ok   the host's home run resumes exactly as it was left (room, step, enemies, hazards, props, gold, build), with the ticket still spent
+  403s ok   the damage the host took on the visit stays (and a burn or shock carried home ticks no more than it had left)
+  403s ok   02.32 in Chromium: the burn on the visitor travels home in the note and ticks at home, no more than it had left, the same on both browsers
+  403s ok   no gold from the visit: the host's wallet is what they left with
+  403s ok   the host is out of the guest's run, which keeps going
+  407s screenshot /home/user/runs/w7/duel-browser/08-host-home-after-retreat.png
+  410s screenshot /home/user/runs/w7/duel-browser/08-guest-run-continues.png
+  425s ok   different routes: the host in Mothlight Hollow, the guest in the Crawl
+  430s screenshot /home/user/runs/w7/duel-browser/08b-host-mothlight-hollow.png
+  444s ok   Mothlight Hollow runs its own rules on both browsers (swarm foes, gems, the room's goal)
+  701s ok   both browsers show the result screen and agree the host won
+  701s ok   no out of sync in duel 1
+  705s screenshot /home/user/runs/w7/duel-browser/09-host-result.png
+  708s screenshot /home/user/runs/w7/duel-browser/09-guest-result.png
+  708s ok   an equipped charm and a family power changed the same hit, and it killed a foe that hit would have left standing without either
+  708s ok   both browsers return to the title after the duel
+  717s duel2 room code length 4
+  717s ok   duel2: the host's lobby shows Duel and its rules before the start
+  721s ok   duel2: the guest sees the duel's rules
+  735s ok   duel 2: the room host is warned when the guest invades
+  744s screenshot /home/user/runs/w7/duel-browser/10-duel2-host-invaded.png
+  747s screenshot /home/user/runs/w7/duel-browser/10-duel2-guest-invading.png
+  755s ok   duel 2: the invader's death is final and both browsers agree the room host won
+  755s ok   no out of sync in duel 2
+  758s screenshot /home/user/runs/w7/duel-browser/11-duel2-host-result.png
+  760s screenshot /home/user/runs/w7/duel-browser/11-duel2-guest-result.png
+ALL OK []

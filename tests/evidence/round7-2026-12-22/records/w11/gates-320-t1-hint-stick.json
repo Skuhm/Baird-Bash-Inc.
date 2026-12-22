@@ -1,0 +1,105 @@
+{
+ "commit": null,
+ "started": "2026-12-22T22:08:56.074Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 320x568 touch",
+   "name": "320x568 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 320x568 touch",
+   "name": "320x568 touch a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no other fault (76 readings, 73 with the stick held, 73 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "gates": 3
+   }
+  },
+  {
+   "id": "run",
+   "section": "Dial crossroads with a held contact, 320x568 touch",
+   "name": "no uncaught page error in any of the run's 1 pages",
+   "ok": true,
+   "info": {
+    "errors": [],
+    "n": 0
+   }
+  }
+ ],
+ "notes": [
+  {
+   "section": "Dial crossroads with a held contact, 320x568 touch",
+   "k": "320x568 touch stops short of each gate",
+   "v": {
+    "distanceFromMark": [
+     [
+      "stop0",
+      0.14
+     ],
+     [
+      "stop1",
+      0.1
+     ],
+     [
+      "stop2",
+      0.14
+     ]
+    ],
+    "wayBetweenDecisions": 3,
+    "slowestFrameMs": 527
+   }
+  }
+ ],
+ "shots": [
+  "hs-gates-320x568.png"
+ ],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile"
+ ],
+ "ended": "2026-12-22T22:11:23.756Z",
+ "faces": [
+  {
+   "page": "hs-dials-320x568",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 69
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 76
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 39
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 14
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 36
+    }
+   ]
+  }
+ ]
+}

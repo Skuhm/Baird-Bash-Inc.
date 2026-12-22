@@ -1,0 +1,27 @@
+host duel 8
+relay connected duel 2
+guest invasion, controls, freeze, return
+locked contract, guest lethal hit and result
+host trio 8
+relay connected trio 3
+host ffa 8
+relay connected ffa 4
+simultaneous invasion, bounty, eviction
+host teams 8
+relay connected teams 4
+host shared 8
+relay connected shared 4
+host arena 8
+AssertionError [ERR_ASSERTION]: a link is down {"peers":[{"on":true,"path":"relay"},{"on":false,"path":"offline"},{"on":true,"path":"relay"}],"info":{"linked":true,"path":"","rtt":0,"relay":false,"why":"quiet","broker":true}}
+
+false !== true
+
+    at match (/home/user/baird-bash-inc./tests/online.cjs:142:41)
+    at async /home/user/baird-bash-inc./tests/online.cjs:238:7 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: 'strictEqual',
+  diff: 'simple'
+}

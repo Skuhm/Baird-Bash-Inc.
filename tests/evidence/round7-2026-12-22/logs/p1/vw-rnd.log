@@ -1,0 +1,24 @@
+ok   [Break Room, 2 clients] both clients answer their own opening pick
+ok   [Break Room, 2 clients] each client shows its own player's Break Room screen
+ok   [Break Room, 2 clients] both screens offer this Break Room's three activities
+ok   [Break Room, 2 clients] both clients agree on both heroes' records, health and max health
+ok   [Break Room, 2 clients] the host's tap chose for the host, the friend's tap for the friend
+ok   [Break Room, 2 clients] the friend's screen says what they chose
+ok   [Break Room, 2 clients] both clients in step, nobody dropped
+ok   [Break Room, 2 clients] the friend's Leave closes the friend's screen only
+ok   [R&D, 2 clients, link break] the friend's client shows their R&D screen; the host's shows none
+ok   [R&D, 2 clients, link break] the friend's preview is up on their screen
+ok   [R&D, 2 clients, link break] after the break both clients agree on both builds
+ok   [R&D, 2 clients, link break] the operation landed on the friend's build, once; the host's build is unchanged
+FAIL [R&D, 2 clients, link break] both clients in step, nobody dropped [{"desync":2,"err":"","drop":"in,in","f":1074},{"desync":2,"err":"","drop":"in,in","f":1081}]
+VIEWWRITES P1 1
+   1 first f 467 {"f":467,"gone":[],"now":["g.ps.1.B.rl.v=1.0000000000000000"]}
+LAZY P1 ["rl f467 at eval (eval at ev (https://preview.example/bbi/:38661:21), <anonymou < at withP (https://preview.example/bbi/:18642:16) < at withP (https://preview.example/bbi/:26489:18) < at eval (eval at ev (https://preview.example/bbi/:38661:21), <anonymou < at Array.map (<anonymous>)"]
+VIEWWRITES P2 1
+   1 first f 455 {"f":455,"gone":[],"now":["g.ps.1.B.rl.v=1.0000000000000000"]}
+LAZY P2 ["rl f455 at eval (eval at ev (https://preview.example/bbi/:38661:21), <anonymou < at withP (https://preview.example/bbi/:18642:16) < at withP (https://preview.example/bbi/:26489:18) < at eval (eval at ev (https://preview.example/bbi/:38661:21), <anonymou < at Array.map (<anonymous>)"]
+DIFF 480 P1 0 [] P2 1 ["g.ps.1.B.rl.v=1.0000000000000000"]
+DIFF 600 P1 0 [] P2 1 ["g.ps.1.B.rl.v=1.0000000000000000"]
+DIFFSTEPS 2 bad [[480,600],[480,600]]
+
+1 of 13 checks failed

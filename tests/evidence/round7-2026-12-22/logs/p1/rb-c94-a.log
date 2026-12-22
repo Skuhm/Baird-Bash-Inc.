@@ -1,0 +1,19 @@
+ok   [pausemap] both answer their opening picks
+ok   [pausemap] the friend's pause map shows the Lounge
+FAIL [pausemap] a look at the pause map leaves both clients in step [{"f":289,"conf":289,"desync":18,"bad":[60,72,84,96,108,120,132,144,156,168,180,192,204,216,228,240,252,264],"err":"","drop":"in,in","rolls":1,"hashes":25},{"f":290,"conf":286,"desync":18,"bad":[60,72,84,96,108,120,132,144,156,168,180,192,204,216,228,240,252,264],"err":"","drop":"in,in","rolls":0,"hashes":23}]
+ok   [pausemap] Break Room: both clients agree on both heroes
+ok   [pausemap] every operator's preview is up
+ok   [pausemap] each break stopped the presses (both clients ran ahead on guesses, up to the game's limit)
+ok   [pausemap] the operation landed once on each operator, on both clients; nobody else's build changed
+ok   [pausemap] both clients agree on both heroes' builds and records
+FAIL [pausemap] the whole hashed state is the same on both clients at every compared step (111) {"steps":111,"differ":63,"first":{"step":60,"P1":[],"P2":["g.ps.1.B.rl.v=1.0000000000000000"]}}
+FAIL [pausemap] nothing but the game step wrote the shared state (225 and 223 gaps between steps watched) [{"gaps":225,"n":0},{"gaps":223,"n":1,"first":{"f":55,"gone":[],"now":["g.ps.1.B.rl.v=1.0000000000000000"],"n":1}}]
+FAIL [pausemap] both clients in step, no error, nobody dropped [{"f":1349,"conf":1339,"desync":63,"bad":[60,72,84,96,108,120,132,144,156,168,180,192,204,216,228,240,252,264,276,288,300,312,324,336,348,360,372,384,396,408,420,432,444,456,468,480,492,504,516,528,540,552,564,576,588,600,612,624,636,648,660,672,684,696,708,720,732,744,756,768,780,792,804],"err":"","drop":"in,in","rolls":6,"hashes":101},{"f":1349,"conf":1348,"desync":63,"bad":[60,72,84,96,108,120,132,144,156,168,180,192,204,216,228,240,252,264,276,288,300,312,324,336,348,360,372,384,396,408,420,432,444,456,468,480,492,504,516,528,540,552,564,576,588,600,612,624,636,648,660,672,684,696,708,720,732,744,756,768,780,792,804],"err":"","drop":"in,in","rolls":2,"hashes":103}]
+FAIL [screens] both players saw a screen at every stop {"merchant":[["shop"],["shop"]],"mystery":[["mystery"],["mystery"]],"break":[["breakroom"],[]],"lounge":[["lounge"],[]],"rnd":[["rnd"],[]]}
+FAIL [screens] nothing but the game step wrote the shared state (358 and 358 gaps) [{"n":0,"list":[]},{"n":1,"list":[{"f":51,"gone":[],"now":["g.ps.1.B.rl.v=1.0000000000000000"],"n":1}]}]
+FAIL [screens] the same state on both clients at every compared step (219), no desync {"d":{"steps":219,"differ":14,"first":{"step":60,"P1":[],"P2":["g.ps.1.B.rl.v=1.0000000000000000"]}},"h":[{"f":2653,"conf":2641,"desync":14,"bad":[60,72,84,96,108,120,132,144,156,168,180,192,204,216],"err":"","drop":"in,in","rolls":2,"hashes":102},{"f":2638,"conf":2641,"desync":14,"bad":[60,72,84,96,108,120,132,144,156,168,180,192,204,216],"err":"","drop":"in,in","rolls":4,"hashes":100}]}
+ok   [control] in step before the change
+ok   [control] a real difference is reported on both clients, from the first fingerprint after it, and shown (out of sync)
+ok   [control] the watcher catches a write made between steps
+
+7 of 17 checks failed

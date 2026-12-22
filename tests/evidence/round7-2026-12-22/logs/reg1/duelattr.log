@@ -1,0 +1,18 @@
+ok   retest trace 1 replayed through the game's tickAway: HP 53→51→49→47 at steps 12114, 12144, 12174 (the retest: 53→51→49→47, last at 12174)
+ok   retest trace 1: every change explained, the last −2 as the shock's final pulse ({"burn":0,"shock":2,"burnFinal":0,"shockFinal":1,"hit":0,"medic":0})
+ok   negative control: Round 5's reader leaves the final −2 at 12174 unexplained
+ok   retest trace 2 replayed: HP 73→70→67→64 at steps 11368, 11398, 11428 (the retest: 73→70→67→64, last at 11428)
+ok   retest trace 2: every change explained, the last −3 as the final pulse ({"burn":0,"shock":2,"burnFinal":0,"shockFinal":1,"hit":0,"medic":0})
+ok   negative control: Round 5's reader leaves the final −3 at 11428 unexplained
+ok   ordinary burn and shock pulses (damage rule ×1.25) are explained, none final ({"burn":3,"shock":3,"burnFinal":0,"shockFinal":0,"hit":0,"medic":0}, HP 100→97→92→89→84→81→76)
+ok   simultaneous burn and shock pulses on one step: the change (−5) is explained by their sum
+ok   simultaneous pulses: a change equal to one pulse alone (−3 of the −5 due) is unexplained
+ok   expiry without damage: the shock ends (step 318) with no pulse due, health unchanged, nothing to explain
+ok   expiry without damage: a −2 on the expiring step, with no pulse due, is unexplained
+ok   incorrect damage at the final pulse (−3 where −2 is due) is unexplained
+ok   incorrect damage at an ordinary pulse (−1 where −2 is due) is unexplained
+ok   a loss on a step with no pulse due and no hit is unexplained
+ok   a hit on a pulse step (invulnerability restarted) explains the loss
+ok   a heal to full on the medic's step is the medic; the same heal off its step is unexplained
+ok   an empty trace cannot pass
+done: 17 passed, 0 failed

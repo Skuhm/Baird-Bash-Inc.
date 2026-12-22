@@ -1,0 +1,32 @@
+    0s == Map crossroads with the dials, 844x390 touch
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+    1s ok   [T1-01] 844x390 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)
+   10s note fresh 844x390 touch: {"tries":0,"hint":"Pause (or M) shows your map","hud":["pause","goalbar","hint","ctl:bAttack","ctl:bDash"],"gates":["cue:BARRAGE HALL","cue:UTILITY CLOSET","cue:TRIAL HALLS"],"items":["cue:BARRAGE HALL@491,58,601,78","cue:UTILITY CLOSET@603,58,719,78","cue:TRIAL HALLS@740,75,838,95","sign:SHOP@563,141,633,194","sign:PERSONNEL FILE@267,139,371,182","chip:◆@490,192,515,217","chip:◆@508,219,533,244","chip:◆@562,228,587,253","sign:THREE DIALS@441,245,545,298"]}
+   10s ok   [T1-01] 844x390 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (7 readings)
+   12s ok   [T1-01] 844x390 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+   12s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+   42s ok   [T1-01] 844x390 touch: each dial turns when stood on, and its chip shows the new symbol
+   42s ok   [T1-01] 844x390 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+   48s ok   [T1-01/T1-02] 844x390 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (12 readings)
+   75s ok   [T1-02] 844x390 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+  103s ok   [T1-01/T1-02] 844x390 touch a returning saved run (reload, Resume): the same (16 readings)
+  105s == Revealed side door, 844x390 touch
+  107s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+  111s note secret 844x390 touch try 0: {"ok":true,"host":"n10.1","scene":"hub"}
+  156s note secret 844x390 touch: {"tries":0,"open":true,"door":{"x":-3.5,"z":0,"n":"THE PLUNGE"}}
+  156s ok   [T1-02] 844x390 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+  160s == Two gates with one name, 844x390 touch
+  163s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+  195s note dupes 844x390 touch: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+  195s ok   [T1-02] 844x390 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+  198s == Break Room, Utility Closet and R&D hubs, 844x390 touch
+  201s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+  303s ok   [T1-01/T1-02] 844x390 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)
+  305s == Trap Vault exits after the deadline and after a win, 844x390 touch
+  311s TEST AID: the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)
+  416s ok   [T1-02] 844x390 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  416s TEST AID: the relic is put in the hero's hands at the door (the game's own rule then wins the room)
+  496s ok   [T1-02] 844x390 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  504s note faces drawn (none declared): Inter-Bold 72, Inter-Medium 72, Inter-ExtraBold 57, Inter-Regular 38, Inter-BlackItalic 11, DejaVuSans 8
+  504s ok   [run] no uncaught page error in any of the run's 5 pages
+  504s done: 14 passed, 0 failed

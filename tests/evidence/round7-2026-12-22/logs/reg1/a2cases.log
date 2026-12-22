@@ -1,0 +1,35 @@
+PASS 04.27 run won early: the time goal settles by hero time (seat 0, 60 s against 40 s) {"won":0}
+PASS 04.27 exactly one win event, on the first step after the run ended [{"f":10,"t":"w","s":0}]
+PASS 04.27 the worlds freeze only after the result exists
+PASS 04.27 tie policy: a tie at the end goes to the hero of that moment (seat 1) {"won":1,"ev":[{"f":20,"t":"w","s":1}]}
+PASS 04.27 while the run goes on, nobody wins below the goal
+PASS 04.26 a failed boss stop moves the route on (areasDone) but is not a defeat (bossWon) {"areasDone":["crucible"],"bossWon":[]}
+PASS 04.26 the route log keeps the loss
+PASS 04.26 no win event from a failed boss {"won":-1,"ev":[]}
+PASS 07.97 the next boss pays at depth 0 after a failed one
+PASS 04.26 a skipped settlement (no result) gives no boss credit
+PASS 04.26 a genuine win counts once; settling the same stop again is refused ["bullet"]
+PASS 07.97 the next boss pays at depth 1 (one real defeat), while the danger counts 3 bosses behind
+PASS 04.26 the hero wins once the confirmed defeat meets the goal {"won":0,"ev":[{"f":2,"t":"w","s":0}]}
+PASS 04.26 a won run with fewer confirmed bosses than the goal ends by hero time, not by run victory {"won":1}
+PASS Heart Root: the buyer pays 100, gains +15 max HP and heals 15 {"gold":0,"A":[105,115]}
+PASS Heart Root: the rival in the same shop is untouched {"B":[90,100]}
+PASS a healthy buyer cannot buy heals just because a rival is wounded; no gold moves {"tried":[false,false,false],"gold":500,"B":40}
+PASS heal item 0 heals the buyer only, not the rival {"A":35,"B":10}
+PASS heal item 1 heals the buyer only, not the rival {"A":70,"B":10}
+PASS heal item 2 heals the buyer only, not the rival {"A":100,"B":10}
+PASS an ally in the same run shares the heal, as before (co-op behaviour kept) {"A":100,"C":100,"V":50}
+PASS a rival's two snacks leave the buyer's snack at its base price {"mine":30,"theirs":60}
+PASS solo: the ladder is the old one (snack x1.5 after one buy)
+PASS 02.28 the partner sets out on the owner's pass: the payload carries no ticket {"bag":[0,0,0,0],"own":0}
+PASS 02.28 the owner's pass is reserved (count 0), not moved into the traveller's bag
+PASS 02.28 a full destination turns the visit away and names the ticket's owner on the way back {"own":0,"tk":0}
+PASS 02.28 back home: the pass is the owner's again, and the traveller still has none {"owner":[1,0,0,0],"traveller":[0,0,0,0]}
+PASS 02.28 accepted entry: the visitor arrives with an empty bag and the owner's pass is spent once [0,0,0,0]
+PASS 02.28 a traveller who drops on the way releases the reserved pass to its owner [1,0,0,0]
+PASS 02.28 no pass anywhere: refused before departure, nothing sent "You have no Visitor Pass."
+PASS 02.28 the owner is away (their bag travels with them): refused, owner keeps the pass
+PASS 02.31 owner away at refusal: the pass is held for them, not given to the traveller [[0,0]]
+PASS 02.31 the owner comes home and finds the held pass in their bag [1,0,0,0]
+
+all Audit 2 isolated cases pass

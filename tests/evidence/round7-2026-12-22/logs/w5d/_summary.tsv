@@ -1,0 +1,9 @@
+gates-desk	20:44:31	20:45:06	exit 1	35s	load 8.14	SZ=1280x800 ONLY=gates	node tests/rt/t1-hint-stick.cjs $OUTD
+gates-desk-slow8	20:45:06	20:45:50	exit 1	44s	load 7.89	SZ=1280x800 ONLY=gates SLOW=8	node tests/rt/t1-hint-stick.cjs $OUTD
+gates-desk-old	20:45:50	20:46:19	exit 0	29s	load 7.52	SZ=1280x800 ONLY=gates	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+gates-desk-old-slow8	20:46:19	20:46:52	exit 0	33s	load 6.88	SZ=1280x800 ONLY=gates SLOW=8	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+a3b-slow10	20:46:52	20:51:35	exit 2	283s	load 11.79	SLOW=10	node tests/audit3-browser.cjs
+a3b-old-slow10	20:51:35	20:55:16	exit 1	221s	load 11.49	SLOW=10	node tests/_old-audit3-browser.cjs
+sg-slow12	20:55:16	20:57:20	exit 0	124s	load 11.91	SLOW=12 DEST=blank	node tests/save-guard-browser.cjs
+sg-old-slow12	20:57:20	20:58:16	exit 2	56s	load 12.42	SLOW=12 DEST=blank	node tests/_old-save-guard-browser.cjs
+DONE

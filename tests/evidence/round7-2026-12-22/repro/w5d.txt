@@ -1,0 +1,8 @@
+gates-desk | SZ=1280x800 ONLY=gates | node tests/rt/t1-hint-stick.cjs $OUTD
+gates-desk-slow8 | SZ=1280x800 ONLY=gates SLOW=8 | node tests/rt/t1-hint-stick.cjs $OUTD
+gates-desk-old | SZ=1280x800 ONLY=gates | node tests/rt/_old-t1-hint-stick.cjs $OUTD
+gates-desk-old-slow8 | SZ=1280x800 ONLY=gates SLOW=8 | node tests/rt/_old-t1-hint-stick.cjs $OUTD
+a3b-slow10 | SLOW=10 | node tests/audit3-browser.cjs
+a3b-old-slow10 | SLOW=10 | node tests/_old-audit3-browser.cjs
+sg-slow12 | SLOW=12 DEST=blank | node tests/save-guard-browser.cjs
+sg-old-slow12 | SLOW=12 DEST=blank | node tests/_old-save-guard-browser.cjs

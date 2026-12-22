@@ -1,0 +1,26 @@
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P1|P2, P1|P3, P1|P2b, P1|P1b, P2|P3, P2|P2b, P1b|P2, P2b|P3, P1b|P3, P1b|P2b
+ok   the room host can pick Possession
+ok   the host sees Possession's rules and goal before the start
+ok   Possession has goal settings and no invasion toggle
+ok   Possession will not start alone
+ok   the friends see the Possession rules
+ok   every client starts Possession at the campaign crossroads with one hero body and P1 as the hero
+ok   no practice room and no old wave battle anywhere
+ok   the opening offers the hero an Inspiration
+ok   the match bar names the goal and the roles
+ok   each spirit takes a live foe in the hero's room, the same foe on every client
+FAIL the spirits move their foes, the same on every client  [[[null,[1,-1.76,6.51],null],[null,null,null]],[[null,null,[5,-1.82,-4.23]],[null,[7,0.49,4.72],null]],[[null,[7,0.49,0.58],null],[null,null,null]],[[null,[11,1.03,7.28],[10,-1.37,1.42]],[null,null,null]],[[null,null,null],[null,null,null]],[[null,null,null],[null,null,null]]]
+ERROR Error: timeout waiting for a spirit lands the killing blow |     at until (/home/user/baird-bash-inc./tests/net-lab.cjs:561:9) |     at async /home/user/baird-bash-inc./tests/possession.cjs:144:11
+network links: {"P1|P2":{"sent":2357,"lost":50,"relay":0,"n":2307,"min":48.02103910957892,"max":71.99962894837404,"sum":139252.2201724285,"mean":60.36},"P1|P3":{"sent":2349,"lost":36,"relay":0,"n":2313,"min":48.019147000855575,"max":71.99874622749391,"sum":138535.9305328385,"mean":59.89}}
+ok   network profile {"lat":60,"jitter":12,"loss":0.02} in force on every link the test used (no traffic on the default link; simulated losses 86)
+{
+ "passed": 11,
+ "failed": 1,
+ "errors": [
+  "Error: timeout waiting for a spirit lands the killing blow |     at until (/home/user/baird-bash-inc./tests/net-lab.cjs:561:9) |     at async /home/user/baird-bash-inc./tests/possession.cjs:144:11"
+ ],
+ "notes": [
+  "room with the spirits' foes: {\"scene\":\"room\",\"area\":null,\"roomN\":1,\"taken\":[null,[1,\"charger\",1],[2,\"grub\",2]]}",
+  "blow state: [{\"me\":0,\"f\":6286,\"ok\":6280,\"hp\":1,\"if\":0,\"dn\":false,\"x\":-0.08673628058311045,\"z\":-7.7942134281716955,\"ui\":null,\"tr\":-5.065392549852277e-16,\"rd\":true,\"scene\":\"room\",\"sp\":[null,null,null],\"tl\":[],\"ctl\":0},{\"me\":1,\"f\":6287,\"ok\":6264,\"hp\":1,\"if\":0,\"dn\":false,\"x\":-0.08673628058311045,\"z\":-7.7942134281716955,\"ui\":null,\"tr\":-5.065392549852277e-16,\"rd\":true,\"scene\":\"room\",\"sp\":[null,null,null],\"tl\":[],\"ctl\":1},{\"me\":2,\"f\":6284,\"ok\":6252,\"hp\":1,\"if\":0,\"dn\":false,\"x\":-0.08673628058311045,\"z\":-7.7942134281716955,\"ui\":null,\"tr\":-5.065392549852277e-16,\"rd\":true,\"scene\":\"room\",\"sp\":[null,null,null],\"tl\":[],\"ctl\":1}] spirits [{\"ticks\":576,\"took\":66,\"strikes\":11},{\"ticks\":576,\"took\":45,\"strikes\":11}]"
+ ]
+}

@@ -1,0 +1,12 @@
+gates-desk-new	20:48:04	20:48:45	exit 0	41s	load 10.01	SZ=1280x800 ONLY=gates	node tests/rt/t1-hint-stick.cjs $OUTD
+gates-old-f300	20:48:45	20:49:59	exit 1	74s	load 11.51	SZ=1280x800 ONLY=gates FRAME_MS=300	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+gates-new-f300	20:49:59	20:51:13	exit 0	74s	load 11.94	SZ=1280x800 ONLY=gates FRAME_MS=300	node tests/rt/t1-hint-stick.cjs $OUTD
+gates-old-f600	20:51:13	20:51:47	exit 1	34s	load 11.97	SZ=1280x800 ONLY=gates FRAME_MS=600	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+gates-new-f600	20:51:47	20:52:21	exit 1	34s	load 11.05	SZ=1280x800 ONLY=gates FRAME_MS=600	node tests/rt/t1-hint-stick.cjs $OUTD
+a3b-old-f500	20:52:21	20:59:19	exit 1	418s	load 11.22	FRAME_MS=500	node tests/_old-audit3-browser.cjs
+a3b-new-f500	20:59:19	21:12:18	exit 0	779s	load 11.57	FRAME_MS=500	node tests/audit3-browser.cjs
+sg-old-f1500	21:12:18	21:13:59	exit 1	101s	load 12.25	FRAME_MS=1500 DEST=blank	node tests/_old-save-guard-browser.cjs
+sg-new-f1500	21:13:59	21:15:53	exit 0	114s	load 12.93	FRAME_MS=1500 DEST=blank	node tests/save-guard-browser.cjs
+possession-2	21:15:53	21:18:00	exit 0	127s	load 9.75		node tests/possession.cjs
+possession-3	21:18:00	21:20:00	exit 0	120s	load 8.85		node tests/possession.cjs
+DONE

@@ -1,0 +1,17 @@
+recsweep	22:21:00	22:28:18	exit 0	438s	load 10.56		node tests/recovery-sweep.cjs
+dso-a	22:21:00	22:34:54	exit 0	834s	load 10.21	COND=minimum,normal EVIDENCE=/home/user/runs/reg3/dso-a.json	node tests/duel-settle-online.cjs
+lifecycle-B	22:34:54	22:36:02	exit 0	68s	load 9.86	SECTIONS=B	node tests/lifecycle-sweep.cjs
+dso-b	22:28:18	22:42:27	exit 0	849s	load 8.49	COND=jitter,loss EVIDENCE=/home/user/runs/reg3/dso-b.json	node tests/duel-settle-online.cjs
+lifecycle-A	22:42:27	22:43:29	exit 0	62s	load 12.29	SECTIONS=A	node tests/lifecycle-sweep.cjs
+lifecycle-FG	22:43:29	22:46:27	exit 0	178s	load 15.67	SECTIONS=F,G	node tests/lifecycle-sweep.cjs
+lifecycle-C	22:36:02	22:53:41	exit 0	1059s	load 10.82	SECTIONS=C	node tests/lifecycle-sweep.cjs
+reccombat	22:53:41	22:53:46	exit 0	5s	load 10.85		node tests/recovery-combat.cjs
+netload	22:53:46	22:54:16	exit 0	30s	load 9.34		node tests/net-load.cjs
+netprobe	22:54:16	22:54:38	exit 0	22s	load 8.16		node tests/net-probe.cjs
+netstress	22:46:27	22:57:49	exit 0	682s	load 8.42		node tests/net-stress.cjs
+rivalhits	22:57:49	22:57:52	exit 0	3s	load 8.70		node tests/rival-hits.cjs
+rivalpaths	22:57:52	22:57:57	exit 0	5s	load 8.89		node tests/rival-paths.cjs
+rivalsweep	22:57:57	22:58:13	exit 0	16s	load 9.50		node tests/rival-sweep.cjs
+rivaleffects	22:54:38	22:59:59	exit 0	321s	load 4.47	-u OUT	node tests/rival-effects.cjs
+metrics	22:58:13	23:01:13	exit 0	180s	load 2.12	-u OUT	node tests/metrics.cjs
+DONE

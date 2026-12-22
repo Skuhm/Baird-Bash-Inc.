@@ -1,0 +1,196 @@
+batch	name	start UTC	end UTC	exit	seconds	load	environment	command
+reg1	undef	20:41:48	20:41:48	exit 1	0s	load 6.28		node tests/t1-undef.cjs
+reg1	hud	20:41:48	20:41:59	exit 0	11s	load 6.93		node tests/t1-hud.cjs
+reg1	pvptest	20:41:59	20:41:59	exit 0	0s	load 7.41		node pvp-test.cjs
+reg1	nodetest	20:41:48	20:42:19	exit 0	31s	load 7.87		node --test arena-rules.test.cjs campaign-map.test.cjs door-votes.test.cjs invasion-rules.test.cjs mystery.test.cjs optional-risk.test.cjs personnel.test.cjs possession-rules.test.cjs rnd-lounge.test.cjs run-services.test.cjs secrets.test.cjs world-route.test.cjs
+reg1	map	20:41:59	20:42:49	exit 0	50s	load 8.59		node tests/map.cjs
+reg1	mapdebt	20:42:49	20:42:54	exit 0	5s	load 8.59		node tests/map-debt.cjs
+reg1	services	20:42:54	20:42:57	exit 0	3s	load 8.62		node tests/services.cjs
+reg1	cservices	20:42:57	20:43:12	exit 0	15s	load 8.52		node tests/coop-services.cjs
+reg1	cworkshop	20:43:12	20:43:42	exit 0	30s	load 8.10		node tests/coop-workshop.cjs
+reg1	servicecounts	20:43:42	20:43:47	exit 0	5s	load 8.66		node tests/service-counts.cjs
+reg1	mapprog	20:42:19	20:44:02	exit 0	103s	load 8.81		node tests/map-progression.cjs
+reg1	groupmodes	20:43:47	20:44:07	exit 0	20s	load 8.59		node tests/group-modes.cjs
+reg1	invasions	20:44:07	20:44:21	exit 0	14s	load 8.45		node tests/invasions.cjs
+reg1	stops	20:44:21	20:44:43	exit 0	22s	load 8.50		node tests/stops.cjs
+reg1	mystery	20:44:43	20:44:47	exit 0	4s	load 8.46		node tests/mystery.cjs
+reg1	personnel	20:44:47	20:44:58	exit 0	11s	load 8.16		node tests/personnel.cjs
+reg1	rndlounge	20:44:58	20:45:01	exit 0	4s	load 8.07		node tests/rnd-lounge.cjs
+reg1	rndlimits	20:45:02	20:45:14	exit 0	12s	load 8.27		node tests/rnd-limits.cjs
+reg1	secrets	20:45:14	20:45:33	exit 0	19s	load 8.28		node tests/secrets.cjs
+reg1	runresume	20:45:33	20:45:42	exit 0	9s	load 8.24		node tests/run-resume.cjs
+reg1	netconfig	20:45:42	20:45:55	exit 0	13s	load 7.74		node tests/net-config.cjs
+reg1	duelattr	20:45:55	20:45:55	exit 0	0s	load 7.74		node tests/duel-attr.cjs
+reg1	btries	20:45:55	20:45:55	exit 0	0s	load 7.74		node tests/b-duel-tries.cjs
+reg1	fm1	20:45:55	20:46:03	exit 0	8s	load 7.76		node tests/fire-measure.cjs
+reg1	fmrec	20:46:03	20:46:03	exit 0	0s	load 7.76	FM_RECORDS_ONLY=1	node tests/fire-measure.cjs
+reg1	possession	20:44:02	20:46:20	exit 1	138s	load 7.16		node tests/possession.cjs
+reg1	a3final	20:46:20	20:48:24	exit 0	124s	load 8.73		node tests/audit3-final.cjs
+reg1	a2cases	20:48:24	20:48:24	exit 0	0s	load 8.73		node tests/audit2-cases.cjs
+reg1	a3defects	20:46:03	20:51:01	exit 0	298s	load 11.92		node tests/audit3-defects.cjs
+reg1	validation	20:48:24	20:58:10	exit 0	586s	load 12.32		node tests/validation-defects.cjs
+reg1	reaudit	20:58:10	20:58:37	exit 0	27s	load 12.27		node tests/reaudit-defects.cjs
+reg1	followup	20:58:37	21:00:06	exit 0	89s	load 11.34		node tests/followup-defects.cjs
+reg1	recdefects	21:00:06	21:01:48	exit 0	102s	load 11.05		node tests/recovery-defects.cjs
+reg1	persistence	21:01:48	21:01:55	exit 0	7s	load 11.52		node tests/persistence.cjs
+reg1	drewards	21:01:55	21:02:02	exit 0	7s	load 11.56		node tests/durable-rewards.cjs
+reg1	p09	21:02:02	21:02:07	exit 0	5s	load 11.83		node tests/durable-p09.cjs
+reg1	profmerge	21:02:07	21:02:15	exit 0	8s	load 11.31		node tests/profile-merge.cjs
+reg1	progression	21:02:15	21:02:32	exit 0	17s	load 12.18		node tests/progression.cjs
+reg1	authority	21:02:32	21:02:33	exit 0	1s	load 12.18		node tests/authority.cjs
+reg1	batch3	21:02:33	21:02:46	exit 0	13s	load 12.31		node tests/batch3.cjs
+reg1	batch4	21:02:46	21:02:55	exit 0	9s	load 12.44		node tests/batch4.cjs
+reg1	econ	21:02:55	21:02:58	exit 0	3s	load 12.49		node tests/economy-p1.cjs
+reg1	risk	21:02:58	21:03:22	exit 0	24s	load 13.31		node tests/risk.cjs
+reg1	revision	21:03:22	21:03:28	exit 0	6s	load 13.37		node tests/revision.cjs
+reg1	routemodes	21:03:28	21:03:34	exit 0	6s	load 13.50		node tests/route-modes.cjs
+reg1	nodecontent	21:03:34	21:03:46	exit 0	12s	load 13.97		node tests/node-content.cjs
+reg1	pieceact	21:03:46	21:03:54	exit 0	8s	load 14.45		node tests/piece-activation.cjs
+reg1	samplecontrols	21:03:54	21:04:27	exit 0	33s	load 15.27		node tests/sample-controls.cjs
+reg1	solosmoke	21:04:27	21:04:33	exit 0	6s	load 15.33		node tests/solo-smoke.cjs
+reg1	threefallback	21:04:33	21:04:40	exit 0	7s	load 15.38		node tests/three-fallback.cjs
+reg1	doorvotes	21:04:40	21:05:13	exit 0	33s	load 15.38		node tests/door-votes.cjs
+reg1	review	20:51:01	21:05:16	exit 0	855s	load 15.83		node tests/review-defects.cjs
+reg1	pvpcredit	21:05:13	21:05:19	exit 0	6s	load 15.83		node tests/pvp-credit.cjs
+reg1	duos	21:05:19	21:05:28	exit 0	9s	load 16.69		node tests/duos.cjs
+reg1	charmbalance	21:05:28	21:05:29	exit 0	1s	load 16.69		node tests/charm-balance.cjs
+reg1	battleequiv	21:05:29	21:05:36	exit 0	7s	load 16.82		node tests/battle-equiv.cjs
+reg1	goldcontrols	21:05:36	21:05:36	exit 0	0s	load 16.82	LIVE=	node tests/gold-controls.cjs
+reg1	pvpsettings	21:05:16	21:05:45	exit 0	29s	load 17.00		node tests/pvp-settings.cjs
+reg1	encplace	21:05:36	21:06:58	exit 0	82s	load 15.42		node tests/encounter-place.cjs
+reg2	pvpve-2	21:07:00	21:11:35	exit 1	275s	load 12.56	MODE=pvpve	node tests/matches.cjs
+reg2	teams-shared-2	21:07:00	21:14:49	exit 1	469s	load 11.13	MODE=teams-shared EVIDENCE=/home/user/runs/reg2/teams-shared-2.json	node tests/matches.cjs
+reg2	final	21:14:49	21:15:59	exit 0	70s	load 12.61	MODE=final	node tests/matches.cjs
+reg2	ffa3	21:11:35	21:16:35	exit 0	300s	load 11.47	MODE=ffa3	node tests/matches.cjs
+reg2	duel-1	21:15:59	21:25:12	exit 0	553s	load 13.67		node tests/duel.cjs
+reg2	teams-2	21:16:35	21:25:35	exit 0	540s	load 13.96	MODE=teams	node tests/matches.cjs
+reg2	duel-2	21:25:12	21:42:42	exit 0	1050s	load 16.50		node tests/duel.cjs
+reg2	duel-3	21:25:35	21:43:05	exit 0	1050s	load 16.07		node tests/duel.cjs
+reg2	csonline-1	21:42:42	21:44:01	exit 0	79s	load 17.04		node tests/coop-services-online.cjs
+reg2	csonline-2	21:43:05	21:44:28	exit 0	83s	load 16.10		node tests/coop-services-online.cjs
+reg2	coopbots	21:44:28	21:45:25	exit 0	57s	load 16.12		node tests/coop-bots.cjs
+reg2	cooprejoin	21:44:01	21:46:17	exit 0	136s	load 16.02		node tests/coop-rejoin.cjs
+reg2	ccharms	21:45:25	21:46:32	exit 0	67s	load 16.60		node tests/coop-charms.cjs
+reg2	sampler	21:46:32	21:46:49	exit 0	17s	load 16.78	BUILD=index.html	node tests/coop-sampler.cjs
+reg2	cduos	21:46:17	21:47:20	exit 0	63s	load 16.17		node tests/coop-duos.cjs
+reg2	duelfallback	21:46:49	21:52:54	exit 0	365s	load 16.56		node tests/duel-fallback.cjs
+reg2	dueltransfer	21:52:54	21:53:21	exit 0	27s	load 16.46		node tests/duel-transfer.cjs
+reg2	doorvotesonline	21:53:21	21:55:23	exit 0	122s	load 16.54		node tests/door-votes-online.cjs
+reg2	joindiag	21:55:23	21:56:33	exit 0	70s	load 17.82		node tests/join-diag.cjs
+reg2	resultsync	21:56:33	21:57:35	exit 0	62s	load 19.47		node tests/result-sync.cjs
+reg2	arena	21:57:35	21:59:44	exit 0	129s	load 19.99		node tests/arena.cjs
+reg2	grouponline	21:59:44	22:00:59	exit 0	75s	load 18.71		node tests/group-online.cjs
+reg2	onlinebots	22:00:59	22:01:51	exit 0	52s	load 17.79		node tests/online-bots.cjs
+reg2	reconnect	22:01:51	22:02:25	exit 0	34s	load 15.84		node tests/reconnect.cjs
+reg2	duelsettle	21:47:21	22:22:45	exit 0	2125s	load 12.65		node tests/duel-settle.cjs
+reg2	lifecycle-DE	22:02:25	22:24:49	exit 0	1344s	load 11.80	SECTIONS=D,E	node tests/lifecycle-sweep.cjs
+reg3	recsweep	22:21:00	22:28:18	exit 0	438s	load 10.56		node tests/recovery-sweep.cjs
+reg3	dso-a	22:21:00	22:34:54	exit 0	834s	load 10.21	COND=minimum,normal EVIDENCE=/home/user/runs/reg3/dso-a.json	node tests/duel-settle-online.cjs
+reg3	lifecycle-B	22:34:54	22:36:02	exit 0	68s	load 9.86	SECTIONS=B	node tests/lifecycle-sweep.cjs
+reg3	dso-b	22:28:18	22:42:27	exit 0	849s	load 8.49	COND=jitter,loss EVIDENCE=/home/user/runs/reg3/dso-b.json	node tests/duel-settle-online.cjs
+reg3	lifecycle-A	22:42:27	22:43:29	exit 0	62s	load 12.29	SECTIONS=A	node tests/lifecycle-sweep.cjs
+reg3	lifecycle-FG	22:43:29	22:46:27	exit 0	178s	load 15.67	SECTIONS=F,G	node tests/lifecycle-sweep.cjs
+reg3	lifecycle-C	22:36:02	22:53:41	exit 0	1059s	load 10.82	SECTIONS=C	node tests/lifecycle-sweep.cjs
+reg3	reccombat	22:53:41	22:53:46	exit 0	5s	load 10.85		node tests/recovery-combat.cjs
+reg3	netload	22:53:46	22:54:16	exit 0	30s	load 9.34		node tests/net-load.cjs
+reg3	netprobe	22:54:16	22:54:38	exit 0	22s	load 8.16		node tests/net-probe.cjs
+reg3	netstress	22:46:27	22:57:49	exit 0	682s	load 8.42		node tests/net-stress.cjs
+reg3	rivalhits	22:57:49	22:57:52	exit 0	3s	load 8.70		node tests/rival-hits.cjs
+reg3	rivalpaths	22:57:52	22:57:57	exit 0	5s	load 8.89		node tests/rival-paths.cjs
+reg3	rivalsweep	22:57:57	22:58:13	exit 0	16s	load 9.50		node tests/rival-sweep.cjs
+reg3	rivaleffects	22:54:38	22:59:59	exit 0	321s	load 4.47	-u OUT	node tests/rival-effects.cjs
+reg3	metrics	22:58:13	23:01:13	exit 0	180s	load 2.12	-u OUT	node tests/metrics.cjs
+w10	hs-320-2	22:19:20	22:24:46	exit 0	326s	load 12.22	SZ=320x568	node tests/rt/t1-hint-stick.cjs $OUTD
+w10	hs-375-2	22:24:46	22:29:28	exit 0	282s	load 10.72	SZ=375x667	node tests/rt/t1-hint-stick.cjs $OUTD
+w10	hs-390-2	22:29:28	22:34:34	exit 0	306s	load 10.81	SZ=390x844	node tests/rt/t1-hint-stick.cjs $OUTD
+w10	hs-568-2	22:34:34	22:38:01	exit 0	207s	load 10.81	SZ=568x320 ONLY=dials,gates,resume	node tests/rt/t1-hint-stick.cjs $OUTD
+w10	hs-844-2	22:38:01	22:41:39	exit 0	218s	load 10.62	SZ=844x390 ONLY=dials,gates,resume	node tests/rt/t1-hint-stick.cjs $OUTD
+w12	hs-rflat-l	22:42:44	22:53:43	exit 0	659s	load 10.75	SZ=568x320,844x390 FLAT_RANGES=1 FONTCONFIG_FILE=/home/user/fc/roboto/fonts.conf FONT_WANT=^Roboto	node tests/rt/t1-hint-stick.cjs $OUTD
+w12	hs-noto	22:42:44	22:53:53	exit 0	669s	load 10.86	SZ=375x667,568x320 FONTCONFIG_FILE=/home/user/fc/noto/fonts.conf FONT_WANT=^NotoSans	node tests/rt/t1-hint-stick.cjs $OUTD
+w12	ui-noto	22:53:43	22:58:44	exit 0	301s	load 9.78	FONTCONFIG_FILE=/home/user/fc/noto/fonts.conf FONT_WANT=^NotoSans	node tests/rt/t1-ui.cjs $OUTD
+w4b	stick-wrongfont	20:19:41	20:20:35	exit 1	54s	load 10.28	FONT_WANT=^NotoSans	node tests/rt/t1-stick.cjs $OUTD
+w4b	stick-noto	20:19:41	20:20:35	exit 1	54s	load 10.28	FONTCONFIG_FILE=/home/user/fc/noto/fonts.conf FONT_WANT=^NotoSans	node tests/rt/t1-stick.cjs $OUTD
+w4b	stick-roboto-flat	20:19:41	20:20:36	exit 1	55s	load 10.28	FONTCONFIG_FILE=/home/user/fc/roboto/fonts.conf FONT_WANT=^Roboto FLAT_RANGES=1	node tests/rt/t1-stick.cjs $OUTD
+w4b	dial-exact-names	20:20:35	20:23:39	exit 0	184s	load 13.56	ONLY=exact,names	node tests/rt/t1-dial-hub.cjs $OUTD
+w4b	dial-hubs-568	20:20:35	20:26:36	exit 0	361s	load 17.14	ONLY=hubs HUBSIZES=568x320	node tests/rt/t1-dial-hub.cjs $OUTD
+w4b	dial-hubs-844	20:20:36	20:27:29	exit 0	413s	load 18.74	ONLY=hubs HUBSIZES=844x390	node tests/rt/t1-dial-hub.cjs $OUTD
+w4b	dial-hubs-320	20:23:39	20:30:10	exit 0	391s	load 15.34	ONLY=hubs HUBSIZES=320x568	node tests/rt/t1-dial-hub.cjs $OUTD
+w4b	walk-320	20:26:36	20:32:01	exit 0	325s	load 15.12	ONLY=walk WALK=320x568,375x667	node tests/rt/t1-hint-fit.cjs $OUTD
+w4b	walk-390	20:27:29	20:32:57	exit 0	328s	load 13.25	ONLY=walk WALK=390x844,568x320	node tests/rt/t1-hint-fit.cjs $OUTD
+w4b	walk-844	20:30:10	20:34:01	exit 0	231s	load 8.37	ONLY=walk WALK=844x390,1280x800	node tests/rt/t1-hint-fit.cjs $OUTD
+w4c	stick-noto	20:24:58	20:25:59	exit 0	61s	load 16.41	FONTCONFIG_FILE=/home/user/fc/noto/fonts.conf FONT_WANT=^NotoSans	node tests/rt/t1-stick.cjs $OUTD
+w4c	stick-roboto-flat	20:25:59	20:27:00	exit 0	61s	load 18.05	FONTCONFIG_FILE=/home/user/fc/roboto/fonts.conf FONT_WANT=^Roboto FLAT_RANGES=1	node tests/rt/t1-stick.cjs $OUTD
+w4c	stick-wrongfont	20:27:00	20:28:02	exit 1	62s	load 19.18	FONT_WANT=^NotoSans	node tests/rt/t1-stick.cjs $OUTD
+w5b	pvpve-1	20:36:22	20:39:22	exit 0	180s	load 6.56	MODE=pvpve VERBOSE=1	node -r /home/user/scratch/mw-watch.cjs tests/matches.cjs
+w5b	teams-1	20:36:22	20:41:26	exit 0	304s	load 6.95	MODE=teams VERBOSE=1	node -r /home/user/scratch/mw-watch.cjs tests/matches.cjs
+w5b	teams-shared-1	20:36:22	20:41:43	exit 1	321s	load 6.74	MODE=teams-shared VERBOSE=1	node -r /home/user/scratch/mw-watch.cjs tests/matches.cjs
+w5c	audit3-browser	20:39:00	20:43:26	exit 0	266s	load 8.49		node tests/audit3-browser.cjs
+w5c	saveguard-blank	20:43:26	20:44:29	exit 0	63s	load 8.49	DEST=blank	node tests/save-guard-browser.cjs
+w5d	gates-desk	20:44:31	20:45:06	exit 1	35s	load 8.14	SZ=1280x800 ONLY=gates	node tests/rt/t1-hint-stick.cjs $OUTD
+w5d	gates-desk-slow8	20:45:06	20:45:50	exit 1	44s	load 7.89	SZ=1280x800 ONLY=gates SLOW=8	node tests/rt/t1-hint-stick.cjs $OUTD
+w5d	gates-desk-old	20:45:50	20:46:19	exit 0	29s	load 7.52	SZ=1280x800 ONLY=gates	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5d	gates-desk-old-slow8	20:46:19	20:46:52	exit 0	33s	load 6.88	SZ=1280x800 ONLY=gates SLOW=8	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5d	a3b-slow10	20:46:52	20:51:35	exit 2	283s	load 11.79	SLOW=10	node tests/audit3-browser.cjs
+w5d	a3b-old-slow10	20:51:35	20:55:16	exit 1	221s	load 11.49	SLOW=10	node tests/_old-audit3-browser.cjs
+w5d	sg-slow12	20:55:16	20:57:20	exit 0	124s	load 11.91	SLOW=12 DEST=blank	node tests/save-guard-browser.cjs
+w5d	sg-old-slow12	20:57:20	20:58:16	exit 2	56s	load 12.42	SLOW=12 DEST=blank	node tests/_old-save-guard-browser.cjs
+w5e	gates-desk-new	20:48:04	20:48:45	exit 0	41s	load 10.01	SZ=1280x800 ONLY=gates	node tests/rt/t1-hint-stick.cjs $OUTD
+w5e	gates-old-f300	20:48:45	20:49:59	exit 1	74s	load 11.51	SZ=1280x800 ONLY=gates FRAME_MS=300	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5e	gates-new-f300	20:49:59	20:51:13	exit 0	74s	load 11.94	SZ=1280x800 ONLY=gates FRAME_MS=300	node tests/rt/t1-hint-stick.cjs $OUTD
+w5e	gates-old-f600	20:51:13	20:51:47	exit 1	34s	load 11.97	SZ=1280x800 ONLY=gates FRAME_MS=600	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5e	gates-new-f600	20:51:47	20:52:21	exit 1	34s	load 11.05	SZ=1280x800 ONLY=gates FRAME_MS=600	node tests/rt/t1-hint-stick.cjs $OUTD
+w5e	a3b-old-f500	20:52:21	20:59:19	exit 1	418s	load 11.22	FRAME_MS=500	node tests/_old-audit3-browser.cjs
+w5e	a3b-new-f500	20:59:19	21:12:18	exit 0	779s	load 11.57	FRAME_MS=500	node tests/audit3-browser.cjs
+w5e	sg-old-f1500	21:12:18	21:13:59	exit 1	101s	load 12.25	FRAME_MS=1500 DEST=blank	node tests/_old-save-guard-browser.cjs
+w5e	sg-new-f1500	21:13:59	21:15:53	exit 0	114s	load 12.93	FRAME_MS=1500 DEST=blank	node tests/save-guard-browser.cjs
+w5e	possession-2	21:15:53	21:18:00	exit 0	127s	load 9.75		node tests/possession.cjs
+w5e	possession-3	21:18:00	21:20:00	exit 0	120s	load 8.85		node tests/possession.cjs
+w5f	gates-old-f400a	21:20:01	21:20:24	exit 1	23s	load 9.81	SZ=1280x800 ONLY=gates FRAME_MS=400	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5f	gates-new-f400a	21:20:24	21:20:46	exit 1	22s	load 10.77	SZ=1280x800 ONLY=gates FRAME_MS=400	node tests/rt/t1-hint-stick.cjs $OUTD
+w5f	gates-old-f400b	21:20:46	21:21:07	exit 1	21s	load 10.87	SZ=1280x800 ONLY=gates FRAME_MS=400	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5f	gates-new-f400b	21:21:07	21:21:30	exit 1	23s	load 11.30	SZ=1280x800 ONLY=gates FRAME_MS=400	node tests/rt/t1-hint-stick.cjs $OUTD
+w5g	gates-old-f400c	21:26:39	21:28:25	exit 0	106s	load 22.33	SZ=1280x800 ONLY=gates FRAME_MS=400	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5g	gates-new-f400c	21:28:25	21:31:14	exit 0	169s	load 30.35	SZ=1280x800 ONLY=gates FRAME_MS=400	node tests/rt/t1-hint-stick.cjs $OUTD
+w5g	gates-old-f400d	21:31:14	21:33:18	exit 0	124s	load 36.43	SZ=1280x800 ONLY=gates FRAME_MS=400	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5g	gates-new-f400d	21:33:18	21:36:19	exit 0	181s	load 33.47	SZ=1280x800 ONLY=gates FRAME_MS=400	node tests/rt/t1-hint-stick.cjs $OUTD
+w5g	undef-2	21:36:19	21:36:36	exit 0	17s	load 32.75		node tests/t1-undef.cjs
+w5h	gates-old-d500	21:28:39	21:30:23	exit 0	104s	load 30.08	SZ=1280x800 ONLY=gates DECIDE_MS=500	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5i	gates-old-t05	21:31:39	21:33:48	exit 0	129s	load 37.35	SZ=1280x800 ONLY=gates DECIDE_T=0.5	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5i	gates-new-t05	21:31:39	21:35:19	exit 0	220s	load 33.80	SZ=1280x800 ONLY=gates DECIDE_T=0.5	node tests/rt/t1-hint-stick.cjs $OUTD
+w5i	gates-old-t07	21:33:48	21:35:58	exit 0	130s	load 34.29	SZ=1280x800 ONLY=gates DECIDE_T=0.7	node tests/rt/_old-t1-hint-stick.cjs $OUTD
+w5i	gates-new-t07	21:35:19	21:37:27	exit 0	128s	load 28.22	SZ=1280x800 ONLY=gates DECIDE_T=0.7	node tests/rt/t1-hint-stick.cjs $OUTD
+w6	signs-320	20:58:18	21:08:56	exit 0	638s	load 15.83	SZ=320x568	node tests/rt/t1-signs.cjs $OUTD
+w6	signs-375	21:08:57	21:13:59	exit 0	302s	load 12.25	SZ=375x667 ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms	node tests/rt/t1-signs.cjs $OUTD
+w6	signs-390	21:13:59	21:19:00	exit 0	301s	load 9.12	SZ=390x844 ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms	node tests/rt/t1-signs.cjs $OUTD
+w6	signs-568	21:19:00	21:23:18	exit 0	258s	load 12.61	SZ=568x320 ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms	node tests/rt/t1-signs.cjs $OUTD
+w6	signs-844	21:23:18	21:31:43	exit 0	505s	load 30.84	SZ=844x390 ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms	node tests/rt/t1-signs.cjs $OUTD
+w6	signs-1280	21:31:43	21:41:58	exit 0	615s	load 16.94	SZ=1280x800 ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms	node tests/rt/t1-signs.cjs $OUTD
+w6	ui-1	21:41:59	21:49:47	exit 0	468s	load 19.15		node tests/rt/t1-ui.cjs $OUTD
+w6	hs-320	21:49:47	21:54:48	exit 1	301s	load 17.24	SZ=320x568	node tests/rt/t1-hint-stick.cjs $OUTD
+w6	hs-375	21:54:48	22:00:00	exit 1	312s	load 19.26	SZ=375x667	node tests/rt/t1-hint-stick.cjs $OUTD
+w6	hs-390	22:00:00	22:04:47	exit 1	287s	load 11.57	SZ=390x844	node tests/rt/t1-hint-stick.cjs $OUTD
+w6	hs-568	22:04:47	22:09:35	exit 1	288s	load 18.44	SZ=568x320	node tests/rt/t1-hint-stick.cjs $OUTD
+w6	hs-844	22:09:35	22:15:51	exit 0	376s	load 9.95	SZ=844x390	node tests/rt/t1-hint-stick.cjs $OUTD
+w6	hs-1280	22:15:51	22:18:54	exit 0	183s	load 8.42	SZ=1280x800	node tests/rt/t1-hint-stick.cjs $OUTD
+w6	signs-rflat	22:18:54	22:28:33	exit 0	579s	load 10.68	ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms SZ=390x844,568x320 FLAT_RANGES=1 FONTCONFIG_FILE=/home/user/fc/roboto/fonts.conf FONT_WANT=^Roboto	node tests/rt/t1-signs.cjs $OUTD
+w6	signs-noto	22:28:33	22:38:27	exit 0	594s	load 10.57	ONLY=fresh,dials,moving,gates,resume,secret,dupes,services,rooms SZ=320x568,844x390 FONTCONFIG_FILE=/home/user/fc/noto/fonts.conf FONT_WANT=^NotoSans	node tests/rt/t1-signs.cjs $OUTD
+w6	hs-rflat-p	22:38:27	22:49:29	exit 0	662s	load 15.74	SZ=320x568,390x844 FLAT_RANGES=1 FONTCONFIG_FILE=/home/user/fc/roboto/fonts.conf FONT_WANT=^Roboto	node tests/rt/t1-hint-stick.cjs $OUTD
+w7	netshim	21:21:33	21:21:48	exit 0	15s	load 10.55		node tests/rt/net-shim.cjs
+w7	online-direct	21:21:48	21:22:51	exit 0	63s	load 11.92		node tests/online.cjs
+w7	online-relay	21:22:51	21:25:17	exit 1	146s	load 13.45	RELAY=1 MQTT_PATH=/home/user/deps/node_modules/mqtt/dist/mqtt.min.js	node tests/online.cjs
+w7	modes-coop	21:25:17	21:28:15	exit 1	178s	load 23.13	MODES=coop OUT=/home/user/runs/w7/modes-coop	node tests/modes-browser.cjs
+w7	modes-poss-arena	21:28:15	21:34:44	exit 0	389s	load 35.81	MODES=poss,arena OUT=/home/user/runs/w7/modes-pa	node tests/modes-browser.cjs
+w7	modes-ffa-pvpve-teams	21:34:44	21:40:28	exit 0	344s	load 24.45	MODES=ffa,pvpve,teams OUT=/home/user/runs/w7/modes-fpt	node tests/modes-browser.cjs
+w7	rejoin	21:40:28	21:42:53	exit 0	145s	load 16.09		node tests/rejoin-browser.cjs
+w7	duel-browser	21:42:53	21:55:36	exit 0	763s	load 16.45	OUT=/home/user/runs/w7/duel-browser	node tests/duel-browser.cjs
+w7	bduel	21:55:36	22:02:01	exit 0	385s	load 17.52		node tests/rt/b-duel.cjs $OUTD
+w7	workshop	22:02:01	22:02:27	exit 0	26s	load 15.84		node tests/workshop.cjs
+w7	saveguard-slow	22:02:27	22:04:24	exit 0	117s	load 12.05	DEST=slow	node tests/save-guard-browser.cjs
+w7	click-controls	22:04:24	22:05:30	exit 0	66s	load 10.54		node tests/click-controls.cjs
+w8	pvpve-3	21:14:38	21:18:38	exit 0	240s	load 9.13	MODE=pvpve	node tests/matches.cjs
+w8	pvpve-4	21:18:38	21:22:02	exit 0	204s	load 11.02	MODE=pvpve	node tests/matches.cjs
+w8	possession-4	21:22:02	21:24:16	exit 0	134s	load 13.24		node tests/possession.cjs
+w8	teams-shared-3	21:24:16	21:34:58	exit 1	642s	load 34.79	MODE=teams-shared	node tests/matches.cjs
+w9	online-relay-2	22:05:32	22:07:53	exit 0	141s	load 13.42	RELAY=1 MQTT_PATH=/home/user/deps/node_modules/mqtt/dist/mqtt.min.js	node tests/online.cjs
+w9	modes-coop-2	22:07:53	22:13:38	exit 0	345s	load 17.47	MODES=coop OUT=/home/user/runs/w9/modes-coop	node tests/modes-browser.cjs
+w9	teams-shared-4	22:13:38	22:19:19	exit 0	341s	load 8.12	MODE=teams-shared	node tests/matches.cjs

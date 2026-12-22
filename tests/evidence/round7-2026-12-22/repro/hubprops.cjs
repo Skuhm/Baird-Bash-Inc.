@@ -1,0 +1,6 @@
+const { makePage } = require("/home/user/baird-bash-inc./tests/net-lab.cjs");
+(async () => { const P = await makePage("/home/user/baird-bash-inc./index.html", "S"); P.ev("localStorage.setItem('bbi_route','map')");
+  console.log(P.ev(`JSON.stringify((() => { const out = []; for (let t = 0; t < 40; t++) { startGame(1); while (g.ui === 'pick') choose(0); for (let i = 0; i < 400 && (g.scene !== 'hub' || g.trans > 0); i++) window.__T.step(); if (secPuzzleHere('dials')) break; }
+  const I = window.__T.input, s = [g.p.x, g.p.z], r = { W, D, s, doors: g.doors.map(d => d.x), props: g.props.filter(p => !p.dead).map(p => [p.x, p.z, p.r || p.w, p.d, p.h].map(v => v === undefined ? null : +(+v).toFixed(2))) };
+  const w = (pts) => { g.p.x = s[0]; g.p.z = s[1]; g.p.vx = g.p.vz = 0; for (const [tx, tz] of pts) for (let i = 0; i < 400; i++) { const dx = tx - g.p.x, dz = tz - g.p.z, d = Math.hypot(dx, dz); if (d < .25) break; I.moveX = dx / d; I.moveY = dz / d; window.__T.step(); } I.moveX = I.moveY = 0; return [g.p.x, g.p.z].map(v => +v.toFixed(2)); };
+  r.direct = g.doors.map(d => w([[d.x, -D + 1.6]])); r.aisle = g.doors.map(d => w([[0, 0], [d.x, -D + 1.6]])); return r; })())`)); P.close(); process.exit(0); })();

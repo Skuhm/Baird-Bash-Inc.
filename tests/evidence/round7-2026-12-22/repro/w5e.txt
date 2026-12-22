@@ -1,0 +1,11 @@
+gates-desk-new | SZ=1280x800 ONLY=gates | node tests/rt/t1-hint-stick.cjs $OUTD
+gates-old-f300 | SZ=1280x800 ONLY=gates FRAME_MS=300 | node tests/rt/_old-t1-hint-stick.cjs $OUTD
+gates-new-f300 | SZ=1280x800 ONLY=gates FRAME_MS=300 | node tests/rt/t1-hint-stick.cjs $OUTD
+gates-old-f600 | SZ=1280x800 ONLY=gates FRAME_MS=600 | node tests/rt/_old-t1-hint-stick.cjs $OUTD
+gates-new-f600 | SZ=1280x800 ONLY=gates FRAME_MS=600 | node tests/rt/t1-hint-stick.cjs $OUTD
+a3b-old-f500 | FRAME_MS=500 | node tests/_old-audit3-browser.cjs
+a3b-new-f500 | FRAME_MS=500 | node tests/audit3-browser.cjs
+sg-old-f1500 | FRAME_MS=1500 DEST=blank | node tests/_old-save-guard-browser.cjs
+sg-new-f1500 | FRAME_MS=1500 DEST=blank | node tests/save-guard-browser.cjs
+possession-2 | | node tests/possession.cjs
+possession-3 | | node tests/possession.cjs

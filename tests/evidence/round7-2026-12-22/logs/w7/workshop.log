@@ -1,0 +1,90 @@
+ok   Fixture: Defeat before any win (repeat 0, fresh 0) 
+ok   Fixture: One ordinary win, then defeat (repeat 4, fresh 20) 
+ok   Fixture: One clean ordinary win, then defeat (repeat 5, fresh 21) 
+ok   Fixture: Two ordinary wins and one mini, then defeat (repeat 20, fresh 36) 
+ok   Fixture: One zone, then defeat (repeat 48, fresh 74) 
+ok   Fixture: Three different zones (repeat 159, fresh 205) 
+ok   Fixture: Four zones, then defeat (repeat 222, fresh 278) 
+ok   Fixture: Eight zones, lose to Chairman (repeat 524, fresh 620) 
+ok   Fixture: 24 ordinary wins, 8 failed rooms, all minis and bosses (repeat 592, fresh 688) 
+ok   Fixture: 34 ordinary wins, all minis and bosses (repeat 632, fresh 728) 
+ok   Fixture: Eight zones and Chairman, 32 ordinary wins (repeat 624, fresh 720) 
+ok   Fixture: Same, 16 of 32 ordinary wins clean (repeat 640, fresh 736) 
+ok   Fixture: All 40 ordinary rooms clean, every mini and boss (repeat 696, fresh 792) 
+ok   Fixture: replaying every event of a full fresh clear pays nothing more 
+ok   Fixture: defeat before any win consumes no first-time bonus or mark 
+ok   Worked example: 20, then 20, then 58, Spare Die leaves 18 
+ok   Results line: 49 in combat, 26 first-time, 75 saved, balance 87 
+ok   Crawl room: 4, +1 clean, +16 first win, through roomEnd 
+ok   Crawl mini with several foes settles once at 12 
+ok   Keeper at depth one pays 20 (+10 first), at depth eight 55; a timer replay settles once 
+ok   Area mini 12 and zone boss by depth, through areaRoomEnd 
+ok   Chairman pays 100 once, no zone-boss or room payout 
+ok   Practice keeps 2 / 4 / 5 / 6 and earns no firsts, marks or blueprints 
+ok   PvP pays no shards and no marks 
+ok   Old Purse I: 19 shards rejected, 20 charges exactly 20 
+ok   19,000 shards buy all 31 ranks with every blueprint revealed 
+ok   Category totals 14,980 / 3,620 / 400 
+ok   Legacy fully bought save: owes 0 for 23 ranks, buys the 8 new ranks for 1,000 
+ok   Legacy save with no recorded win: ranks kept, no marks, bonuses still to earn, migration saved once 
+ok   Preview check: migrated owner gets 31 back (42), new buyer 1,160 (1,171) 
+ok   Old Old Purse I refunds and rebuys for 3, rank II costs 360, both return 363 
+ok   Refunds locked at 2/3 with the exact message; cancel changes nothing 
+ok   Stale preview and a double confirm are rejected; one refund lands 
+ok   A failed save keeps the old state and the retry works, for a purchase and a refund 
+ok   Rapid double purchase charges once 
+ok   A stale copy at equal lifetime never undoes a newer purchase or refund 
+ok   A newer whole snapshot replaces, never adds balances 
+ok   Lucky Start refund clears the pick; Discovery refund keeps the blueprint; recipes and marks stay 
+ok   Same boss three times: 30, 20, 20; refunds at 1/3; two new bosses unlock; later marks still pay 
+ok   Keeper as the third distinct boss unlocks refunds 
+ok   Room with a hit then loss: 20 banked; buy Old Purse; (reload follows) 
+ok   After reload: 0 banked, 20 lifetime, Old Purse kept; a new campaign room with a hit pays 4 
+ok   After a second reload: still 4 banked and 24 lifetime 
+ok   An interrupted save retries the same event and never pays it twice 
+ok   Stacking: 110 HP, 14 gold, starter charm, +1 die and four opening cards, three runs in a row 
+ok   After reload the same effects apply with no visit to Character 
+ok   Lucky Start: the saved starter pick is kept (before reload) 
+ok   Lucky Start: the saved starter pick survives a reload and starts the run 
+ok   A saved Second Draw spends the free reroll before the die 
+ok   Wider Choice: a room's own fourth card defers it, never five; the next room in the zone gets it; rerolls keep it 
+ok   Wider Choice ignores level-only, charm, gift and boss prize picks 
+ok   Practice keeps the paid stat effects but none of the new campaign-only ones 
+ok   PvP: none of the new campaign-only effects 
+ok   Lost and Found blueprint: a flip in a won Barrage Hall room; a failed room earns nothing 
+ok   A real table flip records who flipped it 
+ok   Bounty Doors blueprint: relic carried out of a regular Trap Vault room 
+ok   Backbeat blueprint: a third Drum Vaults hit in a won room; the blueprint survives a defeat 
+ok   Twin Lessons blueprint and Recipe Book: a Duo pick; a seen but unclaimed Duo earns nothing 
+ok   A Mothlight Hollow fusion credits Twin Lessons and the Recipe Book 
+ok   Recipe Book: evolutions too, shown in Character with 4 + 6 progress 
+ok   Each Discovery line: unbuyable unrevealed; revealed but unbought does nothing; bought works; refunded off but still revealed; rebought works 
+ok   Shop: four regular charms with Deep Shelves, plus Lost and Found and Backbeat outside the limit 
+ok   Shop: refreshes keep the bonus listings, never list an equipped or duplicate charm; Haggler applies 
+ok   Shop: re-entering the same hub keeps the stock; leaving the hub ends the listings; a later shop needs a new passed charm 
+ok   Shop: full slots refuse a bonus charm until one is sold; a duplicate bonus is never bought 
+ok   Shop on a 390-wide phone screen: each bonus card and its label sit inside the screen 
+ok   Better Finds: 67 / 25 / 8 rarity weights on random charm rolls; starter odds unchanged 
+ok   Rare in a fresh shop: about 14% with neither, about 28% with Deep Shelves and Better Finds (measured) 
+ok   Bounty: one marked door at the first fork of zone 2; sign reads No damage • +1 die 
+ok   Bounty: skipped pays nothing extra; damaged keeps the room and reward; clean gives one die and the clean shard 
+ok   Bounty in co-op: the shared hit counter, one die per live fighter 
+ok   Backbeat: a third swing charges it; a shot sends 50% to the nearest other foe; one target keeps the charge 
+ok   Backbeat: two foes hit by one finisher give one charge; a miss keeps it; the next room starts empty 
+ok   Backbeat stays out of random pools, Lucky Start and the charm list 
+ok   Twin Lessons: both capped no prize; one capped no prize; both eligible adds a fourth; newest Duo first 
+ok   Twin Lessons is rechecked at prize time after the boss picks 
+ok   Twin Lessons is campaign only and needs the purchase 
+
+Rare rate in a fresh shop (neither / both): [0.1395,0.28425]
+ok   Account copy: a purchase and a run (setup) 
+ok   Account copy: a purchase and a run land in both copies at the same revision 
+ok   Account copy: after reload both copies and the game agree 
+ok   Account copy: set up an older account copy at equal lifetime (before a newer purchase here) 
+ok   Account copy: the older account copy did not undo the newer purchase, and was replaced 
+ok   Account copy: set up an older device copy at equal lifetime (before a newer refund) 
+ok   Account copy: the older device copy did not undo the newer refund 
+ok   Account copy: set up an account copy with more lifetime earnings 
+ok   Account copy: more lifetime earnings wins as a whole snapshot, never added 
+
+86 of 86 passed

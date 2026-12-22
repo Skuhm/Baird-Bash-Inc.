@@ -1,0 +1,13 @@
+PASS map: the same run id builds the same map every time (stops, seeds, zones, lengths, opponents, exits, secrets), for 3 ids
+PASS map: a shared run's map is the same every time it is built
+PASS map: different ids give different maps
+node kinds on these maps: merchant, stretch, lounge, mini, break, rnd, boss, mystery, chair, lostfound(secret), detour(secret)
+PASS path: every node's content is the same after the run's random streams moved on, and reading it moves neither (merchant, stretch, lounge, mini, break, rnd, boss, mystery, chair, lostfound, detour)
+PASS distinct: every node has its own seed, and Utility Closets on one map do not all hold the same first shelf
+PASS reload: a new page on the same maps reads the same content at every node
+PASS shared: in a shared run all three heroes read the same node content; the Closet's first shelf is the first hero's solo shelf, each other hero their own
+PASS shared: another phone (a new page) reads the same shared content for every hero
+PASS Break Room: the activities are the node's whatever the Workshop; amenities follow the player's own Workshop alone; a shared run shows none and the same activities
+PASS combat: every Assignment's zone and Room count and every Manager and Director are the node's, after the streams moved and on a new page
+PASS no page errors
+ALL PASS 11/11

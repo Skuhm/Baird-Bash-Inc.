@@ -1,0 +1,37 @@
+host duel 8
+relay connected duel 2
+guest invasion, controls, freeze, return
+locked contract, guest lethal hit and result
+host trio 8
+relay connected trio 3
+host ffa 8
+relay connected ffa 4
+simultaneous invasion, bounty, eviction
+host teams 8
+relay connected teams 4
+host shared 8
+relay connected shared 4
+host arena 8
+relay connected arena 4
+path {"mode":"duel","n":2,"player":"host","peers":[{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"duel","n":2,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"trio","n":3,"player":"host","peers":[{"on":true,"path":"relay"},{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"trio","n":3,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"trio","n":3,"player":"guest 2","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"ffa","n":4,"player":"host","peers":[{"on":true,"path":"relay"},{"on":true,"path":"relay"},{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"ffa","n":4,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"ffa","n":4,"player":"guest 2","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"ffa","n":4,"player":"guest 3","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"teams","n":4,"player":"host","peers":[{"on":true,"path":"relay"},{"on":true,"path":"relay"},{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"teams","n":4,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"teams","n":4,"player":"guest 2","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"teams","n":4,"player":"guest 3","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"shared","n":4,"player":"host","peers":[{"on":true,"path":"relay"},{"on":true,"path":"relay"},{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"shared","n":4,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"shared","n":4,"player":"guest 2","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"shared","n":4,"player":"guest 3","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"arena","n":4,"player":"host","peers":[{"on":true,"path":"relay"},{"on":true,"path":"relay"},{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"arena","n":4,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"arena","n":4,"player":"guest 2","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"arena","n":4,"player":"guest 3","peers":[{"on":true,"path":"relay"}],"relay":true}
+PASS

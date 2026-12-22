@@ -1,0 +1,61 @@
+ok   the old one-argument call setLink(profile) is refused (setLink(a, b, options) needs two different peer labels, got [{"lat":40,"jitter":...)
+ok   the default link stays as it was after the refused call
+ok   a wrong link call is refused: setLink(label, profile) with one label
+ok   a wrong link call is refused: the same label twice
+ok   a wrong link call is refused: an empty label
+ok   a wrong link call is refused: no options
+ok   a wrong link call is refused: options as an array
+ok   a wrong link call is refused: an unknown option name (latency)
+ok   a wrong link call is refused: a loss of 2
+ok   a wrong link call is refused: a negative lag
+ok   a wrong link call is refused: a jitter that is not a number
+ok   a wrong link call is refused: down as a string
+ok   no refused call configured a link
+ok   a pair that was not configured fails verification (it runs on the default)
+ok   a pair that was not configured is reported as unconfigured once it carries traffic
+ok   a different profile on the pair fails verification
+ok   useProfile refuses a profile it cannot verify (one label is no link)
+ok   a cut link fails verification
+ok   a link back up passes verification with its profile
+network profile minimum {"lat":1,"jitter":0,"loss":0} on P-minimum|Q-minimum
+ok   minimum: read back exactly on the pair P-minimum|Q-minimum
+ok   minimum: unreliable channel, 3000 messages: delays drawn 1.0 to 1.0 ms (set 1 to 1), seen on arrival 24 to 43 ms (sends took 26 ms)
+ok   minimum: unreliable channel losses 0 of 3000 (0.00 %, set 0 %), counted on the link and globally alike, lost messages never arrive
+ok   minimum: reliable channel, 400 messages: all arrive, in order, 0 simulated losses delivered late (as a resend)
+ok   minimum: the profile's report finds it in force on every link the probe used
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P-normal|Q-normal
+ok   normal: read back exactly on the pair P-normal|Q-normal
+ok   normal: unreliable channel, 3000 messages: delays drawn 48.0 to 72.0 ms (set 48 to 72), seen on arrival 48 to 73 ms (sends took 19 ms)
+ok   normal: unreliable channel losses 66 of 3000 (2.20 %, set 2 %), counted on the link and globally alike, lost messages never arrive
+ok   normal: reliable channel, 400 messages: all arrive, in order, 10 simulated losses delivered late (as a resend)
+ok   normal: the profile's report finds it in force on every link the probe used
+network profile jitter {"lat":80,"jitter":60,"loss":0} on P-jitter|Q-jitter
+ok   jitter: read back exactly on the pair P-jitter|Q-jitter
+ok   jitter: unreliable channel, 3000 messages: delays drawn 20.0 to 140.0 ms (set 20 to 140), seen on arrival 20 to 140 ms (sends took 17 ms)
+ok   jitter: unreliable channel losses 0 of 3000 (0.00 %, set 0 %), counted on the link and globally alike, lost messages never arrive
+ok   jitter: reliable channel, 400 messages: all arrive, in order, 0 simulated losses delivered late (as a resend)
+ok   jitter: the profile's report finds it in force on every link the probe used
+network profile loss {"lat":40,"jitter":8,"loss":0.1} on P-loss|Q-loss
+ok   loss: read back exactly on the pair P-loss|Q-loss
+ok   loss: unreliable channel, 3000 messages: delays drawn 32.0 to 48.0 ms (set 32 to 48), seen on arrival 32 to 48 ms (sends took 6 ms)
+ok   loss: unreliable channel losses 321 of 3000 (10.70 %, set 10 %), counted on the link and globally alike, lost messages never arrive
+ok   loss: reliable channel, 400 messages: all arrive, in order, 31 simulated losses delivered late (as a resend)
+ok   loss: the profile's report finds it in force on every link the probe used
+ok   history: eight probe sends on a pair that was never configured are recorded as default traffic (8 sent, delays 32 to 45 ms)
+network profile late {"lat":1,"jitter":0,"loss":0} on H1|H2
+ok   history: a profile installed after that traffic does not certify it: report() with no further traffic fails and keeps the eight default sends
+ok   history: eight more sends under the profile are its own (8 sent, delays 1 to 1 ms), and the earlier default sends still fail the report
+ok   history: the pair's record shows the default segment (8 sent) before the profile's segment (8 sent)
+network profile first {"lat":60,"jitter":12,"loss":0.02} on I1|I2
+ok   history: a profile installed before any traffic: report() passes, 300 sends of its own, delays 48.0 to 72.0 ms inside [48,72]
+network profile phase A {"lat":1,"jitter":0,"loss":0} on J1|J2
+network profile phase B {"lat":80,"jitter":60,"loss":0} on J1|J2
+ok   history: a declared transition (a second useProfile on the pair): the later profile's report passes, lists the earlier profile's 50 sends as before its window and counts only its own 200
+ok   history: the earlier profile's report judges its closed window alone: its 50 sends, delays 1 ms, no fault
+network profile steady {"lat":40,"jitter":8,"loss":0.1} on K1|K2
+ok   history: a link cut and restored during the profile is listed as a cut and does not fail it (200 sends of its own around the cut, 1 cut segment)
+network profile minimum {"lat":1,"jitter":0,"loss":0} on M1|M2
+ok   history: a link set to other values during the profile without a new useProfile fails the report (an undeclared change, its 20 sends listed)
+network profile minimum {"lat":1,"jitter":0,"loss":0} on Q1|Q2
+ok   history: drawn delays outside the profile's range fail the report (32.8 to 47.5 ms against [1,1])
+done: 49 passed, 0 failed

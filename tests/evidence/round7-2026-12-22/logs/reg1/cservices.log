@@ -1,0 +1,70 @@
+ok   [Break Room] a co-op run on the map has a Break Room stop to test
+ok   [Break Room] the host on the Break Room mat sees the Break Room screen (no more standing there with no screen)
+ok   [Break Room] the host's tap is a command played in the game: their choice is recorded once, and the nap heals them
+ok   [Break Room] the friend's own record and health are untouched by the host's choice
+ok   [Break Room] Leave closes the host's screen (the host can walk again)
+ok   [Break Room] the friend on the mat gets their own Break Room screen (their own state, not the host's)
+ok   [Break Room] the friend's own choice lands on their own record (Lunch: +max HP on the friend only)
+ok   [Break Room] a second choice at the same Break Room does nothing (one per hero per visit)
+ok   [Break Room] the friend's Leave closes their screen, and it stays closed while they still stand on the mat
+ok   [Break Room] stepping off and back on opens it again
+ok   [Utility Closet] the friend's own Closet stock is open on the mat
+ok   [Utility Closet] a reservation that names the wrong item (stale) does nothing
+ok   [Utility Closet] the friend reserves an item: it is on their own record, not the host's, and leaves their shelf
+ok   [Utility Closet] the friend's sale is on their own buyback list for this visit
+ok   [Utility Closet] the friend buys it back with their own gold
+ok   [Utility Closet] a second buyback of the same charm does nothing
+ok   [R&D] the friend's R&D screen opens on their own record, with procedures drawn for their own build
+ok   [R&D] procedure and option are commands: the friend's preview is up
+ok   [R&D] the friend confirms: their own build changes, the host's does not
+ok   [R&D] a repeated confirmation does nothing (one operation per visit)
+ok   [R&D] the host's R&D screen shows on this phone at the same time
+ok   [Executive Lounge] the friend with their own pass opens the Lounge (the door opens for the group)
+ok   [Executive Lounge] Insider Information is personal: the friend's own record holds it, the host's does not
+ok   [Executive Lounge] the host without a pass is let in by the friend's pass but holds no privilege of their own (mixed passes)
+ok   [Mystery] a shared map has Mystery Nodes now
+ok   [Mystery] each hero opens their own Mystery (host on this phone, the friend on their own record)
+ok   [Mystery] the friend's choice is on their own ledger only
+ok   [Mystery] each hero's Mystery profile change is an event for that player alone (the draw counts as seen)
+ok   [Mystery] this phone's own profile gets only its own player's changes, once confirmed
+ok   [Lost & Found] the friend opens Lost & Found on their own record (the visit's pass is the run's)
+ok   [Lost & Found] the friend's reclaim preview is up (nothing changed yet)
+ok   [Lost & Found] the friend swaps hotblood for feet on their own build; the host's is untouched
+ok   [Lost & Found] a second claim this visit does nothing
+ok   [Wagers] a shared run's Room offers each hero their own Wager (before Task 17 there were none in rollback co-op)
+ok   [Wagers] the host's Wager cards show on this phone
+ok   [Wagers] the friend stakes their own gold; the host declines and keeps theirs
+ok   [Wagers] with every offer answered, the Room's countdown runs again
+ok   [Wagers] a repeated take does nothing
+ok   [Restructuring vote (2 players)] the host with a pass proposes a change: it goes to a group vote (nothing changes yet)
+ok   [Restructuring vote (2 players)] two players split: host YES, friend NO: NO wins, the route is kept
+ok   [Restructuring vote (3 players)] the host with a pass proposes a change: it goes to a group vote (nothing changes yet)
+ok   [Restructuring vote (3 players)] three players: a 2-1 majority for YES: YES wins, the route changes once and stays legal
+ok   [Restructuring vote (4 players)] the host with a pass proposes a change: it goes to a group vote (nothing changes yet)
+ok   [Restructuring vote (4 players)] a guest-backed 2-2: host and one friend YES, two friends NO: NO wins, the route is kept
+ok   [Restructuring vote (3 players)] the host with a pass proposes a change: it goes to a group vote (nothing changes yet)
+ok   [Restructuring vote (3 players)] everyone YES: YES wins, the route changes once and stays legal
+ok   [Secret side door vote] host at the side door, friend at a gate: a 1-1 tie goes to the friend's gate (ties favor guests)
+ok   [Secret side door vote] both at the side door: the group takes it, once
+ok   [Shared-run finds settle per player] a shared run's finds wait in the run's events with who was there (nothing written in the game step)
+ok   [Shared-run finds settle per player] once confirmed, this player's profile gets the find they were there for, and not the one they missed
+ok   [Shared-run finds settle per player] settled once: flushing again adds nothing
+ok   [Shared-run finds settle per player] a shared run's Overtime waits in the run's events (nothing written in the game step)
+ok   [Shared-run finds settle per player] once confirmed it counts once on this player's Personnel File
+ok   [Shared-run finds settle per player] the run's end counts one co-op run on this player's File, once, marked co-op
+ok   [Shared-run finds settle per player] the live shared route keeps the host's Review record, Wager finds and Overtime Nodes (each phone no longer reads its own)
+ok   [Shared-run finds settle per player] a save inside a shared step writes this player's own upgrades, not the host's
+ok   [Encounters in a shared run] a shared run has an Assignment Room in top view to test
+ok   [Encounters in a shared run] Task 16's encounters now appear in a shared run, drawn from a blank profile (the same on every phone)
+ok   [Encounters in a shared run] the friend touches the friendly mimic: the gift is theirs (8 gold), the host's gold is untouched
+ok   [Encounters in a shared run] what both saw waits as run events for both players (met, clue seen, clue found)
+ok   [Encounters in a shared run] once confirmed, this player's own File has the temperament met and learned, and the clue found
+ok   [Encounters in a shared run] settled once: flushing again adds nothing
+ok   [Encounters in a shared run] after an unmasking the next Manager is an impostor for the whole group
+ok   [Encounters in a shared run] beating the impostor: each hero gets 15 gold and a Charm pick, once (a second settle adds nothing)
+ok   [Encounters in a shared run] the first time settles into this player's File: title, clue 4, the exclusive reward counted as pending
+ok   [Encounters in a shared run] the unmarked elevator door follows the host's File: none when the host has not opened it, offered when they have
+ok   [Encounters in a shared run] the custodian (a personal story) stays out of shared runs
+ok   [A late command lands once] the friend's late choice lands once after the replay (Lunch: +10 max HP once)
+
+all 68 checks passed

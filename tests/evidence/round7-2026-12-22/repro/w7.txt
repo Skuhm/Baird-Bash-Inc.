@@ -1,0 +1,12 @@
+netshim | | node tests/rt/net-shim.cjs
+online-direct | | node tests/online.cjs
+online-relay | RELAY=1 MQTT_PATH=/home/user/deps/node_modules/mqtt/dist/mqtt.min.js | node tests/online.cjs
+modes-coop | MODES=coop OUT=/home/user/runs/w7/modes-coop | node tests/modes-browser.cjs
+modes-poss-arena | MODES=poss,arena OUT=/home/user/runs/w7/modes-pa | node tests/modes-browser.cjs
+modes-ffa-pvpve-teams | MODES=ffa,pvpve,teams OUT=/home/user/runs/w7/modes-fpt | node tests/modes-browser.cjs
+rejoin | | node tests/rejoin-browser.cjs
+duel-browser | OUT=/home/user/runs/w7/duel-browser | node tests/duel-browser.cjs
+bduel | | node tests/rt/b-duel.cjs $OUTD
+workshop | | node tests/workshop.cjs
+saveguard-slow | DEST=slow | node tests/save-guard-browser.cjs
+click-controls | | node tests/click-controls.cjs

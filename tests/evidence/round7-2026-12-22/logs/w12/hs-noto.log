@@ -1,0 +1,41 @@
+    0s == Dial crossroads with a held contact, 375x667 touch
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+   14s ok   [T1-01] 375x667 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials
+   31s ok   [T1-01] 375x667 touch: released, the stick goes and the hint is back in its own place
+   32s ok   [T1-01] 375x667 touch contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault (18 readings, 17 with the stick held, 17 of them with the hint showing)
+   92s ok   [T1-01] 375x667 touch: each dial turns when the hero is steered onto it with a held contact, and its chip shows the new symbol (never the code)
+   92s ok   [T1-01] 375x667 touch contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault (66 readings, 17 with the stick held, 17 of them with the hint showing)
+   92s note 375x667 touch pad counts seen during contact 2: {"counts":"3","hintMovedReadings":17,"heldReadings":17,"padRetries":0}
+  100s ok   [T1-01] 375x667 touch contact 3, pressed again low on the left: hold, drag, release, no fault (9 readings, 8 with the stick held, 8 of them with the hint showing)
+  195s ok   [T1-01/T1-02] 375x667 touch a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no other fault (66 readings, 63 with the stick held, 63 of them with the hint showing)
+  195s note 375x667 touch stops short of each gate: {"distanceFromMark":[["stop0",0.16],["stop1",0.22],["stop2",0.12]],"wayBetweenDecisions":3,"slowestFrameMs":836}
+  223s ok   [T1-01] 375x667 touch a returning saved run (reload, Resume): a held contact on the hint's place, steered and released, no fault (10 readings, 9 with the stick held, 0 of them with the hint showing)
+  226s == Service hubs with a held contact, 375x667 touch
+  229s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop); first-visit tips reset
+  335s ok   [T1-01] 375x667 touch Break Room, Utility Closet and R&D hubs with a held contact: prompts, gates, hint and stick clear of each other, no fault (47 readings, 44 with the stick held, 0 of them with the hint showing)
+  339s == A room's own hint with a held contact, 375x667 touch
+  341s TEST AID: Barrage Halls entered directly from a classic run with the first-visit tips reset (so its first room hint shows) and the hero given health the room cannot take
+  363s note 375x667 touch room hint: {"text":"DASH rolls: safe while it glows white. DASH + ATTACK together: blank.","started":{"x":163,"y":434,"hint":true,"lit":true,"flat":0}}
+  363s ok   [T1-01] 375x667 touch a room's own hint (Barrage Halls) with a held contact on it, dragged far and back: the stick never covers the hint, which stays shown (13 readings, 12 with the stick held, 12 of them with the hint showing)
+  364s == Dial crossroads with a held contact, 568x320 touch
+  364s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+  374s ok   [T1-01] 568x320 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials
+  392s ok   [T1-01] 568x320 touch: released, the stick goes and the hint is back in its own place
+  392s ok   [T1-01] 568x320 touch contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault (18 readings, 17 with the stick held, 17 of them with the hint showing)
+  449s ok   [T1-01] 568x320 touch: each dial turns when the hero is steered onto it with a held contact, and its chip shows the new symbol (never the code)
+  449s ok   [T1-01] 568x320 touch contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault (48 readings, 47 with the stick held, 47 of them with the hint showing)
+  449s note 568x320 touch pad counts seen during contact 2: {"counts":"3>2>1>0>1>2>3","hintMovedReadings":47,"heldReadings":47,"padRetries":0}
+  455s ok   [T1-01] 568x320 touch contact 3, pressed again low on the left: hold, drag, release, no fault (9 readings, 8 with the stick held, 8 of them with the hint showing)
+  540s ok   [T1-01/T1-02] 568x320 touch a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no other fault (77 readings, 74 with the stick held, 74 of them with the hint showing)
+  540s note 568x320 touch stops short of each gate: {"distanceFromMark":[["stop0",0.16],["stop1",0.2],["stop2",0.11]],"wayBetweenDecisions":3,"slowestFrameMs":448}
+  562s ok   [T1-01] 568x320 touch a returning saved run (reload, Resume): a held contact on the hint's place, steered and released, no fault (11 readings, 10 with the stick held, 0 of them with the hint showing)
+  563s == Service hubs with a held contact, 568x320 touch
+  564s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop); first-visit tips reset
+  646s ok   [T1-01] 568x320 touch Break Room, Utility Closet and R&D hubs with a held contact: prompts, gates, hint and stick clear of each other, no fault (63 readings, 60 with the stick held, 0 of them with the hint showing)
+  649s == A room's own hint with a held contact, 568x320 touch
+  650s TEST AID: Barrage Halls entered directly from a classic run with the first-visit tips reset (so its first room hint shows) and the hero given health the room cannot take
+  668s note 568x320 touch room hint: {"text":"Hold ATTACK to shoot the way you face; drag off it to aim. The aim stays while you dodge.","started":{"x":86,"y":186,"hint":true,"lit":true,"flat":0}}
+  668s ok   [T1-01] 568x320 touch a room's own hint (Barrage Halls) with a held contact on it, dragged far and back: the stick never covers the hint, which stays shown (13 readings, 12 with the stick held, 12 of them with the hint showing)
+  669s ok   [run] every one of the run's 6 pages draws its words in the declared face (FONT_WANT=^NotoSans)
+  669s ok   [run] no uncaught page error in any of the run's 6 pages
+  669s done: 22 passed, 0 failed

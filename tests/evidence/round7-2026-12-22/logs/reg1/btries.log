@@ -1,0 +1,32 @@
+ok   movement: three ordinary refusals are all kept, the measure fails as unavailable, the speed check cannot pass
+ok   movement: an exception on the third placement after two refusals keeps both refusals and records the interrupted try with its spot, stage and error
+ok   movement: an exception during the measurement after two refusals keeps both refusals and records the interrupted try (spot, heading, stage, error)
+ok   movement: an exception before any attempt (the setup's page read) is recorded as the interrupted setup, the measure fails
+ok   movement: an exception on the first placement, before any completed attempt, records that try with its spot, stage and error
+ok   movement: a valid pair after two ordinary refusals is taken, the refusals stay in the record, every check passes
+ok   movement: a valid pair whose speeds disagree by more than 5 % is taken, and the speed check fails
+ok   movement: a refused window is no pair: the try is kept as refused and both later checks fail
+ok   shots: three void tries are all kept and the shot check fails
+ok   shots: an exception on the second try keeps the completed first try and records the interrupted one with its stage and error
+ok   shots: an exception on the first try records that try; the shot check fails
+ok   shots: a valid try after a void one is taken, the void try is kept
+retest probe: [[3,{"ok":false,"tries":[{"k":0,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":1,"z":0,"h":[4],"far":99}},{"k":1,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":2,"z":0,"h":[4],"far":99}},{"k":2,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":3,"z":0,"h":[4],"far":99}}],"unavailable":"no matched movement pair from 3 tries (0 compared)"},[true,false,false]],[3,{"ok":false,"error":"timeout at third placement","tries":[{"k":0,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":1,"z":0,"h":[4],"far":99}},{"k":1,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":2,"z":0,"h":[4],"far":99}},{"k":2,"spot":{"x":3,"z":0,"h":[4],"far":99},"stage":"placement: the Duel hero moved to the spot in the shared simulation","interrupted":true,"error":"timeout at third placement"}],"unavailable":"no matched movement pair: interrupted at try 2 (placement: the Duel hero moved to the spot in the shared simulation) after 2 completed tries (0 compared): timeout at third placement"},[true,false,false]]]
+ok   retest probe: three placements, three refusals, assertions [true,false,false]
+ok   retest probe with the third placement throwing: the two refusals and the interrupted spot with its error are kept
+ok   placement duelS: mouse.move throws after the spot and heading are chosen: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement duelS: the hero's move to the chosen spot throws: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement duelS: the settled read throws in the shot window: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement duelS: clean control: the void try (spot (1,0), heading 2, one unknown step) is kept and the valid second try (spot (3,0), heading 5) passes
+ok   placement soloS: mouse.move throws after the spot and heading are chosen: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement soloS: the hero's move to the chosen spot throws: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement soloS: the settled read throws in the shot window: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement soloS: clean control: the void try (spot (1,0), heading 2, one unknown step) is kept and the valid second try (spot (3,0), heading 5) passes
+ok   placement guestS: mouse.move throws after the spot and heading are chosen: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement guestS: the hero's move to the chosen spot throws: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement guestS: the settled read throws in the shot window: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement guestS: clean control: the void try (spot (1,0), heading 2, one unknown step) is kept and the valid second try (spot (3,0), heading 5) passes
+ok   placement solo2S: mouse.move throws after the spot and heading are chosen: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement solo2S: the hero's move to the chosen spot throws: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement solo2S: the settled read throws in the shot window: the void first try is kept with its spot and heading, the interrupted try keeps k 1, stage, error, spot (3,0) and heading 5, and the held-shot check fails
+ok   placement solo2S: clean control: the void try (spot (1,0), heading 2, one unknown step) is kept and the valid second try (spot (3,0), heading 5) passes
+done: 30 passed, 0 failed (tests/rt/b-duel.cjs)

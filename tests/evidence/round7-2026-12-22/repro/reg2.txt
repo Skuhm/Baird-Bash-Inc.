@@ -1,0 +1,39 @@
+teams-shared-2 | MODE=teams-shared EVIDENCE=/home/user/runs/reg2/teams-shared-2.json | node tests/matches.cjs
+pvpve-2 | MODE=pvpve | node tests/matches.cjs
+ffa3 | MODE=ffa3 | node tests/matches.cjs
+final | MODE=final | node tests/matches.cjs
+duel-1 | | node tests/duel.cjs
+teams-2 | MODE=teams | node tests/matches.cjs
+duel-2 | | node tests/duel.cjs
+duel-3 | | node tests/duel.cjs
+csonline-1 | | node tests/coop-services-online.cjs
+csonline-2 | | node tests/coop-services-online.cjs
+cooprejoin | | node tests/coop-rejoin.cjs
+coopbots | | node tests/coop-bots.cjs
+ccharms | | node tests/coop-charms.cjs
+cduos | | node tests/coop-duos.cjs
+sampler | BUILD=index.html | node tests/coop-sampler.cjs
+duelfallback | | node tests/duel-fallback.cjs
+duelsettle | | node tests/duel-settle.cjs
+dueltransfer | | node tests/duel-transfer.cjs
+doorvotesonline | | node tests/door-votes-online.cjs
+joindiag | | node tests/join-diag.cjs
+resultsync | | node tests/result-sync.cjs
+arena | | node tests/arena.cjs
+grouponline | | node tests/group-online.cjs
+onlinebots | | node tests/online-bots.cjs
+reconnect | | node tests/reconnect.cjs
+lifecycle-DE | SECTIONS=D,E | node tests/lifecycle-sweep.cjs
+lifecycle-ABC | SECTIONS=A,B,C | node tests/lifecycle-sweep.cjs
+lifecycle-FG | SECTIONS=F,G | node tests/lifecycle-sweep.cjs
+recsweep | | node tests/recovery-sweep.cjs
+reccombat | | node tests/recovery-combat.cjs
+netstress | | node tests/net-stress.cjs
+netload | | node tests/net-load.cjs
+netprobe | | node tests/net-probe.cjs
+rivaleffects | -u OUT | node tests/rival-effects.cjs
+rivalhits | | node tests/rival-hits.cjs
+rivalpaths | | node tests/rival-paths.cjs
+rivalsweep | | node tests/rival-sweep.cjs
+metrics | -u OUT | node tests/metrics.cjs
+dso | EVIDENCE=/home/user/runs/reg2/dso.json | node tests/duel-settle-online.cjs

@@ -1,0 +1,502 @@
+{
+ "commit": null,
+ "started": "2026-12-22T21:31:44.173Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop: the screen is what was asked for (touch controls on a phone, none on the desktop)",
+   "ok": true,
+   "info": {
+    "touch": false,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hintSeen": 1
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 26
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 26
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 26
+     }
+    ],
+    "code": "▲◆■"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop: each dial turns when stood on, and its chip shows the new symbol",
+   "ok": true,
+   "info": {
+    "after": [
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 26
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 26
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 26
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 26
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 26
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 26
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 26
+      },
+      {
+       "txt": "■",
+       "want": "■",
+       "size": 26
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 26
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (8 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "name": "1280x800 desktop a returning saved run (reload, Resume): the same (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Revealed side door, 1280x800 desktop",
+   "name": "1280x800 desktop the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "THE CRUCIBLE"
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Two gates with one name, 1280x800 desktop",
+   "name": "1280x800 desktop two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Break Room, Utility Closet and R&D hubs, 1280x800 desktop",
+   "name": "1280x800 desktop Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 1280x800 desktop",
+   "name": "1280x800 desktop a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 1280x800 desktop",
+   "name": "1280x800 desktop a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "run",
+   "section": "Trap Vault exits after the deadline and after a win, 1280x800 desktop",
+   "name": "no uncaught page error in any of the run's 5 pages",
+   "ok": true,
+   "info": {
+    "errors": [],
+    "n": 0
+   }
+  }
+ ],
+ "notes": [
+  {
+   "section": "Map crossroads with the dials, 1280x800 desktop",
+   "k": "fresh 1280x800 desktop",
+   "v": {
+    "tries": 0,
+    "hint": "",
+    "hud": [
+     "pause",
+     "goalbar"
+    ],
+    "gates": [
+     "cue:THE CRAWL",
+     "cue:THE CRUCIBLE",
+     "cue:BARRAGE HALL"
+    ],
+    "items": [
+     "cue:THE CRAWL@935,58,1027,78",
+     "cue:THE CRUCIBLE@1168,82,1274,102",
+     "cue:BARRAGE HALL@1164,203,1274,223",
+     "sign:SHOP@967,408,1037,466",
+     "sign:PERSONNEL FILE@440,289,544,367",
+     "chip:◆@792,404,818,430",
+     "chip:◆@829,460,855,486",
+     "chip:◆@941,479,967,505",
+     "sign:THREE DIALS@734,501,838,580"
+    ]
+   }
+  },
+  {
+   "section": "Revealed side door, 1280x800 desktop",
+   "k": "secret 1280x800 desktop try 0",
+   "v": {
+    "ok": true,
+    "host": "n6.0",
+    "scene": "hub"
+   }
+  },
+  {
+   "section": "Revealed side door, 1280x800 desktop",
+   "k": "secret 1280x800 desktop",
+   "v": {
+    "tries": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "THE CRUCIBLE"
+    }
+   }
+  },
+  {
+   "section": "Two gates with one name, 1280x800 desktop",
+   "k": "dupes 1280x800 desktop",
+   "v": {
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ],
+    "gates": [
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     },
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     }
+    ]
+   }
+  }
+ ],
+ "shots": [
+  "fresh-1280x800.png",
+  "dial-on-pad-1280x800.png",
+  "gates-1280x800.png",
+  "resumed-1280x800.png",
+  "secret-door-1280x800.png",
+  "dupes-1280x800.png",
+  "svc-break-1280x800.png",
+  "svc-closet-1280x800.png",
+  "svc-rnd-1280x800.png",
+  "vault-timeout-1280x800.png",
+  "vault-win-1280x800.png"
+ ],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile",
+  "the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back",
+  "the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)",
+  "a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start",
+  "a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)",
+  "the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)",
+  "the relic is put in the hero's hands at the door (the game's own rule then wins the room)"
+ ],
+ "ended": "2026-12-22T21:41:58.970Z",
+ "faces": [
+  {
+   "page": "dials-1280x800",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 67
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 162
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 41
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 11
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 73
+    }
+   ]
+  },
+  {
+   "page": "secret-1280x800",
+   "faces": [
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 14
+    },
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 39
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 2
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 17
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 63
+    }
+   ]
+  },
+  {
+   "page": "dupes-1280x800",
+   "faces": [
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 14
+    },
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 44
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 2
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 14
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 53
+    }
+   ]
+  },
+  {
+   "page": "svc-1280x800",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 25
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 56
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 2
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 3
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 95
+    }
+   ]
+  },
+  {
+   "page": "vault-1280x800",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 22
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 18
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 18
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 13
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 139
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P1|P2, P1|P3, P1|P4, P2|P3, P2|P4, P3|P4
+network links: {"P1|P2":{"sent":3042,"lost":57,"relay":0,"n":2985,"min":48.01268885961276,"max":71.99206744072484,"sum":179211.6129918843,"mean":60.04},"P1|P3":{"sent":3037,"lost":58,"relay":0,"n":2979,"min":48.005659658128884,"max":71.99471078172795,"sum":178728.8007301029,"mean":60}}
+ok   the host can pick PvPvE; invasions are off for it
+ok   no practice, no old arena: every client starts at the campaign crossroads
+ok   one shared run for all three
+ok   every client shows the same run, enemies and objective with all three heroes
+ok   P1's hits hurt rivals in the shared run
+ok   P2's death is final and the run keeps going for P1 and P3
+ok   two players falling on the same step is a draw on every client
+ok   no out of sync on any client
+ok   network profile {"lat":60,"jitter":12,"loss":0.02} in force on every link the test used (no traffic on the default link; simulated losses 115)
+ALL OK {"errors":[],"notes":[]}
