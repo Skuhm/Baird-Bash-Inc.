@@ -1,0 +1,55 @@
+Use SEED=15, DRAW=1 and Noto Sans fontconfig. SRC is the HTML path. Set NAME for the screenshot. Run in the scratch parent with r5/lib/three.min.js, review5/ and headless (a wrapper for Chromium). The unused look2 import is omitted.
+const {chromium}=require('playwright'),fs=require('fs')
+;(async()=>{
+ const b=await chromium.launch({executablePath:process.cwd()+'/headless',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']})
+ for(const [width,height] of [[568,320]]){
+ const p=await b.newPage({viewport:{width,height},hasTouch:width<1000,isMobile:width<1000})
+ p.on('pageerror',e=>console.log('ERROR',e.message))
+ await p.route('**/*',r=>r.request().url().includes('three.min.js')?r.fulfill({path:process.env.DRAW?'r5/lib/three.min.js':'lite.js'}):r.request().url()=='http://localhost/'?r.fulfill({body:fs.readFileSync(process.env.SRC||'review5/site.html'),contentType:'text/html'}):r.abort())
+ await p.addInitScript(()=>{const real=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>f.name=='frame'?0:real(f)})
+ await p.goto('http://localhost/')
+ const ev=code=>p.evaluate(c=>window.__T.ev(c),code)
+ const get=code=>ev('JSON.stringify('+code+')').then(JSON.parse)
+ const step=n=>'for(let ix=0;ix<'+n+';ix++)window.__T.step();'
+ await p.click('[data-lv="1"]');await p.locator('#cards > *').first().click()
+
+ const seed=+(process.env.SEED||0)
+ const setup=async k=>ev("(()=>{SEEN.clear();localStorage.removeItem('bb_seen');const m=CampaignMap.forGame({runId:'test-contact-"+k+"',wins:0,secrets:m=>secPlan(m)});newRun(1,null,m);while(g.ui==='pick')choose(0);"+step(245)+"render();return !!secPuzzleHere('dials')})()")
+ const client=await p.context().newCDPSession(p)
+ const tap=async(x,y,type='touchStart')=>client.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]})
+
+ let stop=false
+ for (let repeat=seed;repeat<seed+1&&!stop;repeat++){
+ if(!(await setup(repeat)))continue;await p.waitForTimeout(450);
+ const data=await get("({id:g.route.cm.run.id,me:[g.p.x,g.p.z],hint:document.getElementById('hint').textContent,gates:g.signs.filter(x=>x.gate).map(s=>s.el.textContent)})")
+ console.log('map',repeat,JSON.stringify(data))
+ const stage=async(n,type,x,y)=>{
+ await tap(x,y,type)
+ const err=await ev("(()=>{for(let i=0;i<"+n+";i++){try{__T.step();render()}catch(e){return JSON.stringify({i,message:e.stack,x:g.p.x,z:g.p.z,cam:[g.camX,g.camZ],ui:g.ui,bt:g.bannerT,gates:g.signs.filter(x=>x.gate).map(s=>[s.sx,s.sy,s.cw,s.ch,s.el.textContent]),base:document.getElementById('stickBase').getBoundingClientRect().toJSON()})}}return ''})()")
+ if (err){console.log('ERROR',repeat,type,x,y,err);stop=true;await p.screenshot({path:'review5/'+process.env.NAME+'-error.png'})}
+ }
+ const down=await p.evaluate(()=>{let r=document.createRange();r.selectNodeContents(document.querySelector('#hint'));const q=r.getBoundingClientRect();return [Math.round(q.left+q.width/2),Math.round(q.top+q.height/2)]})
+ for(const [x,y] of [[73,168],[74,159],[60,186]]){
+ console.log('start',x,y)
+ for(const [n,t,a,b]of [[6,'touchStart',x,y],[9,'touchMove',x+18,y-10],[40,'touchMove',x+150,y-70],[10,'touchMove',x,y],[5,'touchEnd',0,0]]){await stage(n,t,a,b);if(stop)break}
+ if(stop)break
+ await ev("g.p.x=0;g.p.z=5.2;g.p.vx=g.p.vz=0;g.camInit=false;render();1")
+ }
+
+ }
+ await p.close()
+ }
+ await b.close()})().catch(e=>{console.error(e);process.exit(1)})
+
+474f7d7
+map 15 {"me":[0,5.2],"hint":"Pause (or M) shows your map","gates":["UTILITY CLOSETUtility Closet · shady merchant, then go onDanger 1 of 4 · then Manager The Stone Guardian","MOTHLIGHT HOLLOWAssignment · Extermination · 3 Rooms · Gems level up your runDanger 1 of 4 · then Manager The Capback","TRAP VAULTAssignment · 5 Rooms · Grab the relic and get out past traps that hurt foes tooDanger 1 of 4 · then Manager The Capback"]}
+start 73 168
+start 74 159
+start 60 186
+ERROR 15 touchMove 210 116 {"i":30,"message":"ReferenceError: dialStick is not defined\n    at signLayout (http://localhost/:37160:20)\n    at render (http://localhost/:37518:3)\n    at render (http://localhost/:27925:5)\n    at render (http://localhost/:32988:46)\n    at render (http://localhost/:33435:46)\n    at render (http://localhost/:33522:22)\n    at eval (eval at ev (http://localhost/:38617:21), <anonymous>:1:44)\n    at eval (eval at ev (http://localhost/:38617:21), <anonymous>:1:328)\n    at Object.ev (http://localhost/:39732:21)\n    at eval (eval at evaluate (:234:30), <anonymous>:1:15)","x":0.8576598441521522,"z":2.794463515643542,"cam":[0.6405888689569907,3.3925678194963993],"ui":null,"bt":-0.01666666666666101,"gates":[[432.9890634808315,-24.636494424578252,115,20,"UTILITY CLOSETUtility Closet · shady merchant, then go onDanger 1 of 4 · then Manager The Stone Guardian"],[522.3078147886059,20.022881229308922,146,20,"MOTHLIGHT HOLLOWAssignment · Extermination · 3 Rooms · Gems level up your runDanger 1 of 4 · then Manager The Capback"],[611.6265660963803,64.68225688319613,96,20,"TRAP VAULTAssignment · 5 Rooms · Grab the relic and get out past traps that hurt foes tooDanger 1 of 4 · then Manager The Capback"]],"base":{"x":103.25,"y":83.671875,"width":112,"height":112,"top":83.671875,"right":215.25,"bottom":195.671875,"left":103.25}}
+85da3a9
+map 15 {"me":[0,5.2],"hint":"Pause (or M) shows your map","gates":["UTILITY CLOSETUtility Closet · shady merchant, then go onDanger 1 of 4 · then Manager The Stone Guardian","MOTHLIGHT HOLLOWAssignment · Extermination · 3 Rooms · Gems level up your runDanger 1 of 4 · then Manager The Capback","TRAP VAULTAssignment · 5 Rooms · Grab the relic and get out past traps that hurt foes tooDanger 1 of 4 · then Manager The Capback"]}
+start 73 168
+start 74 159
+start 60 186
+ERROR 15 touchMove 210 116 {"i":30,"message":"ReferenceError: dialStick is not defined\n    at signLayout (http://localhost/:37060:20)\n    at render (http://localhost/:37418:3)\n    at render (http://localhost/:27925:5)\n    at render (http://localhost/:32988:46)\n    at render (http://localhost/:33435:46)\n    at render (http://localhost/:33522:22)\n    at eval (eval at ev (http://localhost/:38517:21), <anonymous>:1:44)\n    at eval (eval at ev (http://localhost/:38517:21), <anonymous>:1:328)\n    at Object.ev (http://localhost/:39632:21)\n    at eval (eval at evaluate (:234:30), <anonymous>:1:15)","x":0.8576598441521522,"z":2.794463515643542,"cam":[0.6405888689569907,3.3925678194963993],"ui":null,"bt":-0.01666666666666101,"gates":[[432.9890634808315,-24.636494424578252,115,20,"UTILITY CLOSETUtility Closet · shady merchant, then go onDanger 1 of 4 · then Manager The Stone Guardian"],[522.3078147886059,20.022881229308922,146,20,"MOTHLIGHT HOLLOWAssignment · Extermination · 3 Rooms · Gems level up your runDanger 1 of 4 · then Manager The Capback"],[611.6265660963803,64.68225688319613,96,20,"TRAP VAULTAssignment · 5 Rooms · Grab the relic and get out past traps that hurt foes tooDanger 1 of 4 · then Manager The Capback"]],"base":{"x":103.25,"y":83.671875,"width":112,"height":112,"top":83.671875,"right":215.25,"bottom":195.671875,"left":103.25}}

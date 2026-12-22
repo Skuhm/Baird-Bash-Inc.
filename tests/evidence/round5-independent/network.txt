@@ -1,0 +1,162 @@
+setLink(a, b, options) needs two different peer labels, got [{"lat":40,"jitter":8,"loss":0.1},null] (a profile object as the first argument configures no link: use setLink(a, b, profile) or profile(labels, profile))
+[] { lat: 40, jitter: 8, loss: 0 }
+[ '[object Object]|' ] { lat: 40, jitter: 8, loss: 0 }
+
+net-config
+ok   the old one-argument call setLink(profile) is refused (setLink(a, b, options) needs two different peer labels, got [{"lat":40,"jitter":...)
+ok   the default link stays as it was after the refused call
+ok   a wrong link call is refused: setLink(label, profile) with one label
+ok   a wrong link call is refused: the same label twice
+ok   a wrong link call is refused: an empty label
+ok   a wrong link call is refused: no options
+ok   a wrong link call is refused: options as an array
+ok   a wrong link call is refused: an unknown option name (latency)
+ok   a wrong link call is refused: a loss of 2
+ok   a wrong link call is refused: a negative lag
+ok   a wrong link call is refused: a jitter that is not a number
+ok   a wrong link call is refused: down as a string
+ok   no refused call configured a link
+ok   a pair that was not configured fails verification (it runs on the default)
+ok   a pair that was not configured is reported as unconfigured once it carries traffic
+ok   a different profile on the pair fails verification
+ok   useProfile refuses a profile it cannot verify (one label is no link)
+ok   a cut link fails verification
+ok   a link back up passes verification with its profile
+network profile minimum {"lat":1,"jitter":0,"loss":0} on P-minimum|Q-minimum
+ok   minimum: read back exactly on the pair P-minimum|Q-minimum
+ok   minimum: unreliable channel, 3000 messages: delays drawn 1.0 to 1.0 ms (set 1 to 1), seen on arrival 13 to 39 ms (sends took 39 ms)
+ok   minimum: unreliable channel losses 0 of 3000 (0.00 %, set 0 %), counted on the link and globally alike, lost messages never arrive
+ok   minimum: reliable channel, 400 messages: all arrive, in order, 0 simulated losses delivered late (as a resend)
+ok   minimum: the profile's report finds it in force on every link the probe used
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P-normal|Q-normal
+ok   normal: read back exactly on the pair P-normal|Q-normal
+ok   normal: unreliable channel, 3000 messages: delays drawn 48.0 to 72.0 ms (set 48 to 72), seen on arrival 47 to 75 ms (sends took 18 ms)
+ok   normal: unreliable channel losses 48 of 3000 (1.60 %, set 2 %), counted on the link and globally alike, lost messages never arrive
+ok   normal: reliable channel, 400 messages: all arrive, in order, 9 simulated losses delivered late (as a resend)
+ok   normal: the profile's report finds it in force on every link the probe used
+network profile jitter {"lat":80,"jitter":60,"loss":0} on P-jitter|Q-jitter
+ok   jitter: read back exactly on the pair P-jitter|Q-jitter
+ok   jitter: unreliable channel, 3000 messages: delays drawn 20.0 to 139.9 ms (set 20 to 140), seen on arrival 20 to 142 ms (sends took 15 ms)
+ok   jitter: unreliable channel losses 0 of 3000 (0.00 %, set 0 %), counted on the link and globally alike, lost messages never arrive
+ok   jitter: reliable channel, 400 messages: all arrive, in order, 0 simulated losses delivered late (as a resend)
+ok   jitter: the profile's report finds it in force on every link the probe used
+network profile loss {"lat":40,"jitter":8,"loss":0.1} on P-loss|Q-loss
+ok   loss: read back exactly on the pair P-loss|Q-loss
+ok   loss: unreliable channel, 3000 messages: delays drawn 32.0 to 48.0 ms (set 32 to 48), seen on arrival 31 to 48 ms (sends took 16 ms)
+ok   loss: unreliable channel losses 298 of 3000 (9.93 %, set 10 %), counted on the link and globally alike, lost messages never arrive
+ok   loss: reliable channel, 400 messages: all arrive, in order, 43 simulated losses delivered late (as a resend)
+ok   loss: the profile's report finds it in force on every link the probe used
+done: 39 passed, 0 failed
+
+cfg85
+FAIL the old one-argument call setLink(profile) is refused {"error":null,"stored":["[object Object]|"],"hostGuest":{"lat":40,"jitter":8,"loss":0}}
+FAIL this net-lab.cjs can verify and measure its links {"missing":["useProfile","verifyLinks","links","linkStats","unconfigured","probeLink"]}
+done: 0 passed, 2 failed (/tmp/c85/tests/net-lab.cjs)
+
+sh2
+ok   reliable channel at 60 +-20 ms lab lag: 1500 of 1500 delivered, 0 out of send order
+note fast lane at 60 +-20 ms: {"open":true,"sent":1500,"got":1500,"outOfOrder":217,"delayed":1500} (an unordered channel may reorder)
+ok   reliable channel at 80 +-60 ms lab lag: 1500 of 1500 delivered, 0 out of send order
+note fast lane at 80 +-60 ms: {"open":true,"sent":1500,"got":1500,"outOfOrder":255,"delayed":1500} (an unordered channel may reorder)
+done: 2 passed, 0 failed
+
+sh285
+FAIL reliable channel at 60 +-20 ms lab lag: 1500 of 1500 delivered, 230 out of send order {"open":true,"sent":1500,"got":1500,"outOfOrder":230,"delayed":1500}
+note fast lane at 60 +-20 ms: {"open":true,"sent":1500,"got":1500,"outOfOrder":222,"delayed":1500} (an unordered channel may reorder)
+FAIL reliable channel at 80 +-60 ms lab lag: 1500 of 1500 delivered, 253 out of send order {"open":true,"sent":1500,"got":1500,"outOfOrder":253,"delayed":1500}
+note fast lane at 80 +-60 ms: {"open":true,"sent":1500,"got":1500,"outOfOrder":268,"delayed":1500} (an unordered channel may reorder)
+done: 0 passed, 2 failed (/tmp/c85/tests/rt/lab.cjs)
+
+relayN
+host duel 8
+relay connected duel 2
+guest invasion, controls, freeze, return
+locked contract, guest lethal hit and result
+host trio 8
+relay connected trio 3
+host ffa 8
+relay connected ffa 4
+simultaneous invasion, bounty, eviction
+host teams 8
+relay connected teams 4
+host shared 8
+relay connected shared 4
+host arena 8
+relay connected arena 4
+path {"mode":"duel","n":2,"player":"host","peers":[{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"duel","n":2,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"trio","n":3,"player":"host","peers":[{"on":true,"path":"relay"},{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"trio","n":3,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"trio","n":3,"player":"guest 2","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"ffa","n":4,"player":"host","peers":[{"on":true,"path":"relay"},{"on":true,"path":"relay"},{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"ffa","n":4,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"ffa","n":4,"player":"guest 2","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"ffa","n":4,"player":"guest 3","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"teams","n":4,"player":"host","peers":[{"on":true,"path":"relay"},{"on":true,"path":"relay"},{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"teams","n":4,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"teams","n":4,"player":"guest 2","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"teams","n":4,"player":"guest 3","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"shared","n":4,"player":"host","peers":[{"on":true,"path":"relay"},{"on":true,"path":"relay"},{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"shared","n":4,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"shared","n":4,"player":"guest 2","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"shared","n":4,"player":"guest 3","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"arena","n":4,"player":"host","peers":[{"on":true,"path":"relay"},{"on":true,"path":"relay"},{"on":true,"path":"relay"}],"relay":false}
+path {"mode":"arena","n":4,"player":"guest 1","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"arena","n":4,"player":"guest 2","peers":[{"on":true,"path":"relay"}],"relay":true}
+path {"mode":"arena","n":4,"player":"guest 3","peers":[{"on":true,"path":"relay"}],"relay":true}
+PASS
+
+relayctlR
+host duel 8
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+false !== true
+
+    at match (r5/tests/evidence/round5-2026-12-21/repro/online-85da3a9-relayctl.cjs:126:14)
+    at async r5/tests/evidence/round5-2026-12-21/repro/online-85da3a9-relayctl.cjs:219:7 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+directFast
+host duel 8
+direct connected duel 2
+guest invasion, controls, freeze, return
+locked contract, guest lethal hit and result
+host trio 8
+direct connected trio 3
+host ffa 8
+direct connected ffa 4
+simultaneous invasion, bounty, eviction
+host teams 8
+direct connected teams 4
+host shared 8
+direct connected shared 4
+host arena 8
+direct connected arena 4
+path {"mode":"duel","n":2,"player":"host","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"duel","n":2,"player":"guest 1","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"trio","n":3,"player":"host","peers":[{"on":true,"path":"direct"},{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"trio","n":3,"player":"guest 1","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"trio","n":3,"player":"guest 2","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"ffa","n":4,"player":"host","peers":[{"on":true,"path":"direct"},{"on":true,"path":"direct"},{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"ffa","n":4,"player":"guest 1","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"ffa","n":4,"player":"guest 2","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"ffa","n":4,"player":"guest 3","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"teams","n":4,"player":"host","peers":[{"on":true,"path":"direct"},{"on":true,"path":"direct"},{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"teams","n":4,"player":"guest 1","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"teams","n":4,"player":"guest 2","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"teams","n":4,"player":"guest 3","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"shared","n":4,"player":"host","peers":[{"on":true,"path":"direct"},{"on":true,"path":"direct"},{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"shared","n":4,"player":"guest 1","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"shared","n":4,"player":"guest 2","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"shared","n":4,"player":"guest 3","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"arena","n":4,"player":"host","peers":[{"on":true,"path":"direct"},{"on":true,"path":"direct"},{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"arena","n":4,"player":"guest 1","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"arena","n":4,"player":"guest 2","peers":[{"on":true,"path":"direct"}],"relay":false}
+path {"mode":"arena","n":4,"player":"guest 3","peers":[{"on":true,"path":"direct"}],"relay":false}
+PASS

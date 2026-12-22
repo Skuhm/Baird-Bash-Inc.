@@ -1,0 +1,43 @@
+const fs=require('fs')
+;(async()=>{
+for(const build of ['r5','/tmp/c85']){
+ const src=fs.readFileSync(build+'/tests/rt/b-duel.cjs','utf8')
+ const part=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b))
+ for(const varname of ['duelS','guestS','solo2S']) for(const mode of ['shot','placement']){
+ const line=src.split('\n').find(l=>l.includes('const '+varname+' = await guard'))
+ const run=eval('(async()=>{'+part('async function shotRetry','async function moveDuel1')+part('async function faceOpen','async function matchedMove')+part('const guard =','async function duel(')+`
+ const still=async()=>{}, sleep=still, until=still, note=()=>{},SPOT='spot',SPOTS='spots';
+ const moves=[],checks=[],check=(id,label,pass,info)=>checks.push({pass,tries:info.duelTries});
+ const P={mouse:{move:async()=>{if(mode==='placement' && i===1)throw Error('pointer lost')}}},A=P,A2=P,S=P,sc2={S:P},d1={pages:[]},d2={pages:[]};
+ let i=0
+ const L={frame:async()=>12,atF:async(_,f,m)=>moves.push(m.match(/h.x = .+?; h.z = .+?;/)[0])}
+ const J=async(p,e)=>e===SPOT?{x:0,z:0}:e===SPOTS?[[1,0,[1,2,3]],[3,0,[4,5,6]]]:e==='g.p.seat'?1:{x:16,y:24}
+ const shotDuel1=async()=>{if(++i===2)throw Error("settled read stopped");return {tr:[{}],fs:[],valid:false,un:Object.assign([],{unknown:[101]}),sum:{unconfirmed:[],unknown:[101]}}},shotSolo1=shotDuel1
+ `+line+`
+ shotChecks('probe',`+varname+',NOSHOT);return [moves,checks,'+varname+'.sum]})')
+ console.log(build,varname,mode,JSON.stringify(await run()))
+ }
+}
+})()
+
+
+r5 duelS shot [["h.x = 1; h.z = 0;","h.x = 3; h.z = 0;"],[{"pass":false,"tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"measurement: the shot window","spot":{"x":3,"z":0,"heading":5},"interrupted":true,"error":"settled read stopped"}]},{"pass":false}],{"unconfirmed":[],"unknown":[101],"error":"interrupted at try 1 (measurement: the shot window): settled read stopped","tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"measurement: the shot window","spot":{"x":3,"z":0,"heading":5},"interrupted":true,"error":"settled read stopped"}]}]
+r5 duelS placement [["h.x = 1; h.z = 0;","h.x = 3; h.z = 0;"],[{"pass":false,"tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"placement: open floor and a clear heading","interrupted":true,"error":"pointer lost"}]},{"pass":false}],{"unconfirmed":[],"unknown":[101],"error":"interrupted at try 1 (placement: open floor and a clear heading): pointer lost","tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"placement: open floor and a clear heading","interrupted":true,"error":"pointer lost"}]}]
+r5 guestS shot [["h.x = 1; h.z = 0;","h.x = 3; h.z = 0;"],[{"pass":false,"tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"measurement: the shot window","spot":{"x":3,"z":0,"heading":5},"interrupted":true,"error":"settled read stopped"}]},{"pass":false}],{"unconfirmed":[],"unknown":[101],"error":"interrupted at try 1 (measurement: the shot window): settled read stopped","tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"measurement: the shot window","spot":{"x":3,"z":0,"heading":5},"interrupted":true,"error":"settled read stopped"}]}]
+r5 guestS placement [["h.x = 1; h.z = 0;","h.x = 3; h.z = 0;"],[{"pass":false,"tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"placement: open floor and a clear heading","interrupted":true,"error":"pointer lost"}]},{"pass":false}],{"unconfirmed":[],"unknown":[101],"error":"interrupted at try 1 (placement: open floor and a clear heading): pointer lost","tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"placement: open floor and a clear heading","interrupted":true,"error":"pointer lost"}]}]
+r5 solo2S shot [[],[{"pass":false,"tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"measurement: the shot window","spot":{"x":3,"z":0,"heading":5},"interrupted":true,"error":"settled read stopped"}]},{"pass":false}],{"unconfirmed":[],"unknown":[101],"error":"interrupted at try 1 (measurement: the shot window): settled read stopped","tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"measurement: the shot window","spot":{"x":3,"z":0,"heading":5},"interrupted":true,"error":"settled read stopped"}]}]
+r5 solo2S placement [[],[{"pass":false,"tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"placement: open floor and a clear heading","interrupted":true,"error":"pointer lost"}]},{"pass":false}],{"unconfirmed":[],"unknown":[101],"error":"interrupted at try 1 (placement: open floor and a clear heading): pointer lost","tries":[{"k":0,"valid":false,"fires":0,"unconfirmed":0,"unknown":1,"spot":{"x":1,"z":0,"heading":2}},{"k":1,"stage":"placement: open floor and a clear heading","interrupted":true,"error":"pointer lost"}]}]
+/tmp/c85 duelS shot [["h.x = 1; h.z = 0;","h.x = 3; h.z = 0;"],[{"pass":false},{"pass":false}],{"error":"not measured","unconfirmed":[],"unknown":[]}]
+/tmp/c85 duelS placement [["h.x = 1; h.z = 0;","h.x = 3; h.z = 0;"],[{"pass":false},{"pass":false}],{"error":"not measured","unconfirmed":[],"unknown":[]}]
+/tmp/c85 guestS shot [["h.x = 1; h.z = 0;","h.x = 3; h.z = 0;"],[{"pass":false},{"pass":false}],{"error":"not measured","unconfirmed":[],"unknown":[]}]
+/tmp/c85 guestS placement [["h.x = 1; h.z = 0;","h.x = 3; h.z = 0;"],[{"pass":false},{"pass":false}],{"error":"not measured","unconfirmed":[],"unknown":[]}]
+/tmp/c85 solo2S shot [[],[{"pass":false},{"pass":false}],{"error":"not measured","unconfirmed":[],"unknown":[]}]
+/tmp/c85 solo2S placement [[],[{"pass":false},{"pass":false}],{"error":"not measured","unconfirmed":[],"unknown":[]}]
+
+85da3a9
+[3,{"ok":false,"tries":[{"k":0,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":1,"z":0,"h":[4],"far":99}},{"k":1,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":2,"z":0,"h":[4],"far":99}},{"k":2,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":3,"z":0,"h":[4],"far":99}}],"unavailable":"no matched movement pair from 3 tries (0 compared)"},[true,false,false]]
+[3,{"error":"timeout at third placement","ok":false,"tries":[]},[true,false,false]]
+
+474f7d7
+[3,{"ok":false,"tries":[{"k":0,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":1,"z":0,"h":[4],"far":99}},{"k":1,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":2,"z":0,"h":[4],"far":99}},{"k":2,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":3,"z":0,"h":[4],"far":99}}],"unavailable":"no matched movement pair from 3 tries (0 compared)"},[true,false,false]]
+[3,{"ok":false,"error":"timeout at third placement","tries":[{"k":0,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":1,"z":0,"h":[4],"far":99}},{"k":1,"why":["the Duel hero did not stay on the spot"],"at":{"x":0,"z":0},"spot":{"x":2,"z":0,"h":[4],"far":99}},{"k":2,"spot":{"x":3,"z":0,"h":[4],"far":99},"stage":"placement: the Duel hero moved to the spot in the shared simulation","interrupted":true,"error":"timeout at third placement"}],"unavailable":"no matched movement pair: interrupted at try 2 (placement: the Duel hero moved to the spot in the shared simulation) after 2 completed tries (0 compared): timeout at third placement"},[true,false,false]]
