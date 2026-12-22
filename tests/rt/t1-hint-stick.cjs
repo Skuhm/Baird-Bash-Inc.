@@ -22,6 +22,7 @@
 "use strict";
 const { lab, sleep } = require("./lab.cjs");
 const { AUDIT, faults } = require("./sign-audit.cjs");
+const { FLAT_ON } = require("./flat-aid.cjs");
 const OUT = process.argv[2] || "/tmp/rt-t1-hint-stick", COMMIT = process.argv[3] || null;
 const SIZES = process.env.SZ ? process.env.SZ.split(",").map((x) => x.split("x").map(Number)) : [[320, 568], [375, 667], [390, 844], [568, 320], [844, 390], [1280, 800]];
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
@@ -72,12 +73,17 @@ const want = (k) => !ONLY || ONLY.includes(k);
     const send = async (type, x, y) => { if (!cdp) cdp = await P.context().newCDPSession(P); await cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] }); };
     /* where a contact on the hint's words starts: the middle of the words, inside the stick's own zone (left part, below the top) */
     const spot = async (prefer) => J(P, `(() => { const VW = innerWidth, VH = innerHeight, el = document.getElementById('hint'), rg = document.createRange(); rg.selectNodeContents(el);
-      const rs = [...rg.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5), on = el.classList.contains('on') && rs.length > 0;
+      /* Round 6: a line reported with a width but no height (the retest's machine Roboto Bold) still locates the words: across its width,
+         down the hint's own box; words with no box at all, the hint's own box (the old picker found no hint there and pressed elsewhere) */
+      const eb = el.getBoundingClientRect(), all = [...rg.getClientRects()].filter(r => r.width > 0.5);
+      let rs = all.map(r => r.height > 0.5 ? r : { left: r.left, right: r.right, top: eb.top, bottom: eb.bottom });
+      if (!rs.length && /\S/.test(el.textContent) && eb.width > 0.5 && eb.height > 0.5) rs = [{ left: eb.left, right: eb.right, top: eb.top, bottom: eb.bottom }];
+      const lit = el.classList.contains('on'), on = lit && rs.length > 0;
       const mx = Math.min(LAY.stickMaxX, VW * 0.55) - 12, my = LAY.stickMinY + 12;
       let x = ${prefer === "low" ? "Math.min(70, mx)" : "70"}, y = ${prefer === "low" ? "VH - 110" : "VH - 110"};
       if (on && '${prefer}' !== 'low') { const l = Math.min(...rs.map(r => r.left)), r2 = Math.max(...rs.map(r => r.right)), t = Math.min(...rs.map(r => r.top)), b = Math.max(...rs.map(r => r.bottom)); x = (l + r2) / 2; y = (t + b) / 2; }
       x = Math.max(30, Math.min(mx, x)); y = Math.max(my, Math.min(VH - 30, y));
-      return { x: Math.round(x), y: Math.round(y), hint: on }; })()`);
+      return { x: Math.round(x), y: Math.round(y), hint: on, lit, flat: all.filter(r => !(r.height > 0.5)).length }; })()`);
     return {
       async down(prefer) { const s = await spot(prefer); base = { x: s.x, y: s.y }; on = true; if (touch) await send("touchStart", s.x, s.y); return s; },
       async to(dx, dy) { if (!on) return; if (touch) await send("touchMove", base.x + dx, base.y + dy); else await P.evaluate((o) => Object.assign(window.__T.input, o), { moveX: Math.max(-1, Math.min(1, dx / 40)), moveY: Math.max(-1, Math.min(1, dy / 40)) }); },
@@ -133,7 +139,8 @@ const want = (k) => !ONLY || ONLY.includes(k);
           const stickNow = await J(P, "document.getElementById('stickBase').classList.contains('on')");
           check("T1-01", tz + ": released, the stick goes and the hint is back in its own place", !stickNow && (!s1.hint || Math.abs(topAfter - homeTop) < 1 || !(await J(P, "!!document.getElementById('hint').style.transform"))), { homeTop, topAfter, stickNow, hint: rel.hint });
           await C.up(); await ev(P, `(() => { g.p.x = ${spawn.x}; g.p.z = ${spawn.z}; g.p.vx = g.p.vz = 0; return 1; })()`); await sleep(300);
-          verdict("T1-01", tz + " contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault", c1, true, { started: s1 });
+          /* Round 6: a contact meant for the hint's words must have found them whenever the hint was lit (no vacuous pass) */
+          verdict("T1-01", tz + " contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault", c1, !s1.lit || s1.hint, { started: s1 });
           /* contact 2, never lifted: each pad in turn, then up the aisle and left until the pads leave the view, then back to the start */
           const c2 = Bag();
           const s2 = await C.down();
@@ -243,8 +250,9 @@ const want = (k) => !ONLY || ONLY.includes(k);
         await ev(P, "g.p.maxHp = g.p.hp = 99999; 1");
         const shown = await until(async () => (await J(P, "document.getElementById('hint').classList.contains('on') && !(g.bannerT > 0)")), 15000, "a room hint showing").then(() => true, () => false);
         const rm = Bag(), C = Contact(P, touch);
+        let rmStart = null;
         if (shown) {
-          const s = await C.down();
+          const s = rmStart = await C.down();
           for (let i = 0; i < 5; i++) await read(P, rm, "room hold " + i, { hintWas: s.hint, noGates: true });
           await C.to(150, -40); for (let i = 0; i < 4; i++) await read(P, rm, "room far drag " + i, { hintWas: s.hint, noGates: true });
           await C.to(0, 30); for (let i = 0; i < 3; i++) await read(P, rm, "room drag back " + i, { hintWas: s.hint, noGates: true });
@@ -252,11 +260,14 @@ const want = (k) => !ONLY || ONLY.includes(k);
           await C.up(); await sleep(250); await read(P, rm, "room released", { noGates: true });
           note(tz + " room hint", { text: await J(P, "document.getElementById('hint').textContent"), started: s });
         }
-        verdict("T1-01", tz + " a room's own hint (Barrage Halls) with a held contact on it, dragged far and back: the stick never covers the hint, which stays shown", rm, shown, { shown });
+        /* Round 6: the contact must start on the hint's words (located even when its lines report no height), not at the fallback point */
+        /* Round 6: with FLAT_RANGES=1 the hint must also have been measured flat at the contact's start (the condition in force) */
+        const flatOk = !FLAT_ON || (!!rmStart && rmStart.flat > 0);
+        verdict("T1-01", tz + " a room's own hint (Barrage Halls) with a held contact on it, dragged far and back: the stick never covers the hint, which stays shown" + (FLAT_ON ? " (the hint's lines reported with no height: " + (rmStart ? rmStart.flat : 0) + ")" : ""), rm, shown && !!rmStart && rmStart.hint && flatOk, { shown, started: rmStart });
         await L.closePage(P);
       }
     }
   } catch (e) { check("run", "could not finish: " + String(e && e.stack || e).slice(0, 500), false, null); }
-  const bad = await L.finish("t1-hint-stick");
+  const bad = await L.finish("t1-hint-stick", { pageErrors: "fail" });   /* Round 6: a page error fails the run */
   process.exit(bad ? 1 : 0);
 })();

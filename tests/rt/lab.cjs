@@ -6,11 +6,13 @@
 // jitter), or a page cut off (down: nothing out, deaf: nothing in), as tests/net-lab.cjs does for jsdom clients. During a cut a reliable channel
 // keeps its messages and delivers them in order afterwards, as a real reliable link does; the unreliable fast lane loses them. Off unless a test turns it on.
 // Usage from a test: const L = await require("./lab.cjs").lab({ out: "/tmp/x" }); ... await L.finish();
+// Round 6: FLAT_RANGES=1 installs tests/rt/flat-aid.cjs on every page (text ranges with a width and no height, the retest's Roboto Bold) and adds a check that each page saw it.
 "use strict";
 const fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
 const { PeerServer } = require("peer");
 const { PILOT } = require("../browser-pilot.cjs");
+const { FLAT_AID, FLAT_ON } = require("./flat-aid.cjs");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const NETSHIM = `(() => { if (window.__net) return; const S = RTCDataChannel.prototype.send;
@@ -77,6 +79,7 @@ async function lab(opts = {}) {
   L.PAGE = "http://127.0.0.1:" + (port + 2) + "/";
   let browsers = [];
   L.pages = [];
+  L.everPages = [];   /* Round 6: every page the run opened, kept after it is closed, so its page errors still reach the record */
 
   /* one player: its own Chromium process and storage. o.query adds a page address query (e.g. "route=map"), o.store a saved localStorage */
   L.client = async (label, o = {}) => {
@@ -90,6 +93,8 @@ async function lab(opts = {}) {
     /* o.touch: a phone (touch screen, coarse pointer), so the game shows its thumb controls (Testing 1 Round 2) */
     const ctx = await b.newContext(Object.assign({ viewport: o.viewport || { width: 560, height: 380 }, storageState: o.storageState }, o.touch ? { hasTouch: true, isMobile: true } : {}));
     await ctx.addInitScript(NETSHIM);
+    /* Round 6: FLAT_RANGES=1 runs the page with text ranges that report no height (tests/rt/flat-aid.cjs, the retest's Roboto Bold) */
+    if (FLAT_ON) await ctx.addInitScript(FLAT_AID);
     const p = await ctx.newPage();
     p.label = label; p.errors = []; p.browser = b; p.ctx = ctx;
     p.on("pageerror", (e) => { p.errors.push(String(e.stack || e)); log(label, "pageerror", String(e).slice(0, 200)); });
@@ -103,17 +108,27 @@ async function lab(opts = {}) {
     await p.goto(L.PAGE + (o.query ? "?" + o.query : ""));
     await p.waitForFunction(() => !!window.__T && !!window.__RS, null, { timeout: 60000 });
     await p.evaluate((c) => window.__T.ev(c), PILOT);
-    L.pages.push(p);
+    L.pages.push(p); L.everPages.push(p);
     return p;
   };
   /* reload a player's page (same browser, same storage), as a refresh */
   L.reload = async (p) => {
+    await L.flatCount(p, true);
     await p.reload();
     await p.waitForFunction(() => !!window.__T && !!window.__RS, null, { timeout: 60000 });
     await p.evaluate((c) => window.__T.ev(c), PILOT);
   };
-  L.closePage = async (p) => { await p.browser.close().catch(() => {}); browsers = browsers.filter((x) => x !== p.browser); L.pages = L.pages.filter((x) => x !== p); };
-  L.closeAll = async () => { for (const b of browsers) await b.close().catch(() => {}); browsers = []; L.pages = []; };
+  /* Round 6: with FLAT_RANGES=1, whether the aid is installed on the page and how many text boxes it has flattened, read before the
+     page reloads or closes (a reload starts the page's count again, so counts are added up); a page that never measured a text range
+     (a hub with no HUD text, a title screen) has nothing to flatten and counts 0 */
+  L.flatCount = async (p, reloading) => {
+    if (!FLAT_ON) return;
+    const r = await p.evaluate(() => [typeof window.__flatRanges === "number", window.__flatRanges || 0]).catch(() => [false, 0]);
+    p.flatOn = (p.flatOn === undefined ? true : p.flatOn) && r[0];
+    if (reloading) { p.flatSum = (p.flatSum || 0) + r[1]; p.flatN = p.flatSum; } else p.flatN = Math.max(p.flatN || 0, (p.flatSum || 0) + r[1]);
+  };
+  L.closePage = async (p) => { await L.flatCount(p); await p.browser.close().catch(() => {}); browsers = browsers.filter((x) => x !== p.browser); L.pages = L.pages.filter((x) => x !== p); };
+  L.closeAll = async () => { for (const p of L.pages) await L.flatCount(p); for (const b of browsers) await b.close().catch(() => {}); browsers = []; L.pages = []; };
 
   const ev = L.ev = (P, code) => P.evaluate((c) => window.__T.ev(c), code);
   L.rs = (P, e) => ev(P, "(()=>{const RS=window.__RS, MW=RS.T.mw;return " + e + "})()");
@@ -206,10 +221,22 @@ async function lab(opts = {}) {
     }
     return samples;
   };
-  L.finish = async (name) => {
+  /* Round 6: with { pageErrors: "fail" } an uncaught page error in any page fails the run (its own check), even when every reading
+     passed; without it page errors stay notes, as before */
+  L.finish = async (name, fo = {}) => {
     await L.closeAll();
     out.ended = new Date().toISOString();
-    for (const P of L.pages) for (const e of P.errors) out.notes.push({ k: "pageerror " + P.label, v: e.slice(0, 400) });
+    /* Round 6: L.pages is emptied by closeAll (and pruned by closePage), so the old loop here recorded nothing: read every page opened */
+    for (const P of L.everPages) for (const e of P.errors) out.notes.push({ k: "pageerror " + P.label, v: e.slice(0, 400) });
+    if (FLAT_ON) {
+      const n = L.everPages.map((P) => P.label + ":" + (P.flatOn ? "" : "NOT INSTALLED ") + (P.flatN || 0));
+      const tot = L.everPages.reduce((a, P) => a + (P.flatN || 0), 0);
+      L.check("run", "flat text ranges in force (FLAT_RANGES=1): the aid is installed on all " + L.everPages.length + " pages and flattened " + tot + " text boxes", L.everPages.length > 0 && L.everPages.every((P) => P.flatOn) && tot > 0, { pages: n });
+    }
+    if (fo.pageErrors === "fail") {
+      const errs = L.everPages.flatMap((P) => P.errors.map((e) => P.label + ": " + e.split("\n")[0].slice(0, 300)));
+      L.check("run", "no uncaught page error in any of the run's " + L.everPages.length + " pages", errs.length === 0, { errors: errs.slice(0, 8), n: errs.length });
+    }
     fs.writeFileSync(path.join(OUT, (name || "result") + ".json"), JSON.stringify(out, null, 1));
     web.close(); try { server.close && server.close(); } catch (e) { /* closed */ }
     const bad = out.checks.filter((c) => !c.ok);

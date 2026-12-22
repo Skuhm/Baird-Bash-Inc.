@@ -1,10 +1,20 @@
 // T1-01. Drive the real touch handler. Stick input alone never draws the thumb control.
 // CHROMIUM_PATH=... node tests/rt/t1-stick.cjs [screenshot-directory]
 // BUILD=.../index.html selects an older build for a negative control.
+// FLAT_RANGES=1 (Round 6) gives every text range a width and no height, as the Round 5 retest's Roboto Bold did (tests/rt/flat-aid.cjs).
 "use strict";
 const fs = require("node:fs"), path = require("node:path");
 const { chromium } = require("playwright");
 const { AUDIT, faults } = require("./sign-audit.cjs");
+/* Round 6: FLAT_RANGES=1 runs both pages with text ranges that report no height (tests/rt/flat-aid.cjs, the retest's Roboto Bold);
+   each page must then show the condition was in force */
+const { FLAT_AID, FLAT_ON } = require("./flat-aid.cjs");
+async function flatOk(page, errors, tag) {
+  if (!FLAT_ON) return;
+  const n = await page.evaluate(() => window.__flatRanges || 0);
+  console.log((n > 0 ? "PASS" : "FAIL") + " " + tag + ": flat text ranges in force (" + n + " boxes reported with no height)");
+  if (!(n > 0)) errors.push(tag + " flat text ranges were not in force");
+}
 const root = path.resolve(__dirname, "../.."), out = process.argv[2];
 
 async function main() {
@@ -24,6 +34,7 @@ async function main() {
       if (url.includes("three.min.js")) return r.fulfill({ path: path.join(root, "lib/three.min.js") });
       return r.abort();
     });
+    if (FLAT_ON) await page.addInitScript(FLAT_AID);
     // Advance only by explicit game steps. Leave browser paints and touch events running.
     await page.addInitScript(() => {
       const raf = window.requestAnimationFrame.bind(window);
@@ -98,6 +109,7 @@ async function main() {
     await step(8);
     await check("restored", false, 2);
     if (await tipTop() !== home) errors.push("tip did not return");
+    await flatOk(page, errors, "Round 3 readings");
     await continuous(browser, html, errors);
     if (errors.length) throw Error(errors.join("\n"));
   } finally { await browser.close(); }
@@ -120,6 +132,7 @@ async function continuous(browser, html, errors) {
     if (url.includes("three.min.js")) return r.fulfill({ path: path.join(root, "lib/three.min.js") });
     return r.abort();
   });
+  if (FLAT_ON) await page.addInitScript(FLAT_AID);
   await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => f.name === "frame" ? 0 : raf(f); });
   await page.goto("http://localhost/");
   const ev = code => page.evaluate(c => window.__T.ev(c), code);
@@ -176,6 +189,7 @@ async function continuous(browser, html, errors) {
   const seq = counts.join(">");
   if (!/3>2>1>0/.test(seq) || !/0>.*3/.test(seq)) fail("the pad count did not go 3, 2, 1, 0 and back to 3: " + seq);
   if (!moved) fail("the hint was never moved clear of the held stick");
+  await flatOk(page, errors, "continuous");
   console.log((errors.some(e => e.startsWith("continuous")) ? "FAIL" : "PASS") + " continuous contact: " + reads.length + " readings, pad counts " + seq + ", hint moved clear in " + moved + " held readings");
   await page.close();
 }

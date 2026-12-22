@@ -70,7 +70,7 @@ const GOTO_LAMP = `(() => {
   const audit = async (P, n = 2) => { await frames(P, n); return J(P, AUDIT); };
   const Bag = () => ({ n: 0, bad: [], gates: 0, hints: 0, votes: 0, cues: 0, signs: 0, dups: 0 });
   const read = async (P, bag, tag, o = {}) => {
-    const r = await audit(P, o.frames);
+    const r = o.r || await audit(P, o.frames);   /* Round 6: o.r, a reading already taken (both co-op screens read at once) */
     /* on a walk, a service's screen that opened as the hero reached its mat ends the walk there (not a sign reading) */
     if (o.menuEnds && (r.state.menu.length || r.state.ui)) { bag.menus = (bag.menus | 0) + 1; r.menuHit = true; return r; }
     const f = faults(r, o); bag.n++;
@@ -78,6 +78,10 @@ const GOTO_LAMP = `(() => {
        earlier version reading under the Wager offer and under a co-op guest's Inspiration pick); a room reading also needs its exits */
     if (r.state.menu.length || (r.state.ui && !o.ui)) f.push("a menu is open over the screen: " + JSON.stringify(r.state));
     if (o.room && (!r.state.ex || !r.state.rd)) f.push("not a room-exit screen: " + JSON.stringify(r.state));
+    /* Round 6: a vote reading counts only while the vote is under way on that screen (the Round 5 retest's sequential readings outlived
+       the vote and read the next room or the Wager offer); a reading after it ended is missing coverage, a fault */
+    if (o.needVote && !r.vote) f.push("the vote is not showing at this reading: " + JSON.stringify(r.state));
+    if (o.needVote && r.vote && bag.left) bag.left.push((o.who || "?") + ":" + (/(\d+)\s*s\b/.exec(r.vote) || [, "?"])[1]);
     if (r.hint) bag.hints++; if (r.vote) bag.votes++; if (r.dup.length) bag.dups++;
     bag.gates = Math.max(bag.gates, r.gates.length); bag.cues += r.gates.filter((x) => x.mode === "cue").length; bag.signs += r.gates.filter((x) => x.mode === "sign").length;
     if (f.length) bag.bad.push(tag + ": " + f.join(" | "));
@@ -151,7 +155,11 @@ const GOTO_LAMP = `(() => {
      pressed on the hint's words when the hint shows (else low on the left), held still (no drag, so no hero leaves its place and the
      vote is unchanged), read three times with the stick showing, released. Returns how many readings had the stick held */
   const SPOT_JS = `(() => { const VW = innerWidth, VH = innerHeight, el = document.getElementById('hint'), rg = document.createRange(); rg.selectNodeContents(el);
-    const rs = [...rg.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5), on = el.classList.contains('on') && rs.length > 0;
+    /* Round 6: lines reported with a width but no height still locate the words (down the hint's own box), as do shown words with no box */
+    const eb = el.getBoundingClientRect(), all = [...rg.getClientRects()].filter(r => r.width > 0.5);
+    let rs = all.map(r => r.height > 0.5 ? r : { left: r.left, right: r.right, top: eb.top, bottom: eb.bottom });
+    if (!rs.length && /\S/.test(el.textContent) && eb.width > 0.5 && eb.height > 0.5) rs = [{ left: eb.left, right: eb.right, top: eb.top, bottom: eb.bottom }];
+    const on = el.classList.contains('on') && rs.length > 0;
     const mx = Math.min(LAY.stickMaxX, VW * 0.55) - 12, my = LAY.stickMinY + 12; let x = 70, y = VH - 110;
     if (on) { x = (Math.min(...rs.map(r => r.left)) + Math.max(...rs.map(r => r.right))) / 2; y = (Math.min(...rs.map(r => r.top)) + Math.max(...rs.map(r => r.bottom))) / 2; }
     return { x: Math.round(Math.max(30, Math.min(mx, x))), y: Math.round(Math.max(my, Math.min(VH - 30, y))), hint: on }; })()`;
@@ -166,6 +174,34 @@ const GOTO_LAMP = `(() => {
     return n;
   };
   const backTo = (P, h) => ev(P, `(() => { g.p.x = ${h.x}; g.p.z = ${h.z}; g.p.vx = g.p.vz = 0; return 1; })()`);
+  /* Testing 1 Round 6 (BBI-Testing-1-Round-5-Retest.md, "Retries and gaps"): during a shared vote both co-op screens are read at the same
+     moment (one reading each, taken together), and every reading must show the vote under way, so no reading can outlive the vote and
+     read the next stop, the next room or a Wager offer instead. Ordinary: three paired readings. Held: a thumb contact pressed on each
+     touch screen at once (on the hint's words when it shows, else low on the left), held still, three paired readings, released on both;
+     returns how many readings had the stick held on each screen (-1 for a desktop). */
+  const pairRead = async (H, G, bag, tag, seen) => {
+    const [rh, rg] = await Promise.all([audit(H), audit(G)]);
+    for (const [P, r, who] of [[H, rh, "host"], [G, rg, "guest"]]) { await read(P, bag, who + " " + tag, { r, needVote: true, who }); if (r.vote) seen[who]++; }
+    return [rh, rg];
+  };
+  const heldPair = async (H, G, bag, tag, seen) => {
+    const Ps = [[H, "host"], [G, "guest"]], on = {}, n = { host: -1, guest: -1 }, cdps = {}, spots = {};
+    for (const [P, who] of Ps) on[who] = await J(P, "document.documentElement.classList.contains('touch')");
+    for (const [P, who] of Ps) if (on[who]) { cdps[who] = await P.context().newCDPSession(P); spots[who] = await J(P, SPOT_JS); n[who] = 0; }
+    await Promise.all(Ps.filter(([, who]) => on[who]).map(([, who]) => cdps[who].send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: spots[who].x, y: spots[who].y }] })));
+    try {
+      for (let i = 0; i < 3; i++) {
+        const rs2 = await pairRead(H, G, bag, tag + " with held contacts " + i, seen);
+        for (const [k, [, who]] of Ps.entries()) { const r = rs2[k]; if (on[who] && r.hudNames.includes("stick")) n[who]++; if (on[who] && spots[who].hint && r.hudNames.includes("stick") && !r.hint) bag.bad.push(who + " " + tag + ": the hint was showing and is not shown while the stick is held"); }
+      }
+    } finally {
+      await Promise.all(Ps.filter(([, who]) => on[who]).map(([, who]) => cdps[who].send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })));
+      for (const who of Object.keys(cdps)) await cdps[who].detach().catch(() => {});
+    }
+    await sleep(200);
+    return { held: n, at: spots };
+  };
+
 
   try {
     for (const [w, h] of SIZES) {
@@ -389,17 +425,20 @@ const GOTO_LAMP = `(() => {
           const at0 = await J(H, "g.route ? g.route.at : null");   /* before any vote is cast (a vote with no majority ends on its own clock) */
           let F = Math.ceil(((await L.frame([H, G])) + 60) / 4) * 4;
           await L.atF([H, G], F, `{ const d = g.doors[${gi}], q = window.__RS.pls[0]; if (q && d) { q.x = d.x; q.z = -D - 1; q.vx = q.vz = 0; } }`);
-          const vote = Bag(); const seenV = { host: 0, guest: 0 };
+          const vote = Bag(); const seenV = { host: 0, guest: 0 }; vote.left = [];
           await until(async () => (await Promise.all([H, G].map((P) => J(P, "!!document.getElementById('voteBar').textContent")))).every(Boolean), 15000, "the vote line on both screens").catch(() => {});
           let chipsV = 0, hintV = 0;
-          for (let i = 0; i < 3; i++) for (const [P, who] of [[H, "host"], [G, "guest"]]) { const r = await read(P, vote, who + " gate vote " + i); if (r.vote) seenV[who]++; chipsV = Math.max(chipsV, r.chips.filter((c) => c.size > 0).length); if (r.hint) hintV++; }
-          const heldV = { host: await heldRead(H, vote, "host gate vote"), guest: await heldRead(G, vote, "guest gate vote") };
+          for (let i = 0; i < 3; i++) for (const r of await pairRead(H, G, vote, "gate vote " + i, seenV)) { chipsV = Math.max(chipsV, r.chips.filter((c) => c.size > 0).length); if (r.hint) hintV++; }
+          const ordV = vote.n;
+          const hp = await heldPair(H, G, vote, "gate vote", seenV), heldV = hp.held;
           note(tag + " gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)", heldV);
           check("T1-01", tag + ": during the gate vote, a held thumb contact on each touch screen shows the stick", [heldV.host, heldV.guest].every((n) => n === -1 || n === 3), heldV);
           note(tag + " gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing", { chips: chipsV, hint: hintV });
           await shot(H, "coop-" + hw + "-host-gate-vote"); await shot(G, "coop-" + hw + "-guest-gate-vote");
-          note(tag + " gate vote", { seen: seenV, text: await J(H, "document.getElementById('voteBar').textContent") });
-          verdict("T1-02", tag + ": a gate vote under way, the vote line showing on both screens: signs, pointers and chips clear of it, the hero and the HUD", vote, seenV.host > 0 && seenV.guest > 0, { seen: seenV });
+          note(tag + " gate vote", { seen: seenV, ordinary: ordV, readings: vote.n, secondsLeft: vote.left, heldAt: hp.at, text: await J(H, "document.getElementById('voteBar').textContent") });
+          /* Round 6: coverage: three ordinary paired readings and three held paired readings, every one with the vote under way on both screens */
+          verdict("T1-02", tag + ": a gate vote under way, the vote line showing on both screens at every paired reading (" + ordV + " ordinary, " + (vote.n - ordV) + " held; seconds left " + vote.left.join(" ") + "): signs, pointers and chips clear of it, the hero and the HUD",
+            vote, seenV.host === 6 && seenV.guest === 6 && ordV === 6 && vote.n === 12, { seen: seenV });
           /* resolution: the guest joins the host's gate; both browsers go to the same stop */
           F = Math.ceil(((await L.frame([H, G])) + 60) / 4) * 4;
           await L.atF([H, G], F, `{ const d = g.doors[${gi}], q = window.__RS.pls[1]; if (q && d) { q.x = d.x; q.z = -D - 1; q.vx = q.vz = 0; } }`);
@@ -425,15 +464,17 @@ const GOTO_LAMP = `(() => {
           const r0 = await J(H, "({ area: g.area, step: g.areaStep | 0, room: g.areaRoom })");   /* before any vote is cast */
           F = Math.ceil(((await L.frame([H, G])) + 60) / 4) * 4;
           await L.atF([H, G], F, `{ const d = g.rdoors && g.rdoors[${di}], q = window.__RS.pls[0]; if (q && d) { q.x = d.x; q.z = d.z; q.vx = q.vz = 0; } }`);
-          const dv = Bag(); const seenD = { host: 0, guest: 0 };
+          const dv = Bag(); const seenD = { host: 0, guest: 0 }; dv.left = [];
           await until(async () => (await Promise.all([H, G].map((P) => J(P, "!!document.getElementById('voteBar').textContent")))).every(Boolean), 15000, "the door vote line on both screens").catch(() => {});
-          for (let i = 0; i < 3; i++) for (const [P, who] of [[H, "host"], [G, "guest"]]) { const r = await read(P, dv, who + " door vote " + i); if (r.vote) seenD[who]++; }
-          const heldD = { host: await heldRead(H, dv, "host door vote"), guest: await heldRead(G, dv, "guest door vote") };
+          for (let i = 0; i < 3; i++) await pairRead(H, G, dv, "door vote " + i, seenD);
+          const ordD = dv.n;
+          const hd = await heldPair(H, G, dv, "door vote", seenD), heldD = hd.held;
           note(tag + " door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)", heldD);
           check("T1-01", tag + ": during the door vote, a held thumb contact on each touch screen shows the stick", [heldD.host, heldD.guest].every((n) => n === -1 || n === 3), heldD);
           await shot(H, "coop-" + hw + "-host-door-vote"); await shot(G, "coop-" + hw + "-guest-door-vote");
-          note(tag + " door vote", { seen: seenD, text: await J(G, "document.getElementById('voteBar').textContent") });
-          verdict("T1-02", tag + ": a door vote under way, the vote line showing on both screens: room signs and pointers clear of it, the hero and the HUD", dv, seenD.host > 0 && seenD.guest > 0, { seen: seenD });
+          note(tag + " door vote", { seen: seenD, ordinary: ordD, readings: dv.n, secondsLeft: dv.left, heldAt: hd.at, text: await J(G, "document.getElementById('voteBar').textContent") });
+          verdict("T1-02", tag + ": a door vote under way, the vote line showing on both screens at every paired reading (" + ordD + " ordinary, " + (dv.n - ordD) + " held; seconds left " + dv.left.join(" ") + "): room signs and pointers clear of it, the hero and the HUD",
+            dv, seenD.host === 6 && seenD.guest === 6 && ordD === 6 && dv.n === 12, { seen: seenD });
           F = Math.ceil(((await L.frame([H, G])) + 60) / 4) * 4;
           await L.atF([H, G], F, `{ const d = g.rdoors && g.rdoors[${di}], q = window.__RS.pls[1]; if (q && d) { q.x = d.x; q.z = d.z; q.vx = q.vz = 0; } }`);
           await until(async () => (await Promise.all([H, G].map((P) => J(P, "!g.exitOpen && !(g.trans > 0)")))).every(Boolean), 40000, "both in the next room").catch(() => {});
@@ -446,6 +487,6 @@ const GOTO_LAMP = `(() => {
       }
     }
   } catch (e) { check("run", "could not finish: " + String(e && e.stack || e).slice(0, 500), false, null); }
-  const bad = await L.finish("t1-signs");
+  const bad = await L.finish("t1-signs", { pageErrors: "fail" });   /* Round 6: a page error fails the run */
   process.exit(bad ? 1 : 0);
 })();

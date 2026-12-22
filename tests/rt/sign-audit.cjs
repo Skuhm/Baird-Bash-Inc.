@@ -16,6 +16,12 @@
 // covers the HUD, the hint, the vote line and the network line cover neither each other nor the rest of the HUD (hudOv, Round 2
 // after the rendered screens were inspected), nothing leaves the screen, no sign's or pointer's words are cut off, every gate is represented, and on a touch
 // screen no pointer sits in the lowest quarter (the thumbs' band).
+// Round 6: a text's box no longer depends on the browser reporting its lines' heights. The Round 5 retest's Chromium reported the
+// hint's lines (machine Roboto Bold) with their widths but no height while painting the words, so an audit that kept only boxes with
+// a height dropped the hint and found nothing under the held stick. A line reported with a width but no height now counts across its
+// measured width and, down, over its element's own box and a font size above and a third below the point reported; words that are
+// shown but report no box at all count as their element's box. The result lists such texts in `flat` (name, lines reported flat), so a
+// caller can require or reject that condition, and `empty` lists shown text elements that have words but no box of any kind.
 "use strict";
 
 const AUDIT = `(() => {
@@ -23,10 +29,16 @@ const AUDIT = `(() => {
   const R = (b) => ({ l: b.left, t: b.top, r: b.right, b: b.bottom });
   const opa = (el) => { let o = 1; for (let e = el; e && e !== document.documentElement; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return 0; o *= +cs.opacity; } return o; };
   const shown = (el) => !!el && el.isConnected && el.getClientRects().length > 0 && opa(el) > 0.05;
-  const textBox = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); const rs = [...rg.getClientRects()].filter(r => r.width > 0.5 && r.height > 0.5);
-    if (!rs.length) return null; return { l: Math.min(...rs.map(r => r.left)), t: Math.min(...rs.map(r => r.top)), r: Math.max(...rs.map(r => r.right)), b: Math.max(...rs.map(r => r.bottom)) }; };
+  const flat = [], empty = [];
+  const textBox = (el, name) => { const rg = document.createRange(); rg.selectNodeContents(el); const all = [...rg.getClientRects()].filter(r => r.width > 0.5), rs = all.filter(r => r.height > 0.5), fl = all.filter(r => !(r.height > 0.5));
+    let b = rs.length ? { l: Math.min(...rs.map(r => r.left)), t: Math.min(...rs.map(r => r.top)), r: Math.max(...rs.map(r => r.right)), b: Math.max(...rs.map(r => r.bottom)) } : null;
+    const eb = el.getBoundingClientRect(), fs = parseFloat(getComputedStyle(el).fontSize) || 13;
+    if (fl.length) { flat.push(name + ':' + fl.length); const fb = { l: Math.min(...fl.map(r => r.left)), r: Math.max(...fl.map(r => r.right)), t: Math.min(eb.top, Math.min(...fl.map(r => r.top)) - fs), b: Math.max(eb.bottom, Math.max(...fl.map(r => r.top)) + fs / 3) };
+      b = b ? { l: Math.min(b.l, fb.l), t: Math.min(b.t, fb.t), r: Math.max(b.r, fb.r), b: Math.max(b.b, fb.b) } : fb; }
+    if (!b && /\S/.test(el.textContent)) { if (eb.width > 0.5 && eb.height > 0.5) { flat.push(name + ':no boxes'); b = R(eb); } else empty.push(name); }
+    return b; };
   const hud = [];
-  const addEl = (name, el, text) => { if (!shown(el)) return; const b = text ? textBox(el) : R(el.getBoundingClientRect()); if (b && b.r - b.l > 0.5 && b.b - b.t > 0.5) hud.push(Object.assign({ name }, b)); };
+  const addEl = (name, el, text) => { if (!shown(el)) return; const b = text ? textBox(el, name) : R(el.getBoundingClientRect()); if (b && b.r - b.l > 0.5 && b.b - b.t > 0.5) hud.push(Object.assign({ name }, b)); };
   const Q = (s) => document.querySelector(s), QA = (s) => [...document.querySelectorAll(s)];
   addEl('health', Q('#hpbar')); addEl('gold', Q('#gold'), 1); addEl('score', Q('#score'), 1); addEl('stars', Q('#stars'), 1); addEl('pause', Q('#pauseBtn'));
   QA('#charms > *').forEach((e, i) => addEl('charm' + i, e)); addEl('readout', Q('#readout'), 1);
@@ -103,7 +115,7 @@ const AUDIT = `(() => {
   const menu = ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'personnel', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].filter(id => { const e = document.getElementById(id); return e && !e.classList.contains('hidden') && e.getClientRects().length > 0; });
   const state = { sc: g.scene, ui: g.ui || null, menu, tr: Math.round((g.trans || 0) * 100) / 100, rd: g.rdoors ? g.rdoors.length : 0, ex: !!g.exitOpen, area: g.area || null };
   return { state, vw: VW, vh: VH, touch, ov, hero: heroHit, hud: hudHit, hudOv, outside, clipped, thumbs, gates, dup, chips, code, n: items.length, hb: hb && [hb.l, hb.t, hb.r, hb.b].map(Math.round),
-    hint: shown(hintEl) ? hintEl.textContent : '', vote: shown(voteEl) ? voteEl.textContent : '', hudNames: hud.map(h => h.name), dials: typeof secPuzzleHere === 'function' && !!secPuzzleHere('dials'),
+    flat, empty, hint: shown(hintEl) ? hintEl.textContent : '', vote: shown(voteEl) ? voteEl.textContent : '', hudNames: hud.map(h => h.name), dials: typeof secPuzzleHere === 'function' && !!secPuzzleHere('dials'),
     items: items.map(i => i.k + ':' + i.name + '@' + [i.l, i.t, i.r, i.b].map(Math.round).join(',')) };
 })()`;
 

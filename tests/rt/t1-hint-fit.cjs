@@ -27,15 +27,35 @@
 //           machine, may never walk the pads out of view: its pad counts are recorded, not required)
 //   dials   a dial crossroads at 568x320 with Noto Sans Bold and the game's longest hint shown (aid): the dial chips' sizes and
 //           places with the hint moved are the same as with the hint hidden under the same held contact
+//   flat    (Round 6, BBI-Testing-1-Round-5-Retest.md "OPEN · Painted hint missing from the layout calculation") the retest's contact
+//           where the browser reports the hint's lines with their widths but no height while the words are painted. Three ways:
+//           machine Roboto (fontconfig pointed at Roboto Bold, as the retest machine's default: the same four line widths 152.39,
+//           139.75, 124.77 and 98.45 px) with real line boxes; the same with a test aid that makes every text range report its width
+//           at its baseline with no height (exactly the retest's rectangles: y 162, 177, 192, 207, height 0); and Roboto Bold served
+//           with ascent-override, descent-override 0 % and line-gap-override 115 %, so this Chromium itself measures zero-height
+//           lines from the face's own metrics (no aid). Also the longest hint at 130 % with the aid, and the game's longest hint in
+//           each machine font (DejaVu Sans Bold, Liberation Sans Bold, Roboto Bold, with and without the aid) at 480x320, 568x320,
+//           720x400 and 360x740. Before counting, each run must establish its condition: the hint is shown; its words are painted
+//           (found in the screen's pixels: tests/rt/paint.cjs compares the frame with the hint shown and hidden); in the flat runs
+//           every line is reported with no height; and at the first press the hint's own box lies under the centred stick. Without
+//           these the check fails and is never counted as passed. The painted words are then checked at the press, far drag, return,
+//           release and higher press: never under the stick's base or knob, and inside the box the readings use
+//   sizes   machine fonts at more sizes (in flat, see above)
 // Each held reading fails when: the hint is not shown, or its words, size, weight, colour, opacity or shadow differ from before the
 // contact; its words leave the screen or touch the stick's base or knob, any other thumb control, the HUD, the network or vote line,
 // a sign, a chip or (when moved) the hero; or the sign audit finds any other fault. Each release must put the hint back in its own
 // place and width (no transform, no width, the same box as before the contact).
-// Run: NODE_PATH=... CHROMIUM_PATH=... [BUILD=<index.html>] [ONLY=exact,fonts,grid,walk,dials] [WALK=568x320,...] node tests/rt/t1-hint-fit.cjs <outdir>
+// Every scenario fails on any page error (pageerror) in its pages, even when every reading is clean.
+// Machine fonts: the test writes its own fontconfig files under <outdir> (Roboto from @fontsource/roboto; DejaVu Sans and Liberation
+// Sans from the machine, /usr/share/fonts) and launches a separate browser for each, with FONTCONFIG_FILE set for that browser only.
+// A machine font this computer lacks fails its check (unavailable coverage is never counted as passed).
+// Run: NODE_PATH=... CHROMIUM_PATH=... [BUILD=<index.html>] [ONLY=exact,fonts,grid,walk,dials,flat] [WALK=568x320,...] node tests/rt/t1-hint-fit.cjs <outdir>
 "use strict";
 const fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
 const { AUDIT, faults } = require("./sign-audit.cjs");
+const { painted } = require("./paint.cjs");
+const { execFileSync } = require("child_process");
 const root = path.resolve(__dirname, "../..");
 const OUT = process.argv[2] || "/tmp/rt-t1-hint-fit";
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
@@ -43,7 +63,8 @@ const want = (k) => !ONLY || ONLY.includes(k);
 fs.mkdirSync(OUT, { recursive: true });
 const html = fs.readFileSync(process.env.BUILD || path.join(root, "index.html"));
 const fontDir = (pkg) => path.join(path.dirname(require.resolve(pkg + "/package.json")), "files");
-const FONTS = { noto: (w) => path.join(fontDir("@fontsource/noto-sans"), "noto-sans-latin-" + w + "-normal.woff2"), rubik: (w) => path.join(fontDir("@fontsource/rubik"), "rubik-latin-" + w + "-normal.woff2") };
+const FONTS = { noto: (w) => path.join(fontDir("@fontsource/noto-sans"), "noto-sans-latin-" + w + "-normal.woff2"), rubik: (w) => path.join(fontDir("@fontsource/rubik"), "rubik-latin-" + w + "-normal.woff2"),
+  roboto: (w, ext = "woff2") => path.join(fontDir("@fontsource/roboto"), "roboto-latin-" + w + "-normal." + ext) };
 /* a variant: the face files for the page's 500, 800 and 900 weights, and any @font-face descriptors */
 const VARIANTS = {
   system: null,
@@ -54,6 +75,40 @@ const VARIANTS = {
   "noto+130": { file: { 500: FONTS.noto(500), 800: FONTS.noto(700), 900: FONTS.noto(700) }, desc: "size-adjust:130%;" },
   "noto+tall": { file: { 500: FONTS.noto(500), 800: FONTS.noto(700), 900: FONTS.noto(700) }, desc: "line-gap-override:45%;" },
 };
+/* Round 6: Roboto Bold whose ascent and descent are zero (its lines stay about 15 px apart): Chromium then measures every line of the
+   hint with no height while painting the words, from the face's own metrics. Not in the fonts list (the flat scenario runs it) */
+const ZERO = { "roboto-zero": { file: { 500: FONTS.roboto(500), 800: FONTS.roboto(700), 900: FONTS.roboto(700) }, desc: "ascent-override:0%;descent-override:0%;line-gap-override:115%;" } };
+/* Round 6: machine fonts, each in a browser of its own whose fontconfig maps system-ui and sans-serif to it (the page's web font is not
+   served, so the hint falls back through system-ui and Roboto as on the retest machine) */
+const MACHINE = {
+  roboto: { family: "Roboto", files: [FONTS.roboto(400, "woff"), FONTS.roboto(700, "woff")], want: /^Roboto-Bold/ },
+  dejavu: { family: "DejaVu Sans", files: [], want: /^DejaVuSans-Bold/ },
+  liberation: { family: "Liberation Sans", files: [], want: /^LiberationSans-Bold/ },
+};
+function fcConf(name) {
+  const m = MACHINE[name], dir = path.join(OUT, "fc-" + name), fdir = path.join(dir, "fonts");
+  fs.mkdirSync(fdir, { recursive: true });
+  for (const f of m.files) fs.copyFileSync(f, path.join(fdir, path.basename(f)));
+  const alias = (fam, mode) => '<match target="pattern"><test qual="any" name="family"><string>' + fam + '</string></test><edit name="family" mode="' + mode + '" binding="strong"><string>' + m.family + "</string></edit></match>";
+  fs.writeFileSync(path.join(dir, "fonts.conf"), '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include><dir>' + fdir + "</dir><cachedir>" + path.join(dir, "cache") + "</cachedir>" +
+    alias("system-ui", "assign") + alias("sans-serif", "prepend") + alias("sans", "prepend") + "</fontconfig>");
+  let have = "";
+  try { have = execFileSync("fc-match", [m.family + ":bold"], { env: Object.assign({}, process.env, { FONTCONFIG_FILE: path.join(dir, "fonts.conf") }) }).toString(); } catch (e) { have = "fc-match failed: " + e.message; }
+  return { file: path.join(dir, "fonts.conf"), have, ok: have.includes('"' + m.family + '"') };
+}
+const BROWSERS = {};
+const ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+async function browserFor(fc) {
+  if (!BROWSERS[fc]) {
+    const env = Object.assign({}, process.env); delete env.FONTCONFIG_FILE;
+    const f = fc ? fcConf(fc) : null; if (f) env.FONTCONFIG_FILE = f.file;
+    BROWSERS[fc] = { fc: f, b: await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || process.env.CHROME_PATH, args: ARGS, env: fc ? env : process.env }) };
+  }
+  return BROWSERS[fc];
+}
+/* Round 6 test aid (the flat runs): every text range reports each box with its width, at its baseline, with no height, as the retest's
+   Chromium did with Roboto Bold (tests/rt/flat-aid.cjs). Installed before the page's own scripts */
+const { FLAT_AID } = require("./flat-aid.cjs");
 const LONG = [
   "One tile per beat: swipe (or press an arrow key) as the markers meet. The small ticks are half beats: one extra move fits there. Walk into a foe to hit it.",
   "Hit it and it leaks oil; oiled, fire cracks its armour. Wet, a shock stuns it. Its charge stops dead at pits and cover.",
@@ -66,11 +121,20 @@ const record = { started: new Date().toISOString(), build: process.env.BUILD || 
 /* the hint's words as drawn, the stick, the thumb controls, its look, and the sign audit, in one reading */
 const READ = `(() => {
   const el = document.getElementById('hint'), rg = document.createRange(); rg.selectNodeContents(el);
-  const rs = [...rg.getClientRects()].filter(q => q.width > 0.5 && q.height > 0.5), rows = [...new Set(rs.map(q => Math.round(q.top)))];
-  const box = rs.length ? { l: Math.min(...rs.map(q => q.left)), t: Math.min(...rs.map(q => q.top)), r: Math.max(...rs.map(q => q.right)), b: Math.max(...rs.map(q => q.bottom)) } : null;
-  const cs = getComputedStyle(el), on = (id) => { const e = document.getElementById(id); if (!e.classList.contains('on')) return null; const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; };
+  const all = [...rg.getClientRects()].filter(q => q.width > 0.5), rs = all.filter(q => q.height > 0.5), fl = all.filter(q => !(q.height > 0.5));
+  const rows = [...new Set(rs.map(q => Math.round(q.top)).concat(fl.map(q => 'f' + Math.round(q.top))))];
+  const cs = getComputedStyle(el), fsz = parseFloat(cs.fontSize) || 13, eb = el.getBoundingClientRect();
+  let box = rs.length ? { l: Math.min(...rs.map(q => q.left)), t: Math.min(...rs.map(q => q.top)), r: Math.max(...rs.map(q => q.right)), b: Math.max(...rs.map(q => q.bottom)) } : null;
+  /* Round 6: lines reported with a width but no height (painted all the same): their widths across; down, the element's own box and a
+     font size above, a third below, each point reported (this test's own measure, not the game's) */
+  if (fl.length) { const fb = { l: Math.min(...fl.map(q => q.left)), r: Math.max(...fl.map(q => q.right)), t: Math.min(eb.top, Math.min(...fl.map(q => q.top)) - fsz), b: Math.max(eb.bottom, Math.max(...fl.map(q => q.top)) + fsz / 3) };
+    box = box ? { l: Math.min(box.l, fb.l), t: Math.min(box.t, fb.t), r: Math.max(box.r, fb.r), b: Math.max(box.b, fb.b) } : fb; }
+  const noBoxes = !all.length && /\S/.test(el.textContent) && eb.width > 0.5 && eb.height > 0.5;
+  if (!box && noBoxes) box = { l: eb.left, t: eb.top, r: eb.right, b: eb.bottom };
+  const on = (id) => { const e = document.getElementById(id); if (!e.classList.contains('on')) return null; const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; };
   let shownOpa = 1; for (let e = el; e && e !== document.documentElement; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden') shownOpa = 0; shownOpa *= +c.opacity; }
-  return { text: el.textContent, on: el.classList.contains('on'), shown: shownOpa > 0.05 && !!box, box, lines: rows.length, tf: el.style.transform || '', width: el.style.width || '',
+  return { text: el.textContent, on: el.classList.contains('on'), shown: shownOpa > 0.05 && !!box, box, lines: rows.length, flat: fl.length, measured: rs.length, noBoxes,
+    el: { l: eb.left, t: eb.top, r: eb.right, b: eb.bottom }, tf: el.style.transform || '', width: el.style.width || '',
     look: [cs.fontSize, cs.fontWeight, cs.fontFamily, cs.color, cs.textShadow, cs.letterSpacing, cs.lineHeight, cs.opacity].join(' | '),
     base: on('stickBase'), knob: on('stickKnob'), vw: innerWidth, vh: innerHeight };
 })()`;
@@ -78,10 +142,11 @@ const ov = (a, b) => !!(a && b) && a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b -
 const R2 = (b) => b && [b.l, b.t, b.r, b.b].map((v) => Math.round(v * 100) / 100);
 
 async function boot(browser, o) {
+  if (o.fc) browser = (await browserFor(o.fc)).b;
   const ctx = await browser.newContext({ viewport: { width: o.w, height: o.h }, isMobile: o.touch !== false, hasTouch: o.touch !== false });
   const page = await ctx.newPage();
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
-  const V = VARIANTS[o.font];
+  const V = VARIANTS[o.font] || ZERO[o.font] || null;
   await page.route("**/*", (r) => {
     const u = r.request().url();
     if (u === "http://localhost/") return r.fulfill({ body: html, contentType: "text/html" });
@@ -94,6 +159,7 @@ async function boot(browser, o) {
     return r.abort();
   });
   await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (f.name === "frame" ? 0 : raf(f)); });
+  if (o.flat) await page.addInitScript(FLAT_AID);
   await page.goto("http://localhost/");
   await page.evaluate(() => document.fonts.ready);
   const ev = (c) => page.evaluate((x) => window.__T.ev(x), c);
@@ -140,7 +206,18 @@ async function reading(B, ctx, tag, n, o = {}) {
   for (const it of a.items) { const m = /@(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$/.exec(it); if (m && ov(h.box, { l: +m[1], t: +m[2], r: +m[3], b: +m[4] })) f.push("the hint and " + it + " overlap"); }
   if (!held && ctx.ref && (h.tf || h.width || JSON.stringify(R2(h.box)) !== JSON.stringify(R2(ctx.ref.box)))) f.push("released, the hint is not back in its own place and width: " + JSON.stringify({ tf: h.tf, width: h.width, box: R2(h.box), own: R2(ctx.ref.box) }));
   if (o.held !== undefined && held !== o.held) f.push("the stick is " + (held ? "shown" : "not shown") + ", expected " + (o.held ? "shown" : "not shown"));
-  const row = { tag, held, lines: h.lines, box: R2(h.box), base: R2(h.base), knob: R2(h.knob), tf: h.tf, width: h.width, hero: a.hb, faults: f };
+  /* Round 6: the words where they are painted (screen pixels, not text geometry) */
+  let pb = null;
+  if (o.paint) {
+    pb = await painted(B.page, "#hint");
+    if (!pb) f.push("the hint's words are not painted anywhere on the screen");
+    else {
+      if (held && (ov(pb, h.base) || ov(pb, h.knob))) f.push("the held stick covers the painted words: painted " + JSON.stringify(R2(pb)) + " base " + JSON.stringify(R2(h.base)) + " knob " + JSON.stringify(R2(h.knob)));
+      const g3 = h.box && { l: h.box.l - 3, t: h.box.t - 3, r: h.box.r + 3, b: h.box.b + 3 };
+      if (!g3 || pb.l < g3.l || pb.t < g3.t || pb.r > g3.r || pb.b > g3.b) f.push("the painted words " + JSON.stringify(R2(pb)) + " lie outside the measured box " + JSON.stringify(R2(h.box)));
+    }
+  }
+  const row = { tag, held, lines: h.lines, flat: h.flat, measured: h.measured, box: R2(h.box), el: R2(h.el), paint: pb && R2(pb), base: R2(h.base), knob: R2(h.knob), tf: h.tf, width: h.width, hero: a.hb, hudFlat: a.flat, faults: f };
   ctx.rows.push(row);
   if (f.length) ctx.bad.push(tag + ": " + f.join(" | "));
   if (o.shot) await B.page.screenshot({ path: path.join(OUT, o.shot + ".png") });
@@ -148,20 +225,21 @@ async function reading(B, ctx, tag, n, o = {}) {
 }
 const Ctx = (name) => ({ name, rows: [], bad: [], sep: [], ref: null, ownOff: false });
 /* the retest's contact: press (86,186), hold, far drag, back without lifting, release; press (86,170), release */
-async function retestContact(B, ctx, sz, tagp, shots) {
-  await B.touch("touchStart", 86, 186);
+async function retestContact(B, ctx, sz, tagp, shots, paint, pts) {
+  const P = pts || { press: [86, 186], far: [236, 146], back: [86, 216], higher: [86, 170] };
+  await B.touch("touchStart", P.press[0], P.press[1]);
   let r = null;
-  for (let i = 0; i < 6; i++) r = await reading(B, ctx, tagp + "press " + i, 1, { held: true, noGates: true, shot: shots && i === 5 ? "press-" + sz : null });
+  for (let i = 0; i < 6; i++) r = await reading(B, ctx, tagp + "press " + i, 1, { held: true, noGates: true, paint: paint && i === 5, shot: shots && i === 5 ? "press-" + sz : null });
   const press = r;
-  await B.touch("touchMove", 236, 146);
-  for (let i = 0; i < 6; i++) await reading(B, ctx, tagp + "far " + i, 1, { held: true, noGates: true, shot: shots && i === 5 ? "far-" + sz : null });
-  await B.touch("touchMove", 86, 216);
-  for (let i = 0; i < 6; i++) r = await reading(B, ctx, tagp + "return " + i, 1, { held: true, noGates: true, shot: shots && i === 5 ? "return-" + sz : null });
+  await B.touch("touchMove", P.far[0], P.far[1]);
+  for (let i = 0; i < 6; i++) await reading(B, ctx, tagp + "far " + i, 1, { held: true, noGates: true, paint: paint && i === 5, shot: shots && i === 5 ? "far-" + sz : null });
+  await B.touch("touchMove", P.back[0], P.back[1]);
+  for (let i = 0; i < 6; i++) r = await reading(B, ctx, tagp + "return " + i, 1, { held: true, noGates: true, paint: paint && i === 5, shot: shots && i === 5 ? "return-" + sz : null });
   const ret = r;
   await B.touch("touchEnd");
-  for (let i = 0; i < 3; i++) await reading(B, ctx, tagp + "release " + i, 1, { held: false, noGates: true, shot: shots && i === 2 ? "release-" + sz : null });
-  await B.touch("touchStart", 86, 170);
-  for (let i = 0; i < 4; i++) await reading(B, ctx, tagp + "higher press " + i, 1, { held: true, noGates: true, shot: shots && i === 3 ? "higher-" + sz : null });
+  for (let i = 0; i < 3; i++) await reading(B, ctx, tagp + "release " + i, 1, { held: false, noGates: true, paint: paint && i === 2, shot: shots && i === 2 ? "release-" + sz : null });
+  await B.touch("touchStart", P.higher[0], P.higher[1]);
+  for (let i = 0; i < 4; i++) await reading(B, ctx, tagp + "higher press " + i, 1, { held: true, noGates: true, paint: paint && i === 3, shot: shots && i === 3 ? "higher-" + sz : null });
   await B.touch("touchEnd");
   for (let i = 0; i < 3; i++) await reading(B, ctx, tagp + "released again " + i, 1, { held: false, noGates: true });
   return { press, ret };
@@ -175,7 +253,7 @@ function condition(ref, press, aboveLimit) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || process.env.CHROME_PATH, args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || process.env.CHROME_PATH, args: ARGS });
   try {
     /* ============ exact: the retest's reproduction, four lines in Noto Sans Bold ============ */
     if (want("exact")) {
@@ -207,9 +285,10 @@ function condition(ref, press, aboveLimit) {
         const B = await boot(browser, { w: 568, h: 320, font: c.font });
         await toBarrage(B);
         if (c.text) await B.ev("(() => { const e = document.getElementById('hint'); e.textContent = " + JSON.stringify(c.text) + "; e.classList.add('on'); return 1; })()");
-        const fonts = await B.fonts(), ctx = Ctx(name);
+        const ctx = Ctx(name);
         ctx.ownOff = await B.ev("(() => { const e = document.getElementById('hint'), rg = document.createRange(); rg.selectNodeContents(e); return [...rg.getClientRects()].some(q => q.height > 0.5 && q.bottom > innerHeight); })()");
         const before = await reading(B, ctx, "before", 1, { held: false, noGates: true, settle: 500 });
+        const fonts = await B.fonts();   /* Round 6: read after the first reading, once a replaced text has been laid out and drawn (it was read before, and a longer hint's faces could come back empty) */
         ctx.ref = before.h;
         const { press, ret } = await retestContact(B, ctx, "568x320-" + c.font.replace(/\W/g, "") + (c.text ? "-long" + (LONG.indexOf(c.text) + 1) : ""), "", false);
         const fit = ctx.rows.filter((r) => r.held && r.width).length;
@@ -219,6 +298,57 @@ function condition(ref, press, aboveLimit) {
           (ctx.ownOff ? "; with no stick held its own place leaves the screen (" + ctx.sep.length + " readings): a separate finding, not counted here" : ""),
           ctx.bad.length === 0 && B.errors.length === 0 && press.h.text === before.h.text && ret.h.text === before.h.text, { faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors });
         await B.close();
+      }
+    }
+    /* ============ flat (Round 6): words painted, lines reported with no height ============ */
+    if (want("flat")) {
+      const lineRects = (B) => B.ev("JSON.stringify((() => { const rg = document.createRange(); rg.selectNodeContents(document.getElementById('hint')); return [...rg.getClientRects()].map(q => [q.left, q.top, q.width, q.height].map(v => Math.round(v * 100) / 100)); })())").then(JSON.parse);
+      const runFlat = async (c) => {
+        const name = c.name, sz = c.w + "x" + c.h;
+        let fcInfo = null;
+        if (c.fc) { const bf = await browserFor(c.fc); fcInfo = bf.fc; if (!fcInfo.ok) { check("T1-01", "flat " + name + ": the machine font " + MACHINE[c.fc].family + " is available to the browser", false, fcInfo); return; } }
+        const B = await boot(browser, { w: c.w, h: c.h, font: c.font || "system", fc: c.fc, flat: c.flat });
+        const st = await toBarrage(B);
+        const texts = c.texts || [null];
+        for (const [ti, text] of texts.entries()) {
+          const tname = name + (text ? ", longer hint " + (LONG.indexOf(text) + 1) : "");
+          if (text) await B.ev("(() => { const e = document.getElementById('hint'); e.textContent = " + JSON.stringify(text) + "; e.classList.add('on'); return 1; })()");
+          const ctx = Ctx("flat " + tname);
+          ctx.ownOff = await B.ev("(() => { const e = document.getElementById('hint'), q = e.getBoundingClientRect(); return q.bottom > innerHeight || q.right > innerWidth; })()");
+          const rects = await lineRects(B);
+          const before = await reading(B, ctx, "before", 1, { held: false, noGates: true, settle: 500, paint: true, shot: ti === 0 && c.shot ? "flat-" + c.shot + "-before" : null });
+          const fonts = await B.fonts();   /* after a reading: a new text reports its faces once it has been laid out and drawn */
+          ctx.ref = before.h;
+          const { press, ret } = await retestContact(B, ctx, "flat-" + (c.shot || sz), "", ti === 0 && !!c.shot, true, c.pts);
+          const aid = await B.ev("window.__flatRanges === undefined ? -1 : window.__flatRanges");
+          /* the condition, established before anything is counted */
+          const cond = { fonts, lines: before.h.lines, flat: before.h.flat, measured: before.h.measured, rects, painted: before.row.paint, own: R2(before.h.box), element: R2(before.h.el), basePress: R2(press.h.base), aid,
+            shown: before.h.on && before.h.shown, underStick: ov(before.h.el, press.h.base) || ov(before.h.box, press.h.base) };
+          const okFont = !c.want || fonts.some((f) => c.want.test(f));
+          const okFlat = c.expectFlat ? before.h.flat >= before.h.lines && before.h.measured === 0 && before.h.flat > 0 : before.h.flat === 0 && before.h.measured > 0;
+          const okCond = okFont && cond.shown && !!before.row.paint && okFlat && (c.underStick === false || cond.underStick) && (c.flat ? aid > 0 : aid === -1);
+          record.runs.push({ scenario: "flat", size: sz, case: tname, fc: c.fc || null, fcMatch: fcInfo && fcInfo.have, font: c.font || "system", aid: !!c.flat, state: st, condition: cond, separate: ctx.sep, rows: ctx.rows });
+          check("T1-01", "flat " + sz + " " + tname + ": condition established before counting (" + fonts.join(", ") + "; " + before.h.lines + " lines, " + before.h.flat + " reported with no height, " + before.h.measured + " measured; words painted at " + JSON.stringify(before.row.paint) +
+            "; own box " + JSON.stringify(cond.own) + (c.underStick === false ? "" : " under the centred stick " + JSON.stringify(cond.basePress)) + (c.flat ? "; aid flattened " + aid + " boxes" : "; no aid") + ")", okCond, cond);
+          const heldRows = ctx.rows.filter((r) => r.held), paintRows = ctx.rows.filter((r) => r.paint);
+          check("T1-01", "flat " + sz + " " + tname + ": the retest's contact, the held stick never covers the hint, measured or painted, and the screen has no fault (" + ctx.rows.length + " readings, " + heldRows.length + " held, " + paintRows.length + " painted readings)",
+            okCond && ctx.bad.length === 0 && B.errors.length === 0 && heldRows.length === 22 && paintRows.length === 6 && press.h.text === before.h.text && ret.h.text === before.h.text, { faults: ctx.bad.slice(0, 6), nBad: ctx.bad.length, errors: B.errors });
+          if (ctx.sep.length) log("note separate finding (S-01, not part of this repair): flat " + tname + ": " + ctx.sep.length + " readings with no stick held where the hint's own place leaves the screen, e.g. " + ctx.sep[0]);
+        }
+        check("T1-01", "flat " + sz + " " + name + ": no page error", B.errors.length === 0, B.errors);
+        await B.close();
+      };
+      const L568 = { press: [86, 186], far: [236, 146], back: [86, 216], higher: [86, 170] };
+      /* the retest's three ways at 568x320, then the longest hint at 130 % with flat boxes */
+      await runFlat({ name: "machine Roboto Bold, real line boxes", w: 568, h: 320, fc: "roboto", want: MACHINE.roboto.want, expectFlat: false, shot: "roboto" });
+      await runFlat({ name: "machine Roboto Bold, flat line boxes (aid)", w: 568, h: 320, fc: "roboto", flat: true, want: MACHINE.roboto.want, expectFlat: true, shot: "roboto-aid" });
+      await runFlat({ name: "Roboto Bold served with zero ascent and descent (no aid)", w: 568, h: 320, font: "roboto-zero", want: /Roboto-Bold \(served\)/, expectFlat: true, shot: "roboto-zero" });
+      await runFlat({ name: "Noto Sans at 130 %, flat line boxes (aid)", w: 568, h: 320, font: "noto+130", flat: true, expectFlat: true, texts: [LONG[0]], underStick: false });
+      /* machine fonts at more sizes, the room's hint and the game's two longest (the retest's extra matrix) */
+      const SIZES = [[480, 320, L568], [568, 320, L568], [720, 400, L568], [360, 740, { press: [86, 500], far: [210, 490], back: [86, 510], higher: [86, 480] }]];
+      for (const [w, h, pts] of SIZES) for (const [fc, fl] of [["roboto", true], ["dejavu", false], ["liberation", false]]) {
+        if (w === 568 && fc === "roboto") continue;   /* run above */
+        await runFlat({ name: "machine " + MACHINE[fc].family + (fl ? ", flat line boxes (aid)" : ""), w, h, fc, flat: fl, want: MACHINE[fc].want, expectFlat: fl, texts: [null].concat(LONG), pts, underStick: false });
       }
     }
     /* ============ grid: constrained layouts, a press anywhere in the stick's zone ============ */
@@ -357,6 +487,7 @@ function condition(ref, press, aboveLimit) {
     }
   } catch (e) { check("run", "could not finish: " + String((e && e.stack) || e).slice(0, 600), false, null); }
   await browser.close();
+  for (const k of Object.keys(BROWSERS)) await BROWSERS[k].b.close();
   record.ended = new Date().toISOString(); record.checks = checks; record.notes = notes;
   fs.writeFileSync(path.join(OUT, "t1-hint-fit.json"), JSON.stringify(record, null, 1));
   const bad = checks.filter((c) => !c.ok).length;

@@ -215,12 +215,14 @@ const touchOf = (w) => w < 1000;   /* the phone sizes run as touch screens (the 
           await L.atF([H, G], F, "enterArea('vault', 0); g.trans = 0; g.countT = 0; for (const q of g.ps) { q.maxHp = 9999; q.hp = 9999; } g.roomT = vaultLimit() - 2;");
           const seenC = { host: [], guest: [] };
           for (let i = 0; i < 60; i++) {
-            for (const [P, who] of [[H, "host"], [G, "guest"]]) seenC[who].push(await J(P, "({ c: document.getElementById('goalClock').classList.contains('on') ? document.getElementById('goalClock').textContent : '', over: !!g.roomDone, a: g.area || '' })"));
+            /* Round 6: each sample also notes the page's simulation step, settled step and the wall time, so a clock that stays at
+               TIME 1s can be told apart from a page whose simulation was not advancing (an observation only; the check is unchanged) */
+            for (const [P, who] of [[H, "host"], [G, "guest"]]) seenC[who].push(await J(P, "({ c: document.getElementById('goalClock').classList.contains('on') ? document.getElementById('goalClock').textContent : '', over: !!g.roomDone, a: g.area || '', f: window.__RS ? window.__RS.f : null, conf: window.__RS && window.__RS.T ? window.__RS.T.conf() : null, rt: Math.round((g.roomT || 0) * 100) / 100, ms: Date.now() })"));
             if (seenC.host.slice(-1)[0].over && seenC.guest.slice(-1)[0].over) break;
             await sleep(200);
           }
           const okC = (a) => a.some((c) => c.over && c.c === "TIME UP") && a.every((c) => c.c !== "TIME 0s");
-          check("T1-03", "co-op (shared HUD): the room run out of time shows TIME UP and never TIME 0s on both screens", okC(seenC.host) && okC(seenC.guest), { host: seenC.host.slice(-4), guest: seenC.guest.slice(-4) });
+          check("T1-03", "co-op (shared HUD): the room run out of time shows TIME UP and never TIME 0s on both screens", okC(seenC.host) && okC(seenC.guest), { host: seenC.host.slice(-4), guest: seenC.guest.slice(-4), samples: seenC.host.length, first: [seenC.host[0], seenC.guest[0]] });
           const hh = await L.health([H, G]);
           check("T1-03", "co-op: no desync, error or page error", L.healthy(hh), hh);
         }
@@ -255,6 +257,6 @@ const touchOf = (w) => w < 1000;   /* the phone sizes run as touch screens (the 
       await L.closePage(H);
     }
   } catch (e) { check("run", "could not finish: " + String(e && e.stack || e).slice(0, 500), false, null); }
-  const bad = await L.finish("t1-ui");
+  const bad = await L.finish("t1-ui", { pageErrors: "fail" });   /* Round 6: a page error fails the run */
   process.exit(bad ? 1 : 0);
 })();

@@ -36804,6 +36804,47 @@ const SIGN_KEEP_EL = [['#hpbar'], ['#gold', 1], ['#score', 1], ['#stars', 1], ['
   ['#buffs > *'], ['#ammo', 1], ['#hint', 1], ['#voteBar', 1], ['#netTag', 1], ['#mwHud'], ['#bAttack'], ['#bDash'], ['#bShoot'], ['#bJump'], ['#stickBase'], ['#stickKnob'],
   ['#netUI .netBar'], ['#radar'], ['#netAlert', 1]];
 const SIGN_RG = document.createRange();
+/* Testing 1 Round 6: an element's words as drawn, as one box (and its number of lines). Each line's box is its text range's box
+   (Range.getClientRects), as before. Some browser and font setups report a line's box with its width but no height although the
+   words are painted (the Round 5 retest's Chromium with the machine's Roboto Bold: the hint's four lines measured 152, 140, 125 and
+   98 px wide and 0 px high, at their baselines), and words dropped from the measurement let the held stick cover them. Such a line
+   keeps its measured width and takes, as its height, its own line of the element (the element's content box split into the lines
+   reported there) together with the glyphs' reach about the point reported (a font size above it, a third of one below), so it
+   counts wherever its words can be painted. Words that are shown but report no box at all take the element's content box. A line
+   measured normally keeps its own box. Returns null when no words are drawn */
+function signText(el) {
+  SIGN_RG.selectNodeContents(el);
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity, n = 0;
+  const rows = new Set(), flat = [];
+  for (const q of SIGN_RG.getClientRects()) {
+    if (!(q.width > 0.5)) continue;
+    if (!(q.height > 0.5)) { flat.push(q); continue; }
+    l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); rows.add(Math.round(q.top));
+  }
+  if (!flat.length && rows.size) return { l, t, r, b, lines: rows.size, flat: 0 };
+  const frs = el.getClientRects(); if (!frs.length) return rows.size ? { l, t, r, b, lines: rows.size, flat: 0 } : null;
+  const cs = getComputedStyle(el), fs = parseFloat(cs.fontSize) || 13, px = (v) => parseFloat(v) || 0;
+  const pt = px(cs.paddingTop) + px(cs.borderTopWidth), pb = px(cs.paddingBottom) + px(cs.borderBottomWidth);
+  if (!flat.length) {
+    if (!/\S/.test(el.textContent) || cs.visibility === 'hidden') return null;
+    const pl = px(cs.paddingLeft) + px(cs.borderLeftWidth), pr = px(cs.paddingRight) + px(cs.borderRightWidth);
+    for (const f of frs) { l = Math.min(l, f.left + pl); t = Math.min(t, f.top + pt); r = Math.max(r, f.right - pr); b = Math.max(b, f.bottom - pb); }
+    if (!(r > l + 0.5 && b > t + 0.5)) return null;
+    const lh = parseFloat(cs.lineHeight) || fs * 1.2;
+    return { l, t, r, b, lines: Math.max(1, Math.round((b - t) / lh)), flat: -1 };
+  }
+  const key = (y) => Math.round(y * 2) / 2, base = [...new Set(flat.map(q => key(q.top)))].sort((x, y) => x - y);
+  for (const q of flat) {
+    const y = q.top;
+    let f = frs[0], d = Infinity;
+    for (const x of frs) { const dd = y < x.top ? x.top - y : y > x.bottom ? y - x.bottom : 0; if (dd < d) { d = dd; f = x; } }
+    const ct = f.top + pt, cb = Math.max(ct, f.bottom - pb), here = base.filter(v => v >= f.top - 0.5 && v <= f.bottom + 0.5);
+    const k = Math.max(0, here.indexOf(key(y))), L = (cb - ct) / Math.max(1, here.length);
+    l = Math.min(l, q.left); r = Math.max(r, q.right);
+    t = Math.min(t, ct + k * L, y - fs); b = Math.max(b, ct + (k + 1) * L, y + fs / 3);
+  }
+  return { l, t, r, b, lines: rows.size + base.length, flat: flat.length };
+}
 function signKeep() {
   const out = [], pad = 3;
   const hud = $('hud'), hudOff = hud.classList.contains('hidden'), netOff = $('netUI').hidden;
@@ -36813,7 +36854,7 @@ function signKeep() {
       if (!el.getClientRects().length || (hudOff && hud.contains(el))) continue;
       const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < 0.05) continue;
       let l, t, r, b;
-      if (text) { SIGN_RG.selectNodeContents(el); l = t = Infinity; r = b = -Infinity; for (const q of SIGN_RG.getClientRects()) if (q.width > 0.5 && q.height > 0.5) { l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); } if (!(r > l)) continue; }
+      if (text) { const w = signText(el); if (!w || !(w.r > w.l)) continue; l = w.l; t = w.t; r = w.r; b = w.b; }
       else { const q = el.getBoundingClientRect(); if (!(q.width > 0.5 && q.height > 0.5)) continue; l = q.left; t = q.top; r = q.right; b = q.bottom; }
       out.push({ l: l - pad, t: t - pad, r: r + pad, b: b + pad, keep: true, sel });
     }
@@ -36837,9 +36878,8 @@ function voteSpot() {
   const VW = innerWidth, VH = innerHeight, key = VW + 'x' + VH;
   if (!vb.style.bottom) VOTE_DEF[key] = parseFloat(getComputedStyle(vb).bottom) || 0;
   const def = VOTE_DEF[key]; if (def === undefined) { vb.style.bottom = ''; return; }
-  SIGN_RG.selectNodeContents(vb); let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
-  for (const q of SIGN_RG.getClientRects()) if (q.width > 0.5 && q.height > 0.5) { l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); }
-  if (!isFinite(l)) return;
+  const vw = signText(vb); if (!vw) return;
+  const { l, t, r, b } = vw;
   const h = b - t, cur = vb.style.bottom ? parseFloat(vb.style.bottom) : def, keep = signKeep().filter(k => k.sel && k.sel !== '#voteBar');
   const free = (bot) => { const tt = VH - bot - h - 2, bb = VH - bot + 2; if (tt < 4 || bb > VH - 4) return false; return !keep.some(k => l - 2 < k.r && k.l < r + 2 && tt < k.b && k.t < bb); };
   let at = free(def) ? def : free(cur) ? cur : null;
@@ -36931,10 +36971,8 @@ function hintBoxAt(hint, W) {
   if (HINT_FIT.cache.has(key)) return HINT_FIT.cache.get(key);
   const was = hint.style.width, tf = hint.style.transform;
   hint.style.width = W === null ? '' : W + 'px'; hint.style.transform = '';
-  SIGN_RG.selectNodeContents(hint);
-  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity; const rows = new Set();
-  for (const q of SIGN_RG.getClientRects()) if (q.width > 0.5 && q.height > 0.5) { l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); rows.add(Math.round(q.top)); }
-  const m = r > l ? { l: l - 3, t: t - 3, r: r + 3, b: b + 3, lines: rows.size, W } : null;
+  const w = signText(hint);   /* Round 6: lines reported with no height count too */
+  const m = w && w.r > w.l ? { l: w.l - 3, t: w.t - 3, r: w.r + 3, b: w.b + 3, lines: w.lines, W } : null;
   hint.style.width = was; hint.style.transform = tf;
   if (HINT_FIT.cache.size > 400) HINT_FIT.cache.clear();
   HINT_FIT.cache.set(key, m);
@@ -37036,6 +37074,10 @@ function signLayout(show, me) {
   for (const s of live) { s.ww = s.el.offsetWidth; s.hh = s.el.offsetHeight; if (s.cue) { s.cw = s.cue.offsetWidth; s.ch = s.cue.offsetHeight; } }
   const S = signSafe(VW, VH), keep = signKeep(), hb = me && !me.dead && g.view !== 'side' ? signHero(me) : null;
   const placed = keep.slice(); if (hb) placed.push(hb);
+  /* Round 6: a held stick over a dial hub (dial chips on screen and the stick shown). Round 3 defined this here for the pointers' last
+     fallback below; Round 4 removed the definition but kept that use, so a crowded hub whose band was full threw a ReferenceError
+     there (the Round 5 retest's Map drag) and the frame's pointers were never placed */
+  const dialStick = chips.length > 0 && keep.some(q => q.sel === '#stickBase');
   const over = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
   const box = (l, t, w, h) => ({ l, t, r: l + w, b: t + h });
   const onScr = (r) => r.l >= 2 && r.t >= 2 && r.r <= VW - 2 && r.b <= VH - 2;
