@@ -3312,6 +3312,17 @@ let bigN = bigAsk, BR = null, bigLast = null;
 function bigSet() { BR = bigN > 1 && !versus && !g.pvp && !g.rsOn && !coopOn() && !WKNET.on() ? BIG[bigN] || null : null; }
 function bigCalm() { return !!BR && !g.enemies.some(e => !e.dead && Math.abs(e.x - g.p.x) < 8 && Math.abs(e.z - g.p.z) < 8); }
 function bigK() { return BR ? BR.k : 1; }
+/* a zone's clock, and the same stretch for the seconds its texts name */
+function bigT(t) { return BR ? Math.round(t * BR.time / TUNE.clearTime) : t; }
+function bigTxt(s) { return BR && !/Survive/.test(s) ? s.replace(/\b(\d+)s\b/g, (m, n) => bigT(+n) + 's') : s; }
+/* where a boss stands: off units in from today's back wall, and in a bigger room as far from the hero as today */
+function bigBossZ(off) { return BR ? 9.75 - (2 * D / BR.k - 1.3 - off) : -D + off; }
+/* how much faster a foe walks when it is far from every hero */
+function bigFar(e) {
+  if (!BR || e.boss || e.type === 'sw_hoarder') return 1;
+  for (const p of g.ps) if (!p.dead && Math.hypot(p.x - e.x, p.z - e.z) < 8) return 1;
+  return BR.hurry;
+}
 function roomLimit() { return BR ? BR.time : TUNE.clearTime; }
 /* a straight walk from one spot to another with no wall, gap or ledge on it */
 function walkLine(x0, z0, x1, z1) {
@@ -3320,11 +3331,11 @@ function walkLine(x0, z0, x1, z1) {
   return true;
 }
 /* a spot at a set distance from the hero: open floor, a straight way to the hero where there is one, and away from the last few used */
-function bigSpot(near, far, clear, avoid) {
+function bigSpot(near, far, clear, avoid, bad) {
   const p = g.p; let best = null, bs = -1e9;
   for (let k = 0; k < 60; k++) {
     const a = rnd(0, Math.PI * 2), d = rnd(near, far), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
-    if (Math.abs(x) > W - 1 || Math.abs(z) > D - 1.2 || shapeHit(x, z, clear)) continue;
+    if (Math.abs(x) > W - 1 || Math.abs(z) > D - 1.2 || shapeHit(x, z, clear) || propAt(x, z, clear * 0.8) || (bad && bad(x, z))) continue;
     let s = R() * 2 + (walkLine(x, z, p.x, p.z) ? 6 : 0);
     if (avoid && avoid.length) s += Math.min(12, ...avoid.map(q => Math.hypot(q[0] - x, q[1] - z))) * 0.6;
     if (s > bs) { bs = s; best = [x, z]; }
@@ -3349,7 +3360,19 @@ function bigWave(list) {
     spawnEnemy(t, s[0], s[1], 0.7 + i * 0.12);
   });
 }
-/* arrows round the hero toward foes (red) and the Hold light (green) that are off this screen. Drawing only */
+/* what a zone's Room asks for next: the relic or the way out, a nest, a chest, the core, a brute, the wall, a boss */
+function bigGoal(p) {
+  const A = g.ad; if (g.scene !== 'area' || !A) return null;
+  const near = L => (L || []).filter(o => o && !o.dead).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] || null;
+  if (A.relic) return A.relic.st === 1 ? { x: 0, z: D - 0.9 } : A.relic;
+  if (A.hoarder && !A.hoarder.dead) return A.hoarder;
+  if (g.area === 'trials' && g.areaRoom === 0 && A.st === 'wait') return { x: A.cx, z: A.cz };
+  if (g.area === 'trials' && g.areaRoom === 2 && A.st === 'choose') return near(A.pads);
+  if (A.exitWall && !A.exitOpen) return A.exitWall;
+  if (A.exitOpen) return { x: A.exitWall.x, z: A.exitWall.z - 1.5 };
+  return near(A.nests) || near(A.chest && !A.chest.open && A.chest.x !== undefined ? [A.chest] : null) || near([A.core]) || near(A.brutes) || near([A.mb, A.boss, A.warden]);
+}
+/* arrows round the hero toward foes (red) and the Hold light or the Room's goal (green) that are off this screen. Drawing only */
 const bigArrows = { g: null, list: [] };
 function bigPoint(on) {
   const B = bigArrows;
@@ -3363,7 +3386,7 @@ function bigPoint(on) {
   B.g.visible = true;
   const p = g.me || g.p, hw = innerWidth, hh = innerHeight, off = (x, z) => { project(x, 0.5, z, scr); return scr.x < 0 || scr.y < 0 || scr.x > hw || scr.y > hh; };
   const put = (m, t) => { m.visible = !!t; if (!t) return; const a = Math.atan2(t[0] - p.x, t[1] - p.z), y = p.gyR || 0; m.position.set(p.x + Math.sin(a) * 1.25, y + 0.06, p.z + Math.cos(a) * 1.25); m.rotation.y = a; };
-  const z = g.zone && !g.zone.off && !g.roomDone ? g.zone : null;
+  const z = g.zone && !g.zone.off && !g.roomDone ? g.zone : bigGoal(p);
   put(B.list[0], z && off(z.x, z.z) ? [z.x, z.z] : null);
   const far = g.enemies.filter(e => !e.dead && !(e.spawnT > 0) && off(e.x, e.z)).map(e => [e.x, e.z, Math.hypot(e.x - p.x, e.z - p.z)]).sort((a, b) => a[2] - b[2]);
   const used = [];
@@ -4197,7 +4220,7 @@ function runHpMul() {
 }
 /* foe damage: x1 at the start, x(1 + TUNE.runDmg) at the last boss */
 function runDmgMul() { return g.practice ? 1 : 1 + TUNE.runDmg * runProg(); }
-function roomBudget() { return Math.round(4 + (g.practice ? 4 : TUNE.runBudget) * stepFrac() + g.L); }
+function roomBudget() { return Math.round((4 + (g.practice ? 4 : TUNE.runBudget) * stepFrac() + g.L) * (BR ? BR.foes : 1)); }
 /* twists: a random rule on some rooms (never the first room or a boss) */
 const TWISTS = {
   elite: { name: 'ELITE', sub: 'One foe is big and tough. It drops triple gold.' },
@@ -4252,7 +4275,7 @@ function spawnFoe(type, x, z, o) {
 function stepToward(e, tx, tz, sp, dt, turnRate) {
   const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz) || 0.001;
   e.face = turn(e.face, Math.atan2(dx, dz), (turnRate || 8) * dt);
-  sp *= twistSpd(); e.x += dx / d * sp * dt; e.z += dz / d * sp * dt;
+  sp *= twistSpd() * bigFar(e); e.x += dx / d * sp * dt; e.z += dz / d * sp * dt;
   return d;
 }
 /* simple look for a foe: body with a face, eyes and an outline colour. Returns { g, mats } as BUILD needs */
@@ -10785,11 +10808,11 @@ function bh_ray(x, z, a, max, side) {
 }
 /* can this foe be seen by any player? (no shots from off screen) */
 function bh_seen(e) {
-  const ex = Math.max(0, W - HUB_W), ez = Math.max(0, D - HUB_D), sh = 1.67;   // fixed (a portrait phone's camera shift): screen size must not change the game, or co-op phones drift apart
+  const ex = Math.max(0, W - HUB_W), ez = Math.max(0, D - HUB_D), sh = 1.67, vw = BR ? BR.view : 1;   // fixed (a portrait phone's camera shift): screen size must not change the game, or co-op phones drift apart
   for (const p of g.ps) {
     if (p.dead || p.down) continue;
     const cx = clamp(p.x, -ex, ex) + p.x * 0.05, cz = clamp(p.z, -ez, ez) + p.z * 0.1 + sh;
-    if (Math.abs(e.x - cx) < 5.8 && e.z > cz - 7.0 && e.z < cz + 6.4) return true;
+    if (Math.abs(e.x - cx) < 5.8 * vw && e.z > cz - 7.0 * vw && e.z < cz + 6.4 * vw) return true;
   }
   return false;
 }
@@ -11235,6 +11258,7 @@ function bh_player(p, dt, c) {
 
 /* ----- foes ----- */
 function bh_spot(minP) {
+  if (BR) return bigSpot(Math.max(minP, 7), 13, 0.75, g.enemies.filter(e => !e.dead).slice(-6).map(e => [e.x, e.z]));
   for (let k = 0; k < 40; k++) {
     const x = rnd(-W + 1, W - 1), z = rnd(-D + 1.2, 1.8);
     if (propAt(x, z, 0.75)) continue;
@@ -11260,7 +11284,7 @@ function bh_keep(e, q, lo, hi, sp, dt) {
   let mx, mz;
   if (q.d > hi) { mx = ux; mz = uz; } else if (q.d < lo) { mx = -ux; mz = -uz; } else { mx = -uz * e.strafe * 0.7; mz = ux * e.strafe * 0.7; }
   e.strafeT -= dt; if (e.strafeT <= 0) { e.strafe = -e.strafe; e.strafeT = rnd(1.2, 2.4); }
-  e.x += mx * sp * dt; e.z += mz * sp * dt;
+  sp *= bigFar(e); e.x += mx * sp * dt; e.z += mz * sp * dt;
   e.face = turn(e.face, q.a, 8 * dt);
 }
 function bh_gunLook(col, o) {
@@ -11482,6 +11506,11 @@ function bh_kickTable(e) {
 function bh_row() {
   const ad = g.ad;
   ad.gx = clamp((ad.gx || 0) + rnd(-1.6, 1.6), -W + 1.6, W - 1.6);
+  if (BR) {   // a bigger hall: the curtain falls from 11 above the hero, 9 to each side, with its gap in reach
+    const p = g.p; ad.gx = clamp(ad.gx, p.x - 4, p.x + 4);
+    for (let x = p.x - 9; x <= p.x + 9; x += 0.85) if (Math.abs(x) < W - 0.5 && Math.abs(x - ad.gx) > 1.2) bh_shot(x, Math.max(-D + 0.6, p.z - 11), 0, 3.0, { life: 6 });
+    sfx('spit'); return;
+  }
   for (let x = -W + 0.5; x <= W - 0.5; x += 0.85) if (Math.abs(x - ad.gx) > 1.2) bh_shot(x, -D + 0.6, 0, 3.0, { life: 2 * D / 3 + 0.5 });
   sfx('spit');
 }
@@ -11566,7 +11595,7 @@ function bh_warden(e, dt) {
       const sp = FOE.bh_warden.speed * eSpd(), ux = q.dx / q.d, uz = q.dz / q.d;
       let mx, mz;
       if (q.d > 6.5) { mx = ux; mz = uz; } else if (q.d < 3.8) { mx = -ux; mz = -uz; } else { mx = -uz * e.strafe * 0.6; mz = ux * e.strafe * 0.6; }
-      if (e.z > 2) mz = Math.min(mz, -0.5);
+      if (e.z > (BR ? D * 0.5 : 2)) mz = Math.min(mz, -0.5);
       e.x += mx * sp * dt; e.z += mz * sp * dt;
       e.strafeT -= dt; if (e.strafeT <= 0) { e.strafe = -e.strafe; e.strafeT = rnd(1.5, 3); }
       e.face = turn(e.face, q.a, 5 * dt); e.aim = turn(e.aim, q.a, 6 * dt);
@@ -11724,7 +11753,7 @@ function bh_tidy(P, keep) {
 }
 /* flood fill from the start on a 0.25 grid: the share of the free floor a player can walk to */
 function bh_reach(list) {
-  const S = 0.25, r = TUNE.pR + 0.04, x1 = -W + r, z1 = -D + r;
+  const S = BR ? 0.4 : 0.25, r = TUNE.pR + 0.04, x1 = -W + r, z1 = -D + r;
   const nx = Math.floor((W - r - x1) / S) + 1, nz = Math.floor((D - r - z1) / S) + 1, blk = new Uint8Array(nx * nz);
   let free = 0;
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
@@ -11758,6 +11787,16 @@ function bh_plan(d) {
   if (!bh_deck.d[d] || !rv) bh_deck.d[d] = rshuffle(pool.map((_, k) => k));
   const deck = bh_deck.d[d], src = pool[deck[rv % deck.length]];
   const keep = [[0, D - 1.3, 1.5]];
+  if (BR) {   // a bigger hall: four of the design's layouts, one to each quarter; a boss keeps its own in the middle with others past it
+    const boss = d === 3, at = boss ? [[0, 0], [-W * 0.72, 0], [W * 0.72, 0], [0, -D * 0.72], [0, D * 0.75]] : [[-W / 2, D * 0.45], [W / 2, D * 0.45], [-W / 2, -D * 0.45], [W / 2, -D * 0.45]];
+    if (boss) keep.push([0, -4.2, 1.6], [g.p.x, g.p.z, 1.5]);
+    for (let n = 0; n < 8; n++) {
+      const P = { list: [], core: d === 1 ? [0, D * 0.2] : null };
+      at.forEach((c, k) => { for (const o of bh_rollLay(boss ? src : pool[deck[(rv + k) % deck.length]], rr() < 0.5 ? -1 : 1).list) { o.x += c[0]; o.z += c[1]; if (Math.abs(o.x) < W - 1.2 && Math.abs(o.z) < D - 1.2) P.list.push(o); } });
+      bh_tidy(P, P.core ? keep.concat([[P.core[0], P.core[1], 2.3]]) : keep);
+      if (bh_layOk(P) || n === 7) return P;
+    }
+  }
   if (d === 3) keep.push([0, -4.2, 1.6]);
   for (let n = 0; n < 8; n++) {
     const P = bh_rollLay(src, rr() < 0.5 ? -1 : 1);
@@ -11796,8 +11835,16 @@ function bh_mix(pts, must, pool, cap) {
   return rshuffle(out).map(k => [BH_FOES[k][0], BH_FOES[k][2]]);
 }
 /* at most one foe more than the hand-made wave had, so the 45s and 55s clocks stay fair */
-function bh_cap(n) { return n + 1; }
-function bh_wave(list) { list.forEach((o, k) => bh_spawn(o[0], Object.assign({ delay: 0.7 + k * 0.15 }, o[1] || {}))); }
+function bh_cap(n) { return n + 1 + (BR ? BR.cap : 0); }
+function bh_wave(list) {
+  if (BR) {   // a bigger hall: the wave lands in groups you walk to, in parts not used yet
+    if (!bigLast) bigLast = [];
+    const at = []; for (let k = 0; k < BR.packs; k++) at.push(bigSpot(BR.near, BR.far, 1.1, at.concat(bigLast, [[g.p.x, g.p.z]])));
+    bigLast = bigLast.concat(at);
+    list.forEach((o, k) => { const c = at[k % at.length]; let s = c; for (let n = 0; n < 24; n++) { const a = rnd(0, Math.PI * 2), d = rnd(0, 2 + n * 0.1), x = c[0] + Math.sin(a) * d, z = c[1] + Math.cos(a) * d; if (Math.abs(x) < W - 1 && Math.abs(z) < D - 1.2 && !shapeHit(x, z, 0.75) && !propAt(x, z, 0.75) && !g.enemies.some(e => !e.dead && Math.hypot(e.x - x, e.z - z) < 1.3)) { s = [x, z]; break; } } bh_spawn(o[0], Object.assign({ delay: 0.7 + k * 0.15 }, o[1] || {}, { at: s })); });
+    return;
+  }
+  list.forEach((o, k) => bh_spawn(o[0], Object.assign({ delay: 0.7 + k * 0.15 }, o[1] || {}))); }
 /* ----- room 2: the Overload Core. Armoured shell; it opens to fire and stays open a moment after (Gungeon's Lead Maiden).
    Only while it is open do hits count: shots off the closed shell ricochet away harmlessly, burn and shock pause while it
    is shut, a blank snaps it shut, and if it is frozen while open it cannot close until the freeze ends. ----- */
@@ -11949,13 +11996,13 @@ defArea({
   enter(i) {
     const ad = g.ad;
     ad.foes = []; ad.eb = []; ad.pb = []; ad.em = []; ad.fx = []; ad.vis = []; ad.hush = 0; ad.hints = [];
-    ad.limit = [55, 55, 45, 120][i];
+    ad.limit = bigT([55, 55, 45, 120][i]);
     g.ps.forEach(p => bh_pinit(p));
     bh_hudStr = '';
     /* layout from the room generator (pool + random parts, checked doable); foes bought with the room's budget */
     const lay = bh_plan(i);
     bh_build(lay);
-    { const K = shapeKeepNear(lay.core ? [[lay.core[0], lay.core[1], 2.6]] : [], 0.45); roomShape(i < 3 ? K : bossKeep(K, [[0, -4.2, 2.2]])); }
+    { const K = shapeKeepNear(lay.core ? [[lay.core[0], lay.core[1], 2.6]] : [], 0.45); roomShape(i < 3 ? K : bossKeep(K, [[0, -4.2, 2.2], [g.p.x, g.p.z, BR ? 2 : 0]])); }
     if (i === 0) {
       ad.wave = 1;
       /* wave 1 always has a Plinker that flips a table, to show the trick */
@@ -11988,7 +12035,7 @@ defArea({
     const i = g.areaRoom, ad = g.ad;
     if (ad.hintT !== undefined) { ad.hintT -= dt; if (ad.hintT <= 0) { hint(''); ad.hintT = undefined; bh_nextHint(ad); } }
     if (i === 0) {
-      if (ad.wave === 1 && ((alive() === 0 && g.roomT > 1) || g.roomT >= 22)) {
+      if (ad.wave === 1 && ((alive() === 0 && g.roomT > 1) || g.roomT >= bigT(22))) {
         ad.wave = 2;
         /* wave 2 always has a Longsight (the banner promises one); Zippers join on harder levels or later areas, a Wheel later on */
         const pool = ['sniper', 'sniper', 'cover', 'grunt', 'burst', 'spread'];
@@ -12219,7 +12266,38 @@ function bh_nextHint(ad) {
     const ix = Math.round(x), iz = Math.round(z);
     for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const j = gi(ix + dx, iz + dz); if (j >= 0) fn(j, dx, dz); }
   }
+  /* a bigger room has four times the tiles: the grid's arrays grow for it, and shrink back with the next room of today's size */
+  function crCap() {
+    const need = BR ? 1800 : CAP; if (CR.mat.length === need) return;
+    for (const k in CR) if (ArrayBuffer.isView(CR[k]) && k !== 'cut') CR[k] = new CR[k].constructor(need);
+    for (let i = 0; i < need; i++) { const s = Math.sin(i * 12.9898) * 43758.5453; CR.hash[i] = s - Math.floor(s); }
+    CR.stamp = 1; CR.V = null;
+  }
+  /* the hand-made layouts are drawn for today's room. In a bigger one each of their tiles becomes a block twice as wide (GS), GZ0 further
+     from the far wall, and crGrow moves what stands on them the same way */
+  let GS = false, GZ0 = 0;
+  const gLo = (v, o) => 2 * v + o + (v < 0 ? -1 : v ? 0 : -1), gHi = (v, o) => 2 * v + o + (v > 0 ? 1 : v ? 0 : 1);
+  function crGrow() {
+    const X = v => v * 2, Z = v => v * 2 + GZ0, ad = g.ad;
+    for (const pr of g.props) { pr.x = X(pr.x); pr.z = Z(pr.z); pr.mesh.position.x = pr.x; pr.mesh.position.z = pr.z; const d = pr.data; if (d && d.cr === 'brazier') { d.tx = X(d.tx); d.tz = Z(d.tz); } }
+    for (const v of ad.vents) { v.x = X(v.x); v.z = Z(v.z); v.len *= 2; }
+    for (const P of ad.pipes) {
+      const out = []; let q = null;
+      for (const i of P.path) { const x = X(tx(i)), z = Z(tz(i)); if (q) out.push(gi((x + q[0]) / 2, (z + q[1]) / 2)); out.push(gi(x, z)); q = [x, z]; }
+      P.path = out.filter(i => i >= 0); P.mx = X(P.mx); P.mz = Z(P.mz);
+    }
+    for (const C of ad.chutes) { C.x = X(C.x); C.z = Z(C.z); }
+    for (const m of areaGroup().children) { m.position.x = X(m.position.x); m.position.z = Z(m.position.z); }
+    if (ad.cacheAt) ad.cacheAt = [X(ad.cacheAt[0]), Z(ad.cacheAt[1])];
+  }
+  function crBuild(fn) {
+    if (!BR) return fn();
+    GS = true; GZ0 = g.areaRoom === 3 ? 0 : 4;
+    try { return fn(); } finally { GS = false; crGrow(); }
+  }
+  const bigN3 = n => Math.round(n * (BR ? BR.cover : 1));
   function gridReset(w, d) {
+    crCap();
     CR.NX = Math.floor(w); CR.NZ = Math.floor(d); CR.GX = 2 * CR.NX + 1; CR.GZ = 2 * CR.NZ + 1; CR.N = CR.GX * CR.GZ;
     ['mat', 'base', 'dep', 'fs', 'ft', 'fsure', 'fown', 'ck', 'el', 'ecd', 'eown', 'inL', 'stm', 'shd', 'rg', 'crk', 'jet'].forEach(k => CR[k].fill(0));
     CR.elList.length = 0; CR.dmg = {}; CR.tickT = 0; CR.dirty = true; CR.chain = 0; CR.chainT = -9; CR.fx.length = 0; CR.globs.length = 0; CR.burning = 0;
@@ -12232,6 +12310,7 @@ function bh_nextHint(ad) {
 
   /* painting (room layouts) */
   function paint(ix, iz, m, dep) {
+    if (GS) { GS = false; for (let z = gLo(iz, GZ0); z <= gHi(iz, GZ0); z++) for (let x = gLo(ix, 0); x <= gHi(ix, 0); x++) paint(x, z, m, dep); GS = true; return; }
     const i = gi(ix, iz); if (i < 0) return;
     CR.mat[i] = m; CR.dep[i] = m === WATER ? (dep || 1) : 0; CR.base[i] = m === WATER ? STONE : m; CR.fs[i] = 0;
   }
@@ -13504,6 +13583,7 @@ function bh_nextHint(ad) {
   }
   function wall(x, z, w, d, tier, onBreak, blasts) {
     const T = { cracked: [0x8c7a62, 0xa8967c], stone: [0x6c6878, 0x8c889a], metal: [0x56687e, 0x8aa0b8] }[tier];
+    if (GS) { if (w > d) w *= 2; else d *= 2; }
     const pr = addProp('wall', x, z, { w, d, h: 1.1, hp: null, col: T[0], top: T[1], onBreak: onBreak || noop, data: { cr: 'wall', tier, blasts: blasts || (tier === 'stone' ? 2 : 1) } });
     const sx = w * 2 + 0.3, sz = d * 2 + 0.3;
     if (tier === 'metal') {
@@ -13528,6 +13608,10 @@ function bh_nextHint(ad) {
 
   /* ----- spawning ----- */
   function spot(minD, z0, z1) {
+    if (BR) {   // a bigger room: round the hero, off the pits and the fire, and on the hero's side of the Powder Store's wall
+      const ew = g.ad.exitWall;
+      return bigSpot(Math.max(minD, 6.5), 13, 0.6, null, (x, z) => { const i = at(x, z); return i < 0 || CR.fs[i] === 2 || CR.mat[i] === PIT || CR.crk[i] || (ew && z < ew.z + 1.2); });
+    }
     let best = null, bd = -1;
     for (let k = 0; k < 30; k++) {
       const x = rnd(-W + 0.9, W - 0.9), z = rnd(z0, z1);
@@ -13626,7 +13710,7 @@ function bh_nextHint(ad) {
       for (const P of ad.pipes || []) for (const j of P.path) if (Math.hypot(tx(j) - x, tz(j) - z) < 1.0) return true;
       for (const C of ad.chutes || []) if (Math.hypot(C.x - x, C.z - z) < 1.6) return true;
       const ew = ad.exitWall;
-      return !!(ew && z < -1.5 && Math.abs(x - ew.x) < 3);
+      return !!(ew && z < ew.z + 4.5 && Math.abs(x - ew.x) < 3);
     };
   }
   function laneDist(v, x, z) {
@@ -13659,11 +13743,12 @@ function bh_nextHint(ad) {
     for (const P of g.ad.pipes) for (const j of P.path) if (Math.hypot(tx(j) - x, tz(j) - z) < 0.8 + r) return false;
     for (const C of g.ad.chutes) if (Math.hypot(C.x - x, C.z - z) < 1.6) return false;
     const ew = g.ad.exitWall;   // keep the ground in front of the Powder Store's way out clear
-    if (ew && z < -1.5 && Math.abs(x - ew.x) < 2.6) return false;
+    if (ew && z < ew.z + 4.5 && Math.abs(x - ew.x) < 2.6) return false;
     return true;
   }
   function scatter(n, place, zMin) {
-    for (let k = 0, tries = 0; k < n && tries < 40; tries++) {
+    n = bigN3(n);
+    for (let k = 0, tries = 0; k < n && tries < (BR ? 160 : 40); tries++) {
       const x = Math.round(rnd(-W + 1, W - 1) * 2) / 2, z = Math.round(rnd(zMin === undefined ? -D + 1.5 : zMin, D - 2.5) * 2) / 2;
       if (!freeSpot(x, z, 0.45)) continue;
       place(x, z); k++;
@@ -13683,10 +13768,10 @@ function bh_nextHint(ad) {
         while (g.props.length > n0) rm(g.props.pop().mesh);
       }
     };
-    for (let n = rri(1, 2); n > 0; n--) putOne((x, z) => barrel(x, z, rr() < 0.3));
-    for (let n = rri(1, 2); n > 0; n--) putOne(waterBarrel);
-    for (let n = rri(1, 2); n > 0; n--) putOne((x, z) => burnBox(x, z, 'crate'));
-    for (let n = rri(2, 3), t = 0; n > 0 && t < 40; t++) {
+    for (let n = bigN3(rri(1, 2)); n > 0; n--) putOne((x, z) => barrel(x, z, rr() < 0.3));
+    for (let n = bigN3(rri(1, 2)); n > 0; n--) putOne(waterBarrel);
+    for (let n = bigN3(rri(1, 2)); n > 0; n--) putOne((x, z) => burnBox(x, z, 'crate'));
+    for (let n = bigN3(rri(2, 3)), t = 0; n > 0 && t < (BR ? 120 : 40); t++) {
       const ix = rri(-CR.NX + 1, CR.NX - 1), iz = rri(-CR.NZ + 2, CR.NZ - 4), i = gi(ix, iz);
       if (i < 0 || CR.mat[i] !== STONE || Math.hypot(ix, iz - (D - 1.3)) < 3.5 || !clear(ix, iz) || propAt(ix, iz, 0.5)) continue;
       const m = rr() < 0.55 ? OIL : GRASS, was = [];
@@ -13870,8 +13955,9 @@ function bh_nextHint(ad) {
   /* Sluice chunks: a pit with a cracked lip, a cracked strip or a small pool on plain stone; undone if the floor falls apart */
   function sluiceChunks(n) {
     const piped = new Set(); for (const P of g.ad.pipes) for (const j of P.path) piped.add(j);
-    for (let k = 0, tries = 0; k < n && tries < 30; tries++) {
-      const w = rri(1, 2), d = rri(1, 2), x0 = rri(-5, 6 - w), z0 = rri(-5, 5 - d);
+    n = bigN3(n);
+    for (let k = 0, tries = 0; k < n && tries < (BR ? 120 : 30); tries++) {
+      const w = rri(1, 2), d = rri(1, 2), x0 = BR ? rri(-CR.NX + 2, CR.NX - 2 - w) : rri(-5, 6 - w), z0 = BR ? rri(-CR.NZ + 3, CR.NZ - 5 - d) : rri(-5, 5 - d);
       let ok = true;
       for (let z = z0 - 1; z <= z0 + d && ok; z++) for (let x = x0 - 1; x <= x0 + w && ok; x++) {
         const i = gi(x, z);
@@ -13890,7 +13976,7 @@ function bh_nextHint(ad) {
   /* the middle pit: one big pit as near the room's middle as the floor allows, so most fights happen beside it */
   function bigPit() {
     const piped = new Set(); for (const P of g.ad.pipes) for (const j of P.path) piped.add(j);
-    const S = NUM.bigPit, cands = [];
+    const S = NUM.bigPit + (BR ? 2 : 0), cands = [];
     for (let loose = 0; loose < 2 && !cands.length; loose++)   // plain floor first; if none fits, it may swallow cracks, pools and small pits
       for (let z0 = -CR.NZ + 4; z0 + S - 1 <= CR.NZ - 3; z0++) for (let x0 = -CR.NX + 1; x0 + S - 1 <= CR.NX - 1; x0++) {
         let ok = true;
@@ -14009,21 +14095,21 @@ function bh_nextHint(ad) {
   /* the way out, every chute and every starting barrel must be reachable from the start */
   function okPowder() {
     const R = reachMap(false), ew = g.ad.exitWall;
-    if (!ew || !reachedNear(R, ew.x, -5, 1.0)) return false;
+    if (!ew || !reachedNear(R, ew.x, ew.z + 1, BR ? 1.6 : 1.0)) return false;
     for (const C of g.ad.chutes) if (!reachedNear(R, C.x, C.z, 1.1)) return false;
     return g.props.every(pr => !isBarrel(pr) || reachedNear(R, pr.x, pr.z, 1.3));
   }
   const R3_POOL = ['cr_mite', 'cr_torch', 'cr_wader', 'cr_ram', 'cr_leaker'];
   function powderSetup() {
     const B = roomBudget();
-    Object.assign(g.ad, { reT: 6, regrow: true, maxB: 5, esc: 50 });
+    Object.assign(g.ad, { reT: 6, regrow: true, maxB: BR ? 11 : 5, esc: bigT(50) });
     /* always one torch (it lobs fire at barrels near you), then cheap and mid foes from the budget */
     ['cr_torch'].concat(foeMix(clamp(B - 4, 2, 6), ['cr_mite', 'cr_mite', 'cr_torch', 'cr_wader', 'cr_ram'], { cr_torch: 1, cr_ram: 1 }))
       .forEach((t, k) => { const s = spot(5, -4.8, 3.0); spawnAt(t, s[0], s[1], 0.9 + k * 0.1); });
   }
 
   /* ===== boss: the Smelter (unchanged; the arena may be mirrored) ===== */
-  function roomBoss() {
+  function bossLay() {
     paintRect(-CR.NX, -CR.NZ, CR.NX, CR.NZ, STONE);
     paintRect(-5, 5, -4, 6, GRASS); paintRect(4, 5, 5, 6, GRASS); paintRect(-5, -6, -4, -5, GRASS); paintRect(4, -6, 5, -5, GRASS);
     paintRect(-4, -2, -3, -1, PIT); paintRect(3, -2, 4, -1, PIT);
@@ -14037,11 +14123,15 @@ function bh_nextHint(ad) {
     });
     pipe('oil', -6.4, -5, [[-5, -5], [2, -5]], 9, 4);
     pipe('oil', 6.4, 5, [[5, 5], [-2, 5]], 9, 8.5);
+  }
+  function roomBoss() {
+    crBuild(bossLay);
+    if (BR) paintRect(-2, Math.round(g.p.z) - 2, 2, Math.round(g.p.z) + 2, STONE);
     crMore(null, true);
     if (rr() < 0.5) mirrorRoom();   // the boss spawns on the middle line, after the mirror
     /* the room grows its own shape round an open middle (the tiles under its walls turn to stone); the rail spark runs round the shape's edge */
     const cov = new Uint8Array(CR.N);
-    if (roomShape(bossKeep(shapeKeepCr(), [[0, -3.5, 2.4]]))) for (const pr of g.props) if (pr.shape) for (let iz = Math.ceil(pr.z - pr.d); iz <= Math.floor(pr.z + pr.d); iz++) for (let ix = Math.ceil(pr.x - pr.w); ix <= Math.floor(pr.x + pr.w); ix++) {
+    if (roomShape(bossKeep(shapeKeepCr(), [[0, -3.5, 2.4], [g.p.x, g.p.z, BR ? 2 : 0]]))) for (const pr of g.props) if (pr.shape) for (let iz = Math.ceil(pr.z - pr.d); iz <= Math.floor(pr.z + pr.d); iz++) for (let ix = Math.ceil(pr.x - pr.w); ix <= Math.floor(pr.x + pr.w); ix++) {
       const j = gi(ix, iz); if (j < 0) continue;
       paint(ix, iz, STONE); cov[j] = 1;
     }
@@ -14070,13 +14160,13 @@ function bh_nextHint(ad) {
     if (i === 3) { roomBoss(); startPad(); return; }
     const k = pickLayout(i, LAYOUTS[i].length);
     plain = false;
-    let tip = LAYOUTS[i][k]();
+    let tip = crBuild(LAYOUTS[i][k]);
     startPad();
     EXTRAS[i]();
     if (CHECKS[i]()) crMore(CHECKS[i]);
     if (!CHECKS[i]()) {
       wipeRoom(); plain = true;
-      tip = LAYOUTS[i][0](); startPad();
+      tip = crBuild(LAYOUTS[i][0]); startPad();
       if (i === 1) bigPit();
       crMore(CHECKS[i]);
       HIST[i][HIST[i].length - 1] = 0;
@@ -14109,12 +14199,12 @@ function bh_nextHint(ad) {
       im.setColorAt(0, _col.setHex(0xffffff)); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
       im.count = 0; return im;
     };
-    V.base = mk(geo.plane, new THREE.MeshLambertMaterial({ color: 0xffffff }), CAP);
-    V.fill = mk(geo.plane, basic(0xffffff, 0.6, true), CAP);
-    V.edge = mk(dynGeo('frame', 0.12, 0.12), basic(0xffffff, 0.95, true), CAP);
-    V.flame = mk(geo.cone, basic(0xffffff, 0.85, true), 128);
+    V.base = mk(geo.plane, new THREE.MeshLambertMaterial({ color: 0xffffff }), CR.mat.length);
+    V.fill = mk(geo.plane, basic(0xffffff, 0.6, true), CR.mat.length);
+    V.edge = mk(dynGeo('frame', 0.12, 0.12), basic(0xffffff, 0.95, true), CR.mat.length);
+    V.flame = mk(geo.cone, basic(0xffffff, 0.85, true), BR ? 400 : 128);
     V.ring = mk(geo.outline, basic(0xffffff, 0.9, true), 48);
-    V.decor = mk(geo.box, new THREE.MeshLambertMaterial({ color: 0xffffff }), 2 * CAP);
+    V.decor = mk(geo.box, new THREE.MeshLambertMaterial({ color: 0xffffff }), 2 * CR.mat.length);
     V.fill.renderOrder = 1; V.edge.renderOrder = 2; V.flame.renderOrder = 3; V.ring.renderOrder = 2;
     CR.V = V;
     return V;
@@ -14139,7 +14229,7 @@ function bh_nextHint(ad) {
     V.base.instanceColor.needsUpdate = true;
     let k = 0;
     const deco = (x, y, z, sx, sy, sz, hex) => { _m4.makeScale(sx, sy, sz); _m4.setPosition(x, y, z); V.decor.setMatrixAt(k, _m4); V.decor.setColorAt(k, _col.setHex(hex)); k++; };
-    for (let i = 0; i < CR.N && k < 2 * CAP - 2; i++) {
+    for (let i = 0; i < CR.N && k < 2 * CR.mat.length - 2; i++) {
       if (CR.cut && CR.cut[i]) continue;
       const m = CR.mat[i], x = tx(i), z = tz(i), h = CR.hash[i];
       if (m === METAL) { deco(x, 0.02, z - 0.22, 0.9, 0.03, 0.07, 0x3a4250); deco(x, 0.02, z + 0.22, 0.9, 0.03, 0.07, 0x3a4250); }
@@ -14155,7 +14245,7 @@ function bh_nextHint(ad) {
     im.setColorAt(k, _col.setHex(hex).multiplyScalar(a));
   }
   function flameAt(V, k, x, z, w, h, hex) {
-    if (k >= 128) return k;
+    if (k >= (BR ? 400 : 128)) return k;
     _m4.makeScale(w, h, w); _m4.setPosition(x, h / 2 + 0.02, z); V.flame.setMatrixAt(k, _m4);
     V.flame.setColorAt(k, _col.setHex(hex));
     return k + 1;
@@ -14267,15 +14357,15 @@ function bh_nextHint(ad) {
   function hintOff() { if (g.ad.hintOn !== false && g.roomT > 9) { g.ad.hintOn = false; hint(''); } }
 
   /* ----- room logic ----- */
-  const R1_T = 60, R2_T = 50, R2_N = 6, R3_T = 50, R4_T = 150;
+  const R2_N = 6, POW_T = () => (BR ? bigT(60) : 50);   // a bigger Powder Store: the barrels have further to go
   function update1(dt) {
     const nests = g.ad.nests || [], left = nests.filter(n => !n.dead);
     if (!left.length) { areaRoomEnd(true); return; }
-    if (g.roomT > R1_T) { areaRoomEnd(false, 'TIME UP'); return; }
+    if (g.roomT > bigT(60)) { areaRoomEnd(false, 'TIME UP'); return; }
     g.ad.spT -= dt;
     if (g.ad.spT <= 0) {
       g.ad.spT = 5.5;
-      for (const n of left) if (alive() < 6) spawnAt('cr_mite', n.x + rnd(-0.3, 0.3), n.z - 1.0, 0.6);
+      for (const n of left) if (alive() < 6 + (BR ? BR.cap : 0)) spawnAt('cr_mite', n.x + rnd(-0.3, 0.3), n.z - 1.0, 0.6);
     }
     while (g.ad.torchAt.length && g.roomT >= g.ad.torchAt[0]) {
       g.ad.torchAt.shift();
@@ -14287,7 +14377,7 @@ function bh_nextHint(ad) {
   }
   function update2(dt) {
     if ((g.ad.trap || 0) >= R2_N) { areaRoomEnd(true); return; }
-    if (g.roomT >= R2_T) { areaRoomEnd(false, 'TIME UP'); return; }
+    if (g.roomT >= bigT(50)) { areaRoomEnd(false, 'TIME UP'); return; }
     g.ad.pyT -= dt;
     if (g.ad.pyT <= 0) { g.ad.pyT = NUM.pylon; if (g.ad.pylon && !g.ad.pylon.dead) { g.ad.pylon.data.cd = 0; firePylon(g.ad.pylon, 0); } }
     if (g.ad.pyRing) { const k = 1 - g.ad.pyT / NUM.pylon; g.ad.pyRing.scale.set(0.5 + 1.2 * k, 1, 0.5 + 1.2 * k); g.ad.pyRing.material.opacity = 0.25 + 0.6 * k; }
@@ -14299,14 +14389,14 @@ function bh_nextHint(ad) {
     g.ad.wvT -= dt;
     if (g.ad.wvT <= 0) {
       g.ad.wvT = 4.5;
-      if (alive() < 7) {
+      if (alive() < 7 + (BR ? BR.cap : 0)) {
         foeMix(g.ad.wavePts, R2_POOL, R2_CAPS).forEach((t, k) => { const s = spot(4, -D + 0.9, -D + 3.0); spawnAt(t, s[0], s[1], 0.7 + k * 0.15); });
       }
     }
   }
   function update3(dt) {
-    if (g.ad.exitOpen) { for (const p of liveP()) if (p.z < -6.7) { areaRoomEnd(true); return; } }
-    if (g.roomT > R3_T) { areaRoomEnd(false, 'TIME UP'); return; }
+    if (g.ad.exitOpen) { for (const p of liveP()) if (p.z < g.ad.exitWall.z - 0.7) { areaRoomEnd(true); return; } }
+    if (g.roomT > POW_T()) { areaRoomEnd(false, 'TIME UP'); return; }
     g.ad.reT -= dt;
     if (g.ad.reT <= 0) {
       g.ad.reT = 6;
@@ -14319,7 +14409,7 @@ function bh_nextHint(ad) {
   function updateBoss(dt) {
     const b = g.ad.boss;
     if (!b || b.dead || alive() === 0) { areaRoomEnd(true); return; }
-    if (g.roomT > R4_T) { areaRoomEnd(false, 'TIME UP'); return; }
+    if (g.roomT > bigT(150)) { areaRoomEnd(false, 'TIME UP'); return; }
     const late = b.hp < b.maxHp * 0.5;
     g.ad.railRate = late ? 1.5 : 1;
     g.ad.addT -= dt;
@@ -14392,11 +14482,11 @@ function bh_nextHint(ad) {
     render(now) { if (!CR.V || !on()) return; renderFloor(now); globFrame(); },
     goal() {
       const r = g.areaRoom, ad = g.ad || {};
-      if (r === 0) { const n = (ad.nests || []).filter(x => !x.dead).length; return { lbl: 'IGNITE! · ' + n + ' NESTS · ' + timeLbl(R1_T), f: 1 - g.roomT / R1_T, boss: false }; }
-      if (r === 1) return { lbl: 'TRAP 6! · ' + Math.min(R2_N, ad.trap || 0) + '/' + R2_N + ' · ' + timeLbl(R2_T), f: 1 - g.roomT / R2_T, boss: false };
-      if (r === 2) return { lbl: 'BREAK OUT! · ' + (ad.exitOpen ? 'GO!' : 'WALL ' + Math.max(0, ad.exitWall ? ad.exitWall.data.blasts : 3) + ' BLASTS') + ' · ' + timeLbl(R3_T), f: 1 - g.roomT / R3_T, boss: false };
+      if (r === 0) { const n = (ad.nests || []).filter(x => !x.dead).length; return { lbl: 'IGNITE! · ' + n + ' NESTS · ' + timeLbl(bigT(60)), f: 1 - g.roomT / bigT(60), boss: false }; }
+      if (r === 1) return { lbl: 'TRAP 6! · ' + Math.min(R2_N, ad.trap || 0) + '/' + R2_N + ' · ' + timeLbl(bigT(50)), f: 1 - g.roomT / bigT(50), boss: false };
+      if (r === 2) return { lbl: 'BREAK OUT! · ' + (ad.exitOpen ? 'GO!' : 'WALL ' + Math.max(0, ad.exitWall ? ad.exitWall.data.blasts : 3) + ' BLASTS') + ' · ' + timeLbl(POW_T()), f: 1 - g.roomT / POW_T(), boss: false };
       const b = ad.boss;
-      return { lbl: 'THE SMELTER · PHASE ' + (b && b.phase ? b.phase : 1) + (b && b.coat ? ' · ' + COAT[b.coat].name : '') + ' · ' + timeLbl(R4_T), f: b ? Math.max(0, b.hp / b.maxHp) : 1, boss: true };   // Audit 2 07.99
+      return { lbl: 'THE SMELTER · PHASE ' + (b && b.phase ? b.phase : 1) + (b && b.coat ? ' · ' + COAT[b.coat].name : '') + ' · ' + timeLbl(bigT(150)), f: b ? Math.max(0, b.hp / b.maxHp) : 1, boss: true };   // Audit 2 07.99
     },
     roomEnd() {
       for (const pl of g.ps) { pl.crBurn = 0; pl.crStun = 0; }
@@ -14669,9 +14759,9 @@ function dr_spawn(type, cx, cz, o) {
   return e;
 }
 function dr_spot(minD, avoidLit) {
-  const cw = dr_cw(), cd = dr_cd();
-  for (let n = 0; n < 80; n++) {
-    const cx = Math.floor(rnd(-cw, cw + 1)), cz = Math.floor(rnd(-cd, cd + 1));
+  const cw = dr_cw(), cd = dr_cd(), p = g.p; if (BR) minD = Math.max(minD, 5);
+  for (let n = 0; n < (BR ? 200 : 80); n++) {
+    const cx = BR ? Math.round(p.x + rnd(-10, 10)) : Math.floor(rnd(-cw, cw + 1)), cz = BR ? Math.round(p.z + rnd(-10, 10)) : Math.floor(rnd(-cd, cd + 1));   // a bigger vault: round the hero
     if (!dr_free(cx, cz, null)) continue;
     let ok = true; eachP(p => { if (Math.hypot(p.x - cx, p.z - cz) < minD) ok = false; });
     if (!ok || (avoidLit && dr_lit(cx, cz))) continue;
@@ -15314,7 +15404,7 @@ function dr_wHurt(e) {
     if (e.phase === 2 && e.st !== 'charge') {
       let s = null;
       for (let t = 0; t < 30 && !s; t++) {
-        const cx = Math.round(rnd(-dr_cw() + 1, dr_cw() - 1)), cz = Math.round(rnd(-dr_cd() + 1, dr_cd() - 1));
+        const cx = BR ? Math.round(e.cx + rnd(-8, 8)) : Math.round(rnd(-dr_cw() + 1, dr_cw() - 1)), cz = BR ? Math.round(e.cz + rnd(-8, 8)) : Math.round(rnd(-dr_cd() + 1, dr_cd() - 1));
         let ok = dr_bigFree(cx, cz, e); eachP(p => { if (Math.hypot(p.x - cx, p.z - cz) < 3) ok = false; });
         if (ok) s = [cx, cz];
       }
@@ -15535,8 +15625,31 @@ function dr_mirror(o) {
   for (const k of ['br', 'pods']) if (o[k]) o[k] = o[k].map(c => [-c[0], c[1]]);
 }
 /* roll design i and place its props. fit(o, base) adds the goal tiles and returns the tiles that must stay open (null = reroll) */
+function dr_shift(o, dx, dz) { o.P = o.P.map(q => [q[0], q[1] + dx, q[2] + dz, q[3]]); for (const k of ['br', 'pods']) if (o[k]) o[k] = o[k].map(c => [c[0] + dx, c[1] + dz]); if (o.lines) o.lines = o.lines.map(l => l.map(c => [c[0] + dx, c[1] + dz])); return o; }
+const DR_DZ = 8;   // a bigger vault: the design's own layout stands this much nearer the start, and others' props fill the floor round it
+function dr_big(i, L, fit) {
+  const pool = DR_LAYS[i], cw = dr_cw(), cd = dr_cd();
+  for (let t = 0; t < 24; t++) {
+    const o = L.gen(); if (L.mir && rr() < 0.5) dr_mirror(o);
+    let need = fit(o, false); if (!need) continue;
+    dr_shift(o, 0, DR_DZ); need = need.map(c => [c[0], c[1] + DR_DZ]);
+    const main = o.P;
+    if (t < 16) {
+      const used = new Set([...dr_blockSet(main)].concat(need.map(c => dr_key(c[0], c[1]))));
+      const near = c => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (used.has(dr_key(c[0] + a, c[1] + b))) return true; return false; };
+      for (const c of [[-12, 8], [12, 8], [0, -12], [-12, -11], [12, -11]]) for (const q of dr_shift(rpick(pool).gen(), c[0], c[1]).P) {
+        const cs = dr_cellsOf(q); if (cs.some(a => Math.abs(a[0]) >= cw || Math.abs(a[1]) >= cd || near(a))) continue;
+        o.P = o.P.concat([q]);
+      }
+    }
+    if (dr_layOk(o.P, need)) { o.id = L.id; o.dz = DR_DZ; dr_props(o.P); dr_shape(i, need); return o; }
+  }
+  const b = pool[0].base(), nb = fit(b, true).map(c => [c[0], c[1] + DR_DZ]); dr_shift(b, 0, DR_DZ); b.id = pool[0].id + '-base'; b.dz = DR_DZ; dr_props(b.P); dr_shape(i, nb);
+  return b;
+}
 function dr_build(i, fit) {
   const pool = DR_LAYS[i], L = pool[dr_pickLay(i)];
+  if (BR) return dr_big(i, L, fit);
   for (let t = 0; t < 8; t++) {
     const o = L.gen();
     if (L.mir && rr() < 0.5) dr_mirror(o);
@@ -15773,9 +15886,9 @@ function dr_room1() {
   /* drum-line tappers: 10 in the original room, a few more on bigger budgets (with a little more time) */
   const B = roomBudget(), T = clamp(10 + Math.floor((B - 6) / 2), 9, 13);
   const o = dr_build(1, (l, base) => dr_fitLines(l, T, base));
-  g.ad.lay = o.id; g.ad.lim = DR_LIM[1] + 2 * Math.max(0, T - 10);
-  const gd = dr_spawn('dr_guard', 0, -9, { delay: 0.2 });
-  gd.st = 'sleep'; gd.shield = true; gd.heavy = true; gd.home = [0, -9]; gd.face = 0;
+  g.ad.lay = o.id; g.ad.lim = bigT(DR_LIM[1]) + 2 * Math.max(0, T - 10);
+  const gz = -9 + (o.dz || 0), gd = dr_spawn('dr_guard', 0, gz, { delay: 0.2 });
+  gd.st = 'sleep'; gd.shield = true; gd.heavy = true; gd.home = [0, gz]; gd.face = 0;
   g.ad.guard = gd;
   g.ad.lines = o.lines.map(L => L.map((c, i) => { const e = dr_spawn('dr_tapper', c[0], c[1], { delay: 0.3 + i * 0.06 }); e.line = true; return e; }));
   g.ad.lineAll = [].concat(...g.ad.lines);
@@ -15837,10 +15950,11 @@ function dr_room3() {
   /* the boss room keeps its pillars (the phase-3 stun needs them); only the corner crates and the back barrel are rolled */
   const P = [['pillar', -4, -3, { r: 0.6 }], ['pillar', 4, -3, { r: 0.6 }], ['pillar', -4, 3, { r: 0.6 }], ['pillar', 4, 3, { r: 0.6 }]];
   dr_opt(P, 0.75, [dr_q('crate', -6, -6), dr_q('crate', 6, -6), dr_q('crate', -6, 6), dr_q('crate', 6, 6)]);
+  if (BR) for (const c of [[-10, 0], [10, 0], [-10, -10], [0, -12], [10, -10], [-10, 11], [10, 11]]) P.push(['pillar', c[0], c[1], { r: 0.6 }]);
   P.push(dr_q('barrel', rpick([0, -3, 3]), -7));
   dr_props(P);
   { const cw = dr_cw(), cd = dr_cd();   // block walls on whole tiles round an open middle, like the other rooms
-    roomShape(bossKeep(shapeKeepNear([[0, dr_startZ(), 3]], 0.6), [[0, -3, 2.6]]), { x0: -cw - 0.5, z0: -cd - 0.5, nx: 2 * cw + 1, nz: 2 * cd + 1, cw: 1, cd: 1 }); }
+    roomShape(bossKeep(shapeKeepNear([[0, BR ? Math.round(g.p.z) : dr_startZ(), 3]], 0.6), [[0, -3, 2.6]]), { x0: -cw - 0.5, z0: -cd - 0.5, nx: 2 * cw + 1, nz: 2 * cd + 1, cw: 1, cd: 1 }); }
   if (g.mini) {
     const m = dr_spawn('dr_brute', 0, -3, { hp: foeHp(280), delay: 0.3 });
     m.shield = true; m.heavy = true; miniMark(m, 1.4);
@@ -15965,15 +16079,15 @@ defArea({
     if (g.roomDone) return;
     if (i === 0) {
       if (ad.brutes && ad.brutes.every(e => e.dead)) areaRoomEnd(true);
-      else if (g.roomT > DR_LIM[0]) areaRoomEnd(false, 'TIME UP');
+      else if (g.roomT > bigT(DR_LIM[0])) areaRoomEnd(false, 'TIME UP');
     } else if (i === 1) {
       if (ad.lineAll && ad.lineAll.every(e => e.dead)) areaRoomEnd(true);
-      else if (g.roomT > (ad.lim || DR_LIM[1])) areaRoomEnd(false, 'TIME UP');
+      else if (g.roomT > (ad.lim || bigT(DR_LIM[1]))) areaRoomEnd(false, 'TIME UP');
     } else if (i === 2) {
       if (g.roomT > DR_LIM[2] || (ad.wave >= 3 && alive() === 0)) areaRoomEnd(true);
     } else {
       if (ad.warden && ad.warden.dead) areaRoomEnd(true);
-      else if (g.roomT > (g.mini ? MINI_LIM : DR_LIM[3])) areaRoomEnd(false, 'TIME UP');
+      else if (g.roomT > (g.mini ? MINI_LIM : bigT(DR_LIM[3]))) areaRoomEnd(false, 'TIME UP');
     }
   },
   player(pl, dt, c) { dr_player(pl, dt, c); },
@@ -16025,8 +16139,8 @@ defArea({
   },
   goal() {
     const i = g.areaRoom, ad = g.ad || {};
-    if (i === 3) { const w = ad.warden; return { lbl: 'BONFIRE DRUMMER · PHASE ' + (w ? w.phase : 1) + ' · ' + Math.max(0, Math.ceil(DR_LIM[3] - g.roomT)) + 's', f: w ? Math.max(0, w.hp / w.maxHp) : 1, boss: true }; }   // Audit 2 07.99
-    const lim = ad.lim || DR_LIM[i], s = Math.max(0, Math.ceil(lim - g.roomT)), f = Math.max(0, 1 - g.roomT / lim);
+    if (i === 3) { const w = ad.warden; return { lbl: 'BONFIRE DRUMMER · PHASE ' + (w ? w.phase : 1) + ' · ' + Math.max(0, Math.ceil(bigT(DR_LIM[3]) - g.roomT)) + 's', f: w ? Math.max(0, w.hp / w.maxHp) : 1, boss: true }; }   // Audit 2 07.99
+    const lim = ad.lim || (i === 2 ? DR_LIM[2] : bigT(DR_LIM[i])), s = Math.max(0, Math.ceil(lim - g.roomT)), f = Math.max(0, 1 - g.roomT / lim);
     if (i === 0) { const n = (ad.brutes || []).filter(e => !e.dead).length; return { lbl: 'FOUR-COUNT · ' + n + (n === 1 ? ' BRUTE' : ' BRUTES') + ' LEFT · ' + s + 's', f, boss: false }; }
     if (i === 1) { const n = (ad.lineAll || []).filter(e => !e.dead).length; return { lbl: 'DRUM LINES · ' + n + ' LEFT · ' + s + 's', f, boss: false }; }
     return { lbl: 'THE HUSH · HOLD ' + s + 's' + (dr_hushed(DRB.last) ? ' · SILENT' : ''), f, boss: false };
@@ -17951,6 +18065,7 @@ const swRooms = [
     { t: 20, types: ['drifter', 'brute', 'mite', 'crawler'], min: 28, iv: 0.45 }] },
   { len: 0, sched: [{ t: 0, types: ['mite', 'crawler'], min: 8, iv: 1.0 }, { t: 30, types: ['mite', 'crawler', 'drifter'], min: 11, iv: 0.8 }] }
 ];
+function swHarvest() { return BR ? 90 : SWX.harvest; }   // a bigger room has more foes and a wider gem pull
 let swS = null, swBar = null;
 const swMats = {};
 function swM(k) {
@@ -18042,6 +18157,7 @@ function swPickStep() {
 }
 /* ----- spawning: a floor that refills from the edges, plus set-pieces ----- */
 function swSpot(minD, far) {
+  if (BR) return far ? bigSpot(12, 19, 0.6) : bigSpot(Math.max(minD, 6.5), Math.max(minD, 6.5) + 6.5, 0.55);   // a bigger room: round the hero, not anywhere
   let best = null, bs = -1;
   const ps = liveP();
   for (let k = 0; k < 26; k++) {
@@ -18072,9 +18188,9 @@ function swSpawnTick(dt) {
   }
   A.spT -= dt; if (A.spT > 0) return;
   A.spT = sl.iv * (otZone('swarm') ? 0.7 : 1);   // Task 14: Overtime's Infestation
-  const n = swCount();
-  if (n < sl.min) { for (let k = 0; k < Math.min(4, sl.min - n); k++) { const s = swEdgeSpot(6); swSpawnAt(pickOne(sl.types), s[0], s[1]); } }
-  else if (n < Math.min(SWX.cap, sl.min * 1.5)) { const s = swEdgeSpot(6); swSpawnAt(pickOne(sl.types), s[0], s[1]); }
+  const n = swCount(), least = Math.round(sl.min * (BR && g.areaRoom < 2 ? BR.foes : 1));
+  if (n < least) { for (let k = 0; k < Math.min(BR ? 6 : 4, least - n); k++) { const s = swEdgeSpot(6); swSpawnAt(pickOne(sl.types), s[0], s[1]); } }
+  else if (n < Math.min(SWX.cap * (BR && g.areaRoom < 2 ? BR.foes : 1), least * 1.5)) { const s = swEdgeSpot(6); swSpawnAt(pickOne(sl.types), s[0], s[1]); }
 }
 function swQueue(dt) {
   const A = g.ad; if (!A.q.length) return;
@@ -18146,6 +18262,7 @@ function swUsePickup(kind, p) {
   }
 }
 function swDecor(n) {
+  if (BR) n = Math.round(n * BR.cover);
   const G = areaGroup(), stem = lam(0xd8cfc0), moss = lam(0x34452f);
   for (let k = 0; k < n; k++) {
     const x = rnd(-W + 0.6, W - 0.6), z = rnd(-D + 0.6, D - 0.6);
@@ -18192,7 +18309,7 @@ function swGem(x, z, v) {
   A.gems.push(gm);
 }
 function swGems(dt) {
-  const A = g.ad, R = SWX.pickR;
+  const A = g.ad, R = SWX.pickR * (BR ? 1.6 : 1);
   let any = false;
   for (const gm of A.gems) {
     if (gm.dead) { any = true; continue; }
@@ -18384,7 +18501,7 @@ function swFlee(e) {
   let best = [e.x, e.z], bs = -1e9;
   const ps = liveP();
   for (let k = 0; k < 14; k++) {
-    const x = rnd(-W + 1, W - 1), z = rnd(-D + 1, D - 1);
+    const x = BR ? clamp(e.x + rnd(-8, 8), -W + 1, W - 1) : rnd(-W + 1, W - 1), z = BR ? clamp(e.z + rnd(-8, 8), -D + 1, D - 1) : rnd(-D + 1, D - 1);
     if (propAt(x, z, 0.7)) continue;
     let s = 99; for (const p of ps) s = Math.min(s, Math.hypot(p.x - x, p.z - z));
     s -= 0.25 * Math.hypot(x - e.x, z - e.z);
@@ -18456,7 +18573,7 @@ defFoe('sw_bramble', { hp: 28, r: 0.42, speed: 0.55, score: 10, gold: 0, kb: 0, 
 defFoe('sw_hoarder', { hp: 240, r: 0.6, speed: 2.4, score: 300, gold: 5, kb: 0.2, build: () => swLook('hoarder'),
   ai(e, dt) {
     e.life += dt;
-    if (e.life >= SWX.hunt - 6) {
+    if (e.life >= bigT(SWX.hunt) - 6) {
       e.digT = (e.digT || 0) - dt;
       if (e.digT <= 0) { e.digT = 0.25; burst(e.x, 0.2, e.z, 5, 0x8a6a3a, 3, 0.1); }
       if (!e.warned) { e.warned = true; pop('IT IS DIGGING IN!', e.x, 2.4, e.z, 'word'); hint('Quick! The hoarder is about to escape'); g.ad.hintT = 3; }
@@ -18548,6 +18665,16 @@ function swOk(x, z, minD, r) {
 /* n spawn spots in a formation; any unfair spot falls back to swSpot (the old random spot, or the farthest free one) */
 function swFormation(n, kind, minD) {
   const out = [], sd = rr() < 0.5 ? 1 : -1, a0 = rr() * Math.PI * 2, R = Math.min(W, D) - 1.4;
+  if (BR && kind !== 'scatter' && kind !== 'packs') {   // a bigger room: the formation stands round the hero
+    const p = g.p, a1 = rr() * Math.PI * 2;
+    for (let k = 0; k < n; k++) {
+      const f = n > 1 ? k / (n - 1) : 0.5, a = kind === 'ring' ? a1 + k / n * Math.PI * 2 : kind === 'front' ? Math.PI + (f - 0.5) * 1.5 : kind === 'flank' ? sd * Math.PI / 2 + (f - 0.5) * 1.5
+        : kind === 'flanks' ? (k % 2 ? 1 : -1) * Math.PI / 2 + (f - 0.5) * 1.3 : Math.PI / 4 + (k % 4) * Math.PI / 2 + (f - 0.5) * 0.5;
+      const d = 8.5 + (k % 2) * 1.3, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
+      out.push(swOk(x, z, minD) && !shapeHit(x, z, 0.55) ? [x, z] : swSpot(minD));
+    }
+    return out;
+  }
   const packs = kind === 'packs' ? [swSpot(minD + 1), swSpot(minD + 1), swSpot(minD + 1)].slice(0, n > 6 ? 3 : 2) : null;
   for (let k = 0; k < n; k++) {
     const f = n > 1 ? k / (n - 1) : 0.5;
@@ -18569,7 +18696,7 @@ function swFormation(n, kind, minD) {
 /* where the swarm refills from in this room: anywhere (the old way), the whole rim, the two ends, or the two long sides */
 function swEdgeSpot(minD) {
   const m = g.ad.edge;
-  if (!m || m === 'any') return swSpot(minD);
+  if (BR || !m || m === 'any') return swSpot(minD);
   for (let k = 0; k < 14; k++) {
     const side = m === 'ends' ? 2 * rri(0, 1) : m === 'sides' ? 1 + 2 * rri(0, 1) : rri(0, 3);   // 0 far end, 1 right, 2 near end, 3 left
     const x = side % 2 ? (side === 1 ? 1 : -1) * (W - 0.9) : rnd(-W + 0.9, W - 0.9);
@@ -18580,6 +18707,7 @@ function swEdgeSpot(minD) {
 }
 /* the hoarder's entrance: far away (the old way), a far corner, or a side wall; never near a player or in a prop */
 function swHoardSpot(kind) {
+  if (BR) return swSpot(7, true);
   const sd = rr() < 0.5 ? 1 : -1;
   let s = kind === 'corner' ? [sd * (W - 1.3), -D + 1.3] : kind === 'flank' ? [sd * (W - 1.2), rnd(-D * 0.4, D * 0.1)] : null;
   if (!s || !swOk(s[0], s[1], 7, 0.8)) s = swSpot(7, true);
@@ -18605,7 +18733,8 @@ function swCrate(x, z) { return addProp(rr() < 0.25 ? 'rock' : 'crate', x, z, { 
 const swToad = { h: 1.2, col: 0xd8cfc0, top: 0x9b7bff };               // a toadstool pillar (this area's mushroom colours)
 /* n props at free spots: 'soft' = breakables, else a prop kind */
 function swSprinkle(n, kind) {
-  for (let k = 0, put = 0; k < 60 && put < n; k++) {
+  if (BR) n = Math.round(n * BR.cover);
+  for (let k = 0, put = 0; k < (BR ? 260 : 60) && put < n; k++) {
     const x = rnd(-W + 1.7, W - 1.7), z = rnd(-D + 1.8, D - 2), kd = kind === 'soft' ? rpick(['rock', 'crate', 'crate']) : kind;
     if (!swFits(x, z, 0.5, 0.5, 1.4)) continue;
     if (kd === 'crate') addProp('crate', x, z, { w: 0.42, d: 0.42 });
@@ -18641,17 +18770,19 @@ const SW_LAYS = {
   scatter(i) { coverLayout(i === 3 ? 4 : 6, { solid: 0.55 }); },
   /* a toadstool ring around the middle (gaps all round, a few missing), crates outside it */
   grove() {
-    const cz = rnd(-1.6, 0), R = rnd(2.8, 3.4), n = rri(7, 8), a0 = rr() * Math.PI;
+    for (const c of BR ? [[0, 0.32], [-0.52, -0.05], [0.52, -0.05], [-0.4, -0.6], [0.4, -0.6]] : [[0, 0]]) {   // a bigger room grows five rings
+    const cz = rnd(-1.6, 0) + c[1] * D, R = rnd(2.8, 3.4), n = rri(7, 8), a0 = rr() * Math.PI;
     for (let k = 0; k < n; k++) {
       if (rr() < 0.15) continue;
-      const a = a0 + k / n * Math.PI * 2, x = Math.sin(a) * R, z = cz + Math.cos(a) * R;
+      const a = a0 + k / n * Math.PI * 2, x = c[0] * W + Math.sin(a) * R, z = cz + Math.cos(a) * R;
       if (swFits(x, z, 0.42, 0.42, 0.9, true)) addProp('pillar', x, z, Object.assign({ r: 0.42 }, swToad));
+    }
     }
     swSprinkle(rri(2, 3), 'crate');
   },
   /* a grid of pillars and rocks where every tile is a coin flip */
   pillars() {
-    const xs = [-W * 0.55, 0, W * 0.55], zs = [-D * 0.62, -D * 0.25, D * 0.12, D * 0.45];
+    const xs = BR ? [-0.78, -0.47, -0.16, 0.16, 0.47, 0.78].map(f => f * W) : [-W * 0.55, 0, W * 0.55], zs = BR ? [-0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6].map(f => f * D) : [-D * 0.62, -D * 0.25, D * 0.12, D * 0.45];
     for (const z0 of zs) for (const x0 of xs) {
       if (rr() > 0.62) continue;
       const x = x0 + rnd(-0.4, 0.4), z = z0 + rnd(-0.4, 0.4);
@@ -18661,8 +18792,8 @@ const SW_LAYS = {
   },
   /* three or four obstacle chunks dropped where they fit, plus a breakable or two */
   chunks() {
-    const n = rri(3, 4);
-    for (let k = 0, put = 0; k < 50 && put < n; k++) {
+    const n = Math.round(rri(3, 4) * (BR ? BR.cover : 1));
+    for (let k = 0, put = 0; k < (BR ? 220 : 50) && put < n; k++) {
       const c = rpick(SW_CHUNKS), x = rnd(-W + 2.4, W - 2.4), z = rnd(-D + 2.2, D - 3);
       if (!swFits(x, z, c.w, c.d, 1.4)) continue;
       c.put(x, z, rr() < 0.5 ? 1 : -1, rr() < 0.5 ? 1 : -1); put++;
@@ -18671,7 +18802,7 @@ const SW_LAYS = {
   },
   /* two broken hedges down the long sides: corridors with gaps, each stretch solid or crates */
   hedges() {
-    for (const sd of [-1, 1]) {
+    for (const sd of BR ? [-1.6, -0.6, 0.6, 1.6] : [-1, 1]) {
       const hx = sd * W * rnd(0.42, 0.52);
       for (let z = -D + 2.2 + rnd(0, 1.2); ;) {
         const len = rnd(2.2, 3.4);
@@ -18690,11 +18821,13 @@ const SW_LAYS = {
     const top = cz - 1.4, far = -D + 1.8, near = D - 4.3, bot = cz + 1.4;
     if (top - far > 1.2) swArm(0, (top + far) / 2, 0.28, (top - far) / 2);
     if (near - bot > 1.2) swArm(0, (near + bot) / 2, 0.28, (near - bot) / 2);
+    if (BR) swSprinkle(5, 'soft');
   },
   /* boss only: four pillars, mirrored, clear of her spawn and yours */
   four() {
     const a = rnd(2.6, 3.4);
     for (const z of [rnd(-3.6, -2.6), rnd(1.4, 2.6)]) for (const sd of [-1, 1]) if (swFits(sd * a, z, 0.55, 0.55, 1.2, true)) addProp('pillar', sd * a, z, { r: 0.55 });
+    if (BR) swSprinkle(4, 'pillar');
   }
 };
 /* the pools per design (0 Outlast, 1 Harvest, 2 The Hoarder, 3 boss) and the room shapes (about the same floor area each) */
@@ -18737,19 +18870,19 @@ defArea({
       lanternT: 8, got: 0, endT: 0, hintT: 0, big: null, chest: null, hoarder: null, boss: null, bossDone: false, fused: null,
       sched: i < 3 ? swMix(i) : null, lay: V.lay, set: V.set, edge: V.edge, lane: V.lane, hoard: V.hoard });
     /* a new room shape: rebuild the floor and put the players back on the (always clear) start spot before any prop goes down */
-    { const k = g.roomGrow || 1; if (V.size && (Math.abs(V.size[0] * k - W) > 1e-3 || Math.abs(V.size[1] * k - D) > 1e-3)) { arena(V.size[0] * k, V.size[1] * k); placeTopAll(); } }
+    { const k = (g.roomGrow || 1) * bigK(); if (V.size && (Math.abs(V.size[0] * k - W) > 1e-3 || Math.abs(V.size[1] * k - D) > 1e-3)) { arena(V.size[0] * k, V.size[1] * k); placeTopAll(); } }
     if (i < 3) { roomShape(); roomHazards(); }
-    else roomShape(bossKeep(null, [[0, -D + 2.6, 2.4]]));   // the boss and mini boss rooms grow a shape too, round an open middle
+    else roomShape(bossKeep(null, [[0, bigBossZ(2.6), 2.4], [g.p.x, g.p.z, BR ? 2 : 0]]));   // the boss and mini boss rooms grow a shape too, round an open middle
     SW_LAYS[V.lay](i);
     swDecor(i === 3 ? 10 : 16);
-    for (let k = 0; k < (i === 3 ? 1 : 2); k++) { const s = swSpot(3.5); swLantern(s[0], s[1]); }
+    for (let k = 0; k < (i === 3 ? 1 : 2) + (BR ? 2 : 0); k++) { const s = swSpot(3.5); swLantern(s[0], s[1]); }
     if (i === 3 && g.mini) {
-      const e = miniMark(swSpawnAt('brute', 0, -D + 2.6, 1.0, foeHp(320)), 1.8);
+      const e = miniMark(swSpawnAt('brute', 0, bigBossZ(2.6), 1.0, foeHp(320)), 1.8);
       e.swSwarm = false; A.boss = e;
       for (let k = 0; k < 3; k++) { const s = swSpot(5); swSpawnAt('mite', s[0], s[1], 1.0 + k * 0.1); }
       sfx('roar');
     } else if (i === 3) {
-      const e = swSpawnAt('mother', 0, -D + 2.6, 1.0, foeHp(700));
+      const e = swSpawnAt('mother', 0, bigBossZ(2.6), 1.0, foeHp(700));
       e.boss = true; e.cd = 3; A.boss = e;
       for (let k = 0; k < 4; k++) { const s = swSpot(5); swSpawnAt('mite', s[0], s[1], 1.0 + k * 0.1); }
       sfx('roar');
@@ -18786,8 +18919,8 @@ defArea({
           A.lanT = Math.max(3.2, 5.5 - g.roomT * 0.06);
         }
       }
-      if (A.got >= SWX.harvest) areaRoomEnd(true);
-      else if (g.roomT >= swRooms[1].len) areaRoomEnd(false, 'NOT ENOUGH GEMS');
+      if (A.got >= swHarvest()) areaRoomEnd(true);
+      else if (g.roomT >= bigT(swRooms[1].len)) areaRoomEnd(false, 'NOT ENOUGH GEMS');
     } else if (i === 2) {
       if (A.endT > 0) { A.endT -= dt; if (A.endT <= 0) areaRoomEnd(true); return; }
       if (!A.hoarder && g.roomT >= 1.5) {
@@ -18796,7 +18929,7 @@ defArea({
         pop('THE HOARDER!', s[0], 2.4, s[1], 'gold'); sfx('roar');
       }
       const h = A.hoarder;
-      if (h && !h.dead && h.life >= SWX.hunt) {
+      if (h && !h.dead && h.life >= bigT(SWX.hunt)) {
         burst(h.x, 0.4, h.z, 24, 0x8a6a3a, 6, 0.16); shake(0.3);
         h.swSilent = true; kill(h, 'silent');
         areaRoomEnd(false, 'IT GOT AWAY');
@@ -18826,12 +18959,12 @@ defArea({
     const A = g.ad; if (!swS || !A || A.kind === undefined) return null;
     const i = g.areaRoom, lvT = ' · LV ' + swS.lvl;
     if (i === 0) { const L = swRooms[0].len; return { lbl: 'OUTLAST · ' + swClock(L - g.roomT) + lvT, f: clamp(g.roomT / L, 0, 1), boss: false }; }
-    if (i === 1) return { lbl: 'HARVEST · ' + Math.min(SWX.harvest, Math.floor(A.got)) + '/' + SWX.harvest + ' XP · ' + swClock(swRooms[1].len - g.roomT), f: clamp(A.got / SWX.harvest, 0, 1), boss: false };
+    if (i === 1) return { lbl: 'HARVEST · ' + Math.min(swHarvest(), Math.floor(A.got)) + '/' + swHarvest() + ' XP · ' + swClock(bigT(swRooms[1].len) - g.roomT), f: clamp(A.got / swHarvest(), 0, 1), boss: false };
     if (i === 2) {
       const h = A.hoarder;
       if (A.chest) return { lbl: A.chest.open ? 'TREASURE!' : 'OPEN THE CHEST', f: 1, boss: false };
       if (!h) return { lbl: 'HUNT · THE HOARDER IS COMING', f: 0, boss: false };
-      return { lbl: 'HUNT · ESCAPES IN ' + swClock(SWX.hunt - h.life) + lvT, f: clamp(1 - h.hp / h.maxHp, 0, 1), boss: false };
+      return { lbl: 'HUNT · ESCAPES IN ' + swClock(bigT(SWX.hunt) - h.life) + lvT, f: clamp(1 - h.hp / h.maxHp, 0, 1), boss: false };
     }
     const b = A.boss;
     return { lbl: 'THE SPOREMOTHER · PHASE ' + (b && b.phase ? b.phase : 1) + (b && b.rage ? ' · ENRAGED' : ''), f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true };
@@ -19016,6 +19149,7 @@ function trSpot(minD) {
 }
 /* a spot along the left (sx -1) or right (sx 1) wall, for the flanking wave */
 function trSideSpot(sx) {
+  if (BR) return bigSpot(7, 12, 0.7, null, x => (x - g.p.x) * sx < 3);
   for (let k = 0; k < 14; k++) {
     const x = sx * rnd(W - 1.5, W - 0.9), z = rnd(-D + 1.4, D - 3.4);
     if (!propAt(x, z, 0.7) && trFarP(x, z) >= 3.6) return [x, z];
@@ -19040,6 +19174,14 @@ function trMakeElite(e, armor) {
   trBars(e, 1.9);
 }
 function trWave(list, eliteType, side) {
+  if (BR && !side) {   // a bigger hall: the wave lands in one group you walk to, in a part not used yet
+    if (!bigLast) bigLast = [];
+    const c = bigSpot(BR.near, BR.far, 1.1, bigLast.concat([[g.p.x, g.p.z]])), at = () => { for (let k = 0; k < 24; k++) { const a = rnd(0, Math.PI * 2), d = rnd(0, 2 + k * 0.1), x = c[0] + Math.sin(a) * d, z = c[1] + Math.cos(a) * d; if (Math.abs(x) < W - 1 && Math.abs(z) < D - 1.2 && !shapeHit(x, z, 0.6) && !propAt(x, z, 0.6)) return [x, z]; } return c; };
+    bigLast.push(c);
+    list.forEach((t, i) => { const s = at(); trSpawn(t, s[0], s[1], { delay: 0.9 + i * 0.12 }); });
+    if (eliteType) trSpawn(eliteType, c[0], c[1], { delay: 1.1, elite: 6 });
+    return;
+  }
   list.forEach((t, i) => { const s = side ? trSideSpot(i % 2 ? 1 : -1) : trSpot(3.6); trSpawn(t, s[0], s[1], { delay: 0.9 + i * 0.12 }); });
   if (eliteType) { const s = trSpot(4.2); trSpawn(eliteType, s[0], s[1], { delay: 1.1, elite: 6 }); }
 }
@@ -19305,21 +19447,26 @@ function trShapeKeep(L) {
   const props = g.props.filter(pr => !pr.dead && !pr.hp);   // crates and barrels don't hold the shape back
   return (x, z, cw, cd) => goals.some(p => Math.hypot(p[0] - x, p[1] - z) < 2.4) || props.some(pr => propOverlap(pr, x, z, Math.max(cw, cd) / 2 + 1.0));
 }
+function trShift(props, dx, dz) { return props.map(q => { const o = q.slice(); o[1] += dx; o[2] += dz; return o; }); }
 function trLayout(i) {
   if (i < 3) {
     const pool = TR_LAY[i], L = pool[trPick('lay' + i, pool.length)], mx = L.mirror && rr() < 0.5 ? -1 : 1;
     const M = p => [p[0] * mx, p[1]];
     const out = { chest: L.chest && M(L.chest), ped: L.ped && M(L.ped), pads: L.pads && L.pads.map(M) };
+    const dz = BR ? 8 : 0;   // a bigger hall: this layout stands 8 nearer the start, and others' walls and pillars fill the rest
+    if (dz) { for (const q of [out.chest, out.ped].concat(out.pads || [])) if (q) q[1] += dz; }
     const goal = out.pads || [out.chest || out.ped];
     // hand props keep a walkable gap round the goal; the loose crates keep a wider one
-    trBuild(L.props, mx, goal.map(p => [p[0], p[1], out.chest ? 1.5 : out.ped ? 1.2 : 1.85]));
-    trScatter(rri(L.scatter[0], L.scatter[1]), goal.map(p => [p[0], p[1], out.chest ? 2.6 : 2.0]));
-    if (L.rune) trRune(L.rune[0] * mx, L.rune[1], L.rune[2], L.rune[3] || 0xffd166, L.rune[4] || 0.25);
+    trBuild(dz ? trShift(L.props, 0, dz) : L.props, mx, goal.map(p => [p[0], p[1], out.chest ? 1.5 : out.ped ? 1.2 : 1.85]));
+    if (dz) for (const c of [[-11.5, 6], [11.5, 6], [0, -12], [-11.5, -11], [11.5, -11]]) trBuild(trShift(rpick(pool).props, c[0], c[1]).filter(q => Math.abs(q[1]) < W - 2 && Math.abs(q[2]) < D - 2 && !propAt(q[1], q[2], 1.6)), 1, goal.map(p => [p[0], p[1], 3]));
+    trScatter(Math.round(rri(L.scatter[0], L.scatter[1]) * (BR ? BR.cover : 1)), goal.map(p => [p[0], p[1], out.chest ? 2.6 : 2.0]));
+    if (L.rune) trRune(L.rune[0] * mx, L.rune[1] + dz, L.rune[2], L.rune[3] || 0xffd166, L.rune[4] || 0.25);
     return out;
   } else {
     trPillar(-5.6, -7.8, 0.6); trPillar(5.6, -7.8, 0.6); trPillar(-5.6, 6.0, 0.6); trPillar(5.6, 6.0, 0.6);
     addProp('crate', -6.0, -1.2, { w: 0.45, d: 0.45 }); addProp('crate', 6.0, -1.2, { w: 0.45, d: 0.45 });
-    trScatter(4, [[0, -1.2, 4.9]]);
+    if (BR) for (const q of [[-9.5, -1], [9.5, -1], [-9, -12], [9, -12], [0, -13.5], [-9, 12], [9, 12]]) trPillar(q[0], q[1], 0.6);
+    trScatter(BR ? 13 : 4, [[0, -1.2, 4.9], [g.p.x, g.p.z, BR ? 2.5 : 0]]);
     trRune(0, -1.2, 1.4, 0x9ffcff, 0.35); trRune(0, -1.2, 3.3, 0x7fd8c0, 0.15);
   }
 }
@@ -19425,7 +19572,7 @@ function trTroveUpdate(dt) {
     areaRoomEnd(true);
     return;
   }
-  if (g.roomT > TR_TROVE_CAP) areaRoomEnd(false, 'TROVE LOST: TIME UP');
+  if (g.roomT > bigT(TR_TROVE_CAP)) areaRoomEnd(false, 'TROVE LOST: TIME UP');
 }
 function trTroveReward() {
   const ad = g.ad, V = ad.lockV || ad.shown, tier = trTierOf(V), n = Math.round(5 + V * 0.15);
@@ -19467,7 +19614,7 @@ function trTrialUpdate(dt) {
     if (ad.wave >= ad.plan.length) { areaRoomEnd(true); return; }
     ad.gapT -= dt; if (ad.gapT <= 0) { ad.gapT = 1.0; trNextWave(); }
   }
-  if (g.roomT > TR_TRIAL_CAP) areaRoomEnd(false, 'TIME UP');
+  if (g.roomT > bigT(TR_TRIAL_CAP)) areaRoomEnd(false, 'TIME UP');
 }
 function trTrialReward() {
   const ad = g.ad;
@@ -19548,7 +19695,7 @@ function trPactUpdate(dt) {
   }
   if (ad.wave < ad.plan.length && alive() <= 1) trNextWave();
   if (ad.wave >= ad.plan.length && alive() === 0) { areaRoomEnd(true); return; }
-  if (g.roomT - ad.f0 > TR_PACT_CAP) areaRoomEnd(false, 'TIME UP');
+  if (g.roomT - ad.f0 > bigT(TR_PACT_CAP)) areaRoomEnd(false, 'TIME UP');
 }
 
 /* ----- mini-boss: the linked three ----- */
@@ -19626,7 +19773,7 @@ function trBossUpdate(dt) {
     if (ad.n === 2) banner('THREE LANTERNS · PHASE 2', 'Link broken! Two left: their bursts leave a gap that turns.', 0, 2);
     else if (ad.n === 1) banner('THREE LANTERNS · PHASE 3', 'Last warden: it moves fast and marks you twice.', 0, 2);
   }
-  if (g.roomT > TR_BOSS_CAP) { areaRoomEnd(false, 'TIME UP'); return; }
+  if (g.roomT > bigT(TR_BOSS_CAP)) { areaRoomEnd(false, 'TIME UP'); return; }
   if (ws.some(e => e.spawnT > 0)) return;
   /* beam links: thin lines first, then solid while the triangle turns 60 degrees */
   const ready = ws.filter(e => e.st !== 'stun');
@@ -19644,7 +19791,7 @@ function trBossUpdate(dt) {
   const last = ws.length === 1 ? ws[0] : null;
   if (last && last.st === 'idle' && ad.aT > 0.5 && !last.moved) {
     let x = 0, z = 0;
-    for (let k = 0; k < 20; k++) { x = rnd(-W + 1.5, W - 1.5); z = rnd(-D + 1.8, D - 2.5); if (!propAt(x, z, 0.9)) break; }
+    for (let k = 0; k < 20; k++) { x = rnd(-W + 1.5, W - 1.5); z = rnd(-D + 1.8, D - 2.5); if (BR) { x = clamp(last.x + rnd(-7, 7), -W + 1.5, W - 1.5); z = clamp(last.z + rnd(-7, 7), -D + 1.8, D - 2.5); } if (!propAt(x, z, 0.9)) break; }
     last.st = 'move'; last.tx = x; last.tz = z; last.mvT = 1.4; last.moved = true;
   }
   if (ad.aT <= 0) {
@@ -19708,7 +19855,7 @@ defArea({
     if (i < 2 || (i === 2 && !g.rvar)) trEndCurse();
     const L = trLayout(i);
     if (i < 3) { roomShape(trShapeKeep(L)); roomHazards(); }
-    else roomShape(bossKeep(shapeKeepNear([[0, -1.2, 4.9]], 1.0), [[0, -2.8, 2.4]]));   // the wardens' ring and the brute's spot stay open
+    else roomShape(bossKeep(shapeKeepNear([[0, -1.2, 4.9]], 1.0), [[0, -2.8, 2.4], [g.p.x, g.p.z, BR ? 2 : 0]]));   // the wardens' ring and the brute's spot stay open
     g.ad.pill = trPill();
     if (i === 0) trTroveEnter(L);
     else if (i === 1) trTrialEnter(L);
@@ -19778,24 +19925,24 @@ defArea({
   goal() {
     const ad = g.ad, i = g.areaRoom;
     if (i === 0) {
-      const tt = ' · ' + Math.max(0, Math.ceil(TR_TROVE_CAP - g.roomT)) + 's';   // Audit 2 07.99: the trove's own deadline
+      const tt = ' · ' + Math.max(0, Math.ceil(bigT(TR_TROVE_CAP) - g.roomT)) + 's';   // Audit 2 07.99: the trove's own deadline
       if (!ad.st || ad.st === 'wait') return { lbl: 'TROVE 100% · STRIKE THE CHEST' + tt, f: 1, boss: false };
       if (ad.st === 'locked') return { lbl: 'TROVE LOCKED · ' + ad.lockV + '%', f: 1, boss: false };   // won: no clock left
       const T = TR_TIER[ad.tier], top = ad.tier === 0 ? 100 : TR_TIER[ad.tier - 1].min, lo = ad.tier === 2 ? 30 : T.min;
       return { lbl: 'TROVE ' + ad.shown + '% · ' + alive() + ' GUARDS' + tt, f: clamp((ad.shown - lo) / (top - lo), 0, 1), boss: false };
     }
     if (i === 1) {
-      const t = ' · ' + Math.max(0, Math.ceil(TR_TRIAL_CAP - g.roomT)) + 's';   // Audit 2 07.99: the deadline is shown the whole Room
-      return { lbl: (ad.cracked ? 'CRACKED' : 'SPOTLESS') + ' · WAVE ' + (ad.wave || 1) + '/' + (ad.plan ? ad.plan.length : 2) + ' · ' + alive() + ' LEFT' + t, f: clamp(1 - g.roomT / TR_TRIAL_CAP, 0, 1), boss: false };
+      const t = ' · ' + Math.max(0, Math.ceil(bigT(TR_TRIAL_CAP) - g.roomT)) + 's';   // Audit 2 07.99: the deadline is shown the whole Room
+      return { lbl: (ad.cracked ? 'CRACKED' : 'SPOTLESS') + ' · WAVE ' + (ad.wave || 1) + '/' + (ad.plan ? ad.plan.length : 2) + ' · ' + alive() + ' LEFT' + t, f: clamp(1 - g.roomT / bigT(TR_TRIAL_CAP), 0, 1), boss: false };
     }
     if (i === 2) {
       if (!ad.st || ad.st === 'choose') return { lbl: 'PICK A PACT · ' + Math.max(0, Math.ceil(ad.chooseT || 0)) + 's', f: clamp((ad.chooseT || 0) / TR_CHOOSE, 0, 1), boss: false };
-      const left = TR_PACT_CAP - (g.roomT - ad.f0);
-      return { lbl: 'PACT ALTAR · ' + alive() + ' LEFT · ' + Math.max(0, Math.ceil(left)) + 's', f: clamp(left / TR_PACT_CAP, 0, 1), boss: false };
+      const left = bigT(TR_PACT_CAP) - (g.roomT - ad.f0);
+      return { lbl: 'PACT ALTAR · ' + alive() + ' LEFT · ' + Math.max(0, Math.ceil(left)) + 's', f: clamp(left / bigT(TR_PACT_CAP), 0, 1), boss: false };
     }
     let hp = 0, n = 0;
     for (const e of g.enemies) if (e.type === 'tr_warden' && !e.dead) { hp += Math.max(0, e.hp); n++; }
-    return { lbl: 'THE THREE LANTERNS · PHASE ' + Math.max(1, Math.min(3, 4 - n)) + ' · ' + n + ' LEFT · ' + Math.max(0, Math.ceil(TR_BOSS_CAP - g.roomT)) + 's', f: ad.hpMax ? clamp(hp / ad.hpMax, 0, 1) : 0, boss: true };   // Audit 2 07.99
+    return { lbl: 'THE THREE LANTERNS · PHASE ' + Math.max(1, Math.min(3, 4 - n)) + ' · ' + n + ' LEFT · ' + Math.max(0, Math.ceil(bigT(TR_BOSS_CAP) - g.roomT)) + 's', f: ad.hpMax ? clamp(hp / ad.hpMax, 0, 1) : 0, boss: true };   // Audit 2 07.99
   },
   roomEnd(won) {
     const i = g.areaRoom;
@@ -19825,6 +19972,7 @@ const TV_BASE = [[6.5, 8], [7, 7.5], [6.5, 8.5]];   // room sizes before they gr
 const TV_FOES = [['tv_snake', 'tv_bat', 'tv_snake'], ['tv_spider', 'tv_snake', 'tv_bat'], ['tv_float', 'tv_drone', 'tv_bat']];
 function tvTouch(e, n) { eachP(p => { if (Math.hypot(p.x - e.x, p.z - e.z) < e.r + TUNE.pR * 0.75) hurtPlayer(n, e.x, e.z, false, p); }); }
 function tvSpot(minD) {
+  if (BR) return bigSpot(Math.max(minD, 6), 12, 0.6, null, (x, z) => ((g.ad && g.ad.pit) || []).some(c => tvOn(c, x, z, 0.8)));
   const pits = (g.ad && g.ad.pit) || [];
   for (let k = 0; k < 30; k++) {
     const x = rnd(-W + 0.8, W - 0.8), z = rnd(-D + 1.0, D - 2.5);
@@ -20021,7 +20169,7 @@ function tvMaze(nx, nz, prot, cx, cz, minF) {
       const w = rri(3, 5), d = rri(3, 5), a = corners[k][0], b = corners[k][1], i0 = a ? nx - w : 0, j0 = b ? nz - d : 0;
       for (let i = i0; i < i0 + w; i++) for (let j = j0; j < j0 + d; j++) if (!(i === (a ? i0 : i0 + w - 1) && j === (b ? j0 : j0 + d - 1))) solid(i, j);
     }
-    pillars(rri(4, 6), 2, nz - 3);
+    pillars(rri(4, 6) + (BR ? 9 : 0), 2, nz - 3);
     for (let k = 0, put = 0, nn = rri(1, 3); k < 40 && put < nn; k++) {   // notches cut into the side walls
       const side = rri(0, 1), len = rri(2, 4), dep = rri(1, 2), j0 = rri(2, nz - 2 - len), i0 = side ? nx - dep : 0;
       if (protIn(i0, i0 + dep - 1, j0, j0 + len - 1)) continue;
@@ -20036,11 +20184,11 @@ function tvMaze(nx, nz, prot, cx, cz, minF) {
   const cand = []; for (let j = 3; j < jd; j++) if (rowOk(j)) cand.push(j);
   let rows = null;
   for (let nb = nz >= 19 ? 3 : nz >= 12 ? 2 : 1; nb > 0 && !rows; nb--) for (let t = 0; t < 30 && !rows; t++) {
-    const pick = []; for (const j of shuffle(cand.slice())) if (pick.every(r => Math.abs(r - j) >= 4) && j >= 3) pick.push(j);
+    const pick = []; for (const j of shuffle(cand.slice())) if (pick.every(r => Math.abs(r - j) >= (BR ? 8 : 4)) && j >= (BR ? 7 : 3)) pick.push(j);
     if (pick.length >= nb) rows = pick.slice(0, nb).sort((a, b) => a - b);
   }
   if (!rows || !rows.length) { g.tvPlan = null; return shapeGrow(nx, nz, prot, SHAPE_STYLE.vault, 0); }
-  const ow = nx >= 15 ? 3 : 2, nb = rows.length, b0 = rri(0, 1), op = [];
+  const ow = BR ? 5 : nx >= 15 ? 3 : 2, nb = rows.length, b0 = rri(0, 1), op = [];
   for (let k = nb - 1; k >= 0; k--) {
     const side = (b0 + (nb - 1 - k)) % 2, off = rri(0, 2), a = side ? nx - off - ow : off, b = a + ow - 1;
     op[k] = { side, a, b };
@@ -20061,14 +20209,14 @@ function tvMaze(nx, nz, prot, cx, cz, minF) {
   /* side rooms: a wall column a few cells in from the side, open at one end */
   const pocket = (c, side, entTop) => {
     const h = c.j1 - c.j0 + 1; if (h < 4) return;
-    const pw = rri(2, 3), wc = side ? nx - 1 - pw : pw, wr0 = entTop ? c.j0 + 2 : c.j0, wr1 = entTop ? c.j1 : c.j1 - 2;
+    const pw = rri(2, 3) + (BR ? 3 : 0), wc = side ? nx - 1 - pw : pw, wr0 = entTop ? c.j0 + 2 : c.j0, wr1 = entTop ? c.j1 : c.j1 - 2;
     if (protIn(wc, wc, wr0, wr1)) return;
     for (let j = wr0; j <= wr1; j++) solid(wc, j);
     P.pk.push({ i0: side ? nx - pw : 0, i1: side ? nx - 1 : pw - 1, r0: c.j0, r1: c.j1, ex: wc, ey: entTop ? [c.j0, c.j0 + 1] : [c.j1 - 1, c.j1] });
   };
   pocket(P.ch[0], 1 - op[0].side, false);
   if (rr() < 0.4) pocket(P.ch[P.ch.length - 1], 1 - op[nb - 1].side, true);
-  for (const c of P.ch) if (!c.door && c.j1 - c.j0 + 1 >= 5) pillars(rri(0, 2), c.j0, c.j1);
+  for (const c of P.ch) if (!c.door && c.j1 - c.j0 + 1 >= 5) pillars(BR ? rri(3, 6) : rri(0, 2), c.j0, c.j1);
   if (!shapeOk(s, prot, nx, nz, minF)) return s;   // roomShape tries again
   P.cut = P.cut.filter(c => !s[Q(c[0], c[1])]);   // a hole the 2 x 2 rule filled back in is no hole
   /* walking distance from the door, the long way (shortcut holes count as walls) */
@@ -20139,7 +20287,7 @@ function tvGapIn(A, c) {
 function tvOn(c, x, z, r) { return Math.abs(x - c.x) < (r || 0.5) && Math.abs(z - c.z) < (r || 0.5); }
 function tvAir(p) { return p.dashT > 0 || p.hopT > 0; }
 function tvCellFree(A, x, z) {
-  if ((Math.abs(x) < 1.3 && z > D - 2.6) || Math.hypot(x, z - (D - 1.3)) < 2.0) return false;   // the door lane and where you come in
+  if ((Math.abs(x) < 1.3 && z > D - 2.6) || Math.hypot(x, z - (D - 1.3)) < 2.0 || (BR && Math.hypot(x - g.p.x, z - g.p.z) < 2)) return false;   // the door lane and where you come in
   if (Math.hypot(x - A.standX, z - A.standZ) < (A.clearR || 1.2)) return false;   // round the relic stand (or the boss's spot)
   if (shapeHit(x, z, 0.45) || tvLedAt(x, z)) return false;
   return ![A.spk, A.crm, A.pl, A.pit, A.fv || [], A.cv || []].some(L => L.some(c => Math.abs(c.x - x) < 0.7 && Math.abs(c.z - z) < 0.7));
@@ -20468,7 +20616,7 @@ function tvRender(now) {
 }
 /* ---- the relic: lift it from the stand, carry it to the door ---- */
 const VAULT_LIMIT = 150;
-function vaultLimit() { return otZone('vault') ? 120 : VAULT_LIMIT; }   // Task 14: Overtime's Lockdown
+function vaultLimit() { return Math.round((otZone('vault') ? 120 : VAULT_LIMIT) * (BR ? 1.4 : 1)); }   // Task 14: Overtime's Lockdown
 function tvLift() {
   const A = g.ad, i = A.i;
   pop('RELIC!', A.relic.x, 2, A.relic.z, 'gold'); sfx('pick');
@@ -20495,7 +20643,7 @@ defArea({
     const A = g.ad, S = g.shape, P = S ? g.tvPlan : null;
     let sx = 0, sz = -D + 1.2, clr = 1.2;
     if (i < 3 && P && P.stand) { sx = tvGX(P.stand[0]); sz = tvGZ(P.stand[1]); }
-    else if (i === 3) { sz = -D + 2.2; clr = 2.4; }   // the boss's own spot stays clear of traps
+    else if (i === 3) { sz = bigBossZ(2.2); clr = 2.4; }   // the boss's own spot stays clear of traps
     Object.assign(A, { i, clock: 0, spk: [], crm: [], pl: [], pit: [], fv: [], cv: [], darts: [], stones: [], ln: [], dartOn: false, dartT: 3, stoneOn: false, stoneT: 3, fast: i === 2, wraith: false,
       relic: null, standX: sx, standZ: sz, clearR: clr, hot: [], trickT: 9 });
     if (P) {
@@ -20503,7 +20651,7 @@ defArea({
       for (const c of P.cut) A.pit.push({ x: tvGX(c[0]), z: tvGZ(c[1]) });   // the shortcut holes in the tomb's walls: hop them, or go the long way
     }
     /* more traps in bigger rooms, spread over the whole room and thickest at the turns, holes and the stand */
-    const big = i < 3 ? clamp(W * D / (TV_BASE[i][0] * TV_BASE[i][1]), 1, 2.2) : 1;
+    const big = i < 3 ? clamp(W * D / (TV_BASE[i][0] * TV_BASE[i][1]) / (BR ? BR.k * BR.k : 1), 1, 2.2) * (BR ? BR.cover : 1) : BR ? BR.cover : 1;
     const m = (1 + (g.L === 2 ? 0.25 : 0)) * big * (i < 3 ? 1.2 : 1), n = v => Math.round(v * m);
     if (i < 3) {
       const want = [2, 3, 3][i];
@@ -20526,16 +20674,16 @@ defArea({
     tvBuildVis();
     eachP(p => { p.tvSX = p.x; p.tvSZ = p.z; });
     if (i === 3 && g.mini) {
-      const e = miniMark(tvFoe('tv_brute', 0, -D + 2.2, 0.8), 1.8);
+      const e = miniMark(tvFoe('tv_brute', 0, bigBossZ(2.2), 0.8), 1.8);
       e.hp = e.maxHp = foeHp(320); e.cd = 2.5; e.noShove = true; e.armorF = tvBruteArmor; e.onHurt = tvBruteHurt; e.face = 0;
       sfx('roar');
     } else if (i === 3) {
-      const e = tvFoe('tv_slab', 0, -D + 2, 1.0);
+      const e = tvFoe('tv_slab', 0, bigBossZ(2), 1.0);
       e.hp = e.maxHp = foeHp(420); e.boss = true; e.heavy = true; e.noShove = true; e.noStomp = true; e.phase = 1; e.st = 'hover'; e.t = 2.2; e.cd = 1.5; e.onHurt = tvSlabHurt;
       A.slabId = e.id;
       sfx('roar');
     } else {
-      const pool = TV_FOES[i], n = 3 + Math.round(stepFrac() * 2) + (g.L === 2 ? 1 : 0);
+      const pool = TV_FOES[i], n = 3 + Math.round(stepFrac() * 2) + (g.L === 2 ? 1 : 0) + (BR ? BR.cap : 0);
       for (let k = 0; k < n; k++) { const s = tvSpot(3); tvFoe(pool[k % pool.length], s[0], s[1], 0.6 + k * 0.1); }
     }
     hint(i === 3 && g.mini ? 'Bait its charge into a wall or a trap.' : ['Take the relic to the door. The floor hides traps.', 'Hop or dash over gaps. Some floor gives way.', 'Grab it and run.', 'Dodge the slam, then hit it.'][i]);
@@ -20711,18 +20859,19 @@ function enterArea(id, i) {
     setView('top');
     const sz = (i < 3 ? A.rooms[i].size : A.boss.size) || A.size || [ROOM_W, ROOM_D];
     g.roomGrow = !A.noShape ? (A.grow || ROOM_GROW) : 0;   // shaped rooms (boss and mini boss rooms too) are bigger; the camera follows you
-    arena(sz[0] * (g.roomGrow || 1), sz[1] * (g.roomGrow || 1), A.pal);
-    placeTopAll();
+    if (bigN === 4 && !A.noShape) { bigSet(); bigLast = null; }   // every zone's own rooms know two sizes: today's and four times the floor
+    arena(sz[0] * (g.roomGrow || 1) * bigK(), sz[1] * (g.roomGrow || 1) * bigK(), A.pal);
+    placeTopAll(); if (i === 3) bigStart();
   }
   const plan = g.areaPlan || [0, 1, 2], step = g.areaStep || 0;
   g.rvar = i < 3 ? plan.slice(0, step).filter(d => d === i).length : 0;
   g.stars = heatNow(i < 3 ? '' : mini ? 'mini' : 'boss');
   if (A.view !== 'side' && !A.noShape && !A.shapeLate) {
     if (i < 3) { roomShape(A.shapeKeep); if (A.haz) roomHazards(); }
-    else roomShape(bossKeep(A.shapeKeep, [[0, -D + 2.6, 2.4]]));   // the boss stands at the back middle
+    else roomShape(bossKeep(A.shapeKeep, [[0, bigBossZ(2.6), 2.4], [g.p.x, g.p.z, BR ? 2 : 0]]));   // the boss stands at the back middle
   }
   rollTwist(i < 3 ? step : 0, A.view === 'side');
-  { const sub = twistLine() + (R.sub || ''), pr = i === 3 && g.stopPrimer ? g.stopPrimer + ' ' : '';   // Task 5: the zone's controls, the first time a route meets it at its boss
+  { const sub = twistLine() + bigTxt(R.sub || ''), pr = i === 3 && g.stopPrimer ? g.stopPrimer + ' ' : '';   // Task 5: the zone's controls, the first time a route meets it at its boss
     if (g.twist || mini || i === 3 || !seen(sub)) banner((mini ? 'MINI BOSS · ' : '') + R.name.toUpperCase() + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), pr + sub, 0, pr ? 4 : 2.4); }
   g.stopPrimer = '';
   hint('');
@@ -27610,7 +27759,7 @@ function fbOnce(e, k, p) {
     sfx('roar');
   } else if (k === 'crucible') {
     const n = ph >= 3 ? 4 : 3, zs = [clamp(p.z, -D + 0.9, D - 0.9)];
-    for (let tries = 0; zs.length < n && tries < 30; tries++) { const z = rnd(-D + 0.9, D - 0.9); if (zs.every(o => Math.abs(o - z) > 1.9)) zs.push(z); }
+    for (let tries = 0; zs.length < n && tries < 30; tries++) { const z = BR ? clamp(p.z + rnd(-8, 8), -D + 0.9, D - 0.9) : rnd(-D + 0.9, D - 0.9); if (zs.every(o => Math.abs(o - z) > 1.9)) zs.push(z); }
     zs.forEach((z, i) => { const left = (i + ph) % 2 === 0;
       tele({ shape: 'rect', x: left ? -W : W, z, face: left ? Math.PI / 2 : -Math.PI / 2, len: 2 * W, w: 1.5, time: wu(1.05) + i * 0.35, dmg: 1, owner: e,
         fx: t => { for (let j = 0; j < 5; j++) burst(-W + (j + 0.5) * W * 0.4, 0.4, t.z, 4, 0xff9f1c, 4, 0.1); sfx('dash'); shake(0.15); } }); });
@@ -27620,16 +27769,17 @@ function fbOnce(e, k, p) {
       e.linked = true; e.linkT = 14; e.linkIds = [];
       const a0 = R() * 6.28;
       for (let j = 0; j < 3; j++) {
-        const a = a0 + j * 2.094, x = clamp(Math.sin(a) * (W - 1.3), -W + 0.8, W - 0.8), z = clamp(Math.cos(a) * (D - 1.5), -D + 0.8, D - 0.8);
+        const a = a0 + j * 2.094, q = BR ? bigSpot(7, 11, 0.7, e.linkIds.map(id => g.enemies.find(o => o.id === id)).filter(Boolean).map(o => [o.x, o.z])) : null,
+          x = q ? q[0] : clamp(Math.sin(a) * (W - 1.3), -W + 0.8, W - 0.8), z = q ? q[1] : clamp(Math.cos(a) * (D - 1.5), -D + 0.8, D - 0.8);
         const L = spawnFoe('fb_link', x, z, { delay: 0.5, hp: foeHp(70) }); e.linkIds.push(L.id);
       }
       banner('BREAK THE 3 LINKS', 'His shield holds while they stand. Leave them and they blow up.', 0, 2.2);
       sfx('roar');
     }
   } else if (k === 'vault') {
-    const n = 5, lw = 2 * W / n, safe = Math.floor(R() * n), safe2 = (safe + 2 + Math.floor(R() * 2)) % n;
+    const n = 5, hw = BR ? W / BR.k : W, x0 = BR ? clamp(p.x, -W + hw, W - hw) - hw : -W, lw = 2 * hw / n, safe = Math.floor(R() * n), safe2 = (safe + 2 + Math.floor(R() * 2)) % n;
     for (let j = 0; j < n; j++) {
-      const x = -W + (j + 0.5) * lw, first = j !== safe && j !== safe2;
+      const x = x0 + (j + 0.5) * lw, first = j !== safe && j !== safe2;
       if (first || ph >= 3) tele({ shape: 'rect', x, z: -D, face: 0, len: 2 * D, w: lw - 0.12, time: wu(1.25) + (first ? 0 : 1.3), dmg: 1, owner: e,
         fx: t => { burst(t.x, 0.3, 0, 8, 0xcfd8e8, 5, 0.12); sfx('thud'); } });
     }
@@ -27683,7 +27833,7 @@ function fbTick(e, dt, p) {
       if (e.rockT <= 0) {
         e.rockT = ph >= 3 ? 0.18 : 0.25; e.k++;
         const q = nearestP(e.x, e.z) || p, onP = e.k % 4 === 0;
-        const x = onP ? q.x : rnd(-W + 0.8, W - 0.8), z = onP ? q.z : rnd(-D + 0.8, D - 0.8);
+        const x = onP ? q.x : BR ? clamp(q.x + rnd(-9, 9), -W + 0.8, W - 0.8) : rnd(-W + 0.8, W - 0.8), z = onP ? q.z : BR ? clamp(q.z + rnd(-9, 9), -D + 0.8, D - 0.8) : rnd(-D + 0.8, D - 0.8);
         tele({ shape: 'circle', x, z, r: 1.1, time: wu(0.9), dmg: 1, owner: e, fx: t => { burst(t.x, 0.3, t.z, 10, 0x8d99ae, 4, 0.12); sfx('thud'); } });
       }
       if (e.t <= 0) {
@@ -27706,7 +27856,7 @@ AREAS.final = {
   pal: [0x2d2a3a, 0x26232f, 0xffd166], size: [8, 10],
   rooms: [], boss: { name: 'The Chairman', sub: 'The boss of Baird Brawl Inc. Every zone you beat is one of his tricks. Four phases.' },
   enter(i) {
-    const e = spawnFoe('fb_chair', 0, -D + 3, { delay: 1.0, hp: foeHp(FB_HP_BASE) });
+    const e = spawnFoe('fb_chair', 0, bigBossZ(3), { delay: 1.0, hp: foeHp(FB_HP_BASE) });
     e.phase = 1; e.st = 'intro'; e.t = 2.2; e.hitCap = 0.03; e.hpFloor = e.maxHp * FB_THR[0];
     e.boss = true; e.heavy = true; e.noShove = true; e.noStag = true;
     e.order = shuffle(FB_ZONES.slice()); e.fresh = e.order.slice(0, 2); e.linkIds = [];
@@ -38496,7 +38646,7 @@ function render() {
     camTop(tgt);
   }
   camera.updateMatrixWorld(); pixProj();
-  if (bigAsk) bigPoint(playing && g.view === 'top' && g.scene !== 'hub' && !g.roomDone && !p.dead);
+  if (BR || bigArrows.g) bigPoint(playing && g.view === 'top' && g.scene !== 'hub' && !g.roomDone && !p.dead);
   if (versus) vsLabels();
   const showSigns = playing && (g.scene === 'hub' || !!g.rdoors) && g.trans <= 0;
   /* fit door signs to the space between doors on screen; on narrow screens drop the tagline */
