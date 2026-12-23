@@ -155,7 +155,7 @@ const HELP = `window.MT = (() => {
     return o;`);
   check("pause shows the map in a map run, and not in a crossroads run", pz.shown && pz.nodes === pz.want && /Next:/.test(pz.info) && /8 ASSIGNMENTS/.test(pz.head) && /5 MANAGERS/.test(pz.head) && /4 DIRECTORS/.test(pz.head) && /Next fight: Manager/.test(pz.info) && pz.hiddenClassic, pz);
 
-  /* 6. Task 10: doors name Assignments, Managers, Directors and the Chief Executive, preview danger and the next opponents, and a door
+  /* 6. Task 10: doors name Assignments, Managers, Directors and the Chief Executive, preview the next opponents, and a door
      offered at an earlier position is refused */
   const dr = J(`localStorage.setItem('bbi_route', 'map'); META.wins = 4; startGame(1); MT.settleUi();
     const hub = g.doors.slice(), texts = hub.map(d => stopDoor(d.stop)), o = { from: hub.map(d => d.from), start: g.route.cm.run.at };
@@ -171,8 +171,8 @@ const HELP = `window.MT = (() => {
     const nx = routeNext()[0]; o.freshOk = enterStop(nx, g.route.cm.run.at) === true;
     o.line = routeLine();
     return o;`);
-  check("doors use the Planning 3 names, preview danger and the next opponents, and a stale door is refused",
-    dr.from.every((f) => f && f.at === dr.start && Number.isInteger(f.rev)) && dr.rules.every((r) => /^(Assignment · (\w+ · )?\d Rooms|Utility Closet|Break Room)/.test(r)) && dr.lines.every((l) => /Danger \d of 4/.test(l) && /then Manager /.test(l)) &&
+  check("doors use the Planning 3 names, preview the next opponents without a danger rating, and a stale door is refused",
+    dr.from.every((f) => f && f.at === dr.start && Number.isInteger(f.rev)) && dr.rules.every((r) => /^(Assignment · (\w+ · )?\d Rooms|Utility Closet|Break Room)/.test(r)) && dr.lines.every((l) => !/danger/i.test(l) && /then Manager /.test(l)) &&
       /^Manager · /.test(dr.mini) && /then Director /.test(dr.mini) && /^Director · /.test(dr.boss) && /^Chief Executive/.test(dr.chair) &&
       dr.staleRefused && dr.freshOk && / Assignments and fights · /.test(dr.line), dr);
 
