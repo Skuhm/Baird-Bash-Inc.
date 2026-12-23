@@ -12300,7 +12300,7 @@ function bh_nextHint(ad) {
     fuse: 1.0, chain: 0.3, blastR: 2, blastFoe: 45, steam: 1.5, propSmolder: 1.0, propBurn: 4,
     pBurn: 0.16, pShock: 0.2, own: 0.5, foeBurn: 10, foeShock: 32, pylon: 3.5, pCatch: 0.06, foeCatch: 8,
     regrow: 12, pFall: 0.12, crumble: 2.5,
-    roll: 9, rollK: 2.6, rollArm: 3, rollFuse: 0.6,
+    tough: 5, heat: 1.4, push: 7.5, pushFin: 10, roll: 9, rollK: 2.6, rollArm: 3, rollFuse: 0.6,
     jet: 1.1, jetDmg: 0.6, jetFoe: 10,
     spark: 7, sparkLead: 4, chute: 1.0, throwT: 0.55,
     glide: 3.5, edgeIn: 0.6, bigPit: 4
@@ -12534,9 +12534,9 @@ function bh_nextHint(ad) {
     if (k === 'barrel' || k === 'oilbarrel') {
       if (d.armed) return;
       let j = near3(pr, i => CR.fs[i] === 2);
-      if (j >= 0) { arm(pr, CR.fown[j]); return; }
+      if (j >= 0) { if (CR.fown[j]) { arm(pr, 1); return; } d.ht = (d.ht || 0) + dt; if (d.ht > NUM.heat) { d.ht = 0; knock(pr, 1, 0); } return; }
       j = near3(pr, i => CR.el[i] > 0 && conductive(i));
-      if (j >= 0) { arm(pr, CR.eown[j]); return; }
+      if (j >= 0) { if (CR.eown[j]) { arm(pr, 1); return; } knock(pr, 1, 0); return; }
     } else if (k === 'crate' || k === 'nest') {
       const ti = at(pr.x, pr.z);
       if (ti >= 0 && CR.mat[ti] === WATER) { d.fs = 0; return; }
@@ -12567,6 +12567,15 @@ function bh_nextHint(ad) {
   function ringFx(x, z, r, col) {
     const m = add(areaGroup(), geo.outline, basic(col, 0.9, true), 0.2, 1, 0.2, x, 0.05, z);
     CR.fx.push({ m, t: 0.3, tt: 0.3, r });
+  }
+  /* V, Dec 23: a barrel takes five knocks before it lights. Foes' attacks, fire they start and stray shots knock it; a sword hit only pushes it.
+     Still lit at once: a dash slam, a push into a blast wall or a nest, another blast, and fire you started (the oil fuses) */
+  function knock(pr, n, own, delay) {
+    const d = pr.data; if (!isBarrel(pr) || d.armed) return;
+    if (g.t - (d.knT === undefined ? -9 : d.knT) < 0.35) return;   // one attack knocks once
+    d.knT = g.t; d.kn = (d.kn || 0) + n; pr.flash = 0.1; sfx('clink'); burst(pr.x, 0.6, pr.z, 4, 0xffd34d, 3, 0.08);
+    if (d.kn >= NUM.tough) arm(pr, own, delay);
+    else if (d.kn >= NUM.tough - 1) pop('ALMOST LIT', pr.x, 1.5, pr.z, 'word');
   }
   /* light a barrel: its blast circle is drawn at once and follows the barrel if it rolls */
   function arm(pr, own, delay) {
@@ -12649,9 +12658,9 @@ function bh_nextHint(ad) {
   }
 
   /* ----- rolling barrels: a dash shoves a barrel; it rolls about 3.5 tiles and lights a short fuse when it slams into something ----- */
-  function roll(pr, dx, dz, own, sp) {
+  function roll(pr, dx, dz, own, sp, soft) {
     if (!isBarrel(pr)) return;
-    const d = pr.data, s = sp || NUM.roll;
+    const d = pr.data, s = sp || NUM.roll; d.soft = !!soft;   // soft: pushed, not slammed
     d.rvx = dx * s; d.rvz = dz * s; d.rown = own ? 1 : 0; d.lastTi = -1;
     if (!sp) { pop('ROLL', pr.x, 1.4, pr.z, 'word'); sfx('thud'); CR.stats.rolled++; }
   }
@@ -12668,9 +12677,11 @@ function bh_nextHint(ad) {
       if (hit || foe) {
         if (foe && !heavy(foe)) { foe.crShovedAt = g.t; shoveFoe(foe, ux, uz, TUNE.shove * 0.75); envHit(foe, foeHp(5), 0, 0, 0, 'word'); }
         else if (foe) envHit(foe, foeHp(5), 0, 0, 0, 'word');
-        if (isBarrel(hit) && !hit.data.armed) roll(hit, ux, uz, d.rown, sp * 0.6);
+        if (isBarrel(hit) && !hit.data.armed) roll(hit, ux, uz, d.rown, sp * 0.6, d.soft);
+        const goal = hit && hit.data && (hit.data.cr === 'nest' || (hit.data.cr === 'wall' && hit.data.tier !== 'metal')), soft = d.soft && !goal;
         d.rvx = 0; d.rvz = 0;
-        if (sp > NUM.rollArm) { arm(pr, d.rown, d.cr === 'oilbarrel' ? 0.35 : NUM.rollFuse); pop('SLAM!', pr.x, 1.9, pr.z, 'word'); }
+        if (soft) { if (hit && !isBarrel(hit) && sp > 1.5) { const k = sp * 0.3; d.rvx = -ux * k; d.rvz = -uz * k; } }   // it bumps and settles, unlit
+        else if (sp > (d.soft ? 1 : NUM.rollArm)) { arm(pr, d.rown, d.cr === 'oilbarrel' ? 0.35 : NUM.rollFuse); pop('SLAM!', pr.x, 1.9, pr.z, 'word'); }
         shake(0.12); sfx('thud'); burst(pr.x, 0.4, pr.z, 6, 0xd9c7a0, 3, 0.1);
         continue;
       }
@@ -12904,7 +12915,7 @@ function bh_nextHint(ad) {
     if (fam === 'ember') {
       react('ember', i, 1);
       if (e.crOil > 0 && e.burn > 0) e.burnT = Math.max(e.burnT || 0, NUM.burnSt * 2);
-      for (const pr of g.props) if (isBarrel(pr) && propDist(pr, e.x, e.z) < 1.0) arm(pr, 1);
+      for (const pr of g.props) if (isBarrel(pr) && propDist(pr, e.x, e.z) < 1.0) knock(pr, 1, 1);
     } else if (fam === 'tide') {
       if (i >= 0 && CR.mat[i] === WATER && CR.dep[i] >= 2) nbrs(i, j => { if (CR.mat[j] !== WATER) addWater(j, 1); });
       react('tide', i, 1);
@@ -12915,7 +12926,7 @@ function bh_nextHint(ad) {
       for (const pr of g.props) {
         if (pr.dead || !pr.data) continue;
         const k = pr.data.cr, dd = propDist(pr, e.x, e.z);
-        if ((k === 'barrel' || k === 'oilbarrel') && dd < 1.2) arm(pr, 1);
+        if ((k === 'barrel' || k === 'oilbarrel') && dd < 1.2) knock(pr, 1, 1);
         else if ((k === 'pylon' || k === 'post') && dd < 1.4) firePylon(pr, 1);
       }
       if (e.type === 'cr_smelter' && e.crWet > 0) bossStun(e);
@@ -13005,8 +13016,8 @@ function bh_nextHint(ad) {
       const k = pr.data.cr;
       if (k === 'barrel' || k === 'oilbarrel') {
         if (pr.data.armed) continue;
-        pr.data.hits = (pr.data.hits || 0) + 1; pr.flash = 0.1; sfx('clink'); burst(pr.x, 0.6, pr.z, 4, 0xffd34d, 3, 0.08);
-        if (pr.data.hits >= 2) arm(pr, 1); else pop('1/2', pr.x, 1.5, pr.z, 'word');
+        pr.flash = 0.1; sfx('clink'); burst(pr.x, 0.6, pr.z, 4, 0xffd34d, 3, 0.08);
+        roll(pr, Math.sin(pl.face), Math.cos(pl.face), 1, pl.combo >= 2 ? NUM.pushFin : NUM.push, true);   // pushed along your swing, and never lit by it
       } else if (k === 'wall') {
         burst(pr.x, 0.7, pr.z, 4, 0xcfc8e0, 3, 0.07); sfx('clink');
         if (g.t - CR.hintT > 3) { CR.hintT = g.t; pop(pr.data.tier === 'metal' ? 'METAL: NO' : 'NEEDS A BLAST', pr.x, 1.8, pr.z, 'word'); }
@@ -13097,7 +13108,7 @@ function bh_nextHint(ad) {
       if (!e.dead) catchFire(e, false, 0);
     }
     eachP(p => { if (!(p.dashI > 0) && inTele(t, p.x, p.z, TUNE.pR * 0.7)) catchFire(p, true, 0); });
-    for (const pr of g.props) if (isBarrel(pr) && inTele(t, pr.x, pr.z, pr.r)) arm(pr, 0, 0.4);
+    for (const pr of g.props) if (isBarrel(pr) && inTele(t, pr.x, pr.z, pr.r)) knock(pr, 1, 0, 0.6);
   }
   /* a pipe pours a moving front of oil or water along a channel, one tile at a time, then waits (Noita's drain and gas pipes) */
   function pipe(kind, mx, mz, pts, period, off) {
@@ -13254,7 +13265,7 @@ function bh_nextHint(ad) {
     for (const pr of g.props) {
       if (pr.dead || !pr.data) continue;
       const dd = propDist(pr, x, z);
-      if (isBarrel(pr) && dd < 1.2) arm(pr, 0);
+      if (isBarrel(pr) && dd < 1.2) knock(pr, 1, 0);
       else if ((pr.data.cr === 'nest' || pr.data.cr === 'crate') && dd < 1.0) lightProp(pr, 0);
     }
     for (const e of g.enemies) if (e !== owner && !e.dead && e.spawnT <= 0 && Math.hypot(e.x - x, e.z - z) < 1.0 + e.r * 0.7) catchFire(e, false, 0);
@@ -13328,7 +13339,7 @@ function bh_nextHint(ad) {
         if (!o.dead && !heavy(o)) o.crThrowT = 0.45;
       }
     }
-    for (const pr of g.props) if (isBarrel(pr) && propDist(pr, e.x, e.z) < e.r + 0.2) { roll(pr, Math.sin(e.cf), Math.cos(e.cf), 0, 6); arm(pr, 0, 0.4); }
+    for (const pr of g.props) if (isBarrel(pr) && propDist(pr, e.x, e.z) < e.r + 0.2) { roll(pr, Math.sin(e.cf), Math.cos(e.cf), 0, 6, true); knock(pr, 2, 0, 0.6); }
     let wall = Math.abs(e.x) > W - e.r - 0.05 || Math.abs(e.z) > D - e.r - 0.05, cover = false;
     for (const pr of g.props) if (!pr.dead && !pr.walk && !isBarrel(pr) && propOverlap(pr, e.x, e.z, e.r * 0.9)) { cover = true; break; }
     if (cover) { envHit(e, foeHp(8), 0, 0, 0, 'word'); }
@@ -13370,7 +13381,7 @@ function bh_nextHint(ad) {
       hitFoes(t, e, foeHp(10));
       zapLine(t.x, 0.8, t.z, t.x + Math.sin(t.face) * t.len, 0.5, t.z + Math.cos(t.face) * t.len);
       for (let s = 0.5; s <= t.len; s += 0.5) { const j = at(t.x + Math.sin(t.face) * s, t.z + Math.cos(t.face) * s); if (j >= 0 && conductive(j)) { shock(tx(j), tz(j), 0, NUM.crackRoom, 0); break; } }
-      for (const pr of g.props) if (isBarrel(pr) && inTele(t, pr.x, pr.z, pr.r)) arm(pr, 0, 0.5);
+      for (const pr of g.props) if (isBarrel(pr) && inTele(t, pr.x, pr.z, pr.r)) knock(pr, 1, 0, 0.6);
     } });
   }
   defFoe('cr_sparker', { hp: 30, r: 0.36, speed: 1.8, score: 70, gold: 2,
@@ -13516,7 +13527,7 @@ function bh_nextHint(ad) {
     e.x += Math.sin(e.cf) * 11 * dt; e.z += Math.cos(e.cf) * 11 * dt;
     const ti = at(e.x, e.z);
     if (ti !== e.crTi) { e.crTi = ti; if (ti >= 0 && CR.mat[ti] !== WATER) setOil(ti); }   // its charge leaves an oil trail
-    for (const pr of g.props) if (isBarrel(pr) && propDist(pr, e.x, e.z) < e.r + 0.25) { roll(pr, Math.sin(e.cf + rnd(-0.8, 0.8)), Math.cos(e.cf + rnd(-0.8, 0.8)), 0, 7); arm(pr, 0, 0.3); }
+    for (const pr of g.props) if (isBarrel(pr) && propDist(pr, e.x, e.z) < e.r + 0.25) { roll(pr, Math.sin(e.cf + rnd(-0.8, 0.8)), Math.cos(e.cf + rnd(-0.8, 0.8)), 0, 7, true); knock(pr, 2, 0, 0.5); }
     for (const o of g.enemies) {
       if (o === e || o.dead || o.spawnT > 0 || e.crHit.indexOf(o) >= 0) continue;
       if (Math.hypot(o.x - e.x, o.z - e.z) < o.r + e.r) { e.crHit.push(o); envHit(o, foeHp(20), Math.cos(e.cf) * 8, -Math.sin(e.cf) * 8, 0.5, 'word'); if (!o.dead) o.crThrowT = 0.45; }
@@ -13662,7 +13673,7 @@ function bh_nextHint(ad) {
     return pr;
   }
   function wall(x, z, w, d, tier, onBreak, blasts) {
-    const T = { cracked: [0x8c7a62, 0xa8967c], stone: [0x6c6878, 0x8c889a], metal: [0x56687e, 0x8aa0b8] }[tier];
+    const T = { cracked: [0x8c7a62, 0xa8967c], stone: [0x9a4a30, 0xd98250], metal: [0x56687e, 0x8aa0b8] }[tier];
     if (GS) { if (w > d) w *= 2; else d *= 2; }
     const pr = addProp('wall', x, z, { w, d, h: 1.1, hp: null, col: T[0], top: T[1], onBreak: onBreak || noop, data: { cr: 'wall', tier, blasts: blasts || (tier === 'stone' ? 2 : 1) } });
     const sx = w * 2 + 0.3, sz = d * 2 + 0.3;
@@ -14099,6 +14110,15 @@ function bh_nextHint(ad) {
       banner('WAY OUT!', 'Get through the gap.', 0, 1.4); sfx('door');
     }, 3);
   }
+  /* V, Dec 23: metal runs from the blast wall to both sides of the room, whatever its size, so the only way past is through */
+  function sealExit() {
+    const E = g.ad.exitWall; if (!E) return;
+    for (const s of [-1, 1]) {
+      const a = E.x + s * E.w, b = s * (W + 0.05), len = Math.abs(b - a); if (s * (b - a) < 0.05) continue;
+      const n = Math.max(1, Math.round(len / 5)), h = len / n / 2;
+      for (let k = 0; k < n; k++) wall(a + s * h * (2 * k + 1), E.z, h, E.d, 'metal');
+    }
+  }
   function cacheOpen() {
     if (g.ad.cacheDone) return; g.ad.cacheDone = true;
     const x = g.ad.cacheAt[0], z = g.ad.cacheAt[1];
@@ -14125,7 +14145,6 @@ function bh_nextHint(ad) {
     paintRect(-6, -5, -4, -1, GRASS); paintRect(-6, 3, -3, 5, GRASS); paintRect(3, 6, 6, 8, GRASS);
     paintPath([[4, 1], [4, -4], [2, -4]], OIL);
     paintRect(-1, -9, 1, -7, SCORCH);
-    wall(-3.9, -6, 2.65, 0.4, 'metal'); wall(3.9, -6, 2.65, 0.4, 'metal');
     exitWall(0, 1);
     cacheCorner(-1);
     stock([[-3.4, 6.0], [2.8, 3.8], [-4.2, 0.6], [1.5, -2.6], [4.6, 2.4, true]]);
@@ -14134,7 +14153,7 @@ function bh_nextHint(ad) {
     burnBox(-5.2, -2.6, 'crate'); burnBox(0.8, 6.6, 'crate');
     chute(-3, 2.4, 5, 0.25, 3); chute(0, 4.6, 5, 0.25, 5.5); chute(2.6, 0.0, 5, 0.25, 8);
     pipe('oil', -6.3, -3, [[-6, -3], [-1, -3]], 8, 6);
-    return 'Dash into a barrel to roll it; it blows up when it slams into something. The stone wall takes 3 blasts.';
+    return 'Hit a barrel to push it, dash into it to launch it. It blows up when it reaches the stone wall, which takes 3 blasts.';
   }
   /* Side Breach: the way out is off to one side, with an oil fuse along the foot of the wall and a brazier at its end */
   function r2Side() {
@@ -14142,7 +14161,6 @@ function bh_nextHint(ad) {
     paintRect(3, 3, 5, 4, GRASS); paintRect(-6, 6, -3, 8, GRASS);
     paintPath([[-5, -4], [-2, -4]], OIL);
     paintRect(-4, -9, -2, -7, SCORCH);
-    wall(-5.4, -6, 1.15, 0.4, 'metal'); wall(2.4, -6, 4.15, 0.4, 'metal');
     exitWall(-3, 0);
     brazier(-5.9, -4, -5, -4);
     cacheCorner(1);
@@ -14152,7 +14170,7 @@ function bh_nextHint(ad) {
     burnBox(-5.2, -2.2, 'crate'); burnBox(2.2, 6.8, 'crate');
     chute(-3.6, -1.4, 5, 0.25, 3); chute(-0.8, -1.8, 5, 0.25, 5.5); chute(2.4, 0.6, 5, 0.25, 8);
     pipe('oil', 6.3, -4, [[6, -4], [-1, -4]], 8, 6);
-    return 'The way out is off to one side. Dash barrels onto the oil at the foot of the wall, then tip the brazier. The stone wall takes 3 blasts.';
+    return 'The way out is off to one side. Push barrels onto the oil at the foot of the wall, then tip the brazier. The stone wall takes 3 blasts.';
   }
   /* Blast Lane: two metal walls make a lane up to the way out; an oil strip runs up it, lit from a brazier inside */
   function r2Lane() {
@@ -14160,7 +14178,6 @@ function bh_nextHint(ad) {
     paintRect(-6, -4, -4, -2, GRASS); paintRect(4, -4, 6, -2, GRASS); paintRect(3, 5, 6, 7, GRASS);
     paintPath([[1, -3], [0, -3], [0, -5]], OIL);
     paintRect(-1, -9, 1, -7, SCORCH);
-    wall(-3.9, -6, 2.65, 0.4, 'metal'); wall(3.9, -6, 2.65, 0.4, 'metal');
     exitWall(0, 1);
     wall(-2.4, -3.8, 0.3, 1.8, 'metal'); wall(2.4, -3.8, 0.3, 1.8, 'metal');
     brazier(1.6, -2.4, 1, -3);
@@ -14169,7 +14186,7 @@ function bh_nextHint(ad) {
     addProp('pillar', -2.0, 5.6, { r: 0.45 }); addProp('pillar', 5.4, -0.6, { r: 0.4 });
     burnBox(-5.2, -3.0, 'crate'); burnBox(5.2, -3.0, 'crate');
     chute(0, -0.4, 5, 0.25, 3); chute(-3.6, 0.6, 5, 0.25, 5.5); chute(3.6, 0.6, 5, 0.25, 8);
-    return 'Dash barrels up the lane, then tip the brazier to light the oil strip: a blast by the wall counts. The stone wall takes 3 blasts.';
+    return 'Push barrels up the lane, then tip the brazier to light the oil strip: a blast by the wall counts. The stone wall takes 3 blasts.';
   }
   function powderExtras() { scatter(rri(0, 2), coverPiece, -4.5); jitter(); }
   /* the way out, every chute and every starting barrel must be reachable from the start */
@@ -14177,6 +14194,7 @@ function bh_nextHint(ad) {
     const R = reachMap(false), ew = g.ad.exitWall;
     if (!ew || !reachedNear(R, ew.x, ew.z + 1, BR ? 1.6 : 1.0)) return false;
     for (const C of g.ad.chutes) if (!reachedNear(R, C.x, C.z, 1.1)) return false;
+    for (let x = -W + 1; x <= W - 1; x += 1) if (reachedNear(R, x, ew.z - 2, 0.8)) return false;   // no way round the wall
     return g.props.every(pr => !isBarrel(pr) || reachedNear(R, pr.x, pr.z, 1.3));
   }
   const R3_POOL = ['cr_mite', 'cr_torch', 'cr_wader', 'cr_ram', 'cr_leaker'];
@@ -14240,13 +14258,13 @@ function bh_nextHint(ad) {
     if (i === 3) { roomBoss(); startPad(); return; }
     const k = pickLayout(i, LAYOUTS[i].length);
     plain = false;
-    let tip = crBuild(LAYOUTS[i][k]);
+    let tip = crBuild(LAYOUTS[i][k]); sealExit();
     startPad();
     EXTRAS[i]();
     if (CHECKS[i]()) crMore(CHECKS[i]);
     if (!CHECKS[i]()) {
       wipeRoom(); plain = true;
-      tip = crBuild(LAYOUTS[i][0]); startPad();
+      tip = crBuild(LAYOUTS[i][0]); sealExit(); startPad();
       if (i === 1) bigPit();
       crMore(CHECKS[i]);
       HIST[i][HIST[i].length - 1] = 0;
@@ -14476,11 +14494,13 @@ function bh_nextHint(ad) {
   }
   function update3(dt) {
     if (g.ad.exitOpen) { for (const p of liveP()) if (p.z < g.ad.exitWall.z - 0.7) { areaRoomEnd(true); return; } }
-    if (g.roomT > POW_T()) { areaRoomEnd(false, 'TIME UP'); return; }
+    const late = g.roomT > POW_T();   // the clock never ends this Room: it raises an alarm (more foes, faster barrels), and the wall still has to come down
+    if (late && !g.ad.alarm) { g.ad.alarm = true; if (!g.ad.exitOpen) { banner('ALARM!', 'More foes and more barrels. The wall still has to come down.', 0, 2); sfx('roar'); shake(0.2); } }
+    if (g.ad.alarm) for (const C of g.ad.chutes) C.t -= dt * 0.8;
     g.ad.reT -= dt;
     if (g.ad.reT <= 0) {
-      g.ad.reT = 6;
-      if (alive() < 6) {
+      g.ad.reT = g.ad.alarm ? 4.5 : 6;
+      if (alive() < (g.ad.alarm ? 8 : 6)) {
         const t = pickFoe(R3_POOL, stepFrac() < 0.5 ? 2 : 3, { cr_torch: 2 - count('cr_torch'), cr_leaker: 1 - count('cr_leaker') }) || 'cr_mite';
         const s = spot(4, -4.8, 7.5); spawnAt(t, s[0], s[1], 0.7);
       }
@@ -14507,6 +14527,7 @@ function bh_nextHint(ad) {
   defArea({
     shapeLate: true,   // shaped inside buildRoom, round its features
     doorRules: ['Burn the 3 nests', 'Kill 6 with traps', 'Blast the wall open'],
+    knockBarrel: pr => knock(pr, 1, 0),   // one knock from a foe (tests/breakout.cjs)
     doorOk(x, z) { const i = at(x, z); if (i < 0) return false; const m = CR.mat[i]; return m !== PIT && m !== CRACK && m !== OIL && m !== WATER && !CR.fs[i]; },
     id: ID, name: 'The Crucible', tag: 'The floor fights back: shove foes into fire, pits, live water and blasts', color: 0xff9a3d,
     pal: [0x3a3640, 0x34303a, 0x5a4a52],
@@ -14514,7 +14535,7 @@ function bh_nextHint(ad) {
     rooms: [
       { name: 'Kindling Field', sub: 'IGNITE! Burn the 3 nests. Vents burn the field; the grass grows back.', rule: 'IGNITE!' },
       { name: 'Sluice Pits', sub: 'TRAP 6! Kill 6 foes with the room: pits, live water, fire, bumps, their own strikes.', rule: 'TRAP 6!' },
-      { name: 'Powder Store', sub: 'BREAK OUT! The wall takes 3 blasts. Roll barrels into it.', rule: 'BREAK OUT!' }
+      { name: 'Powder Store', sub: 'BREAK OUT! Hit barrels into the stone wall. 3 blasts break it.', rule: 'BREAK OUT!' }
     ],
     mini: { name: 'The Magma Ram', sub: 'A giant ram. Its charge stops dead at pits and cover; its crew keeps coming.' },
     boss: { name: 'The Smelter', sub: 'Make it leak oil, then burn it. Wet it, then shock it. Lure its charge into pits and cover.', size: [6.5, 7.5] },
@@ -14547,7 +14568,7 @@ function bh_nextHint(ad) {
         if (pr.dead || !pr.data || !pr.data.cr || !propOverlap(pr, b.x, b.z, 0.1)) continue;
         const k = pr.data.cr, v = Math.hypot(b.vx, b.vz) || 1;
         if (k === 'barrel' || k === 'oilbarrel') {
-          if (!pr.data.armed) { arm(pr, 1); roll(pr, b.vx / v, b.vz / v, 1, 2.8); }
+          if (!pr.data.armed) { knock(pr, 1, 1); roll(pr, b.vx / v, b.vz / v, 1, 2.8, true); }
           burst(b.x, 0.7, b.z, 4, 0xffe08a, 3, 0.08);
           return true;
         }
@@ -14564,7 +14585,7 @@ function bh_nextHint(ad) {
       const r = g.areaRoom, ad = g.ad || {};
       if (r === 0) { const n = (ad.nests || []).filter(x => !x.dead).length; return { lbl: 'IGNITE! · ' + n + ' NESTS · ' + timeLbl(bigT(60)), f: 1 - g.roomT / bigT(60), boss: false }; }
       if (r === 1) return { lbl: 'TRAP 6! · ' + Math.min(R2_N, ad.trap || 0) + '/' + R2_N + ' · ' + timeLbl(bigT(50)), f: 1 - g.roomT / bigT(50), boss: false };
-      if (r === 2) return { lbl: 'BREAK OUT! · ' + (ad.exitOpen ? 'GO!' : 'WALL ' + Math.max(0, ad.exitWall ? ad.exitWall.data.blasts : 3) + ' BLASTS') + ' · ' + timeLbl(POW_T()), f: 1 - g.roomT / POW_T(), boss: false };
+      if (r === 2) return { lbl: 'BREAK OUT! · ' + (ad.exitOpen ? 'GO!' : 'WALL ' + Math.max(0, ad.exitWall ? ad.exitWall.data.blasts : 3) + ' BLASTS') + ' · ' + (ad.alarm ? 'ALARM' : timeLbl(POW_T())), f: Math.max(0, 1 - g.roomT / POW_T()), boss: false };
       const b = ad.boss;
       return { lbl: 'THE SMELTER · PHASE ' + (b && b.phase ? b.phase : 1) + (b && b.coat ? ' · ' + COAT[b.coat].name : '') + ' · ' + timeLbl(bigT(150)), f: b ? Math.max(0, b.hp / b.maxHp) : 1, boss: true };   // Audit 2 07.99
     },
