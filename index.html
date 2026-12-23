@@ -2011,7 +2011,7 @@ const hubG = new THREE.Group(); floorG.add(hubG);
 const HUB_LAMPS = [];
 const STALL = { x: W - 1.9, z: 1.6, r: 0.75 };
 /* the shop's counter and whoever stands behind it: solid ground in either art style (every phone in a run has to agree on it) */
-const DESK = { x: W - 1.38, z: STALL.z - 1.95, w: 1.36, d: 1.02 };
+const DESK = { x: W - 1.6, z: STALL.z - 1.95, w: 1.36, d: 1.02 };
 {
   /* the stall itself is built from blocks in 2c-vc.js */
   add(hubG, geo.circle, basic(0xffd166, 0.35), STALL.r, 1, STALL.r, STALL.x, 0.02, STALL.z);
@@ -9356,6 +9356,8 @@ function solidOut(o, r, q) {
   }
   const mx = q.w + r, mz = q.d + r;
   if (Math.abs(dx) >= mx || Math.abs(dz) >= mz) return;
+  { const cx = clamp(dx, -q.w, q.w), cz = clamp(dz, -q.d, q.d), ax = dx - cx, az = dz - cz, d = Math.hypot(ax, az);   // round its corners, so a body heading past one slides by
+    if (ax && az) { if (d < r) { o.x = q.x + cx + ax / d * r; o.z = q.z + cz + az / d * r; } return; } }
   let best = null, far = 1e9;
   for (const [x, z] of [[q.x - mx, o.z], [q.x + mx, o.z], [o.x, q.z - mz], [o.x, q.z + mz]]) {
     const n = Math.abs(x - o.x) + Math.abs(z - o.z);

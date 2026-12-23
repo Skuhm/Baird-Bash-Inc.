@@ -157,9 +157,14 @@ const HELP = `window.MY = (() => {
   check("old saves: a profile without a Mystery record and a build without a ledger both start clean", a7.oldProf === JSON.stringify({ v: 1, seen: {}, disc: {}, cast: {}, done: [] }) && a7.oldRun, a7);
 
   const a8 = J(`// a seeded solo map; walk the shortest legal way to its first ? Node, settling each stop on the way (fights included, unplayed)
-    const R = CampaignMap.forGame({ runId: 'mq1', wins: 0 }), prev = {}, q = R.first.slice(); R.first.forEach(x => { prev[x] = -1; });
-    let i = -1; while (q.length && i < 0) { const x = q.shift(); if (R.stops[x].t === 'mystery') { i = x; break; } for (const y of R.stops[x].next || []) if (!(y in prev)) { prev[y] = x; q.push(y); } }
-    const way = []; for (let x = i; x >= 0; x = prev[x]) way.unshift(x);
+    // (the first seed whose way there holds at most one Assignment: the second one opens on its time clock, which this walk does not play)
+    let R, i, way;
+    for (let n = 1; n < 40; n++) {
+      R = CampaignMap.forGame({ runId: 'mq' + n, wins: 0 }); i = -1; way = []; const prev = {}, q = R.first.slice(); R.first.forEach(x => { prev[x] = -1; });
+      while (q.length && i < 0) { const x = q.shift(); if (R.stops[x].t === 'mystery') { i = x; break; } for (const y of R.stops[x].next || []) if (!(y in prev)) { prev[y] = x; q.push(y); } }
+      for (let x = i; x >= 0; x = prev[x]) way.unshift(x);
+      if (i >= 0 && way.length > 1 && way.filter(x => R.stops[x].t === 'stretch').length < 2) break;
+    }
     MY.fresh(R); const o = { found: i >= 0, way: way.map(x => R.stops[x].t) }; let ok = true;
     for (const x of way.slice(0, -1)) { ok = enterStop(x, mapFrom()) && ok; g.trans = 0; stopSettle(true); }
     o.walk = ok; o.stale = enterStop(i, 'n0.0'); const from = mapFrom(); o.enter = enterStop(i, from); g.trans = 0;
