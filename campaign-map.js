@@ -918,43 +918,64 @@ const CampaignMap = (() => {
     return { save: S, counted: true, won };
   }
 
-  /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
-     look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
+  /* ----- how much of the map a player sees (V, Dec 23): the path taken, where the run stands and the next SIGHT steps with their links.
+     sight -> { ids: every stop shown, dist: steps ahead of the run's place, top: the last row shown, more: shown stops the route goes on from }.
+     It only reads. The route, its seed, the saves and the choices never depend on it ----- */
+  const SIGHT = 3;
+  function sight(map, run, steps) {
+    const n = steps === undefined ? SIGHT : steps, here = run.cur || run.at, dist = {}, ids = new Set([map.start].concat(run.done, [here])), more = new Set();
+    dist[here] = 0; let front = [here];
+    for (let d = 1; d <= n && front.length; d++) { const nx = []; for (const id of front) for (const t of exits(map, run, id)) if (dist[t] === undefined) { dist[t] = d; ids.add(t); nx.push(t); } front = nx; }
+    if (n > 0) for (const id of front) if (nodeOf(map, id).next.length) more.add(id);
+    let top = 0; for (const id of ids) top = Math.max(top, Math.ceil(nodeOf(map, id).row));
+    return { n, ids, dist, top, more };
+  }
+  // is the link a > b drawn? (its first stop is fewer than SIGHT steps ahead; the path taken is drawn apart)
+  function linkSeen(V, a, b) { return V.dist[a] !== undefined && V.dist[a] < V.n && V.dist[b] !== undefined; }
+
+  /* ----- drawing: an SVG of the map, start at the bottom, the Chairman at the top -----
+     look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next.
+     steps: draw only what the run may see (sight); without it, the whole map */
   const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mystery: '?', rnd: 'R', lounge: 'E', mini: 'M', main: 'D', chairman: 'C', lostfound: 'L', detour: '~' };
   function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-  function svg(map, run, look) {
-    const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
+  function svg(map, run, look, steps) {
+    const V = steps && run ? sight(map, run, steps) : null, rows = V ? map.rows.slice(0, V.top + 1) : map.rows, see = id => !V || V.ids.has(id);
+    const W = 300, RH = 44, P = 22, H = svgH(map, V), N = map.nodes;
     const pos = {};
-    map.rows.forEach((row, i) => row.forEach((id, k) => { pos[id] = { x: Math.round(W * (k + 1) / (row.length + 1)), y: H - P - i * RH }; }));
+    rows.forEach((row, i) => row.forEach((id, k) => { pos[id] = { x: Math.round(W * (k + 1) / (row.length + 1)), y: H - P - i * RH }; }));
     const done = new Set(run ? run.done : []), here = run ? (run.cur || run.at) : map.start;
     const ahead = new Set([here]);   // stops still reachable from where you are
     const hn = nodeOf(map, here); if (hn && !N[here]) hn.next.forEach(t => ahead.add(t));
     for (let i = Math.ceil(hn ? hn.row : 0); i < map.rows.length; i++) for (const id of map.rows[i]) if (ahead.has(id)) N[id].next.forEach(t => ahead.add(t));
     const open = run && !run.cur && !run.end ? new Set(exits(map, run, run.at)) : new Set();
     const walked = new Set(); { let prev = map.start; for (const id of (run ? run.done.concat(run.cur ? [run.cur] : []) : [])) { walked.add(prev + '>' + id); prev = id; } }
+    const drawn = (a, b) => !V || walked.has(a + '>' + b) || linkSeen(V, a, b);
     let lines = '', dots = '';
     // Task 15: the secrets this run has revealed, dashed: hidden Nodes between their host and the row they lead to
     const sxOpen = map.sx && run && run.sx ? run.sx.open : [], shown = [];
     if (map.sx) for (const id in map.sx.nodes) {
-      const n = map.sx.nodes[id]; if (sxOpen.indexOf(n.sid) < 0) continue;
-      const a = pos[n.host] || pos[map.start], b = pos[n.next[0]] || a;
+      const n = map.sx.nodes[id]; if (sxOpen.indexOf(n.sid) < 0 || !see(id)) continue;
+      const a = pos[n.host] || pos[map.start], b = pos[n.next[0]] || { x: a.x, y: a.y - RH };
       pos[id] = { x: Math.round(Math.max(14, Math.min(W - 14, a.x + (b.x >= a.x ? -26 : 26)))), y: Math.round((a.y + b.y) / 2) };
       shown.push(id);
     }
     const secLine = (a, b, w) => '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="#ffd166" stroke-opacity="' + (w ? 0.95 : 0.6) + '" stroke-width="2" stroke-dasharray="4 3"/>';
-    if (map.sx) for (const e of map.sx.edges) if (sxOpen.indexOf(e.sid) >= 0 && pos[e.from] && pos[e.to]) lines += secLine(pos[e.from], pos[e.to], walked.has(e.from + '>' + e.to));
-    for (const id of shown) for (const t of map.sx.nodes[id].next) if (pos[t]) lines += secLine(pos[id], pos[t], walked.has(id + '>' + t));
+    if (map.sx) for (const e of map.sx.edges) if (sxOpen.indexOf(e.sid) >= 0 && pos[e.from] && pos[e.to] && drawn(e.from, e.to)) lines += secLine(pos[e.from], pos[e.to], walked.has(e.from + '>' + e.to));
+    for (const id of shown) for (const t of map.sx.nodes[id].next) if (pos[t] && drawn(id, t)) lines += secLine(pos[id], pos[t], walked.has(id + '>' + t));
     for (const id of shown) {
       const n = map.sx.nodes[id], p = pos[id], L = (look && look(n)) || {}, col = L.color || '#ffd166', isHere = id === here, isOpen = open.has(id);
       dots += '<g class="cmn sec" data-id="' + id + '">' + (isHere ? '<circle cx="' + p.x + '" cy="' + p.y + '" r="15" fill="none" stroke="#ffffff" stroke-width="2.5"/>' : '') +
         '<circle cx="' + p.x + '" cy="' + p.y + '" r="10" fill="' + (done.has(id) || isHere ? col : '#1a1626') + '" stroke="' + col + '" stroke-width="' + (isOpen ? 4 : 2) + '" stroke-dasharray="3 2"/>' +
         '<text x="' + p.x + '" y="' + (p.y + 4.5) + '" text-anchor="middle" font-size="12" font-weight="800" fill="' + (done.has(id) || isHere ? '#1a1626' : col) + '">' + esc(GLYPH[n.kind] || '?') + '</text><title>' + esc(L.name || n.kind) + '</title></g>';
     }
-    for (const row of map.rows) for (const id of row) for (const t of N[id].next) {
+    for (const row of rows) for (const id of row) for (const t of N[id].next) {
+      if (!see(id) || !drawn(id, t)) continue;
       const a = pos[id], b = pos[t], w = walked.has(id + '>' + t), live = ahead.has(id) && ahead.has(t) && !done.has(t);
       lines += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + (w ? '#ffffff' : '#ffffff') + '" stroke-opacity="' + (w ? 0.9 : live ? 0.35 : 0.1) + '" stroke-width="' + (w ? 3 : 2) + '"/>';
     }
-    for (const row of map.rows) for (const id of row) {
+    if (V) for (const id of V.more) for (let k = 0; k < 3; k++) dots += '<circle class="go" cx="' + pos[id].x + '" cy="' + (pos[id].y - 21 - k * 7) + '" r="2" fill="#ffffff" fill-opacity="' + [0.5, 0.28, 0.12][k] + '"/>';   // the route goes on
+    for (const row of rows) for (const id of row) {
+      if (!see(id)) continue;
       const n0 = N[id], rz = run && run.sx && run.sx.repl && run.sx.repl[id], n = rz ? Object.assign({}, n0, { zone: rz, replaced: n0.zone }) : n0;
       const p = pos[id], L = (look && look(n)) || {}, col = L.color || '#9ffcff', big = !!FIGHT[n.kind] || n.kind === 'start';
       const r = big ? 14 : 11, isHere = id === here, isOpen = open.has(id), dim = !ahead.has(id) && !done.has(id) && !isHere;
@@ -968,7 +989,8 @@ const CampaignMap = (() => {
     return '<svg class="cmap" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + lines + dots + '</svg>';
   }
   // the y of a node in that drawing, so the game can scroll it into view
-  function svgY(map, id) { const n = nodeOf(map, id); return n ? 22 + 44 * (map.rows.length - 1) - n.row * 44 : 0; }
+  function svgH(map, V) { return 44 + 44 * (V ? V.top : map.rows.length - 1) + (V && V.more.size ? 22 : 0); }
+  function svgY(map, id, run, steps) { const n = nodeOf(map, id); return n ? svgH(map, steps && run ? sight(map, run, steps) : null) - 22 - n.row * 44 : 0; }
 
   /* ----- saving and resuming ----- */
   function save(map, run) { return JSON.stringify({ v: VERSION, map, run }); }
@@ -996,7 +1018,7 @@ const CampaignMap = (() => {
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,
-    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHash, endHList, endHJoin, endSeal, endHas, svg, svgY, hash, rng,
+    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHash, endHList, endHJoin, endSeal, endHas, SIGHT, sight, linkSeen, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignMap;

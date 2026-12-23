@@ -32,7 +32,7 @@ html.ingame,html.ingame body{touch-action:none;-webkit-user-select:none;user-sel
 #hplag{background:#fff;transition:width .45s ease .2s}
 #hpfill{background:linear-gradient(#ff8a9c,#e0304d);transition:width .12s}
 #hpbar.low #hpfill{background:linear-gradient(#ffd27a,#ff5a3c);animation:hplow .6s infinite alternate}
-@keyframes hplow{to{opacity:.6}}
+@keyframes hplow{to{filter:brightness(1.35)}}
 #hptxt{position:relative;font-weight:800;font-size:12px;line-height:16px;text-align:center;color:#fff;text-shadow:0 1px 0 #000,0 0 3px #000;white-space:nowrap}
 #gold{margin-top:4px;font-weight:800;font-size:16px;color:var(--gold);text-shadow:0 2px 0 #000a}
 .right{text-align:right}
@@ -65,6 +65,7 @@ html.ingame,html.ingame body{touch-action:none;-webkit-user-select:none;user-sel
 #goal .lbl{font-weight:800;font-size:13px;letter-spacing:1.5px;color:#fff;text-shadow:0 2px 0 #000c}
 #goal .bar{margin-top:3px;height:8px;border-radius:5px;background:#000a;border:2px solid #ffffff44;overflow:hidden;position:relative}
 #goalfill{height:100%;width:0;background:linear-gradient(90deg,#59f0ff,#a0ffcf);transition:width .15s}
+#goal.nobar .bar{display:none}
 #goal.boss .bar{height:12px;border-color:#ffd16688}
 #goal.boss #goalfill{background:linear-gradient(90deg,#ff5a6e,#ffd166)}
 #guardbar{margin:3px auto 0;height:5px;width:60%;border-radius:3px;background:#000a;overflow:hidden}
@@ -105,7 +106,7 @@ html.ingame .screen{touch-action:pan-y}
 #hpMini,#ammoMini{position:absolute;left:0;top:0;transform:translate(-50%,-50%);opacity:0;transition:opacity .25s;pointer-events:none}
 #hpMini{width:44px;height:7px;border-radius:4px;background:#000c;border:1.5px solid #ffffffaa;overflow:hidden}
 #hpMini i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#ff8a9c,#e0304d)}
-#hpMini.low i{background:linear-gradient(#ffd27a,#ff5a3c)}
+#hpMini.low{z-index:5}#hpMini.low i{background:linear-gradient(#ffd27a,#ff5a3c)}
 #ammoMini{font-weight:800;font-size:9px;letter-spacing:1px;color:#ffe08a;text-shadow:0 1px 0 #000,0 0 3px #000;white-space:nowrap}
 #ammoMini .e{color:#ffffff40}
 #hint{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 200px);text-align:center;font-weight:800;font-size:16px;color:#fff;text-shadow:0 2px 0 #000c;opacity:0;transition:opacity .3s;padding:0 20px}
@@ -156,7 +157,7 @@ html.touch .ctl{display:flex}
 #bt{font-weight:800;font-size:clamp(28px,9.5vw,54px);letter-spacing:2px;line-height:1.05;color:#fff;text-shadow:0 4px 0 #000b,0 0 26px #59f0ff77;padding:0 12px}
 #bs{font-size:15px;font-weight:500;color:#efeaff;margin-top:8px;text-shadow:0 2px 0 #000c;padding:0 28px}
 #flash{position:absolute;inset:0;background:#ff3050;opacity:0}
-#fade{position:absolute;inset:0;background:#0c0a14;opacity:0}
+#fade{position:absolute;inset:0;z-index:6;background:#0c0a14;opacity:0}
 .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0b0914c4;pointer-events:auto;overflow:auto;padding:calc(var(--sat) + 12px) 12px calc(env(safe-area-inset-bottom) + 12px)}
 .panel{background:var(--panel);border:2px solid #ffffff1f;border-radius:22px;padding:20px 18px;width:min(94vw,390px);text-align:center;box-shadow:0 18px 50px #0009;margin:auto}
 .logo{font-weight:800;font-size:44px;line-height:.95;letter-spacing:2px;color:#fff;text-shadow:0 5px 0 #2a1f4a,0 0 30px #b06bff66}
@@ -496,8 +497,8 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
 #mapView{background:#0b0914e0}
 #mapView .panel{width:min(97vw,1800px);max-width:none;padding:16px 20px 18px}
 #mpkTop{display:flex;align-items:center;gap:14px;min-height:44px}#mpkTop h2{margin:0 8px 0 0;white-space:nowrap}
-#mpkSub,#mpkHp,#mpkTip{font-weight:800;font-size:15px;color:var(--dim);white-space:nowrap}#mpkHp{margin-left:auto;color:var(--gold)}#mpkTip{color:#fff}
-#mpkTop .btn{width:auto;margin:0;padding:8px 16px;font-size:14px;white-space:nowrap}
+#mpkSub,#mpkTip{font-weight:800;font-size:15px;color:var(--dim);white-space:nowrap}#mpkTip{color:#fff}
+#mpkTop .btn{width:auto;margin:0 0 0 auto;padding:8px 16px;font-size:14px;white-space:nowrap}
 #mpkMap{overflow-x:auto;overflow-y:hidden;margin:10px 0 12px;border-radius:16px;background:#0b0914;border:3px solid var(--line);scrollbar-width:thin;scrollbar-color:#5a4f8a transparent}
 #mpkMap>svg{display:block;margin:0 auto}
 #mpkKey{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 18px;margin:-4px 0 10px;font-size:13px;font-weight:700;color:var(--dim)}#mpkKey span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}#mpkKey svg{width:17px;height:17px}
@@ -507,7 +508,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
 #mpkMap .mn{color:var(--c)}
 #mpkMap .tile{fill:#221b3d;stroke:var(--c);stroke-width:3}#mpkMap .ring{fill:none;stroke:none;stroke-width:3.5}
 #mpkMap .mn.big .tile{fill:color-mix(in srgb,var(--c) 28%,#1a1430)}
-#mpkMap .mn.dim .tile{fill:#110e1d;stroke-opacity:.25}#mpkMap .mn.dim .ic{opacity:.22}#mpkMap .mn.sec .tile{stroke-dasharray:6 4}
+#mpkMap .mn.dim .tile{fill:#110e1d;stroke-opacity:.25}#mpkMap .mn.dim .ic,#mpkMap .mn.dim .go{opacity:.22}#mpkMap .go{pointer-events:none}#mpkMap .mn.sec .tile{stroke-dasharray:6 4}
 #mpkMap .mn.done .tile,#mpkMap .mn.here .tile{fill:var(--c)}#mpkMap .mn.done,#mpkMap .mn.here{color:#1a1430}#mpkMap .mn.done .tile{fill:color-mix(in srgb,var(--c) 62%,#0b0914);stroke-opacity:0}
 #mpkMap .mn.opt{cursor:pointer}#mpkMap .mn.opt .ring{stroke:#fff;animation:mpkring 1.1s ease-in-out infinite}#mpkMap .mn.opt .tile{fill:color-mix(in srgb,var(--c) 34%,#1a1430)}
 #mpkMap .mn.sel .ring{stroke:var(--sun);animation:none;stroke-width:5}#mpkMap .mn.sel .tile{fill:var(--c)}#mpkMap .mn.sel{color:#1a1430}
@@ -516,7 +517,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
 #mpkNum{pointer-events:none}#mpkNum circle{fill:#fff;stroke:var(--line);stroke-width:2.5}#mpkNum text{fill:var(--line);font:900 14px Rubik,system-ui,sans-serif;text-anchor:middle}
 #mpkNotes{margin-top:10px;font-size:13px;color:var(--dim)}#mpkNotes summary{cursor:pointer;font-weight:800}
 @media (prefers-reduced-motion:reduce){#mpkMap .ml.n,#mpkMap .mn.opt .ring{animation:none}#mpkMe{transition:none}}
-@media (max-width:760px){#mapView .panel{padding:12px}#mpkTop{flex-wrap:wrap;gap:4px 10px}#mpkHp{display:none}}
+@media (max-width:760px){#mapView .panel{padding:12px}#mpkTop{flex-wrap:wrap;gap:4px 10px}}
 
 #mpkKey i{font-style:normal;color:var(--dim)}#mpkTip{white-space:normal}#mpkTip b{color:#fff;margin-right:4px}
 #mapBtn{position:absolute;top:calc(var(--sat) + 104px);right:calc(env(safe-area-inset-right) + 12px);pointer-events:auto;cursor:pointer;margin:0;padding:6px 10px;border-radius:12px;border:2px solid #ffffff40;background:#0b0914cc;color:#fff;font:800 13px/1.2 Rubik,system-ui,sans-serif;letter-spacing:1px;text-align:right}
@@ -700,7 +701,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
 
 <div id="mapView" class="screen hidden">
   <div class="panel">
-    <div id="mpkTop"><h2 id="mpkTitle">Your map</h2><span id="mpkSub"></span><span id="mpkHp"></span><button class="btn ghost" id="mpkBack">Back</button></div>
+    <div id="mpkTop"><h2 id="mpkTitle">Your map</h2><span id="mpkSub"></span><button class="btn ghost" id="mpkBack">Back</button></div>
     <div id="mpkMap"></div>
     <div id="mpkTip"></div>
     <div id="mpkKey"></div>
@@ -21425,7 +21426,7 @@ function routeLine() {
   const n = R.done.filter(i => stopCounts(R.stops[i])).length, sk = R.cm && R.cm.run.sx ? R.cm.run.sx.skipped.length : 0;
   const where = !S ? 'start' : S.t === 'merchant' ? 'Utility Closet' : S.t === 'break' ? 'Break Room' : S.t === 'mystery' ? 'Mystery' : S.t === 'lostfound' ? 'Lost & Found' : S.t === 'rnd' ? 'R&D' : S.t === 'lounge' ? 'Executive Lounge' : S.t === 'detour' ? 'Vent crawl, ' + stopZoneName(S.z) : S.t === 'chair' ? 'Chief Executive' : S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : S.t === 'boss' ? 'Director ' + stopBossName(S.z)
     : stopZoneName(S.z) + ' Assignment, Room ' + ((S.z === CRAWL ? g.step : g.areaStep) + 1) + ' of ' + S.n;
-  return n + ' of ' + R.len + ' Assignments and fights' + (sk ? ' (' + sk + ' skipped)' : '') + ' · ' + where;
+  return n + ' Assignments and fights done' + (sk ? ' (' + sk + ' skipped)' : '') + ' · ' + where;   // V, Dec 23: never how many the run has
 }
 /* ================= BRANCHING CAMPAIGN MAP (Task 6 of BBI-Claude-Tasks.md) =================
    campaign-map.js, copied here as is (node --test campaign-map.test.cjs checks the copy). BBI-World-Map-Plan.md. */
@@ -22348,43 +22349,64 @@ const CampaignMap = (() => {
     return { save: S, counted: true, won };
   }
 
-  /* ----- drawing: an SVG of the whole map, start at the bottom, the Chairman at the top -----
-     look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next */
+  /* ----- how much of the map a player sees (V, Dec 23): the path taken, where the run stands and the next SIGHT steps with their links.
+     sight -> { ids: every stop shown, dist: steps ahead of the run's place, top: the last row shown, more: shown stops the route goes on from }.
+     It only reads. The route, its seed, the saves and the choices never depend on it ----- */
+  const SIGHT = 3;
+  function sight(map, run, steps) {
+    const n = steps === undefined ? SIGHT : steps, here = run.cur || run.at, dist = {}, ids = new Set([map.start].concat(run.done, [here])), more = new Set();
+    dist[here] = 0; let front = [here];
+    for (let d = 1; d <= n && front.length; d++) { const nx = []; for (const id of front) for (const t of exits(map, run, id)) if (dist[t] === undefined) { dist[t] = d; ids.add(t); nx.push(t); } front = nx; }
+    if (n > 0) for (const id of front) if (nodeOf(map, id).next.length) more.add(id);
+    let top = 0; for (const id of ids) top = Math.max(top, Math.ceil(nodeOf(map, id).row));
+    return { n, ids, dist, top, more };
+  }
+  // is the link a > b drawn? (its first stop is fewer than SIGHT steps ahead; the path taken is drawn apart)
+  function linkSeen(V, a, b) { return V.dist[a] !== undefined && V.dist[a] < V.n && V.dist[b] !== undefined; }
+
+  /* ----- drawing: an SVG of the map, start at the bottom, the Chairman at the top -----
+     look(node) -> { color, name } from the game; the run marks what is done, where you are and what you can take next.
+     steps: draw only what the run may see (sight); without it, the whole map */
   const GLYPH = { start: '\u2022', merchant: '$', breakroom: 'B', mystery: '?', rnd: 'R', lounge: 'E', mini: 'M', main: 'D', chairman: 'C', lostfound: 'L', detour: '~' };
   function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-  function svg(map, run, look) {
-    const W = 300, RH = 44, P = 22, H = P * 2 + RH * (map.rows.length - 1), N = map.nodes;
+  function svg(map, run, look, steps) {
+    const V = steps && run ? sight(map, run, steps) : null, rows = V ? map.rows.slice(0, V.top + 1) : map.rows, see = id => !V || V.ids.has(id);
+    const W = 300, RH = 44, P = 22, H = svgH(map, V), N = map.nodes;
     const pos = {};
-    map.rows.forEach((row, i) => row.forEach((id, k) => { pos[id] = { x: Math.round(W * (k + 1) / (row.length + 1)), y: H - P - i * RH }; }));
+    rows.forEach((row, i) => row.forEach((id, k) => { pos[id] = { x: Math.round(W * (k + 1) / (row.length + 1)), y: H - P - i * RH }; }));
     const done = new Set(run ? run.done : []), here = run ? (run.cur || run.at) : map.start;
     const ahead = new Set([here]);   // stops still reachable from where you are
     const hn = nodeOf(map, here); if (hn && !N[here]) hn.next.forEach(t => ahead.add(t));
     for (let i = Math.ceil(hn ? hn.row : 0); i < map.rows.length; i++) for (const id of map.rows[i]) if (ahead.has(id)) N[id].next.forEach(t => ahead.add(t));
     const open = run && !run.cur && !run.end ? new Set(exits(map, run, run.at)) : new Set();
     const walked = new Set(); { let prev = map.start; for (const id of (run ? run.done.concat(run.cur ? [run.cur] : []) : [])) { walked.add(prev + '>' + id); prev = id; } }
+    const drawn = (a, b) => !V || walked.has(a + '>' + b) || linkSeen(V, a, b);
     let lines = '', dots = '';
     // Task 15: the secrets this run has revealed, dashed: hidden Nodes between their host and the row they lead to
     const sxOpen = map.sx && run && run.sx ? run.sx.open : [], shown = [];
     if (map.sx) for (const id in map.sx.nodes) {
-      const n = map.sx.nodes[id]; if (sxOpen.indexOf(n.sid) < 0) continue;
-      const a = pos[n.host] || pos[map.start], b = pos[n.next[0]] || a;
+      const n = map.sx.nodes[id]; if (sxOpen.indexOf(n.sid) < 0 || !see(id)) continue;
+      const a = pos[n.host] || pos[map.start], b = pos[n.next[0]] || { x: a.x, y: a.y - RH };
       pos[id] = { x: Math.round(Math.max(14, Math.min(W - 14, a.x + (b.x >= a.x ? -26 : 26)))), y: Math.round((a.y + b.y) / 2) };
       shown.push(id);
     }
     const secLine = (a, b, w) => '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="#ffd166" stroke-opacity="' + (w ? 0.95 : 0.6) + '" stroke-width="2" stroke-dasharray="4 3"/>';
-    if (map.sx) for (const e of map.sx.edges) if (sxOpen.indexOf(e.sid) >= 0 && pos[e.from] && pos[e.to]) lines += secLine(pos[e.from], pos[e.to], walked.has(e.from + '>' + e.to));
-    for (const id of shown) for (const t of map.sx.nodes[id].next) if (pos[t]) lines += secLine(pos[id], pos[t], walked.has(id + '>' + t));
+    if (map.sx) for (const e of map.sx.edges) if (sxOpen.indexOf(e.sid) >= 0 && pos[e.from] && pos[e.to] && drawn(e.from, e.to)) lines += secLine(pos[e.from], pos[e.to], walked.has(e.from + '>' + e.to));
+    for (const id of shown) for (const t of map.sx.nodes[id].next) if (pos[t] && drawn(id, t)) lines += secLine(pos[id], pos[t], walked.has(id + '>' + t));
     for (const id of shown) {
       const n = map.sx.nodes[id], p = pos[id], L = (look && look(n)) || {}, col = L.color || '#ffd166', isHere = id === here, isOpen = open.has(id);
       dots += '<g class="cmn sec" data-id="' + id + '">' + (isHere ? '<circle cx="' + p.x + '" cy="' + p.y + '" r="15" fill="none" stroke="#ffffff" stroke-width="2.5"/>' : '') +
         '<circle cx="' + p.x + '" cy="' + p.y + '" r="10" fill="' + (done.has(id) || isHere ? col : '#1a1626') + '" stroke="' + col + '" stroke-width="' + (isOpen ? 4 : 2) + '" stroke-dasharray="3 2"/>' +
         '<text x="' + p.x + '" y="' + (p.y + 4.5) + '" text-anchor="middle" font-size="12" font-weight="800" fill="' + (done.has(id) || isHere ? '#1a1626' : col) + '">' + esc(GLYPH[n.kind] || '?') + '</text><title>' + esc(L.name || n.kind) + '</title></g>';
     }
-    for (const row of map.rows) for (const id of row) for (const t of N[id].next) {
+    for (const row of rows) for (const id of row) for (const t of N[id].next) {
+      if (!see(id) || !drawn(id, t)) continue;
       const a = pos[id], b = pos[t], w = walked.has(id + '>' + t), live = ahead.has(id) && ahead.has(t) && !done.has(t);
       lines += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + (w ? '#ffffff' : '#ffffff') + '" stroke-opacity="' + (w ? 0.9 : live ? 0.35 : 0.1) + '" stroke-width="' + (w ? 3 : 2) + '"/>';
     }
-    for (const row of map.rows) for (const id of row) {
+    if (V) for (const id of V.more) for (let k = 0; k < 3; k++) dots += '<circle class="go" cx="' + pos[id].x + '" cy="' + (pos[id].y - 21 - k * 7) + '" r="2" fill="#ffffff" fill-opacity="' + [0.5, 0.28, 0.12][k] + '"/>';   // the route goes on
+    for (const row of rows) for (const id of row) {
+      if (!see(id)) continue;
       const n0 = N[id], rz = run && run.sx && run.sx.repl && run.sx.repl[id], n = rz ? Object.assign({}, n0, { zone: rz, replaced: n0.zone }) : n0;
       const p = pos[id], L = (look && look(n)) || {}, col = L.color || '#9ffcff', big = !!FIGHT[n.kind] || n.kind === 'start';
       const r = big ? 14 : 11, isHere = id === here, isOpen = open.has(id), dim = !ahead.has(id) && !done.has(id) && !isHere;
@@ -22398,7 +22420,8 @@ const CampaignMap = (() => {
     return '<svg class="cmap" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' + lines + dots + '</svg>';
   }
   // the y of a node in that drawing, so the game can scroll it into view
-  function svgY(map, id) { const n = nodeOf(map, id); return n ? 22 + 44 * (map.rows.length - 1) - n.row * 44 : 0; }
+  function svgH(map, V) { return 44 + 44 * (V ? V.top : map.rows.length - 1) + (V && V.more.size ? 22 : 0); }
+  function svgY(map, id, run, steps) { const n = nodeOf(map, id); return n ? svgH(map, steps && run ? sight(map, run, steps) : null) - 22 - n.row * 44 : 0; }
 
   /* ----- saving and resuming ----- */
   function save(map, run) { return JSON.stringify({ v: VERSION, map, run }); }
@@ -22426,7 +22449,7 @@ const CampaignMap = (() => {
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,
-    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHash, endHList, endHJoin, endSeal, endHas, svg, svgY, hash, rng,
+    start, choices, nextFight, choose, finish, owe, settle, lose, credit, save, resume, toRoute, nodeOfStop, forGame, enterStop, settleStop, recordEnd, endHash, endHList, endHJoin, endSeal, endHas, SIGHT, sight, linkSeen, svg, svgY, hash, rng,
     SERVICES, extras, restructure, restructureOptions, ahead };
 })();
 /* ================= SECRETS (Task 15 of BBI-Claude-Tasks-10-18.md) =================
@@ -25161,7 +25184,7 @@ function mapProf(z) { const Z = CampaignMap.zoneInfo(z); return Z && Z.professio
 /* a door's preview: the opponents of the next fight it can reach (V, Dec 23: no "Danger N of 4" label anywhere; the curve itself is unchanged) */
 function mapAhead(id) {
   const cm = mapCm(), n = cm && id && CampaignMap.nodeOf(cm.map, id); if (!n) return '';
-  const f = CampaignMap.fightsFrom(cm.map, id);
+  const V = CampaignMap.sight(cm.map, cm.run), f = CampaignMap.fightsFrom(cm.map, id).filter(x => V.dist[x.id] !== undefined);   // never a fight past what the map shows
   return f.length ? 'then ' + f.map(x => mapLook(x).name).join(' or ') : '';
 }
 /* a merchant's first stock on a map run comes from its node's seed: parallel merchants differ, a replayed run repeats it.
@@ -25199,7 +25222,7 @@ function mapInfo(id) {
   const n = rz ? Object.assign({}, n0, { zone: rz, replaced: n0.zone }) : n0;
   if (id === here) {
     const nx = R.cur ? [] : CampaignMap.exits(M, R, R.at).map(t => mapLook(CampaignMap.nodeOf(M, t)).name);
-    const f = CampaignMap.nextFights(M, R).filter(x => x.id !== id);
+    const V = CampaignMap.sight(M, R), f = CampaignMap.nextFights(M, R).filter(x => x.id !== id && V.dist[x.id] !== undefined);
     return (n.kind === 'start' ? 'Start. ' : 'You are at ' + mapLook(n).name + '. ') + (nx.length ? 'Next: ' + nx.join(' / ') + '. ' : '') + (f.length ? 'Next fight: ' + f.map(x => mapLook(x).name).join(' or ') + '.' : '');
   }
   const ahead = R.done.indexOf(id) < 0 ? mapAhead(id) : '', known = secKnownAt(id);
@@ -25210,18 +25233,19 @@ function mapDraw() {
   if (!box) return;
   box.classList.toggle('hidden', !cm);
   if (!cm) return;
-  const sc = $('pmScroll'), here = cm.run.cur || cm.run.at, B = cm.map.bracket;
+  const sc = $('pmScroll'), here = cm.run.cur || cm.run.at, SEE = CampaignMap.SIGHT;
   const sk = cm.run.sx ? cm.run.sx.skipped.length : 0;
-  $('pmHead').textContent = 'YOUR MAP · ' + B.stretches + ' ASSIGNMENTS' + (sk ? ' (' + sk + ' SKIPPED)' : '') + ' · ' + B.minis + ' MANAGERS · ' + B.mains + ' DIRECTORS · THE CHIEF EXECUTIVE';
-  sc.innerHTML = CampaignMap.svg(cm.map, cm.run, mapLook);
-  sc.scrollTop = Math.max(0, CampaignMap.svgY(cm.map, here) - sc.clientHeight * 0.6);
+  $('pmHead').textContent = 'YOUR MAP' + (sk ? ' · ' + sk + ' SKIPPED' : '');   // V, Dec 23: never the run's totals
+  sc.innerHTML = CampaignMap.svg(cm.map, cm.run, mapLook, SEE);
+  sc.scrollTop = Math.max(0, CampaignMap.svgY(cm.map, here, cm.run, SEE) - sc.clientHeight * 0.6);
   $('pmInfo').textContent = mapInfo(here) + (g.svc && g.svc.board && g.svc.board.length ? ' Bulletin Board: ' + g.svc.board.join(' ') : '') +
     (g.rl && g.rl.intel && g.rl.intel.l.length ? ' Insider Information' + (g.rl.intel.stale ? ' (read before a restructuring)' : '') + ': ' + g.rl.intel.l.join(' ') : '');   // Task 12
 }
 /* ================= THE MAP, IN VIEW (V, Dec 23: "I dont like the map being hidden in the options") =================
    A Map button sits over the game for the whole of a map run (key M). While a fight is on it is only the button; once the way on is open,
-   and in every hub, it carries a small map: where you are and the next three rows. Either opens the full map: start on the left, the
-   Chairman on the right, an icon and a colour per stop, its name when you point at it. It only shows the map. Doors are still how you
+   and in every hub, it carries a small map: where you are and the next three rows. Either opens the big map: start on the left, an icon
+   and a colour per stop, its name when you point at it. Every map shows the path taken and the next CampaignMap.SIGHT steps, no more
+   (V, Dec 23); dots say the route goes on, and the view opens a step each time you move. It only shows the map. Doors are still how you
    choose. The full map is a pause in a solo run; in a shared run the others play on, as with the pause screen, and only your presses stop.
    Nothing here touches the run: it draws from g.route.cm, so it is the same map the doors use. */
 const MPK = { sel: null, pos: null, N: null, here: null, dim: null, key: '', pend: false };
@@ -25282,18 +25306,18 @@ function mpkSpot(pos, a, b, CW, high) {
 /* ----- the full map ----- */
 function mpkDraw() {
   const cm = mapCm(); if (!cm) return;
-  const M = cm.map, run = cm.run, here = run.cur || run.at, hn = CampaignMap.nodeOf(M, here), CW = 86, LH = 74, PX = 52, rows = M.rows.length;
-  const lanes = Math.max.apply(null, M.rows.map(r => r.length)), wide = PX * 2 + CW * (rows - 1), low = Math.max(330, LH * lanes + 24), pos = {};
+  const M = cm.map, run = cm.run, here = run.cur || run.at, hn = CampaignMap.nodeOf(M, here), CW = 86, LH = 74, PX = 52, V = CampaignMap.sight(M, run);
+  const lanes = CampaignMap.LANES.max, wide = PX * 2 + CW * V.top + (V.more.size ? 34 : 0), low = Math.max(330, LH * lanes + 24), pos = {};
   const fw = Math.max(0.72, Math.min(1.7, ($('mpkMap').clientWidth || innerWidth) / wide)), high = Math.round(Math.max(low, Math.min(low * 1.45, innerHeight * 0.56 / fw)));   // a tall window spreads the lanes
-  M.rows.forEach((row, i) => row.forEach((id, k) => { pos[id] = { x: PX + i * CW, y: Math.round(high * (k + 1) / (row.length + 1)) }; }));
+  M.rows.slice(0, V.top + 1).forEach((row, i) => row.forEach((id, k) => { if (V.ids.has(id)) pos[id] = { x: PX + i * CW, y: Math.round(high * (k + 1) / (row.length + 1)) }; }));
   const open = M.sx && run.sx ? run.sx.open : [], shown = [], N = {};
-  for (const id in M.nodes) N[id] = M.nodes[id];
-  if (M.sx) for (const id in M.sx.nodes) { const n = M.sx.nodes[id]; if (open.indexOf(n.sid) < 0) continue; pos[id] = mpkSpot(pos, pos[n.host] || pos[M.start], pos[n.next[0]], CW, high); N[id] = n; shown.push(id); }
+  for (const id in pos) N[id] = M.nodes[id];
+  if (M.sx) for (const id in M.sx.nodes) { const n = M.sx.nodes[id]; if (open.indexOf(n.sid) < 0 || !V.ids.has(id)) continue; pos[id] = mpkSpot(pos, pos[n.host] || pos[M.start], pos[n.next[0]], CW, high); N[id] = n; shown.push(id); }
   MPK.pos = pos; MPK.N = N; MPK.here = here;
   const done = new Set(run.done), walked = new Set(); { let prev = M.start; for (const id of run.done.concat(run.cur ? [run.cur] : [])) { walked.add(prev + '>' + id); prev = id; } }
   const curve = (a, b) => { const m = (b.x - a.x) * 0.45; return 'M' + a.x + ' ' + a.y + 'C' + (a.x + m) + ' ' + a.y + ' ' + (b.x - m) + ' ' + b.y + ' ' + b.x + ' ' + b.y; };
   let L = '', T = '';
-  const link = (f, t, sec) => { if (pos[f] && pos[t]) L += '<path class="ml' + (walked.has(f + '>' + t) ? ' w' : '') + (sec ? ' s' : '') + '" data-f="' + f + '" data-t="' + t + '" d="' + curve(pos[f], pos[t]) + '"/>'; };
+  const link = (f, t, sec) => { if (pos[f] && pos[t] && (walked.has(f + '>' + t) || CampaignMap.linkSeen(V, f, t))) L += '<path class="ml' + (walked.has(f + '>' + t) ? ' w' : '') + (sec ? ' s' : '') + '" data-f="' + f + '" data-t="' + t + '" d="' + curve(pos[f], pos[t]) + '"/>'; };
   for (const id in M.nodes) for (const t of M.nodes[id].next) link(id, t);
   if (M.sx) for (const e of M.sx.edges) if (open.indexOf(e.sid) >= 0) link(e.from, e.to, true);
   for (const id of shown) for (const t of M.sx.nodes[id].next) link(id, t, true);
@@ -25303,14 +25327,14 @@ function mpkDraw() {
     T += '<g class="mn' + (big ? ' big' : '') + (done.has(id) ? ' done' : '') + (id === here ? ' here' : '') + (shown.indexOf(id) >= 0 ? ' sec' : '') + '" data-id="' + id + '" style="--c:' + col + '" transform="translate(' + p.x + ' ' + p.y + ')">' +
       '<rect class="ring" x="' + (-r - 6) + '" y="' + (-r - 6) + '" width="' + (2 * r + 12) + '" height="' + (2 * r + 12) + '" rx="' + (big ? 15 : 13) + '"/>' +
       '<rect class="tile" x="' + -r + '" y="' + -r + '" width="' + 2 * r + '" height="' + 2 * r + '" rx="' + (n.kind === 'start' ? r : 10) + '"/>' +
-      '<svg class="ic" x="' + -s / 2 + '" y="' + -s / 2 + '" width="' + s + '" height="' + s + '" viewBox="0 0 24 24">' + (MPK_I[mpkIcon(t, n.zone)] || MPK_I.start) + '</svg></g>';
+      '<svg class="ic" x="' + -s / 2 + '" y="' + -s / 2 + '" width="' + s + '" height="' + s + '" viewBox="0 0 24 24">' + (MPK_I[mpkIcon(t, n.zone)] || MPK_I.start) + '</svg>' +
+      (V.more.has(id) ? [0.5, 0.28, 0.12].map((o, k) => '<circle class="go" cx="' + (r + 13 + k * 11) + '" cy="0" r="3" fill="#fff" fill-opacity="' + o + '"/>').join('') : '') + '</g>';
   }
   const hp = pos[here] || pos[M.start];
   $('mpkMap').innerHTML = '<svg viewBox="0 0 ' + wide + ' ' + high + '" width="' + wide + '" height="' + high + '" xmlns="http://www.w3.org/2000/svg"><g>' + L + '</g><g>' + T + '</g><g id="mpkNum"></g>' +
     '<g id="mpkMe" style="transform:translate(' + hp.x + 'px,' + hp.y + 'px)"><path d="M0 ' + -((hn && FIGHTK[hn.kind] ? 27 : hn && hn.kind === 'start' ? 14 : 22) + 5) + 'l-9 -13h18z"/></g></svg>';
-  const S = curStop(), inA = S && S.t === 'stretch' && run.cur, rm = inA ? (S.z === CRAWL ? g.step | 0 : g.areaStep | 0) + 1 : 0, B = M.bracket;
+  const S = curStop(), inA = S && S.t === 'stretch' && run.cur, rm = inA ? (S.z === CRAWL ? g.step | 0 : g.areaStep | 0) + 1 : 0;
   $('mpkSub').textContent = inA ? stopZoneName(S.z).replace(/^The /, '') + ' · room ' + Math.min(rm, S.n) + ' of ' + S.n : '';
-  $('mpkHp').textContent = B.stretches + ' Assignments · ' + B.minis + ' Managers · ' + B.mains + ' Directors · the Chairman';
   const notes = (g.svc && g.svc.board && g.svc.board.length ? g.svc.board : []).concat(g.rl && g.rl.intel && g.rl.intel.l.length ? g.rl.intel.l : []);
   $('mpkNotes').hidden = !notes.length; $('mpkNotesL').textContent = notes.join(' ');
   MPK.dim = [wide, high]; MPK.sel = null; mpkTip(here); mpkMark(); mpkFit(); mpkCentre(here);
@@ -25323,7 +25347,7 @@ function mpkFit() {
   v.style.width = Math.floor(D2[0] * f) + 'px'; v.style.height = Math.floor(D2[1] * f) + 'px'; MPK.f = f;
 }
 function mpkCentre(id) { const p = MPK.pos[id]; if (p) $('mpkMap').scrollLeft = Math.max(0, p.x * (MPK.f || 1) - $('mpkMap').clientWidth * 0.3); }
-/* what is lit: every stop you can still reach, or, pointing at a stop, only what it can lead to */
+/* what is lit: every stop shown that you can still reach, or, pointing at a stop, only what it can lead to */
 function mpkMark() {
   const N = MPK.N, cm = mapCm(); if (!N || !cm) return;
   const open = cm.run.cur ? [] : CampaignMap.exits(cm.map, cm.run, cm.run.at), ahead = new Set(), todo = [MPK.sel || MPK.here];
@@ -25346,12 +25370,12 @@ function mapOpen() {
 /* closing it ends the pause it began, whichever key or button does it (resumeGame hides every screen) */
 function mapShut() { if (!$('mapView').classList.contains('hidden')) { resumeGame(); return true; } return false; }
 /* ----- the button and the small map ----- */
-const MAPM = { rows: 4, cw: 44, lh: 27, r: 10 };
+const MAPM = { rows: CampaignMap.SIGHT + 1, cw: 44, lh: 27, r: 10 };
 function mapWayOpen() { return g.scene === 'hub' || !!(g.exitOpen && g.nextDoors); }
 function miniSvg() {
   const cm = mapCm(), M = cm.map, run = cm.run, here = run.cur || run.at, hn = CampaignMap.nodeOf(M, here); if (!hn) return '';
   const r0 = Math.floor(hn.row), rows = M.rows.slice(r0, r0 + MAPM.rows), pos = {}, H = MAPM.lh * 5 - 6, X0 = 16;
-  const open = CampaignMap.exits(M, run, here), ahead = new Set([here]);
+  const V = CampaignMap.sight(M, run), ahead = new Set([here]);
   rows.forEach((row, i) => row.forEach((id, k) => { pos[id] = { x: X0 + i * MAPM.cw, y: Math.round(H * (k + 1) / (row.length + 1)) }; }));
   if (!pos[here]) pos[here] = { x: X0, y: H / 2 };   // a secret stop between two rows
   for (const row of [[here]].concat(rows)) for (const id of row) if (ahead.has(id)) (CampaignMap.nodeOf(M, id).next || []).forEach(t => ahead.add(t));
@@ -25360,9 +25384,10 @@ function miniSvg() {
   for (const id in pos) {
     if (!ahead.has(id)) continue;
     const n0 = CampaignMap.nodeOf(M, id), rz = run.sx && run.sx.repl && run.sx.repl[id], n = rz ? Object.assign({}, n0, { zone: rz }) : n0, k = MPK_KIND[n.kind] || 'start', c = mapLook(n).color, at = id === here, r = at ? 11 : FIGHTK[n.kind] ? 12 : MAPM.r, p = pos[id], s = r * 1.3;
-    t += '<g transform="translate(' + p.x + ' ' + p.y + ')" color="' + (at ? '#1a1430' : c) + '"><rect x="' + -r + '" y="' + -r + '" width="' + 2 * r + '" height="' + 2 * r + '" rx="' + (at ? r : 5) + '" fill="' + (at ? c : '#1a1430') + '" stroke="' + (at ? '#fff' : c) + '" stroke-width="2"/><svg x="' + -s / 2 + '" y="' + -s / 2 + '" width="' + s + '" height="' + s + '" viewBox="0 0 24 24">' + (MPK_I[mpkIcon(k, n.zone)] || MPK_I.start) + '</svg></g>';
+    t += '<g transform="translate(' + p.x + ' ' + p.y + ')" color="' + (at ? '#1a1430' : c) + '"><rect x="' + -r + '" y="' + -r + '" width="' + 2 * r + '" height="' + 2 * r + '" rx="' + (at ? r : 5) + '" fill="' + (at ? c : '#1a1430') + '" stroke="' + (at ? '#fff' : c) + '" stroke-width="2"/><svg x="' + -s / 2 + '" y="' + -s / 2 + '" width="' + s + '" height="' + s + '" viewBox="0 0 24 24">' + (MPK_I[mpkIcon(k, n.zone)] || MPK_I.start) + '</svg>' +
+      (V.more.has(id) ? '<circle cx="' + (r + 6) + '" cy="0" r="1.6" fill="#fff" fill-opacity=".5"/><circle cx="' + (r + 12) + '" cy="0" r="1.6" fill="#fff" fill-opacity=".22"/>' : '') + '</g>';
   }
-  const w = X0 + (rows.length - 1) * MAPM.cw + 16;
+  const w = X0 + (rows.length - 1) * MAPM.cw + 16 + (V.more.size ? 10 : 0);
   return '<svg viewBox="0 0 ' + w + ' ' + H + '" width="' + w + '" height="' + H + '" fill="none">' + l + t + '</svg>';
 }
 function mapChip() {
@@ -30319,7 +30344,7 @@ const NET = (function () {
       const f = Math.max(0, hp) / mh * 100;
       $('hpfill').style.width = f + '%'; $('hplag').style.width = f + '%';
       $('hpbar').style.width = Math.min(190, 110 + (mh - 80) * 0.8) + 'px';
-      $('hpbar').classList.toggle('low', hp <= mh * 0.3);
+      $('hpbar').classList.toggle('low', hpLow(hp, mh));
       $('hptxt').textContent = hp + ' / ' + mh + ' HP';
     });
     setHud('gold', h.gd, el => { el.textContent = h.gd + ' gold'; });
@@ -37748,6 +37773,10 @@ function hudoApply() { const h = $('hud'); h.classList.toggle('goldPause', !HUDO
   r.toggle('hoNoCharms', !HUDO.charms); r.toggle('hoNoBuffs', !HUDO.buffs); r.toggle('hoNoTips', HUDO.tips === 1);
   r.toggle('hoTitleName', HUDO.titles === 1); r.toggle('hoNoTitles', HUDO.titles === 2); r.toggle('hoNoGoalTxt', HUDO.gtxt !== 1);
   POP_WORDS_OFF = HUDO.words === 1; }
+/* V, Dec 23: under a third of your own maximum HP (upgrades and charms counted) your HP stays in view at full strength, over everything drawn
+   on the field, until you are back over the line; then it fades as it always did. One line for every HP display and its low colour */
+const HP_LOW = 0.33;
+function hpLow(hp, max) { return hp < max * HP_LOW; }
 const MINI = { hp: null, am: null, hpT: 0, amT: 0, last: 0, hpEl: null, amEl: null, fill: null };
 function miniHud(p) {
   if (!MINI.hpEl) {
@@ -37759,19 +37788,21 @@ function miniHud(p) {
   if (MINI.hp !== null && hk !== MINI.hp) MINI.hpT = 1.8;           // shown while HP goes down or up, and a moment after
   if (MINI.am !== null && ak !== MINI.am) MINI.amT = 1.5;           // shown while you shoot or reload, and a moment after
   if (rl >= 0) MINI.amT = Math.max(MINI.amT, 0.6);
-  if (hk !== MINI.hp) { MINI.fill.style.width = (Math.max(0, p.hp) / p.maxHp * 100) + '%'; MINI.hpEl.classList.toggle('low', p.hp <= p.maxHp * 0.3); }
+  if (hk !== MINI.hp) { MINI.fill.style.width = (Math.max(0, p.hp) / p.maxHp * 100) + '%'; MINI.hpEl.classList.toggle('low', hpLow(p.hp, p.maxHp)); }
   if (ak !== MINI.am) MINI.amEl.innerHTML = rl >= 0 ? 'RELOAD ' + '▮'.repeat(Math.floor(rl * 8)) + '<span class="e">' + '▮'.repeat(8 - Math.floor(rl * 8)) + '</span>'
     : '▮'.repeat(Math.max(0, p.ammo)) + '<span class="e">' + '▮'.repeat(Math.max(0, p.ammoMax - p.ammo)) + '</span>';
   MINI.hp = hk; MINI.am = ak; MINI.hpT = Math.max(0, MINI.hpT - dt); MINI.amT = Math.max(0, MINI.amT - dt);
-  const showH = !HUDO.hp && MINI.hpT > 0, showA = !HUDO.shots && MINI.amT > 0 && g.view !== 'side';
+  const stay = p.hp > 0 && !p.dead && !p.down && hpLow(p.hp, p.maxHp);   // low: it neither hides nor fades
+  const showH = !HUDO.hp && (stay || MINI.hpT > 0), showA = !HUDO.shots && MINI.amT > 0 && g.view !== 'side';
   const G = hero && hero.G;
   if ((showH || showA) && G) {
     project(G.position.x, G.position.y + 1.75, G.position.z, scr);
-    MINI.hpEl.style.left = scr.x.toFixed(1) + 'px'; MINI.hpEl.style.top = (scr.y - 8).toFixed(1) + 'px';
+    const hx = stay ? clamp(scr.x, 28, innerWidth - 28) : scr.x, hy = stay ? clamp(scr.y - 8, 10, innerHeight - 10) : scr.y - 8;   // low: never off the edge either
+    MINI.hpEl.style.left = hx.toFixed(1) + 'px'; MINI.hpEl.style.top = hy.toFixed(1) + 'px';
     project(G.position.x, G.position.y, G.position.z, scr);
     MINI.amEl.style.left = scr.x.toFixed(1) + 'px'; MINI.amEl.style.top = (scr.y + 14).toFixed(1) + 'px';
   }
-  const oh = showH ? Math.min(1, MINI.hpT / 0.3) : 0, oa = showA ? Math.min(1, MINI.amT / 0.3) : 0;
+  const oh = !showH ? 0 : stay ? 1 : Math.min(1, MINI.hpT / 0.3), oa = showA ? Math.min(1, MINI.amT / 0.3) : 0;
   if (MINI.hpEl.style.opacity !== String(oh)) MINI.hpEl.style.opacity = oh;
   if (MINI.amEl.style.opacity !== String(oa)) MINI.amEl.style.opacity = oa;
 }
@@ -37792,7 +37823,7 @@ function updateHud() {
     const f = Math.max(0, p.hp) / p.maxHp * 100;
     $('hpfill').style.width = f + '%'; $('hplag').style.width = f + '%';
     $('hpbar').style.width = Math.min(190, 110 + (p.maxHp - 80) * 0.8) + 'px';
-    $('hpbar').classList.toggle('low', p.hp <= p.maxHp * 0.3);
+    $('hpbar').classList.toggle('low', hpLow(p.hp, p.maxHp));
     $('hptxt').textContent = Math.max(0, p.hp) + ' / ' + p.maxHp + ' HP';
   });
   setHud('gold', g.gold, el => { el.textContent = g.gold + ' gold'; });
@@ -37824,7 +37855,7 @@ function updateHud() {
   { const ck = gr ? gr.clock : goalClock(gi.lbl), txt = gr ? ck : ck ? 'TIME ' + ck : '';   // Audit 2 07.99; Testing 1 T1-03: no spent clock once the room is over
     setHud('goalClock', txt + (gr ? '|r' : ''), el => { el.textContent = txt; el.classList.toggle('on', !!txt); el.classList.toggle('low', !gr && goalClockLow(ck)); el.classList.toggle('done', !!gr); }); }
   setHud('goalfill', Math.round(gi.f * 200), el => { el.style.width = (gi.f * 100).toFixed(1) + '%'; });
-  setHud('goal', gi.boss, el => { el.classList.toggle('boss', gi.boss); });
+  { const nb = g.scene === 'hub' && !!mapCm(); setHud('goal', gi.boss + '|' + nb, el => { el.classList.toggle('boss', gi.boss); el.classList.toggle('nobar', nb); }); }   // nobar: between stops of a map run the bar was the share of the whole run (V, Dec 23: hide the run's length)
   const b = boss();
   let gf = -1;
   if (b && !b.dead && b.phase === 1) gf = b.guardMax ? b.guard / b.guardMax : 0;

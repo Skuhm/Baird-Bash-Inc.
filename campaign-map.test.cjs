@@ -482,6 +482,30 @@ test('drawing: every node drawn once, current stop and choices marked, nothing f
   assert.ok(M.svgY(map, map.end) < M.svgY(map, map.start));
 });
 
+test('sight: the path taken and the next three steps with their links, nothing beyond, on every bracket and every step', () => {
+  const dist = (map, run, from) => { const d = { [from]: 0 }; let f = [from]; while (f.length) { const n = []; for (const id of f) for (const t of M.exits(map, run, id)) if (d[t] === undefined) { d[t] = d[id] + 1; n.push(t); } f = n; } return d; };
+  for (const wins of [0, 2, 4, 6, 8, 10]) for (let seed = 1; seed <= 12; seed++) {
+    let { map, run } = M.start({ seed, wins, runId: 's' + seed }), k = seed;
+    const before = JSON.stringify(map);
+    for (let guard = 0; guard < 60; guard++) {
+      const here = run.cur || run.at, V = M.sight(map, run), d = dist(map, run, here), path = new Set([map.start, ...run.done, here]);
+      for (const id in map.nodes) assert.equal(V.ids.has(id), path.has(id) || (d[id] !== undefined && d[id] <= 3), id);
+      const s = M.svg(map, run, n => ({ name: 'N' + n.id }), 3), drawn = [...s.matchAll(/data-id="([^"]+)"/g)].map(m => m[1]);
+      assert.deepEqual(drawn.slice().sort(), [...V.ids].sort());
+      const far = Object.keys(map.nodes).filter(id => d[id] === 3 && map.nodes[id].next.length);
+      assert.deepEqual([...V.more].sort(), far.sort(), 'the route goes on from the last stops shown');
+      assert.equal((s.match(/class="go"/g) || []).length, far.length * 3);
+      const h = +/ height="(\d+)"/.exec(s)[1]; assert.equal(h, 44 + 44 * V.top + (far.length ? 22 : 0), 'the size follows what is shown, not the whole map');
+      assert.equal(M.svgY(map, here, run, 3), h - 22 - 44 * map.nodes[here].row);
+      if (run.end) break;
+      if (run.cur) run = M.finish(map, run, run.cur, { won: true });
+      else { const c = M.choices(map, run); if (!c.length) break; run = M.choose(map, run, c[k++ % c.length].id, run.rev); }
+    }
+    assert.equal(JSON.stringify(map), before, 'looking changes nothing');
+    assert.ok(M.sight(map, run).ids.has(map.end));
+  }
+});
+
 test('index.html carries this exact copy of campaign-map.js', () => {
   const fs = require('fs'), path = require('path');
   const src = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');

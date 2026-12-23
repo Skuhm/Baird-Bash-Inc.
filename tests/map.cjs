@@ -145,10 +145,10 @@ const HELP = `window.MT = (() => {
   check("counted runs: saved, kept when an old save without the list loads (Audit 2 P0), kept on load, undone by a failed save and counted on the retry",
     sv.merged && sv.kept && sv.stored.join() === "a,b" && sv.loaded.join() === "c,d" && sv.rolledBack && sv.retried, sv);
 
-  /* 5. the pause screen draws the map: every stop, where you are, the choices */
+  /* 5. the pause screen draws the map: the path taken and the next three steps, where you are, the choices */
   const pz = J(`localStorage.setItem('bbi_route', 'map'); META.wins = 10; startGame(1); MT.settleUi();
     pauseGame(); const box = $('pauseMap'), svg = $('pmScroll').querySelector('svg');
-    const o = { shown: !box.classList.contains('hidden'), nodes: svg ? svg.querySelectorAll('.cmn').length : 0, want: Object.keys(g.route.cm.map.nodes).length,
+    const o = { shown: !box.classList.contains('hidden'), nodes: svg ? svg.querySelectorAll('.cmn').length : 0, want: CampaignMap.sight(g.route.cm.map, g.route.cm.run).ids.size, all: Object.keys(g.route.cm.map.nodes).length,
       info: $('pmInfo').textContent, head: $('pmHead').textContent };
     resumeGame();
     /* the map in view (V, Dec 23): a button for the whole run, a small map while the way on is open, the full map on M, shut by M, Esc or Back */
@@ -160,8 +160,8 @@ const HELP = `window.MT = (() => {
     updateHud(); o.view.classic = !$('mapBtn').hidden;
     return o;`);
   check("the map is in view: a button, a small map at the hub, the full map on M, closed by M, Esc or Back; none of it in a crossroads run",
-    pz.view.btn && pz.view.mini && pz.view.open && pz.view.nodes >= pz.want && pz.view.opts === 3 && pz.view.m && pz.view.esc && pz.view.click && pz.view.back && !pz.view.classic, pz.view);
-  check("pause shows the map in a map run, and not in a crossroads run", pz.shown && pz.nodes === pz.want && /Next:/.test(pz.info) && /8 ASSIGNMENTS/.test(pz.head) && /5 MANAGERS/.test(pz.head) && /4 DIRECTORS/.test(pz.head) && /Next fight: Manager/.test(pz.info) && pz.hiddenClassic, pz);
+    pz.view.btn && pz.view.mini && pz.view.open && pz.view.nodes === pz.want && pz.want < pz.all && pz.view.opts === 3 && pz.view.m && pz.view.esc && pz.view.click && pz.view.back && !pz.view.classic, pz.view);
+  check("pause shows the map in a map run, and not in a crossroads run", pz.shown && pz.nodes === pz.want && /Next:/.test(pz.info) && pz.head === "YOUR MAP" && /Next fight: Manager/.test(pz.info) && pz.hiddenClassic, pz);
 
   /* 6. Task 10: doors name Assignments, Managers, Directors and the Chief Executive, preview the next opponents, and a door
      offered at an earlier position is refused */
@@ -181,8 +181,8 @@ const HELP = `window.MT = (() => {
     return o;`);
   check("doors use the Planning 3 names, preview the next opponents without a danger rating, and a stale door is refused",
     dr.from.every((f) => f && f.at === dr.start && Number.isInteger(f.rev)) && dr.rules.every((r) => /^(Assignment · (\w+ · )?\d Rooms|Utility Closet|Break Room)/.test(r)) && dr.lines.every((l) => !/danger/i.test(l) && /then Manager /.test(l)) &&
-      /^Manager · /.test(dr.mini) && /then Director /.test(dr.mini) && /^Director · /.test(dr.boss) && /^Chief Executive/.test(dr.chair) &&
-      dr.staleRefused && dr.freshOk && / Assignments and fights · /.test(dr.line), dr);
+      /^Manager · /.test(dr.mini) && !/then /.test(dr.mini) && /^Director · /.test(dr.boss) && /^Chief Executive/.test(dr.chair) &&
+      dr.staleRefused && dr.freshOk && /^\d+ Assignments and fights done · /.test(dr.line), dr);
 
   console.log(fails.length ? "\n" + fails.length + " FAILED: " + fails.join(" | ") : "\nall passed");
   await p.close();
