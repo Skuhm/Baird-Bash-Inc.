@@ -2619,6 +2619,7 @@ function propItems(kind, v) {
 }
 let dressKey = '';
 function zoneKey() {
+  if (g.walkIn) return g.walkIn.pr.area;
   if (g.scene === 'area' && g.area) return ZLOOK[g.area] ? g.area : 'crawl';
   return g.scene === 'hub' || !g.scene ? 'hub' : 'crawl';
 }
@@ -3378,7 +3379,14 @@ function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (th
   }
   const st = SHAPE_STYLE[g.scene === 'area' ? g.area : 'crawl'] || SHAPE_STYLE.crawl, minF = g.roomGrow ? 0.48 : 0.6;
   let best = null;
-  for (let tries = 0; tries < 24; tries++) {
+  const plan=practicePlans.current();
+  if(plan?.form && !st.maze && !Gd) {
+    for(let attempt=0;attempt<12;attempt++){
+      const s=practicePlans.profile16(nx,nz,prot,attempt);
+      if(shapeOk(s,prot,nx,nz,minF)){best={s,form:plan.form};break;}
+    }
+  }
+  for (let tries = 0; !best?.form && tries < 24; tries++) {
     const s = st.maze && !Gd ? st.maze(nx, nz, prot, cx, cz, minF) : shapeGrow(nx, nz, prot, st, tries >= 12 ? 2 : 0);
     if (shapeOk(s, prot, nx, nz, minF)) {
       let sol = 0; for (let q = 0; q < s.length; q++) sol += s[q];
@@ -3402,6 +3410,7 @@ function roomShape(keep, Gd) {   // Gd: an own grid {x0, z0, nx, nz, cw, cd} (th
     if (!edge) for (const q of comp) pil[q] = 1;
   }
   g.shape = { nx, nz, cw, cd, x0: X0, z0: Z0, s: best.s, pil, prot, minF, ck: nx + ':' + Array.prototype.join.call(best.s, '') };
+  if(best.form)g.shape.form=best.form;
   const drop = g.shape.drop = g.tvPlan && g.tvPlan.noDrop ? new Uint8Array(nx * nz) : shapeDrops(g.shape, st);   // no open drops in the tomb's walls (no hopping through them)
   let nd = 0; for (let q = 0; q < drop.length; q++) nd += drop[q];
   g.shape.nDrop = nd;
@@ -6972,6 +6981,335 @@ return {
 };
 })();
 
+
+/* Layout trials use the same player, collision, grid and room builders. A selection
+   lives for one solo practice start. It is never read in campaign or multiplayer. */
+const practicePlans=(()=>{
+function roll15(seed,salt){
+ let a=(seed^Math.imul(salt,0x9e3779b1))>>>0;
+ a=Math.imul(a^(a>>>16),0x7feb352d);a=Math.imul(a^(a>>>15),0x846ca68b);a^=a>>>16;return n=>{a=(Math.imul(a,1664525)+1013904223)>>>0;return Math.floor(a/4294967296*n)}
+}
+const forms16=['By profession','Switchback','Hourglass','Lantern','Cruciform','Twin courts','Crescent','Organic','V2 recesses','Diamond','Fork','Four wells','Pinwheel','Overlapping circles','Long islands','Cross hall','Comb'];
+const paths17=['By profession','Hairpin','Switchback','Split gallery','Dogleg','Spiral','V3 comparison','Stepping stones','Octagonal atrium','Loading lanes','Figure eight','Curved wing','Fan court','Ravine','Folded hall','Twin entries'];
+
+ const R16={mass18:1,scatter18:2,join18:0,flip:0,draft:0,cut:78,shift:0,shaft18:0};
+ const state={room:null};
+ const program15=()=>state.room,enabled17=()=>true,plan18=()=>state.room.form;
+function carve18(nx,nz,prot,attempt,form){
+ const a=new Uint8Array(nx*nz),rand=roll15(state.room.seed+R16.draft,283+state.room.room),mirror=R16.flip^rand(2),scale=R16.cut/100*Math.pow(.925,attempt),off=R16.shift/100;
+ for(let q=0;q<a.length;q++){
+  let x=((q%nx+.5)/nx-.5)*2*(mirror?-1:1),z=((Math.floor(q/nx)+.5)/nz-.5)*2,u=Math.abs(x),v=Math.abs(z-off),t=1-scale,cut=false;
+  if(form===9)cut=u+v>1.13+t*.75||((x<-.42||x>.42)&&Math.abs(z-off)<.16*scale);
+  if(form===10)cut=(u<.34*scale&&v>.23+t*.38)||(u>.91+t*.22&&v<.39);
+  if(form===11)cut=(u>.18+t*.5&&v>.21+t*.41&&u<.79&&v<.79)||(u+v>1.64+t*.4);
+  if(form===12)cut=(x*z>0?u>.34+t*.71&&v<.55:u>.23&&v>.46+t*.45)||u+v>1.62+t*.56;
+  if(form===13)cut=Math.min(Math.hypot((x+.42)*1.27,z+.38),Math.hypot((x-.42)*1.27,z-.38),Math.hypot(x,z-off))>.61+t*.38;
+  if(form===14)cut=(u>.26+t*.55&&u<.71&&v<.72-t*.31)||(v>.73&&u>.62+t*.48);
+  if(form===15)cut=(u>.31+t*.45&&v>.29+t*.46&&u+v<1.59)||(u+v>1.82+t*.18);
+  if(form===16)cut=(u>.29+t*.48&&(Math.abs(z+.44-off)<.203||Math.abs(z-.44-off)<.203))||(v>.8&&u>.57+t*.45);
+  if(cut)a[q]=1
+ }
+ for(let q=0;q<a.length;q++)if(prot[q]){
+  const x=q%nx,z=Math.floor(q/nx);
+  for(let dx=-1;dx<2;dx++)for(let dz=-1;dz<2;dz++)if(x+dx>=0&&x+dx<nx&&z+dz>=0&&z+dz<nz)a[q+dx+dz*nx]=0
+ }
+ return a
+}
+
+function plan15(nx,nz,prot,attempt){
+
+ const {type,room,zone,seed}=program15(), rand=roll15(seed,73+room*19+type*37+zone.charCodeAt(1)+attempt*11);
+ const mask=new Uint8Array(nx*nz),flip=rand(2),boss=room>2;
+ const rect=(x,z,w,d)=>{
+  for(let j=Math.max(0,z);j<Math.min(nz,z+d);j++)for(let i=Math.max(0,x);i<Math.min(nx,x+w);i++){
+   const col=flip?nx-1-i:i,q=j*nx+col;
+   if(!prot[q]&&!(j>nz-5&&Math.abs(col+.5-nx/2)<2.8))mask[q]=1
+  }
+ };
+ const mid=nz>>1,f=Math.max(2,Math.floor(nx*.26)-Math.floor(attempt/5)),r=2+rand(3),bay=4+rand(3);
+ // Recessed work pods eat into the floor rather than expanding its walkable bounds.
+ rect(0,0,f,3+rand(3));rect(nx-f+1,0,f,3+rand(3));
+ rect(0,nz-3-rand(2),f+1,6);rect(nx-f,nz-2-rand(3),f,6);
+ if(type===0){
+  rect(0,mid-bay,f+1,bay);rect(nx-f,mid+1,f,bay);
+  if(!boss){rect(nx-f-1,r+1,2,3);rect(f-1,nz-r-5,2,3)}
+ }else if(type===1){
+  const cut=mid-2+rand(3);
+  rect(0,cut,f+1,3);rect(nx-f-1,cut,f+1,3);
+  if(!boss){rect(2,4,2,r);rect(nx-4,nz-6,2,3);rect(nx-5,3,3,2)}
+ }else{
+  rect(0,mid-3,f-1,7);rect(nx-f+1,mid-4,f,8);
+  if(!boss)for(let z of [mid-5,mid+4]){rect(f,z,3,1+rand(2));rect(nx-f-2,z,2,2)}
+ }
+ if(zone==='bullet')rect(0,mid+4,f,2);
+ if(zone==='swarm')rect(nx-f-1,3,3,3);
+ if(zone==='drum')rect(0,r,2,mid);
+ if(zone==='trials')for(let z of [4,nz-6])rect(nx-3,z,2,2);
+ return mask
+}
+function profile16(nx,nz,prot,attempt){
+ const {zone,type,seed,room}=program15(),rand=roll15(seed+R16.draft,17+room*21+type);
+ let form=plan18()||({crawl:[4,1,5],bullet:[1,6,2],drum:[2,5,4],crucible:[6,1,3],swarm:[3,6,5],trials:[4,2,3]})[zone]?.[type]||3;
+ if(form>=9)return carve18(nx,nz,prot,attempt,form);
+ if(form===8)return plan15(nx,nz,prot,attempt);
+ if(form===7)return shapeGrow(nx,nz,prot,SHAPE_STYLE[zone]||SHAPE_STYLE.crawl,attempt>9?2:0);
+ let a=new Uint8Array(nx*nz),depth=nx*.51*R16.cut/100*(1-.047*attempt),turn=rand(2)^R16.flip,off=R16.shift*.01+(rand(7)-3)*.012;
+ for(let j=0;j<nz;j++){
+  let t=(j+.5)/nz,u=(t-.5-off)*2,v=Math.abs(u),L=0,H=0;
+  if(form===1){L=u<-.1?.98:u>.67?.51:.045;H=u>.1?.98:u<-.67?.51:.045}
+  if(form===2)L=H=v<.26?.82:v<.47?.45:v>.79?.37:0;
+  if(form===3)L=H=Math.max(0,(v-.22)*1.23);
+  if(form===4)L=H=v<.28?0:v<.69?.73:.64;
+  if(form===5){L=H=v<.18?.79:v>.69?.68:0;if(v>=.18&&v<=.69){if(u<0)L=.33;else H=.33}}
+  if(form===6){L=Math.max(0,1.18-v*1.64);H=Math.max(0,v*1.48-.62)}
+  if(turn)[L,H]=[H,L];
+  let left=Math.round(L*depth),right=nx-Math.round(H*depth);
+  for(let i=0;i<nx;i++)if(prot[j*nx+i]){left=Math.min(left,i);right=Math.max(right,i+1)}
+  for(let i=0;i<nx;i++)if(i<left||i>=right)a[j*nx+i]=1
+ }
+ return a
+}
+function holes15(cells,prev,nh,fl){
+ const {seed,type,room}=program15(),rand=roll15(seed,153+fl*13+room),k=rand(4);
+ const free=cells.filter(([x,z])=>!prev.some(([a,b])=>a===x&&b===z));
+ let out=[];
+ if(enabled17()){
+  const axis=(room+type+seed)%2;
+  const rank=([x,z])=>Math.min(...prev.map(([a,b])=>Math.hypot(x-a,z-b)))+((axis?z/2:x/3)*(fl%2?-1:1))*.2;
+  free.sort((a,b)=>rank(b)-rank(a));
+  let best=null,score=-1e5;function check(j,p){
+   if(p.length<nh){for(let i=j;i<=free.length-(nh-p.length);i++)check(i+1,[...p,free[i]]);return}
+   const kept=cells.filter(([x,z])=>!p.some(([a,b])=>a===x&&b===z)),seen=[kept[0]];
+   for(let [x,z] of seen)for(let v of kept)if(!seen.includes(v)&&Math.abs(v[0]-x)+Math.abs(v[1]-z)===1)seen.push(v);
+   if(seen.length!==kept.length)return;
+   let bonus=0;
+   if(R16.shaft18===1)bonus=43*p.reduce((n,[x,z])=>n+(fl%2?3-x:x),0);
+   if(R16.shaft18===2)bonus=44*p.reduce((n,[x,z])=>n+(fl%2?2-z:z),0);
+   if(R16.shaft18===3){const [a,b]=[[0,0],[3,0],[3,2],[0,2]][fl%4];bonus=-38*p.reduce((n,[x,z])=>n+Math.hypot(x-a,z-b),0)}
+   let val=bonus+Math.min(...p.map(rank))*10+p.reduce((n,v)=>n+rank(v),0)+rand(4)*.05;
+   if(val>score){best=p;score=val}
+  }
+  check(0,[]);if(best)return best
+ }
+ const priority=free.map(([x,z])=>[x,z,(type===0?Math.abs(x-(fl%2?0:3)):type===1?Math.abs(z-(fl%2?2:0)):(x+z+k)%3)*5+rand(5)]).sort((a,b)=>a[2]-b[2]);
+ for(let [x,z] of priority){
+  if(out.length===nh)break;
+  const trial=out.concat([[x,z]]),avail=cells.filter(([a,b])=>!trial.some(([p,q])=>a===p&&b===q)),seen=[avail[0]];
+  for(let [a,b] of seen)for(let item of avail)if(!seen.includes(item)&&Math.abs(item[0]-a)+Math.abs(item[1]-b)===1)seen.push(item);
+  if(seen.length===avail.length)out.push([x,z])
+ }
+ return out.length===nh?out:free.slice(0,nh)
+}
+
+ function approach(style,seed,core) {
+ const roll=roll15(seed,803),m=3,reach=1,sign=seed%2?1:-1;
+ const face=1,port={i:core.nx>>1},pre={free:core.s.map(v=>1-v)},cw=core.cw,cd=core.cd;
+ const east=face===2,back=face===3,u0=port.i,nx0=core.nx,nz0=core.nz,edge=east?nz0:nx0,depth=east?nx0:nz0;
+ const world=(u,v)=>east?[nx0-1+v,u0+u*sign]:[u0+u*sign,back?-v:nz0-1+v];
+ const marks=new Map(),pads=[],lanes=[];
+ function open(u,v,tag){const [x,z]=world(u,v);if(x>=0&&x<nx0&&z>=0&&z<nz0)return;marks.set(x+','+z,[x,z,tag])}
+ const pad=(x,z,w,h,kind=2)=>{
+  pads.push({x,z,w,h,kind});for(let u=-w;u<=w;u++)for(let v=-h;v<=h;v++)if(Math.abs(u)<w||Math.abs(v)<h||w<2||h<2)open(x+u,z+v,kind)
+ };
+ const lane=(a,b,t=m)=>{
+  lanes.push([a,b]);let X=a[0]!==b[0],n=Math.abs(b[0]-a[0])+Math.abs(b[1]-a[1]);
+  for(let j=0;j<=n;j++)for(let h=-Math.floor(t/2);h<=Math.ceil(t/2)-1;h++)open(a[0]+j*Math.sign(b[0]-a[0])+(X?0:h),a[1]+j*Math.sign(b[1]-a[1])+(X?h:0),1)
+ };
+ const chain=(...pts)=>{for(let j=1;j<pts.length;j++)lane(pts[j-1],pts[j])};
+ let spawn,elbow,dist=(sign===1?edge-1-u0:u0)+7+reach;
+ const z1=5+Math.floor(m/2),far=z1+8+reach,leg=7+reach+roll(3);
+ if(style>=7){
+  // Author in local coordinates, with the encounter threshold at (0,0).
+  const mass=R16.mass18,scatter=R16.scatter18,extra=reach+roll(1+scatter),
+   L=9+extra+mass,F=8+mass,arm=5+mass,wide=m+1+mass;
+  const deck=(x,z,w,d,cut=2,round=false)=>{
+   pads.push({x,z,w,h:d,kind:2});
+   for(let a=-w;a<=w;a++)for(let b=-d;b<=d;b++)
+    if(round?(a/(w+.4))**2+(b/(d+.4))**2<=1:Math.abs(a)+Math.abs(b)<=w+d-cut)open(x+a,z+b,2)
+  };
+  const link=(pts,size=m,tag=1)=>{
+   const lo=Math.floor(size/2),hi=size-1-lo;
+   for(let i=1;i<pts.length;i++){
+    let [x,z]=pts[i-1],[a,b]=pts[i],n=Math.max(1,Math.abs(a-x),Math.abs(b-z));
+    for(let j=0;j<=n;j++){
+     let u=Math.round(x+(a-x)*j/n),v=Math.round(z+(b-z)*j/n);
+     for(let dx=-lo;dx<=hi;dx++)for(let dz=-lo;dz<=hi;dz++)if(v+dz>0||style===11)open(u+dx,v+dz,tag)
+    }
+   }
+  };
+  const hall=(pts,size=wide)=>link(pts,size,2);
+  const port0=[0,0],p=[0,F];lane(port0,p);
+  const ring=(x,z,w,d,thick,clip)=>{
+   for(let i=-w;i<=w;i++)for(let j=-d;j<=d;j++){
+    let t=Math.abs(i)+Math.abs(j),edge=t>w+d-clip;
+    if(!edge&&(Math.abs(i)>w-thick||Math.abs(j)>d-thick||t>w+d-clip-Math.round(1.46*thick)))open(x+i,z+j,2)
+   }
+  };
+  if(style===7){
+   // A succession of offset rooms with short diagonal connections.
+   let a=[L+3,F+1],b=[L+6+roll(3),F+L+2],c=[2,F+L+6];
+   spawn=[-L,F+L+1];elbow=b;link([p,a,b,c,spawn]);deck(...p,arm,4,3);
+   deck(...a,arm+1,arm,2,true);deck(...b,arm,arm,3);deck(...c,4,arm,2,true);
+  }else if(style===8){
+   // A continuous octagonal gallery around an open atrium.
+   let w=L+3,d=L+1,z=F+d-3;
+   spawn=[0,z+d];elbow=[w-2,z];ring(0,z,w,d,Math.min(wide+1,7),Math.floor(w*.59));
+   deck(...p,arm+1,3,2);deck(w-2,z,4+roll(2),arm,2);deck(-w+2,z,3,4,2);
+  }else if(style===9){
+   // A broad loading floor pierced by staggered parallel slot courts.
+   let n=2+roll(2),gap=4+extra,h=3+mass,hop=h+gap,x0=-hop,z=F+11+extra;
+   spawn=[x0,z];elbow=[x0+n*hop,F];
+   hall([[x0,F],elbow],wide+1);hall([spawn,[x0+n*hop,z]],wide);
+   for(let i=0;i<=n;i++){
+    let x=x0+hop*i;hall([[x,F],[x,z]],i===1?h:m);
+    if(i%2===0)deck(x,F,3,h,2);else deck(x,z,h,4,2)
+   }
+   // An offset start turns into the first transverse hall.
+   spawn=[x0-6,z];hall([spawn,[x0,z]],m+1);
+  }else if(style===10){
+   // Two interlocking loops, one offset from the other.
+   let r=8+mass+Math.floor(extra/2),z=F+r-2,s=2*r-3;
+   ring(0,z,r,r,Math.min(5,m+1),4);ring(s,z+4,r,r,Math.min(5,m+1),2);
+   spawn=[s+4,z+4+r];elbow=[s-r+1,z+2];
+   deck(...elbow,3,4,2);deck(-r+1,z,3,4,2,true);deck(...p,4,3,2)
+  }else if(style===11){
+   // Sweep around the building on a single curved wing.
+   const x=dist+4+mass,y=-Math.floor(depth*.58);
+   spawn=[x,y];elbow=[x,F-2];
+   let A=[Math.round(x*.44),F+5],B=[x-4,F+4],C=[x+3,-3];
+   hall([p,A,B,elbow,C,spawn],wide+1);deck(...A,arm+1,arm,3,true);deck(...C,arm,5,2,true);deck(...p,4,4,2)
+  }else if(style===12){
+   // A fan of three connected islands around an off-axis rotunda.
+   const x=L+4,z=F+L+3;
+   let a=[x,F],b=[x+L,F+6],c=[x,z],d=[x+L,z+4];
+   spawn=[1,z+4];elbow=c;
+   link([p,a,b,d,c,spawn]);hall([a,c],wide);link([b,c]);deck(...p,4,4,2);
+   deck(...a,arm+1,arm,3);deck(...b,4,4,3);deck(...c,arm+1,arm+1,2,true);deck(...d,4,4,2);
+  }else if(style===13){
+   // Unequal bypasses around a long ravine. Separate courts at each fork.
+   let x=L,z=F+2*L+1,a=[x+2,F+6],b=[x,z-6],c=[-x+2,F+L],d=[-x,z-2];
+   spawn=[0,z];elbow=a;link([p,a,b,spawn]);link([p,c,d,spawn]);
+   deck(...a,arm,4,2);deck(...b,arm,5,3,true);deck(...c,5,arm+1,2,true);deck(...p,arm,4,3);
+   if(roll(2))link([c,[x+1,c[1]]],m);
+  }else if(style===14){
+   // A single connected slab with deep opposing cuts and alternating lobes.
+   let x=L+3,z=F+wide+5+extra;
+   spawn=[0,z+wide+6];elbow=[-x,z];
+   hall([p,[x,F],[x,z],elbow,[-x,spawn[1]],spawn],wide+2);
+   deck(x,F,arm,4,2);deck(-x,spawn[1],arm,4,3);deck(0,z,4,4,1);deck(...p,4,4,2)
+  }else{
+   // Keep two distinct passages into the occupied building where the edge permits.
+   let r=L+2,z=F+L;
+   spawn=[0,z+3];elbow=[r,F];deck(...p,arm,3,2);
+   for(let t of [-1,1]){
+    let a=[t*r,F],b=[t*r,z];link([p,a,b,spawn]);deck(...a,arm,arm,3,true);deck(...b,4,4,2)
+   }
+   let second=null;
+   for(let u=4;u<edge;u++)for(let side of [-1,1]){
+    let v=u*side,[i,j]=world(v,0),q=j*nx0+i;
+    if(i<0||j<0||i>=nx0||j>=nz0||!pre.free[q])continue;
+    if([-1,1].some(h=>{let [a,b]=world(v+h,0);return a<0||b<0||a>=nx0||b>=nz0||core.s[b*nx0+a]}))continue;
+    if(!second||Math.abs(v)>Math.abs(second))second=v
+   }
+   if(second){lane([second,0],[second,F],3);hall([[second,F],p],3)}
+  }
+  if(R16.join18===2||!R16.join18&&[8,9,10,11,12,14].includes(style)){
+   const width=Math.min(11,wide+2+roll(3));
+   for(let u=-Math.floor(width/2);u<=Math.floor(width/2);u++){
+    let [i,j]=world(u,0);if(i<0||i>=nx0||j<0||j>=nz0)continue;
+    for(let v=1;v<=F;v++)open(u,v,2)
+   }
+  }else lane(port0,[0,F-1]);
+ }else if(style===1){
+
+  spawn=[dist,-depth+5+roll(4)];elbow=[dist,z1];chain([0,0],[0,z1],elbow,spawn);pad(0,z1,3,2);pad(...elbow,3,3);pad(dist,Math.floor((spawn[1]+z1)/2),2,2)
+ }else if(style===2){
+  spawn=[-leg,far];elbow=[leg,far];chain([0,0],[0,z1],[leg,z1],elbow,spawn);pad(leg,z1,3,2);pad(...elbow,2,3);pad(0,far,2,2)
+ }else if(style===3){
+  let l=leg+1;spawn=[0,far+2];elbow=[l,z1];
+  lane([0,0],[0,z1]);for(let t of [-1,1]){chain([0,z1],[t*l,z1],[t*l,far+2],spawn);pad(t*l,t>0?z1:far+2,3,2);pad(t*l,t>0?far+2:z1,2,2)}
+  pad(0,z1,2,2)
+ }else if(style===4){
+  spawn=[dist+2,-3-roll(4)];elbow=[dist+2,z1+4];
+  chain([0,0],[0,z1],[Math.floor(dist/2),z1],[Math.floor(dist/2),z1+4],elbow,spawn);
+  pad(Math.floor(dist/2),z1+2,3,4);pad(...elbow,2,2)
+ }else{
+  const d=dist+2,t=-depth+4;
+  spawn=[d+7,1];elbow=[d,t];chain([0,0],[0,z1],[d,z1],elbow,[d+7,t],spawn);
+  pad(d,z1,3,2);pad(...elbow,3,3);pad(d+7,t,2,2)
+ }
+ pad(...spawn,3,3,3);
+ const a=[...marks.values()],mnX=Math.min(0,...a.map(p=>p[0]))-1,mxX=Math.max(nx0-1,...a.map(p=>p[0]))+1,mnZ=Math.min(0,...a.map(p=>p[1]))-1,mxZ=Math.max(nz0-1,...a.map(p=>p[1]))+1;
+ const nx=mxX-mnX+1,nz=mxZ-mnZ+1,idx=(i,j)=>(j-mnZ)*nx+i-mnX;
+ const copy=(arr,def=0)=>{let b=new Uint8Array(nx*nz).fill(def);for(let j=0;j<nz0;j++)for(let i=0;i<nx0;i++)b[idx(i,j)]=arr?.[j*nx0+i]||0;return b};
+ const S={nx,nz,cw,cd,x0:core.x0+mnX*cw,z0:core.z0+mnZ*cd,s:copy(core.s,1),pil:copy(core.pil),prot:copy(core.prot),led:copy(core.led),drop:copy(core.drop),nDrop:core.nDrop||0,zone17:new Uint8Array(nx*nz)};
+ for(let [x,z,tag] of a){let q=idx(x,z);S.s[q]=0;S.zone17[q]=tag}
+ const pos=(x,z)=>[core.x0+(x+.5)*cw,core.z0+(z+.5)*cd],pt=(u,v)=>pos(...world(u,v)),start=pt(...spawn);
+
+ return {S,start,goal:pos(port.i,nz0-2)};
+ }
+ function controls(parent) {
+  const row=document.createElement('div');row.className='prow';row.id='l7plans';
+  row.innerHTML='<b>Floor plans</b><span>Optional solo practice. Walk the approach to the gold lift before combat. The room clock starts after arrival. Department rules may limit floor shapes.</span>';
+  const select=(key,name,opts)=>{
+    const label=document.createElement('label');label.textContent=name;
+    const box=document.createElement('select');box.id='plan-'+key;
+    box.style.cssText='max-width:61%;padding:5px;background:#202736;color:#fff;border:1px solid #738093;border-radius:5px;font:inherit';
+    label.style.cssText='display:flex;align-items:center;justify-content:space-between;margin-top:6px;font-size:14px';
+    opts.forEach((text,i)=>box.add(new Option(text,i)));
+    label.append(box);row.append(label);
+  };
+  select('path','Approach',['Standard entry',...paths17.slice(1)]);
+  select('form','Room outline',['Standard room',...forms16.slice(1)]);
+  select('drop','Plunge',['Standard shaft','Connected','Left / right','Front / back','Four corners']);
+  parent.append(row);
+ }
+ function read() {
+   const val=k=>Number(document.getElementById('plan-'+k)?.value||0);
+   return {path:val('path'),form:val('form'),drop:val('drop')};
+ }
+ function select(pr) {
+   state.room=null;
+   if(!pr?.layout||versus||coopOn()||g.rsOn||g.pvp)return;
+   const {area:zone,room,layout}=pr;
+   state.room={...layout,zone,room,type:room%3,seed:(g.rs||42)>>>0};
+   R16.shaft18=layout.drop-1;
+ }
+ function current(){return g.practice?.layout && !g.rsOn && !g.pvp && !versus && state.room}
+ return {controls,read,select,current,approach,profile16,holes15,paths17,forms16};
+})();
+function approachStart(pr) {
+ const o=practicePlans.current();
+ if(!o||!o.path||o.path===6||o.zone==='plunge')return false;
+ // The approach meets a landing built from the same procedural floor profiles.
+ const nx=13,nz=11,cw=.81,cd=.81,prot=new Uint8Array(nx*nz);
+ for(let j=0;j<nz;j++)for(let i=5;i<8;i++)prot[j*nx+i]=1;
+ const core={nx,nz,cw,cd,x0:-nx*cw/2,z0:-nz*cd/2,prot,s:new Uint8Array(nx*nz)};
+ const {S,start,goal}=practicePlans.approach(o.path,o.seed,core);
+ const dx=S.x0+S.nx*cw/2,dz=S.z0+S.nz*cd/2;
+ S.x0-=dx;S.z0-=dz;
+ S.ck='approach/'+o.path+'/'+o.seed;
+ g.scene='room';g.ad={};g.kind='brawl';g.roomDone=false;g.roomT=0;g.countT=0;g.shape=S;
+ g.walkIn={x:goal[0]-dx,z:goal[1]-dz,pr};
+ setView('top');hubG.visible=false;floorG.visible=true;
+ buildFloor(-S.x0,-S.z0,S);
+ gates.forEach((_,i)=>setGate(i,false));
+ shapeBuild(S.s,S.nx,S.nz,cw,cd,S.x0,S.z0,S.drop);
+ g.p.x=start[0]-dx;g.p.z=start[1]-dz;g.camInit=false;
+ const d={x:g.walkIn.x,z:g.walkIn.z,kind:'brawl',reward:'gold'};
+ doorMesh(d);
+ dressZone();banner(practicePlans.paths17[o.path],'Walk to the gold lift to start practice.',0,2);
+ return true;
+}
+function approachTick(dt,c) {
+ const a=g.walkIn;
+ stepPlayers(dt,{...c,atkHeld:false,atkEdge:false,shoot:false,shootHeld:false});
+ if(Math.hypot(g.p.x-a.x,g.p.z-a.z)<.88) {
+   g.walkIn=null;g.camInit=false;g.p.vx=g.p.vz=g.p.dashT=0;
+   enterPracticeRoom(a.pr);
+ }
+}
+
 /* ================= GAME STATE ================= */
 const g = {
   mode: 'menu', level: 1, L: 0, t: 0,
@@ -7148,6 +7486,7 @@ const LAY = {};
 
 function clearList(list) { for (const o of list) { rm(o.mesh); rm(o.shadow); rm(o.tl); rm(o.sr); rm(o.sw); rm(o.ring); rm(o.fill); rm(o.hb); rm(o.jc); rm(o.shb); rm(o.stp); } list.length = 0; }
 function clearWorld() {
+  g.walkIn=null;
   clearList(g.enemies); clearList(g.bullets); clearList(g.hazards); clearList(g.rings);
   clearList(g.pwaves); clearList(g.fires); clearList(g.hearts); clearList(g.fx);
   clearList(g.shots); clearList(g.bolts); clearList(g.orbs); clearList(g.ledges); g.echoes.length = 0;
@@ -7239,6 +7578,10 @@ function newPlayer() {
     swingT: 0, swingDur: 0.2, hitDone: true, combo: 2, comboT: 0, buffer: false, swingDir: 1, dead: false, capF: 0, cleanReady: false, lastAtk: -9, dashId: 0,
     grounded: false, ledge: null, dropT: 0, dropL: null, downPrev: false, ammo: TUNE.ammo, ammoMax: TUNE.ammo, shotCd: 0, dice: TUNE.startDice | 0 };
 }
+function enterPracticeRoom(practice) {
+    if (AREAS[practice.area]) { g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.areaStep = practice.room; enterArea(practice.area, practice.room); }
+    else { const k = ['brawl', 'hold', 'storm', 'boss', 'mini'][practice.room]; if (k === 'boss') enterBoss(); else enterRoom({ kind: k, reward: null }); }
+}
 function newRun(level, practice, route) {
   if (g.area && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();
   g.route = null; g.stopNew = false; g.stopPrimer = '';
@@ -7265,8 +7608,8 @@ function newRun(level, practice, route) {
   if (practice) {
     if (versus) { vsRoom(); return; }
     starterBuild();
-    if (AREAS[practice.area]) { g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.areaStep = practice.room; enterArea(practice.area, practice.room); }
-    else { const k = ['brawl', 'hold', 'storm', 'boss', 'mini'][practice.room]; if (k === 'boss') enterBoss(); else enterRoom({ kind: k, reward: null }); }
+    practicePlans.select(practice);
+    if(!approachStart(practice))enterPracticeRoom(practice);
     return;
   }
   g.secRun = { memo: false, res: [] }; g.secRoomN = -1; g.secPads = {}; g.memoQ = null; g.secMsg = '';   // Task 15: this run's memo, rescues and pads
@@ -16607,7 +16950,7 @@ function shBuild() {
     const lim = boss && A.solid.length < 2 ? A.secY[A.solid.length] + 1 : A.bot + 1;   /* nothing below the next solid floor */
     const wp = SH_WALK[sb], fp = SH_FLY[sb];
     const cells = []; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) cells.push([c, r]);
-    const holes = rshuffle(cells.filter(([c, r]) => !prev.some(([pc, pr]) => pc === c && pr === r))).slice(0, nh);
+    const holes = practicePlans.current()?.drop ? practicePlans.holes15(cells,prev,nh,fl) : rshuffle(cells.filter(([c, r]) => !prev.some(([pc, pr]) => pc === c && pr === r))).slice(0, nh);
     const isHole = (c, r) => holes.some(([hc, hr]) => hc === c && hr === r);
     const kind = {}; for (const [c, r] of cells) kind[c + ',' + r] = sb === 1 && rr() < 0.25 ? 'red' : sb === 2 && rr() < 0.4 ? 'crum' : '';
     const runs = [];
@@ -24606,13 +24949,13 @@ function vsLabels(){
   });
 }
 
-function startPractice(area, room) {
+function startPractice(area, room, layout) {
   showScreen(null);
   HTML.classList.add('ingame');
   $('hud').classList.remove('hidden');
   releaseInputs();
   Object.keys(hudCache).forEach(k => delete hudCache[k]);
-  newRun(1, { area, room });
+  newRun(1, layout ? {area,room,layout} : {area,room});
 }
 const NOCTL = { mx: 0, mz: 0, mag: 0, atkHeld: false, atkEdge: false, dash: false, shoot: false, shootHeld: false };
 /* run every player's controls for one frame (the area can supply its own player step) */
@@ -27947,7 +28290,7 @@ const NET = (function () {
   const _startGame = startGame;
   startGame = function (level) { if (S.role === 'guest') { leaveRoom(); S.st = 'idle'; } return _startGame(level); };
   const _startPractice = startPractice;
-  startPractice = function (area, room) { if (S.role === 'guest') { leaveRoom(); S.st = 'idle'; } return _startPractice(area, room); };
+  startPractice = function (area, room, layout) { if (S.role === 'guest') { leaveRoom(); S.st = 'idle'; } return _startPractice(area, room, layout); };
   const _pauseGame = pauseGame;
   pauseGame = function () { _pauseGame(); if (S.mirror) sendNeutral(); };
   const _resumeGame = resumeGame;
@@ -35973,6 +36316,7 @@ function update(dt) {
   g.time += dt;
   if (g.readT > 0) g.readT -= dt;
   const c = readControls(dt);
+  if (g.walkIn) {approachTick(dt,c);return;}
   if (g.rsOn) reseed(hash2(g.rs, ++g.rf));   // co-op: each frame's world numbers come from the room seed and the frame count
   if (g.scene !== 'hub' || g.mwFinal) tickBuffs(dt);
   if (g.pvp && !versus) pvpStatusTick(dt);   // Audit 2 01.11: statuses a rival put on a hero
@@ -36630,6 +36974,7 @@ for (const b of $('lfTabs').children) b.addEventListener('click', () => lfTab(b.
 $('diceBtn').addEventListener('click', () => diceTap());
 function buildPractice() {
   const box = $('practiceList'); box.innerHTML = '';
+  practicePlans.controls(box);
   const rows = [{ id: 'crawl', name: 'The Crawl', tag: 'Brawl, Hold, Storm and the Belfry Keeper', color: 0xb06bff, labels: ['Brawl', 'Hold', 'Storm', 'Keeper', 'Mini: ' + CRAWL_MINI.name] }]
     .concat(AREA_LIST.map(id => { const A = AREAS[id]; return { id, name: A.name, tag: A.tag, color: A.color, labels: A.rooms.map((R, k) => R.name || 'Room ' + (k + 1)).concat([(A.boss && A.boss.name) || 'Boss']).concat(A.mini ? ['Mini: ' + A.mini.name] : []) }; }))
     .concat([{ id: 'final', name: 'Final Boss', tag: 'The Chairman: every zone at once, 4 phases', color: 0xffd166, labels: ['The Chairman'], rooms: [3] }]);
@@ -36640,7 +36985,7 @@ function buildPractice() {
     d.innerHTML = '<b style="color:' + hex + '">' + r.name + '</b><span>' + r.tag + '</span><div class="pb"></div>';
     r.labels.forEach((l, i) => {
       const b = document.createElement('button'); b.className = 'btn ghost'; b.textContent = l;
-      b.addEventListener('click', () => { ensureAudio(); startPractice(r.id, r.rooms ? r.rooms[i] : i); });
+      b.addEventListener('click', () => { ensureAudio(); startPractice(r.id, r.rooms ? r.rooms[i] : i, practicePlans.read()); });
       d.querySelector('.pb').appendChild(b);
     });
     box.appendChild(d);
