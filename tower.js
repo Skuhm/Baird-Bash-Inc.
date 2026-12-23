@@ -1627,6 +1627,7 @@ const fields8={job:['Unassigned','Reception','Security','Construction','Records'
 function clean8(t){
  let r={id:Number.isInteger(t.id)&&t.id>=0&&t.id<83?t.id:-1};
  if(t.cut9===1||t.cut9===2)r.cut9=t.cut9;
+ if(t.work===1)r.work=1;
  for(const k in fields8)r[k]=fields8[k].includes(t[k])?t[k]:fields8[k][0];
  return r
 }
@@ -3945,9 +3946,71 @@ function costume20(b,v,n){
  if(p==='spider'&&k==='widow'&&n==='abdomenP'&&s.traits.pattern==='auto'){for(let j=0;j<6;j++)v.ell(x-5+j,h-2,z+j-4,11-2*j,3,2,j===5?white:red)}
 }
 
+// Work clothes for yokai on staff. Only towerNPC asks for them (shift8.work), so the same body met as a foe
+// or picked as a hero keeps its own look. Sizes come from each part's bounds: one tailor for every body plan.
+const suits21={
+ 31:{k:'suit',c:0x2f4d78,tie:0xc9402f},36:{k:'suit',c:0x27344f,tie:0xb53128},40:{k:'suit',c:0x1f6a70,tie:0xe0a13c},44:{k:'suit',c:0x3a4270,tie:0xc9402f},
+ 55:{k:'suit',c:0x35507a,tie:0xe0a13c},59:{k:'suit',c:0x2c3c66,tie:0xb53128},64:{k:'suit',c:0x33466f,tie:0xe0a13c},68:{k:'suit',c:0x3b3f56,tie:0xb53128},77:{k:'suit',c:0x4d6c96,tie:0xc9402f},
+ 5:{k:'fire',c:0x34343f},58:{k:'fire',c:0x34343f},53:{k:'pest',c:0xd9d6c4}
+};
+function work21(b,v,n){
+ const u=suits21[b.s.shift8.id];if(!u||!v.m.size)return;
+ const {x0:a,x1:A,y0:l,y1:h,z0:q,z1:f}=v.bounds(),w=A-a+1,H=h-l+1,r=Math.round,x=(a+A)/2,mid=r(x),
+ white=0xf7f2e4,dark=shade(u.c,.68),lime=0xe9dc57,silver=0xd5dbe0,tint=(t,c)=>{for(const [i,j,d] of v.list())if(t(i,j,d))v.paint(i,j,d,c)},
+ band=(y,c,t)=>tint((i,j)=>j>=y&&j<y+t,c);
+ if(b.plan==='spider'){
+  // the face is on the thorax: the jacket goes over the back, with a collar and bow tie under the fangs
+  if(n==='abdomenP'){tint((i,j,d)=>d<f-1,u.c);tint((i,j,d)=>i===mid&&j>l+H*.5&&d<f-1,dark);tint((i,j,d)=>d===f-2,white)}
+  if(n==='thorax'){tint((i,j,d)=>d<f-w*.45,u.c);band(l,white,1);v.box(mid-2,l-1,f,2,2,1,u.tie).box(mid+1,l-1,f,2,2,1,u.tie).box(mid,l,f,1,1,1,0xeab04c)}
+  if(/^leg[01]D$/.test(n)){tint((i,j)=>j>=h-4,u.c);band(h-5,white,1)}
+  return
+ }
+ if(b.kind==='frog'&&n==='torso'){
+  // a kappa is mostly face: jacket on the back and below the mouth, shirt front and tie at the belly
+  const y=l+r(H*.3);tint((i,j,d)=>j<=y||d<q+(f-q)*.42&&j<h-2,u.c);
+  for(let j=l;j<=y;j++)for(let i=-3;i<=3;i++)v.front(mid+i,j,Math.abs(i)===3?dark:Math.abs(i)<1?u.tie:white);
+  const z=v.front(mid+6,l+2,u.c);if(z!==null)v.box(mid+5,l+2,z+1,3,2,1,white).box(mid+5,l+3,z+1,3,1,1,u.tie);
+  v.box(mid-2,y,f,2,2,1,u.tie).box(mid+1,y,f,2,2,1,u.tie).box(mid,y,f,1,1,1,0xeab04c);return
+ }
+ if(/^(torso|segP[4-8])$/.test(n)){
+  const seg=n!=='torso',th=Math.max(1,r(H*.09)),y=seg?l:l+Math.floor(H*(b.plan==='human'?0:.12));
+  tint((i,j)=>j>=y,u.c);if(n==='segP4'){band(l,dark,2);return}
+  if(u.k==='suit'){
+   // open collar: white shirt, tie to the waist, darker lapels, one gold button and a name badge
+   for(let j=h;j>=y;j--){
+    const k=seg?1:(j-y)/Math.max(1,h-y),e=Math.max(k>.2?1:0,r(k*w*.27)),t=Math.max(0,r(w*.045));
+    for(let i=-e-1;i<=e+1;i++){const c=Math.abs(i)>e?dark:Math.abs(i)<=t?u.tie:white;if(Math.abs(i)<=e||k>.2)v.front(mid+i,j,c)}
+   }
+   const s=Math.max(1,r(w*.1)),bx=mid+r(w*.3),by=y+r((h-y)*.42),z=v.front(bx,by,u.c);
+   if(z!==null)v.box(bx-(s>>1),by,z+1,Math.max(2,s),Math.max(2,s),1,white).box(bx-(s>>1),by+Math.max(2,s)-1,z+1,Math.max(2,s),1,1,u.tie);
+   v.front(mid,y,0xeab04c)
+  }else{
+   const c=u.k==='fire'?lime:0xe27b35;
+   band(y+r((h-y)*.28),c,th);band(y+r((h-y)*.62),u.k==='fire'?silver:c,th);
+   for(let j=y;j<=h;j++)v.front(mid,j,dark);
+   const bx=mid-r(w*.28),by=h-Math.max(1,r(H*.2)),z=v.front(bx,by,u.c);if(z!==null)v.box(bx,by,z+1,2,2,1,white)
+  }
+  return
+ }
+ if(/^(arm[LR]?|coatP|skirtP)$/.test(n)){
+  const cuff=l+Math.max(1,r(H*.22));tint((i,j)=>j>=cuff,u.c);
+  if(/^arm/.test(n))band(cuff,u.k==='suit'?white:lime,Math.max(1,r(H*.07)));return
+ }
+ if(/^leg[LR]$/.test(n)){tint((i,j)=>j>l+Math.max(1,r(H*.2)),dark);if(u.k!=='suit')band(l+r(H*.45),lime,Math.max(1,r(H*.08)));return}
+ if(/^wingP/.test(n)){
+  const s=A>-a?1:-1,e=r(w*.42);tint(i=>i*s<=e,u.c);tint(i=>i*s>e&&i*s<=e+Math.max(1,r(w*.07)),white);return
+ }
+ if(n==='head'&&u.k!=='suit'&&b.plan==='human'){
+  // hard hat over the scalp: crown, brim and a badge
+  const c=u.k==='fire'?0xd8402c:0x6f8a4a,z=r((q+f)/2),W=7,y=b.kind==='brute'?h-3:h-2;
+  if(b.kind==='goblin'){tint((i,j,d)=>j>=h-5&&(Math.abs(i-mid)>4||d<z-4||d>z+4||j>=h-3),shade(c,.8))}   // its own wide brim becomes the helmet's
+  v.ell(mid-4,y-1,z-5,9,1,11,shade(c,.8)).ell(mid-3,y,z-4,W,4,8,c).box(mid,y+3,z-3,1,1,6,lime).box(mid-1,y,z+4,3,2,1,lime)
+ }
+}
+
 function PART(b,j,vox,pivot,name){if(!vox.m.size)return null;if(!build13(b,j,vox,pivot,name)){if(!(b.office&&(b.office==='dragon'?(b.clean?drake5:previous5.drake5)(b,vox,name,pivot):(b.clean?officePart:previous5.officePart)(b,vox,name,pivot))))carvePart(b,vox,name);
  if(b.anatomy)shape6(b,j,vox,pivot,name);if(b.shift&&!carve9(b,j,vox,pivot,name)){cut8(b,j,vox,pivot,name);if(b.art11){finish11(b,j,vox,pivot,name);monsterPart12(b,j,vox,pivot,name)}}}
- costume20(b,vox,name);const quiet=b.clean||b.anatomy;
+ costume20(b,vox,name);if(b.s.shift8?.work)work21(b,vox,name);const quiet=b.clean||b.anatomy;
  const fit8=pivot.fit9||align8(b,name,pivot);const {geo,surf}=voxelGeometry(vox,pivot,partSalt++,quiet,b.plan==='slime'||name==='head'?'head':name==='pad'||b.s.parts.outfit==='armor'?'armor':/^(torso|arm|leg|cape|coat)/.test(name||'')?'cloth':'organic');geo.userData.clean=quiet;const m=new T.Mesh(geo,b.mat);if(fit8)m.scale.fromArray(fit8);m.userData.j=1;m.userData.surf=surf;m.name=name||'part';j.add(m);b.parts.push(m);if(name)b.p[name]=m;return m;}
 /* ================= part library: faces, heads, hair, headwear, tails, wings, items ================= */
 /* A head "info" tells the decorators where things go: top row, side columns, the face plane (f),

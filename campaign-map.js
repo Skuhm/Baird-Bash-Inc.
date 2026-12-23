@@ -28,6 +28,10 @@ const CampaignMap = (() => {
   const SERVICES = Object.freeze(['merchant', 'breakroom', 'rnd']);   // what a restructured service Node may become (never the Lounge)
   // the services the live game places on its maps (Tasks 11 and 13). generate() alone still defaults to merchants only, for its fixtures
   const GAME_FILLERS = Object.freeze(['merchant', 'breakroom', 'mystery']);
+  // V, Dec 23: the Utility Closet came up too often and too early (the run already opens at a shop). On the game's maps no Closet stands
+  // behind a run's first two real choices of doors (after), and past them it is drawn less often (weights by kind, 1 when not named; the
+  // Mystery's keeps the opening maps at three to five of them)
+  const GAME_CLOSET = Object.freeze({ after: 2, weights: Object.freeze({ merchant: 0.7, mystery: 0.75 }) });
   // kinds that solo runs place but shared runs (co-op and online maps, forGame with shared) leave out. Task 17 gave Mystery its shared rules
   // (each hero's own entry and choice), so none is left out now
   const SOLO_ONLY = Object.freeze([]);
@@ -110,14 +114,17 @@ const CampaignMap = (() => {
   }
   // Gap g sits before fight g (gap 0 follows the start). The run opens with a stretch, the rest spread one per gap,
   // so the two gaps left over are forks between fights with no stretch. Which two is seeded (spacing stays open).
-  function stretchGaps(stretches, gaps, r) {
+  // early: the gap after the first fight always gets one (the game's maps, where fewer kinds of stop may stand there).
+  function stretchGaps(stretches, gaps, r, early) {
     const k = new Array(gaps).fill(0); let s = stretches;
     if (s > 0 && gaps > 0) { k[0] = 1; s--; }
     const rest = []; for (let g = 1; g < gaps; g++) rest.push(g);
     if (!rest.length) { k[0] += s; return k; }
     const base = Math.floor(s / rest.length), extra = s % rest.length;
     rest.forEach(g => { k[g] += base; });
-    shuffled(r, rest).slice(0, extra).forEach(g => { k[g]++; });
+    const order = shuffled(r, rest);
+    if (early && !base) order.sort((a, b) => (b === 1) - (a === 1));
+    order.slice(0, extra).forEach(g => { k[g]++; });
     return k;
   }
 
@@ -152,7 +159,7 @@ const CampaignMap = (() => {
   }
   // opts: seed, wins (confirmed victories at run start), catalog, and for tests only: order, gaps (stretches per gap),
   // merchantRows (extra non-stretch rows per gap), fillers (kinds used for non-stretch ordinary stops, default the merchant; filler: one kind),
-  // widths (opponents per fight row), table.
+  // widths (opponents per fight row), table. The game's maps also give closet: { after, weights } (GAME_CLOSET): where a merchant may stand.
   // Some path always crosses distinct zones when the catalog has enough of them; a layout that offers none is redrawn.
   function generate(opts) {
     let map = null;
@@ -170,7 +177,7 @@ const CampaignMap = (() => {
     check(order[order.length - 1] === 'chairman' && order.filter(f => f === 'chairman').length === 1, 'the Chairman must end the order');
     check(order.filter(f => f === 'mini').length === B.minis && order.filter(f => f === 'main').length === B.mains, 'fight order does not match the bracket');
     const gaps = order.length;
-    const k = o.gaps ? o.gaps.slice() : stretchGaps(B.stretches, gaps, r);
+    const k = o.gaps ? o.gaps.slice() : stretchGaps(B.stretches, gaps, r, !!o.closet);
     check(k.length === gaps && k.reduce((a, b) => a + b, 0) === B.stretches, 'stretches per gap do not match the bracket');
     const fillers = (o.fillers || (o.filler ? [o.filler] : ['merchant'])).slice();
     check(fillers.length && new Set(fillers).size === fillers.length && fillers.every(f => typeof f === 'string' && !FIGHT[f] && f !== 'start' && f !== 'stretch'), 'fillers');
@@ -178,7 +185,8 @@ const CampaignMap = (() => {
     // a merchant on every way out of the start: the opening gap always holds one non-stretch row, of merchants
     const extraRows = o.merchantRows ? o.merchantRows.slice() : k.map((n, g) => (n === 0 || (g === 0 && hasMerchant) ? 1 : r() < 0.5 ? 1 : 0));
     check(extraRows.length === gaps && extraRows.every((m, g) => m >= 0 && k[g] + m >= 1), 'every gap needs at least one row');
-    const opening = hasMerchant && extraRows[0] >= 1;
+    const late = o.closet && hasMerchant && fillers.length > 1 ? { after: o.closet.after | 0, weights: o.closet.weights || {} } : null;
+    const opening = !late && hasMerchant && extraRows[0] >= 1;
     const widths = o.widths ? o.widths.slice() : widthPlan(order, C, r);
     check(widths.length === gaps && widths.every((x, i) => Number.isInteger(x) && x >= 1 && x <= WIDTH[order[i]].max), 'fight widths');
     const pools = { mini: shuffled(r, C.minis), main: shuffled(r, C.mains.concat(corpOf(C))) };
@@ -188,6 +196,8 @@ const CampaignMap = (() => {
     const rep = {};   // rep[id][zone]: the most times any path to this node has met the zone
     const use = {};   // how often each zone already appears on the map
     const par = {};   // parents of each node
+    const picks = {};   // picks[id]: the fewest real choices of doors (two or more ways on) a path has made before its choice at this node
+    const lateOk = ps => ps.every(id => picks[id] >= late.after);   // may a merchant be offered from these stops?
     const add = (row, kind, extra) => {
       const id = 'n' + row + '.' + rows[row].length;
       const n = Object.assign({ id, row, lane: rows[row].length, kind, next: [] }, extra || {});
@@ -200,12 +210,17 @@ const CampaignMap = (() => {
       if (g === 0 && opening) return 'merchant';
       const sib = new Set();
       for (const m of made) if (m !== n && m.kind !== 'F' && fillers.indexOf(m.kind) >= 0 && par[m.id].some(p => par[n.id].indexOf(p) >= 0)) sib.add(m.kind);
-      const free = fillers.filter(f => !sib.has(f));
-      const list = free.length ? free : fillers;
+      const may = late && !lateOk(par[n.id]) ? fillers.filter(f => f !== 'merchant') : fillers;
+      const free = may.filter(f => !sib.has(f));
+      const list = free.length ? free : may;
+      if (late) {
+        const w = list.map(f => late.weights[f] || 1); let x = r() * w.reduce((a, b) => a + b, 0);
+        for (let i = 0; i < list.length; i++) { x -= w[i]; if (x < 0) return list[i]; }
+      }
       return list[pickN(r, list.length)];
     };
 
-    rows.push([]); const start = add(0, 'start'); rep[start.id] = {};
+    rows.push([]); const start = add(0, 'start'); rep[start.id] = {}; picks[start.id] = 0;
     let prev = [start];
     for (let g = 0; g < gaps; g++) {
       const ks = k[g], total = ks + extraRows[g], gapRow = rows.length;
@@ -214,13 +229,15 @@ const CampaignMap = (() => {
         const row = rows.length; rows.push([]);
         const allowed = c => { const out = []; if (c + 1 <= ks) out.push('S'); if (j - 1 - c + 1 <= total - ks) out.push('F'); return out; };
         const made = [];
-        const fk = g === 0 && opening ? 1 : fillers.length;   // the opening gap's non-stretch stops are all merchants
+        // the opening gap's non-stretch stops are all merchants, or (late) one other service beside the Assignments
+        const fk = g === 0 && (opening || late) ? 1 : late && !lateOk(prev.map(p => p.id)) ? fillers.length - 1 : fillers.length;
         const plan = j === 1 ? forkPlan(r, prev, allowed(0), fk) : rowPlan(r, prev, cs, allowed, fk);
         for (const slot of plan) {
           const n = add(row, slot.kind === 'S' ? 'stretch' : 'F'); made.push(n);
           slot.from.forEach(id => link(nodes[id], n));
           cs.set(n.id, slot.c);
         }
+        for (const n of made) picks[n.id] = Math.min(...par[n.id].map(p => picks[p] + (nodes[p].next.length > 1 ? 1 : 0)));
         for (const n of made) if (n.kind === 'F') n.kind = fillKind(n, made, g);
         // zones: distinct within the row, each picked to keep the worst path's repeats lowest
         const used = new Set();
@@ -246,7 +263,7 @@ const CampaignMap = (() => {
       const made = [];
       for (const grp of groups) {
         const fight = add(row, f); made.push(fight);
-        grp.forEach(p => link(p, fight));
+        grp.forEach(p => link(p, fight)); picks[fight.id] = Math.min(...grp.map(p => picks[p.id]));   // each stop leads to one opponent: no choice there
         rep[fight.id] = repOf(grp);
         fight.seed = hash(seed + ':' + fight.id);
         if (f === 'chairman') { fight.boss = C.chairman; continue; }
@@ -268,7 +285,7 @@ const CampaignMap = (() => {
     }
     const map = { v: VERSION, id: 'm' + VERSION + '.' + B.index + '.' + seed.toString(36), seed, bracket: Object.assign({}, B),
       rows, nodes, start: start.id, end: fightRows[fightRows.length - 1][0], fights: [].concat(...fightRows), fightRows,
-      rules: { opening, fillers } };
+      rules: Object.assign({ opening, fillers }, late ? { closetAfter: late.after } : null) };
     map.sig = signature(map);
     map.stretchesFit = C.zones.length >= B.stretches;
     return map;
@@ -456,6 +473,14 @@ const CampaignMap = (() => {
         for (let i = firstFightRow - 1; i >= 1; i--) for (const id of R[i]) can[id] = N[id].kind === 'merchant' || N[id].next.some(t => can[t]);
         for (const id of N[map.start].next) if (!can[id]) err('no merchant on the way from ' + id);
       }
+      // the game's maps: no merchant is offered before a run has made closetAfter real choices, on any path
+      if (map.rules && map.rules.closetAfter > 0) {
+        const picks = {}; picks[map.start] = 0;
+        for (let i = 1; i < R.length; i++) for (const id of R[i]) {
+          if (N[id].kind === 'merchant' && parents[id].some(p => picks[p] < map.rules.closetAfter)) err('a merchant is offered too early at ' + id);
+          picks[id] = Math.min(...parents[id].map(p => picks[p] + (N[p].next.length > 1 ? 1 : 0)));
+        }
+      }
     }
     if (map.sig && map.sig !== signature(map)) err('the map was changed after it was made');
     return { ok: !errors.length, errors, paths: total, fights: fightRows.length, depth: before };
@@ -518,7 +543,8 @@ const CampaignMap = (() => {
     const rndWant = o.rnd ? o.rnd[0] + Math.floor(r() * (o.rnd[1] - o.rnd[0] + 1)) : 1 + (r() < 0.5 ? 1 : 0);
     const tryKind = (id, kind) => { const was = N[id].kind; N[id].kind = kind; map.sig = signature(map); if (validate(map).ok) return true; N[id].kind = was; map.sig = signature(map); return false; };
     const count = k => Object.keys(N).filter(id => N[id].kind === k).length;
-    const fillers = shuffled(r, Object.keys(N).filter(id => N[id].kind === 'merchant' || N[id].kind === 'breakroom'));
+    const late = !!(map.rules && map.rules.closetAfter), fight1 = N[map.fights[0]].row;   // the game's maps: no R&D before the first Manager (few Powers yet to work on)
+    const fillers = shuffled(r, Object.keys(N).filter(id => (N[id].kind === 'merchant' || N[id].kind === 'breakroom') && !(late && N[id].row < fight1)));
     // the commoner filler goes first, so R&D thins whichever service the map holds most of
     fillers.sort((a, b) => count(N[b].kind) - count(N[a].kind));
     let placed = 0;
@@ -534,7 +560,7 @@ const CampaignMap = (() => {
       // otherwise a Lounge beside a service: a new Node next to it, from one of the same stops and on to the same places, so every
       // path count stays as it was and the stop before it keeps its other way on
       if (!lounge) {
-        const near = Object.keys(N).filter(id => SERVICES.indexOf(N[id].kind) >= 0 && N[id].row < limit && fr.filter(x => x > N[id].row).length >= 3 && map.rows[N[id].row].length < LANES.max)
+        const near = Object.keys(N).filter(id => (SERVICES.indexOf(N[id].kind) >= 0 || (late && N[id].kind === 'mystery')) && N[id].row < limit && fr.filter(x => x > N[id].row).length >= 3 && map.rows[N[id].row].length < LANES.max)
           .sort((a, b) => N[a].row - N[b].row || N[a].lane - N[b].lane);
         for (const sid of near) {
           const S = N[sid], p = P[sid].find(q => q !== map.start && !FIGHT[N[q].kind]);
@@ -815,7 +841,7 @@ const CampaignMap = (() => {
     check(o && typeof o.runId === 'string' && o.runId, 'a run needs an id');
     const seed = o.seed !== undefined ? u32(o.seed) : hash('map:' + o.runId);
     const fillers = (o.fillers || GAME_FILLERS).filter(k => !o.shared || SOLO_ONLY.indexOf(k) < 0);   // shared: a co-op or online map (Task 13)
-    const s = start({ seed, wins: o.wins, runId: o.runId, fillers, extras: o.extras === undefined ? true : o.extras });
+    const s = start({ seed, wins: o.wins, runId: o.runId, fillers, extras: o.extras === undefined ? true : o.extras, closet: o.closet === undefined ? GAME_CLOSET : o.closet });
     // Task 15: o.secrets(map) -> { sx, open } lays the secret overlay (from the map alone) and the secrets this run opens on arrival
     if (typeof o.secrets === 'function') {
       const P = o.secrets(s.map) || {};
@@ -963,7 +989,7 @@ const CampaignMap = (() => {
     return { map, run };
   }
 
-  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, SOLO_ONLY, ZONES, GAME_CATALOG, WORLD,
+  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, GAME_CLOSET, SOLO_ONLY, ZONES, GAME_CATALOG, WORLD,
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,

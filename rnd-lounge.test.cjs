@@ -215,7 +215,7 @@ test('the live map places one or two R&D and one early Executive Lounge; every m
     }
     // the stop list carries both, each with its seed and a way on
     for (const st of R.stops) if (st.t === 'rnd' || st.t === 'lounge') { assert.ok(Number.isInteger(st.seed)); assert.ok(st.next.length >= 1); }
-    // a merchant on every way out of the start still holds (validate's opening rule) and the generator alone has neither kind
+    // V, Dec 23: no Utility Closet behind the first two real choices (validate's closetAfter rule); the generator alone has neither kind
   }
   assert.equal(tally.lounge, tally.maps, 'every sampled map has a Lounge');
   assert.ok(tally.beforeFirstFight > tally.maps * 0.6);
@@ -226,7 +226,9 @@ test('the live map places one or two R&D and one early Executive Lounge; every m
 test('a locked Lounge never removes a usable choice: every path to the Chief Executive avoiding Lounges keeps the same counts', () => {
   for (let i = 0; i < 60; i++) {
     const R = M.forGame({ runId: 'lk' + i, wins: i % 11 }), map = R.cm.map, B = map.bracket;
-    const paths = M.allPaths(map, 4000).filter(p => !p.some(id => map.nodes[id].kind === 'lounge'));
+    // walked on a copy with the Lounges shut (a cap on every path could hold only paths through a Lounge in the first lane)
+    const shut = JSON.parse(JSON.stringify(map)); for (const id in shut.nodes) shut.nodes[id].next = shut.nodes[id].next.filter(t => map.nodes[t].kind !== 'lounge');
+    const paths = M.allPaths(shut, 4000);
     assert.ok(paths.length > 0);
     for (const p of paths.slice(0, 400)) {
       const c = k => p.filter(id => map.nodes[id].kind === k).length;

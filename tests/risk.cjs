@@ -214,7 +214,7 @@ async function solo() {
     out.on = run(true); out.off = run(false);
     return out;`);
   check("14.05 Overtime rides on an Assignment after the first one, and its door says so before routing",
-    ot.on && ot.on.cleared >= 1 && /OVERTIME open/.test(ot.on.door) && /Danger \+1/.test(ot.on.door) && /\+50%/.test(ot.on.door), ot);
+    ot.on && ot.on.cleared >= 1 && /OVERTIME open/.test(ot.on.door) && /Harder foes/.test(ot.on.door) && /\+50%/.test(ot.on.door), ot);
   check("Overtime stays closed before the run finishes an Assignment: no time clock, and the door says when it opens",
     ot.on && ot.on.beforeFirst.due === false && /once you finish an Assignment/.test(ot.on.beforeFirst.line), ot.on && ot.on.beforeFirst);
   check("14.06, 14.10 arriving, a time clock offers the ordinary shift and Overtime on the same Node; nothing is settled there",
