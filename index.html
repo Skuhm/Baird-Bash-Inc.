@@ -252,23 +252,30 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 #lobbyBody input{width:100%;font-size:22px;text-align:center;letter-spacing:6px;padding:10px;border-radius:10px;border:2px solid #ffffff44;background:#0b0914;color:#fff;margin-top:8px;text-transform:uppercase}
 #lobbyBody .code{font-size:34px;letter-spacing:8px;font-weight:900;color:var(--gold);margin:10px 0}
 #netTag{position:absolute;top:calc(var(--sat) + 60px);left:12px;font-size:11px;color:var(--dim);pointer-events:none}
-#signs .sign.area{width:120px;margin-left:-60px}
-#signs .sign{box-sizing:border-box;overflow:hidden;overflow-wrap:anywhere}
-#signs .sign.rdoor{width:116px;margin-left:-58px;transform:translateY(-100%)}#signs .sign.rdoor b{font-size:12px}
-#signs.tight .sign .tg{display:none}
+/* V, Dec 23: signs read as blocks of text, and a narrow one broke words in the middle ("MYSTE / RY ?"). A sign is as wide as its words need and
+   never splits one. It shows its name and one short line; the rest (.tg, i) opens on the sign you walk up to (.near, signNear). Signs with
+   .say always show everything (a question you answer on its pads) */
+#signs .sign{box-sizing:border-box;overflow:hidden;overflow-wrap:normal;word-break:normal;width:max-content;min-width:min-content;max-width:150px;margin-left:0;padding:4px 9px 5px}
+#signs .sign.boss{width:max-content;margin-left:0}#signs .sign.shop{width:max-content;margin-left:0}
+#signs .sign .tg,#signs .sign i{display:none}
+#signs .sign i.pay{display:block}
+#signs .sign.near{max-width:190px;z-index:2}
+#signs .sign.near .tg,#signs .sign.say .tg,#signs .sign.near i,#signs .sign.say i{display:block}
+#signs .sign .sm{display:block}#signs .sign.near .sm{display:none}
+#signs .sign.rdoor{transform:translateY(-100%)}#signs .sign.rdoor b{font-size:12px}
+#signs.tight .sign.near:not(.keep):not(.say) .tg{display:none}
 #signs.tight .sign b{font-size:12px;letter-spacing:0}
 #signs.tight .sign{font-size:10px;padding:4px 3px 5px}
 #signs.tiny .sign b{font-size:10.5px}
 #signs.tiny .sign{font-size:9px;padding:3px 2px 4px;border-radius:8px}
 /* Testing 1 T1-01: a dial's symbol is a small chip on its pad (sized to the space between the pads on screen), and the dials' and lift's
    instruction is kept on narrow screens. T1-02: a gate whose sign would sit off screen gets a compact pointer at the screen's edge */
-#signs .sign.dial{width:var(--dz,26px);height:var(--dz,26px);padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;border-color:#b06bff}
+#signs .sign.dial{width:var(--dz,26px);min-width:0;height:var(--dz,26px);padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;border-color:#b06bff}
 #signs .sign.dial b{font-size:calc(var(--dz,26px) * 0.62);line-height:1;letter-spacing:0}
-#signs .sign.keep .tg{display:block}
 #cues{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 #cues .cue{position:absolute;display:none;align-items:center;gap:3px;max-width:min(46vw,150px);padding:2px 7px 2px 4px;border-radius:11px;background:#0b0914e6;border:2px solid #ffffff55;font-size:10px;font-weight:800;line-height:1.2;color:#fff;white-space:nowrap;box-sizing:border-box;overflow:hidden}
 #cues .cue .ar{display:block;flex:none;width:12px;height:12px}
-#cues .cue b{letter-spacing:.3px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+#cues .cue b{letter-spacing:.3px;min-width:min-content;white-space:normal;overflow-wrap:break-word}
 /* Testing 1 Round 2: a pointer always shows its gate's whole name (two lines when it is long), never cut off */
 /* landscape phone: the charms and readout move up into the top bar; goal, buffs and hints sit in the empty left column; pop-up text is smaller */
 @media (orientation:landscape) and (max-height:520px){
@@ -2003,6 +2010,8 @@ function setGate(i, open, color) {
 const hubG = new THREE.Group(); floorG.add(hubG);
 const HUB_LAMPS = [];
 const STALL = { x: W - 1.9, z: 1.6, r: 0.75 };
+/* the shop's counter and whoever stands behind it: solid ground in either art style (every phone in a run has to agree on it) */
+const DESK = { x: W - 1.6, z: STALL.z - 1.95, w: 1.36, d: 1.02 };
 {
   /* the stall itself is built from blocks in 2c-vc.js */
   add(hubG, geo.circle, basic(0xffd166, 0.35), STALL.r, 1, STALL.r, STALL.x, 0.02, STALL.z);
@@ -4868,7 +4877,7 @@ const VC = (() => {
     return obj;
   }
   function makeNPC(key, vi) {
-    if (towerOn() && TOWER.staff[key]) return towerNPC(TOWER.staff[key][vi % TOWER.staff[key].length],1.4);
+    if (towerOn() && TOWER.staff[key]) return towerNPC(TOWER.staff[key][vi % TOWER.staff[key].length],1.4,.6);
     vi = (vi | 0) % 8;
     const M = model('npc_' + key + vi, npcSpec(key, vi));
     M.root.scale.setScalar(0.092);
@@ -5097,6 +5106,7 @@ SIDEV.shaft(shaftScroll, SW);
   B.push([rx, 1.15, z0, 0.42, 0.4, 0.42, 0xffd166], [rx - 0.21, 1.2, z0, 0.04, 0.12, 0.32, 0x2a1f3a], [rx - 0.23, 1.2, z0, 0.03, 0.04, 0.24, 0xb06bff],
     [rx, 1.42, z0, 0.04, 0.14, 0.04, 0x9aa3c0], [rx, 1.52, z0, 0.08, 0.08, 0.08, 0xb06bff], [rx, 0.92, z0, 0.3, 0.08, 0.3, 0x8a6a30]);
   const m = new THREE.Mesh(VC.geom(B), new THREE.MeshLambertMaterial({ vertexColors: true })); m.userData.nonet = true; m._restyle=()=>m.visible=!towerOn(); m._restyle(); hubG.add(m);
+  m.rotation.y = Math.PI / 2; m.position.set(DESK.x - z0, 0, DESK.z + W - 0.7);   // behind its mat, facing it, inside DESK
 }
 /* ================= the hero creator (Dec 16) =================
    The voxel character creator (games/voxel-characters), brought into the game so you can build your own playable hero.
@@ -7187,10 +7197,23 @@ function towerLight(k) {
   sun.intensity=.69;
   zfx.kind = ({crucible:'embers',swarm:'flies',trials:'petals',plunge:'spray'})[k] || '';
 }
-function towerNPC(id,h) {
-  const b=TOWER.makeBody(TOWER.stock8(id)), n=new THREE.Group();
+const halfBox=new THREE.Box3();
+function bodyHalf(b) {
+  let x=0,z=0;
+  for(let t=0;t<4.5;t+=.75) {
+    TOWER.animateBody(b,'idle',t);b.root.updateWorldMatrix(true,true);halfBox.setFromObject(b.rig);
+    const at=b.root.getWorldPosition(new THREE.Vector3());
+    x=Math.max(x,halfBox.max.x-at.x,at.x-halfBox.min.x);z=Math.max(z,halfBox.max.z-at.z,at.z-halfBox.min.z);
+  }
+  return {x,z};
+}
+// fit: the most room the body may take to either side (its real size, however it stands or sways)
+function towerNPC(id,h,fit) {
+  const s=TOWER.stock8(id); s.shift8.work=1;   // on staff: yokai come to work dressed for the job
+  const b=TOWER.makeBody(s), n=new THREE.Group();
   b.tower=true; b.shadow.visible=false;
   b.root.scale.setScalar(Math.min(h/b.h,1.25/b.r)); n.add(b.root);
+  if(fit) {const half=bodyHalf(b);b.root.scale.multiplyScalar(Math.min(1,fit/Math.max(half.x,half.z)));}
   n.userData.vc=b; n.userData.ph=id*1.47;
   n.traverse(o=>o.userData.nonet=true); return n;
 }
@@ -7253,16 +7276,37 @@ function towerDress(k,seed) {
       list.push([j*1.4,2.1,.34,.31,.59,.33,paper],[j*1.4,2.46,.34,.36,.11,.39,ink],
         [j*.51,2.19,.28,.17,.39,.06,0xfff4dc],[j*.51,2.23,.32,.07,.12,.03,accent]);
     }
+    const place=([x,y,z,w,h,d])=>[u+(side?-x:x)*scale,base+y*scale,v-z*scale,w*scale,h*scale,d*scale];
+    if(taken.some(t=>t.side===side&&list.some(q=>{const [bu,by,bv,bw,bh,bd]=place(q);
+      return by+bh/2>.06&&by-bh/2<t.h&&Math.abs(bu-t.u)<t.a+bw/2&&Math.abs(bv-t.v)<t.b+bd/2;})))return;   // somebody works here
     for (const [x,y,z,w,h,d,c] of list) {
       const glow=c===0xffb354||c===0xffce77||c===0xfff4dc||c===0x85c7ba;
       bay(side,u+(side?-x:x)*scale,base+y*scale,v-z*scale,w*scale,h*scale,d*scale,c,glow);
     }
   };
-  const worker=(id,side,u,v,h)=>{
-    const n=towerNPC(id,h);
-    n.position.set(side?-W-v:u,0,side?u:-D-v);n.rotation.y=side?1.24:.36;
+  // Staff come first: each one keeps the floor their own body covers, wholly on the gallery, and fixtures leave it free.
+  const taken=[];
+  const worker=(id,side,u,h)=>{
+    const n=towerNPC(id,h), b=n.userData.vc;
+    n.rotation.y=side?1.24:.36;
+    let half=bodyHalf(b);
+    const room=.84/(side?half.x:half.z);   // between the room's own wall (.6 thick) and the lanterns
+    if(room<1){b.root.scale.multiplyScalar(room);half={x:half.x*room,z:half.z*room};}
+    const v=(side?half.x:half.z)+.62;
+    const w=side?half.z:half.x, d=side?half.x:half.z, up=Math.max(0,1.12-b.h*b.root.scale.y);   // the low ones get a step, to see over the wall
+    if(up){bay(side,u,up/2,v,2*w,up,2*d,wood);bay(side,u,up-.03,v,2*w+.04,.06,2*d+.04,copper);}
+    n.position.set(side?-W-v:u,up,side?u:-D-v);
+    taken.push({side,u,v,a:(side?half.z:half.x)+.05,b:(side?half.x:half.z),h:b.h*b.root.scale.y});
     dressG.add(n);
   };
+  if(hub) {
+    worker(64,true,-1.25,1.55);worker(44,true,2.35,1.85);
+    const n=towerNPC(8,1.32), half=(n.rotation.y=.2,bodyHalf(n.userData.vc));
+    n.position.set(DESK.x-.55,0,DESK.z-DESK.d+half.z);dressG.add(n);   // the broker, behind the counter
+  } else if(!shaft) {
+    const pool=TOWER.staff[k]||TOWER.staff.crawl;
+    worker(pool[(room+seed)%pool.length],true,-D*.25,1.31);
+  }
   // Frame each bay with recessed glass, layered eaves, sill, brass pins and shoji.
   for(const side of [false,true]) {
     const size=side?D:W, count=Math.max(3,Math.ceil(2*size/3)), pitch=(2*size+3)/count;
@@ -7328,14 +7372,9 @@ function towerDress(k,seed) {
   }
   if (hub) {
     // Service mat, lamp puzzle, portal pads and vote targets retain their original coordinates.
-    fixture('hq_split',false,STALL.x,-D-STALL.z+1.31,.59,44);
-    worker(8,false,STALL.x,-D-STALL.z+1.69,1.32);
-    worker(64,true,-1.25,1.10,1.55);worker(44,true,2.35,1.12,1.85);
+    fixture('hq_split',false,DESK.x,-D-DESK.z-DESK.d+.38,.59,44);
     fixture('sakura',true,-5.92,1.45,.79,9);
     if (theme!=='theme1')fixture('vending',true,5.98,1.85,.69,8);
-  } else if(!shaft) {
-    const pool=TOWER.staff[k]||TOWER.staff.crawl;
-    worker(pool[(room+seed)%pool.length],true,-D*.25,1.04,1.31);
   }
   for(const [list,mat] of [[boxes,towerMat],[lights,towerGlow]]) if(list.length){
     const mesh=new THREE.Mesh(VC.geom(list),mat);
@@ -7470,7 +7509,7 @@ function towerTiles(k) {
         if(hub && (Math.abs(x)<1.34 || z<-D+2.4 && Math.min(...GATE_X.map(xx=>Math.abs(xx-x)))<.8)) {
           color.setHex(Math.abs(Math.abs(x)-1.18)<.12?0xc39556:0x3e6868);
         }else if(Math.abs(Math.abs(x)-W+.6)<.16||Math.abs(Math.abs(z)-D+.6)<.16)color.setHex(towerColors[k][2]);
-        const shade=(k==='hub' && Math.abs(z+.01)<.72 && Math.abs(x-STALL.x)<1.56) ||
+        const shade=(k==='hub' && Math.abs(z-DESK.z)<DESK.d+.1 && Math.abs(x-DESK.x)<DESK.w+.1) ||
           (x<-W+1.6 && (b+Math.floor(a*.7))%8===0) || (z<-D+1.1 && (a+Math.floor(b*.5))%9===0);
         if(shade) gl*=.84;
         color.multiplyScalar(gl);
@@ -8444,8 +8483,8 @@ function roomDoorSigns() {
   for (const d of g.rdoors) {
     const c = '#' + doorColor(d).toString(16).padStart(6, '0'), el = document.createElement('div');
     el.className = 'sign rdoor'; el.style.borderColor = c;
-    const rw = d.kind === 'boss' ? '<i style="color:#ffd166">+ boss spoils</i>' : d.line ? '<i style="color:' + c + '">' + d.line + '</i>' : d.reward && REWARDS[d.reward] ? '<i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>' : '';
-    el.innerHTML = '<b style="color:' + c + '">' + (d.locked ? '&#128274; ' : '') + d.name + '</b><span class="tg">' + d.rule + '</span>' + rw + (d.bounty ? '<i style="color:#7ef2c0">No damage &bull; +1 die</i>' : '');
+    const rw = d.kind === 'boss' ? '<i style="color:#ffd166">+ boss spoils</i>' : d.line ? '<i style="color:' + c + '">' + d.line + '</i>' : d.reward && REWARDS[d.reward] ? '<i class="pay ' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>' : '';
+    el.innerHTML = '<b style="color:' + c + '">' + (d.locked ? '&#128274; ' : '') + d.name + '</b>' + signShort(d) + '<span class="tg">' + d.rule + '</span>' + rw + (d.bounty ? '<i style="color:#7ef2c0">No damage &bull; +1 die</i>' : '');
     box.appendChild(el);
     g.signs.push({ el, x: d.x, y: 1.9, z: d.z, gate: true, ay: 1 });   // T1-02: a gate; its sign stands above the door
   }
@@ -9423,8 +9462,40 @@ function gateOpenAt(x) {
   for (let i = 0; i < 3; i++) if (gates[i].open && Math.abs(x - GATE_X[i]) < GATE_HW - TUNE.pR + 0.05) return i;
   return -1;
 }
+/* what stands on the floor without being a prop: the shop's counter, and staff waiting in a Room. Nobody walks through them */
+const STAFF_R = 0.32;
+const HUB_MORE = [];   // the Crossroads' own furniture and staff, set as it is dressed
+function bodiesOut(o, r) {
+  if (g.scene === 'hub') { hubOut(o, r); return; }
+  for (const q of [g.secRes, g.pfE]) if (q && q.n) solidOut(o, r, { x: q.x, z: q.z, r: STAFF_R });
+}
+function hubOut(o, r, plain) {
+  solidOut(o, r, DESK);
+  for (const L of HUB_LAMPS) solidOut(o, r, { x: L.x, z: L.z, r: 0.12 });
+  if (!plain) for (const q of HUB_MORE) solidOut(o, r, q);
+}
+/* move a body the shortest way out of a round or square solid that still leaves it inside the room */
+function solidOut(o, r, q) {
+  const dx = o.x - q.x, dz = o.z - q.z;
+  if (q.r) {
+    const d = Math.hypot(dx, dz), m = q.r + r;
+    if (d < m) { o.x = q.x + (d > 1e-4 ? dx / d : 1) * m; o.z = q.z + (d > 1e-4 ? dz / d : 0) * m; }
+    return;
+  }
+  const mx = q.w + r, mz = q.d + r;
+  if (Math.abs(dx) >= mx || Math.abs(dz) >= mz) return;
+  { const cx = clamp(dx, -q.w, q.w), cz = clamp(dz, -q.d, q.d), ax = dx - cx, az = dz - cz, d = Math.hypot(ax, az);   // round its corners, so a body heading past one slides by
+    if (ax && az) { if (d < r) { o.x = q.x + cx + ax / d * r; o.z = q.z + cz + az / d * r; } return; } }
+  let best = null, far = 1e9;
+  for (const [x, z] of [[q.x - mx, o.z], [q.x + mx, o.z], [o.x, q.z - mz], [o.x, q.z + mz]]) {
+    const n = Math.abs(x - o.x) + Math.abs(z - o.z);
+    if (n < far && Math.abs(x) <= W - r + 1e-6 && Math.abs(z) <= D - r + 1e-6) { far = n; best = [x, z]; }
+  }
+  if (best) { o.x = best[0]; o.z = best[1]; }
+}
 function clampPlayer() {
   const p = g.p, r = TUNE.pR;
+  bodiesOut(p, r);
   p.x = clamp(p.x, -W + r, W - r);
   if (p.z > D - r) p.z = D - r;
   if (p.z < -D + r) {
@@ -9618,6 +9689,7 @@ function clampEnt(e) {
   const x0 = e.x, z0 = e.z;
   if (g.haz && !e.side) hazFoe(e);
   if (g.props.length) pushOutProps(e, e.r);
+  if (!e.side && (g.secRes || g.pfE) && !(FOE[e.type] && hazFly(e))) bodiesOut(e, e.r);
   e.x = clamp(e.x, -W + e.r, W - e.r); e.z = clamp(e.z, -D + e.r, D - e.r);
   return e.x !== x0 || e.z !== z0;
 }
@@ -13594,7 +13666,7 @@ function bh_nextHint(ad) {
       if (tier === 'cracked') {
         const cm = lam(0x2e2620);
         for (let k = 0; k < 3; k++) {
-          const c = add(pr.mesh, geo.box, cm, w > d ? 0.05 : d * 2 + 0.02, 0.5, w > d ? d * 2 + 0.02 : 0.05, w > d ? (k - 1) * w * 0.55 : 0, 0.55, w > d ? 0 : (k - 1) * d * 0.55);
+          const c = add(pr.mesh, geo.box, cm, w > d ? 0.05 : w * 2 + 0.02, 0.5, w > d ? d * 2 + 0.02 : 0.05, w > d ? (k - 1) * w * 0.55 : 0, 0.55, w > d ? 0 : (k - 1) * d * 0.55);
           c.rotation.y = (k - 1) * 0.3; c.rotation.z = 0.4 * (k % 2 ? 1 : -1);
         }
       } else {
@@ -21126,7 +21198,8 @@ function stopDoor(i) {
     : S.t === 'merchant' ? 'Utility Closet · shady merchant, then go on' : S.t === 'break' ? 'Break Room · safe: rest, pick an activity, go on' : S.t === 'mystery' ? 'Mystery · something unexpected; you can always walk on' : S.t === 'rnd' ? 'R&D · one free procedure on your Powers, go on'
     : S.t === 'lounge' ? 'Executive Lounge · ' + (loungeOpen() ? 'your pass opens it: one privilege, go on' : 'LOCKED: needs an ' + RndLounge.LOUNGE.pass + ' (' + RndLounge.LOUNGE.earn + ')') : S.t === 'mini' ? 'Manager · ' + stopZoneName(S.z) + mapProf(S.z) : S.t === 'boss' ? 'Director · ' + stopZoneName(S.z) + mapProf(S.z) : 'Chief Executive · every zone at once';
   const line = [S.t === 'boss' ? '+ boss spoils' : S.t === 'mini' ? '+ mastery or inspiration' : S.t === 'chair' ? '4 phases' : S.t === 'detour' ? '+ charm' : '', mapAhead(S.id), secKnownAt(S.id), otLine(i)].filter(Boolean).join(' · ');   // Task 14: Overtime's danger and pay before routing
-  return { kind: 'stop', stop: i, name: stopName(S), rule, line, reward: null, from: mapFrom(), locked: S.t === 'lounge' && !loungeOpen() };
+  const short = S.t === 'stretch' ? S.n + ' rooms' : S.t === 'mini' ? 'Manager' : S.t === 'boss' ? 'Director' : S.t === 'merchant' ? 'Shop' : S.t === 'lounge' && !loungeOpen() ? 'Locked' : '';   // what the sign says before you walk up to it
+  return { kind: 'stop', stop: i, name: stopName(S), short, rule, line, reward: null, from: mapFrom(), locked: S.t === 'lounge' && !loungeOpen() };
 }
 /* the opening hub and a merchant: the stall, and one gate per stop on offer */
 function routeHubDoors() {
@@ -21282,6 +21355,10 @@ const CampaignMap = (() => {
   const SERVICES = Object.freeze(['merchant', 'breakroom', 'rnd']);   // what a restructured service Node may become (never the Lounge)
   // the services the live game places on its maps (Tasks 11 and 13). generate() alone still defaults to merchants only, for its fixtures
   const GAME_FILLERS = Object.freeze(['merchant', 'breakroom', 'mystery']);
+  // V, Dec 23: the Utility Closet came up too often and too early (the run already opens at a shop). On the game's maps no Closet stands
+  // behind a run's first two real choices of doors (after), and past them it is drawn less often (weights by kind, 1 when not named; the
+  // Mystery's keeps the opening maps at three to five of them)
+  const GAME_CLOSET = Object.freeze({ after: 2, weights: Object.freeze({ merchant: 0.7, mystery: 0.75 }) });
   // kinds that solo runs place but shared runs (co-op and online maps, forGame with shared) leave out. Task 17 gave Mystery its shared rules
   // (each hero's own entry and choice), so none is left out now
   const SOLO_ONLY = Object.freeze([]);
@@ -21364,14 +21441,17 @@ const CampaignMap = (() => {
   }
   // Gap g sits before fight g (gap 0 follows the start). The run opens with a stretch, the rest spread one per gap,
   // so the two gaps left over are forks between fights with no stretch. Which two is seeded (spacing stays open).
-  function stretchGaps(stretches, gaps, r) {
+  // early: the gap after the first fight always gets one (the game's maps, where fewer kinds of stop may stand there).
+  function stretchGaps(stretches, gaps, r, early) {
     const k = new Array(gaps).fill(0); let s = stretches;
     if (s > 0 && gaps > 0) { k[0] = 1; s--; }
     const rest = []; for (let g = 1; g < gaps; g++) rest.push(g);
     if (!rest.length) { k[0] += s; return k; }
     const base = Math.floor(s / rest.length), extra = s % rest.length;
     rest.forEach(g => { k[g] += base; });
-    shuffled(r, rest).slice(0, extra).forEach(g => { k[g]++; });
+    const order = shuffled(r, rest);
+    if (early && !base) order.sort((a, b) => (b === 1) - (a === 1));
+    order.slice(0, extra).forEach(g => { k[g]++; });
     return k;
   }
 
@@ -21406,7 +21486,7 @@ const CampaignMap = (() => {
   }
   // opts: seed, wins (confirmed victories at run start), catalog, and for tests only: order, gaps (stretches per gap),
   // merchantRows (extra non-stretch rows per gap), fillers (kinds used for non-stretch ordinary stops, default the merchant; filler: one kind),
-  // widths (opponents per fight row), table.
+  // widths (opponents per fight row), table. The game's maps also give closet: { after, weights } (GAME_CLOSET): where a merchant may stand.
   // Some path always crosses distinct zones when the catalog has enough of them; a layout that offers none is redrawn.
   function generate(opts) {
     let map = null;
@@ -21424,7 +21504,7 @@ const CampaignMap = (() => {
     check(order[order.length - 1] === 'chairman' && order.filter(f => f === 'chairman').length === 1, 'the Chairman must end the order');
     check(order.filter(f => f === 'mini').length === B.minis && order.filter(f => f === 'main').length === B.mains, 'fight order does not match the bracket');
     const gaps = order.length;
-    const k = o.gaps ? o.gaps.slice() : stretchGaps(B.stretches, gaps, r);
+    const k = o.gaps ? o.gaps.slice() : stretchGaps(B.stretches, gaps, r, !!o.closet);
     check(k.length === gaps && k.reduce((a, b) => a + b, 0) === B.stretches, 'stretches per gap do not match the bracket');
     const fillers = (o.fillers || (o.filler ? [o.filler] : ['merchant'])).slice();
     check(fillers.length && new Set(fillers).size === fillers.length && fillers.every(f => typeof f === 'string' && !FIGHT[f] && f !== 'start' && f !== 'stretch'), 'fillers');
@@ -21432,7 +21512,8 @@ const CampaignMap = (() => {
     // a merchant on every way out of the start: the opening gap always holds one non-stretch row, of merchants
     const extraRows = o.merchantRows ? o.merchantRows.slice() : k.map((n, g) => (n === 0 || (g === 0 && hasMerchant) ? 1 : r() < 0.5 ? 1 : 0));
     check(extraRows.length === gaps && extraRows.every((m, g) => m >= 0 && k[g] + m >= 1), 'every gap needs at least one row');
-    const opening = hasMerchant && extraRows[0] >= 1;
+    const late = o.closet && hasMerchant && fillers.length > 1 ? { after: o.closet.after | 0, weights: o.closet.weights || {} } : null;
+    const opening = !late && hasMerchant && extraRows[0] >= 1;
     const widths = o.widths ? o.widths.slice() : widthPlan(order, C, r);
     check(widths.length === gaps && widths.every((x, i) => Number.isInteger(x) && x >= 1 && x <= WIDTH[order[i]].max), 'fight widths');
     const pools = { mini: shuffled(r, C.minis), main: shuffled(r, C.mains.concat(corpOf(C))) };
@@ -21442,6 +21523,8 @@ const CampaignMap = (() => {
     const rep = {};   // rep[id][zone]: the most times any path to this node has met the zone
     const use = {};   // how often each zone already appears on the map
     const par = {};   // parents of each node
+    const picks = {};   // picks[id]: the fewest real choices of doors (two or more ways on) a path has made before its choice at this node
+    const lateOk = ps => ps.every(id => picks[id] >= late.after);   // may a merchant be offered from these stops?
     const add = (row, kind, extra) => {
       const id = 'n' + row + '.' + rows[row].length;
       const n = Object.assign({ id, row, lane: rows[row].length, kind, next: [] }, extra || {});
@@ -21454,12 +21537,17 @@ const CampaignMap = (() => {
       if (g === 0 && opening) return 'merchant';
       const sib = new Set();
       for (const m of made) if (m !== n && m.kind !== 'F' && fillers.indexOf(m.kind) >= 0 && par[m.id].some(p => par[n.id].indexOf(p) >= 0)) sib.add(m.kind);
-      const free = fillers.filter(f => !sib.has(f));
-      const list = free.length ? free : fillers;
+      const may = late && !lateOk(par[n.id]) ? fillers.filter(f => f !== 'merchant') : fillers;
+      const free = may.filter(f => !sib.has(f));
+      const list = free.length ? free : may;
+      if (late) {
+        const w = list.map(f => late.weights[f] || 1); let x = r() * w.reduce((a, b) => a + b, 0);
+        for (let i = 0; i < list.length; i++) { x -= w[i]; if (x < 0) return list[i]; }
+      }
       return list[pickN(r, list.length)];
     };
 
-    rows.push([]); const start = add(0, 'start'); rep[start.id] = {};
+    rows.push([]); const start = add(0, 'start'); rep[start.id] = {}; picks[start.id] = 0;
     let prev = [start];
     for (let g = 0; g < gaps; g++) {
       const ks = k[g], total = ks + extraRows[g], gapRow = rows.length;
@@ -21468,13 +21556,15 @@ const CampaignMap = (() => {
         const row = rows.length; rows.push([]);
         const allowed = c => { const out = []; if (c + 1 <= ks) out.push('S'); if (j - 1 - c + 1 <= total - ks) out.push('F'); return out; };
         const made = [];
-        const fk = g === 0 && opening ? 1 : fillers.length;   // the opening gap's non-stretch stops are all merchants
+        // the opening gap's non-stretch stops are all merchants, or (late) one other service beside the Assignments
+        const fk = g === 0 && (opening || late) ? 1 : late && !lateOk(prev.map(p => p.id)) ? fillers.length - 1 : fillers.length;
         const plan = j === 1 ? forkPlan(r, prev, allowed(0), fk) : rowPlan(r, prev, cs, allowed, fk);
         for (const slot of plan) {
           const n = add(row, slot.kind === 'S' ? 'stretch' : 'F'); made.push(n);
           slot.from.forEach(id => link(nodes[id], n));
           cs.set(n.id, slot.c);
         }
+        for (const n of made) picks[n.id] = Math.min(...par[n.id].map(p => picks[p] + (nodes[p].next.length > 1 ? 1 : 0)));
         for (const n of made) if (n.kind === 'F') n.kind = fillKind(n, made, g);
         // zones: distinct within the row, each picked to keep the worst path's repeats lowest
         const used = new Set();
@@ -21500,7 +21590,7 @@ const CampaignMap = (() => {
       const made = [];
       for (const grp of groups) {
         const fight = add(row, f); made.push(fight);
-        grp.forEach(p => link(p, fight));
+        grp.forEach(p => link(p, fight)); picks[fight.id] = Math.min(...grp.map(p => picks[p.id]));   // each stop leads to one opponent: no choice there
         rep[fight.id] = repOf(grp);
         fight.seed = hash(seed + ':' + fight.id);
         if (f === 'chairman') { fight.boss = C.chairman; continue; }
@@ -21522,7 +21612,7 @@ const CampaignMap = (() => {
     }
     const map = { v: VERSION, id: 'm' + VERSION + '.' + B.index + '.' + seed.toString(36), seed, bracket: Object.assign({}, B),
       rows, nodes, start: start.id, end: fightRows[fightRows.length - 1][0], fights: [].concat(...fightRows), fightRows,
-      rules: { opening, fillers } };
+      rules: Object.assign({ opening, fillers }, late ? { closetAfter: late.after } : null) };
     map.sig = signature(map);
     map.stretchesFit = C.zones.length >= B.stretches;
     return map;
@@ -21710,6 +21800,14 @@ const CampaignMap = (() => {
         for (let i = firstFightRow - 1; i >= 1; i--) for (const id of R[i]) can[id] = N[id].kind === 'merchant' || N[id].next.some(t => can[t]);
         for (const id of N[map.start].next) if (!can[id]) err('no merchant on the way from ' + id);
       }
+      // the game's maps: no merchant is offered before a run has made closetAfter real choices, on any path
+      if (map.rules && map.rules.closetAfter > 0) {
+        const picks = {}; picks[map.start] = 0;
+        for (let i = 1; i < R.length; i++) for (const id of R[i]) {
+          if (N[id].kind === 'merchant' && parents[id].some(p => picks[p] < map.rules.closetAfter)) err('a merchant is offered too early at ' + id);
+          picks[id] = Math.min(...parents[id].map(p => picks[p] + (N[p].next.length > 1 ? 1 : 0)));
+        }
+      }
     }
     if (map.sig && map.sig !== signature(map)) err('the map was changed after it was made');
     return { ok: !errors.length, errors, paths: total, fights: fightRows.length, depth: before };
@@ -21772,7 +21870,8 @@ const CampaignMap = (() => {
     const rndWant = o.rnd ? o.rnd[0] + Math.floor(r() * (o.rnd[1] - o.rnd[0] + 1)) : 1 + (r() < 0.5 ? 1 : 0);
     const tryKind = (id, kind) => { const was = N[id].kind; N[id].kind = kind; map.sig = signature(map); if (validate(map).ok) return true; N[id].kind = was; map.sig = signature(map); return false; };
     const count = k => Object.keys(N).filter(id => N[id].kind === k).length;
-    const fillers = shuffled(r, Object.keys(N).filter(id => N[id].kind === 'merchant' || N[id].kind === 'breakroom'));
+    const late = !!(map.rules && map.rules.closetAfter), fight1 = N[map.fights[0]].row;   // the game's maps: no R&D before the first Manager (few Powers yet to work on)
+    const fillers = shuffled(r, Object.keys(N).filter(id => (N[id].kind === 'merchant' || N[id].kind === 'breakroom') && !(late && N[id].row < fight1)));
     // the commoner filler goes first, so R&D thins whichever service the map holds most of
     fillers.sort((a, b) => count(N[b].kind) - count(N[a].kind));
     let placed = 0;
@@ -21788,7 +21887,7 @@ const CampaignMap = (() => {
       // otherwise a Lounge beside a service: a new Node next to it, from one of the same stops and on to the same places, so every
       // path count stays as it was and the stop before it keeps its other way on
       if (!lounge) {
-        const near = Object.keys(N).filter(id => SERVICES.indexOf(N[id].kind) >= 0 && N[id].row < limit && fr.filter(x => x > N[id].row).length >= 3 && map.rows[N[id].row].length < LANES.max)
+        const near = Object.keys(N).filter(id => (SERVICES.indexOf(N[id].kind) >= 0 || (late && N[id].kind === 'mystery')) && N[id].row < limit && fr.filter(x => x > N[id].row).length >= 3 && map.rows[N[id].row].length < LANES.max)
           .sort((a, b) => N[a].row - N[b].row || N[a].lane - N[b].lane);
         for (const sid of near) {
           const S = N[sid], p = P[sid].find(q => q !== map.start && !FIGHT[N[q].kind]);
@@ -22069,7 +22168,7 @@ const CampaignMap = (() => {
     check(o && typeof o.runId === 'string' && o.runId, 'a run needs an id');
     const seed = o.seed !== undefined ? u32(o.seed) : hash('map:' + o.runId);
     const fillers = (o.fillers || GAME_FILLERS).filter(k => !o.shared || SOLO_ONLY.indexOf(k) < 0);   // shared: a co-op or online map (Task 13)
-    const s = start({ seed, wins: o.wins, runId: o.runId, fillers, extras: o.extras === undefined ? true : o.extras });
+    const s = start({ seed, wins: o.wins, runId: o.runId, fillers, extras: o.extras === undefined ? true : o.extras, closet: o.closet === undefined ? GAME_CLOSET : o.closet });
     // Task 15: o.secrets(map) -> { sx, open } lays the secret overlay (from the map alone) and the secrets this run opens on arrival
     if (typeof o.secrets === 'function') {
       const P = o.secrets(s.map) || {};
@@ -22217,7 +22316,7 @@ const CampaignMap = (() => {
     return { map, run };
   }
 
-  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, SOLO_ONLY, ZONES, GAME_CATALOG, WORLD,
+  return { VERSION, BRACKETS, FORK, LANES, ROOMS, WIDTH, KINDS, GAME_FILLERS, GAME_CLOSET, SOLO_ONLY, ZONES, GAME_CATALOG, WORLD,
     term, tierOf, zoneInfo, career, identity,
     bracketFor, fightOrder, stretchGaps, widthPlan, generate, validate, signature, gapPaths, allPaths, distinctPath, worstRepeat,
     reach, fightsFrom, nextFights, depths, preview, services, roster, nodeOf, exits, offer,
@@ -23328,8 +23427,8 @@ function otZone(z) { return otOn() && curStop().z === z; }
 function otHeat() { return otOn() ? OptionalRisk.OT.heat : 0; }
 function otHp() { return otOn() ? OptionalRisk.OT.hp : 1; }
 function otFireMul() { return otZone('crucible') ? 2 : 1; }   // the Crucible's Dry Spell: grass catches twice as easily
-function otPay() { const O = OptionalRisk.OT; return 'Danger +' + O.danger + ' · Room gold +' + Math.round((O.gold - 1) * 100) + '% and a bonus pick'; }
-/* the door's line for an Assignment with Overtime: the zone's change, the danger and the pay, before the route is chosen */
+function otPay() { const O = OptionalRisk.OT; return 'Harder foes · Room gold +' + Math.round((O.gold - 1) * 100) + '% and a bonus pick'; }
+/* the door's line for an Assignment with Overtime: the zone's change, that it is harder, and the pay, before the route is chosen */
 function otLine(i) {
   if (!otOffered(i)) return '';
   const T = OptionalRisk.overtimeFor(g.route.stops[i].z);
@@ -23344,7 +23443,7 @@ function otClockText() {
 }
 function otSign(d) {
   const S = g.route.stops[d.stop], T = OptionalRisk.overtimeFor(S.z), O = OptionalRisk.OT;
-  return d.ot ? { name: 'OVERTIME · ' + T.name.toUpperCase(), rule: T.change + ' Foes +' + Math.round((O.hp - 1) * 100) + '% health, danger +' + O.danger + '.', line: 'Room gold +' + Math.round((O.gold - 1) * 100) + '% · a bonus Inspiration or Mastery after the last Room' }
+  return d.ot ? { name: 'OVERTIME · ' + T.name.toUpperCase(), rule: T.change + ' Foes +' + Math.round((O.hp - 1) * 100) + '% health, and more of them.', line: 'Room gold +' + Math.round((O.gold - 1) * 100) + '% · a bonus Inspiration or Mastery after the last Room' }
     : { name: 'ORDINARY SHIFT', rule: stopZoneName(S.z) + ', ' + S.n + ' Rooms as usual', line: 'The usual pay' };
 }
 function riskGateColor(d) { return d.ot === 0 ? stopColor(g.route.stops[d.stop]) : 0xff4fd8; }
@@ -24948,18 +25047,11 @@ function mapFrom() { const cm = mapCm(); return cm ? CampaignMap.offer(cm) : und
 function voteRev(ds) { const f = (ds || []).map(d => d && d.from).find(f => f && typeof f === 'object'); return f ? '#' + f.at + '@' + f.rev + ':' + (f.sig || '') : ''; }
 /* a zone's approved Profession, for labels: Barrage Halls (Policework), Crucible (Firefighting), Mothlight (Extermination) */
 function mapProf(z) { const Z = CampaignMap.zoneInfo(z); return Z && Z.professionName ? ' (' + Z.professionName + ')' : ''; }
-/* a Node's danger on the run's one difficulty curve (heatNow, 1 to 4): how deep it sits on the map, plus the fight's own step up */
-function mapDanger(id) {
-  const cm = mapCm(), n = cm && CampaignMap.nodeOf(cm.map, id); if (!n) return 0;
-  const d = (cm.map.nodes[id] ? CampaignMap.depths(cm.map)[id] : n.depth) || 0, len = Math.max(2, g.route.len || 2);
-  return 1 + 2 * Math.min(1, d / (len - 1)) + (n.kind === 'main' || n.kind === 'chairman' ? 1 : n.kind === 'mini' ? 0.5 : 0);
-}
-function mapDangerText(id) { const h = mapDanger(id); return h ? 'Danger ' + Math.max(1, Math.min(4, Math.round(h))) + ' of 4' : ''; }
-/* a door's preview: its danger and the opponents of the next fight it can reach */
+/* a door's preview: the opponents of the next fight it can reach (V, Dec 23: no "Danger N of 4" label anywhere; the curve itself is unchanged) */
 function mapAhead(id) {
   const cm = mapCm(), n = cm && id && CampaignMap.nodeOf(cm.map, id); if (!n) return '';
   const f = CampaignMap.fightsFrom(cm.map, id);
-  return [mapDangerText(id), f.length ? 'then ' + f.map(x => mapLook(x).name).join(' or ') : ''].filter(Boolean).join(' · ');
+  return f.length ? 'then ' + f.map(x => mapLook(x).name).join(' or ') : '';
 }
 /* a merchant's first stock on a map run comes from its node's seed: parallel merchants differ, a replayed run repeats it.
    Audit 2 06.15 (re-audit): a shared run too (it used to roll ordinary stock there). Every phone plays the same shared step, so every
@@ -25123,6 +25215,7 @@ function secReveal(sid, how) {
 function secClearHub() {
   if (secHG) { while (secHG.children.length) { const m = secHG.children[0]; secHG.remove(m); if (m.userData && m.userData.vc) disposeNPC(m.userData.vc); } }
   else { secHG = new THREE.Group(); hubG.add(secHG); }
+  HUB_MORE.length = 0;
   g.secDoor = null; if (g.secDoorM) { doorG.remove(g.secDoorM); g.secDoorM = null; }
   g.secRv = null; if (g.secRvM) { doorG.remove(g.secRvM); g.secRvM = null; }
   for (const L of HUB_LAMPS) { L.bulb.material.color.setHex(0xffe08a); L.glow.visible = true; }
@@ -25140,7 +25233,7 @@ const SEC_LIFT = [0x7ef2c0, 0xffd166, 0xff8a9a], SEC_DIALS = [[1.4, 4.4], [2.4, 
 function secHub() {
   secClearHub();
   g.secPads = {};
-  if (g.stage === 'lostfound') for (const s of g.signs) if (s.el.classList.contains('shop')) s.el.innerHTML = '<b>LOST &amp; FOUND</b>step on the mat';
+  if (g.stage === 'lostfound') for (const s of g.signs) if (s.el.classList.contains('shop')) s.el.innerHTML = '<b>LOST &amp; FOUND</b><span class="tg">step on the mat</span>';
   if (secCross()) secCrossBuild();
   pfCrossBuild();   // Task 16: the Personnel File desk and a missed clue's copy
   if (rsBallotOn()) rsDraw();   // Task 17: the YES and NO pads of a Restructuring vote
@@ -25173,7 +25266,7 @@ function secSideDoor() {
   d.x = SEC_SIDE[0]; d.z = SEC_SIDE[1]; d.armed = false;
   g.secDoorM = doorMesh(d);
   const c = '#' + doorColor(d).toString(16).padStart(6, '0');
-  secSign('<b style="color:' + c + '">' + d.name + '</b><span class="tg">' + d.rule + '</span>' + (d.line ? '<i style="color:' + c + '">' + d.line + '</i>' : ''), d.x, 1.9, d.z, c, { s: { gate: true } });   // T1-02: a revealed side door is a direction too
+  secSign('<b style="color:' + c + '">' + d.name + '</b>' + signShort(d) + '<span class="tg">' + d.rule + '</span>' + (d.line ? '<i style="color:' + c + '">' + d.line + '</i>' : ''), d.x, 1.9, d.z, c, { s: { gate: true } });   // T1-02: a revealed side door is a direction too
   g.secDoor = d;
   /* Audit 2 14.11/14.12: a secret side entrance to an opponent whose Review is open (the ordinary opponent beaten before) offers the
      Review beside it, with the same preview as at the gates; the plain side door stays the ordinary fight */
@@ -25193,7 +25286,7 @@ function secCrossBuild() {
   if (V.length > 1) { secPad(SEC_SWITCH[0], SEC_SWITCH[1], 0x9ffcff, 0.45); secSign('<b>' + look.name.toUpperCase() + '</b><span class="tg">Step here to change the Crossroads (' + V.length + ' unlocked)</span>', SEC_SWITCH[0], 0.05, SEC_SWITCH[1]); }
   const box = (x, z, w, h, d, col, y) => add(secHG, geo.box, lam(col), w, h, d, x, (y || 0) + h / 2, z);
   if (look.id === 'records') {
-    for (let i = 0; i < look.cabinets; i++) { box(W - 0.45, -5.6 + i * 0.75, 0.5, 1.1, 0.6, 0x6a7894); add(secHG, geo.box, basic(0xd8dce8), 0.06, 0.08, 0.3, W - 0.72, 0.85, -5.6 + i * 0.75); }
+    for (let i = 0; i < look.cabinets; i++) { box(W - 0.45, -5.6 + i * 0.75, 0.5, 1.1, 0.6, 0x6a7894); add(secHG, geo.box, basic(0xd8dce8), 0.06, 0.08, 0.3, W - 0.72, 0.85, -5.6 + i * 0.75); HUB_MORE.push({ x: W - 0.45, z: -5.6 + i * 0.75, w: 0.3, d: 0.38 }); }
     secSign('<b>RECORDS</b>' + look.lines.map(t => '<span class="tg">' + t + '</span>').join(''), W - 1.0, 1.6, -2.0, '#9fb4d8');
   } else if (look.id === 'maintenance') {
     box(W - 0.3, -1.2, 0.18, 0.18, 9.6, 0x7a8288, 1.5); box(W - 0.3, -1.2, 0.12, 0.12, 9.6, 0x5a6268, 0.35);
@@ -25202,8 +25295,8 @@ function secCrossBuild() {
     add(secHG, geo.box, basic(look.lift ? (look.fast ? 0xffd166 : 0x7ef2c0) : 0x2a2440), 0.05, 1.2, 0.9, W - 0.62, 0.85, -5.9);
     secSign('<b>MAINTENANCE</b>' + look.lines.map(t => '<span class="tg">' + t + '</span>').join('') + (look.lift ? '<span class="tg">Service lift: fixed' + (look.fast ? ', record run' : '') + '</span>' : ''), W - 1.0, 1.6, -2.0, '#9fd8c8');
   } else if (look.id === 'hr') {
-    const spots = [[-W + 0.6, -5.2], [-W + 0.6, -4.2], [-W + 0.6, -1.3], [-W + 0.6, 1.3], [-W + 0.6, 3.6], [-W + 1.5, -5.6], [-W + 1.6, 5.6], [-W + 0.6, 4.8]];
-    look.staff.forEach((r, k) => { if (!NPCS[r.z] || !spots[k]) return; const n = VC.npc(r.z, 1 + (r.vi % 7)); n.position.set(spots[k][0], 0, spots[k][1]); n.rotation.y = Math.PI / 2; secHG.add(n); });
+    const spots = [[-W + 0.6, -5.0], [-W + 0.6, -3.7], [-W + 0.6, -1.3], [-W + 0.6, 1.3], [-W + 0.6, 3.9], [-W + 3.0, -5.9], [-W + 2.0, 5.6], [-W + 0.6, 5.2]];
+    look.staff.forEach((r, k) => { if (!NPCS[r.z] || !spots[k]) return; const n = VC.npc(r.z, 1 + (r.vi % 7)); n.position.set(spots[k][0], 0, spots[k][1]); HUB_MORE.push({ x: spots[k][0], z: spots[k][1], r: STAFF_R }); n.rotation.y = Math.PI / 2; secHG.add(n); });
     secSign('<b>HR</b>' + look.lines.map(t => '<span class="tg">' + t + '</span>').join(''), -W + 1.2, 1.8, -3.0, '#e2c8ff');
   }
 }
@@ -25847,7 +25940,7 @@ function pfRoomSetup() {
 function pfSigns() {
   const E = g.pfE; if (!E || E.kind !== 'regular' || E.signed || !(g.roomDone && g.roomWon === true)) return;
   E.signed = true;
-  secSign('<b>' + Personnel.REGULAR.name.toUpperCase() + '</b><span class="tg">' + E.line.text + '</span>', E.x, 2.1, E.z, '#7ef2c0');
+  secSign('<b>' + Personnel.REGULAR.name.toUpperCase() + '</b><span class="tg">' + E.line.text + '</span>', E.x, 2.1, E.z, '#7ef2c0', { cls: 'say' });
   secSign('<b style="color:#7ef2c0">' + E.line.help + '</b>', E.pads[0][0], 0.05, E.pads[0][1]);
   secSign('<b>Not now</b>', E.pads[1][0], 0.05, E.pads[1][1]);
 }
@@ -25895,7 +25988,7 @@ function pfRoomTick(dt) {
         E.by = g.ps.indexOf(q); withP(q, () => { E.snatched = Math.min(g.gold | 0, Personnel.NUM.snatch); g.gold -= E.snatched; }); pfMet(E);   // Task 17: from the hero it touched
         const to = secFree(-E.x * 0.8, -E.z * 0.6) || [E.x, E.z];
         E.x = to[0]; E.z = to[1]; E.pr.x = to[0]; E.pr.z = to[1]; G.position.set(to[0], 0, to[1]);
-        if (E.sign && !pfShared()) { E.sign.remove(); E.sign = secSign('<b>' + Personnel.PROPS[E.prop].name.toUpperCase() + '</b><span class="tg">Catch it!</span>', to[0], Personnel.PROPS[E.prop].h + 0.5, to[1]); }
+        if (E.sign && !pfShared()) { E.sign.remove(); E.sign = secSign('<b>' + Personnel.PROPS[E.prop].name.toUpperCase() + '</b><span class="tg">Catch it!</span>', to[0], Personnel.PROPS[E.prop].h + 0.5, to[1], null, { cls: 'say' }); }
         banner('MISCHIEVOUS MIMIC', 'It snatched ' + E.snatched + ' gold and scuttled off. Catch it before you leave the Room.', 0, 2.6); sfx('nope');
         E.armed = false;
       } else if (E.armed) {
@@ -26056,7 +26149,8 @@ function pfPad(x, z, col) { add(pfHG, geo.circle, basic(col, 0.3), PFX.pad, 1, P
 function pfCrossBuild() {
   if (pfHG) while (pfHG.children.length) pfHG.remove(pfHG.children[0]); else { pfHG = new THREE.Group(); hubG.add(pfHG); }
   if (!secCross() || !(pfLocal() || pfShared())) return;   // Audit 2 16.22: a shared co-op run has the desk too (pfNetDesk)
-  add(pfHG, geo.box, lam(0x5a4a6a), 0.7, 0.7, 0.4, PFX.desk[0], 0.35, PFX.desk[1] + 0.5);
+  add(pfHG, geo.box, lam(0x5a4a6a), 0.7, 0.7, 0.4, PFX.desk[0], 0.35, PFX.desk[1] + 0.75);
+  if (!pfShared()) HUB_MORE.push({ x: PFX.desk[0], z: PFX.desk[1] + 0.75, w: 0.35, d: 0.2 });
   pfPad(PFX.desk[0], PFX.desk[1], 0xe2c8ff);
   secSign('<b>PERSONNEL FILE</b><span class="tg">Step here to read it</span>', PFX.desk[0], 0.05, PFX.desk[1]);
   const k = Personnel.clueRecover(pfProf());
@@ -29696,6 +29790,7 @@ const NET = (function () {
   /* the room's walls and open gates, as the host's clampPlayer */
   function guestClamp() {
     const r = TUNE.pR, gt = G.c.gt || 0;
+    if (g.scene === 'hub') { const o = { x: G.px, z: G.pz }; hubOut(o, r, true); G.px = o.x; G.pz = o.z; }
     G.px = clamp(G.px, -W + r, W - r);
     if (G.pz > D - r) G.pz = D - r;
     if (G.pz < -D + r) {
@@ -35723,7 +35818,7 @@ function boardIntel() {
     }
     front = nxt;
   }
-  const fname = i => { const S = R.stops[i]; return S.t === 'chair' ? 'the Chief Executive' : (S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : 'Director ' + stopBossName(S.z)) + (S.id && mapCm() ? ' (' + mapDangerText(S.id) + ')' : ''); };
+  const fname = i => { const S = R.stops[i]; return S.t === 'chair' ? 'the Chief Executive' : (S.t === 'mini' ? 'Manager ' + stopMiniName(S.z) : 'Director ' + stopBossName(S.z)); };
   if (fights.length) out.push('Next fight: ' + fights.map(fname).join(' or ') + '.');
   if (assign.length) out.push('Assignments on the way: ' + assign.slice(0, 5).join(', ') + '.');
   const sv = [svcs.merchant ? svcs.merchant + ' Utility Closet' + (svcs.merchant > 1 ? 's' : '') : '', svcs.break ? svcs.break + ' Break Room' + (svcs.break > 1 ? 's' : '') : '',
@@ -36148,11 +36243,10 @@ function loungeOptions() {
 }
 function loungeModText(x) {
   const cm = mapCm(), N = cm.map.nodes, n = N[x.id];
-  const where = mapLook(n).name + ' (' + mapDangerText(x.id) + ')';
-  if (x.k === 'zone') return { n: 'Reassign an Assignment', d: 'The Assignment in ' + stopZoneName(x.from) + mapProf(x.from) + ' becomes ' + stopZoneName(x.to) + mapProf(x.to) + ', ' + n.len + ' Rooms kept. ' + mapDangerText(x.id) + '.' };
-  if (x.k === 'service') return { n: 'Repurpose a service', d: CampaignMap.term(x.from) + ' becomes ' + CampaignMap.term(x.to) + '. ' + mapDangerText(x.id) + '.' };
+  if (x.k === 'zone') return { n: 'Reassign an Assignment', d: 'The Assignment in ' + stopZoneName(x.from) + mapProf(x.from) + ' becomes ' + stopZoneName(x.to) + mapProf(x.to) + ', ' + n.len + ' Rooms kept.' };
+  if (x.k === 'service') return { n: 'Repurpose a service', d: CampaignMap.term(x.from) + ' becomes ' + CampaignMap.term(x.to) + '.' };
   const nm = x.tier === 'mini' ? stopMiniName : stopBossName;
-  return { n: 'Reorganize management', d: (x.tier === 'mini' ? 'Manager ' : 'Director ') + nm(x.from) + ' is replaced by ' + nm(x.to) + ' (' + stopZoneName(x.to) + mapProf(x.to) + '). ' + where.replace(/^.*\(/, '(') };
+  return { n: 'Reorganize management', d: (x.tier === 'mini' ? 'Manager ' : 'Director ') + nm(x.from) + ' is replaced by ' + nm(x.to) + ' (' + stopZoneName(x.to) + mapProf(x.to) + ').' };
 }
 function renderLounge() {
   const L = g.lng, s = rl(), box = $('lgBody'); box.innerHTML = ''; $('lgRow').innerHTML = '';
@@ -36210,10 +36304,10 @@ function loungeIntel() {
   const cm = mapCm(); if (!cm) return [];
   const M = cm.map, here = cm.run.cur || cm.run.at, out = [];
   for (const id of CampaignMap.ahead(M, here, 2)) {
-    const n = M.nodes[id], dz = mapDangerText(id);
-    if (n.kind === 'stretch') out.push('Assignment: ' + stopZoneName(n.zone) + mapProf(n.zone) + ', ' + n.len + ' Rooms (' + (n.zone === CRAWL ? 'Brawl, Hold and Storm' : AREAS[n.zone].tag) + '), ' + dz + '. Each Room you win pays one pick.');
-    else if (n.kind === 'mini') out.push('Manager ' + stopMiniName(n.boss) + ' (' + stopZoneName(n.boss) + '), ' + dz + '. Pays a mastery or inspiration pick.');
-    else if (n.kind === 'main') out.push('Director ' + stopBossName(n.boss) + ' (' + stopZoneName(n.boss) + '), ' + dz + '. Boss spoils: ' + BOSS_GOLD + ' gold, ' + Math.round(BOSS_HEAL * 100) + '% healing, a power, a charm, a level-up, a mastery or inspiration, and a prize.');
+    const n = M.nodes[id];
+    if (n.kind === 'stretch') out.push('Assignment: ' + stopZoneName(n.zone) + mapProf(n.zone) + ', ' + n.len + ' Rooms (' + (n.zone === CRAWL ? 'Brawl, Hold and Storm' : AREAS[n.zone].tag) + '). Each Room you win pays one pick.');
+    else if (n.kind === 'mini') out.push('Manager ' + stopMiniName(n.boss) + ' (' + stopZoneName(n.boss) + '). Pays a mastery or inspiration pick.');
+    else if (n.kind === 'main') out.push('Director ' + stopBossName(n.boss) + ' (' + stopZoneName(n.boss) + '). Boss spoils: ' + BOSS_GOLD + ' gold, ' + Math.round(BOSS_HEAL * 100) + '% healing, a power, a charm, a level-up, a mastery or inspiration, and a prize.');
     else if (n.kind === 'chairman') out.push('Chief Executive The Chairman: four phases. Beating him ends the run.');
     else if (n.kind === 'mystery') out.push('Mystery: something unexpected, drawn when you arrive. You can always walk away.');   // Task 13
     else if (n.kind === 'breakroom') out.push('Break Room: ' + RunServices.breakMenu(n.seed, WKNET.on() ? null : META.wk).acts.map(a => RunServices.ACTS[a].name).join(', ') + ', after a ' + Math.round(RunServices.BREAK.heal * 100) + '% rest.');
@@ -36262,8 +36356,8 @@ function rsPropose(x) {
 function rsDraw() {
   const B = g.rsBallot;
   secPad(RS_PADS[0][0], RS_PADS[0][1], 0x7ef2c0, RS_PAD_R); secPad(RS_PADS[1][0], RS_PADS[1][1], 0xff8a9a, RS_PAD_R);
-  secSign('<b>YES</b><span class="tg">' + pauseEsc(B ? B.text : 'restructure') + '</span>', RS_PADS[0][0], 0.05, RS_PADS[0][1], '#7ef2c0');
-  secSign('<b>NO</b><span class="tg">keep the route as it is</span>', RS_PADS[1][0], 0.05, RS_PADS[1][1], '#ff8a9a');
+  secSign('<b>YES</b><span class="tg">' + pauseEsc(B ? B.text : 'restructure') + '</span>', RS_PADS[0][0], 0.05, RS_PADS[0][1], '#7ef2c0', { cls: 'say' });
+  secSign('<b>NO</b><span class="tg">keep the route as it is</span>', RS_PADS[1][0], 0.05, RS_PADS[1][1], '#ff8a9a', { cls: 'say' });
 }
 function rsBallotTick(dt) {
   const B = g.rsBallot; if (!B) return;
@@ -36962,6 +37056,7 @@ function mysPool(boss) {
 }
 
 /* ================= SIGNS AND SLOT FLASH ================= */
+function signShort(d) { return d.short ? '<span class="sm">' + d.short + '</span>' : ''; }
 function clearSigns() { $('signs').innerHTML = ''; $('cues').innerHTML = ''; g.signs = []; }
 function buildSigns() {
   clearSigns();
@@ -36969,19 +37064,19 @@ function buildSigns() {
   for (const d of g.doors) {
     const el = document.createElement('div');
     el.className = 'sign ' + d.kind;
-    if (d.kind === 'boss') el.innerHTML = '<b>THE BELFRY KEEPER</b>Guard, then light, then a storm';
+    if (d.kind === 'boss') el.innerHTML = '<b>THE BELFRY KEEPER</b><span class="tg">Guard, then light, then a storm</span>';
     else if (d.kind === 'final') { el.style.borderColor = '#ffd166'; el.innerHTML = '<b style="color:#ffd166">THE CHAIRMAN</b><span class="tg">Final boss: every zone at once</span><i>4 phases</i>'; }
     else if (d.kind === 'mini') { el.style.borderColor = '#ff6b6b'; el.innerHTML = '<b style="color:#ff6b6b">MINI BOSS</b><span class="tg">' + CRAWL_MINI.name + ': beat it to go on</span><i class="r-charm">+ mastery or inspiration</i>'; }
     else if (d.ot !== undefined || d.kind === 'review') { const D2 = d.ot !== undefined ? otSign(d) : d, c = mapHex(riskGateColor(d)); el.style.borderColor = c; el.innerHTML = '<b style="color:' + c + '">' + D2.name + '</b><span class="tg">' + D2.rule + '</span>' + (D2.line ? '<i>' + D2.line + '</i>' : ''); }   // Task 14
-    else if (d.kind === 'stop') { const D2 = stopDoor(d.stop), c = '#' + stopColor(g.route.stops[d.stop]).toString(16).padStart(6, '0'); el.style.borderColor = c; el.innerHTML = '<b style="color:' + c + '">' + (D2.locked ? '&#128274; ' : '') + D2.name + '</b><span class="tg">' + D2.rule + '</span>' + (D2.line ? '<i>' + D2.line + '</i>' : ''); }
+    else if (d.kind === 'stop') { const D2 = stopDoor(d.stop), c = '#' + stopColor(g.route.stops[d.stop]).toString(16).padStart(6, '0'); el.style.borderColor = c; el.innerHTML = '<b style="color:' + c + '">' + (D2.locked ? '&#128274; ' : '') + D2.name + '</b>' + signShort(D2) + '<span class="tg">' + D2.rule + '</span>' + (D2.line ? '<i>' + D2.line + '</i>' : ''); }
     else if (d.kind === 'crawl') { el.style.borderColor = '#ffb84d'; el.innerHTML = '<b style="color:#ffb84d">THE CRAWL</b><span class="tg">Pick doors room by room, then beat the Belfry Keeper</span><i>' + (d.len || '3 to 5') + ' rooms + the Belfry Keeper</i>'; }
     else if (d.kind === 'area') { const A = AREAS[d.area]; el.style.borderColor = '#' + A.color.toString(16).padStart(6, '0'); el.innerHTML = '<b style="color:#' + A.color.toString(16).padStart(6, '0') + '">' + A.name.toUpperCase() + '</b><span class="tg">' + A.tag + '</span><i>' + (d.len || '3 to 5') + ' rooms + ' + A.boss.name + '</i>'; }
-    else el.innerHTML = '<b>' + KINDS[d.kind].name + '</b><span class="tg">' + KINDS[d.kind].rule + '</span><i class="' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>';
+    else el.innerHTML = '<b>' + KINDS[d.kind].name + '</b><span class="tg">' + KINDS[d.kind].rule + '</span><i class="pay ' + REWARDS[d.reward].c + '">' + REWARDS[d.reward].t + '</i>';
     box.appendChild(el);
     g.signs.push({ el, x: d.x, y: 0.05, z: -D + 1.25, door: d.kind !== 'boss', gate: true });   // T1-02: a gate (pointer when off screen)
   }
   const el = document.createElement('div');
-  el.className = 'sign shop'; el.innerHTML = g.stage === 'clock' ? '<b>TIME CLOCK</b>pick a gate' : g.stage === 'break' && routeOn() ? '<b>BREAK ROOM</b>step on the mat' : g.stage === 'mystery' && routeOn() ? '<b>MYSTERY ?</b>step on the mat' : g.stage === 'rnd' && routeOn() ? '<b>R&amp;D BENCH</b>step on the mat' : g.stage === 'lounge' && routeOn() ? '<b>CONCIERGE</b>step on the mat' : closetStage() ? '<b>UTILITY CLOSET</b>step on the mat' : '<b>SHOP</b>step on the mat';
+  el.className = 'sign shop'; el.innerHTML = g.stage === 'clock' ? '<b>TIME CLOCK</b><span class="tg">pick a gate</span>' : g.stage === 'break' && routeOn() ? '<b>BREAK ROOM</b><span class="tg">step on the mat</span>' : g.stage === 'mystery' && routeOn() ? '<b>MYSTERY ?</b><span class="tg">step on the mat</span>' : g.stage === 'rnd' && routeOn() ? '<b>R&amp;D BENCH</b><span class="tg">step on the mat</span>' : g.stage === 'lounge' && routeOn() ? '<b>CONCIERGE</b><span class="tg">step on the mat</span>' : closetStage() ? '<b>UTILITY CLOSET</b><span class="tg">step on the mat</span>' : '<b>SHOP</b><span class="tg">step on the mat</span>';
   box.appendChild(el);
   g.signs.push({ el, x: STALL.x, y: 0.05, z: STALL.z + 1.35 });
 }
@@ -38126,12 +38221,25 @@ function hintFit(hint, tip, placed, VH, wish, over) {
   }
   if (least) apply(least.W, least.m, least.r, false);
 }
+/* the sign you stand at shows its full text; every other one only its name and short line. The closest within reach, and the open one keeps
+   its place until you step well away or another is clearly closer (a sign must not flicker between two) */
+const SIGN_NEAR = 2.4;
+function signNear(list, me) {
+  let best = null, bd = Infinity;
+  if (me && !me.dead) for (const s of list) {
+    if (s.chip) continue;
+    const d = Math.hypot(me.x - s.x, me.z - s.z) - (s.near ? 0.6 : 0);
+    if (d < SIGN_NEAR && d < bd) { bd = d; best = s; }
+  }
+  for (const s of list) { const on = s === best; if (!!s.near !== on) { s.near = on; s.el.classList.toggle('near', on); } }
+}
 function signLayout(show, me) {
   const list = g.signs || [], VW = window.innerWidth || 390, VH = window.innerHeight || 844;
   const hint = $('hint');
   if (hint.style.transform) hint.style.transform = '';
   if (hint.style.width) hint.style.width = '';
   if (!show) { for (const s of list) { s.el.style.display = 'none'; if (s.cue) s.cue.style.display = 'none'; } hintStick(null, me, VH); return; }
+  signNear(list, me);
   /* writes: project every sign, show it, size the chips; a gate's pointer is shown too, to be measured */
   const live = [], chips = [];
   for (const s of list) {
@@ -38424,7 +38532,8 @@ function renderHero(p, now) {
     hero.sword.rotation.set(0, 0.35 + Math.sin(now * 3) * 0.05, 0);
     if (p.swingT > 0) lift += heroSwing(hero, p, 1 - p.swingT / p.swingDur, false, now);
     if (WPN.gunOn) { const BH_ = WPN.BH_; let r = (BH_ && BH_.aim !== null ? BH_.aim : p.face) - p.face; r = Math.atan2(Math.sin(r), Math.cos(r)); hero.sword.rotation.set(0, r, 0); }
-    hero.G.position.set(p.x, shy + (p.gyR || 0) + lift, p.z);
+    { const L = inSh || g.scene === 'hub' && p.z < -D + 0.6 ? null : drawLean(P, p.x, p.z, 0.46, 0.46, p.gyR, false);
+      hero.G.position.set(p.x + (L ? L.x : 0), shy + (p.gyR || 0) + lift, p.z + (L ? L.z : 0)); }
     hero.body.position.y = legs === 'walk' ? Math.abs(Math.sin(g.t * 12)) * Math.min(1, Math.hypot(p.vx, p.vz) / 5) * 0.08 : 0;
     hero.shadow.position.set(p.x, 0.012 + (p.gyR || 0) + (inSh ? (PLV.rsh.get(p) || 0) : 0), p.z);
     hero.boots.visible = false;
@@ -38460,10 +38569,40 @@ function renderHero(p, now) {
   } else hero.arc.visible = false;
 }
 /* e.msc: a size multiplier (mini bosses). The scale it added last frame comes off first, so it works whether or not a look resets its own scale */
+/* Where a body is DRAWN when it stands against something: its real half size (hx, hz) is often a little more than its hit circle, so
+   the picture leans off the room's walls and its props by the part that would sink in. Hits, paths and markers keep the true spot. */
+const LEAN = 0.34;
+function drawLean(o, x, z, hx, hz, gy, fly) {
+  let nx = clamp(x, Math.min(0, -W + hx), Math.max(0, W - hx)), nz = z < -D ? z : clamp(z, Math.min(0, -D + hz), Math.max(0, D - hz));
+  for (const pr of g.props) {
+    if (pr.dead || pr.walk || (fly && pr.h < 1) || pr.h <= (gy || 0) + 0.05) continue;
+    const pw = pr.round ? pr.r : pr.w, pd = pr.round ? pr.r : pr.d, dx = nx - pr.x, dz = nz - pr.z;
+    if (Math.abs(dx) >= pw + hx || Math.abs(dz) >= pd + hz) continue;
+    if (pr.round) {
+      const d = Math.hypot(dx, dz) || 1, m = pr.r + Math.hypot(hx * dx / d, hz * dz / d);
+      if (d < m) { nx += dx / d * (m - d); nz += dz / d * (m - d); }
+    } else {
+      const ox = pw + hx - Math.abs(dx), oz = pd + hz - Math.abs(dz);
+      if (ox < oz) nx += Math.sign(dx || 1) * ox; else nz += Math.sign(dz || 1) * oz;
+    }
+  }
+  let ax = nx - x, az = nz - z; const m = Math.hypot(ax, az); if (m > LEAN) { ax *= LEAN / m; az *= LEAN / m; }
+  const L = o._lean || (o._lean = { x: ax, z: az });
+  L.x += (ax - L.x) * 0.25; L.z += (az - L.z) * 0.25;   // eased, so nothing snaps as it comes off a wall
+  return L;
+}
+function leanFoe(e) {
+  const m = e.mesh, a = m && m._towerEnemy;
+  if (!a || e.side || e.dead || e.spawnT > 0 || g.view !== 'top' || (g.ad && g.ad.shaft) || e.x === undefined) return;
+  const b = a.gen, k = a.root.scale.x * (e.msc || 1), c = Math.abs(Math.cos(e.face || 0)), s = Math.abs(Math.sin(e.face || 0));
+  const X = b.rx * k, Z = b.rz * k, L = drawLean(e, e.x, e.z, Math.hypot(X * c, Z * s), Math.hypot(X * s, Z * c), e.gyR, hazFly(e));
+  m.position.x += L.x; m.position.z += L.z;
+}
 function renderEnemy(e, now) {
   const m = e.mesh;
   if (m && m.userData.mscK) { m.scale.multiplyScalar(1 / m.userData.mscK); m.userData.mscK = 0; }
   renderEnemyBase(e, now); const F = FOE[e.type]; if (F && F.render && !F.customDraw) F.render(e, now);
+  leanFoe(e);
   if (m?._towerEnemy && towerOn()) {
     const b=m._towerEnemy.gen, t=statusTint(e,now), flash=e.vis.vc.gen?.mat.uniforms;
     if (flash) { b.mat.uniforms.uFlash.value=flash.uFlash.value; b.mat.uniforms.uFlashC.value.copy(flash.uFlashC.value); }
@@ -38660,7 +38799,7 @@ function render() {
     if (box.classList.contains('tiny') !== tiny) box.classList.toggle('tiny', tiny);
   }
   else if (showSigns) { const box = $('signs'), tight = innerWidth < 480; if (box.classList.contains('tight') !== tight) box.classList.toggle('tight', tight); if (box.classList.contains('tiny')) box.classList.remove('tiny'); }
-  for (const s of (g.signs || [])) if (showSigns && s.door && signW && s.w !== signW) { s.w = signW; s.el.style.width = signW + 'px'; }
+  for (const s of (g.signs || [])) if (showSigns && s.door && signW && s.w !== signW) { s.w = signW; s.el.style.maxWidth = signW + 'px'; }
   signLayout(showSigns, versus && !versus.online ? null : g.me || p);   // Testing 1 T1-01/T1-02
   for (const P of POPS) {
     if (P.life <= 0) continue;
