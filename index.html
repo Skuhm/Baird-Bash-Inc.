@@ -406,7 +406,10 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #vcRoot .card{position:relative;background:var(--card);border-radius:22px;overflow:hidden;height:44vh;height:44svh;min-height:290px;max-height:560px}
 #vcRoot #vc-cv{position:absolute;left:0;top:0;display:block;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;image-rendering:pixelated}
 #vcRoot #vc-cv:active{cursor:grabbing}
-#vcRoot #vc-hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(255,255,255,.8);color:var(--mute);font:500 13px/1 Inter,sans-serif;padding:7px 12px;border-radius:99px;pointer-events:none;white-space:nowrap;transition:opacity .4s}
+#vcRoot #vc-views{position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:4px;pointer-events:none}
+#vcRoot #vc-views button{pointer-events:auto;font-size:13px;font-weight:600;min-height:34px;padding:0 13px}
+#vcRoot #vc-size{margin-left:auto}
+#vcRoot #vc-hint{position:absolute;left:50%;bottom:55px;transform:translateX(-50%);background:rgba(255,255,255,.8);color:var(--mute);font:500 13px/1 Inter,sans-serif;padding:7px 12px;border-radius:99px;pointer-events:none;white-space:nowrap;transition:opacity .4s}
 #vcRoot #vc-anims{position:absolute;left:10px;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 #vcRoot #vc-nogl{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--mute)}
 #vcRoot .under{display:flex;align-items:center;gap:12px;padding:12px 6px 0}
@@ -800,6 +803,11 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
  <section id="vc-view" aria-label="Character preview">
   <div class="card" id="vc-card">
    <canvas id="vc-cv" role="img" aria-label="Voxel character"></canvas>
+   <div id="vc-views" role="group" aria-label="Preview mode">
+    <button id="vc-game" type="button" aria-pressed="true">In game</button>
+    <button id="vc-studio" type="button" aria-pressed="false">Studio</button>
+    <button id="vc-size" type="button" aria-pressed="false">Actual size</button>
+   </div>
    <span id="vc-hint">Drag to spin, tap a part to resize</span>
    <div id="vc-nogl">This page could not start its 3D view. Check your connection and reload.</div>
    <nav id="vc-anims" aria-label="Animation">
@@ -820,7 +828,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
   </div>
  </section>
  <main id="vc-panel">
-  <header><h1>Create your hero</h1><p class="note" id="vc-intro">Start from a preset or build your own. Tap a part on your hero to resize it. Press Use this hero at the top when you are done; it stays saved on this device.</p></header>
+  <header><h1>Create your hero</h1><p class="note" id="vc-intro">In game shows your hero as you play. Tap Attack to see the weapon or use Studio to inspect all gear. Tap a part to resize it. Use this hero saves your design on this device.</p></header>
   <nav class="tabs" id="vc-tabs" role="tablist" aria-label="Creator sections">
    <button role="tab" id="vc-tab-presets" data-tab="presets" aria-selected="true" aria-controls="vc-pane-presets">Presets</button>
    <button role="tab" id="vc-tab-body" data-tab="body" aria-selected="false" aria-controls="vc-pane-body">Body</button>
@@ -7018,7 +7026,168 @@ let px;
 try{px=makePixelRenderer(cv,{bg:0xebebeb,line:LINE});}catch(e){$('#vc-nogl').style.display='grid';throw e;}
 const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,400);
 const EL=PI/6,AZ=PI/4,CE=Math.cos(EL),SE=Math.sin(EL),camDir=new T.Vector3(Math.sin(AZ)*CE,SE,Math.cos(AZ)*CE);
-const burst=makeBurst(scene);
+const studioBurst=makeBurst(scene);
+let inGame=true,nativeSize=false,burst=studioBurst;
+/* Isolated preview of an equipped hero. Only the creator can reach this scene.
+   Use the game's material, depth pass, view scale and animation functions.
+   Never move the real hero, attach children to the room or advance a run. */
+function makePlayView(){
+ const world=new T.Scene(),r=px.renderer;
+ const eye=new T.OrthographicCamera(-1,1,1,-1,camera.near,camera.far);
+ eye.position.set(ISO.ox,ISO.oy,ISO.oz);eye.lookAt(0,0,0);eye.updateMatrixWorld();
+ const full=eye.clone();
+ let lens=eye;
+ const actor=new T.Group(),motion=new T.Group(),unit=new T.Group();
+ const sword=hero.sword.clone(true),shadow=hero.shadow.clone(),arc=hero.arc.clone();
+ const fx=new T.Group(),pieces=makeBurst(fx);
+ arc.material=hero.arc.material.clone();arc.visible=false;
+ shadow.position.set(0,.012,0);shadow.visible=true;
+ const streak=new T.InstancedMesh(geo.box,new T.MeshBasicMaterial({depthWrite:false}),7);
+ const chip=new T.Object3D(),color=new T.Color();
+ streak.renderOrder=1;streak.frustumCulled=false;streak.visible=false;world.add(streak);
+ for(const o of sword.children)o.visible=o.name!=='heroGun';
+ world.add(actor,shadow,arc,fx);actor.add(motion);motion.add(unit,sword);
+ const player={body:motion,sword};
+ let rig,pose,scale,hand,off,showUntil=-1,ground,sky,key,originalHeight;
+ // The studio's alpha outline would lose the in-game edges between the face,
+ // clothing and equipment. Run the actual game shader on private textures.
+ let rt,post;
+ if(PIX.rt&&PIX.mat){
+  rt=new T.WebGLRenderTarget(2,2,{minFilter:T.NearestFilter,magFilter:T.NearestFilter});
+  rt.depthTexture=new T.DepthTexture(2,2);
+  post=new T.Scene();
+  const mat=PIX.mat.clone();
+  mat.uniforms.tC.value=rt.texture;mat.uniforms.tD.value=rt.depthTexture;
+  mat.uniforms.thr.value=.3/(eye.far-eye.near);
+  post.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
+ }
+ function room(){
+  const top=arenaG.children.find(m=>m.isInstancedMesh&&m.material===floorA);
+  if(ground){world.remove(ground);ground.dispose();ground.material.dispose();ground=null;}
+  if(sky)world.remove(sky,key);
+  sky=hemi.clone();key=sun.clone();world.add(sky,key);
+  world.background=new T.Color(towerOn()?towerColors.hub[3]:0x14121c);
+  if(!top)return;
+  // Copy the tiles around the origin, including the active floor finish.
+  const m=new T.Matrix4(),col=new T.Color(),tiles=[];
+  for(let i=0;i<top.count;i++){
+   top.getMatrixAt(i,m);
+   if(Math.abs(m.elements[12])<8&&Math.abs(m.elements[14])<8)tiles.push(i);
+  }
+  ground=new T.InstancedMesh(top.geometry,top.material.clone(),tiles.length);
+  tiles.forEach((i,j)=>{
+   top.getMatrixAt(i,m);ground.setMatrixAt(j,m);
+   if(top.instanceColor){top.getColorAt(i,col);ground.setColorAt(j,col);}
+  });
+  ground.frustumCulled=false;world.add(ground);
+ }
+ function equip(art,settings,b){
+  // Mirror custApply's fallback without writing a sword into the saved design.
+  if(!b.root.getObjectByName('handRP')){
+   const armed=art.makeBody({...settings,parts:{...settings.parts,main:'sword'}});
+   if(armed.root.getObjectByName('handRP')){art.disposeBody(b);b=armed;}
+   else art.disposeBody(armed);
+  }
+  if(!towerOn()&&!originalHeight){
+   const ref=art.makeBody(art.normSettings({}));originalHeight=ref.h||1;art.disposeBody(ref);
+  }
+  scale=clamp(1.15*b.h/(towerOn()?23:originalHeight),.55,2)/Math.max(.01,b.h);
+  unit.scale.setScalar(scale);fx.scale.setScalar(scale);
+  hand=b.root.getObjectByName('handRP');off=b.root.getObjectByName('handLP');
+  sword.position.copy(hero.sword.position);
+  b.shadow.visible=false;unit.add(b.root);
+  rig={b,wt:0,last:0,hp:1};
+  pose={hp:1,vx:0,vz:0,swingT:0,swingDur:TUNE.swing[0],combo:0,swingDir:1};
+  showUntil=-1;
+  return b;
+ }
+ function resize(w,h,pt,pb){
+  // Crop, then magnify the finished pixels. Never re-shade the hero at the
+  // enlarged resolution. Match the game's pixel phase on odd-sized screens.
+  const u=PIX.ppu,b=rig.b,avail=Math.max(1,h-pt-pb);
+  const height=((b.h+Math.max(0,b.hoverY||0))*Math.cos(ISO.pitch)+b.r)*scale;
+  const width=Math.max(1,b.r*scale*2.45);
+  const k=Math.max(1,Math.round(Math.min(innerWidth,innerHeight)*(window.devicePixelRatio||1)/VIEW_PX[VIEW.px]));
+  const zoom=nativeSize?k/(window.devicePixelRatio||1):Math.min(w/(width*u+8),avail/(Math.max(1.4,height)*u+8));
+  const dim=(px,parity)=>Math.max(2,Math.round((px/zoom-parity)/2)*2+parity);
+  const bw=dim(w,PIX.bw%2),bh=dim(h,PIX.bh%2);
+  const offset=R(b.h*scale*u*Math.cos(ISO.pitch)/2+(pt-pb)*bh/(2*h));
+  eye.left=-bw/(2*u);eye.right=-eye.left;
+  eye.top=(offset+bh/2)/u;eye.bottom=(offset-bh/2)/u;eye.updateProjectionMatrix();
+  r.setPixelRatio(1);r.setSize(bw,bh,false);
+  if(rt){
+   rt.setSize(bw,bh);post.children[0].material.uniforms.px.value.set(1/bw,1/bh);
+   // Keep the full projection while clipping to the card, so the GPU rounds
+   // triangle edges exactly as in play. The picking camera uses card coordinates.
+   const dx=(PIX.bw-bw)/2,dy=(PIX.bh-bh)/2+offset;
+   if(dx>=0&&dy>=0&&dy+bh<=PIX.bh){
+    full.left=-PIX.bw/2/u;full.right=-full.left;full.top=PIX.bh/2/u;full.bottom=-full.top;
+    full.updateProjectionMatrix();rt.viewport.set(-dx,-dy,PIX.bw,PIX.bh);lens=full;
+   }else{rt.viewport.set(0,0,bw,bh);lens=eye;}
+  }
+ }
+ function poseFrame(now){
+  const b=rig.b,t=st.t,walk=st.cur==='walk',hit=st.cur==='attack';
+  motion.rotation.set(0,0,0);motion.scale.setScalar(1);
+  motion.position.y=walk?Math.abs(Math.sin(t*12))*.08:0;
+  pose.vx=walk?TUNE.pSpeed:0;
+  pose.swingT=hit?Math.max(0,pose.swingDur-t):0;
+  sword.rotation.set(0,.35+Math.sin(now*3)*.05,0);
+  if(pose.swingT>0){
+   heroSwing(player,pose,t/pose.swingDur,false,now);
+   showUntil=now+.33;
+  }
+  const armed=now<showUntil&&st.cur!=='death';
+  if(hand)hand.visible=armed;
+  if(off)off.visible=false;
+  sword.visible=!hand&&armed;
+  const age=t-TUNE.hitAt;
+  arc.visible=hit&&age>=0&&age<.13;
+  if(arc.visible){
+   arc.position.set(0,.35,0);arc.rotation.set(0,actor.rotation.y-PI/2,0);
+   arc.scale.set(TUNE.reach,1,TUNE.reach);
+   arc.material.color.setHex(0x9ffcff);arc.material.opacity=(1-age/.13)*.85*(towerOn()?.76:1);
+  }
+  // The seven highlights on the blade trail are normally batched with room effects.
+  streak.visible=towerOn()&&pose.swingT>0;
+  if(streak.visible){
+   // Match the active batch, including the uncoloured trail when its first
+   // frame had no instances. Reading the buffer size leaves gameplay alone.
+   const batch=towerStage.batch,slots=batch?.instanceColor?.count??batch?.count??7;
+   for(let i=0;i<7;i++){
+    const a=actor.rotation.y+1.5*(pose.swingT/pose.swingDur-.5)-i*.14;
+    chip.position.set(Math.sin(a)*TUNE.reach,.42+i*.025,Math.cos(a)*TUNE.reach);
+    chip.scale.set(.22,.047,.058);chip.rotation.y=a;chip.updateMatrix();
+    streak.setMatrixAt(i,chip.matrix);streak.setColorAt(i,color.setHex(i>=slots?0:i<2?0xfff2c3:0x70f5ff));
+   }
+   streak.instanceMatrix.needsUpdate=streak.instanceColor.needsUpdate=true;
+  }
+  shadow.visible=b.rig.visible;
+  if(st.cur==='death'||(st.cur==='hurt'&&!towerOn()))return;
+  rig.hurt=st.cur==='hurt'?now-t:-1;
+  b.mat.uniforms.uFlash.value=0;
+  custAnim(pose,now,rig);
+ }
+ function draw(){
+  if(!rt){r.render(world,eye);return;}
+  r.setRenderTarget(rt);r.render(world,lens);r.setRenderTarget(null);r.render(post,PIX.cam);
+ }
+ return {room,equip,resize,poseFrame,draw,eye,actor,pieces};
+}
+
+const preview=makePlayView();
+function turntable(){return inGame?preview.actor:body.root;}
+function mode(game){
+ if(inGame===game)return;
+ vel=0;drag=null;
+ build(cur,label,game);
+}
+$('#vc-game').addEventListener('click',()=>mode(true));
+$('#vc-studio').addEventListener('click',()=>mode(false));
+$('#vc-size').addEventListener('click',()=>{
+ nativeSize=!nativeSize;$('#vc-size').setAttribute('aria-pressed',String(nativeSize));
+ $('#vc-size').textContent=nativeSize?'Enlarge':'Actual size';layout();
+});
 let body=null,cur=null,label={name:'',meta:''},ty=0,pads={t:8,b:10};
 const st={loop:'idle',cur:'idle',t:0,prev:null,pt:0,blend:1,bdur:0.16,burst:false,respawn:-1};
 /* whole CSS px per low-res pixel: the baseline fits about 64 x 56 low-res px (a person stays the same size);
@@ -7026,7 +7195,9 @@ const st={loop:'idle',cur:'idle',t:0,prev:null,pt:0,blend:1,bdur:0.16,burst:fals
 function layout(){
  const w=Math.floor(card.clientWidth),h=Math.floor(card.clientHeight);if(!w||!h)return;
  cv.style.width=w+'px';cv.style.height=h+'px';
- const hint=$('#vc-hint'),bar=$('#vc-anims'),pt=hint.offsetTop+hint.offsetHeight+4,pb=h-bar.offsetTop+4;
+ const tools=$('#vc-views'),hint=$('#vc-hint'),bar=$('#vc-anims');
+ const pt=tools.offsetTop+tools.offsetHeight+5,pb=h-Math.min(hint.offsetTop,bar.offsetTop)+4;
+ if(inGame){if(body)preview.resize(w,h,pt,pb);return;}
  let p=Math.min(h/128,w/112);
  if(body){const r=Math.max(body.r,4),needH=((body.h+Math.max(0,body.hoverY||0))*CE+2*r*SE)*PPU+8,needW=2*r*PPU*1.05+8;
   p=Math.min(p,(h-pt-pb)/needH,w/needW);}
@@ -7037,16 +7208,24 @@ function layout(){
 }
 if(window.ResizeObserver)new ResizeObserver(()=>{layout();if(body)fit(true,1);}).observe(card);
 function fit(snap,dt){
+ if(inGame)return;
  const tt=body.h/2-(pads.b-pads.t)/(2*PPU*CE);
  ty=snap?tt:lerp(ty,tt,Math.min(1,dt*6));
  const y=Math.round(ty*PPU*CE)/(PPU*CE);
  cam.position.copy(camDir).multiplyScalar(120);cam.position.y+=y;cam.lookAt(0,y,0);
 }
-function build(s,lab){
- const yaw=body?body.root.rotation.y:-0.35;
- burst.stop();if(body){unhighlight();if(body.selMat)body.selMat.dispose();scene.remove(body.root);disposeBody(body);}
- const art=towerOn()?TOWER:CRT;cur=art.normSettings(s);body=art.makeBody(cur);body.root.rotation.y=yaw;scene.add(body.root);
- px.setLine(body.line||LINE);
+function build(s,lab,game=inGame,reset=false){
+ const yaw=body&&!reset?turntable().rotation.y:ISO.yaw-.45;
+ inGame=game;
+ burst.stop();if(body){unhighlight();if(body.selMat)body.selMat.dispose();body.root.parent.remove(body.root);disposeBody(body);}
+ const art=towerOn()?TOWER:CRT;cur=art.normSettings(s);body=art.makeBody(cur);
+ burst=inGame?preview.pieces:studioBurst;
+ if(inGame)body=preview.equip(art,cur,body);
+ else{scene.add(body.root);px.setLine(body.line||LINE);}
+ turntable().rotation.y=yaw;
+ $('#vc-game').setAttribute('aria-pressed',String(inGame));
+ $('#vc-studio').setAttribute('aria-pressed',String(!inGame));
+ $('#vc-size').hidden=!inGame;
  label=lab||{name:'Custom',meta:'Custom'};
  if(st.cur==='attack'||st.cur==='hurt'||st.cur==='death'){st.cur=st.loop;st.t=0;}
  st.prev=null;st.blend=1;st.burst=false;st.respawn=-1;
@@ -7057,12 +7236,21 @@ function play(n){
  if(!body)return;burst.stop();body.rig.visible=true;body.pop.scale.setScalar(1);body.shadow.material.uniforms.uS.value=1;
  if(n==='idle'||n==='walk')st.loop=n;setCur(n);syncAnims();
 }
-function step(dt){
+function step(dt,now){
  st.t+=dt;st.pt+=dt;st.blend=Math.min(1,st.blend+dt/st.bdur);
- if(DUR[st.cur]&&st.t>=DUR[st.cur]){setCur(st.loop);syncAnims();}
+ const duration=inGame&&st.cur==='attack'?TUNE.swing[0]+.33:inGame&&towerOn()&&st.cur==='hurt'?.22:DUR[st.cur];
+ if(duration&&st.t>=duration){setCur(st.loop);syncAnims();}
+ if(inGame&&st.cur!=='death'&&(st.cur!=='hurt'||towerOn())){preview.poseFrame(now);return;}
  const sh=body.shadow.material.uniforms.uS;
  if(st.cur==='death'){
-  if(!st.burst&&st.t>=0.18){burst.start(body);st.burst=true;}
+  if(!st.burst&&st.t>=0.18){
+   if(inGame)body.root.parent.updateWorldMatrix(true,false);
+   const parent=body.root.parent;
+   if(inGame){parent.remove(body.root);body.root.rotation.y=turntable().rotation.y;}
+   burst.start(body);
+   if(inGame){body.root.rotation.y=0;parent.add(body.root);}
+   st.burst=true;
+  }
   if(burst.active)burst.step(dt);
   sh.value=st.burst?Math.max(0,1-(st.t-0.18)/0.4):1;
   if(st.t>=2.75&&st.respawn<0){burst.stop();body.rig.visible=true;st.respawn=0;}
@@ -7075,13 +7263,14 @@ function step(dt){
  if(st.cur==='hurt'){const t=st.t;fl=(t<0.07||(t>0.14&&t<0.21))?1:0;u.uFlashC.value.setHex(t<0.1?0xffffff:0xff4050);}
  else if(st.cur==='death'&&st.t<0.18){fl=st.t<0.09?1:0.55;u.uFlashC.value.setHex(0xffffff);}
  u.uFlash.value=fl;
+ if(inGame)preview.poseFrame(now);
 }
 
 /* ---------- drag to spin ---------- */
 let drag=null,vel=0;
 cv.addEventListener('pointerdown',e=>{const now=performance.now();drag={x:e.clientX,t:now,sx:e.clientX,sy:e.clientY,t0:now};vel=0;try{cv.setPointerCapture(e.pointerId);}catch(_){}$('#vc-hint').style.opacity=0;});
 cv.addEventListener('pointermove',e=>{if(!drag||!body)return;const now=performance.now(),d=(e.clientX-drag.x)*0.012,dt=Math.max(8,now-drag.t)/1000;
- body.root.rotation.y+=d;vel=0.5*vel+0.5*(d/dt);drag.x=e.clientX;drag.t=now;});
+ turntable().rotation.y+=d;vel=0.5*vel+0.5*(d/dt);drag.x=e.clientX;drag.t=now;});
 const endDrag=()=>{if(drag&&performance.now()-drag.t>90)vel=0;drag=null;};
 cv.addEventListener('pointerup',e=>{const d=drag;endDrag();if(d&&Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<8&&performance.now()-d.t0<450){vel=0;pickAt(e.clientX,e.clientY);}});cv.addEventListener('pointercancel',endDrag);
 
@@ -7090,7 +7279,7 @@ const ray=new T.Raycaster(),ndc=new T.Vector2();
 function pickAt(cx,cy){
  if(!body||!body.rig.visible)return null;const r=cv.getBoundingClientRect();
  ndc.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);
- body.root.updateMatrixWorld(true);ray.setFromCamera(ndc,cam);
+ body.root.updateWorldMatrix(true,true);ray.setFromCamera(ndc,inGame?preview.eye:cam);
  for(const h of ray.intersectObjects(body.parts.filter(m=>m.visible),false)){const k=partCat(h.object);if(k){ui.pcat=k;showTab('shape');drawPartUI();highlight();return k;}}
  return null;
 }
@@ -7150,7 +7339,7 @@ function drawSelects(){
 function syncUI(){
  const P=PLANS[cur.plan],tier=cur.tier!=='normal'&&label.meta!==TIERS[cur.tier].n?' · '+TIERS[cur.tier].n:'';
  $('#vc-cname').textContent=label.name;
- $('#vc-cmeta').textContent=(label.meta?label.meta+' · ':'')+kname(cur.plan,cur.kind)+' · '+Math.round(body.h*PPU)+' px'+tier;
+ $('#vc-cmeta').textContent=(label.meta?label.meta+' · ':'')+kname(cur.plan,cur.kind)+(inGame?'':' · '+Math.round(body.h*PPU)+' px')+tier;
  $('#vc-count').textContent=(label.preset!=null?label.preset+1:'–')+' / '+gallery().length;
  if(label.preset!=null)ui.group=gallery()[label.preset].group;
  drawPresets();
@@ -7210,13 +7399,18 @@ if(INIT)build(INIT,{name:'Your hero',meta:'Custom'});else goPreset(0);
 let last=performance.now();
 function frame(now){
  const dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;
- if(body){if(!drag&&Math.abs(vel)>0.001){body.root.rotation.y+=vel*dt;vel*=Math.exp(-3.5*dt);}step(dt);fit(false,dt);
+ if(body){if(!drag&&Math.abs(vel)>0.001){turntable().rotation.y+=vel*dt;vel*=Math.exp(-3.5*dt);}step(dt,now/1000);fit(false,dt);
   if(hl){const e=(now-hl.t)/900;if(e>=1||hl.b!==body)unhighlight();else hl.b.selMat.uniforms.uFlash.value=.5*Math.abs(Math.sin(e*PI*2));}}
- px.render(scene,cam);if(OPEN.on)requestAnimationFrame(frame);else OPEN.run=false;
+ if(inGame)preview.draw();else px.render(scene,cam);
+ if(OPEN.on)requestAnimationFrame(frame);else OPEN.run=false;
 }
 
-return {load:(s,lab)=>build(s,lab),get cur(){return cur;},layout:()=>{layout();if(body)fit(true,1);},
- start(){if(!OPEN.run){OPEN.run=true;last=performance.now();requestAnimationFrame(frame);}}};
+return {load(s,lab){
+ nativeSize=false;vel=0;drag=null;st.loop=st.cur='idle';st.t=0;
+ $('#vc-size').setAttribute('aria-pressed','false');$('#vc-size').textContent='Actual size';
+ build(s,lab,true,true);
+},get cur(){return cur;},layout:()=>{layout();if(body)fit(true,1);},
+ start(){preview.room();if(!OPEN.run){OPEN.run=true;last=performance.now();requestAnimationFrame(frame);}}};
 
 }
 return {
