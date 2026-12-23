@@ -141,7 +141,7 @@ const HELP = `window.RL = (() => {
   /* ---------- 3. Restructuring and Insider Information on a real map ---------- */
   const m1 = J(`const o = {}; localStorage.setItem('bbi_route', 'map');
     let R = null, seed = 0;
-    for (seed = 1; seed < 80; seed++) { R = CampaignMap.forGame({ runId: 'rl' + seed, seed, wins: 4 }); if (R.cm.map.extras.lounge) break; }
+    for (seed = 1; seed < 80; seed++) { R = CampaignMap.forGame({ runId: 'rl' + seed, seed, wins: 4 }); const N = R.cm.map.nodes, L = R.cm.map.extras.lounge; if (L && N[L].next.some(t => N[t].next.some(u => N[u].kind === 'stretch' || N[u].next.some(v => N[v].kind === 'stretch')))) break; }
     routeRun(1, R); if (g.ui === 'pick') choose(0); g.trans = 0;
     const M0 = g.route.cm.map, Lid = M0.extras.lounge, li = g.route.stops.findIndex(S => S.id === Lid);
     rlSet(RndLounge.grantPass(rl(), 'test').s);

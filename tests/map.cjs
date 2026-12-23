@@ -151,8 +151,16 @@ const HELP = `window.MT = (() => {
     const o = { shown: !box.classList.contains('hidden'), nodes: svg ? svg.querySelectorAll('.cmn').length : 0, want: Object.keys(g.route.cm.map.nodes).length,
       info: $('pmInfo').textContent, head: $('pmHead').textContent };
     resumeGame();
+    /* the map in view (V, Dec 23): a button for the whole run, a small map while the way on is open, the full map on M, shut by M, Esc or Back */
+    const key = c => document.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })), shown = () => !$('mapView').classList.contains('hidden');
+    updateHud(); o.view = { btn: !$('mapBtn').hidden, mini: !!$('mapBtn').querySelector('svg') };
+    key('KeyM'); o.view.open = shown() && g.mode === 'pause' && $('pause').classList.contains('hidden'); o.view.nodes = $('mpkMap').querySelectorAll('.mn').length; o.view.opts = $('mpkMap').querySelectorAll('.mn.opt').length;
+    key('KeyM'); o.view.m = !shown() && g.mode === 'play'; key('KeyM'); key('Escape'); o.view.esc = !shown() && g.mode === 'play'; $('mapBtn').click(); o.view.click = shown(); $('mpkBack').click(); o.view.back = !shown() && g.mode === 'play';
     localStorage.setItem('bbi_route', 'classic'); startGame(1); MT.settleUi(); pauseGame(); o.hiddenClassic = $('pauseMap').classList.contains('hidden'); resumeGame();
+    updateHud(); o.view.classic = !$('mapBtn').hidden;
     return o;`);
+  check("the map is in view: a button, a small map at the hub, the full map on M, closed by M, Esc or Back; none of it in a crossroads run",
+    pz.view.btn && pz.view.mini && pz.view.open && pz.view.nodes >= pz.want && pz.view.opts === 3 && pz.view.m && pz.view.esc && pz.view.click && pz.view.back && !pz.view.classic, pz.view);
   check("pause shows the map in a map run, and not in a crossroads run", pz.shown && pz.nodes === pz.want && /Next:/.test(pz.info) && /8 ASSIGNMENTS/.test(pz.head) && /5 MANAGERS/.test(pz.head) && /4 DIRECTORS/.test(pz.head) && /Next fight: Manager/.test(pz.info) && pz.hiddenClassic, pz);
 
   /* 6. Task 10: doors name Assignments, Managers, Directors and the Chief Executive, preview the next opponents, and a door

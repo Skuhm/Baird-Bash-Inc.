@@ -222,25 +222,31 @@ test('multi-run clue: one memo per run, the fixed code opens on any seed for a p
   }
 });
 
-test('Crossroads: mundane by default and as fallback, variants unlock and evolve across runs, cycling includes the mundane one', () => {
+test('Crossroads: the plain one by default; versions open by discovery, exploration and progression, evolve across runs, and are drawn at random', () => {
+  const ids = (P, prog) => X.crossOpen(P, prog);
   let P = X.blank();
-  assert.deepStrictEqual(X.variants(P).filter(v => v.unlocked).map(v => v.id), ['mundane']);
-  assert.strictEqual(X.crossPick(P), 'mundane');
+  assert.deepStrictEqual(ids(P), ['mundane']);
+  assert.deepStrictEqual(ids(P, { dir: 1 }), ['mundane', 'hr'], 'progression: the first Director beaten opens HR');
+  assert.deepStrictEqual(ids(X.addMemo(X.blank(), 0)), ['mundane', 'records'], 'discovery opens Records');
+  assert.deepStrictEqual(ids(X.envDone(X.blank(), 'vent')), ['mundane', 'maintenance'], 'exploration opens Maintenance');
   P = X.rescue(P, { z: 'crucible', vi: 3, sp: 'yokai', job: 'firefighting', run: 'a' });
   P = X.rescue(P, { z: 'crucible', vi: 3, sp: 'yokai', job: 'firefighting', run: 'a' });
   assert.strictEqual(P.rescued.length, 1, 'one rescue per employee per run');
-  P = X.crossNext(P); assert.strictEqual(X.crossPick(P), 'hr');
-  const l1 = X.crossLook(P);
+  assert.deepStrictEqual(ids(P), ['mundane', 'hr'], 'a rescue still opens HR');
+  const l1 = X.crossLook(P, 'hr');
   P = X.rescue(P, { z: 'swarm', vi: 1, sp: 'employee', run: 'b' });
-  const l2 = X.crossLook(P);
+  const l2 = X.crossLook(P, 'hr');
   assert.ok(l2.level > l1.level && l2.staff.length === 2, 'HR grows with each rescue');
   P = X.envDone(P, 'lamp'); P = X.discover(P, 'link', 'c').profile;
-  assert.deepStrictEqual(X.variants(P).filter(v => v.unlocked).map(v => v.id), ['mundane', 'records', 'maintenance', 'hr']);
-  const seen = new Set(); for (let i = 0; i < 4; i++) { P = X.crossNext(P); seen.add(X.crossPick(P)); }
-  assert.strictEqual(seen.size, 4, 'every unlocked variant and the mundane Crossroads in turn');
-  const lost = X.clean(Object.assign({}, P, { rescued: [], cross: { pick: 'hr' } }));
-  assert.strictEqual(X.crossPick(lost), 'mundane', 'a pick that is no longer unlocked falls back to the mundane Crossroads');
-  const m0 = X.crossLook(X.clean({ env: { lamp: 1 }, cross: { pick: 'maintenance' } })), m1 = X.crossLook(X.clean({ env: { lamp: 2, vent: 1, lift: 1 }, cross: { pick: 'maintenance' } }));
+  assert.deepStrictEqual(ids(P), ['mundane', 'records', 'maintenance', 'hr']);
+  const n = {}; for (let i = 0; i < 4000; i++) { const k = X.crossRoll(ids(P), 's' + i, ''); n[k] = (n[k] || 0) + 1; assert.strictEqual(X.crossRoll(ids(P), 's' + i, ''), k, 'the same seed draws the same version'); }
+  for (const k of ['records', 'maintenance', 'hr']) assert.ok(n[k] > n.mundane * 1.5, 'a special version is likelier than the plain one');
+  assert.ok(n.mundane > 300, 'the plain one still turns up');
+  let again = 0; for (let i = 0; i < 4000; i++) if (X.crossRoll(ids(P), 's' + i, 'hr') === 'hr') again++;
+  assert.ok(again < n.hr * 0.8, 'the last one shown is less likely');
+  for (let i = 0; i < 100; i++) assert.strictEqual(X.crossRoll(['mundane'], i, 'mundane'), 'mundane', 'nothing open: always the plain one');
+  assert.strictEqual(X.crossLook(P, 'nowhere').id, 'mundane');
+  const m0 = X.crossLook(X.clean({ env: { lamp: 1 } }), 'maintenance'), m1 = X.crossLook(X.clean({ env: { lamp: 2, vent: 1, lift: 1 } }), 'maintenance');
   assert.ok(m1.lamps > m0.lamps && m1.lift && !m0.lift, 'Maintenance lights more lamps and shows the fixed lift');
 });
 

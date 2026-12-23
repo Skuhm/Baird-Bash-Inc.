@@ -114,7 +114,7 @@ const HELP = `window.ST = (() => {
 
   /* 2. the dark lamp (observation, accessible) -> Hidden Connection, then the run goes on to the end */
   let lamp = null;
-  for (let t = 0; t < 12 && !lamp; t++) {
+  for (let t = 0; t < 40 && !lamp; t++) {
     const r = J(`const cm = ST.newMapRun(2), q = cm.map.sx.puzzles.link; if (!q) return { skip: 1 };
       const e = cm.map.sx.edges.find(x => x.sid === 'link');
       if (!ST.goTo(q.host)) return { err: 'could not reach the host', host: q.host };
@@ -139,7 +139,7 @@ const HELP = `window.ST = (() => {
 
   /* 3. the glint (observation) -> Hidden Node: Lost & Found, opened through Task 11's pass */
   let lost = null;
-  for (let t = 0; t < 12 && !lost; t++) {
+  for (let t = 0; t < 40 && !lost; t++) {
     const r = J(`const cm = ST.newMapRun(3), q = cm.map.sx.puzzles.lost; if (!q) return { skip: 1 };
       if (!ST.goTo(q.host)) return { err: 'host' };
       if (!ST.toRoom(q.room)) return { skip: 1, why: 'room', room: q.room };
@@ -167,7 +167,7 @@ const HELP = `window.ST = (() => {
 
   /* 4. the vent (interaction) -> Secret Detour: one bonus Room, then back to the host's own choices */
   let vent = null;
-  for (let t = 0; t < 12 && !vent; t++) {
+  for (let t = 0; t < 40 && !vent; t++) {
     const r = J(`const cm = ST.newMapRun(1), q = cm.map.sx.puzzles.vent; if (!q) return { skip: 1 };
       if (!ST.goTo(q.host)) return { err: 'host' };
       if (!ST.toRoom(q.room)) return { skip: 1, why: 'room' };
@@ -191,15 +191,16 @@ const HELP = `window.ST = (() => {
     vent && vent.mode === "win" && vent.cleared === vent.stretches && vent.detours === 1, vent);
 
   /* 5. the service lift (execution) -> Assignment shortcut. At zero victories its explicit gate keeps it shut */
-  const gate = J(`for (let t = 0; t < 12; t++) {
-      const cm = ST.newMapRun(0), q = cm.map.sx.puzzles.lift; if (!q) continue;
+  const gate = J(`for (let t = 0; t < 60; t++) {
+      const cm = ST.newMapRun(2), q = cm.map.sx.puzzles.lift; if (!q) continue;   /* a map with no victory places no lift since its Assignments come first (V, Dec 23): the gate is read on this one */
       if (!ST.goTo(q.host)) return { err: 'host' };
+      g.route.cm.map.bracket.wins = 0;
       for (const u of q.pads) { ST.at(u[0] * (W - 1.4), u[1] * (D - 1.4), 3); ST.off(); }
       return { open: secOpen('lift'), banner: $('banner').textContent, door: !!g.secDoor };
     } return { skip: 1 };`);
   check("lift: at zero victories the gate holds, whoever knows the buttons (out of order)", gate && !gate.open && !gate.door && /OUT OF ORDER|LOCKED/.test(gate.banner), gate);
   let lift = null;
-  for (let t = 0; t < 12 && !lift; t++) {
+  for (let t = 0; t < 40 && !lift; t++) {
     const r = J(`const cm = ST.newMapRun(2), q = cm.map.sx.puzzles.lift; if (!q) return { skip: 1 };
       const e = cm.map.sx.edges.find(x => x.sid === 'lift');
       if (!ST.goTo(q.host)) return { err: 'host' };
@@ -238,7 +239,7 @@ const HELP = `window.ST = (() => {
   /* 6. the dials (multi-run clue, obscure) -> Hidden Replacement, solved by a fresh profile that knows the code */
   ev(`META.disc = CampaignSecrets.blank(); saveMeta(); 'ok'`);
   let dials = null;
-  for (let t = 0; t < 8 && !dials; t++) {
+  for (let t = 0; t < 30 && !dials; t++) {
     const r = J(`const cm = ST.newMapRun(1), q = cm.map.sx.puzzles.dials; if (!q) return { skip: 1 };
       const rp = cm.map.sx.replace[0], i = g.route.stops.findIndex(s => s.id === rp.node), z0 = g.route.stops[i].z;
       const code = CampaignSecrets.PUZZLES.dials.code;
@@ -259,8 +260,8 @@ const HELP = `window.ST = (() => {
 
   /* 7. discovery kept after a defeat; the same solution on a changed seed with no clue read; the hint on later maps */
   const kept = J(`META.disc = CampaignSecrets.blank(); saveMeta();
-    for (let t = 0; t < 12; t++) {
-      const cm = ST.newMapRun(1), q = cm.map.sx.puzzles.link; if (!q) continue;
+    for (let t = 0; t < 60; t++) {
+      const cm = ST.newMapRun(2), q = cm.map.sx.puzzles.link; if (!q) continue;
       if (!ST.goTo(q.host)) return { err: 'host' };
       const L = HUB_LAMPS[q.lamp]; ST.at(L.x + 0.3, L.z, Math.ceil(1.2 / STEP));
       const open = secOpen('link');
@@ -269,8 +270,8 @@ const HELP = `window.ST = (() => {
       return { open, mode: g.mode, found: !!META.disc.found.link, savedFound: !!(saved.disc && saved.disc.found && saved.disc.found.link), env: META.disc.env };
     } return { skip: 1 };`);
   check("discovery is kept after the run is lost (saved the moment the lamp came on)", kept && kept.open && kept.mode === "lose" && kept.found && kept.savedFound && kept.env.lamp >= 1, kept);
-  const again = J(`for (let t = 0; t < 12; t++) {
-      const cm = ST.newMapRun(1), q = cm.map.sx.puzzles.link; if (!q) continue;
+  const again = J(`for (let t = 0; t < 60; t++) {
+      const cm = ST.newMapRun(2), q = cm.map.sx.puzzles.link; if (!q) continue;
       const hint = mapInfo(q.host);
       if (!ST.goTo(q.host)) return { err: 'host' };
       const L = HUB_LAMPS[q.lamp]; ST.at(L.x + 0.3, L.z, Math.ceil(1.2 / STEP));
@@ -281,7 +282,7 @@ const HELP = `window.ST = (() => {
 
   /* 8. Proficiency: the lift solved on three separate runs opens on arrival from then on (past its gate only) */
   const pro = J(`META.disc = CampaignSecrets.blank(); saveMeta(); let solved = 0;
-    for (let t = 0; t < 20 && solved < 3; t++) {
+    for (let t = 0; t < 60 && solved < 3; t++) {
       const cm = ST.newMapRun(2), q = cm.map.sx.puzzles.lift; if (!q) continue;
       if (cm.run.sx.open.length) return { err: 'opened before Proficiency', open: cm.run.sx.open };
       if (!ST.goTo(q.host)) continue;
@@ -290,8 +291,8 @@ const HELP = `window.ST = (() => {
     }
     const st = CampaignSecrets.stage(META.disc, 'lift');
     let opened = null, door = null, locked = null;
-    for (let t = 0; t < 12; t++) { const cm = ST.newMapRun(2); if (!cm.map.sx.puzzles.lift) continue; opened = cm.run.sx.open.slice(); if (ST.goTo(cm.map.sx.puzzles.lift.host)) door = !!g.secDoor; break; }
-    for (let t = 0; t < 12; t++) { const cm = ST.newMapRun(0); if (!cm.map.sx.puzzles.lift) continue; locked = cm.run.sx.open.slice(); break; }
+    for (let t = 0; t < 60; t++) { const cm = ST.newMapRun(2); if (!cm.map.sx.puzzles.lift) continue; opened = cm.run.sx.open.slice(); if (ST.goTo(cm.map.sx.puzzles.lift.host)) door = !!g.secDoor; break; }
+    for (let t = 0; t < 60; t++) { const cm = ST.newMapRun(0); locked = cm.run.sx.open.slice(); break; }
     return { solved, st, opened, door, locked, runs: (META.disc.runs.lift || []).length };`);
   check("Proficiency: three separate runs teach the lift; the next run opens it on arrival with its door waiting; never past the gate",
     pro && pro.solved === 3 && (pro.st === "proficiency" || pro.st === "mastery") && pro.opened && pro.opened.includes("lift") && pro.door && pro.locked && !pro.locked.includes("lift"), pro);
@@ -308,7 +309,7 @@ const HELP = `window.ST = (() => {
 
   /* 10. a rescue in an Assignment's Room: win it, walk to them; HR keeps them */
   let res = null;
-  for (let t = 0; t < 16 && !res; t++) {
+  for (let t = 0; t < 40 && !res; t++) {
     const r = J(`META.disc = CampaignSecrets.blank(); saveMeta();
       const cm = ST.newMapRun(1), H = CampaignSecrets.hash;
       const S = g.route.stops.find(s => s.t === 'stretch' && s.z !== 'plunge' && s.z !== 'drum' && H('r:' + s.id + ':' + (s.seed >>> 0) + ':p') % 100 < SEC.rescueP);
@@ -325,38 +326,59 @@ const HELP = `window.ST = (() => {
   }
   check("rescue: a stuck employee waits until the Room is won, then is rescued by walking over; HR unlocks", res && res.early === 0 && res.after === 1 && res.who && res.hr, res);
 
-  /* 11. the Crossroads: mundane by default; variants after unlocks; the switch; mundane fallback; evolution; exits untouched; saved */
-  const cross = J(`META.disc = CampaignSecrets.blank(); saveMeta();
-    localStorage.setItem('bbi_route', 'classic'); startGame(1); ST.settleUi();   /* the crossroads campaign (Route: Classic; the solo default is the map since Audit 2 P0) */
-    const plain = { kids: secHG.children.length, doors: g.doors.map(d => d.kind + (d.area || '')).join(), signs: g.signs.length };
+  /* 11. the Crossroads (V, Dec 23): the plain one at the start; a run comes back to one of the open versions at random after every Director and
+     some Managers; no pick, no shop, no map stop; the gates are the next stops; a resumed run comes back to the same one */
+  const cross = J(`META.disc = CampaignSecrets.blank(); META.risk.beat = []; saveMeta();
+    const npcs = () => secHG.children.filter(m => m.userData && m.userData.vc).length, o = { back: [], kinds: {}, looks: {}, shops: 0, counted: 0, bad: [] };
+    ST.newMapRun(0); o.open = { kind: crossKind(), gates: g.doors.length, shop: crossShop() };
+    /* beat a fight of the given kind, then take the way on */
+    const fight = (kind, seed) => {
+      const cm = ST.newMapRun(0), row = cm.map.fightRows.find(r => cm.map.nodes[r[0]].kind === kind); if (!ST.goTo(row[0])) return null;
+      ST.winRoom(); for (let i = 0; i < 1800 && !g.rdoors && !crossReturn(); i++) ST.drive(1);
+      const due = crossDue(g.route.at), ds = (g.rdoors || []).map(d => d.kind);
+      if (g.rdoors) { const d = g.rdoors.find(d => d.kind === 'cross'); if (d) { takeDoor(d); ST.settle(); } }
+      return { due, ds, at: g.route.at, back: crossReturn() && g.scene === 'hub' };
+    };
+    const before = () => ({ at: g.route.at, done: g.route.done.length, run: JSON.stringify(g.route.cm.run) });
+    const a = fight('main'); o.main = a;
+    if (a && a.back) {
+      const b = before(), nx = stopNextOf(g.route, g.route.at);
+      o.gates = g.doors.map(d => d.stop).join() === nx.join() && gates.filter(x => x.open).length === nx.length;
+      o.near = g.p.z + D; ST.at(STALL.x, STALL.z, 3); o.stall = g.ui || 'none'; o.sign = g.signs.some(s => s.el.classList.contains('shop'));
+      const kind0 = crossKind();
+      runAuto(true); const ck = JSON.parse(localStorage.getItem('bbi_run'));
+      g.route.cx.k = 'hr'; runAuto(true); toMenu(); o.resumed = runResume() && { stage: g.stage, kind: crossKind(), at: g.route.at, gates: g.doors.length };
+      g.route.cx.k = kind0;
+      ST.at(g.doors[0].x, -D - 0.8, 4); ST.settle(); o.left = g.route.at !== b.at && !crossReturn(); o.same = g.route.done.length === b.done;
+    }
+    /* versions: only the open ones, whatever the seed */
+    const roll = ids => { const S = new Set(); for (let i = 0; i < 200; i++) S.add(CampaignSecrets.crossRoll(ids, 'm' + i, '')); return [...S].sort().join(); };
+    o.none = roll(['mundane']); o.all = roll(['mundane', 'records', 'maintenance', 'hr']); o.two = roll(['mundane', 'records']);
     let d = CampaignSecrets.blank();
-    d = CampaignSecrets.rescue(d, { z: 'crucible', vi: 2, sp: 'yokai', job: 'firefighting', run: 'a' });
-    d = CampaignSecrets.rescue(d, { z: 'swarm', vi: 4, sp: 'employee', run: 'b' });
-    d = CampaignSecrets.envDone(d, 'lamp'); d = CampaignSecrets.addMemo(d, 0); d.cross.pick = 'hr';
-    META.disc = d; saveMeta();
-    startGame(1); ST.settleUi();
-    const hr = { npcs: secHG.children.filter(m => m.userData && m.userData.vc).length, doors: JSON.stringify(g.doors), pick: CampaignSecrets.crossPick(META.disc), gates: gates.filter(x => x.open).length };
-    const picks = [];
-    for (let i = 0; i < 4; i++) { ST.at(SEC_SWITCH[0], SEC_SWITCH[1], 2); ST.off(); picks.push(CampaignSecrets.crossPick(META.disc)); }
-    hr.same = JSON.stringify(g.doors) === hr.doors && gates.filter(x => x.open).length === hr.gates && g.stage === 'cross';
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY)).disc.cross.pick;
-    META.disc = CampaignSecrets.rescue(META.disc, { z: 'vault', vi: 1, run: 'c' }); META.disc.cross.pick = 'hr'; saveMeta();
-    startGame(1); ST.settleUi();
-    const hr2 = secHG.children.filter(m => m.userData && m.userData.vc).length;
-    const stage0 = g.stage, gd = g.doors[0], gx = gd.x;
-    ST.at(gx, -D - 0.8, 4); ST.settle();
-    const left = g.stage !== stage0 || g.scene !== 'hub';
-    /* a map run's opening hub is the Crossroads too, with the same exits */
-    const cm = ST.newMapRun(0), mapHub = { scene: g.scene, gates: g.doors.length, kids: secHG.children.length > 0 };
-    META.disc = CampaignSecrets.clean(Object.assign({}, META.disc, { rescued: [], cross: { pick: 'hr' } })); saveMeta();
-    const fallback = CampaignSecrets.crossPick(META.disc);
-    return { plain, hr, picks, saved, hr2, left, mapHub, fallback };`);
-  check("Crossroads: a new profile sees the mundane gateway, no switch and no extra dressing", cross && cross.plain.kids === 0, cross && cross.plain);
-  check("Crossroads: unlocked variants show (HR with each rescued employee), the switch cycles through them and the mundane one, the pick is saved",
-    cross && cross.hr.pick === "hr" && cross.hr.npcs === 2 && new Set(cross.picks).size === 4 && cross.picks.includes("mundane") && cross.saved === cross.picks[3], cross && { hr: cross.hr, picks: cross.picks, saved: cross.saved });
-  check("Crossroads: HR grows across runs; the gates are the same and you can leave at once; a map run's opening hub dresses the same way",
-    cross && cross.hr2 === 3 && cross.hr.same && cross.left && cross.mapHub.scene === "hub" && cross.mapHub.gates === 3 && cross.mapHub.kids, cross && { hr2: cross.hr2, left: cross.left, mapHub: cross.mapHub });
-  check("Crossroads: a variant that is no longer unlocked falls back to the mundane one", cross && cross.fallback === "mundane", cross && cross.fallback);
+    for (const z of ['crucible', 'swarm']) d = CampaignSecrets.rescue(d, { z, vi: 2, sp: 'yokai', run: z });
+    d = CampaignSecrets.envDone(d, 'lamp'); d = CampaignSecrets.addMemo(d, 0); META.disc = d; saveMeta();
+    fight('main');
+    if (crossReturn()) for (const size of [1, 4]) { bigN = size; for (const k of ['mundane', 'records', 'maintenance', 'hr']) {
+      g.route.cx = { at: g.route.at, k, n: 1 }; crossGo(); render();
+      const P = crossPlanNow(); o.looks[k + size] = [crossSkin() ? crossSkin().base : 0, P.solid.length, npcs()];
+      /* nothing solid stands on the way from where you arrive to any gate, and walking there works */
+      for (const gt of g.doors) { const q = { x: g.p.x, z: g.p.z }; let n = 0; const via = k === 'maintenance' ? [[(gt.x < 0 ? -1 : 1) * 2, -D + 5.15]] : []; while (q.z > -D + 0.6 && n++ < 900) { if (via.length && q.z < via[0][1] + 0.3) via.shift(); const aim = via[0] || [gt.x, -D], tx = aim[0] - q.x, tz = aim[1] - q.z, l = Math.hypot(tx, tz); q.x += tx / l * 0.09; q.z += tz / l * 0.09; hubOut(q, TUNE.pR); } if (n >= 900) o.bad.push([k, size, gt.x, q]); }
+      for (const s of P.solid) if (Math.abs(s.x) + (s.w || s.r) > W || Math.abs(s.z) + (s.d || s.r) > D) o.bad.push([k, size, 'out', s]);
+    } }
+    META.disc = CampaignSecrets.rescue(META.disc, { z: 'vault', vi: 1, run: 'c' }); g.route.cx.k = 'hr'; crossGo(); o.hr3 = npcs();
+    META.disc = CampaignSecrets.blank(); META.risk.beat = ['main:crawl']; o.prog = CampaignSecrets.crossOpen(META.disc, { dir: crossDirs() }).join(); META.risk.beat = [];
+    /* how often a Manager leads back */
+    let due = 0, all = 0; for (let i = 0; i < 40; i++) { const cm = ST.newMapRun(0); g.route.stops.forEach((S, k) => { if (S.t === 'mini') { all++; if (crossDue(k)) due++; } if (S.t === 'boss' && !crossDue(k)) o.bad.push('director'); if (S.t !== 'mini' && S.t !== 'boss' && crossDue(k)) o.bad.push(S.t); }); }
+    o.share = due / all; META.disc = d; saveMeta();
+    return o;`);
+  check("Crossroads: a run starts at the plain one, with its shop and three gates", cross && cross.open.kind === "mundane" && cross.open.gates === 3 && cross.open.shop, cross && cross.open);
+  check("Crossroads: beating a Director leads back to it by one door; its gates are the next stops, no shop stands there and it opens a few steps from the gates",
+    cross && cross.main && cross.main.due && cross.main.ds.includes("cross") && !cross.main.ds.includes("stop") && cross.main.back && cross.gates && cross.stall === "none" && !cross.sign && cross.near < 11, cross && { main: cross.main, gates: cross.gates, stall: cross.stall, near: cross.near });
+  check("Crossroads: it counts as no stop, and a resumed run comes back to the same version", cross && cross.left && cross.same && cross.resumed && cross.resumed.stage === "crossroads" && cross.resumed.kind === "hr", cross && { left: cross.left, same: cross.same, resumed: cross.resumed });
+  check("Crossroads: only versions the profile has opened turn up, and every open one does", cross && cross.none === "mundane" && cross.two === "mundane,records" && cross.all === "hr,maintenance,mundane,records", cross && [cross.none, cross.two, cross.all]);
+  check("Crossroads: each version has its own floor and furniture at both hub sizes, with a clear way to every gate", cross && !cross.bad.length && new Set(["mundane4", "records4", "maintenance4", "hr4"].map((k) => JSON.stringify(cross.looks[k]))).size === 4, cross && { looks: cross.looks, bad: cross.bad.slice(0, 6) });
+  check("Crossroads: HR grows with each rescue, and beating a first Director opens it too", cross && cross.looks.hr4[2] === 3 && cross.hr3 === 4 && cross.prog === "mundane,hr", cross && [cross.looks.hr4, cross.hr3, cross.prog]);
+  check("Crossroads: about half the Managers lead back, every Director does, nothing else", cross && cross.share > 0.35 && cross.share < 0.65, cross && cross.share);
 
   /* 12. an old save without a discovery profile; a co-op twin builds the same overlay */
   const old = J(`const d = JSON.parse(localStorage.getItem(SAVE_KEY)); delete d.disc; d.total = META.total; d.wk.rev = (META.wk.rev | 0) + 5;

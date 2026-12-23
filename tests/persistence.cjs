@@ -21,7 +21,7 @@ async function page(label, local) {
 const store = (p) => JSON.parse(p.ev("JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])))"));
 const READ = `const D = META.disc, P = META.pf, M = META.mys;
   return { env: Object.assign({}, D.env), rescued: D.rescued.length, sp: D.rescued.map(r => r.sp + ':' + (r.job || '-')), memo: D.memo.slice(), found: Object.keys(D.found),
-    cross: CampaignSecrets.crossPick(D), stage: P.reg.stage, clues: Object.keys(P.cons.found).sort(), mys: !!(M && M.disc && M.disc.elevator), total: META.total };`;
+    cross: CampaignSecrets.crossOpen(D, { dir: 0 }).join(), stage: P.reg.stage, clues: Object.keys(P.cons.found).sort(), mys: !!(M && M.disc && M.disc.elevator), total: META.total };`;
 
 (async () => {
   /* 1. written as they happen; Quit and a reload keep them */
@@ -35,13 +35,12 @@ const READ = `const D = META.disc, P = META.pf, M = META.mys;
     pfSave(d => { d.reg.stage = 2; d.reg.met = 2; return d; });                                          // the custodian, stage 2
     pfSave(d => Personnel.clueFind(Personnel.clueFind(d, 0, 'r-old').prof, 1, String(g.runId)).prof);   // linked clues across runs
     META.mys = Mystery.normProf({ disc: { elevator: 1 } }); mysSaveProf();                                // a Mystery find
-    discSave(d => CampaignSecrets.crossNext(d));                                                         // the Crossroads variant picked
     g.p.hp = 0; g.p.dead = true; g.deadT = 0; for (let i = 0; i < 30 && g.mode === 'play'; i++) update(1 / 60);   // ... and the run is lost
     const lost = g.mode;
     toMenu();
     ${READ.replace("return {", "return { lost,")}`);
-  check("in a run: a repair, a rescue, a memo, a discovery, the custodian's stage, a second clue, a Mystery find and the Crossroads pick are written",
-    a.env.lamp === 1 && a.rescued === 1 && a.memo.indexOf(0) >= 0 && a.found.length === 1 && a.stage === 2 && a.clues.join() === "0,1" && a.mys && a.cross !== "mundane", a);
+  check("in a run: a repair, a rescue, a memo, a discovery, the custodian's stage, a second clue, a Mystery find and the Crossroads versions they open are written",
+    a.env.lamp === 1 && a.rescued === 1 && a.memo.indexOf(0) >= 0 && a.found.length === 1 && a.stage === 2 && a.clues.join() === "0,1" && a.mys && a.cross === "mundane,records,maintenance,hr", a);
   check("the run was lost before Quit, and the discovery is still there (kept on failure)", a.lost !== "play" && a.found.length === 1, a);
   const B = await page("B", store(A.p));
   const b = B.J(READ);
@@ -54,8 +53,8 @@ const READ = `const D = META.disc, P = META.pf, M = META.mys;
   check("an older-format copy one shard ahead, with none of these sections, erases none of them", c.took && c.env.lamp === 1 && c.rescued === 1 && c.memo.indexOf(0) >= 0 && c.found.length === 1 && c.stage === 2 && c.clues.join() === "0,1" && c.mys && c.cross === a.cross && c.total === b.total + 1, c);
   const C = await page("C", store(B.p));
   const d = C.J(`localStorage.setItem('bbi_route', 'map'); startGame(1); while (g.ui === 'pick') choose(0); g.trans = 0;
-    return { cross: secCross(), pick: CampaignSecrets.crossPick(secDisc()), lamp: (secDisc().env || {}).lamp | 0 };`);
-  check("the next run's Crossroads still shows the picked variant and knows the repair", d.cross && d.pick === a.cross && d.lamp === 1, d);
+    return { cross: secCross(), pick: crossKinds().join(), lamp: (secDisc().env || {}).lamp | 0 };`);
+  check("the next run can still come back to every version opened, and knows the repair", d.cross && d.pick === a.cross && d.lamp === 1, d);
   check("no page errors", !A.p.errors.length && !B.p.errors.length && !C.p.errors.length, A.p.errors.concat(B.p.errors, C.p.errors).slice(0, 3));
   [A, B, C].forEach((x) => x.p.close());
   const bad = checks.filter((x) => !x).length;

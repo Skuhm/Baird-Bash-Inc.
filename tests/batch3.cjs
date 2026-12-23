@@ -124,6 +124,28 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     p.close();
   }
   {
+    // V, Dec 23: a shared run comes back to the Crossroads too, every phone to the same version, drawn from what the host has opened; one door, one vote
+    const T = await lab("coop", 2, { map: 0 });
+    T.L("L.clearUi()"); T.L("L.step(2)");
+    T.L(`L.reach(L.at(0, () => { g.route.cxs = { k: ['mundane', 'records'], p: CampaignSecrets.clean({ memo: [0], env: { lamp: 1 } }) };
+      const cm = g.route.cm; let run = cm.run; const M = CampaignMap, i0 = g.route.stops.findIndex(S => S.t === 'boss');
+      const path = [g.route.stops[i0].id]; while (path[0] !== cm.map.start) path.unshift(Object.keys(cm.map.nodes).find(n => cm.map.nodes[n].next.indexOf(path[0]) >= 0));
+      for (const id of path.slice(1, -1)) { run = M.choose(cm.map, run, id, run.rev); run = M.finish(cm.map, run, id, { won: true }); const k = g.route.stops.findIndex(S => S.id === id); g.route.done.push(k); g.route.at = k; }
+      g.route.cm = { map: cm.map, run }; enterStop(i0, mapFrom()); }))`);
+    T.L("L.step(60)");
+    T.L(`L.reach(L.at(0, () => { g.countT = 0; if (g.scene === 'boss') { const b = boss(); if (b) bossDie(b); } else areaRoomEnd(true); }))`);
+    T.L("L.until(() => { L.clearUi(); return L.read(0, () => !!g.rdoors || crossReturn()); }, 900)");
+    const drs = T.J(`L.read(0, () => (g.rdoors || []).map(d => [d.kind, d.x, d.z]))`);
+    if (drs.length) { for (const s of [0, 1]) T.L(`L.reach(L.at(0, () => { const q = L.hero(${s}); q.x = ${drs[0][1]}; q.z = ${drs[0][2]} + 1.6; q.vx = q.vz = 0; }))`); T.L("L.step(4)");
+      for (const s of [0, 1]) T.L(`L.reach(L.at(0, () => { const q = L.hero(${s}); q.x = ${drs[0][1]}; q.z = ${drs[0][2]}; q.vx = q.vz = 0; }))`); T.L("L.step(60)"); }
+    T.L("L.until(() => L.read(0, () => crossReturn() && g.trans <= 0), 400)");
+    const ck = T.J(`L.read(0, () => ({ scene: g.scene, stage: g.stage, kind: crossKind(), cx: g.route.cx, at: g.route.at, want: CampaignSecrets.crossRoll(['mundane', 'records'], g.route.cm.map.id + ':' + g.route.at, ''), gates: g.doors.length, err: RS.err || '' }))`.replace("RS.err", "window.__RS.err"));
+    check("a shared run comes back to the Crossroads after a Director, by one door, to the version its host's profile and the map's seed give", drs.length === 1 && drs[0][0] === "cross" && ck.stage === "crossroads" && ck.kind === ck.want && ck.gates >= 1 && !ck.err, { drs, ck });
+    T.L("L.step(120)");
+    check("the shared run plays on there", T.J(`L.read(0, () => g.scene + ':' + g.stage)`) === "hub:crossroads");
+    check("no page errors on the shared return", !T.P.errors.length, T.P.errors.slice(0, 3));
+  }
+  {
     // 16.22/16.24/16.27: a shared co-op run's Crossroads has the desk; this phone's hero opens its own File over the game, the run goes on
     const T = await lab("coop", 2, {});
     T.L("L.clearUi()");

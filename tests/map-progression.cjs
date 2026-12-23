@@ -221,7 +221,7 @@ const HELP = `window.PT = (() => {
 
   /* 5b. interrupted between the payout and the reward screen: the shards are saved, the open pick is not paid again on reload */
   const ip = J(`PT.reset('fresh', {}); PT.start(0, 52); let snap = null;
-    const w = PT.walk({ after: S => { if (S.t === 'boss' && !snap) { for (let i = 0; i < 400 && !(g.ui === 'pick'); i++) update(STEP);
+    const w = PT.walk({ after: S => { if (S.t === 'boss' && S.z !== CRAWL && !snap) { for (let i = 0; i < 400 && !(g.ui === 'pick'); i++) update(STEP);
       snap = { ui: g.ui, kind: g.pickKind, save: localStorage.getItem(SAVE_KEY), total: META.total, evs: JSON.parse(JSON.stringify(g.wkEv)) }; } } });
     Object.assign(META, { shards: 0, total: 0, runs: 0, wins: 0, ups: {} }); META.wk = wkBlank(); WK_DONE.clear();
     mergeSave(JSON.parse(snap.save)); const loaded = META.total; for (const e of snap.evs) wkSettle(e);

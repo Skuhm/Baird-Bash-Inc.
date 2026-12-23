@@ -25557,7 +25557,23 @@ function crossReturn() { return g.stage === 'crossroads'; }   // the Crossroads 
 function crossShop() { return !crossReturn(); }
 function crossDirs() { return (((META.risk || {}).beat) || []).filter(k => /^main:/.test(k)).length + (g.bossWon || []).length; }
 /* what the host's profile gives a shared run: the open versions, and what they show (the memos' symbols stay the host's own) */
-function crossShare() { const D = secDisc(); return { k: CampaignSecrets.crossOpen(D, { dir: crossDirs() }), p: { found: D.found, memo: [], env: D.env, mast: D.mast, rescued: D.rescued.slice(-8) } }; }
+function crossShare() {
+  const D = secDisc();
+  return crossClean({ k: CampaignSecrets.crossOpen(D, { dir: crossDirs() }), f: Object.keys(D.found), e: D.env, l: D.mast.lift && D.mast.lift.n ? 1 : 0, r: D.rescued.slice(-8).map(q => [q.z, q.vi | 0]) });
+}
+/* the same facts read from a room's message: only known versions, secrets, repairs and zones, small counts. The host reads its own the same way */
+function crossClean(c) {
+  c = c && typeof c === 'object' ? c : {}; const L = v => (Array.isArray(v) ? v : []), e = {}, E = c.e && typeof c.e === 'object' ? c.e : {};
+  for (const k in CampaignSecrets.ENV) { const n = E[k]; if (Number.isInteger(n) && n > 0) e[k] = Math.min(99, n); }
+  return { k: CampaignSecrets.CROSS.map(x => x.id).filter(id => id === 'mundane' || L(c.k).indexOf(id) >= 0), f: CampaignSecrets.SECRETS.map(x => x.id).filter(id => L(c.f).indexOf(id) >= 0), e, l: c.l === 1 ? 1 : 0,
+    r: L(c.r).filter(q => Array.isArray(q) && STOP_ZONES.indexOf(q[0]) >= 0 && Number.isInteger(q[1])).slice(-8).map(q => [q[0], ((q[1] % 8) + 8) % 8]) };
+}
+/* ... and as the profile the versions are drawn from */
+function crossSeen(c) {
+  c = crossClean(c); const P = { found: {}, memo: [], env: c.e, mast: c.l ? { lift: { n: 1, best: 0 } } : {}, rescued: c.r.map((q, i) => ({ z: q[0], vi: q[1], run: 'h' + i })) };
+  for (const id of c.f) P.found[id] = { at: 1, n: 1 };
+  return { k: c.k, p: P };
+}
 function crossShared() { return secShared() || coopOn(); }
 function crossProf() { return !crossShared() ? secDisc() : g.route && g.route.cxs ? g.route.cxs.p : CampaignSecrets.blank(); }
 function crossKinds() { return !crossShared() ? CampaignSecrets.crossOpen(secDisc(), { dir: crossDirs() }) : g.route && g.route.cxs ? g.route.cxs.k : ['mundane']; }
@@ -25587,7 +25603,7 @@ function crossStart() {   // where a return puts you: a few steps from the gates
 }
 /* ground a version's furniture leaves free: [x, z, half width, half depth] */
 function crossFree(kind) {
-  const F = [[0, 0, 1.62, 99], [0, -D, 99, 2.2], [-0.95, 5.2, 1.35, 1.2]];   // the way up the middle, the gates' front, the File's desk
+  const F = [[0, 0, 1.62, 99], [0, -D, 99, 1.9], [0, -D, 3.9, 3.3], [-0.95, 5.2, 1.35, 1.2]];   // the way up the middle, the gates' front, the File's desk
   if (crossShop()) { F.push([DESK.x, 0.55, 1.75, 2.5], [2.4, 4.65, 1.6, 0.95]); }
   if (!CROSS_SKIN[kind]) for (const L of HUB_LAMPS) F.push([L.x, L.z, 0.5, 0.5]);
   if (crossReturn() && g.route && secExits(g.route.at).length) F.push([SEC_SIDE[0], SEC_SIDE[1] + 0.9, 1.0, 2.0]);
@@ -25621,8 +25637,8 @@ function crossPlan(kind, look, F) {
   if (kind === 'records') {
     /* an archive: aisle after aisle of shelving off a dark central walk. Each thing learned fills more of the shelves */
     const spines = [0x9a3b34, 0x35597a, 0xc9a14a, 0x4d7a4a, 0x7a4a7a, 0xb8683a, 0xd8cba4], units = [];
-    for (let z = -D + 3.1; z < D - 0.6; z += 2.05) for (const s of [-1, 1]) for (let x = inner + 0.75; x + 0.75 <= outer + 0.01; x += 1.5) units.push([s * x, z, s]);
-    if (W - inner < 2.2) for (let z = -D + 3.1; z < D - 0.6; z += 2.05) { units.push([-3.2, z, -1], [3.2, z, 1]); }
+    for (let z = -D + 4.1; z < D - 0.6; z += 2.05) for (const s of [-1, 1]) for (let x = inner + 0.75; x + 0.75 <= outer + 0.01; x += 1.5) units.push([s * x, z, s]);
+    if (W - inner < 2.2) for (let z = -D + 4.1; z < D - 0.6; z += 2.05) { units.push([-3.2, z, -1], [3.2, z, 1]); }
     const fill = Math.min(1, 0.22 + look.level * 0.11); let n = 0;
     for (const [x, z, s] of units) put(x, z, 0.74, 0.27, (b, gl) => {
       const k = n++, full = h(k, 1) < fill;
@@ -25642,7 +25658,7 @@ function crossPlan(kind, look, F) {
       b(-s * 0.75, 1.1, 0, 0.03, 0.3, 0.34, 0xe8dcb4);   // the aisle's card, on the walk's side
       if (k % 2 === 0) { b(-s * 0.58, 1.64, 0, 0.06, 0.2, 0.06, 0xc9a14a); gl(-s * 0.58, 1.79, 0, 0.36, 0.12, 0.2, 0x8fe0a0); pool(x - s * 0.95, z + 0.55, 0.8, 0x9fe8a8); }
     });
-    plan.sign = [inner + 0.2, -D + 3.1];
+    plan.sign = [inner + 0.2, -D + 4.1];
   } else if (kind === 'maintenance') {
     /* the plant room: a boiler in the middle to walk around, pipes along the wall, benches, drums and the service lift */
     const cz = -D + 5.15, warm = look.level > 0;
@@ -25661,7 +25677,7 @@ function crossPlan(kind, look, F) {
       if (Math.round(z) % 2 === 0) { p(0.24, 0.78, 0.1, 0.08, 0.44, 0.08, 0xc03028); p(0.24, 0.78, 0.1, 0.08, 0.08, 0.44, 0xc03028); } else q(0.2, 1.2, 0.2, 0.1, 0.22, 0.22, 0xfff0c8);
     });
     /* the service lift, on the right by the gates */
-    put(W - 0.75, -D + 3.2, 0.62, 0.85, (p, q) => {
+    put(W - 0.75, -D + 4.3, 0.62, 0.85, (p, q) => {
       for (const [x, z] of [[-0.55, -0.78], [-0.55, 0.78], [0.55, -0.78], [0.55, 0.78]]) p(x, 1.05, z, 0.12, 2.1, 0.12, 0xe0b030);
       p(0, 2.12, 0, 1.24, 0.14, 1.7, 0x3a444c); p(0, 0.05, 0, 1.2, 0.1, 1.64, 0x2a3138); p(0.5, 1.05, 0, 0.06, 1.9, 1.5, 0x56626c);
       const y = look.lift ? 0.2 : -0.0; if (look.lift) { p(0.05, 0.16 + y, 0, 0.95, 0.1, 1.4, 0x9aa6ae); for (const z of [-0.65, 0.65]) p(0.05, 0.6 + y, z, 0.9, 0.06, 0.06, 0x9aa6ae); }
@@ -25674,17 +25690,17 @@ function crossPlan(kind, look, F) {
     });
     const drums = (x, z, c) => put(x, z, 0.62, 0.62, p => { for (const [dx, dz, q] of [[-0.3, -0.28, c], [0.31, -0.24, 0x3f6f8a], [0.02, 0.32, c]]) { p(dx, 0.42, dz, 0.5, 0.84, 0.38, q); p(dx, 0.42, dz, 0.38, 0.84, 0.5, q); for (const y of [0.2, 0.62]) p(dx, y, dz, 0.53, 0.05, 0.53, 0x2a3138); } });
     const crates = (x, z) => put(x, z, 0.66, 0.6, p => { p(-0.28, 0.3, 0, 0.62, 0.6, 0.62, 0xa87c4e); p(0.36, 0.24, 0.1, 0.5, 0.48, 0.5, 0x8f683f); p(-0.22, 0.82, 0.02, 0.48, 0.44, 0.48, 0xb98c5a); for (const y of [0.12, 0.48]) p(-0.28, y, 0, 0.65, 0.07, 0.65, 0x6f4f30); });
-    for (let z = -D + 5.6, k = 0; z < D - 1; z += 2.5, k++) {
+    for (let z = -D + 6.6, k = 0; z < D - 1; z += 2.5, k++) {
       if (k % 2 === 0) bench(W - 1.15, z); else drums(W - 0.8, z, 0xc27a48);
       if (W > 6) { const x = inner + 1.7; if (k % 2) bench(x, z + 0.4); else crates(x, z + 0.4); if (k % 2) crates(-x - 0.6, z); else drums(-x - 0.6, z, 0xe0b030); }
     }
     /* work lights up the walk: one comes on per repair */
     let n = 0;
-    for (let z = -D + 3.2; z < D - 1.5 && n < 8; z += W > 6 ? 4.4 : 3) for (const s of [-1, 1]) if (n < 8 && put(s * (inner + 0.12), z, 0.12, 0.12, (p, q) => {
+    for (let z = -D + 3.7; z < D - 1.5 && n < 8; z += W > 6 ? 4.4 : 3) for (const s of [-1, 1]) if (n < 8 && put(s * (inner + 0.12), z, 0.12, 0.12, (p, q) => {
       const on = n < look.lamps; p(0, 0.05, 0, 0.34, 0.1, 0.34, 0xe0b030); p(0, 0.8, 0, 0.08, 1.5, 0.08, 0x3a444c); p(0, 1.62, 0, 0.4, 0.16, 0.24, 0xe0b030); q(0, 1.6, 0.13, 0.32, 0.12, 0.03, on ? 0xfff0c0 : 0x2c2a30); q(0, 1.52, 0, 0.32, 0.03, 0.2, on ? 0xfff0c0 : 0x2c2a30);
       if (on) pool(s * (inner + 0.12), z, 1.3, 0xffd890);
     })) n++;
-    plan.sign = [W - 1.0, -D + 4.6];
+    plan.sign = [W - 1.0, -D + 5.6];
   } else if (kind === 'hr') {
     /* the staff lounge: round rugs with a low table and cushions, a front desk and plants. The people you rescued are standing around */
     const cushions = [0xe07a6a, 0x5fa08c, 0xe8b85a, 0x8a6ab0], big = W > 6, xs = big ? [inner + 2.4, W - 2.3] : [W - 1.45], spots = [];
@@ -25704,7 +25720,7 @@ function crossPlan(kind, look, F) {
       const e = big ? 1.55 : 0.92; spots.push([x + e * 0.75, z + e * 0.75], [x - e * 0.75, z - e * 0.75], [x + e * 0.75, z - e * 0.75], [x - e * 0.75, z + e * 0.75]);
     } }));
     /* the front desk, by the gates on the right, and a board with one portrait per rescue */
-    const dx = big ? W - 2.2 : W - 1.5, dz = -D + 3.6;
+    const dx = big ? W - 2.2 : W - 1.5, dz = -D + 3.85;
     put(dx, dz, 1.1, 0.36, (p, q) => {
       p(0, 0.42, 0, 2.2, 0.84, 0.6, 0xb0487a); p(0, 0.87, 0, 2.28, 0.09, 0.72, 0xf6e6d2); for (const x of [-0.7, 0, 0.7]) p(x, 0.42, 0.31, 0.5, 0.5, 0.03, 0xd97a9c);
       p(-0.6, 1.04, 0, 0.3, 0.26, 0.05, 0x3a3450); q(-0.6, 1.05, 0.03, 0.25, 0.2, 0.02, 0xbfe8ff); p(0.5, 0.98, 0, 0.26, 0.14, 0.2, 0xe8b85a); for (const [x, y] of [[0.44, 1.12], [0.56, 1.16]]) p(x, y, 0, 0.12, 0.16, 0.12, 0xe07a8a);
@@ -25716,7 +25732,7 @@ function crossPlan(kind, look, F) {
     for (const z of [-D + 5.9, 0.4, D - 1.2]) for (const s of [-1, 1]) plant(s * (W - 0.5), z + (s > 0 ? 0.5 : 0), 1.1);
     /* people: the desk's own, then the rescued (the newest eight) */
     const add = (x, z, id, r) => { const q = { x, z, r: STAFF_R }; if (Math.abs(x) > W - 0.6 || Math.abs(z) > D - 0.6 || F.some(f => Math.abs(x - f[0]) < 0.4 + f[2] && Math.abs(z - f[1]) < 0.4 + f[3])) return false; solid.push(q); staff.push(Object.assign({ x, z, ry: x > 0 ? -0.5 : 0.9 }, id)); return true; };
-    add(dx - 0.2, dz - 0.78, { z8: 'crawl', vi: 1 });
+    add(dx - 0.2, dz - 0.75, { z8: 'crawl', vi: 1 });
     const list = look.staff.slice(); for (let i = 0; i < spots.length && list.length; i++) { const q = spots[(i * 5) % spots.length], w = list[0]; if (staff.some(s => Math.hypot(s.x - q[0], s.z - q[1]) < 0.7)) continue; if (add(q[0], q[1], { z8: w.z, vi: w.vi })) list.shift(); }
     plan.sign = [big ? -W + 2 : -W + 1.45, dz + 0.5];
   } else {
@@ -25727,7 +25743,7 @@ function crossPlan(kind, look, F) {
       p(0.32, 1.66, 0.02, 0.8, 0.22, 0.08, 0x236267); p(-0.3, 1.36, 0.02, 0.76, 0.22, 0.08, 0xb8683a); p(0.02, 1.06, 0.3, 0.08, 0.22, 0.72, 0xe8dcb4);
     });
     const bench = (x, z) => put(x, z, 0.34, 0.85, p => { p(0, 0.42, 0, 0.56, 0.1, 1.7, 0x8a5a3a); for (const e of [-0.65, 0.65]) p(0, 0.2, e, 0.46, 0.4, 0.12, 0x3a3450); p(x < 0 ? -0.26 : 0.26, 0.76, 0, 0.08, 0.5, 1.7, 0x8a5a3a); });
-    for (let z = -D + 3.4; z < D - 1; z += 3.2) for (const s of [-1, 1]) { const k = Math.round((z + D) / 3.2) + (s > 0 ? 1 : 0); if (Math.abs(z - cz) < 1.9) continue; if (k % 2) bench(s * (W - 0.5), z); else plant(s * (W - 0.55), z); if (W > 6) { if (k % 2) plant(s * (inner + 0.9), z); else bench(s * (inner + 0.9), z); } }
+    for (let z = -D + 3.9; z < D - 1; z += 3.2) for (const s of [-1, 1]) { const k = Math.round((z + D) / 3.2) + (s > 0 ? 1 : 0); if (Math.abs(z - cz) < 1.9) continue; if (k % 2) bench(s * (W - 0.5), z); else plant(s * (W - 0.55), z); if (W > 6 && !(s < 0 && Math.abs(z - cz + 1.9) < 1.3)) { if (k % 2) plant(s * (inner + 0.9), z); else bench(s * (inner + 0.9), z); } }
   }
   return plan;
 }
@@ -33198,6 +33214,7 @@ const NET = (function () {
     if (s.mw && !mw) return null;
     const map = s.map && typeof s.map === 'object' && !pr ? { w: int(s.map.w, 0, 1e6) } : null;   // Task 8: the host's map choice and victories
     if (map && Array.isArray(s.map.rv)) map.rv = s.map.rv.filter(k => typeof k === 'string' && hasO.call(OptionalRisk.REVIEWS, k)).slice(0, 8);   // Task 14: the host's Review record
+    if (map && s.map.cx) map.cx = crossClean(s.map.cx);   // the host's Crossroads versions
     if (map) map.x = s.map.x === 1 ? 1 : 0;   // Task 17: the host's File opens the unmarked elevator for the room
     if (map && Array.isArray(s.map.d)) map.d = s.map.d.filter((k, i, l) => (k === OptionalRisk.DISCOVERY.stack || k === OptionalRisk.DISCOVERY.overtime) && l.indexOf(k) === i);   // Task 17: the host's unlocked combinations
     if (map && Array.isArray(s.map.k)) { const ids = CampaignSecrets.SECRETS.map(x => x.id); map.k = s.map.k.filter((k, i, l) => typeof k === 'string' && ids.indexOf(k) >= 0 && l.indexOf(k) === i); }   // the host's learned secrets (Task 15): kept, so every phone opens the same ones
@@ -33270,7 +33287,7 @@ const NET = (function () {
     const R = st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w, shared: true, secrets: st.mw ? undefined : m => secPlan(m, Array.isArray(st.map.k) ? st.map.k : []) }) : undefined;
     if (R && !st.mw) R.rvBook = OptionalRisk.bookClean({ beat: Array.isArray(st.map.rv) ? st.map.rv : [] });
     if (R && !st.mw) R.xOpen = st.map.x === 1;   // Task 17
-    if (R && !st.mw && st.map.cx && Array.isArray(st.map.cx.k)) R.cxs = { k: st.map.cx.k.slice(), p: CampaignSecrets.clean(st.map.cx.p) };
+    if (R && !st.mw && st.map.cx && typeof st.map.cx === 'object') R.cxs = crossSeen(st.map.cx);
     if (R && !st.mw) R.rkD = Array.isArray(st.map.d) ? st.map.d.slice() : [];   // Task 17: Wager combinations follow the host's discoveries   // Task 14: Review doors from the host's record, the same on every phone
     return R;
   }   // Task 15: no secrets in campaign PvP
