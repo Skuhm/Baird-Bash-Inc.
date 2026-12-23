@@ -89,7 +89,7 @@ function walkTo(cm, target) {   // step the run along ordinary links to stand on
 
 test('a run takes a secret only once revealed; the shortcut records its skip; cleared and skipped are counted apart; saves resume', () => {
   let tried = 0;
-  for (let seed = 1; seed <= 30; seed++) {
+  for (let seed = 1; seed <= 90; seed++) {
     const R = gameRun(seed, 3), map = R.cm.map, sx = map.sx;
     const e = sx.edges.find(x => x.form === 'shortcut'); if (!e) continue;
     tried++;

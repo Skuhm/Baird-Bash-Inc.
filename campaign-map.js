@@ -28,10 +28,9 @@ const CampaignMap = (() => {
   const SERVICES = Object.freeze(['merchant', 'breakroom', 'rnd']);   // what a restructured service Node may become (never the Lounge)
   // the services the live game places on its maps (Tasks 11 and 13). generate() alone still defaults to merchants only, for its fixtures
   const GAME_FILLERS = Object.freeze(['merchant', 'breakroom', 'mystery']);
-  // V, Dec 23: the Utility Closet came up too often and too early (the run already opens at a shop). On the game's maps no Closet stands
-  // behind a run's first two real choices of doors (after), and past them it is drawn less often (weights by kind, 1 when not named; the
-  // Mystery's keeps the opening maps at three to five of them)
-  const GAME_CLOSET = Object.freeze({ after: 2, weights: Object.freeze({ merchant: 0.7, mystery: 0.75 }) });
+  // V, Dec 23: a run's first three real choices of doors offer Assignments only: no service, Mystery or other side stop stands at or before
+  // them (after). Past them the Utility Closet is drawn less often than the other services (weights by kind, 1 when not named)
+  const GAME_CLOSET = Object.freeze({ after: 3, only: true, weights: Object.freeze({ merchant: 0.7 }) });
   // kinds that solo runs place but shared runs (co-op and online maps, forGame with shared) leave out. Task 17 gave Mystery its shared rules
   // (each hero's own entry and choice), so none is left out now
   const SOLO_ONLY = Object.freeze([]);
@@ -114,7 +113,7 @@ const CampaignMap = (() => {
   }
   // Gap g sits before fight g (gap 0 follows the start). The run opens with a stretch, the rest spread one per gap,
   // so the two gaps left over are forks between fights with no stretch. Which two is seeded (spacing stays open).
-  // early: the gap after the first fight always gets one (the game's maps, where fewer kinds of stop may stand there).
+  // early: the gaps after the first two fights get one before any other does (the game's maps, whose first three choices are Assignments).
   function stretchGaps(stretches, gaps, r, early) {
     const k = new Array(gaps).fill(0); let s = stretches;
     if (s > 0 && gaps > 0) { k[0] = 1; s--; }
@@ -123,7 +122,7 @@ const CampaignMap = (() => {
     const base = Math.floor(s / rest.length), extra = s % rest.length;
     rest.forEach(g => { k[g] += base; });
     const order = shuffled(r, rest);
-    if (early && !base) order.sort((a, b) => (b === 1) - (a === 1));
+    if (early && !base) order.sort((a, b) => (b <= 2) - (a <= 2));
     order.slice(0, extra).forEach(g => { k[g]++; });
     return k;
   }
@@ -185,8 +184,11 @@ const CampaignMap = (() => {
     // a merchant on every way out of the start: the opening gap always holds one non-stretch row, of merchants
     const extraRows = o.merchantRows ? o.merchantRows.slice() : k.map((n, g) => (n === 0 || (g === 0 && hasMerchant) ? 1 : r() < 0.5 ? 1 : 0));
     check(extraRows.length === gaps && extraRows.every((m, g) => m >= 0 && k[g] + m >= 1), 'every gap needs at least one row');
-    const late = o.closet && hasMerchant && fillers.length > 1 ? { after: o.closet.after | 0, weights: o.closet.weights || {} } : null;
+    const late = o.closet && hasMerchant && fillers.length > 1 ? { after: o.closet.after | 0, only: !!o.closet.only, weights: o.closet.weights || {} } : null;
     const opening = !late && hasMerchant && extraRows[0] >= 1;
+    // only: the gaps that hold those first choices are one row of Assignments each; the last of them goes on to the run's first side stops
+    const pure = late && late.only ? late.after : 0;
+    if (pure) for (let g = 0; g < Math.min(pure, gaps); g++) if (k[g] > 0) extraRows[g] = g === pure - 1 ? 1 : 0;
     const widths = o.widths ? o.widths.slice() : widthPlan(order, C, r);
     check(widths.length === gaps && widths.every((x, i) => Number.isInteger(x) && x >= 1 && x <= WIDTH[order[i]].max), 'fight widths');
     const pools = { mini: shuffled(r, C.minis), main: shuffled(r, C.mains.concat(corpOf(C))) };
@@ -227,11 +229,11 @@ const CampaignMap = (() => {
       const cs = new Map(prev.map(p => [p.id, 0]));   // stretches met so far inside this gap, the same on every path to a node
       for (let j = 1; j <= total; j++) {
         const row = rows.length; rows.push([]);
-        const allowed = c => { const out = []; if (c + 1 <= ks) out.push('S'); if (j - 1 - c + 1 <= total - ks) out.push('F'); return out; };
+        const allowed = c => { const out = []; if (c + 1 <= ks) out.push('S'); if (j - 1 - c + 1 <= total - ks && !(g < pure && c < ks)) out.push('F'); return out; };
         const made = [];
         // the opening gap's non-stretch stops are all merchants, or (late) one other service beside the Assignments
         const fk = g === 0 && (opening || late) ? 1 : late && !lateOk(prev.map(p => p.id)) ? fillers.length - 1 : fillers.length;
-        const plan = j === 1 ? forkPlan(r, prev, allowed(0), fk) : rowPlan(r, prev, cs, allowed, fk);
+        const plan = j === 1 ? forkPlan(r, prev, allowed(0), fk) : rowPlan(r, prev, cs, allowed, fk, pure && g === pure - 1 ? LANES.max - 1 : LANES.max);   // room left beside a run's first side stops for the Lounge
         for (const slot of plan) {
           const n = add(row, slot.kind === 'S' ? 'stretch' : 'F'); made.push(n);
           slot.from.forEach(id => link(nodes[id], n));
@@ -285,7 +287,7 @@ const CampaignMap = (() => {
     }
     const map = { v: VERSION, id: 'm' + VERSION + '.' + B.index + '.' + seed.toString(36), seed, bracket: Object.assign({}, B),
       rows, nodes, start: start.id, end: fightRows[fightRows.length - 1][0], fights: [].concat(...fightRows), fightRows,
-      rules: Object.assign({ opening, fillers }, late ? { closetAfter: late.after } : null) };
+      rules: Object.assign({ opening, fillers }, late ? Object.assign({ closetAfter: late.after }, late.only ? { sideAfter: late.after } : null) : null) };
     map.sig = signature(map);
     map.stretchesFit = C.zones.length >= B.stretches;
     return map;
@@ -307,7 +309,7 @@ const CampaignMap = (() => {
     return kind.map((kd, s) => ({ kind: kd, c: kd === 'S' ? 1 : 0, from: parents.filter((p, i) => wins[i].indexOf(s) >= 0).map(p => p.id) }));
   }
   // later rows: each parent gets one or two children, neighbours may share one, nothing crosses, two to five lanes
-  function rowPlan(r, prev, cs, allowed, fillerKinds) {
+  function rowPlan(r, prev, cs, allowed, fillerKinds, most) {
     for (let t = 0; t < 60; t++) {
       const loose = t < 50;
       const plan = [];
@@ -322,7 +324,7 @@ const CampaignMap = (() => {
           plan.push({ kind, c: cc, from: [p.id] });
         }
       }
-      if (plan.length >= LANES.min && plan.length <= LANES.max) return plan;
+      if (plan.length >= LANES.min && plan.length <= (loose && most ? most : LANES.max)) return plan;
     }
     fail('could not lay out a row');
   }
@@ -478,6 +480,7 @@ const CampaignMap = (() => {
         const picks = {}; picks[map.start] = 0;
         for (let i = 1; i < R.length; i++) for (const id of R[i]) {
           if (N[id].kind === 'merchant' && parents[id].some(p => picks[p] < map.rules.closetAfter)) err('a merchant is offered too early at ' + id);
+          if (map.rules.sideAfter && N[id].kind !== 'stretch' && !FIGHT[N[id].kind] && parents[id].some(p => picks[p] < map.rules.sideAfter)) err('a side stop is offered too early at ' + id);
           picks[id] = Math.min(...parents[id].map(p => picks[p] + (N[p].next.length > 1 ? 1 : 0)));
         }
       }
@@ -551,8 +554,8 @@ const CampaignMap = (() => {
     for (const id of fillers) { if (placed >= rndWant) break; if (tryKind(id, 'rnd')) placed++; }
     let lounge = null;
     if (o.lounge !== false) {
-      // early (before the second fight row), with at least two forks still ahead, beside another way on from every stop before it
-      const fr = map.fightRows.map(row => N[row[0]].row), limit = fr.length > 1 ? fr[1] : fr[0];
+      // early (before the second fight row; where a run opens with Assignments only, in the first gap that holds side stops), with forks still ahead, beside another way on from every stop before it
+      const fr = map.fightRows.map(row => N[row[0]].row), limit = map.rules && map.rules.sideAfter ? fr[Math.min(map.rules.sideAfter, fr.length - 1)] : fr.length > 1 ? fr[1] : fr[0];
       const cands = Object.keys(N).filter(id => (N[id].kind === 'merchant' || N[id].kind === 'breakroom') && N[id].row < limit &&
         fr.filter(x => x > N[id].row).length >= 3 && P[id].length && P[id].every(p => p !== map.start && !FIGHT[N[p].kind] && N[p].next.length >= 2));
       cands.sort((a, b) => N[a].row - N[b].row || N[a].lane - N[b].lane);

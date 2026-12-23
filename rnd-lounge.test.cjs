@@ -212,13 +212,14 @@ test('the live map places one or two R&D and one early Executive Lounge; every m
       const fr = map.fightRows.map(r => map.nodes[r[0]].row);
       assert.ok(fr.filter(x => x > n.row).length >= 3, 'early enough for meaningful choices: at least three fights ahead');
       if (n.row < fr[0]) tally.beforeFirstFight++;
+      assert.ok(n.row > fr[1] && n.row < fr[2], 'among the first side stops a run is offered: after its first three choices, before the third fight');
     }
     // the stop list carries both, each with its seed and a way on
     for (const st of R.stops) if (st.t === 'rnd' || st.t === 'lounge') { assert.ok(Number.isInteger(st.seed)); assert.ok(st.next.length >= 1); }
-    // V, Dec 23: no Utility Closet behind the first two real choices (validate's closetAfter rule); the generator alone has neither kind
+    // V, Dec 23: the first three real choices are Assignments only (validate's sideAfter rule); the generator alone has neither kind
   }
   assert.equal(tally.lounge, tally.maps, 'every sampled map has a Lounge');
-  assert.ok(tally.beforeFirstFight > tally.maps * 0.6);
+  assert.equal(tally.beforeFirstFight, 0);
   if (process.env.SHOW) console.log(JSON.stringify(tally));
   assert.ok(Object.values(M.generate({ seed: 5, wins: 0 }).nodes).every(n => n.kind !== 'rnd' && n.kind !== 'lounge'));
 });

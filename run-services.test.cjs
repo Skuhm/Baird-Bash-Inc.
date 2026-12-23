@@ -219,22 +219,22 @@ test('index.html carries this exact copy of run-services.js', () => {
   assert.ok(src.includes(mod), 'the copy in index.html differs from run-services.js');
 });
 
-/* V, Dec 23: the Utility Closet came up too often and too early. Walks every path of each map to the third real choice */
-test('the live map: no Utility Closet behind a run\u2019s first two real choices, fewer of them after that, and always one within reach', () => {
+/* V, Dec 23: a run's first three choices are Assignments only. Walks every path of each map to the third real choice */
+test('the live map: the first three real choices offer Assignments only, Closets stay few after that, and one is always within reach', () => {
+  const FIGHTS = ['mini', 'main', 'chairman'];
   for (const w of [0, 2, 4, 6, 8, 10]) {
     let closets = 0;
     for (let i = 0; i < 60; i++) for (const shared of [false, true]) {
       const map = M.forGame({ runId: 'late' + w + ':' + i, wins: w, shared }).cm.map, N = map.nodes;
-      const walk = (id, made) => { if (made >= 2) return; for (const t of N[id].next) { assert.notEqual(N[t].kind, 'merchant', 'a Closet after ' + made + ' choices at ' + t); walk(t, made + (N[id].next.length > 1 ? 1 : 0)); } };
+      // made: real choices taken so far. Every door shown up to and with the third one is an Assignment (or the one way on to a fight)
+      const walk = (id, made) => { if (made >= 3) return; const real = N[id].next.length > 1; for (const t of N[id].next) { assert.ok(N[t].kind === 'stretch' || FIGHTS.includes(N[t].kind), N[t].kind + ' after ' + made + ' choices at ' + t); if (real) assert.equal(N[t].kind, 'stretch'); walk(t, made + (real ? 1 : 0)); } };
       walk(map.start, 0);
-      assert.ok(N[map.start].next.every(t => N[t].kind !== 'rnd'), 'no R&D before the first Assignment');
-      assert.ok(N[map.start].next.filter(t => N[t].kind === 'stretch').length >= 2, 'the first doors stay mostly Assignments');
       assert.ok([...M.reach(map, map.start)].some(id => N[id].kind === 'merchant'));
       if (!shared) closets += Object.values(N).filter(n => n.kind === 'merchant').length;
     }
-    assert.ok(closets / 60 < 7, 'Closets per map at ' + w + ' wins: ' + closets / 60);
+    assert.ok(closets / 60 < 6, 'Closets per map at ' + w + ' wins: ' + closets / 60);
   }
-  const bad = M.forGame({ runId: 'late', wins: 0 }).cm.map, first = bad.nodes[bad.start].next.find(t => bad.nodes[t].kind !== 'stretch') || bad.nodes[bad.start].next[0];
-  Object.assign(bad.nodes[first], { kind: 'merchant' }); delete bad.sig;
-  assert.ok(M.validate(bad).errors.some(e => /too early/.test(e)), 'the map\u2019s own check refuses an early Closet');
+  // the map's own check holds the rule: the same map read as if four choices had to pass refuses its first side stops
+  const bad = M.forGame({ runId: 'late', wins: 0 }).cm.map; assert.equal(bad.rules.sideAfter, 3); bad.rules.sideAfter = 4; delete bad.sig;
+  assert.ok(M.validate(bad).errors.some(e => /side stop is offered too early/.test(e)), 'the map\u2019s own check refuses an early side stop');
 });
