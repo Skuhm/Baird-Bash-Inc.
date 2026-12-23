@@ -687,7 +687,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
   <div class="panel">
     <h2>Settings</h2>
     <h3 class="csub">Display</h3>
-    <p class="small">Smaller pixels show more detail. A closer zoom makes everything bigger but shows less of the room. Saved on this device.</p>
+    <p class="small">Tower is a provisional art playtest. Switch styles at any time on this device. Smaller pixels show more detail. A closer zoom makes everything bigger but shows less of the room. Saved on this device.</p>
     <div id="viewList"></div>
     <h3 class="csub">Screen</h3>
     <p class="small">Clear the screen: gold, score, stars and hit numbers show only in the pause menu (gold in shops too), and HP and Shots show as small bars by your hero while they change. Saved on this device.</p>
@@ -1113,10 +1113,13 @@ function openArena(){
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>/* the same three.js r128 from this site, for networks or browsers that cannot reach the CDN. __bbiBoot records which one ran
    (Audit 2 P1: a missing engine and a browser without 3D graphics are told apart) */ window.__bbiBoot = { three: window.THREE ? 'cdn' : 'site', gl: '' }; window.THREE || document.write('<script src="lib/three.min.js"><\/script>');</script>
+<script src="tower.js"></script>
 <script>
 (function () {
 'use strict';
 
+const TOWER = window.BBITower;
+const towerOn = () => !!TOWER && VIEW.style === 1;
 var versus = null;
 /* ================= TUNING ================= */
 const TUNE = {
@@ -1746,7 +1749,7 @@ const PIX = { bw: 292, bh: 633, ppu: 24, side: false, rt: null, mat: null, sc: n
    zoom sets how many blocks fit across (width, height); the first of each is the old look */
 const VIEW_PX = [280, 380, 480], VIEW_ZM = [[13, 9], [11, 7.6], [9.5, 6.6]];
 const VIEW = (() => { let v = null; try { v = JSON.parse(localStorage.getItem('bbi_view') || 'null'); } catch (e) { /* storage blocked */ }
-  const ok = x => x === 0 || x === 1 || x === 2; return { px: v && ok(v.px) ? v.px : 1, zoom: v && ok(v.zoom) ? v.zoom : 1 }; })();
+  const ok = x => x === 0 || x === 1 || x === 2; return { style: TOWER && v?.style !== 0 ? 1 : 0, px: v && ok(v.px) ? v.px : 1, zoom: v && ok(v.zoom) ? v.zoom : 1 }; })();
 function viewSave() { try { localStorage.setItem('bbi_view', JSON.stringify(VIEW)); } catch (e) { /* storage blocked */ } }
 function pixSize(w, h) {
   const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(Math.min(w, h) * dpr / VIEW_PX[VIEW.px]));
@@ -1824,6 +1827,8 @@ function add(parent, gm, mat, sx, sy, sz, x, y, z) {
 function rm(m) {
   if (!m) return;
   if (m.parent) m.parent.remove(m);
+  if (m._towerEnemy) releaseFoe(m);
+  if (TOWER && m.isGroup && m.children.length) m.traverse(o=>{ if (o._restyle) for(const c of o.children) if(c.userData.ownGeo){c.geometry.dispose(); c.material.dispose();} });
   if (m.userData && m.userData.gen) { try { CRT.disposeBody(m.userData.gen); } catch (e) {} m.userData.gen = null; }   /* v88: a generator-built foe frees its parts */
   if (m.userData && m.userData.ownGeo) m.geometry.dispose();
 }
@@ -2227,6 +2232,7 @@ function burst(x, y, z, n, color, spd, size) {
     p.m.material = pmat(color); p.m.position.set(x, y, z); p.m.visible = true;
     p.vx = Math.cos(a) * s; p.vz = Math.sin(a) * s; p.vy = vrnd(1, 4) + spd * 0.3;
     p.life = p.max = vrnd(0.25, 0.55); p.s = size || 0.12;
+    if(towerOn()) p.m.scale.setScalar(p.s); // Prevent a full-sized cube before the first particle update.
   }
 }
 function updateParts(dt) {
@@ -2631,9 +2637,12 @@ function dressZone() {
   if (hemi) { hemi.color.setHex(L.sky[0]); hemi.groundColor.setHex(L.sky[1]); hemi.intensity = L.sky[2]; }
   sun.intensity = L.sun;
   zfx.kind = L.fx;
+  if (towerOn()) towerLight(k);
+  if (TOWER) towerTiles(k);
   if (sig === dressKey) return;
   dressKey = sig;
-  while (dressG.children.length) { const m = dressG.children[0]; dressG.remove(m); if (m.userData.vc) m.userData.vc.mat.dispose(); else if (m.geometry) m.geometry.dispose(); }
+  while (dressG.children.length) { const m = dressG.children[0]; dressG.remove(m); if (m.userData.vc) disposeNPC(m.userData.vc); else if (m.geometry) m.geometry.dispose(); }
+  if (towerOn()) { towerDress(k,rsK); return; }
   const solid = [], glow = [], seed = room * 7 + k.length * 13 + rsK;
   const gap = x => GATE_X.some(gx => Math.abs(x - gx) < GATE_HW + 0.9);
   /* the island's people: two or three stand in the far bands, facing the floor */
@@ -2690,6 +2699,7 @@ function zoneFx(now) {
   if (floorG.visible) for (const n of dressG.children) {
     const M = n.userData.vc; if (!M) continue;
     const ph = n.userData.ph, P = M.parts;
+    if (M.tower) { TOWER.animateBody(M,'idle',now+ph); continue; }
     if (P.armR) P.armR.rotation.x = -0.4 - Math.max(0, Math.sin(now * 2.2 + ph)) * 0.7;
     if (P.armL) P.armL.rotation.x = Math.sin(now * 0.9 + ph) * 0.12;
     M.root.rotation.y = Math.sin(now * 0.35 + ph) * 0.35;
@@ -3124,6 +3134,29 @@ const PM = (() => {
     const group = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     if (geos[0]) group.add(new THREE.Mesh(geos[0], mat));
     if (geos[1]) group.add(new THREE.Mesh(geos[1], glowMat));
+    if (TOWER) {
+      const originals = group.children.slice();
+      let alt;
+      let shade;
+      group._restyle = () => {
+        const on = towerOn();
+        if (on && !alt) {
+          const w = 2*(op.round ? op.r : op.w), d = 2*(op.round ? op.r : op.d);
+          const blocks = TOWER.blocks(rec,op.seed,{w,d,h:op.h,zone:z,round:op.round,params:{c:given?main:undefined,c2:op.top,accent:op.top}});
+          alt = new THREE.Mesh(VC.geom(blocks), mat);
+          alt.userData.ownGeo = true;
+          group.add(alt);
+          if(rec!=='ledge' && !op.special){
+            // Short, flat projected contact shadow. No depth writes over warnings.
+            shade = add(group,op.round?geo.circle:geo.plane,towerContact, (op.round?.58:1.12)*w,1,(op.round?.58:1.12)*d, .07,.009,-.07);
+          }
+        }
+        if (alt) alt.visible = on;
+        if (shade) shade.visible = on;
+        originals.forEach(o=>o.visible=!on);
+      };
+      group._restyle();
+    }
     return { group, mat, pal: [main, acc, (P.moss || [main])[0]] };
   }
   return { build, PAL, Q };
@@ -4611,7 +4644,8 @@ const VC = (() => {
     return true;
   }
   /* walk, idle, wind-up and strike, and a flinch on each hit, from the generator's own moves */
-  function genAnim(e, vc, now) {
+  const originalArt = () => CRT;
+  function genAnim(e, vc, now, CRT = originalArt()) {
     const b = vc.gen, px = e.x, pz = e.side ? e.y : e.z, D = CRT.DUR;
     const dt = vc.lt ? Math.min(0.1, Math.max(0, now - vc.lt)) : 0; vc.lt = now;
     const d = vc.lx === null ? 0 : Math.hypot(px - vc.lx, pz - vc.lz);
@@ -4689,6 +4723,19 @@ const VC = (() => {
     return [B[0], c, o];
   }
   function npc(key, vi) {
+    const obj=makeNPC(key,vi);
+    if (TOWER && TOWER.staff[key]) obj._restyle=()=>{
+      if (towerOn()===!!obj.userData.vc.tower) return;
+      const next=makeNPC(key,vi);
+      disposeNPC(obj.userData.vc);
+      while(obj.children.length)obj.remove(obj.children[0]);
+      for(const child of next.children.slice())obj.add(child);
+      obj.userData=next.userData;
+    };
+    return obj;
+  }
+  function makeNPC(key, vi) {
+    if (towerOn() && TOWER.staff[key]) return towerNPC(TOWER.staff[key][vi % TOWER.staff[key].length],1.4);
     vi = (vi | 0) % 8;
     const M = model('npc_' + key + vi, npcSpec(key, vi));
     M.root.scale.setScalar(0.092);
@@ -4697,7 +4744,7 @@ const VC = (() => {
     G.traverse(o => { o.userData.nonet = true; });
     return G;
   }
-  return { build, anim, npc, model, ARCH, geom };
+  return { build, anim, genAnim, npc, model, ARCH, geom, BOSSY };
 })();
 function vbuild(type) { return VC.build(type, BUILD[type]()); }
 
@@ -4916,7 +4963,7 @@ SIDEV.shaft(shaftScroll, SW);
   const rx = W - 0.55;
   B.push([rx, 1.15, z0, 0.42, 0.4, 0.42, 0xffd166], [rx - 0.21, 1.2, z0, 0.04, 0.12, 0.32, 0x2a1f3a], [rx - 0.23, 1.2, z0, 0.03, 0.04, 0.24, 0xb06bff],
     [rx, 1.42, z0, 0.04, 0.14, 0.04, 0x9aa3c0], [rx, 1.52, z0, 0.08, 0.08, 0.08, 0xb06bff], [rx, 0.92, z0, 0.3, 0.08, 0.3, 0x8a6a30]);
-  const m = new THREE.Mesh(VC.geom(B), new THREE.MeshLambertMaterial({ vertexColors: true })); m.userData.nonet = true; hubG.add(m);
+  const m = new THREE.Mesh(VC.geom(B), new THREE.MeshLambertMaterial({ vertexColors: true })); m.userData.nonet = true; m._restyle=()=>m.visible=!towerOn(); m._restyle(); hubG.add(m);
 }
 /* ================= the hero creator (Dec 16) =================
    The voxel character creator (games/voxel-characters), brought into the game so you can build your own playable hero.
@@ -6756,6 +6803,8 @@ const GROUPS=[...new Set(PRESETS.map(p=>p.group))];
 const OPEN = { on: false, run: false };
 let UI = null;
 function uiStart(INIT) {
+const gallery=()=>towerOn()?TOWER.PRESETS:PRESETS, groups=()=>towerOn()?[...new Set(gallery().map(p=>p.group))]:GROUPS;
+
 /* ---------- scene, at game scale ---------- */
 /* Islands: 34 blocks ≈ 130 px. 3 character cubes = 1 island block, so one cube ≈ 1.27 low-res px and a person ≈ 24 px */
 const BLOCK_PX=130/34,CUBES_PER_BLOCK=1.5,PPU=BLOCK_PX/CUBES_PER_BLOCK,LINE=0x2a2d36;   /* 1.5: twice the pixels per cube of the first creator, so small parts read */
@@ -6791,7 +6840,7 @@ function fit(snap,dt){
 function build(s,lab){
  const yaw=body?body.root.rotation.y:-0.35;
  burst.stop();if(body){unhighlight();if(body.selMat)body.selMat.dispose();scene.remove(body.root);disposeBody(body);}
- cur=normSettings(s);body=makeBody(cur);body.root.rotation.y=yaw;scene.add(body.root);
+ const art=towerOn()?TOWER:CRT;cur=art.normSettings(s);body=art.makeBody(cur);body.root.rotation.y=yaw;scene.add(body.root);
  px.setLine(body.line||LINE);
  label=lab||{name:'Custom',meta:'Custom'};
  if(st.cur==='attack'||st.cur==='hurt'||st.cur==='death'){st.cur=st.loop;st.t=0;}
@@ -6815,8 +6864,8 @@ function step(dt){
   if(st.respawn>=0){st.respawn+=dt;const k=clamp(st.respawn/0.35,0,1);body.pop.scale.setScalar(Math.max(0.001,backOut(k)));sh.value=1;
    if(k>=1){body.pop.scale.setScalar(1);setCur(st.loop);st.blend=1;syncAnims();}}
  }
- if(st.blend<1&&st.prev){animateBody(body,st.prev,st.pt);readPose(body,body.PA);animateBody(body,st.cur,st.t);readPose(body,body.PB);writeBlend(body,body.PA,body.PB,eIO(st.blend));}
- else animateBody(body,st.cur,st.t);
+ if(st.blend<1&&st.prev){(towerOn()?TOWER:CRT).animateBody(body,st.prev,st.pt);readPose(body,body.PA);(towerOn()?TOWER:CRT).animateBody(body,st.cur,st.t);readPose(body,body.PB);writeBlend(body,body.PA,body.PB,eIO(st.blend));}
+ else (towerOn()?TOWER:CRT).animateBody(body,st.cur,st.t);
  const u=body.mat.uniforms;let fl=0;
  if(st.cur==='hurt'){const t=st.t;fl=(t<0.07||(t>0.14&&t<0.21))?1:0;u.uFlashC.value.setHex(t<0.1?0xffffff:0xff4050);}
  else if(st.cur==='death'&&st.t<0.18){fl=st.t<0.09?1:0.55;u.uFlashC.value.setHex(0xffffff);}
@@ -6855,17 +6904,17 @@ const SL=[['height','Height'],['width','Width'],['head','Head size']];
 const ROLES=[['any','Anything'],['player','Player'],['npc','NPC'],['monster','Monster'],['boss','Boss']];
 const PART_NAMES={hair:'Hair',beard:'Beard',hat:'Hat',face:'Face',outfit:'Outfit',legs:'Legs',main:'Main hand',off:'Off hand',back:'Back'};
 const TRAIT_NAMES={horns:'Horns',ears:'Ears',tail:'Tail',wings:'Wings',eyes:'Eyes',mouth:'Mouth',spikes:'Spikes',pattern:'Pattern'};
-const ui={group:PRESETS[0].group,role:'any',preset:0,tab:'presets',pcat:null};
+const ui={group:gallery()[0].group,role:'any',preset:0,tab:'presets',pcat:null};
 const MS=[['size','Size'],['length','Length'],['thick','Thickness']];
-const kname=(plan,kind)=>{const k=PLANS[plan].kinds[kind];return (k&&k.n)||cap(kind);};
-$('#vc-groups').innerHTML=GROUPS.map(g=>`<button data-g="${esc(g)}" aria-pressed="false">${esc(g)}</button>`).join('');
+const kname=(plan,kind)=>{const k=(towerOn()?TOWER.PLANS:PLANS)[plan].kinds[kind];return (k&&k.n)||cap(kind);};
+const refreshGroups=()=>$('#vc-groups').innerHTML=groups().map(g=>`<button data-g="${esc(g)}" aria-pressed="false">${esc(g)}</button>`).join('');
 $('#vc-roles').innerHTML=ROLES.map(([k,n])=>`<button data-role="${k}" aria-pressed="${k==='any'}">${n}</button>`).join('');
 $('#vc-plans').innerHTML=Object.keys(PLANS).map(k=>`<button data-plan="${k}" aria-pressed="false">${PLANS[k].n}</button>`).join('');
 $('#vc-tiers').innerHTML=Object.keys(TIERS).map(k=>`<button data-tier="${k}" aria-pressed="false">${TIERS[k].n}</button>`).join('');
 $('#vc-sliders').innerHTML=SL.map(([k,n])=>`<label class="sl" for="vc-s-${k}"><span>${n}</span><input id="vc-s-${k}" data-s="${k}" type="range" min="0.6" max="1.6" step="0.05"><output id="vc-o-${k}"></output></label>`).join('');
 $('#vc-psl').innerHTML=MS.map(([k,n],i)=>`<label class="sl" for="vc-m-${k}"><span>${n}</span><input id="vc-m-${k}" data-m="${i}" type="range" min="0.4" max="2.4" step="0.05"><output id="vc-mo-${k}"></output></label>`).join('');
 $('#vc-colors').innerHTML=COLOR_SLOTS.map(k=>`<div class="swr"><span id="vc-cl-${k}">${k}</span><div class="strip" role="group" aria-labelledby="vc-cl-${k}">${SLOT_SW[k].map(h=>`<button class="dot" data-sw="${k}" data-hex="${h}" style="background:${h}" aria-label="${h}" aria-pressed="false"></button>`).join('')}</div><input class="pick" type="color" id="vc-c-${k}" data-c="${k}" aria-label="Custom color"></div>`).join('');
-function drawPresets(){$('#vc-presets').innerHTML=PRESETS.map((p,i)=>p.group===ui.group?`<button data-p="${i}" aria-pressed="${label.preset===i}">${esc(p.name)}</button>`:'').join('');
+function drawPresets(){refreshGroups();$('#vc-presets').innerHTML=gallery().map((p,i)=>p.group===ui.group?`<button data-p="${i}" aria-pressed="${label.preset===i}">${esc(p.name)}</button>`:'').join('');
  ROOT.querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===ui.group)));}
 function showTab(t){ui.tab=t;ROOT.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===t)));ROOT.querySelectorAll('.pane').forEach(p=>{p.hidden=p.id!=='vc-pane-'+t;});}
 let catKey='';
@@ -6897,10 +6946,10 @@ function syncUI(){
  const P=PLANS[cur.plan],tier=cur.tier!=='normal'&&label.meta!==TIERS[cur.tier].n?' · '+TIERS[cur.tier].n:'';
  $('#vc-cname').textContent=label.name;
  $('#vc-cmeta').textContent=(label.meta?label.meta+' · ':'')+kname(cur.plan,cur.kind)+' · '+Math.round(body.h*PPU)+' px'+tier;
- $('#vc-count').textContent=(label.preset!=null?label.preset+1:'–')+' / '+PRESETS.length;
- if(label.preset!=null)ui.group=PRESETS[label.preset].group;
+ $('#vc-count').textContent=(label.preset!=null?label.preset+1:'–')+' / '+gallery().length;
+ if(label.preset!=null)ui.group=gallery()[label.preset].group;
  drawPresets();
- ROOT.querySelectorAll('[data-plan]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.plan===cur.plan)));
+ ROOT.querySelectorAll('[data-plan]').forEach(b=>{b.textContent=(towerOn()?TOWER.PLANS:PLANS)[b.dataset.plan].n;b.setAttribute('aria-pressed',String(b.dataset.plan===cur.plan));});
  $('#vc-kinds').innerHTML=Object.keys(P.kinds).map(k=>`<button data-kind="${k}" aria-pressed="${k===cur.kind}">${esc(kname(cur.plan,k))}</button>`).join('');
  ROOT.querySelectorAll('[data-tier]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tier===cur.tier)));
  for(const [k] of SL){$('#vc-s-'+k).value=cur[k];$('#vc-o-'+k).textContent=cur[k].toFixed(2)+'×';}
@@ -6915,7 +6964,7 @@ function syncUI(){
 function syncAnims(){ROOT.querySelectorAll('#vc-anims [data-a]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===st.cur)));}
 const clone=o=>JSON.parse(JSON.stringify(o));
 function edit(fn){const s=clone(cur);fn(s);build(s,{name:'Custom',meta:'Custom'});}
-const goPreset=i=>{i=(i+PRESETS.length)%PRESETS.length;const p=PRESETS[i];build(clone(p.s),{name:p.name,meta:p.group,preset:i});};
+const goPreset=i=>{i=(i+gallery().length)%gallery().length;const p=gallery()[i];build(towerOn()?TOWER.stock8(i):clone(p.s),{name:p.name,meta:p.group,preset:i});};
 function loadSeed(sd){
  const role=ui.role,keep=$('#vc-keep').checked?cur:null;
  build(settingsFromSeed(sd,role,keep),{name:'Seed '+sd,meta:ROLES.find(r=>r[0]===role)[1]});
@@ -6975,11 +7024,362 @@ return {
     const h = J(b, b.core, at.x, at.y, at.z, 'heldX');
     return PART(b, h, itemVox(type, c), [0.5, 0.5, 0.5], 'heldXP');
   },
-  open(init) { OPEN.on = true; if (!UI) UI = uiStart(init || null); else if (init) UI.load(init, { name: 'Your hero', meta: 'Custom' }); UI.layout(); UI.start(); },
+  open(init) { OPEN.on = true; if (!UI) UI = uiStart(init || null); else UI.load(init || (towerOn()?TOWER.stock8(0):PRESETS[0].s), { name: 'Your hero', meta: 'Custom' }); UI.layout(); UI.start(); },
   close() { OPEN.on = false; },
   cur() { return UI ? UI.cur : null; }
 };
 })();
+
+/* Tower presentation. Nothing below draws from a run's RNG. The original VC remains
+   authoritative for flying, shield handles, boss attachments and hit flashes. */
+const towerColors = { // limestone, joinery, badge, distance, sky, bounce
+  hub:[0xc7a887,0x6d3b32,0x236267,0x24374a,0xf1f5ff,0xb77c58],
+  crawl:[0xb7ad98,0x724332,0x18716c,0x1c3440,0xfff2dc,0x839aae],
+  bullet:[0x99b1be,0x344659,0x244c82,0x152c44,0xe1f1ff,0x6388ac],
+  drum:[0xaa8593,0x473656,0x9c3c59,0x221d38,0xf7deff,0x9673b6],
+  crucible:[0x93837b,0x563930,0xc44024,0x341e22,0xffe0b9,0xc26641],
+  plunge:[0x82abaf,0x244456,0x22859a,0x132c3a,0xd2f6ff,0x4879a3],
+  swarm:[0x96b09a,0x30594e,0x437554,0x132c30,0xe0f3da,0x588b8a],
+  trials:[0xd6b18d,0x74332d,0xbf4625,0x362134,0xffeddb,0xc68276],
+  vault:[0xa4998b,0x534759,0x70476a,0x201d30,0xe8def6,0x9a6857],
+  final:[0xb5a9b4,0x492637,0x912336,0x261c31,0xffebdb,0x93577b]
+};
+towerColors.arena=towerColors.final;
+const towerStage = { sig:'', batch:null, lights:null, ghosts:[], last:0 };
+function towerLight(k) {
+  const [base,wood,,bg,sky,bounce] = towerColors[k];
+  floorA.color.setHex(base); floorB.color.setHex(wood); wallMat.color.setHex(wood); slabTint();
+  scene.background.setHex(bg);
+  hemi.color.setHex(sky); hemi.groundColor.setHex(bounce); hemi.intensity=.73;
+  sun.intensity=.69;
+  zfx.kind = ({crucible:'embers',swarm:'flies',trials:'petals',plunge:'spray'})[k] || '';
+}
+function towerNPC(id,h) {
+  const b=TOWER.makeBody(TOWER.stock8(id)), n=new THREE.Group();
+  b.tower=true; b.shadow.visible=false;
+  b.root.scale.setScalar(Math.min(h/b.h,1.25/b.r)); n.add(b.root);
+  n.userData.vc=b; n.userData.ph=id*1.47;
+  n.traverse(o=>o.userData.nonet=true); return n;
+}
+function disposeNPC(b) { if (b.tower) TOWER.disposeBody(b); else b.mat.dispose(); }
+function releaseFoe(m) {
+  const a=m._towerEnemy;
+  if (!a) return;
+  a.root.removeFromParent ? a.root.removeFromParent() : a.root.parent?.remove(a.root);
+  if (!a.dying) TOWER.disposeBody(a.gen);
+  a.old.visible=true; m._towerEnemy=null;
+}
+function towerFoe(e,now) {
+  const v=e.vis, old=v?.vc?.root, m=e.mesh;
+  if (!old || !m || !old.parent) return false;
+  if (!towerOn()) { if(m._towerEnemy) releaseFoe(m); return false; }
+  if (e.sy!==undefined && g.ad?.shaft && Math.abs(e.sy-(g.me||g.p)?.sy)>20) return false;
+  const id=TOWER.roles[e.type];
+  if (id===undefined) return false;
+  let a=m._towerEnemy;
+  if (!a) {
+    const s=TOWER.stock8(id), cut=VC.BOSSY[e.type]?0:(e.id||0)%3;
+    if(cut) { s.shift8.cut9=cut; s.width=cut===1?1.04:.97; }
+    const b=TOWER.makeBody(s);
+    b.shadow.visible=false;
+    TOWER.animateBody(b,'idle',0);
+    b.root.updateMatrixWorld(true);
+    const box=new THREE.Box3().setFromObject(b.rig), span=box.getSize(new THREE.Vector3());
+    const target=TOWER.scales[e.type], scale=Math.max(target,Math.min((e.r||.4)*2.2/Math.max(span.x,span.z),1.13/span.y));
+    b.root.scale.setScalar(scale);
+    const base=v.vc.base + (v.vc.gen ? v.vc.gen.lo*old.scale.y : 0);
+    b.root.position.y=base-box.min.y*scale;
+    old.visible=false; old.parent.add(b.root);
+    a=m._towerEnemy={old,gen:b,root:b.root,lt:0,lx:null,lz:null,mv:0,wt:0,at:-1,ht:9,fl:0,
+      arms:e.type==='keeper'?[b.j.shL,b.j.shR]:null};
+  }
+  VC.genAnim(e,a,now,TOWER);
+  return true;
+}
+// Department millwork and work bays occupy only the two rear margins. One draw
+// for opaque scenery and one for illuminated glass, lanterns and paper.
+const towerContact=basic(0x241a20,.24);towerContact.depthWrite=false;
+const towerMat = new THREE.MeshLambertMaterial({vertexColors:true});
+const towerGlow = new THREE.MeshBasicMaterial({vertexColors:true});
+function roomFinish(k) {
+  if(k==='hub') return ({break:'theme1',lostfound:'theme2',lounge:'theme3',merchant:'theme4',rnd:'theme5'})[g.stage]||'theme6';
+  return k==='final'||k==='arena'?'theme3':k;
+}
+function towerDress(k,seed) {
+  const theme=roomFinish(k), hub=k==='hub', shaft=k==='plunge';
+  const room=g.practice?.room??(g.mini?4:g.areaRoom||g.step||0);
+  const phase=(room+seed)%3;
+  const items=TOWER.scenery[theme], boxes=[], lights=[], [,wood,accent]=towerColors[k];
+  const ink=0x1a2b3b, copper=0xdca456, paper=0xffdea0;
+  const block=(x,y,z,w,h,d,c,on=false)=> (on?lights:boxes).push([x,y,z,w,h,d,c]);
+  const bay=(side,u,y,v,w,h,d,col,on)=>side?block(-W-v,y,u,d,h,w,col,on):block(u,y,-D-v,w,h,d,col,on);
+  const fixture=(kind,side,u,v,scale,no=0,base=0,params={})=>{
+    const r=TOWER.recipes[kind], opts={...r.params,accent,stage:phase,...params};
+    const list=TOWER.blocks(kind,seed+no,{params:opts});
+    if(kind==='work_gate')for(const j of [-1,1]){
+      list.push([j*1.4,2.1,.34,.31,.59,.33,paper],[j*1.4,2.46,.34,.36,.11,.39,ink],
+        [j*.51,2.19,.28,.17,.39,.06,0xfff4dc],[j*.51,2.23,.32,.07,.12,.03,accent]);
+    }
+    for (const [x,y,z,w,h,d,c] of list) {
+      const glow=c===0xffb354||c===0xffce77||c===0xfff4dc||c===0x85c7ba;
+      bay(side,u+(side?-x:x)*scale,base+y*scale,v-z*scale,w*scale,h*scale,d*scale,c,glow);
+    }
+  };
+  const worker=(id,side,u,v,h)=>{
+    const n=towerNPC(id,h);
+    n.position.set(side?-W-v:u,0,side?u:-D-v);n.rotation.y=side?1.24:.36;
+    dressG.add(n);
+  };
+  // Frame each bay with recessed glass, layered eaves, sill, brass pins and shoji.
+  for(const side of [false,true]) {
+    const size=side?D:W, count=Math.max(3,Math.ceil(2*size/3)), pitch=(2*size+3)/count;
+    const b=(...a)=>bay(side,...a);
+    b(-1,1.53,3.01,2*size+4,3.2,.18,ink);
+    b(-1,.37,2.85,2*size+4,.74,.22,wood);
+    b(-1,.75,2.68,2*size+4,.07,.29,copper);
+    for(let i=0;i<count;i++) {
+      const x=-size-2.5+pitch*(i+.5);
+      b(x,1.85,2.82,pitch-.16,2.03,.14,shaft?0x345468:hub?0x8eaebb:0x596f7a);
+      for(let j=-2;j<=2;j++) {
+        const h=.25+hash2(i*12+j,seed+7)*.95;
+        b(x+j*pitch*.17,.83+h/2,2.69,pitch*.18,h,.09,0x435368);
+        b(x+j*pitch*.17,.72+h,2.63,.09,.07,.05,paper,true);
+      }
+      for(const y of [1.09,2.45,2.76]) b(x,y,2.58,pitch,.055,.075,ink);
+      b(x,1.88,2.57,.052,2.1,.09,ink);
+      for(const u of [x-pitch*.5,x+pitch*.5]) {
+        b(u,1.56,2.53,.17,3.25,.24,wood);
+        b(u,.22,2.51,.26,.44,.31,ink);
+        b(u,2.65,2.48,.28,.13,.38,copper);
+      }
+      if(i%2===0||shaft) {
+        const u=x-.5*pitch;
+        b(u,2.18,2.23,.36,.64,.38,paper,true);
+        for(const y of [1.87,2.49]) b(u,y,2.23,.41,.11,.43,ink);
+        b(u,2.17,2.02,.09,.25,.05,accent);
+      }
+    }
+    for(let i=0;i<3;i++)b(-1,2.92+i*.12,2.48+i*.13,size*2+4,.135,1.12-i*.18,i===1?wood:ink);
+    if(shaft) {
+      for(let j=0;j<3;j++) {
+        const u=(j-1)*size*.65;
+        b(u,1.6,1.94,.17,3.4,.15,0x917c61);
+        for(let y=.3;y<3;y+=.54)b(u,y,1.86,.49,.1,.22,copper);
+      }
+      continue;
+    }
+    // A continuous raised service gallery supports staff even beside a cut-out room.
+    // Keep the gallery outside the playable floor and distinguish it with a recessed rail.
+    const len=2*size+(side?3:0), mid=side?-1.5:0;
+    b(mid,-.32,1.5,len,.54,3,wood);
+    b(mid,-.082,1.5,len,.115,2.99,0x78614f);
+    b(mid,-.017,.32,len,.02,.14,ink);
+    b(mid,-.014,.42,len,.023,.03,copper);
+    for(let j=1;j<Math.floor(len/.8);j++)b(mid-len/2+j*.8,-.022,1.52,.018,.02,2.09,0x493d38);
+    const slots=side?(hub?8:5):3;
+    for(let j=0;j<slots;j++) {
+      const i=side?j:5+j, u=(j-(slots-1)/2)*(2*size/slots)*(hub&&side?.90:1);
+      let kind=items[(i+room*3)%items.length];
+      if (k==='crucible' && (i+room*3)%items.length===4) kind='andon';
+      if(hub&&!side) {
+        fixture('hq_lift',false,GATE_X[j],1.92,.83,j);
+        continue;
+      }
+      if(!hub&&!side&&Math.abs(u)<1.1) {
+        fixture(kind,false,u,1.69,kind.startsWith('work_')?.48:.64,i,0,{framed:false});continue;
+      }
+      const desk=kind.startsWith('work_')||kind.startsWith('hq_');
+      const scale=desk?Math.min(.58,(2*size/slots-.19)/4.7):hub?.57:.74;
+      fixture(kind,side,u,1.65,scale,i,0,{framed:false});
+    }
+  }
+  if (hub) {
+    // Service mat, lamp puzzle, portal pads and vote targets retain their original coordinates.
+    fixture('hq_split',false,STALL.x,-D-STALL.z+1.31,.59,44);
+    worker(8,false,STALL.x,-D-STALL.z+1.69,1.32);
+    worker(64,true,-1.25,1.10,1.55);worker(44,true,2.35,1.12,1.85);
+    fixture('sakura',true,-5.92,1.45,.79,9);
+    if (theme!=='theme1')fixture('vending',true,5.98,1.85,.69,8);
+  } else if(!shaft) {
+    const pool=TOWER.staff[k]||TOWER.staff.crawl;
+    worker(pool[(room+seed)%pool.length],true,-D*.25,1.04,1.31);
+  }
+  for(const [list,mat] of [[boxes,towerMat],[lights,towerGlow]]) if(list.length){
+    const mesh=new THREE.Mesh(VC.geom(list),mat);
+    mesh.userData.nonet=true;dressG.add(mesh);
+  }
+  towerStage.sig=[k,theme,room,W,D].join('/');
+}
+function towerFrame(now) {
+  const k=zoneKey(), sig=[k,roomFinish(k),g.practice?.room??(g.mini?4:g.areaRoom||g.step||0),W,D].join('/');
+  if (sig!==towerStage.sig) {dressKey='';dressZone();}
+  for(const G of [secHG,secRG,pfRG]) if(G?.visible) for(const o of G.children) {
+    const b=o.userData.vc;
+    if(b?.tower) TOWER.animateBody(b,'idle',now+(o.userData.ph||0));
+  }
+}
+function towerDeath(e) {
+  const a=e.mesh._towerEnemy;
+  if (!a.root.parent || towerStage.ghosts.length>=6 || !e.mesh.visible) return;
+  a.dying=true;
+  a.root.updateWorldMatrix(true,true);
+  const matrix=a.root.matrixWorld.clone();
+  releaseFoe(e.mesh);
+  matrix.decompose(a.root.position,a.root.quaternion,a.root.scale);
+  scene.add(a.root);
+  towerStage.ghosts.push({b:a.gen,start:performance.now()/1000});
+}
+function clearTowerFX() {
+  for(const {b} of towerStage.ghosts){scene.remove(b.root);TOWER.disposeBody(b);}
+  towerStage.ghosts.length=0;
+  if(towerStage.batch)towerStage.batch.visible=false;
+}
+function towerFX(now) {
+  if(!towerOn()){clearTowerFX();return;}
+  const A=towerStage.ghosts;
+  for(let i=A.length-1;i>=0;i--){
+    const {b,start}=A[i], t=now-start;
+    if(t>=.18){scene.remove(b.root);TOWER.disposeBody(b);A.splice(i,1);continue;}
+    TOWER.animateBody(b,'death',t);b.mat.uniforms.uFlash.value=.75-t*3;
+  }
+  if(!towerStage.batch) {
+    const m=towerStage.batch=new THREE.InstancedMesh(geo.box,new THREE.MeshBasicMaterial({depthWrite:false}),384);
+    m.frustumCulled=false;m.userData.nonet=true;scene.add(m);
+    towerStage.o=new THREE.Object3D();towerStage.c=new THREE.Color();
+  }
+  const {batch:m,o,c}=towerStage;
+  let n=0;
+  const chip=(x,y,z,w,h,d,color,turn=0)=>{
+    if(n>=384||!Number.isFinite(x+y+z))return;
+    o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.y=turn;o.updateMatrix();m.setMatrixAt(n,o.matrix);m.setColorAt(n++,c.setHex(color));
+  };
+  for(const p of g.ps) {
+    if(p.dead||p.mwOut||!hero.G.visible)continue;
+    const seat=(p.seat??(p.nid?p.nid-1:g.ps.indexOf(p)))%4, col=[0x70f5ff,0xff7761,0x73f5ab,0xd599ff][seat]||0x70f5ff;
+    const y=(p.gyR||0)+(g.ad?.shaft?PLV.ry.get(p)||0:0);
+    if(g.ps.length>1)for(let j=0;j<12;j++){
+      const a=j*Math.PI/6;chip(p.x+.49*Math.sin(a),y+.055,p.z+.49*Math.cos(a),.205,.036,.065,col,a);
+    }
+    if(p.dashT>0)for(let i=1;i<=5;i++)chip(p.x-i*.15*Math.sin(p.face),y+.1+i*.034,p.z-i*.15*Math.cos(p.face),.19-i*.029,.06,.22,col,p.face);
+    if(p.swingT>0)for(let i=0;i<7;i++){
+      const a=p.face+1.5*(p.swingT/(p.swingDur||.2)-.5)-i*.14, r=g.arc?.reach||TUNE.reach;
+      chip(p.x+Math.sin(a)*r,y+.42+i*.025,p.z+Math.cos(a)*r,.22,.047,.058,i<2?0xfff2c3:col,a);
+    }
+    if(g.walkIn) {
+      const a=Math.atan2(g.walkIn.x-p.x,g.walkIn.z-p.z);
+      for(const side of [-1,1])chip(p.x+.88*Math.sin(a)+side*.074*Math.cos(a),y+.096,p.z+.88*Math.cos(a)-side*.074*Math.sin(a),.21,.04,.07,0xffdb86,a+side*.68);
+    }
+    if(p.iframe>0 && p.iframe<.45)chip(p.x,y+1.42,p.z,.105,.105,.105,0xffe9bb,now*5);
+  }
+  for(const d of g.rdoors||[])for(let j=0;j<7;j++){
+    const a=j*2.4+now;
+    chip(d.x+.52*Math.cos(a),.14+((now+j*.41)%1.55),d.z+.35*Math.sin(a),.045,.074,.045,d.locked?0x988c85:0xffe8ab);
+  }
+  for(const h of g.hazards)for(let j=0;j<8;j++){
+    const a=j*Math.PI/4;chip(h.x+h.r*Math.sin(a),.06,h.z+h.r*Math.cos(a),.12,.035,.055,0xffbd62,a);
+  }
+  for(const b of g.bullets)chip(b.x,.56,b.z,.08,.09,.08,0xfff4c2);
+  for(const b of g.bolts)if(!b.dead&&b.mesh?.visible){
+    const a=Math.atan2(b.vx,b.vz), v=b.mesh.position;
+    chip(v.x-.3*Math.sin(a),v.y,v.z-.3*Math.cos(a),.055,.055,.22,0x97f7ff,a);
+  }
+  for(const h of g.fires)if(h.mesh?.visible){
+    const v=h.mesh.position;
+    chip(v.x+.16*Math.sin(now*6+v.x),v.y+.21,v.z,.075,.15,.09,0xffbe59,now*2);
+  }
+  for(const c of g.coins)if(c.mesh?.visible&&Math.sin(now*4+c.x*5)>.62){
+    const v=c.mesh.position;chip(v.x+.09,v.y+.21,v.z,.045,.11,.045,0xffe7a3,now*4);
+  }
+  for(const f of POPS)if(f.life>0&&f.d.classList.contains('crit')){
+    const t=(f.max-f.life)*4;
+    if(t<1)for(let j=0;j<6;j++){
+      const a=j*1.047;chip(f.x+t*.72*Math.sin(a),f.y-.36+t*.48,f.z+t*.72*Math.cos(a),.06,.07,.18,0xffd465,a);
+    }
+  }
+  if(g.p && (g.readT>1.21 && (g.last?.cap || g.last?.fin || g.last?.trig?.length))) {
+    const f=g.last,t=(1.4-g.readT)*5;
+    for(let j=0;j<8;j++){const a=j*.785+now;chip(g.p.x+.68*Math.sin(a),.2+t,g.p.z+.68*Math.cos(a),.042,.12,.065,f.fin?0xffc355:0x98f6e9,a);}
+  }
+  for(const h of g.hearts)if(h.mesh?.visible)chip(h.x+.12,h.mesh.position.y+.21,h.z,.054,.09,.054,0xffe3bf,now*3);
+  m.count=n;m.visible=!!n;
+  if(n){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;}
+}
+// Static, instanced floor finish. Keep the original instance colours for live switching.
+const oldGrain=floorA.map;
+function towerTiles(k) {
+  const on=towerOn(), hub=k==='hub', base=towerColors[k][0];
+  for(const m of [floorA,wallMat,slabMat]){
+    const map=on?null:oldGrain;
+    if(m.map!==map){m.map=map;m.needsUpdate=true;}
+  }
+  const color=new THREE.Color(),mat=new THREE.Matrix4();
+  for(const mesh of arenaG.children) {
+    if(!mesh.isInstancedMesh||!mesh.instanceColor||![floorA,wallMat].includes(mesh.material))continue;
+    const buffer=mesh.instanceColor;
+    if (!mesh._grain)mesh._grain=buffer.array.slice();
+    const key=k+'/'+on;
+    if(mesh._style===key)continue;
+    mesh._style=key;
+    if (!on)buffer.array.set(mesh._grain);
+    else for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,mat);
+      const x=mat.elements[12],y=mat.elements[13],z=mat.elements[14],a=Math.floor(x*3),b=Math.floor(z*3);
+      if(mesh.material===wallMat){
+        const top=y+mat.elements[5]*.5, lip=top>.37&&Math.abs(top*10-Math.round(top*10))<.01;
+        color.setHex(lip?0x31404a:y<.26?0x392731:a%6===0||b%6===0?0x783e2b:0x995338);
+        if(lip&&(a*3+b)%8===0)color.setHex(0xc58b4a);
+      } else {
+        const row=Math.floor(b/3),tile=Math.floor((a+(row%2)*3)/6);
+        let gl=.925+.075*hash2(row,tile);
+        if(x<-W+.5||z<-D+.4||x>W-.3||z>D-.3)gl*=.77;
+        if(x<-W+1.3&&z<-D+1.3)gl*=.87;
+        color.setHex(base);
+        if(hub && (Math.abs(x)<1.34 || z<-D+2.4 && Math.min(...GATE_X.map(xx=>Math.abs(xx-x)))<.8)) {
+          color.setHex(Math.abs(Math.abs(x)-1.18)<.12?0xc39556:0x3e6868);
+        }else if(Math.abs(Math.abs(x)-W+.6)<.16||Math.abs(Math.abs(z)-D+.6)<.16)color.setHex(towerColors[k][2]);
+        const shade=(k==='hub' && Math.abs(z+.01)<.72 && Math.abs(x-STALL.x)<1.56) ||
+          (x<-W+1.6 && (b+Math.floor(a*.7))%8===0) || (z<-D+1.1 && (a+Math.floor(b*.5))%9===0);
+        if(shade) gl*=.84;
+        color.multiplyScalar(gl);
+      }
+      mesh.setColorAt(i,color);
+    }
+    buffer.needsUpdate=true;
+  }
+  if(on){floorA.color.setHex(0xffffff);wallMat.color.setHex(0xffffff);}
+}
+// Structural lights ride with the moving shaft. The active ledges, hit tests,
+// red overlays and crumble cues belong to shRender.
+function towerShaft(V,cd){
+  if(!TOWER)return;
+  const on=towerOn();
+  if (!V.trim || V.span!==W+':'+D) {
+    if(V.trim){V.S.remove(V.trim);V.trim.geometry.dispose();}
+    const blocks=[];
+    for(let side=0;side<2;side++){
+      const w=side?D:W;
+      const box=(x,y,z,a,b,c,t)=>blocks.push(side?[-W+z,y,x,c,b,a,t]:[x,y,-D+z,a,b,c,t]);
+      for(let y=-22;y<=14;y+=4){
+        for(let x=-w;x<=w;x+=3){
+          box(x,y,.09,.18,4,.16,0x78412f);box(x,y+1.54,.17,.4,.2,.33,0xd69757);
+          box(x,y+.9,.26,.28,.8,.24,0xffd78c);
+          for(let v of [.49,1.31])box(x,y+v,.27,.37,.09,.34,0x231c24);
+          box(x+1.5,y+.25,.04,2.45,1.98,.08,0x40627a);
+          for(let v of [-.72,0,.72])box(x+1.5+v,y+.24,.11,.055,2,.057,0x23374b);
+          box(x+1.5,y+.25,.11,2.51,.06,.06,0x23374b);
+        }
+        box(0,y+1.82,.11,2*w,.24,.31,0x834731);box(0,y+1.97,.14,2*w,.06,.36,0xd89f62);
+      }
+    }
+    V.span=W+':'+D;V.trim=new THREE.Mesh(VC.geom(blocks),towerMat); V.S.add(V.trim);
+  }
+  V.trim.visible=on;V.trim.position.y=-(cd%4);
+  V.ledges.forEach(({G},i)=>{
+    const L=g.ad.L[i],bio=PL_BIO[L.bio??g.ad.bio];
+    G.children[0].material.color.setHex(on?0x384853:bio.side);
+    if(L.crum===undefined)G.children[1].material.color.setHex(on?[0x81aaa9,0xc1b399,0x9b8bae][L.bio??g.ad.bio]:bio.top);
+  });
+}
 
 
 /* Layout trials use the same player, collision, grid and room builders. A selection
@@ -7487,6 +7887,7 @@ const LAY = {};
 function clearList(list) { for (const o of list) { rm(o.mesh); rm(o.shadow); rm(o.tl); rm(o.sr); rm(o.sw); rm(o.ring); rm(o.fill); rm(o.hb); rm(o.jc); rm(o.shb); rm(o.stp); } list.length = 0; }
 function clearWorld() {
   g.walkIn=null;
+  if (TOWER) clearTowerFX();
   clearList(g.enemies); clearList(g.bullets); clearList(g.hazards); clearList(g.rings);
   clearList(g.pwaves); clearList(g.fires); clearList(g.hearts); clearList(g.fx);
   clearList(g.shots); clearList(g.bolts); clearList(g.orbs); clearList(g.ledges); g.echoes.length = 0;
@@ -8594,6 +8995,7 @@ function kill(e, quiet) {
   }
   if (e.type === 'keeper' && quiet !== 'silent') { bossDie(e); return; }
   e.dead = true;
+  if (towerOn() && quiet !== 'silent' && e.mesh?._towerEnemy) towerDeath(e);
   const col = { grub: 0x86d65a, charger: 0xc8423b, spitter: 0x9b5de5, bomber: 0xff9f1c, bulwark: 0x8fa3c4, crawler: 0xe0a040, spiker: 0xb3243a, floater: 0x7a5cff, clinger: 0x4b3a66, hopper: 0x3fae5a, cinder: 0xd2452a, murk: 0x5a2a4a, shellback: 0x8a9aa8, skull: 0xe8e2cf, keeper: 0x7dffb0 }[e.type] || e.burstCol || (FOE[e.type] && FOE[e.type].col) || 0xffffff;
   const ex = e.x, ey = e.side ? e.y : 0.5, ez = e.side ? 0.2 : e.z;
   burst(ex, ey, ez, 14, col, 5, 0.14);
@@ -16745,7 +17147,7 @@ function plVis() {
   for (let i = 0; i < 5; i++) PLV.reds.push(add(G, geo.box, basic(0xff4a3a, 0.5), 1.1, 0.04, 1.1, 0, 0.02, 0));
   return PLV;
 }
-function plTint(b) { const B = PL_BIO[b]; floorA.color.setHex(B.top); floorB.color.setHex(B.side); slabTint(); }
+function plTint(b) { if(towerOn())return; const B = PL_BIO[b]; floorA.color.setHex(B.top); floorB.color.setHex(B.side); slabTint(); }
 /* build the next island: a new shape (so it looks new), the biome's ground, a hole spot, red tiles on the bone falls */
 function plIsland() {
   const A = g.ad, s = A.boss || A.i === 3 ? PL_BS[Math.min(2, A.phase - 1)] : A.pool ? [6, 6] : PL_SZ[(A.isl + A.sz0) % PL_SZ.length];
@@ -17202,6 +17604,7 @@ function shRender(now) {
   if (!V.S) shVis();
   V.S.visible = true; floorG.visible = false;
   const me = g.me || g.p, cd = V.cd = me && me.sy !== undefined ? me.sy : 0;
+  towerShaft(V,cd);
   V.ry.clear(); V.rsh.clear();
   for (const p of g.ps) { const y = p.sy || 0; V.ry.set(p, y - cd); V.rsh.set(p, shBelow(p.x, p.z, y)[0] - cd); }
   /* ledges */
@@ -24452,7 +24855,7 @@ function secReveal(sid, how) {
 }
 /* ----- the hub ----- */
 function secClearHub() {
-  if (secHG) { while (secHG.children.length) { const m = secHG.children[0]; secHG.remove(m); if (m.userData && m.userData.vc) m.userData.vc.mat.dispose(); } }
+  if (secHG) { while (secHG.children.length) { const m = secHG.children[0]; secHG.remove(m); if (m.userData && m.userData.vc) disposeNPC(m.userData.vc); } }
   else { secHG = new THREE.Group(); hubG.add(secHG); }
   g.secDoor = null; if (g.secDoorM) { doorG.remove(g.secDoorM); g.secDoorM = null; }
   g.secRv = null; if (g.secRvM) { doorG.remove(g.secRvM); g.secRvM = null; }
@@ -24618,7 +25021,7 @@ function secHubTick(dt) {
 function enterHubDress() { buildSigns(); secHub(); }
 /* ----- Rooms: the glint, the vent cover and stuck employees ----- */
 function secClear() {
-  while (secRG.children.length) { const m = secRG.children[0]; secRG.remove(m); if (m.userData && m.userData.vc) m.userData.vc.mat.dispose(); }
+  while (secRG.children.length) { const m = secRG.children[0]; secRG.remove(m); if (m.userData && m.userData.vc) disposeNPC(m.userData.vc); }
   g.secGlint = null; g.secRes = null;
 }
 function secFree(x0, z0) {   // open floor near (x0, z0): no wall, gap, prop or hazard
@@ -25121,7 +25524,7 @@ function pfClue(k) {
 function pfClueSeen(k) { if (pfShared()) { pfEv({ o: 'seen', k }, 'seen:' + k); return; } if (!pfProf().cons.found[String(k)] && !pfCred({ o: 'seen', k }, 'seen:' + k + ':' + Math.random().toString(36).slice(2, 7))) pfSave(d => Personnel.clueSeen(d, k, String(g.runId || ''))); }
 /* ----- Room encounters ----- */
 function pfClear() {
-  while (pfRG.children.length) { const m = pfRG.children[0]; pfRG.remove(m); if (m.userData && m.userData.vc) m.userData.vc.mat.dispose(); }
+  while (pfRG.children.length) { const m = pfRG.children[0]; pfRG.remove(m); if (m.userData && m.userData.vc) disposeNPC(m.userData.vc); }
   g.pfE = null;
 }
 function pfCtx() {
@@ -26577,7 +26980,7 @@ function coopOn() { try { const s = window.__NET && window.__NET.state && window
 function lookApply(force) {
   const L = hero.lookM; if (!L) return;
   const co = coopOn(), lk = co ? { shell: 0, glow: 0, head: 0 } : META.look, cu = !co && !!lk.vc && !!CRT;
-  const key = lk.shell + ',' + lk.glow + ',' + lk.head + (cu ? ',c' + LOOK.vcRev : '');
+  const key = (towerOn() ? 't'+(g.me?.seat ?? g.me?.nid ?? 0) : '') + lk.shell + ',' + lk.glow + ',' + lk.head + (cu ? ',c' + LOOK.vcRev : '');
   if (key === LOOK.key && !force) return;
   LOOK.key = key;
   L.shell.color.setHex(LOOK_OPT.shell[lk.shell] || LOOK_OPT.shell[0]);
@@ -26585,47 +26988,84 @@ function lookApply(force) {
   L.glow.color.setHex(gl);
   L.blade.color.setHex(lk.glow ? new THREE.Color(gl).lerp(new THREE.Color(0xffffff), 0.35).getHex() : 0x9ffcff);
   const hs = lookHeads();
-  custApply(cu ? lk.vc : null);
-  if (hs) hs.forEach((o, i) => { if (o) o.visible = !CUST.b && i === lk.head; });
+  custApply(cu ? lk.vc : towerOn() ? towerUniform(lk, Math.max(0,g.me?.seat ?? ((g.me?.nid || 1)-1))%4) : null);
+  if (hs) hs.forEach((o, i) => { if (o) {
+    o.visible = !cu && i === lk.head;
+    o.position.y = towerOn() && CUST.b ? CUST.b.h * CUST.b.root.scale.y - L.S*12.3 : 0;
+  } });
 }
 /* your own hero, built by the hero creator (2d-creator.js): it replaces the default body; the sword, the gun and the boots stay */
 const CUST = { b: null, hand: false, handJ: null, refH: 0, wt: 0, last: 0 }, CUST_HV = new THREE.Vector3();
-function custApply(vc) {
+const localRig = () => CUST;
+const ownBody = hero.body, remoteLooks = new WeakMap();
+function towerUniform(lk, seat) {
+  const s = TOWER.stock8(0);
+  if (seat || lk.shell) s.colors.main = '#' + (seat ? [0,0xe15348,0x44b881,0x975ace][seat%4] : LOOK_OPT.shell[lk.shell]).toString(16).padStart(6,'0');
+  if (lk.glow) s.colors.trim = '#' + LOOK_OPT.glow[lk.glow].toString(16).padStart(6,'0');
+  if (lk.head) { s.parts.hat='none'; s.parts.hair='short'; }
+  return s;
+}
+function playerRig(p) {
+  if (hero.body === ownBody) return CUST;
+  const B = hero.body, seat = Math.max(0,p.seat ?? (p.nid ? p.nid-1 : g.ps.indexOf(p)))%4;
+  let c = remoteLooks.get(B);
+  if (!c || c.style !== VIEW.style || c.seat !== seat) {
+    // Remote shells clone the local hierarchy. Remove the cloned rig before assigning independent joints.
+    for (const o of B.children.slice()) if (o.name === 'equippedRig') B.remove(o);
+    if (c?.b) TOWER.disposeBody(c.b);
+    c = { b:null, hand:false, handJ:null, refH:0, wt:0,last:0,style:VIEW.style,seat };
+    remoteLooks.set(B,c);
+    custApply(towerOn()?towerUniform({},seat):null,c);
+  }
+  return c;
+}
+function custApply(vc, CUST = localRig()) {
+  const art=towerOn()?TOWER:CRT;
   const B = hero.body;
-  if (CUST.b) { B.remove(CUST.b.root); try { CRT.disposeBody(CUST.b); } catch (e) {} CUST.b = null; CUST.hand = false; CUST.handJ = null; }
+  if (CUST.b) { B.remove(CUST.b.root); try { art.disposeBody(CUST.b); } catch (e) {} CUST.b = null; CUST.hand = false; CUST.handJ = null; }
   let b = null;
   if (vc && CRT) {
-    try { b = CRT.makeBody(vc); } catch (e) { b = null; }
+    try { b = art.makeBody(vc); } catch (e) { b = null; }
     /* a hero made with empty hands still fights with a sword: build it holding one, so the blade sits in its own hand and swings with its arm */
     if (b && !b.root.getObjectByName('handRP')) {
       try {
         const v2 = JSON.parse(JSON.stringify(vc)); v2.parts = Object.assign({}, v2.parts || {}, { main: 'sword' });
-        const b2 = CRT.makeBody(v2);
-        if (b2 && b2.root.getObjectByName('handRP')) { CRT.disposeBody(b); b = b2; } else if (b2) CRT.disposeBody(b2);
+        const b2 = art.makeBody(v2);
+        if (b2 && b2.root.getObjectByName('handRP')) { art.disposeBody(b); b = b2; } else if (b2) art.disposeBody(b2);
       } catch (e) { /* keep the empty-handed body */ }
     }
   }
   const hs = LOOK.heads || [];
   for (const o of B.children) if (o !== hero.sword && o !== hero.boots && hs.indexOf(o) < 0) o.visible = !b;
   if (!b) return;
-  if (!CUST.refH) { try { const r = CRT.makeBody(CRT.normSettings({})); CUST.refH = r.h || 1; CRT.disposeBody(r); } catch (e) { CUST.refH = b.h || 1; } }
+  if (towerOn()) CUST.refH = 23; else CUST.refH=0;
+  if (!CUST.refH) { try { const r = art.makeBody(art.normSettings({})); CUST.refH = r.h || 1; art.disposeBody(r); } catch (e) { CUST.refH = b.h || 1; } }
   if (b.shadow) b.shadow.visible = false;
   const h = Math.min(2.0, Math.max(0.55, 1.15 * b.h / CUST.refH));   /* a creator human is the default hero's height; bigger bodies stay bigger, within limits */
   b.root.scale.setScalar(h / Math.max(0.01, b.h));
   b.root.rotation.y = 0;
-  B.add(b.root);
+  b.root.name = 'equippedRig'; B.add(b.root);
   CUST.b = b; CUST.hand = !!b.root.getObjectByName('handRP'); CUST.handJ = CUST.hand ? b.root.getObjectByName('handRP').parent : null;
   B._lg = null;
 }
 /* walk, attack and idle from the creator's own animations, driven by the hero's state */
-function custAnim(p, now) {
+function custAnim(p, now, CUST) {
+  const art=towerOn()?TOWER:CRT;
   const b = CUST.b; if (!b) return;
   const dt = CUST.last ? Math.min(0.1, Math.max(0, now - CUST.last)) : 0; CUST.last = now;
   const sp = g.view === 'side' ? Math.abs(p.vx || 0) : Math.hypot(p.vx || 0, p.vz || 0);
   try {
-    if (p.swingT > 0) CRT.animateBody(b, 'attack', Math.min(1, 1 - p.swingT / p.swingDur) * CRT.DUR.attack * 0.85);
-    else if (sp > 0.6) { CUST.wt += dt * Math.min(1.6, 0.5 + sp / 5); CRT.animateBody(b, 'walk', CUST.wt); }
-    else CRT.animateBody(b, 'idle', now);
+    if (towerOn()) {
+      const tint=statusTint(p,now), u=b.mat.uniforms;
+      u.uFlash.value=tint>=0?.38:0;
+      if(tint>=0)u.uFlashC.value.setHex(tint).multiplyScalar(2);
+      if(p.hp<CUST.hp) CUST.hurt=now;
+      CUST.hp=p.hp;
+      if(now-CUST.hurt<.22){art.animateBody(b,'hurt',now-CUST.hurt);return;}
+    }
+    if (p.swingT > 0) art.animateBody(b, 'attack', Math.min(1, 1 - p.swingT / p.swingDur) * art.DUR.attack * 0.85);
+    else if (sp > 0.6) { CUST.wt += dt * Math.min(1.6, 0.5 + sp / 5); art.animateBody(b, 'walk', CUST.wt); }
+    else art.animateBody(b, 'idle', now);
   } catch (e) {}
 }
 /* a small turning preview of your hero on the Character screen (its own little renderer) */
@@ -37033,12 +37473,15 @@ function kbCapture(code) {
 }
 function renderView() {
   const box = $('viewList'); box.innerHTML = '';
-  for (const [key, name, opts] of [['px', 'Pixel size', ['Big', 'Medium', 'Small']], ['zoom', 'Zoom', ['Far', 'Normal', 'Close']]]) {
+  for (const [key, name, opts] of [['style', 'Visual style', ['Original','Tower']], ['px', 'Pixel size', ['Big', 'Medium', 'Small']], ['zoom', 'Zoom', ['Far', 'Normal', 'Close']]]) {
     const row = document.createElement('div'); row.className = 'kbrow';
     const l = document.createElement('span'); l.className = 'lklbl'; l.textContent = name; row.appendChild(l);
     opts.forEach((t, i) => {
       const b = document.createElement('button'); b.className = 'kb' + (VIEW[key] === i ? ' on' : ''); b.textContent = t;
-      b.addEventListener('click', ev => { ev.preventDefault(); VIEW[key] = i; viewSave(); layout(); renderView(); });
+      if (key === 'style' && i === 1 && !TOWER) { b.disabled = true; b.title = 'Tower art could not load'; }
+      b.addEventListener('click', ev => { ev.preventDefault(); VIEW[key] = i; viewSave();
+        if (key === 'style') { lookApply(true); dressKey = ''; dressZone(); scene.traverse(o => o._restyle?.()); }
+        layout(); renderView(); });
       row.appendChild(b);
     });
     box.appendChild(row);
@@ -37678,6 +38121,7 @@ function heroSwing(h, p, k, side, now) {
   return lift;
 }
 function renderHero(p, now) {
+  const CUST = playerRig(p);
   const side = g.view === 'side';
   const WPN = heroWeapons(p);
   hero.G.visible = !p.dead;
@@ -37719,7 +38163,7 @@ function renderHero(p, now) {
     if (CUST.b) for (const nm of ['handRP', 'handLP']) { const o = CUST.b.root.getObjectByName(nm), on = nm === 'handRP' && WPN.swordOn; if (o && o.visible !== on) o.visible = on; }
   }
   if (CUST.b) {
-    custAnim(p, now);
+    custAnim(p, now, CUST);
     /* the Barrage gun (and the sword's swing point) follows your own hero's hand, wherever its arm is */
     if (CUST.handJ) { CUST.b.root.updateMatrixWorld(true); CUST.handJ.getWorldPosition(CUST_HV); hero.body.worldToLocal(CUST_HV); hero.sword.position.copy(CUST_HV); }
   } else if (hero.sword.position.x !== 0.36) hero.sword.position.set(0.36, 0.5, 0.05);
@@ -37728,6 +38172,7 @@ function renderHero(p, now) {
     hero.arc.visible = true;
     hero.arc.material.opacity = (a.t / 0.13) * 0.85;
     hero.arc.material.color.setHex(a.big ? 0xffe08a : 0x9ffcff);
+    if (towerOn()) hero.arc.material.opacity*=.76;
     if (a.side) {
       hero.arc.position.set(p.x, p.y + 0.5, 0.3);
       hero.arc.rotation.set(Math.PI / 2, 0, 0);
@@ -37744,6 +38189,16 @@ function renderEnemy(e, now) {
   const m = e.mesh;
   if (m && m.userData.mscK) { m.scale.multiplyScalar(1 / m.userData.mscK); m.userData.mscK = 0; }
   renderEnemyBase(e, now); const F = FOE[e.type]; if (F && F.render && !F.customDraw) F.render(e, now);
+  if (m?._towerEnemy && towerOn()) {
+    const b=m._towerEnemy.gen, t=statusTint(e,now), flash=e.vis.vc.gen?.mat.uniforms;
+    if (flash) { b.mat.uniforms.uFlash.value=flash.uFlash.value; b.mat.uniforms.uFlashC.value.copy(flash.uFlashC.value); }
+    else {
+      const u=b.mat.uniforms;
+      u.uFlash.value=e.flash>0?.8:WIND[e.st]||t>=0?.4:0;
+      u.uFlashC.value.setHex(e.flash>0?0xffffff:t>=0?t:0xff5735);
+    }
+    if (e.type==='bulwark' && b.p.handLP) b.p.handLP.visible=e.guard>0;
+  }
   if (m && e.msc && !e.dead) { m.scale.multiplyScalar(e.msc); m.userData.mscK = e.msc; }
 }
 /* statuses colour the whole body (no icons or rings): burning flickers orange, shocked flashes yellow,
@@ -37784,7 +38239,7 @@ function renderEnemyBase(e, now) {
     e.stp.position.set(e.x, cy + hy + 0.04, 0.35);
     if (spiky !== !!e.stpSpiky) { e.stpSpiky = spiky; e.stp.material.color.setHex(spiky ? 0xff3b3b : 0x7dff9a); }
   }
-  VC.anim(e, now);
+  if (!towerFoe(e, now)) VC.anim(e, now);
   if (FOE[e.type] && FOE[e.type].customDraw) { FOE[e.type].render(e, now); return; }
   if (side) {
     m.position.set(e.x, e.y + (e.type === 'floater' || e.type === 'cinder' ? Math.sin(e.bob) * 0.08 : 0), 0);
@@ -37858,8 +38313,10 @@ function renderZone(now) {
 function render() {
   if (versus?.online) Online.animate();
   const p = g.p, now = performance.now() / 1000;
+  if (towerOn()) towerFrame(now);
   const playing = g.mode !== 'menu' && p;
   if (playing) renderHero(p, now);
+
   else {
     hero.G.visible = true; hero.body.visible = true; hero.boots.visible = false;
     hero.G.position.set(0, 0, 1.5); hero.G.rotation.y = Math.sin(now * 0.8) * 0.6;
@@ -37887,6 +38344,13 @@ function render() {
     for (const o of g.orbs) o.mesh.position.set(o.x, o.y, 0.3);
   }
   renderZone(now);
+  if (TOWER) towerFX(now);
+  if (towerOn()) {
+    for(const t of g.teles) if(t.edgeM&&!t.done) {
+      t.edgeM.opacity=Math.max(.89,t.edgeM.opacity);
+      if(t.fillM)t.fillM.opacity=Math.min(.53,t.fillM.opacity);
+    }
+  }
   const sh = g.shake * 0.5;
   if (g.view === 'side' && playing) {
     const look = p.y - (g.scene === 'boss' ? 2.6 : 2.0);
@@ -40123,6 +40587,7 @@ function frame(now) {
 layout();
 resetScene();
 initSaves();
+if (towerOn()) { lookApply(true); dressZone(); }
 requestAnimationFrame(frame);
 
 /* ================= TEST HOOK ================= */

@@ -31,7 +31,7 @@ const check = (name, ok, info) => {
   const server = PeerServer({ port, host: "127.0.0.1", path: "/room" });
   const html = fs
     .readFileSync(process.env.BUILD || path.join(__dirname, "..", "index.html"), "utf8")
-    .replace(/const RELAYS = \[.*?\];/, "const RELAYS = [];");
+    .replace(/const RELAYS = \[.*?\];/, await require("./l7-relay.cjs")(port+4));
   const peerjs = fs.readFileSync(require.resolve("peerjs").replace(/[^/]+$/, "peerjs.min.js"), "utf8") +
     '\nwindow.Peer=class extends window.Peer{constructor(id){const opts={host:"127.0.0.1",port:' + port +
     ',path:"/room",secure:false,config:{iceServers:[]}};super(...(typeof id==="string"?[id,opts]:[opts]))}}';
@@ -48,21 +48,28 @@ const check = (name, ok, info) => {
         "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-features=WebRtcHideLocalIpsWithMdns"],
     });
     browsers.push(b);
-    const ctx = await b.newContext({ viewport, recordVideo: process.env.VIDEO ? { dir: OUT, size: viewport } : undefined });
+    const ctx = await b.newContext({ viewport:process.env.L7_SMALL?{width:512,height:336}:viewport, recordVideo: process.env.VIDEO ? { dir: OUT, size: viewport } : undefined });
     const p = await ctx.newPage();
     p.label = label;
     p.errors = [];
     p.on("pageerror", (e) => { p.errors.push(String(e.stack || e)); log(label, "pageerror", String(e).slice(0, 200)); });
     await p.route("**/*", (r) => {
       const u = r.request().url();
+      if(process.env.L7_RELAY && u.endsWith("/mqtt.min.js")) return r.fulfill({path:require.resolve("mqtt").replace(/build\/index.js$/, "dist/mqtt.min.js"),contentType:"application/javascript"});
+      if (u.endsWith("/tower.js")) return r.fulfill({path:path.join(__dirname,"..","tower.js"),contentType:"application/javascript"});
       if (u.startsWith("http://127.0.0.1")) return r.continue();
       if (u.includes("three.min.js")) return r.fulfill({ contentType: "application/javascript", body: threeSrc });
       if (u.includes("peerjs.min.js")) return r.fulfill({ contentType: "application/javascript", body: peerjs });
       return r.abort();
     });
+    // L7 renders every participant with their own storage and checks the actual selected style.
+    const style = /guest$|^P[24]$/.test(label) ? 0 : 1;
+    await p.addInitScript(s => { localStorage.bbi_view = JSON.stringify({style:s}); localStorage.bbi_music='0'; }, style);
     await p.goto(PAGE);
     await p.waitForFunction(() => !!window.__T && !!window.__RS);
     await p.evaluate((c) => window.__T.ev(c), RECORDER);
+    check(label+" independently set graphics", (await p.evaluate(()=>__T.ev('TOWER && VIEW.style'))) === style);
+    await require("./l7-relay.cjs").sample(p);
     await p.evaluate((c) => window.__T.ev(c), PILOT);
     await p.evaluate((c) => window.__T.ev(c), WATCH);
     return p;
@@ -88,6 +95,7 @@ const check = (name, ok, info) => {
   };
   const shot = async (P, name) => {
     const f = path.join(OUT, name + ".png");
+    if (process.env.L7_NOSHOTS) return;
     await P.screenshot({ path: f });
     out.shots.push(f);
     log("screenshot", f);

@@ -61,7 +61,7 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
 (async () => {
   const port = 19000 + Math.floor(Math.random() * 10000);
   const server = PeerServer({ port, host: "127.0.0.1", path: "/room" });
-  const html = fs.readFileSync(process.env.BUILD || path.join(__dirname, "..", "index.html"), "utf8").replace(/const RELAYS = \[.*?\];/, "const RELAYS = [];");
+  const html = fs.readFileSync(process.env.BUILD || path.join(__dirname, "..", "index.html"), "utf8").replace(/const RELAYS = \[.*?\];/, await require("./l7-relay.cjs")(port+4));
   const peerjs = fs.readFileSync(require.resolve("peerjs").replace(/[^/]+$/, "peerjs.min.js"), "utf8") +
     '\nwindow.Peer=class extends window.Peer{constructor(id){const opts={host:"127.0.0.1",port:' + port +
     ',path:"/room",secure:false,config:{iceServers:[]}};super(...(typeof id==="string"?[id,opts]:[opts]))}}';
@@ -84,13 +84,20 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
     p.on("pageerror", (e) => { p.errors.push(String(e.stack || e)); log(label, "pageerror", String(e).slice(0, 200)); });
     await p.route("**/*", (r) => {
       const u = r.request().url();
+      if(process.env.L7_RELAY && u.endsWith("/mqtt.min.js")) return r.fulfill({path:require.resolve("mqtt").replace(/build\/index.js$/, "dist/mqtt.min.js"),contentType:"application/javascript"});
+      if (u.endsWith("/tower.js")) return r.fulfill({path:path.join(__dirname,"..","tower.js"),contentType:"application/javascript"});
       if (u.startsWith("http://127.0.0.1")) return r.continue();
       if (u.includes("three.min.js")) return r.fulfill({ contentType: "application/javascript", body: threeSrc });
       if (u.includes("peerjs.min.js")) return r.fulfill({ contentType: "application/javascript", body: peerjs });
       return r.abort();
     });
+    // L7 renders every participant with their own storage and checks the actual selected style.
+    const style = /guest$|^P[24]$/.test(label) ? 0 : 1;
+    await p.addInitScript(s => { localStorage.bbi_view = JSON.stringify({style:s}); localStorage.bbi_music='0'; }, style);
     await p.goto(PAGE);
     await p.waitForFunction(() => !!window.__T && !!window.__RS);
+    check(label+" independently set graphics", (await p.evaluate(()=>__T.ev('TOWER && VIEW.style'))) === style);
+    await require("./l7-relay.cjs").sample(p);
     await p.evaluate((c) => window.__T.ev(c), PILOT);
     return p;
   }
@@ -282,11 +289,12 @@ const SPIRIT = `window.__spirit = window.__spirit || (function () {
 
     /* ============================== PvPvE, 3 browsers ============================== */
     if (MODES.includes("pvpve")) {
-      section = "PvPvE, 3 browsers";
-      const { pages, start } = await room(3, /Match: PvPvE/, /^Start/);
+      const count=process.env.L7_FOUR?4:3;
+      section = "PvPvE, "+count+" browsers";
+      const { pages, start } = await room(count, /Match: PvPvE/, /^Start/);
       await start(1022);
       const o = await Promise.all(pages.map((P) => J(P, "({ me: RS.me, wid: RS.wid, m: RS.mw && RS.mw.m, ws: MW.ws.length, scene: g.scene })")));
-      check("one shared run for all three browsers", o.every((x) => x.m === "pvpve" && x.ws === 1 && x.wid === 0), o);
+      check("one shared run for all browsers", o.every((x) => x.m === "pvpve" && x.ws === 1 && x.wid === 0), o);
       await medic(pages);
       await Promise.all(pages.map((P, i) => P.evaluate((p) => window.__pilot.start(p), { pick: i, route: "crawl", rewards: ["level", "bless", "heart"], buy: -1 })));
       const s = await play(pages, SECS * 1000, null, MWREC, "pvpve");
