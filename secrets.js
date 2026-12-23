@@ -42,7 +42,7 @@ const CampaignSecrets = (() => {
     Object.freeze({ id: 'mundane', name: 'The Crossroads', unlock: null }),
     Object.freeze({ id: 'records', name: 'Records', unlock: 'discover a secret or keep a memo' }),
     Object.freeze({ id: 'maintenance', name: 'Maintenance', unlock: 'make a repair: relight a lamp, clear a vent or fix the lift' }),
-    Object.freeze({ id: 'hr', name: 'HR', unlock: 'rescue an employee' }),
+    Object.freeze({ id: 'hr', name: 'HR', unlock: 'beat a Director, or rescue an employee' }),
   ]);
   const ENV = Object.freeze({ lamp: 'Relit a lamp', vent: 'Cleared a vent', lift: 'Fixed the service lift', liftFast: 'Ran the lift in record time' });
   const CAP = { rescued: 48, runs: 32, found: 32 };
@@ -409,22 +409,27 @@ const CampaignSecrets = (() => {
     return P;
   }
 
-  /* ----- the Crossroads: a mundane gateway that can show an unlocked variant. Decoration only: travel and exits never change ----- */
-  function variants(prof) {
+  /* ----- the Crossroads: a plain gateway, and the special versions a run can come back to (V, Dec 23: "you also don't pick them, they're
+     supposed to randomly appear as you return to the crossroads periodically between map nodes", "locked to progression, exploration &
+     discovery"). Records opens by discovery, Maintenance by exploration, HR by progression (a rescue, its first key, still opens it).
+     Travel and exits are the same in all of them. prog: { dir } = Directors this profile has beaten ----- */
+  function variants(prof, prog) {
     const P = prof || blank(), envN = Object.values(P.env || {}).reduce((a, b) => a + b, 0);
-    const ok = { mundane: true, records: known(P).length > 0 || (P.memo || []).length > 0, maintenance: envN > 0, hr: (P.rescued || []).length > 0 };
+    const ok = { mundane: true, records: known(P).length > 0 || (P.memo || []).length > 0, maintenance: envN > 0, hr: (P.rescued || []).length > 0 || ((prog && prog.dir) | 0) > 0 };
     return CROSS.map(c => ({ id: c.id, name: c.name, unlocked: !!ok[c.id], unlock: c.unlock }));
   }
-  // the variant shown: the player's pick when it is unlocked, otherwise the mundane Crossroads
-  function crossPick(prof) { const P = prof || blank(), v = variants(P), p = P.cross && P.cross.pick; return v.some(x => x.id === p && x.unlocked) ? p : 'mundane'; }
-  // cycle to the next unlocked variant (the mundane one included)
-  function crossNext(prof) {
-    const P = clean(prof), v = variants(P).filter(x => x.unlocked), i = v.findIndex(x => x.id === crossPick(P));
-    P.cross.pick = v[(i + 1) % v.length].id; return P;
+  function crossOpen(prof, prog) { return variants(prof, prog).filter(v => v.unlocked).map(v => v.id); }
+  // which version a return shows: drawn from the open ones by the seed alone. A special one is twice as likely as the plain one, and the
+  // one shown last time half as likely as it would be
+  function crossRoll(ids, seed, last) {
+    const L = CROSS.map(c => c.id).filter(id => id === 'mundane' || (ids || []).indexOf(id) >= 0), w = L.map(id => (id === 'mundane' ? 2 : 4) / (id === last ? 2 : 1));
+    let x = (hash('cross:' + seed) % 10007) / 10007 * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < L.length; i++) { x -= w[i]; if (x < 0) return L[i]; }
+    return L[L.length - 1];
   }
-  // what the variant shows, growing with the profile (visible evolution across runs)
-  function crossLook(prof) {
-    const P = prof || blank(), id = crossPick(P), envN = Object.values(P.env || {}).reduce((a, b) => a + b, 0);
+  // what a version shows, growing with the profile (visible evolution across runs)
+  function crossLook(prof, kind) {
+    const P = prof || blank(), id = CROSS.some(c => c.id === kind) ? kind : 'mundane', envN = Object.values(P.env || {}).reduce((a, b) => a + b, 0);
     const look = { id, name: CROSS.find(c => c.id === id).name, level: 0, lines: [] };
     if (id === 'records') {
       const memo = PUZZLES.dials.code.map((_, k) => ((P.memo || []).indexOf(k) >= 0 ? SYMBOLS[PUZZLES.dials.code[k]] : '?'));
@@ -476,6 +481,6 @@ const CampaignSecrets = (() => {
     nodeOf, depths, plan, validate, pathCounts, secretOf, hostOf, sigOf,
     runBlank, gateOk, gateText, reveal, isOpen, zoneAt, exitsFrom, tally, milestone,
     blank, clean, discover, master, proficient, stage, known, preopen, memoNext, addMemo, memoText, dialsOk, envDone, rescue,
-    variants, crossPick, crossNext, crossLook, merge, hash };
+    variants, crossOpen, crossRoll, crossLook, merge, hash };
 })();
 if (typeof module !== 'undefined') module.exports = CampaignSecrets;

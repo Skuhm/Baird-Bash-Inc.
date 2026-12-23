@@ -2050,22 +2050,21 @@ function setGate(i, open, color) {
 
 /* ----- hub props: the charm stall and lamps ----- */
 const hubG = new THREE.Group(); floorG.add(hubG);
-const HUB_LAMPS = [];
+const HUB_LAMPS = [], HUB_SHOP = [], HUB_RING = [];   // what a version of the Crossroads puts away (crossHall)
 const STALL = { x: W - 1.9, z: 1.6, r: 0.75 };
 /* the shop's counter and whoever stands behind it: solid ground in either art style (every phone in a run has to agree on it) */
 const DESK = { x: W - 1.6, z: STALL.z - 1.95, w: 1.36, d: 1.02 };
 {
   /* the stall itself is built from blocks in 2c-vc.js */
-  add(hubG, geo.circle, basic(0xffd166, 0.35), STALL.r, 1, STALL.r, STALL.x, 0.02, STALL.z);
-  add(hubG, geo.outline, basic(0xffd166, 0.8), STALL.r, 1, STALL.r, STALL.x, 0.025, STALL.z);
+  HUB_SHOP.push(add(hubG, geo.circle, basic(0xffd166, 0.35), STALL.r, 1, STALL.r, STALL.x, 0.02, STALL.z),
+    add(hubG, geo.outline, basic(0xffd166, 0.8), STALL.r, 1, STALL.r, STALL.x, 0.025, STALL.z));
   [[-W + 0.9, 2.5], [-W + 0.9, -2.5], [W - 0.9, -2.5]].forEach(p => {
-    add(hubG, geo.cyl, lam(0x3a3450), 0.12, 1.4, 0.12, p[0], 0.7, p[1]);
+    const post = add(hubG, geo.cyl, lam(0x3a3450), 0.12, 1.4, 0.12, p[0], 0.7, p[1]);
     const bulb = add(hubG, geo.sphere, basic(0xffe08a), 0.2, 0.2, 0.2, p[0], 1.5, p[1]);
     const glow = add(hubG, geo.circle, basic(0xffe08a, 0.12, true), 1.1, 1, 1.1, p[0], 0.015, p[1]);
-    HUB_LAMPS.push({ x: p[0], z: p[1], bulb, glow });   // Task 15: one may be dark (the dark lamp puzzle)
+    HUB_LAMPS.push({ x: p[0], z: p[1], post, bulb, glow });   // Task 15: one may be dark (the dark lamp puzzle)
   });
-  add(hubG, geo.circle, basic(0x2a2240, 0.6), 1.6, 1, 1.6, 0, 0.012, 1.2);
-  add(hubG, geo.outline, basic(0xb06bff, 0.5), 1.6, 1, 1.6, 0, 0.014, 1.2);
+  HUB_RING.push(add(hubG, geo.circle, basic(0x2a2240, 0.6), 1.6, 1, 1.6, 0, 0.012, 1.2), add(hubG, geo.outline, basic(0xb06bff, 0.5), 1.6, 1, 1.6, 0, 0.014, 1.2));
 }
 
 /* ----- hold zone ----- */
@@ -2690,14 +2689,16 @@ function zoneKey() {
   return g.scene === 'hub' || !g.scene ? 'hub' : 'crawl';
 }
 function dressZone() {
-  const k = zoneKey(), L = ZLOOK[k], room = g.roomN | 0, rsK = k === 'hub' ? 0 : ((g.rs >>> 5) % 9973), sig = k + '|' + W + '|' + D + '|' + (k === 'hub' ? 0 : room + '|' + rsK) + (floorCarve ? '|' + floorCarve.ck : '');
+  const k = zoneKey(), L = ZLOOK[k], room = g.roomN | 0, rsK = k === 'hub' ? 0 : ((g.rs >>> 5) % 9973), sig = k + '|' + W + '|' + D + '|' + (k === 'hub' ? 0 : room + '|' + rsK) + crossSig() + (floorCarve ? '|' + floorCarve.ck : '');
   const jit = 1 + (hash2(room, k.length) - 0.5) * 0.08;
   floorA.color.setHex(L.top).multiplyScalar(jit); floorB.color.setHex(L.side); wallMat.color.setHex(L.wall); slabTint();
   scene.background.setHex(L.bg);
   if (hemi) { hemi.color.setHex(L.sky[0]); hemi.groundColor.setHex(L.sky[1]); hemi.intensity = L.sky[2]; }
-  sun.intensity = L.sun;
+  sun.intensity = L.sun; sun.color.setHex(0xffffff);
   zfx.kind = L.fx;
   if (towerOn()) towerLight(k);
+  const cs = k === 'hub' ? crossSkin() : null;   // a version of the Crossroads has its own light, in either art style
+  if (cs) { scene.background.setHex(cs.bg); hemi.color.setHex(cs.sky); hemi.groundColor.setHex(cs.bounce); hemi.intensity = cs.hemi; sun.intensity = cs.sun; sun.color.setHex(cs.sunC); zfx.kind = ''; }
   if (TOWER) towerTiles(k);
   if (sig === dressKey) return;
   dressKey = sig;
@@ -5155,7 +5156,7 @@ SIDEV.shaft(shaftScroll, SW);
   const rx = W - 0.55;
   B.push([rx, 1.15, z0, 0.42, 0.4, 0.42, 0xffd166], [rx - 0.21, 1.2, z0, 0.04, 0.12, 0.32, 0x2a1f3a], [rx - 0.23, 1.2, z0, 0.03, 0.04, 0.24, 0xb06bff],
     [rx, 1.42, z0, 0.04, 0.14, 0.04, 0x9aa3c0], [rx, 1.52, z0, 0.08, 0.08, 0.08, 0xb06bff], [rx, 0.92, z0, 0.3, 0.08, 0.3, 0x8a6a30]);
-  const m = new THREE.Mesh(VC.geom(B), new THREE.MeshLambertMaterial({ vertexColors: true })); m.userData.nonet = true; m._restyle=()=>m.visible=!towerOn(); m._restyle(); hubG.add(m);
+  const m = new THREE.Mesh(VC.geom(B), new THREE.MeshLambertMaterial({ vertexColors: true })); m.userData.nonet = true; m._restyle=()=>m.visible=!towerOn()&&!m._hid; m._restyle(); hubG.add(m); HUB_SHOP.push(m);
   m.rotation.y = Math.PI / 2; m.position.set(DESK.x - z0, 0, DESK.z + W - 0.7);   // behind its mat, facing it, inside DESK
 }
 /* ================= the hero creator (Dec 16) =================
@@ -7315,7 +7316,8 @@ function towerDress(k,seed) {
   const theme=roomFinish(k), hub=k==='hub', shaft=k==='plunge';
   const room=g.practice?.room??(g.mini?4:g.areaRoom||g.step||0);
   const phase=(room+seed)%3;
-  const items=TOWER.scenery[theme], boxes=[], lights=[], [,wood,accent]=towerColors[k];
+  const cs=hub?crossSkin():null, shop=!hub||!crossReturn();   // the Crossroads' version, and whether the counter is open
+  const items=cs?cs.items:TOWER.scenery[theme], boxes=[], lights=[], [,wood,accent]=cs?[0,cs.wood,cs.accent]:towerColors[k];
   const ink=0x1a2b3b, copper=0xdca456, paper=0xffdea0;
   const block=(x,y,z,w,h,d,c,on=false)=> (on?lights:boxes).push([x,y,z,w,h,d,c]);
   const bay=(side,u,y,v,w,h,d,col,on)=>side?block(-W-v,y,u,d,h,w,col,on):block(u,y,-D-v,w,h,d,col,on);
@@ -7350,9 +7352,11 @@ function towerDress(k,seed) {
     dressG.add(n);
   };
   if(hub) {
-    worker(64,true,-1.25,1.55);worker(44,true,2.35,1.85);
-    const n=towerNPC(8,1.32), half=(n.rotation.y=.2,bodyHalf(n.userData.vc));
-    n.position.set(DESK.x-.55,0,DESK.z-DESK.d+half.z);dressG.add(n);   // the broker, behind the counter
+    const [w1,w2]=cs?cs.staff:[[64,1.55],[44,1.85]];worker(w1[0],true,-1.25,w1[1]);worker(w2[0],true,2.35,w2[1]);
+    if(shop){
+      const n=towerNPC(8,1.32), half=(n.rotation.y=.2,bodyHalf(n.userData.vc));
+      n.position.set(DESK.x-.55,0,DESK.z-DESK.d+half.z);dressG.add(n);   // the broker, behind the counter
+    }
   } else if(!shaft) {
     const pool=TOWER.staff[k]||TOWER.staff.crawl;
     worker(pool[(room+seed)%pool.length],true,-D*.25,1.31);
@@ -7422,18 +7426,18 @@ function towerDress(k,seed) {
   }
   if (hub) {
     // Service mat, lamp puzzle, portal pads and vote targets retain their original coordinates.
-    fixture('hq_split',false,DESK.x,-D-DESK.z-DESK.d+.38,.59,44);
-    fixture('sakura',true,-5.92,1.45,.79,9);
-    if (theme!=='theme1')fixture('vending',true,5.98,1.85,.69,8);
+    if(shop)fixture('hq_split',false,DESK.x,-D-DESK.z-DESK.d+.38,.59,44);
+    if(!cs)fixture('sakura',true,-5.92,1.45,.79,9);
+    if (theme!=='theme1'&&!cs)fixture('vending',true,5.98,1.85,.69,8);
   }
   for(const [list,mat] of [[boxes,towerMat],[lights,towerGlow]]) if(list.length){
     const mesh=new THREE.Mesh(VC.geom(list),mat);
     mesh.userData.nonet=true;dressG.add(mesh);
   }
-  towerStage.sig=[k,theme,room,W,D].join('/');
+  towerStage.sig=[k,theme,room,W,D].join('/')+(hub?crossSig():'');
 }
 function towerFrame(now) {
-  const k=zoneKey(), sig=[k,roomFinish(k),g.practice?.room??(g.mini?4:g.areaRoom||g.step||0),W,D].join('/');
+  const k=zoneKey(), sig=[k,roomFinish(k),g.practice?.room??(g.mini?4:g.areaRoom||g.step||0),W,D].join('/')+(k==='hub'?crossSig():'');
   if (sig!==towerStage.sig) {dressKey='';dressZone();}
   for(const G of [secHG,secRG,pfRG]) if(G?.visible) for(const o of G.children) {
     const b=o.userData.vc;
@@ -7529,7 +7533,8 @@ function towerFX(now) {
 // Static, instanced floor finish. Keep the original instance colours for live switching.
 const oldGrain=floorA.map;
 function towerTiles(k) {
-  const on=towerOn(), hub=k==='hub', base=towerColors[k][0];
+  if(k==='hub'&&!towerOn())(floorA._own||(floorA._own=new THREE.Color())).copy(floorA.color);   // the hall's own ground colour, for the tiles a version leaves alone
+  const on=towerOn(), hub=k==='hub', cs=hub?crossSkin():null, cp=hub?crossPlanNow():null, base=cs?cs.base:towerColors[k][0];
   for(const m of [floorA,wallMat,slabMat]){
     const map=on?null:oldGrain;
     if(m.map!==map){m.map=map;m.needsUpdate=true;}
@@ -7539,10 +7544,10 @@ function towerTiles(k) {
     if(!mesh.isInstancedMesh||!mesh.instanceColor||![floorA,wallMat].includes(mesh.material))continue;
     const buffer=mesh.instanceColor;
     if (!mesh._grain)mesh._grain=buffer.array.slice();
-    const key=k+'/'+on;
+    const own=!!cp&&mesh.material===floorA, key=k+'/'+on+(hub?crossSig():'');   // own: a Crossroads version's floor, in either art style
     if(mesh._style===key)continue;
     mesh._style=key;
-    if (!on)buffer.array.set(mesh._grain);
+    if (!on&&!own)buffer.array.set(mesh._grain);
     else for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,mat);
       const x=mat.elements[12],y=mat.elements[13],z=mat.elements[14],a=Math.floor(x*3),b=Math.floor(z*3);
@@ -7551,15 +7556,18 @@ function towerTiles(k) {
         color.setHex(lip?0x31404a:y<.26?0x392731:a%6===0||b%6===0?0x783e2b:0x995338);
         if(lip&&(a*3+b)%8===0)color.setHex(0xc58b4a);
       } else {
+        const mine=own?crossTile(cp.kind,a,b,x,z,cp):null;
+        if(!on&&mine===null){color.setRGB(mesh._grain[i*3],mesh._grain[i*3+1],mesh._grain[i*3+2]).multiply(floorA._own||(floorA._own=new THREE.Color()));mesh.setColorAt(i,color);continue;}
         const row=Math.floor(b/3),tile=Math.floor((a+(row%2)*3)/6);
         let gl=.925+.075*hash2(row,tile);
         if(x<-W+.5||z<-D+.4||x>W-.3||z>D-.3)gl*=.77;
         if(x<-W+1.3&&z<-D+1.3)gl*=.87;
-        color.setHex(base);
-        if(hub && (Math.abs(x)<1.34 || z<-D+2.4 && Math.min(...GATE_X.map(xx=>Math.abs(xx-x)))<.8)) {
+        color.setHex(mine===null?base:mine);
+        if(mine!==null){}
+        else if(hub && (Math.abs(x)<1.34 || z<-D+2.4 && Math.min(...GATE_X.map(xx=>Math.abs(xx-x)))<.8)) {
           color.setHex(Math.abs(Math.abs(x)-1.18)<.12?0xc39556:0x3e6868);
         }else if(Math.abs(Math.abs(x)-W+.6)<.16||Math.abs(Math.abs(z)-D+.6)<.16)color.setHex(towerColors[k][2]);
-        const shade=(k==='hub' && Math.abs(z-DESK.z)<DESK.d+.1 && Math.abs(x-DESK.x)<DESK.w+.1) ||
+        const shade=(k==='hub' && !crossReturn() && Math.abs(z-DESK.z)<DESK.d+.1 && Math.abs(x-DESK.x)<DESK.w+.1) ||
           (x<-W+1.6 && (b+Math.floor(a*.7))%8===0) || (z<-D+1.1 && (a+Math.floor(b*.5))%9===0);
         if(shade) gl*=.84;
         color.multiplyScalar(gl);
@@ -7569,6 +7577,7 @@ function towerTiles(k) {
     buffer.needsUpdate=true;
   }
   if(on){floorA.color.setHex(0xffffff);wallMat.color.setHex(0xffffff);}
+  else if(cp)floorA.color.setHex(0xffffff);
 }
 // Structural lights ride with the moving shaft. The active ledges, hit tests,
 // red overlays and crumble cues belong to shRender.
@@ -8309,14 +8318,16 @@ function enterHub(first) {
   setView('top'); if (Math.abs(W - HUB_W * bigK()) > 1e-3 || Math.abs(D - HUB_D * bigK()) > 1e-3 || floorCarve) buildFloor(HUB_W * bigK(), HUB_D * bigK());
   setPalette('hub'); hubG.visible = true;
   placeTopAll(); bigStart(8);   // near the counters, whatever the hub's size
-  g.doors = g.stage === 'clock' ? otClockDoors() : g.stage === 'merchant' || g.stage === 'break' || g.stage === 'lostfound' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
+  if (crossReturn()) crossStart();
+  g.doors = g.stage === 'clock' ? otClockDoors() : g.stage === 'merchant' || g.stage === 'break' || g.stage === 'lostfound' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' || crossReturn() ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
   gates.forEach((G, i) => setGate(i, false));
   g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); if (d.locked) return; setGate(i, true, d.rv || d.ot !== undefined ? riskGateColor(d) : d.kind === 'stop' ? stopColor(g.route.stops[d.stop]) : d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' || d.kind === 'final' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
   restock();
   g.onMat = false; g.shopHealed = false;
   buildSigns();
   secHub();   // Task 15: the Crossroads variant, a hub puzzle and a revealed side door
-  if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? (g.route.test ? 'TEST ROUTE' : 'THE RUN STARTS') : 'UTILITY CLOSET', (g.route && g.route.at < 0 ? 'Shop on the right' : 'The shady merchant is on the right') + ', then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
+  if (crossReturn()) { const k = crossKind(); banner(k === 'mundane' ? 'CROSSROADS' : CampaignSecrets.CROSS.find(c => c.id === k).name.toUpperCase(), CROSS_LINE[k], 0, 2.4); }
+  else if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? (g.route.test ? 'TEST ROUTE' : 'THE RUN STARTS') : 'UTILITY CLOSET', (g.route && g.route.at < 0 ? 'Shop on the right' : 'The shady merchant is on the right') + ', then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'lostfound') banner('LOST & FOUND', 'Your secret found it. The counter is on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'break') banner('BREAK ROOM', 'Safe here. Rest on the mat on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'clock') banner('TIME CLOCK', otClockText(), 0, 4);   // Task 14
@@ -8589,6 +8600,7 @@ function takeDoor(d) {
   if (g.doorTaken || g.trans > 0) return;
   if (d.locked) { if (!g.lockMsgT || g.t - g.lockMsgT > 1.5) { g.lockMsgT = g.t; popMe('LOCKED · ' + RndLounge.LOUNGE.pass.toUpperCase() + ' NEEDED', 'gold'); sfx('nope'); } return; }   // Task 12: a locked Lounge
   g.doorTaken = true; sfx('door');
+  if (d.kind === 'cross') { startTrans(crossGo); return; }   // back to the Crossroads between map stops
   if (d.kind === 'xmgr') { startTrans(() => pfExtraGo(d)); return; }   // Task 16: the optional secret Manager
   if (d.kind === 'stop' || d.kind === 'review') { startTrans(() => enterStop(d.stop, d.from, d.rv)); return; }   // Task 5: on to the next route stop (Task 14: rv, a Review door)
   if (g.scene === 'area') {
@@ -9520,8 +9532,10 @@ function bodiesOut(o, r) {
   for (const q of [g.secRes, g.pfE]) if (q && q.n) solidOut(o, r, { x: q.x, z: q.z, r: STAFF_R });
 }
 function hubOut(o, r, plain) {
-  solidOut(o, r, DESK);
-  for (const L of HUB_LAMPS) solidOut(o, r, { x: L.x, z: L.z, r: 0.12 });
+  const cp = crossPlanNow();   // the Crossroads' version: its own furniture, and no counter on a return
+  if (!crossReturn()) solidOut(o, r, DESK);
+  if (!cp || !CROSS_SKIN[cp.kind]) for (const L of HUB_LAMPS) solidOut(o, r, { x: L.x, z: L.z, r: 0.12 });
+  if (cp) for (const q of cp.solid) solidOut(o, r, q);
   if (!plain) for (const q of HUB_MORE) solidOut(o, r, q);
 }
 /* move a body the shortest way out of a round or square solid that still leaves it inside the room */
@@ -21288,6 +21302,7 @@ function routeStart(R) {
     at: -1, done: [], log: [], seen: [], hub: R.hub !== false, test: !!R.test, cm: R.cm ? JSON.parse(JSON.stringify(R.cm)) : null };   // cm: Task 6's map and its run
   if (R.rvBook) g.route.rvBook = JSON.parse(JSON.stringify(R.rvBook));   // Task 17: a shared run's Review doors follow the host's record (rbMapRoute), not each phone's own
   if (R.xOpen) g.route.xOpen = true;   // Task 17: the unmarked elevator, by the host's File
+  if (R.cxs) g.route.cxs = JSON.parse(JSON.stringify(R.cxs));   // a shared run's Crossroads versions follow the host's profile
   if (Array.isArray(R.rkD)) g.route.rkD = R.rkD.slice();   // Task 17: and its Wager combinations follow the host's discoveries
   if (g.route.cm && g.route.cm.map && typeof OptionalRisk !== 'undefined') g.route.otIds = OptionalRisk.overtimeNodes(g.route.cm.map);   // Task 17: this run's Overtime Nodes, fixed
   g.stopNew = true;
@@ -21372,7 +21387,8 @@ function stopClear(won) {
   const nx = routeNext();
   if (!nx.length) { startTrans(() => endRun(true)); return true; }
   const from = g.route.at;
-  g.nextDoors = riskStopDoors(nx, i => secTag(stopDoor(i), from));
+  const back = g.scene !== 'hub' && crossDue(from);   // V, Dec 23: every Director, and some Managers, lead back to the Crossroads, whose gates offer the same stops
+  g.nextDoors = back ? [crossDoor()] : riskStopDoors(nx, i => secTag(stopDoor(i), from));
   { const xd = pfExtraDoor(from); if (xd && g.nextDoors.length < 4) g.nextDoors.push(xd); }   // Task 16: an optional unmarked elevator   // Task 15: a revealed secret exit is a fourth door; Task 14: a Performance Review door beside a fight's door
   if (g.scene !== 'hub' && openRoomDoors()) return true;
   const go = nx.find(i => !(g.route.stops[i].t === 'lounge' && !loungeOpen()));   // Task 12: never straight into a locked Lounge
@@ -22442,7 +22458,7 @@ const CampaignSecrets = (() => {
     Object.freeze({ id: 'mundane', name: 'The Crossroads', unlock: null }),
     Object.freeze({ id: 'records', name: 'Records', unlock: 'discover a secret or keep a memo' }),
     Object.freeze({ id: 'maintenance', name: 'Maintenance', unlock: 'make a repair: relight a lamp, clear a vent or fix the lift' }),
-    Object.freeze({ id: 'hr', name: 'HR', unlock: 'rescue an employee' }),
+    Object.freeze({ id: 'hr', name: 'HR', unlock: 'beat a Director, or rescue an employee' }),
   ]);
   const ENV = Object.freeze({ lamp: 'Relit a lamp', vent: 'Cleared a vent', lift: 'Fixed the service lift', liftFast: 'Ran the lift in record time' });
   const CAP = { rescued: 48, runs: 32, found: 32 };
@@ -22809,22 +22825,27 @@ const CampaignSecrets = (() => {
     return P;
   }
 
-  /* ----- the Crossroads: a mundane gateway that can show an unlocked variant. Decoration only: travel and exits never change ----- */
-  function variants(prof) {
+  /* ----- the Crossroads: a plain gateway, and the special versions a run can come back to (V, Dec 23: "you also don't pick them, they're
+     supposed to randomly appear as you return to the crossroads periodically between map nodes", "locked to progression, exploration &
+     discovery"). Records opens by discovery, Maintenance by exploration, HR by progression (a rescue, its first key, still opens it).
+     Travel and exits are the same in all of them. prog: { dir } = Directors this profile has beaten ----- */
+  function variants(prof, prog) {
     const P = prof || blank(), envN = Object.values(P.env || {}).reduce((a, b) => a + b, 0);
-    const ok = { mundane: true, records: known(P).length > 0 || (P.memo || []).length > 0, maintenance: envN > 0, hr: (P.rescued || []).length > 0 };
+    const ok = { mundane: true, records: known(P).length > 0 || (P.memo || []).length > 0, maintenance: envN > 0, hr: (P.rescued || []).length > 0 || ((prog && prog.dir) | 0) > 0 };
     return CROSS.map(c => ({ id: c.id, name: c.name, unlocked: !!ok[c.id], unlock: c.unlock }));
   }
-  // the variant shown: the player's pick when it is unlocked, otherwise the mundane Crossroads
-  function crossPick(prof) { const P = prof || blank(), v = variants(P), p = P.cross && P.cross.pick; return v.some(x => x.id === p && x.unlocked) ? p : 'mundane'; }
-  // cycle to the next unlocked variant (the mundane one included)
-  function crossNext(prof) {
-    const P = clean(prof), v = variants(P).filter(x => x.unlocked), i = v.findIndex(x => x.id === crossPick(P));
-    P.cross.pick = v[(i + 1) % v.length].id; return P;
+  function crossOpen(prof, prog) { return variants(prof, prog).filter(v => v.unlocked).map(v => v.id); }
+  // which version a return shows: drawn from the open ones by the seed alone. A special one is twice as likely as the plain one, and the
+  // one shown last time half as likely as it would be
+  function crossRoll(ids, seed, last) {
+    const L = CROSS.map(c => c.id).filter(id => id === 'mundane' || (ids || []).indexOf(id) >= 0), w = L.map(id => (id === 'mundane' ? 2 : 4) / (id === last ? 2 : 1));
+    let x = (hash('cross:' + seed) % 10007) / 10007 * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < L.length; i++) { x -= w[i]; if (x < 0) return L[i]; }
+    return L[L.length - 1];
   }
-  // what the variant shows, growing with the profile (visible evolution across runs)
-  function crossLook(prof) {
-    const P = prof || blank(), id = crossPick(P), envN = Object.values(P.env || {}).reduce((a, b) => a + b, 0);
+  // what a version shows, growing with the profile (visible evolution across runs)
+  function crossLook(prof, kind) {
+    const P = prof || blank(), id = CROSS.some(c => c.id === kind) ? kind : 'mundane', envN = Object.values(P.env || {}).reduce((a, b) => a + b, 0);
     const look = { id, name: CROSS.find(c => c.id === id).name, level: 0, lines: [] };
     if (id === 'records') {
       const memo = PUZZLES.dials.code.map((_, k) => ((P.memo || []).indexOf(k) >= 0 ? SYMBOLS[PUZZLES.dials.code[k]] : '?'));
@@ -22876,7 +22897,7 @@ const CampaignSecrets = (() => {
     nodeOf, depths, plan, validate, pathCounts, secretOf, hostOf, sigOf,
     runBlank, gateOk, gateText, reveal, isOpen, zoneAt, exitsFrom, tally, milestone,
     blank, clean, discover, master, proficient, stage, known, preopen, memoNext, addMemo, memoText, dialsOk, envDone, rescue,
-    variants, crossPick, crossNext, crossLook, merge, hash };
+    variants, crossOpen, crossRoll, crossLook, merge, hash };
 })();
 /* ================= RUN SERVICES (Task 11 of BBI-Claude-Tasks-10-18.md) =================
    run-services.js, copied here as is (node --test run-services.test.cjs checks the copy). BBI-Planning-3-Handoff.md, section 11. */
@@ -25359,8 +25380,8 @@ $('mpkKey').innerHTML = [['mini', 'Manager', '#ff6b6b'], ['boss', 'Director', '#
                          no Workshop or progression credit and completes no Wager; it is counted as skipped, apart from the cleared ones
      META.disc           the profile (CampaignSecrets.blank): discoveries, Proficiency, Mastery, memos, repairs, rescued employees, the
                          Crossroads variant, and lifetime cleared and skipped Assignments
-     the Crossroads      the crossroads hub, or a map run's opening hub, shows the picked variant (Records, Maintenance, HR or the
-                         mundane one); the switch pad on the left changes it. Decoration only: gates, exits and the stall stay as they are
+     the Crossroads      a map run's opening hub (the plain one), the Crossroads it comes back to between stops, and the classic hub.
+                         A return shows one of the versions open to the profile, at random (see CROSS_SKIN below)
      rescues             in some Assignments one Room holds a stuck employee: win the Room, then walk to them
    Provisional numbers: SEC here and CampaignSecrets.PUZZLES. Shared runs: the run's lead takes a side door (votes on secret doors come
    with Task 17's integration); puzzles count every hero who lives in the run. */
@@ -25463,12 +25484,13 @@ function secPad(x, z, col, r) {
   add(secHG, geo.circle, basic(col, 0.3), r || SEC.pad, 1, r || SEC.pad, x, 0.021, z);
   return add(secHG, geo.outline, basic(col, 0.85), r || SEC.pad, 1, r || SEC.pad, x, 0.026, z);
 }
-function secCross() { return g.scene === 'hub' && !g.mwFinal && secLocal() && (g.stage === 'cross' || (g.route && g.route.at < 0 && !g.route.test)); }
-const SEC_LIFT = [0x7ef2c0, 0xffd166, 0xff8a9a], SEC_DIALS = [[1.4, 4.4], [2.4, 4.9], [3.4, 4.4]], SEC_SWITCH = [-3.1, 4.7], SEC_SIDE = [-W + 1.0, 0];
+function secCross() { return g.scene === 'hub' && !g.mwFinal && secLocal() && (g.stage === 'cross' || crossReturn() || (g.route && g.route.at < 0 && !g.route.test)); }
+const SEC_LIFT = [0x7ef2c0, 0xffd166, 0xff8a9a], SEC_DIALS = [[1.4, 4.4], [2.4, 4.9], [3.4, 4.4]], SEC_SIDE = [-W + 1.0, 0];
 function secHub() {
   secClearHub();
   g.secPads = {};
   if (g.stage === 'lostfound') for (const s of g.signs) if (s.el.classList.contains('shop')) s.el.innerHTML = '<b>LOST &amp; FOUND</b><span class="tg">step on the mat</span>';
+  crossHall();
   if (secCross()) secCrossBuild();
   pfCrossBuild();   // Task 16: the Personnel File desk and a missed clue's copy
   if (rsBallotOn()) rsDraw();   // Task 17: the YES and NO pads of a Restructuring vote
@@ -25515,26 +25537,237 @@ function secSideDoor() {
     g.secRv = r;
   }
 }
-/* the Crossroads: its variant's dressing and the switch pad (only with a second variant unlocked) */
-function secCrossBuild() {
-  const D0 = secShared() ? CampaignSecrets.blank() : secDisc() /* Task 17: the plain Crossroads in a shared run */, look = CampaignSecrets.crossLook(D0), V = CampaignSecrets.variants(D0).filter(v => v.unlocked);
-  if (V.length > 1) { secPad(SEC_SWITCH[0], SEC_SWITCH[1], 0x9ffcff, 0.45); secSign('<b>' + look.name.toUpperCase() + '</b><span class="tg">Step here to change the Crossroads (' + V.length + ' unlocked)</span>', SEC_SWITCH[0], 0.05, SEC_SWITCH[1]); }
-  const box = (x, z, w, h, d, col, y) => add(secHG, geo.box, lam(col), w, h, d, x, (y || 0) + h / 2, z);
-  if (look.id === 'records') {
-    for (let i = 0; i < look.cabinets; i++) { box(W - 0.45, -5.6 + i * 0.75, 0.5, 1.1, 0.6, 0x6a7894); add(secHG, geo.box, basic(0xd8dce8), 0.06, 0.08, 0.3, W - 0.72, 0.85, -5.6 + i * 0.75); HUB_MORE.push({ x: W - 0.45, z: -5.6 + i * 0.75, w: 0.3, d: 0.38 }); }
-    secSign('<b>RECORDS</b>' + look.lines.map(t => '<span class="tg">' + t + '</span>').join(''), W - 1.0, 1.6, -2.0, '#9fb4d8');
-  } else if (look.id === 'maintenance') {
-    box(W - 0.3, -1.2, 0.18, 0.18, 9.6, 0x7a8288, 1.5); box(W - 0.3, -1.2, 0.12, 0.12, 9.6, 0x5a6268, 0.35);
-    for (let i = 0; i < 8; i++) add(secHG, geo.sphere, basic(i < look.lamps ? 0xffe08a : 0x2a2440), 0.13, 0.13, 0.13, W - 0.38, 1.25, -5.6 + i * 0.72);
-    box(W - 0.4, -5.9, 0.4, 1.7, 1.2, look.lift ? 0x8a96a8 : 0x4a4458);
-    add(secHG, geo.box, basic(look.lift ? (look.fast ? 0xffd166 : 0x7ef2c0) : 0x2a2440), 0.05, 1.2, 0.9, W - 0.62, 0.85, -5.9);
-    secSign('<b>MAINTENANCE</b>' + look.lines.map(t => '<span class="tg">' + t + '</span>').join('') + (look.lift ? '<span class="tg">Service lift: fixed' + (look.fast ? ', record run' : '') + '</span>' : ''), W - 1.0, 1.6, -2.0, '#9fd8c8');
-  } else if (look.id === 'hr') {
-    const spots = [[-W + 0.6, -5.0], [-W + 0.6, -3.7], [-W + 0.6, -1.3], [-W + 0.6, 1.3], [-W + 0.6, 3.9], [-W + 3.0, -5.9], [-W + 2.0, 5.6], [-W + 0.6, 5.2]];
-    look.staff.forEach((r, k) => { if (!NPCS[r.z] || !spots[k]) return; const n = VC.npc(r.z, 1 + (r.vi % 7)); n.position.set(spots[k][0], 0, spots[k][1]); HUB_MORE.push({ x: spots[k][0], z: spots[k][1], r: STAFF_R }); n.rotation.y = Math.PI / 2; secHG.add(n); });
-    secSign('<b>HR</b>' + look.lines.map(t => '<span class="tg">' + t + '</span>').join(''), -W + 1.2, 1.8, -3.0, '#e2c8ff');
-  }
+/* ----- the Crossroads' versions (V, Dec 23: "make them distinct"; "you also don't pick them, they're supposed to randomly appear as you
+   return to the crossroads periodically between map nodes"; "locked to progression, exploration & discovery") -----
+   A map run starts at the plain Crossroads, with its shop. After every Director, and after about every other Manager, the way on is one door
+   back to the Crossroads: no shop, no stop of the map (nothing counts it), just the gates to the next stops, a few steps from where you
+   arrive. Which version stands there is drawn by CampaignSecrets.crossRoll from the versions open to this profile (a shared run: the
+   host's, sent with the map as route.cxs, so every phone builds the same), by the map's seed and the stop behind you, and kept in
+   route.cx, so a resumed run comes back to the same one. The classic campaign's Crossroads between zones draws one the same way.
+     crossPlan(kind, ...)  the version's own furniture, as plain data from the hub's real size: boxes, glowing boxes, solid ground, staff.
+                           Pieces leave the way to the gates, the desk, the shop, a side door and the dials free
+     CROSS_SKIN[kind]      its floor, wall colours, light and what stands on the gallery */
+const CROSS_SKIN = {
+  records: { base: 0x5f7f6c, wood: 0x33291f, accent: 0x8a2f34, bg: 0x0e1a18, sky: 0xc9d8c4, bounce: 0x4a5440, hemi: 0.6, sun: 0.4, sunC: 0xffe6b8, items: ['work_stacks', 'tansu', 'bako', 'work_stacks', 'kanban', 'andon'], staff: [[8, 1.32], [2, 1.5]] },
+  maintenance: { base: 0x78848a, wood: 0x3a444c, accent: 0xe0b030, bg: 0x12161a, sky: 0xffdcb0, bounce: 0x3a4a56, hemi: 0.6, sun: 0.46, sunC: 0xffc078, items: ['work_reels', 'barrel', 'work_traps', 'crate', 'work_reels', 'andon'], staff: [[9, 1.4], [58, 1.4]] },
+  hr: { base: 0xd99a80, wood: 0x9a5a6a, accent: 0xb0487a, bg: 0x5c3d5a, sky: 0xfff4ea, bounce: 0xe0a08a, hemi: 0.78, sun: 0.7, sunC: 0xfff0dc, items: ['ikebana', 'sakura', 'tea', 'zabuton', 'momiji', 'daruma'], staff: [[11, 1.4], [44, 1.6]] },
+};
+function crossReturn() { return g.stage === 'crossroads'; }   // the Crossroads a map run comes back to (never its opening one)
+function crossShop() { return !crossReturn(); }
+function crossDirs() { return (((META.risk || {}).beat) || []).filter(k => /^main:/.test(k)).length + (g.bossWon || []).length; }
+/* what the host's profile gives a shared run: the open versions, and what they show (the memos' symbols stay the host's own) */
+function crossShare() { const D = secDisc(); return { k: CampaignSecrets.crossOpen(D, { dir: crossDirs() }), p: { found: D.found, memo: [], env: D.env, mast: D.mast, rescued: D.rescued.slice(-8) } }; }
+function crossShared() { return secShared() || coopOn(); }
+function crossProf() { return !crossShared() ? secDisc() : g.route && g.route.cxs ? g.route.cxs.p : CampaignSecrets.blank(); }
+function crossKinds() { return !crossShared() ? CampaignSecrets.crossOpen(secDisc(), { dir: crossDirs() }) : g.route && g.route.cxs ? g.route.cxs.k : ['mundane']; }
+/* secCross without the pause: a paused game keeps the room it shows */
+function crossAt() { return g.scene === 'hub' && !g.mwFinal && !versus && !g.pvp && !g.practice && (g.stage === 'cross' || crossReturn() || (!!g.route && g.route.at < 0 && !g.route.test)); }
+/* the version standing now: '' away from the Crossroads */
+function crossKind() {
+  if (!crossAt()) return '';
+  if (crossReturn()) return (g.route && g.route.cx && g.route.cx.k) || 'mundane';
+  if (g.route || !g.areasDone.length) return 'mundane';
+  return CampaignSecrets.crossRoll(crossKinds(), g.runId + ':' + g.areasDone.length, '');
 }
+function crossDue(i) {
+  const cm = mapCm(), S = g.route && g.route.stops[i]; if (!cm || !S || g.route.test || !secLocal()) return false;
+  return S.t === 'boss' || (S.t === 'mini' && CampaignSecrets.hash('back:' + cm.map.id + ':' + S.id) % 2 === 0);
+}
+function crossDoor() { return { kind: 'cross', name: 'CROSSROADS', short: 'Your next stops', rule: 'Back to the Crossroads, then pick your next stop', reward: null, from: mapFrom() }; }
+function crossGo() {
+  const R = g.route, cx = R.cx || (R.cx = { at: -1, k: '', n: 0 });
+  if (cx.at !== R.at) { cx.k = CampaignSecrets.crossRoll(crossKinds(), mapCm().map.id + ':' + R.at, cx.k); cx.at = R.at; cx.n++; }
+  g.mini = false; g.afterBoss = false; g.twist = null; g.stopNew = true;
+  g.stage = 'crossroads'; enterHub(false); runAuto(true);
+}
+function crossStart() {   // where a return puts you: a few steps from the gates, whatever the hub's size
+  const z = -D + Math.min(2 * D - 1.5, 9);
+  for (const pl of g.ps) pl.z = z;
+}
+/* ground a version's furniture leaves free: [x, z, half width, half depth] */
+function crossFree(kind) {
+  const F = [[0, 0, 1.62, 99], [0, -D, 99, 2.2], [-0.95, 5.2, 1.35, 1.2]];   // the way up the middle, the gates' front, the File's desk
+  if (crossShop()) { F.push([DESK.x, 0.55, 1.75, 2.5], [2.4, 4.65, 1.6, 0.95]); }
+  if (!CROSS_SKIN[kind]) for (const L of HUB_LAMPS) F.push([L.x, L.z, 0.5, 0.5]);
+  if (crossReturn() && g.route && secExits(g.route.at).length) F.push([SEC_SIDE[0], SEC_SIDE[1] + 0.9, 1.0, 2.0]);
+  return F;
+}
+const CROSS_MEMO = { key: '', plan: null };
+function crossPlanNow() {
+  const kind = crossKind(); if (!kind) return null;
+  const look = CampaignSecrets.crossLook(crossProf(), kind), F = crossFree(kind), key = JSON.stringify([kind, W, D, F, look]);
+  if (CROSS_MEMO.key !== key) { CROSS_MEMO.plan = crossPlan(kind, look, F); CROSS_MEMO.key = key; }
+  return CROSS_MEMO.plan;
+}
+function crossPlan(kind, look, F) {
+  const B = [], G = [], solid = [], staff = [], pools = [], plan = { kind, look, B, G, solid, staff, pools, sign: null };
+  const h = (a, b) => hash2(a * 3.7 + 11, b * 5.1 + 3);
+  /* a piece at x, z with half sizes w, d: drawn (and solid) only where nothing else needs the floor and it stays inside the room */
+  const put = (x, z, w, d, draw, soft) => {
+    if (Math.abs(x) + w > W - 0.05 || Math.abs(z) + d > D - 0.05) return false;
+    if (F.some(f => Math.abs(x - f[0]) < w + f[2] && Math.abs(z - f[1]) < d + f[3])) return false;
+    if (solid.some(q => Math.abs(x - q.x) < w + (q.w || q.r) - 0.01 && Math.abs(z - q.z) < d + (q.d || q.r) - 0.01)) return false;
+    if (!soft) solid.push({ x, z, w, d });
+    draw((dx, y, dz, a, b, c, col) => B.push([x + dx, y, z + dz, a, b, c, col]), (dx, y, dz, a, b, c, col) => G.push([x + dx, y, z + dz, a, b, c, col]));
+    return true;
+  };
+  const pool = (x, z, r, col) => pools.push([x, z, r, col]);
+  const plant = (x, z, tall) => put(x, z, 0.34, 0.34, b => {
+    b(0, 0.22, 0, 0.6, 0.44, 0.6, 0x8a5138); b(0, 0.45, 0, 0.66, 0.08, 0.66, 0xa8694a); b(0, 0.7, 0, 0.12, 0.5, 0.12, 0x5a4030);
+    for (const [x1, y1, z1, s, c] of [[0, 1.05, 0, 0.62, 0x4f8a54], [0.2, 1.3, 0.1, 0.42, 0x66a562], [-0.2, 1.24, -0.12, 0.42, 0x3f7848]]) b(x1, y1 * (tall || 1), z1, s, s * 0.8, s, c);
+  });
+  const inner = 1.75, outer = W - 0.35;
+  if (kind === 'records') {
+    /* an archive: aisle after aisle of shelving off a dark central walk. Each thing learned fills more of the shelves */
+    const spines = [0x9a3b34, 0x35597a, 0xc9a14a, 0x4d7a4a, 0x7a4a7a, 0xb8683a, 0xd8cba4], units = [];
+    for (let z = -D + 3.1; z < D - 0.6; z += 2.05) for (const s of [-1, 1]) for (let x = inner + 0.75; x + 0.75 <= outer + 0.01; x += 1.5) units.push([s * x, z, s]);
+    if (W - inner < 2.2) for (let z = -D + 3.1; z < D - 0.6; z += 2.05) { units.push([-3.2, z, -1], [3.2, z, 1]); }
+    const fill = Math.min(1, 0.22 + look.level * 0.11); let n = 0;
+    for (const [x, z, s] of units) put(x, z, 0.74, 0.27, (b, gl) => {
+      const k = n++, full = h(k, 1) < fill;
+      b(0, 0.06, 0, 1.48, 0.12, 0.54, 0x2c2119); b(0, 1.52, 0, 1.48, 0.08, 0.54, 0x4a3626);
+      for (const e of [-0.71, 0.71]) b(e, 0.78, 0, 0.07, 1.5, 0.54, 0x4a3626);
+      b(0, 0.8, 0, 1.4, 1.42, 0.05, 0x33271d);
+      for (const y of [0.46, 0.99]) b(0, y, 0, 1.4, 0.05, 0.5, 0x5a4230);
+      for (const face of [1, -1]) for (let r = 0; r < 3; r++) {
+        const y0 = [0.13, 0.49, 1.02][r]; let u = -0.64;
+        for (let q = 0; u < 0.6; q++) {
+          const w = 0.07 + h(k * 31 + r * 7 + q, face) * 0.07, tall = 0.26 + h(q + k, r * 5 + face) * 0.12;
+          if (full ? h(k + q, r + 9) < 0.93 : h(k + q, r + 9) < 0.16) b(u + w / 2, y0 + tall / 2, face * 0.14, w - 0.012, tall, 0.2, spines[Math.floor(h(q * 3 + k, r + face * 2) * spines.length)]);
+          u += w;
+        }
+      }
+      if (!full) { b(0.25, 1.68, 0, 0.42, 0.26, 0.36, 0xb8946a); b(0.25, 1.82, 0, 0.44, 0.03, 0.12, 0xe0cfa0); }
+      b(-s * 0.75, 1.1, 0, 0.03, 0.3, 0.34, 0xe8dcb4);   // the aisle's card, on the walk's side
+      if (k % 2 === 0) { b(-s * 0.58, 1.64, 0, 0.06, 0.2, 0.06, 0xc9a14a); gl(-s * 0.58, 1.79, 0, 0.36, 0.12, 0.2, 0x8fe0a0); pool(x - s * 0.95, z + 0.55, 0.8, 0x9fe8a8); }
+    });
+    plan.sign = [inner + 0.2, -D + 3.1];
+  } else if (kind === 'maintenance') {
+    /* the plant room: a boiler in the middle to walk around, pipes along the wall, benches, drums and the service lift */
+    const cz = -D + 5.15, warm = look.level > 0;
+    solid.push({ x: 0, z: cz, w: 1.12, d: 1.0 });
+    const b = (x, y, z, a, c, d, col) => B.push([x, y, cz + z, a, c, d, col]), gl = (x, y, z, a, c, d, col) => G.push([x, y, cz + z, a, c, d, col]);
+    b(0, 0.1, 0, 2.24, 0.2, 2, 0x2a3138); b(0, 0.85, 0, 1.9, 1.3, 1.5, 0xb0593a); b(0, 0.85, 0, 1.6, 1.3, 1.8, 0xb0593a); b(0, 1.56, 0, 1.5, 0.16, 1.4, 0x8a4430);
+    for (const y of [0.42, 1.24]) { b(0, y, 0, 1.96, 0.1, 1.56, 0xd9a45a); b(0, y, 0, 1.66, 0.1, 1.86, 0xd9a45a); }
+    b(0.35, 1.95, -0.2, 0.42, 0.7, 0.42, 0x3f4a54); b(0.35, 2.3, -0.2, 0.54, 0.1, 0.54, 0xd9a45a); b(-0.4, 1.78, 0.2, 0.3, 0.3, 0.3, 0x5a6670);
+    b(0, 0.72, 0.93, 0.8, 0.56, 0.08, 0x2a3138); gl(0, 0.72, 0.98, 0.62, 0.36, 0.04, warm ? 0xffa040 : 0x5a3428); for (const x of [-0.2, 0, 0.2]) b(x, 0.72, 1.01, 0.05, 0.4, 0.03, 0x2a3138);
+    gl(0.97, 1.0, 0.2, 0.04, 0.3, 0.3, 0xfff0c8); b(1.0, 1.02, 0.2, 0.03, 0.16, 0.03, 0xc03028);
+    if (warm) pool(0, cz + 1.7, 1.5, 0xff9040);
+    /* pipes on the left wall, with a valve now and then; low enough to step round, solid where they stand */
+    for (let z = -D + 3.1; z < D - 1.2; z += 2) put(-W + 0.42, z, 0.3, 0.98, (p, q) => {
+      p(0, 0.3, 0, 0.34, 0.34, 1.98, 0x9aa6ae); p(0.02, 0.78, 0, 0.24, 0.24, 1.98, 0xc27a48); p(-0.04, 1.2, 0, 0.18, 0.18, 1.98, 0x6f8f7a);
+      p(0, 0.62, -0.8, 0.5, 1.24, 0.12, 0x3a444c); p(0, 0.3, 0.4, 0.46, 0.46, 0.14, 0x5a6670);
+      if (Math.round(z) % 2 === 0) { p(0.24, 0.78, 0.1, 0.08, 0.44, 0.08, 0xc03028); p(0.24, 0.78, 0.1, 0.08, 0.08, 0.44, 0xc03028); } else q(0.2, 1.2, 0.2, 0.1, 0.22, 0.22, 0xfff0c8);
+    });
+    /* the service lift, on the right by the gates */
+    put(W - 0.75, -D + 3.2, 0.62, 0.85, (p, q) => {
+      for (const [x, z] of [[-0.55, -0.78], [-0.55, 0.78], [0.55, -0.78], [0.55, 0.78]]) p(x, 1.05, z, 0.12, 2.1, 0.12, 0xe0b030);
+      p(0, 2.12, 0, 1.24, 0.14, 1.7, 0x3a444c); p(0, 0.05, 0, 1.2, 0.1, 1.64, 0x2a3138); p(0.5, 1.05, 0, 0.06, 1.9, 1.5, 0x56626c);
+      const y = look.lift ? 0.2 : -0.0; if (look.lift) { p(0.05, 0.16 + y, 0, 0.95, 0.1, 1.4, 0x9aa6ae); for (const z of [-0.65, 0.65]) p(0.05, 0.6 + y, z, 0.9, 0.06, 0.06, 0x9aa6ae); }
+      else { p(-0.5, 0.75, 0, 0.08, 0.16, 1.5, 0xc03028); p(-0.5, 1.05, 0, 0.08, 0.16, 1.5, 0xe8e4d8); }
+      q(-0.6, 1.75, 0, 0.05, 0.22, 0.5, look.lift ? (look.fast ? 0xffd166 : 0x7ef2c0) : 0xff5040);
+    });
+    const bench = (x, z) => put(x, z, 0.95, 0.42, (p, q) => {
+      p(0, 0.72, 0, 1.9, 0.12, 0.84, 0x8a6a46); for (const e of [-0.82, 0.82]) p(e, 0.34, 0, 0.12, 0.68, 0.7, 0x3a444c); p(0, 0.26, 0, 1.6, 0.06, 0.6, 0x56626c);
+      p(-0.5, 0.9, 0, 0.44, 0.24, 0.32, 0xc03028); p(-0.5, 1.05, 0, 0.2, 0.06, 0.06, 0x2a3138); p(0.2, 0.82, 0.1, 0.5, 0.06, 0.08, 0xb8c4cc); p(0.62, 0.9, -0.1, 0.26, 0.26, 0.26, 0x5a6670); p(0.1, 0.36, 0, 0.5, 0.2, 0.4, 0xe0b030);
+    });
+    const drums = (x, z, c) => put(x, z, 0.62, 0.62, p => { for (const [dx, dz, q] of [[-0.3, -0.28, c], [0.31, -0.24, 0x3f6f8a], [0.02, 0.32, c]]) { p(dx, 0.42, dz, 0.5, 0.84, 0.38, q); p(dx, 0.42, dz, 0.38, 0.84, 0.5, q); for (const y of [0.2, 0.62]) p(dx, y, dz, 0.53, 0.05, 0.53, 0x2a3138); } });
+    const crates = (x, z) => put(x, z, 0.66, 0.6, p => { p(-0.28, 0.3, 0, 0.62, 0.6, 0.62, 0xa87c4e); p(0.36, 0.24, 0.1, 0.5, 0.48, 0.5, 0x8f683f); p(-0.22, 0.82, 0.02, 0.48, 0.44, 0.48, 0xb98c5a); for (const y of [0.12, 0.48]) p(-0.28, y, 0, 0.65, 0.07, 0.65, 0x6f4f30); });
+    for (let z = -D + 5.6, k = 0; z < D - 1; z += 2.5, k++) {
+      if (k % 2 === 0) bench(W - 1.15, z); else drums(W - 0.8, z, 0xc27a48);
+      if (W > 6) { const x = inner + 1.7; if (k % 2) bench(x, z + 0.4); else crates(x, z + 0.4); if (k % 2) crates(-x - 0.6, z); else drums(-x - 0.6, z, 0xe0b030); }
+    }
+    /* work lights up the walk: one comes on per repair */
+    let n = 0;
+    for (let z = -D + 3.2; z < D - 1.5 && n < 8; z += W > 6 ? 4.4 : 3) for (const s of [-1, 1]) if (n < 8 && put(s * (inner + 0.12), z, 0.12, 0.12, (p, q) => {
+      const on = n < look.lamps; p(0, 0.05, 0, 0.34, 0.1, 0.34, 0xe0b030); p(0, 0.8, 0, 0.08, 1.5, 0.08, 0x3a444c); p(0, 1.62, 0, 0.4, 0.16, 0.24, 0xe0b030); q(0, 1.6, 0.13, 0.32, 0.12, 0.03, on ? 0xfff0c0 : 0x2c2a30); q(0, 1.52, 0, 0.32, 0.03, 0.2, on ? 0xfff0c0 : 0x2c2a30);
+      if (on) pool(s * (inner + 0.12), z, 1.3, 0xffd890);
+    })) n++;
+    plan.sign = [W - 1.0, -D + 4.6];
+  } else if (kind === 'hr') {
+    /* the staff lounge: round rugs with a low table and cushions, a front desk and plants. The people you rescued are standing around */
+    const cushions = [0xe07a6a, 0x5fa08c, 0xe8b85a, 0x8a6ab0], big = W > 6, xs = big ? [inner + 2.4, W - 2.3] : [W - 1.45], spots = [];
+    const zs = []; for (let z = -D + 4; z < D - 1.6; z += big ? 4.6 : 3.5) zs.push(z);
+    plan.rugs = [];
+    zs.forEach((z, i) => xs.forEach((x0, j) => { for (const s of [-1, 1]) {
+      if (big && (i + j) % 2) continue;   // staggered, so it reads as islands and not as rows
+      const x = s * x0, c = cushions[(i * 2 + j + (s > 0 ? 1 : 0)) % 4];
+      const ok = put(x, z, 0.46, 0.46, (p, q) => {
+        p(0, 0.34, 0, 0.92, 0.08, 0.62, 0xf0dcc0); p(0, 0.34, 0, 0.62, 0.08, 0.92, 0xf0dcc0); p(0, 0.16, 0, 0.24, 0.32, 0.24, 0x9a5a6a);
+        p(-0.16, 0.44, 0.1, 0.14, 0.12, 0.14, 0xffffff); p(0.18, 0.43, -0.12, 0.16, 0.1, 0.16, 0x5fa08c); q(0.02, 0.5, 0.02, 0.12, 0.2, 0.12, 0xffd890);
+      });
+      if (!ok) continue;
+      plan.rugs.push([x, z, big ? 1.9 : 1.25, c]);
+      const r = big ? 1.25 : 0.88;
+      for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) put(x + dx, z + dz, 0.27, 0.27, p => { p(0, 0.1, 0, 0.54, 0.2, 0.54, c); p(0, 0.21, 0, 0.42, 0.05, 0.42, 0xf6e6d2); }, true);
+      const e = big ? 1.55 : 0.92; spots.push([x + e * 0.75, z + e * 0.75], [x - e * 0.75, z - e * 0.75], [x + e * 0.75, z - e * 0.75], [x - e * 0.75, z + e * 0.75]);
+    } }));
+    /* the front desk, by the gates on the right, and a board with one portrait per rescue */
+    const dx = big ? W - 2.2 : W - 1.5, dz = -D + 3.6;
+    put(dx, dz, 1.1, 0.36, (p, q) => {
+      p(0, 0.42, 0, 2.2, 0.84, 0.6, 0xb0487a); p(0, 0.87, 0, 2.28, 0.09, 0.72, 0xf6e6d2); for (const x of [-0.7, 0, 0.7]) p(x, 0.42, 0.31, 0.5, 0.5, 0.03, 0xd97a9c);
+      p(-0.6, 1.04, 0, 0.3, 0.26, 0.05, 0x3a3450); q(-0.6, 1.05, 0.03, 0.25, 0.2, 0.02, 0xbfe8ff); p(0.5, 0.98, 0, 0.26, 0.14, 0.2, 0xe8b85a); for (const [x, y] of [[0.44, 1.12], [0.56, 1.16]]) p(x, y, 0, 0.12, 0.16, 0.12, 0xe07a8a);
+    });
+    put(big ? -W + 2 : -W + 1.45, dz, 0.95, 0.14, (p, q) => {
+      for (const e of [-0.85, 0.85]) p(e, 0.8, 0, 0.1, 1.6, 0.12, 0x9a5a6a); p(0, 1.15, 0, 1.76, 1.0, 0.08, 0xf6e6d2); p(0, 1.68, 0, 1.9, 0.1, 0.14, 0x9a5a6a);
+      for (let k = 0; k < 8; k++) { const x = -0.66 + (k % 4) * 0.44, y = 1.4 - Math.floor(k / 4) * 0.46, on = k < look.level; p(x, y, 0.05, 0.32, 0.36, 0.03, on ? cushions[k % 4] : 0xdcc8b0); if (on) { p(x, y - 0.02, 0.075, 0.16, 0.18, 0.02, 0xffe4c4); p(x, y + 0.08, 0.08, 0.18, 0.06, 0.02, 0x4a3040); } }
+    });
+    for (const z of [-D + 5.9, 0.4, D - 1.2]) for (const s of [-1, 1]) plant(s * (W - 0.5), z + (s > 0 ? 0.5 : 0), 1.1);
+    /* people: the desk's own, then the rescued (the newest eight) */
+    const add = (x, z, id, r) => { const q = { x, z, r: STAFF_R }; if (Math.abs(x) > W - 0.6 || Math.abs(z) > D - 0.6 || F.some(f => Math.abs(x - f[0]) < 0.4 + f[2] && Math.abs(z - f[1]) < 0.4 + f[3])) return false; solid.push(q); staff.push(Object.assign({ x, z, ry: x > 0 ? -0.5 : 0.9 }, id)); return true; };
+    add(dx - 0.2, dz - 0.78, { z8: 'crawl', vi: 1 });
+    const list = look.staff.slice(); for (let i = 0; i < spots.length && list.length; i++) { const q = spots[(i * 5) % spots.length], w = list[0]; if (staff.some(s => Math.hypot(s.x - q[0], s.z - q[1]) < 0.7)) continue; if (add(q[0], q[1], { z8: w.z, vi: w.vi })) list.shift(); }
+    plan.sign = [big ? -W + 2 : -W + 1.45, dz + 0.5];
+  } else {
+    /* the plain gateway: a signpost where the paths cross, benches and planters at the four corners */
+    const cz = crossReturn() ? -D + 6 : 1.2;
+    put(-inner - 0.25, cz - 1.9, 0.16, 0.16, p => {
+      p(0, 0.95, 0, 0.16, 1.9, 0.16, 0x5a3a26); p(0, 0.06, 0, 0.5, 0.12, 0.5, 0x6a6478); p(0, 1.95, 0, 0.24, 0.1, 0.24, 0xdca456);
+      p(0.32, 1.66, 0.02, 0.8, 0.22, 0.08, 0x236267); p(-0.3, 1.36, 0.02, 0.76, 0.22, 0.08, 0xb8683a); p(0.02, 1.06, 0.3, 0.08, 0.22, 0.72, 0xe8dcb4);
+    });
+    const bench = (x, z) => put(x, z, 0.34, 0.85, p => { p(0, 0.42, 0, 0.56, 0.1, 1.7, 0x8a5a3a); for (const e of [-0.65, 0.65]) p(0, 0.2, e, 0.46, 0.4, 0.12, 0x3a3450); p(x < 0 ? -0.26 : 0.26, 0.76, 0, 0.08, 0.5, 1.7, 0x8a5a3a); });
+    for (let z = -D + 3.4; z < D - 1; z += 3.2) for (const s of [-1, 1]) { const k = Math.round((z + D) / 3.2) + (s > 0 ? 1 : 0); if (Math.abs(z - cz) < 1.9) continue; if (k % 2) bench(s * (W - 0.5), z); else plant(s * (W - 0.55), z); if (W > 6) { if (k % 2) plant(s * (inner + 0.9), z); else bench(s * (inner + 0.9), z); } }
+  }
+  return plan;
+}
+/* the floor under each version, one colour per third of a tile (a, b count thirds). null keeps the hall's own */
+function crossTile(kind, a, b, x, z, plan) {
+  if (kind === 'records') {
+    if (Math.abs(x) < 1.34) return Math.abs(Math.abs(x) - 1.18) < 0.12 ? 0xc39556 : ((a % 3) + 3) % 3 === 0 ? 0x5a3a28 : 0x7a5236;
+    return (Math.floor(a / 3) + Math.floor(b / 3)) & 1 ? 0x47695a : 0xcfc49c;
+  }
+  if (kind === 'maintenance') {
+    const e = Math.min(W - Math.abs(x), D - Math.abs(z)), rx = Math.abs(x), rz = Math.abs(z + D - 5.15);
+    if ((rx < 1.75 && rz < 1.65 && (rx > 1.35 || rz > 1.25)) || e < 0.34) return ((a + b) % 4 + 4) % 4 < 2 ? 0xe0b030 : 0x23282c;
+    return ((a % 6) + 6) % 6 === 0 || ((b % 6) + 6) % 6 === 0 ? 0x47525a : (a + b) & 1 ? 0x7a868c : 0x6c787e;
+  }
+  if (kind === 'hr') {
+    for (const [rx, rz, r, c] of (plan && plan.rugs) || []) { const d = Math.hypot(x - rx, z - rz); if (d < r) return d > r - 0.3 ? 0xf6e6d2 : 0x7a4a78; }
+    if (Math.abs(x) < 1.2) return Math.abs(x) > 0.95 ? 0xa04470 : 0xd6bd9c;
+    return ((a + b) % 6 + 6) % 6 === 0 || ((a - b) % 6 + 6) % 6 === 0 ? 0xe8b39a : 0xd18f78;
+  }
+  if (crossReturn() && Math.abs(z + D - 6) < 1.34) return Math.abs(Math.abs(z + D - 6) - 1.18) < 0.12 ? 0xc39556 : 0x3e6868;   // the plain one: the second path that crosses the first
+  return null;
+}
+function crossSkin() { const k = crossKind(); return k ? CROSS_SKIN[k] || null : null; }   // (asked before this section has loaded, too)
+function crossSig() { const k = crossKind(); return k ? k + (crossReturn() ? '+' : '') + '|' + ((crossPlanNow() || {}).rugs || []).length : ''; }
+let crossMat = null, crossGlow = null;
+/* draws the plan into the hub (secHG) and says which of the hall's own things stand: the shop only at the start, the lamps only in the plain one */
+function secCrossBuild() {
+  const P = crossPlanNow(); if (!P) return;
+  if (!crossMat) { crossMat = new THREE.MeshLambertMaterial({ vertexColors: true }); crossGlow = new THREE.MeshBasicMaterial({ vertexColors: true }); }
+  for (const [list, mat] of [[P.B, crossMat], [P.G, crossGlow]]) if (list.length) { const m = new THREE.Mesh(VC.geom(list), mat); m.userData.nonet = true; m.userData.own = true; secHG.add(m); }
+  for (const [x, z, r, c] of P.pools) { const m = add(secHG, geo.circle, basic(c, 0.1, true), r, 1, r, x, 0.017, z); m.userData.nonet = true; }
+  for (const s of P.staff) { if (!NPCS[s.z8]) continue; const n = VC.npc(s.z8, 1 + (s.vi % 7)); n.position.set(s.x, 0, s.z); n.rotation.y = s.ry; secHG.add(n); }
+  if (P.sign && P.look.lines.length) secSign('<b>' + P.look.name.toUpperCase() + '</b>' + P.look.lines.map(t => '<span class="tg">' + t + '</span>').join(''), P.sign[0], 1.9, P.sign[1], '#' + CROSS_SKIN[P.kind].accent.toString(16).padStart(6, '0'), { s: { ay: 1 } });
+}
+function crossHall() {
+  const k = crossKind(), special = !!CROSS_SKIN[k], shop = !crossReturn();
+  for (const m of HUB_SHOP) { m._hid = !shop; m.visible = shop && !(m._restyle && towerOn()); }
+  for (const m of HUB_RING) m.visible = !special && shop;
+  for (const L of HUB_LAMPS) { const v = !special; L.post.visible = L.bulb.visible = v; if (!v) L.glow.visible = false; }
+}
+const CROSS_LINE = { mundane: 'Pick your next stop.', records: 'The archive. Pick your next stop.', maintenance: 'The plant room. Pick your next stop.', hr: 'The staff lounge. Pick your next stop.' };
 /* a hero steps onto a pad: true once per arrival (the pad needs everyone off it before it counts again) */
 function secStep(key, x, z, r) {
   const inside = secHeroes().some(q => Math.hypot(q.x - x, q.z - z) < (r || SEC.pad));
@@ -25545,9 +25778,6 @@ function secStep(key, x, z, r) {
 function secHubTick(dt) {
   if (g.mwFinal || !secLocal()) return false;
   pfHubTick();   // Task 16
-  if (!secShared() && secCross() && CampaignSecrets.variants(secDisc()).filter(v => v.unlocked).length > 1 && secStep('switch', SEC_SWITCH[0], SEC_SWITCH[1], 0.45)) {   // Task 17: a shared run shows the plain Crossroads
-    if (discSave(d => CampaignSecrets.crossNext(d))) { const keep = g.secPads; enterHubDress(); g.secPads = keep; sfx('pick'); banner(CampaignSecrets.crossLook(secDisc()).name.toUpperCase(), 'The Crossroads looks different. Nothing else changes.', 0, 1.8); }
-  }
   const cm = secMap();
   if (cm) {
     const sp = g.route.sp || (g.route.sp = { lampT: 0, lift: 0, liftT: 0, dials: [0, 0, 0] });
@@ -26576,7 +26806,7 @@ function pfSections() {
   const ex = Object.keys(Personnel.EXCLUSIVE).filter(id => Personnel.SECRET_MGMT.some(s => P.sm[s.id] && P.sm[s.id].first && s.first.some(r => r.id === id)))
     .map(id => { const X = Personnel.EXCLUSIVE[id], live = Personnel.rewardStatus({ t: X.type, id }, pfReg()) === 'live'; return E('Exclusive ' + (X.type === 'power' ? 'Power' : 'Charm') + ' \u00b7 ' + X.name, live ? 'Unlocked.' : 'Earned from ' + X.from + '. Content pending: not in the game yet.', 'public', true); });
   const ranks = WORK.filter(w => mlv(w.id) > 0).map(w => E('Workshop \u00b7 ' + w.name, 'Rank ' + mlv(w.id) + ' of ' + w.max, 'public', true));
-  const cross = CampaignSecrets.variants(D).filter(v => v.unlocked && v.id !== 'mundane').map(v => E('Crossroads \u00b7 ' + v.name, 'Unlocked variant.', 'public', true));
+  const cross = CampaignSecrets.variants(D, { dir: crossDirs() }).filter(v => v.unlocked && v.id !== 'mundane').map(v => E('Crossroads \u00b7 ' + v.name, 'Can turn up when a run comes back to the Crossroads.', 'public', true));
   S.assets = titles.concat(accolades, fns, ex, ranks, cross);
   if (!S.assets.length) S.assets = [E('Nothing on file yet', 'Titles, accolades and perks from accomplishments land here.', 'public', true)];
   S.conf = Personnel.clueEntries(P)
@@ -29138,7 +29368,7 @@ const NET = (function () {
   /* the friend's shop opens when they stand on the shop mat in the hub */
   function guestShopTick(p2) {
     const nx = nxOf(p2); if (!nx) return;
-    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || g.stage === 'break' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' || g.stage === 'clock'
+    if (g.scene !== 'hub' || g.mode !== 'play' || p2.down || g.stage === 'break' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' || g.stage === 'clock' || crossReturn()
       || g.mwFinal || (g.pvp && p2.mwH !== g.mwW)) { nx.shop = false; nx.left = false; return; }   // Audit 2 02.43: no shop (or its heal) in a final confrontation, nor for a visitor in a rival's run
     const dm = Math.hypot(p2.x - STALL.x, p2.z - STALL.z);
     if (dm < STALL.r) {
@@ -33039,6 +33269,7 @@ const NET = (function () {
     const R = st.map && !st.pr ? CampaignMap.forGame({ runId: 'n' + st.sid + tag, wins: st.map.w, shared: true, secrets: st.mw ? undefined : m => secPlan(m, Array.isArray(st.map.k) ? st.map.k : []) }) : undefined;
     if (R && !st.mw) R.rvBook = OptionalRisk.bookClean({ beat: Array.isArray(st.map.rv) ? st.map.rv : [] });
     if (R && !st.mw) R.xOpen = st.map.x === 1;   // Task 17
+    if (R && !st.mw && st.map.cx && Array.isArray(st.map.cx.k)) R.cxs = { k: st.map.cx.k.slice(), p: CampaignSecrets.clean(st.map.cx.p) };
     if (R && !st.mw) R.rkD = Array.isArray(st.map.d) ? st.map.d.slice() : [];   // Task 17: Wager combinations follow the host's discoveries   // Task 14: Review doors from the host's record, the same on every phone
     return R;
   }   // Task 15: no secrets in campaign PvP
@@ -33051,7 +33282,7 @@ const NET = (function () {
       Object.assign(st.mw, MW_SET[mwm] ? { pw: RS.mwPw, aq: RS.mwAq } : {}, { wk: RS.mwWk ? 1 : 0, sc: RT_MW[mwm] ? RS.mwSc : 'final' });
       if (!RS.mwWk) st.ups = {};
     }
-    if (!st.pr && rbRouteMap(mwm)) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0 };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
+    if (!st.pr && rbRouteMap(mwm)) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0, cx: crossShare() };   // Task 8: the host's ?route=map choice holds for everyone; the bracket follows the host's victories (Task 15: and the host's learned secrets)
     const peers = sl.map(k => S.gs[k].peer), toks = sl.map(k => S.gs[k].tok || null);
     rbBegin(st);
     if (!RS.on) return;
@@ -33063,7 +33294,7 @@ const NET = (function () {
   function rbLocalBegin(lv, pr) {
     const n = Math.max(1, Math.min(MAXG, RS.cbN | 0 || MAXG));
     const st = { sid: 1 + Math.floor(Math.random() * 2e9), seed: (Math.random() * 4294967296) >>> 0, lv: lv | 0 || 1, pr: pr || null, ups: Object.assign({}, META.ups), sl: [], bots: [0, 1, 2].slice(0, n), local: 1 };
-    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0 };
+    if (!st.pr && rbMapOn()) st.map = { w: META.wins | 0, k: secPro(), rv: riskShare(), d: riskShareD(), x: Personnel.extraOpen(pfProf()) ? 1 : 0, cx: crossShare() };
     RS.cbLocal = true;
     rbBegin(st);
     if (!RS.on) return;
@@ -36002,7 +36233,7 @@ function breakArrive() {
   }
 }
 function coffeeNow() { return !!(g.svc && g.route && routeOn() && RunServices.coffeeOn(g.svc, g.route.done.length)); }
-function openStall() { if (g.stage === 'clock') return;   /* Task 14: the time clock has no stall */ if (g.stage === 'break' && routeOn()) openBreak(); else if (g.stage === 'lostfound' && routeOn()) lostFoundOpen(svcVisit()); else if (g.stage === 'rnd' && routeOn()) openRnd(); else if (g.stage === 'lounge' && routeOn()) openLounge(); else if (g.stage === 'mystery' && routeOn()) openMystery(); else openShop(); }
+function openStall() { if (g.stage === 'clock' || crossReturn()) return;   /* Task 14: the time clock has no stall */ if (g.stage === 'break' && routeOn()) openBreak(); else if (g.stage === 'lostfound' && routeOn()) lostFoundOpen(svcVisit()); else if (g.stage === 'rnd' && routeOn()) openRnd(); else if (g.stage === 'lounge' && routeOn()) openLounge(); else if (g.stage === 'mystery' && routeOn()) openMystery(); else openShop(); }
 function openBreak() {
   if (g.ui || netGuest()) return;
   g.ui = 'break'; releaseInputs();
@@ -37310,6 +37541,7 @@ function buildSigns() {
     box.appendChild(el);
     g.signs.push({ el, x: d.x, y: 0.05, z: -D + 1.25, door: d.kind !== 'boss', gate: true });   // T1-02: a gate (pointer when off screen)
   }
+  if (crossReturn()) return;   // no counter on a return
   const el = document.createElement('div');
   el.className = 'sign shop'; el.innerHTML = g.stage === 'clock' ? '<b>TIME CLOCK</b><span class="tg">pick a gate</span>' : g.stage === 'break' && routeOn() ? '<b>BREAK ROOM</b><span class="tg">step on the mat</span>' : g.stage === 'mystery' && routeOn() ? '<b>MYSTERY ?</b><span class="tg">step on the mat</span>' : g.stage === 'rnd' && routeOn() ? '<b>R&amp;D BENCH</b><span class="tg">step on the mat</span>' : g.stage === 'lounge' && routeOn() ? '<b>CONCIERGE</b><span class="tg">step on the mat</span>' : closetStage() ? '<b>UTILITY CLOSET</b><span class="tg">step on the mat</span>' : '<b>SHOP</b><span class="tg">step on the mat</span>';
   box.appendChild(el);
@@ -37362,12 +37594,12 @@ function update(dt) {
   if (g.scene === 'area') { updateAreaScene(dt, c); return; }
   if (g.scene === 'hub') {
     stepPlayers(dt, c);
-    if (secHubTick(dt)) return;   // Task 15: hub puzzles, the Crossroads switch and a secret side door
+    if (secHubTick(dt)) return;   // Task 15: hub puzzles and a secret side door
     if (g.mwFinal) updateWorld(dt);   // the final confrontation is fought here: shots fly, fires and blasts land
     for (const h of g.hearts) h.life = 99;
     const dm = Math.hypot(p.x - STALL.x, p.z - STALL.z);
     if (breakSafe()) svcSweep();   // Task 11: nothing hostile lasts a moment in a Break Room
-    if (dm < STALL.r && !g.mwFinal) { if (!g.onMat) { g.onMat = true; openStall(); } }
+    if (dm < STALL.r && !g.mwFinal && !crossReturn()) { if (!g.onMat) { g.onMat = true; openStall(); } }
     else if (dm > STALL.r + 0.25) g.onMat = false;
     rsBallotTick(dt);   // Task 17: a Corporate Restructuring vote in the Lounge, beside the gates
     const V = g.mwFinal || doorGuest() ? [] : voteVoters();
@@ -37464,6 +37696,7 @@ function goalInfo() {
   if (g.mini && (g.scene === 'area' || g.scene === 'room')) return miniGoal();
   if (g.scene === 'area') { const A = curArea(); const gi = A && A.goal ? A.goal() : null; return gi || { lbl: A ? A.name.toUpperCase() : '', f: 0, boss: g.areaRoom === 3 }; }
   if (g.scene === 'hub' && g.stage === 'merchant') return { lbl: (g.route && g.route.at < 0 ? 'START' : 'MERCHANT') + ' · ' + routeLine().toUpperCase(), f: routeProg(), boss: false };
+  if (g.scene === 'hub' && crossReturn()) return { lbl: 'CROSSROADS · ' + routeLine().split(' · ')[0].toUpperCase(), f: routeProg(), boss: false };
   if (g.scene === 'hub' && g.stage === 'cross') return { lbl: 'CROSSROADS · ' + g.areasDone.length + ' OF ' + runLen() + ' AREAS', f: g.areasDone.length / runLen(), boss: false };
   if (g.scene === 'hub') return { lbl: g.step < g.crawlLen ? 'THE CRAWL · ROOM ' + (g.step + 1) + ' OF ' + g.crawlLen : 'BOSS NEXT', f: g.step / g.crawlLen, boss: false };
   if (g.scene === 'boss') return { lbl: 'THE BELFRY KEEPER', f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true };
