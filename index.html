@@ -9243,6 +9243,7 @@ function kill(e, quiet) {
   if (lv('contag') || (lv('deathmark') && e.markT > 0)) spreadOnKill(e);
   if (!versus && e.markT > 0 && e.markOwner === g.p && hasCharm('pall')) pallbearer(e);
   g.score += EN[e.type].score; g.kills++;
+  if (g.p && g.p.sOn === null && g.ad && g.ad.shaft && e.type !== 'pl_lamp' && !(envN > 0)) g.p.sKills = (g.p.sKills | 0) + 1;   // the Plunge: this hero's kills since they last stood on something (shPrize)
   let gold = EN[e.type].gold;
   if (e.elite) gold *= 3;
   if (g.twist === 'rich') gold *= 2;
@@ -17788,7 +17789,7 @@ function shBuild() {
     const e = plFoe('pl_lamp', rnd(-W + 1, W - 1), rnd(-D + 1, D - 1), { delay: 0, hp: 1 });
     e.sy = -6 - (k + 0.5) * (dep - 10) / 4; e.lg = -1; e.guard = [e.x, e.z];
   }
-  g.ps.forEach((p, i) => { p.x = (i - (g.ps.length - 1) / 2) * 0.8; p.z = 0.6; p.sy = 0; p.svy = 0; p.sOn = 0; p.sCombo = 0; p.iframe = Math.max(p.iframe || 0, 1); });
+  g.ps.forEach((p, i) => { p.x = (i - (g.ps.length - 1) / 2) * 0.8; p.z = 0.6; p.sy = 0; p.svy = 0; p.sOn = 0; p.sCombo = 0; p.sKills = 0; p.iframe = Math.max(p.iframe || 0, 1); });
   shVis();
 }
 /* before players and foes move: who is at whose height */
@@ -17854,6 +17855,18 @@ function shStomp(p, y0) {
     return;
   }
 }
+/* a long fall pays (design plan, section 7): 8 foes beaten before you land give one more shot for the rest of the run, 12 also 10 HP.
+   It counts foes beaten, not stomps, so bouncing on one tough foe is no way to farm it; a hit doesn't end the chain. Each hero's own */
+function shPrize(p, y) {
+  const n = p.sKills | 0; p.sKills = 0;
+  if (n < 8 || p.dead || (g.pvp && p.mwH !== g.mwW)) return;   /* a visitor's kills pay nothing into the run they visit */
+  withP(p, () => {
+    const h0 = p.hp;
+    g.extraShots = (g.extraShots | 0) + 1; syncMag(false);
+    if (n >= 12 && !p.down) heal(10);
+    pop('+1 SHOT' + (p.hp > h0 ? ', +' + (p.hp - h0) + ' HP' : ''), p.x, y, p.z, 'word'); sfx('clear');
+  });
+}
 function shLand(p, li) {
   const A = g.ad;
   burst(p.x, p.sy - PLV.cd + 0.1, p.z, 6, 0xe8fbff, 3, 0.1); sfx('land');
@@ -17863,6 +17876,7 @@ function shLand(p, li) {
     pop('COMBO x' + n + ' +' + n + 'g', p.x, p.sy - PLV.cd + 2.2, p.z, 'gold'); sfx('coin');
   }
   p.sCombo = 0;
+  shPrize(p, p.sy - PLV.cd + 2.2);
   if (li === -1 && !(g.mini && A.mb && !A.mb.dead) && !(A.boss && plMaw())) shFinish();   /* a boss on the floor: beat it first */
 }
 /* someone reached the floor: the pool island at the bottom ends the room */
@@ -17874,6 +17888,7 @@ function shFinish() {
   clearList(g.bullets); clearList(g.hazards); clearTeles();
   arena(6, 6); plTint(3);
   eachP(p => { p.sy = 0; p.svy = 0; p.sOn = -1; p.x = clamp(p.x, -W + 0.6, W - 0.6); p.z = clamp(p.z, -D + 0.6, D - 0.6); });
+  eachP(p => shPrize(p, 2.2));   // whoever was still falling lands here too
   roomShape(bossKeep(null, g.ps.map(p => [p.x, p.z, 1.8])));   // the bottom pool grows its own shape round where you land
   shake(0.25); burst(0, 0.3, 0, 30, 0x8ad8ff, 6, 0.16); sfx('splash');
   areaRoomEnd(true);
@@ -18058,7 +18073,7 @@ defArea({
     Object.assign(A, { i, isl: 0, n: i < 3 ? PL_N[i] + (otZone('plunge') ? 1 : 0) : 1,   /* Task 14: Overtime's Deeper Shaft */ sz0: (g.rs >>> 4) % PL_SZ.length, bio: i < 3 ? i : g.mini ? 2 : 0, fall: 0, mid: false, autoT: 0,
       islT: 0, brkT: 2.2, lamps: [], reds: [], pool: false, boss: i === 3 && !g.mini, phase: 1, mawId: 0, shaft: false });
     plVis();
-    eachP(p => { p.sy = 0; p.svy = 0; p.sOn = -1; p.sCombo = 0; });
+    eachP(p => { p.sy = 0; p.svy = 0; p.sOn = -1; p.sCombo = 0; p.sKills = 0; });
     if (i < 3) {
       placeTopAll(); shBuild();
       hint(['Find a hole in each floor and drop. Land on foes to stomp them. Shoot in the air to fire down.', 'Stay off red ledges. Stomp skulls before you hit them.',
@@ -20888,10 +20903,10 @@ defArea({
 const ROOM_W = 6, ROOM_D = 8.5;
 /* co-op: each player can carry their own build (pl.B). While one player's code runs, their build sits in the usual globals */
 /* Task 3 (MULTIPLAYER.md, Dec 18): each hero also carries their own gold, so in a shared run every player has their own wallet and shop */
-const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn', 'gold', 'svc', 'rl', 'mys', 'mysPf', 'chain', 'clean', 'soak', 'soakT', 'adren'];   // Audit 2 07.89/02.32: each hero's own combat counters (chain, clean rooms, Soak, Adrenaline) travel with their build   // mysPf: Task 17's per-hero Mystery profile in a shared run   // svc: Task 11's personal record (offer history, Closet and Break Room ledgers); rl: Task 12's (R&D visits, Executive Pass, Lounge privileges); mys: Task 13's Mystery ledger
+const BKEYS = ['bl', 'charms', 'fams', 'insp', 'insps', 'mast', 'masts', 'syn', 'gold', 'svc', 'rl', 'mys', 'mysPf', 'chain', 'clean', 'soak', 'soakT', 'adren', 'extraShots'];   // extraShots: the Plunge's chain prize, each hero's own   // Audit 2 07.89/02.32: each hero's own combat counters (chain, clean rooms, Soak, Adrenaline) travel with their build   // mysPf: Task 17's per-hero Mystery profile in a shared run   // svc: Task 11's personal record (offer history, Closet and Break Room ledgers); rl: Task 12's (R&D visits, Executive Pass, Lounge privileges); mys: Task 13's Mystery ledger
 function bSave(B) { for (const k of BKEYS) B[k] = g[k]; B.slots = SLOTS; }
 function bLoad(B) { for (const k of BKEYS) g[k] = B[k]; SLOTS = B.slots; g.curB = B; if (typeof g.gold !== 'number') g.gold = 0; for (const k of BCOUNT) if (typeof g[k] !== 'number') g[k] = 0; }
-const BCOUNT = ['chain', 'clean', 'soak', 'soakT', 'adren'];
+const BCOUNT = ['chain', 'clean', 'soak', 'soakT', 'adren', 'extraShots'];
 /* a new room clears every hero's own chain (the loaded build's is in the globals, a friend's in their saved build) */
 function chainReset() { g.chain = 0; for (const q of g.ps) if (q.B && q.B !== g.curB) q.B.chain = 0; }
 /* a hero's own gold, wherever it sits: in the globals while their build is the one loaded, in their saved build otherwise */
@@ -29087,7 +29102,7 @@ const NET = (function () {
   function hideH2() { for (let k = 0; k < MAXG; k++) hideHk(k); }
   /* each friend has their own build and, since Task 3, their own gold (BKEYS carries it): they start with what the host started with.
      Pick numbers come from one host-wide count, so a friend re-added at a new run never gets a number they already answered */
-  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, insps: [], mast: null, masts: [], syn: {}, slots: 5, gold: TUNE.startGold + 10 * mlv('purse'), svc: RunServices.blank(), mys: null, chain: 0, clean: 0, soak: 0, soakT: 0, adren: 0 }; }
+  function freshB() { return { bl: {}, charms: new Array(5).fill(null), fams: [], insp: null, insps: [], mast: null, masts: [], syn: {}, slots: 5, gold: TUNE.startGold + 10 * mlv('purse'), svc: RunServices.blank(), mys: null, chain: 0, clean: 0, soak: 0, soakT: 0, adren: 0, extraShots: 0 }; }
   function addGuest(sl) {
     const h = g.p; if (!h || !sl || sl.pl) return;
     const p2 = newPlayer();
