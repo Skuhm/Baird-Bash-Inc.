@@ -149,17 +149,42 @@ const PFH = `window.PFT = (() => {
     m1 && m1.twitch && m1.snatched === 6 && m1.moved && m1.back === 23 && m1.done, m1);
   check("16.05 mischievous mimic again in a later run", m2 && m2.snatched === 6 && m2.back === 23, m2);
 
-  /* 3. hostile mimic: a red breathing glow, bites when you come close, breaks for gold */
-  const ho = () => encounter("mimic:hostile", `
+  /* 3. hostile mimic: a red breathing glow, bites when you come close, breaks for gold.
+     Testing 1 Round 8: the old fixture stood beside it for five steps once and read the hero's health. A bite is a hit like any other: a hero
+     who drew Light Feet dodges one in ten (hurtPlayer), and then nothing is lost and the next bite is 1.2 s away. "hurt": 0 twice in the
+     retest's runs. The fixture now waits, on the game's own clock, until nothing covers the hero (no hit protection, dash, freeze, door) and the mimic may bite, stands
+     beside it, and reads each bite as the game makes it: that the mimic bit (its own clock moved), that the blow came from its place, and what
+     it cost. A bite that costs nothing is kept with its reason and the hero stands there for the next, at most 6. Nothing is added to the
+     bite, the dodge or the hero. rig: the controls, "dodge" (Light Feet held and the first dodge roll a success) and "tame" (a mimic that never bites) */
+  const ho = (rig) => encounter("mimic:hostile", `
     const sc = []; for (let i = 0; i < 6; i++) { PFT.step(8); sc.push(E.pr.mesh.scale.y); }
-    g.p.hp = g.p.maxHp; const hp0 = g.p.hp; g.p.iframe = 0; ST.at(E.x, E.z + E.pr.d + 0.5, 1); PFT.step(4);
-    const hurt = hp0 - g.p.hp; g.p.hp = g.p.maxHp; const gold0 = g.gold;
+    const bites = [], hurt0 = hurtPlayer, PR0 = PR, insp0 = hasInsp, rig = ${JSON.stringify(rig || '')}; let call = null, forced = false;
+    hurtPlayer = function (n, sx, sz, shot, pl) { const mine = sx === E.x && sz === E.z, h = g.p.hp, was = { iframe: g.p.iframe, dashI: g.p.dashI, winT: g.winT, trans: g.trans }, r0 = forced = mine && rig === 'dodge' && !bites.length, r = hurt0.apply(this, arguments); forced = false; if (mine) call = { landed: r, lost: h - g.p.hp, was }; return r; };
+    if (rig === 'dodge') { hasInsp = function (id) { return forced && id === 'feet' ? true : insp0.apply(this, arguments); }; PR = function () { return forced ? 0 : PR0.apply(this, arguments); }; }
+    let waited = 0; const covered = () => g.p.iframe > 0 || g.p.dashI > 0 || g.winT > 0 || g.trans > 0 || g.hitstop > 0 || !!(E.biteT && g.time - E.biteT <= Personnel.NUM.biteEvery);
+    try {
+      while (bites.length < 6 && !bites.some(b => b.lost > 0) && waited < 1800) {
+        if (covered()) { g.p.x = 0; g.p.z = D - 1.3; PFT.step(1); waited++; continue; }
+        g.p.hp = g.p.maxHp; call = null;
+        let n = 0; for (; n < 12 && !call; n++) { if (rig === 'tame') E.biteT = g.time; g.p.x = E.x; g.p.z = E.z + E.pr.d + 0.5; g.p.vx = g.p.vz = 0; PFT.step(1); }
+        if (rig === 'tame') E.biteT = 0;
+        bites.push({ bit: !!call, steps: n, lost: call ? call.lost : 0, landed: call ? call.landed : null, feet: hasInsp('feet'), insp: g.insp, was: call && call.was, hero: [g.p.x, g.p.z], mimic: [E.x, E.z], area: g.area, near: pfNear(E, g.p) });
+        if (g.mode !== 'play') break;
+      }
+    } finally { hurtPlayer = hurt0; PR = PR0; hasInsp = insp0; }
+    const hit = bites.find(b => b.lost > 0), hurt = hit ? hit.lost : 0; g.p.hp = g.p.maxHp; const gold0 = g.gold;
     hitProp(E.pr, 9999); PFT.step(2);
-    return { glow: !!E.glow, breathe: Math.max(...sc) - Math.min(...sc) > 0.02, hurt, gold: g.gold - gold0, done: E.done, met: META.pf.enc['mimic:hostile'] };`);
+    return { glow: !!E.glow, breathe: Math.max(...sc) - Math.min(...sc) > 0.02, hurt, bites, gold: g.gold - gold0, done: E.done, met: META.pf.enc['mimic:hostile'] };`);
   const h1 = ho(), h2 = ho();
+  const bit = (h) => h && h.hurt > 0 && h.bites.every((b) => b.bit) && h.bites[h.bites.length - 1].landed === true;
+  for (const h of [h1, h2]) if (h && h.bites.length > 1) console.log("note: a bite that cost nothing came first, kept: " + JSON.stringify(h.bites));
   check("16.06/16.07 hostile mimic: red glow and breathing before contact, bites a hero who comes close, breaks for 12 gold",
-    h1 && h1.glow && h1.breathe && h1.hurt > 0 && h1.gold === 12 && h1.done, h1);
-  check("16.06 hostile mimic again in a later run", h2 && h2.hurt > 0 && h2.gold === 12 && h2.met >= 2, h2);
+    h1 && h1.glow && h1.breathe && bit(h1) && h1.gold === 12 && h1.done, h1);
+  check("16.06 hostile mimic again in a later run", h2 && bit(h2) && h2.gold === 12 && h2.met >= 2, h2);
+  const hd = ho("dodge"), ht = ho("tame");
+  check("16.06 control: a hero who dodges the first bite (Light Feet, the roll forced): the bite is read as one that cost nothing, and the next one hurts",
+    hd && bit(hd) && hd.bites.length === 2 && hd.bites[0].bit && hd.bites[0].landed === false && hd.bites[0].lost === 0 && hd.bites[0].near, hd);
+  check("16.06 control: a mimic that never bites is not read as biting", ht && !bit(ht) && ht.hurt === 0 && ht.bites.length === 6 && ht.bites.every((b) => !b.bit), ht);
 
   /* 4. the Break Room stays safe: no encounter however the profile and seeds are set */
   const br = J(`const cm = ST.newMapRun(2); PFT.force('mimic:hostile');

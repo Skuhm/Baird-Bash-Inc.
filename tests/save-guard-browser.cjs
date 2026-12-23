@@ -15,6 +15,11 @@
 // itself (a capture listener on the page), so the page's own retry cannot save first and take the button away; the button must be
 // visible and enabled, is clicked once by the browser, and a failed click is reported with what was at its place. The stored balance,
 // the rank and the receipt (what was paid for it) are read back exactly.
+// Testing 1 Round 8: storage is given back and the schedule is read in one page task. Round 7 read the retry's delay (6 s) in one call and gave
+// storage back in another: on a slow machine that 6 s retry failed in between, the page then waited 12 s, and the test stopped looking after
+// 8.5 s (the retest's DEST=blank and DEST=slow, and its savelate probe). Now the page itself, in one step, checks that a retry has failed and
+// that the next one is scheduled, gives storage back, and returns that timer: its delay and what is left of it. The save must come from that
+// very timer (not before it fires), within what was left plus a margin. LATE=<ms> waits before giving storage back (the control: any value works)
 // Usage: NODE_PATH=<node_modules with playwright> CHROMIUM_PATH=<chromium> [BUILD=<another index.html>] [DEST=blank|slow] node tests/save-guard-browser.cjs
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http");
@@ -32,6 +37,30 @@ console.log("DEST " + DEST + (DEST === "slow" ? " (the destination answers after
    checks must then fail cleanly: the guarded page is closed without another navigation and a fresh page reads (no aborted navigation) */
 const FORCE2 = process.env.FORCE2 === "1";
 if (FORCE2) console.log("FORCE2: Z2's storage is kept refused, so the second leave asks again (the Z2 restoration and reload checks must fail cleanly)");
+const LATE = +process.env.LATE || 0; if (LATE) console.log("LATE: storage is given back " + LATE + " ms after a failed retry was seen");
+/* every timer of the page, with when it was set, its delay and when it fired (observation only: the game's timers run as before) */
+const TIMERS = () => { const native = window.setTimeout, T = window.__timers = new Map(); window.setTimeout = function (fn, ms, ...a) { if (typeof fn !== "function") return native.apply(this, arguments); const o = { at: performance.now(), ms: +ms || 0, fired: null }; const id = native(function () { o.fired = performance.now(); return fn.apply(this, arguments); }, ms, ...a); T.set(id, o); return id; }; };
+/* gives storage back (code: what that is) in the same page task that reads the schedule; null while no failed retry's successor is scheduled */
+const RESTORE = (code) => `if (SAVE.vrIn || !SAVE.vrt || !(SAVE.vrMs > 3000)) return null; const t = window.__timers.get(SAVE.vrt); if (!t || t.fired !== null) return null; ${code}; window.__retryId = SAVE.vrt; return { id: SAVE.vrt, delayMs: SAVE.vrMs, timerMs: t.ms, leftMs: Math.round(t.at + t.ms - performance.now()) };`;
+/* waits for the save through that timer. read: the page's state; done: whether it is saved */
+async function restoreAndWatch(page, J, code, state, done) {
+  const t0 = Date.now(); let seen = await J("return { vrMs: SAVE.vrMs | 0 }");
+  while (!seen.error && !(seen.vrMs > 3000) && Date.now() - t0 < 12000) { await page.waitForTimeout(100); seen = await J("return { vrMs: SAVE.vrMs | 0 }"); }
+  const out = { failedFirst: seen.vrMs > 3000, seenDelayMs: seen.vrMs || null, waitedForFailMs: Date.now() - t0 };
+  if (LATE) await page.waitForTimeout(LATE);
+  let plan = null; const t1 = Date.now();
+  while (!plan && Date.now() - t1 < 12000) { plan = await J(RESTORE(code)); if (plan && plan.error) break; if (!plan) await page.waitForTimeout(50); }
+  out.plan = plan; out.saved = false; let v = await J(state); if (!plan || plan.error) return { out, v };
+  const bound = Math.max(0, plan.leftMs) + 2500, t2 = Date.now(); out.boundMs = bound; out.early = false;
+  for (;;) {
+    v = await J(state); const f = await J("const t = window.__timers.get(window.__retryId); return { fired: t && t.fired !== null ? Math.round(t.fired - t.at) : null }"), ok = !v.error && done(v);
+    if (ok && f.fired === null) out.early = true;   // saved, but not by the retry that was scheduled
+    if (ok) { out.saved = true; out.savedAfterMs = Date.now() - t2; out.firedAfterMs = f.fired; break; }
+    if (v.error || Date.now() - t2 >= bound) { out.firedAfterMs = f.fired; break; }
+    await page.waitForTimeout(150);
+  }
+  return { out, v };
+}
 const checks = [];
 const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 1200))); };
 (async () => {
@@ -70,12 +99,13 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
       const set0 = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) { if (this === window.localStorage && !window.__refuseOff && !localStorage.getItem("__lift") && (k === S || k === P)) throw new DOMException("refused", "QuotaExceededError"); return set0.apply(this, arguments); };
     }, [SAVE, PEND]);
+    await ctx.addInitScript(TIMERS);
     await ctx.route("**/*", (r) => (r.request().url().startsWith(url) ? r.continue() : r.abort()));
     const p = await ctx.newPage();
     p.on("pageerror", (e) => errors.push(String(e)));
     const dialogs = [];
     p.on("dialog", async (d) => { dialogs.push(d.type()); await d.dismiss(); });   // dismissing a beforeunload question means: stay
-    await p.goto(url);
+    await p.goto(url, { timeout: 120000 });
     await p.waitForFunction(() => !!window.__T);
     const ev = (code) => p.evaluate((c) => window.__T.ev(c), code);
     const J = async (code) => JSON.parse(await ev("JSON.stringify((() => { " + code + " })())"));
@@ -100,26 +130,20 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     if (stayed) {
       /* A3-05 (final): wait for one of the page's own retries to fail while storage is still refused (its delay doubles from 3 s), then
          give storage back at once, so the next save comes only with the retry the page has scheduled next, and wait for it by observation */
-      const t0 = Date.now(); let v = await safeJ(R2);
-      while (!v.error && !(v.vrMs > 3000) && Date.now() - t0 < 12000) { await p.waitForTimeout(100); v = await safeJ(R2); }
-      retry = { failedFirst: v.vrMs > 3000, nextMs: v.vrMs || null, waitedForFailMs: Date.now() - t0 };
-      if (!FORCE2) await p.evaluate(() => { window.__refuseOff = true; localStorage.setItem("__lift", "1"); }).catch(() => {});
-      const bound = (v.vrMs || 6000) + 2500, t1 = Date.now();
-      r2 = await safeJ(R2);
-      while (!r2.error && !(!r2.vol && r2.live === 0 && r2.saved) && Date.now() - t1 < bound) { await p.waitForTimeout(150); r2 = await safeJ(R2); }
-      retry.savedAfterMs = !r2.error && !r2.vol && r2.saved ? Date.now() - t1 : null; retry.boundMs = bound;
+      const w = await restoreAndWatch(p, safeJ, FORCE2 ? "" : `window.__refuseOff = true; localStorage.setItem("__lift", "1")`, R2, (x) => !x.vol && x.live === 0 && x.saved);
+      r2 = w.v; retry = w.out;
       await p.mouse.click(10, 10).catch(() => {});
       L2 = await leave();
     }
     check("Z2 Chromium: storage restored right after a failed retry: the page saved the credits by itself with its next retry (observed within that retry's own delay), and leaving then shows no question and arrives at the destination",
-      !r2.error && retry && retry.failedFirst && retry.savedAfterMs !== null && !r2.vol && r2.live === 0 && r2.saved && r2.gain > 0 && r2.wins === 1 && L2 && !L2.asked && L2.arrived && !L2.timeout, { r2, retry, L2, dialogs });
+      !r2.error && retry && retry.failedFirst && retry.saved && !retry.early && retry.firedAfterMs !== null && !r2.vol && r2.live === 0 && r2.saved && r2.gain > 0 && r2.wins === 1 && L2 && !L2.asked && L2.arrived && !L2.timeout, { r2, retry, L2, dialogs });
     /* a fresh page on the same storage, twice: the win, the boss payout and its defeat record once */
     /* A3-05: a page whose navigation never resolved is not used again: the reloads open a fresh page in the same browser profile */
     /* A3-05 (final): the game page is reused only if it really left (the second leave arrived, with no question); a page that asked
        again or never arrived is closed without another navigation (no beforeunload) and a fresh page in the same profile reads */
     let rp = p, fresh = false;
     if (!(L2 && L2.arrived && !L2.asked && !L2.timeout)) { await p.close({ runBeforeUnload: false }).catch(() => {}); rp = await ctx.newPage(); fresh = true; rp.on("pageerror", (e) => errors.push(String(e))); rp.on("dialog", async (d) => { dialogs.push(d.type()); await d.dismiss(); }); }
-    const read = async () => { await rp.goto(url); await rp.waitForFunction(() => !!window.__T); await rp.waitForTimeout(400);
+    const read = async () => { await rp.goto(url, { timeout: 120000 }); await rp.waitForFunction(() => !!window.__T); await rp.waitForTimeout(400);
       return JSON.parse(await rp.evaluate((c) => window.__T.ev(c), "JSON.stringify((() => { return { wins: META.wins | 0, shards: META.shards | 0, beat: META.risk.beat.indexOf('main:swarm') >= 0, list: localStorage.getItem('" + PEND + "') } })())")); };
     let r3, r4;
     try { r3 = await read(); r4 = await read(); } catch (e) { r3 = r4 = { error: String(e).slice(0, 200) }; }
@@ -138,12 +162,13 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
         const doc = { get: () => Promise.resolve({ exists: false, data: () => null }), set: () => new Promise(() => {}) };   // every account write hangs
         window.claude = { use: async (k) => (k === "user" ? { id: async () => "acct" } : k === "db" ? { doc: () => doc } : null) };
       }, [SAVE, PEND, refuse]);
+      await c2.addInitScript(TIMERS);
       await c2.route("**/*", (r) => (r.request().url().startsWith(url) ? r.continue() : r.abort()));
       const q = await c2.newPage(); const dl = [];
       if (await throttle(q)) console.log("AID: a slow machine stood in for: SLOW=" + (process.env.SLOW || "") + " FRAME_MS=" + (process.env.FRAME_MS || ""));
       q.on("pageerror", (e) => errors.push(String(e)));
       q.on("dialog", async (d) => { dl.push(d.type()); await d.dismiss(); });
-      await q.goto(url); await q.waitForFunction(() => !!window.__T); await q.waitForTimeout(500);
+      await q.goto(url, { timeout: 120000 }); await q.waitForFunction(() => !!window.__T); await q.waitForTimeout(500);
       const QJ = async (code) => { try { return JSON.parse(await q.evaluate((c) => window.__T.ev(c), "JSON.stringify((() => { " + code + " })())")); } catch (e) { return { error: String(e).slice(0, 160) }; } };
       const qleave = () => leaveOf(q, dl);
       return { c2, q, QJ, qleave };
@@ -167,7 +192,10 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
           return { visible: !!(r.width && r.height) && getComputedStyle(b).visibility !== "hidden", disabled: b.disabled, box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vw: innerWidth, vh: innerHeight, at: at ? (at.id || at.tagName) : null }; }, null, { timeout: clickMs(ft, 5000) }).catch((e) => ({ error: String(e).slice(0, 200) }));
         const tc = Date.now();
         /* Round 7: the old limits, or 20 of the page's own drawn frames when those take longer (tests/frame-time.cjs) */
-        try { await btn.scrollIntoViewIfNeeded({ timeout: clickMs(ft, 5000) }); await btn.click({ timeout: clickMs(ft, 15000) }); clicked = true; }
+        /* Round 8: frames are measured again here (the machine may be slower than when the Workshop opened: one run gave the scroll 5 s and lost it),
+           and the scroll, which waits for the button to hold still, has the click's own limit */
+        const ft2 = await frameTime(P2.q); if (ft2.max > ft.max) Object.assign(ft, ft2);
+        try { await btn.scrollIntoViewIfNeeded({ timeout: clickMs(ft, 15000) }); await btn.click({ timeout: clickMs(ft, 15000) }); clicked = true; }
         catch (e) { clickInfo = { error: String(e).split("\n").slice(0, 4).join(" | ").slice(0, 400) }; }
         const seen = await P2.q.evaluate(() => window.__clickSeen | 0).catch(() => null);
         clickInfo = Object.assign({ opened, shown, frame: ft, took: Date.now() - tc, pre, seen }, clickInfo || {});
@@ -192,18 +220,13 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
         /* A3-05 (final): as in Z2, the profile key comes back right after a retry has failed, and the store is observed through the next
            retry the page has scheduled */
         const V = `const d = JSON.parse(localStorage.getItem('${SAVE}') || 'null'); return { wait: WK_WAIT.length, saved: d ? d.wins | 0 : null, vrMs: SAVE.vrMs | 0 }`;
-        const t0 = Date.now(); let v = await P3.QJ(V);
-        while (!v.error && !(v.vrMs > 3000) && Date.now() - t0 < 12000) { await P3.q.waitForTimeout(100); v = await P3.QJ(V); }
-        await P3.q.evaluate((S) => { window.__off = [S]; }, SAVE);
-        const bound = (v.vrMs || 6000) + 2500, t1 = Date.now();
-        v1 = await P3.QJ(V);
-        while (!v1.error && !(v1.saved === 1 && v1.wait === 0) && Date.now() - t1 < bound) { await P3.q.waitForTimeout(150); v1 = await P3.QJ(V); }
-        v1.retry = { failedFirst: v.vrMs > 3000, nextMs: v.vrMs || null, savedAfterMs: v1.saved === 1 ? Date.now() - t1 : null, boundMs: bound };
+        const w = await restoreAndWatch(P3.q, P3.QJ, `window.__off = ['${SAVE}']`, V, (x) => x.saved === 1 && x.wait === 0);
+        v1 = w.v; v1.retry = w.out;
         await P3.q.mouse.click(10, 10); L2 = await P3.qleave();
       }
       await P3.c2.close();
-      check("V3 Chromium: the account write hangs and both keys are refused after a won run: leaving asks; the profile key alone coming back while idle lets the retry store the win (nothing left waiting), and leaving then does not ask and arrives at the destination",
-        v0.wait >= 3 && v0.wins === 1 && L1.asked && !L1.timeout && v1 && v1.retry && v1.retry.failedFirst && v1.saved === 1 && v1.wait === 0 && L2 && !L2.asked && L2.arrived && !L2.timeout, { v0, L1, v1, L2 });
+      check("V3 Chromium: the account write hangs and both keys are refused after a won run: leaving asks; the profile key alone coming back while idle lets the retry store the win (nothing left waiting), and leaving then does not ask and arrives at the destination" + (v1 && v1.retry ? " (" + JSON.stringify(v1.retry) + ")" : ""),
+        v0.wait >= 3 && v0.wins === 1 && L1.asked && !L1.timeout && v1 && v1.retry && v1.retry.failedFirst && v1.retry.saved && !v1.retry.early && v1.retry.firedAfterMs !== null && v1.saved === 1 && v1.wait === 0 && L2 && !L2.asked && L2.arrived && !L2.timeout, { v0, L1, v1, L2 });
     }
   } finally { await b.close(); web.close(); }
   check("no page errors", !errors.length, errors.slice(0, 3));

@@ -19,6 +19,10 @@
 // on every client at one step each, recorded in out.ev.guard); it is off before any entry, eviction or fall the test checks.
 // Round 7: long waits count the match's own steps, not the wall clock (mw-lab.cjs untilPlay), and the pilots ease off at a door pad or
 // the shop mat instead of running past it on a busy machine, so a shared run's door vote can close.
+// Round 8: "a hero hurt a rival" is one named blow (mw-lab.cjs hitWatch): attacker's and target's seat, step, health before and after, on a target
+// with its own health, confirmed and alike on every client. The match's own damage count (g.mwPvp) is no longer read as proof: it names nobody.
+// Every failed check keeps a snapshot of every page, pilot and guard. Two guards may be on during what they guard for, and no other: P1 and P3 in
+// PvPvE while unguarded P2 falls, and all four during P3's Teams-shared visit; neither shows natural survival or balance.
 // Usage: MODE=ffa3 NODE_PATH=<node_modules with jsdom, three@0.128> node tests/matches.cjs
 "use strict";
 const { useProfile } = require("./net-lab.cjs");
@@ -27,7 +31,7 @@ const fs = require("fs");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const SEED = 1022;   // this start offers the Crawl, Mothlight Hollow (swarm) and Barrage Hall
 const MODE = process.env.MODE || "ffa3";
-const { tkBtn, setLink, sleep, until, untilPlay, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, pilot, at, medic, guard, WORLD, host, join } = require("./mw-lab.cjs");
+const { tkBtn, setLink, sleep, until, untilPlay, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, pilot, at, medic, guard, WORLD, host, join, hitWatch, agreedHit, topUp, landBlow, recorder } = require("./mw-lab.cjs");
 
 const lobbyText = (P) => P.ev("document.getElementById('lobbyBody').textContent");
 async function pickMatch(A, re) {
@@ -43,6 +47,16 @@ async function script(pages, world, body, tag) {
   /* a scripted step that ends the match (both fall) stops the clock: a finished match counts as settled, as in possession.cjs */
   await until(() => pages.every((P) => rs(P, "RS.fin") || rs(P, "Math.min(RS.f, MW.ok)") > F + 4), 40000, tag + " settle");
   return F;
+}
+/* the hit record as a check: seat a hurt seat b, unguarded, after step `after`, alike and confirmed on every client */
+const RECD = recorder();
+const hitName = (h) => (h ? " (seat " + h.hit.a + " on seat " + h.hit.b + ", " + h.hit.src + ", step " + h.hit.f + ", confirmed " + h.confirmed.join("/") + ", " + h.hit.hp0 + " to " + h.hit.hp1 + " of " + h.hit.max + ")" : "");
+/* Round 8: heroes cannot hurt each other at a crossroads. A visitor is sent while the run's owner is in a fight, and on a slow machine the owner
+   can win it before the visitor lands: in one Teams run P1 then stood beside P4 at P4's crossroads, P4's pilot told to wait there, until the time
+   ran out (kept). The owner's pilot now waits only once it is in a Room: at a crossroads it plays on into the next one first */
+async function ownerWaits(pages, P, pl, name) {
+  if (rs(P, "g.scene === 'hub' || g.trans > 0")) { console.log("note: " + name + " was at the crossroads when the visitor came, and plays on into the next Room"); pl.plan.hold = false; await untilPlay(pages, () => rs(P, "g.scene !== 'hub' && !g.ui && !(g.trans > 0)"), 120000, name + " in a fight with the visitor there"); }
+  pl.plan.hold = true;
 }
 const seatOf = (P) => rs(P, "RS.me");
 const wid = (P) => rs(P, "RS.wid");
@@ -69,13 +83,15 @@ async function start(pages, check) {
   lobbyBtn(A, /^Start/);
   await until(() => pages.every((P) => rs(P, "RS.on && !!RS.mw && RS.n === " + pages.length)), 30000, "match on");
   const o = pages.map((P) => J(P, "{ me: RS.me, wid: RS.wid, ws: MW.ws.length, scene: g.scene, ui: g.ui, practice: !!g.practice, m: RS.mw.m, team: RS.mw.team }"));
+  RECD.on(pages); hitWatch(pages);
   check("no practice, no old arena: every client starts at the campaign crossroads", o.every((x) => x.scene === "hub" && !x.practice), o);
   return o;
 }
 
 (async () => {
-  const out = { mode: MODE, checks: [], errors: [], notes: [], ev: {} };
-  const check = (name, ok, info) => { out.checks.push({ name, ok: !!ok, info }); log((ok ? "ok   " : "FAIL ") + name, ok ? "" : JSON.stringify(info === undefined ? "" : info).slice(0, 500)); };
+  const out = { mode: MODE, checks: [], errors: [], notes: [], ev: {}, failAt: [] };
+  const check = (name, ok, info) => { out.checks.push({ name, ok: !!ok, info }); log((ok ? "ok   " : "FAIL ") + name, ok ? "" : JSON.stringify(info === undefined ? "" : info).slice(0, 500));
+    if (!ok) { const s = { check: name, at: RECD.take(pages, pilots) }; out.failAt.push(s); console.log("snapshot at the failed check " + JSON.stringify(s).slice(0, 6000)); } };
   /* Testing 1 Round 5: the profile goes on the peer labels this test plays with (setLink(profile) with one argument set nothing) */
   const NETP = useProfile(["P1", "P2", "P3", "P4"], { lat: 60, jitter: 12, loss: 0.02 }, "normal");
   let pages = [];
@@ -130,10 +146,14 @@ async function start(pages, check) {
       check("all three clients show the same run with both visitors in it", r.same && w2 && [0, 1, 2].every((s) => w2.heroes.some((h) => h[0] === s && !h[3])), w2 && w2.heroes);
       check("P3 was warned about the second visitor", rs(C, "!!g.mwWarn && g.mwWarn.s === 1") || /Green invaded/.test(hud(C)), hud(C));
       pc.plan.hold = false;
-      pa.plan.hold = false; pa.plan.hunt = true;
-      await untilPlay(pages, () => J(A, "g.mwPvp | 0") > 0, 60000, "a visitor lands a hit");
-      check("visitors and the defender hurt each other in that run", J(A, "g.mwPvp | 0") > 0);
-      pa.plan.hunt = false; pa.plan.hold = true;
+      { const f0 = Math.max(...pages.map((P) => rs(P, "RS.f"))); pa.plan.target = 2;
+        out.ev.topUp = await topUp(pages, [2]);   /* test aid: P3 healed to their own full health, unguarded */
+        const LB = await landBlow(pages, A, pa, { a: 0, b: 2, after: f0 }, { gone: () => pages.some((P) => isOut(P, 0) || isOut(P, 2)), what: "the visitor P1 hurts the defender P3" }), h = LB.hit;
+        out.ev.blowTries = LB.tries;
+        out.ev.hit = h || { none: true, last: agreedHit.last };
+        check("the visitor P1 hurts the defender P3, unguarded, alike on every client" + hitName(h), !!h && h.loss > 0, agreedHit.last);
+        check("the defender P3 and the visitor are still standing after it (an early fall fails here, not later)", !pages.some((P) => isOut(P, 0) || isOut(P, 2)), LB.tries);
+        delete pa.plan.target; }
 
       /* ---------- an Eviction Order: a third side hunts the invader ---------- */
       hudBtn(B, "R,0,0").click();
@@ -165,7 +185,7 @@ async function start(pages, check) {
       await until(() => wid(B) === 2, 30000, "P2 in P3's run on the Bounty");
       check("on a Bounty Notice P2's mark is P3", rs(B, "RS.lp.mwG") === 2 && rs(B, "RS.lp.mwT") === 1);
       await medic(pages, [1]);
-      pc.plan.hold = true;
+      await ownerWaits(pages, C, pc, "P3");
       pb.plan.hold = false; pb.plan.hunt = true;
       await untilPlay(pages, () => pages.every((P) => rs(P, "RS.fin")), 240000, "the match is decided");
       const res = results(pages);
@@ -220,6 +240,7 @@ async function start(pages, check) {
         await medic(pages, [0, 2, 3]);
         pa.plan.hold = false; pa.plan.hunt = true; pc.plan.hold = false; pc.plan.hunt = true;
         await untilPlay(pages, () => pages.every((P) => isOut(P, 1)), 240000, "P2 falls");
+        out.ev.hit = [0, 2].map((a) => agreedHit(pages, { a, b: 1 }));   /* which visitor's blows are on record against P2 (a note, not a check) */
         check("P2 is out and the match goes on for P4", pages.every((P) => !rs(P, "RS.fin")));
         pa.plan.hunt = false; pc.plan.hunt = false; pa.plan.hold = true; pc.plan.hold = true;
         await until(() => wid(A) === 0 && wid(C) === 2, 30000, "visitors home after P2's run ends");
@@ -230,7 +251,7 @@ async function start(pages, check) {
         tkBtn(A, 3, 1).click();
         await until(() => wid(A) === 3, 30000, "P1 in P4's run");
         await medic(pages, [0, 2]);
-        pd.plan.hold = true;
+        await ownerWaits(pages, D, pd, "P4");
         pa.plan.hold = false; pa.plan.hunt = true;
         await untilPlay(pages, () => pages.every((P) => rs(P, "RS.fin")), 240000, "the match is decided");
         const res = results(pages);
@@ -307,10 +328,12 @@ async function start(pages, check) {
       /* Round 7, test aid: P2 is on its own from here. P1 and P3 are guarded until the sample after P2's fall: in one run the Room's foes had
          felled P3, standing still, before P2, and the match ended before the sample */
       const g2 = await guard(pages, [0, 2], "pvpve: P1 and P3 outlast P2");
+      const fh = Math.max(...pages.map((P) => rs(P, "RS.f")));
       ps[0].plan.hunt = true;
       await untilPlay(pages, () => pages.every((P) => isOut(P, 1)), 300000, "P2 falls");
       ps[0].plan.hunt = false;
-      check("P1's hits hurt rivals in the shared run", J(A, "g.mwPvp | 0") > 0);
+      { const h = agreedHit(pages, { a: 0, b: 1, after: fh }); out.ev.hit = h || { none: true, last: agreedHit.last };
+        check("P1's blow hurt the rival P2, unguarded, alike on every client" + hitName(h), !!h && h.loss > 0, agreedHit.last); }
       await sleep(3000);
       r = await at(pages, 0, "{ t: Math.round(g.t * 10) / 10, mode: g.mode, heroes: g.ps.filter(q => q.seat >= 0).map(q => [q.seat, q.mwOut || (q.dead ? 'dead' : ''), Math.round(q.hp)]) }", "after P2 falls");
       const w2 = rec(r, 0);
@@ -370,9 +393,11 @@ async function start(pages, check) {
     check("no out of sync on any client", pages.every((P) => (rs(P, "RS.desync") | 0) === 0), pages.map((P) => [rs(P, "RS.desync"), rs(P, "RS.err"), J(P, "RS.errAt || null")]));
   } catch (e) {
     out.errors.push("threw " + e.message.split("\n")[0]);
+    { const t = { threw: e.message.split("\n")[0].slice(0, 300), at: RECD.take(pages, pilots) }; out.failAt.push(t); console.log("snapshot at the stop " + JSON.stringify(t).slice(0, 6000)); }
     for (const p of pilots) out.notes.push(JSON.stringify({ plan: p.plan, last: p.st.last, buys: p.st.buys, trail: p.st.trail }).slice(0, 700));
     for (const P of pages) try { out.notes.push(P.label + " " + JSON.stringify(J(P, "{ f: RS.f, ok: MW.ok, wid: RS.wid, err: RS.err, desync: RS.desync, known: RS.known && Array.from(RS.known), drop: RS.dropF && Array.from(RS.dropF, x => x === Infinity ? 'inf' : x), dq: RS.dropQ, lo: MW.lo, stall: RS.stallAt ? Math.round(performance.now() - RS.stallAt) : 0, fin: RS.fin, res: MW.res && { win: MW.res.win, at: MW.res.at, out: [...MW.res.out] }, ev: MW.ev.slice(-8), team: RS.mw && RS.mw.team, mode: g.mode, mwEnd: g.mwEnd, mwFinal: !!g.mwFinal, mfin: !!MW.fin, acc: RS.acc, peers: window.__NET.S.gs.map(s => s ? !!s.peer + ':' + !!s.goneAt : '-'), scene: g.scene, ui: g.ui, gold: g.gold, bag: RS.lp && RS.lp.mwBag, hud: (document.getElementById('mwHud')||{}).textContent }"))); } catch (e2) { /* closed */ }
   }
+  RECD.off();
   for (const p of pilots) await p.end();
   await sleep(300);
   { const nr = NETP.report(); console.log("network links: " + JSON.stringify(nr.stats)); check("network profile " + JSON.stringify(NETP.o) + " in force on every link the test used (no traffic on the default link; simulated losses " + Object.values(nr.stats).reduce((a, x) => a + x.lost, 0) + ")", nr.ok, nr); }

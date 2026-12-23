@@ -14,6 +14,7 @@
 //   screens     both players open every service stop's screen and their pause map there (Break Room, R&D, Lounge, Mystery, Utility Closet)
 //   control     the friend's phone alone is changed inside a game step: the game must report it on both clients (detection stays on)
 // Usage: NODE_PATH=<jsdom, three@0.128> node tests/rnd-break.cjs   (ONLY=reported,lag  BUILD=<index.html>  REPEAT=2  OUT=<json>)
+//        OLD_CUT=1, LAGGARD=<ms>: controls of the break itself (below)
 //        OLD_READER=1 reads the records as the Round 6 test did (withP and rl() between steps)
 "use strict";
 const path = require("path"), fs = require("fs");
@@ -53,13 +54,24 @@ async function toRnd(pages, seats) {
   await script(pages, MAT(seats), "on the mat");
   await calm(pages, 60);
 }
-async function brk(L, pages, ms) {
-  const c0 = pages.map((P) => rs(P, "RS.T.conf()"));
-  down(L); await sleep(ms);
-  const c1 = pages.map((P) => rs(P, "RS.T.conf()")), lead = pages.map((P, i) => rs(P, "RS.f") - c1[i]);
-  up(L);
-  return { ms, confBefore: c0, confAtEnd: c1, ahead: lead };
+/* Testing 1 Round 8: a break lasts its own time and, on a machine too busy to play that long's steps, until both clients have really played on
+   guesses: AHEAD steps each past the last confirmed one (the check's own number, unchanged; the game stops at 40). Round 7 slept 700 ms and then
+   counted: the retest's machine had played 16 and 10 steps by then, and the check rightly refused a break that broke nothing. No break is held
+   longer than CUT_MAX (the game drops a silent player after 8 s): past it the link comes back and the check fails with what was reached. OLD_CUT=1: the Round 7 break (the control);
+   LAGGARD=<ms>: a slow machine stood in for, every game step on both pages takes that much longer while the link is down */
+const AHEAD = 30, CUT_MAX = 7000;
+async function held(L, pages, ms, act) {
+  const see = () => pages.map((P) => ({ f: rs(P, "RS.f"), conf: rs(P, "RS.T.conf()") })), a = see(), t0 = Date.now();
+  const lag = (ms) => { if (process.env.LAGGARD) for (const P of pages) P.ev(`(() => { if (window.__lagStep === undefined) { const u0 = update; update = function () { const e = performance.now() + window.__lagStep; while (window.__lagStep && performance.now() < e); return u0.apply(this, arguments); }; } window.__lagStep = ${ms}; return 1; })()`); };
+  lag(+process.env.LAGGARD || 0);
+  down(L); if (act) { await sleep(120); act(); }
+  await sleep(ms); const own = see();
+  const enough = (l) => l.every((x) => x.f - x.conf >= AHEAD);
+  if (!process.env.OLD_CUT) while (!enough(see()) && Date.now() - t0 < CUT_MAX) await sleep(15);
+  const b = see(), wallMs = Date.now() - t0; lag(0); up(L);
+  return { ms, wallMs, confBefore: a.map((x) => x.conf), confAtEnd: b.map((x) => x.conf), stepsPlayed: b.map((x, i) => x.f - a[i].f), aheadAtOwnTime: own.map((x) => x.f - x.conf), ahead: b.map((x) => x.f - x.conf), reached: enough(b) };
 }
+const brk = (L, pages, ms) => held(L, pages, ms);
 async function scenario(name, k) {
   const C = S[name], L = C.labels || ["P1", "P2"];
   section = name + (REPEAT > 1 ? " " + (k + 1) : "");
@@ -84,12 +96,13 @@ async function scenario(name, k) {
     const conf = C.ops.map((s) => btns(pages[s], "#rdRow button").find((b) => /Confirm/.test(b.textContent)));
     if (!check("every operator's preview is up", conf.every(Boolean), C.ops.map((s) => pages[s].w.document.getElementById("rdBody").textContent.slice(0, 120)))) throw Error("no preview");
     const pre = C.brk.find((b) => b[0] === "pre");
-    if (pre) { const c0 = pages.map((P) => rs(P, "RS.T.conf()")); down(L); await sleep(120); conf.forEach((b) => b.click()); await sleep(pre[2]); breaks.push({ stage: "pre", ms: pre[2], confBefore: c0, confAtEnd: pages.map((P) => rs(P, "RS.T.conf()")), ahead: pages.map((P) => rs(P, "RS.f - RS.T.conf()")) }); up(L); }
+    if (pre) breaks.push(Object.assign({ stage: "pre" }, await held(L, pages, pre[2], () => conf.forEach((b) => b.click()))));
     else { conf.forEach((b) => b.click()); await at("confirm"); await at("again"); }
     await calm(pages, 260);
     await sleep(400);   // the last fingerprints cross
     const now = pages.map(read), h = pages.map(health), d = firstDiff(pages), w = pages.map(writes);
-    check("each break stopped the presses (both clients ran ahead on guesses, up to the game's limit)", breaks.every((b) => b.ahead.every((n) => n >= 30)), breaks);
+    check("each break stopped the presses (both clients ran ahead on guesses, up to the game's limit)", breaks.every((b) => b.ahead.every((n) => n >= AHEAD)), breaks);
+    console.log("note: breaks " + JSON.stringify(breaks.map((b) => [b.stage, b.ms, b.wallMs, b.aheadAtOwnTime, b.ahead])));
     check("the operation landed once on each operator, on both clients; nobody else's build changed", now.every((r) => [0, 1].every((s) => C.ops.includes(s) ? r[s].bl !== before[s].bl && Object.values(JSON.parse(r[s].rv)).filter((v) => v.done).length === 1 : r[s].bl === before[s].bl)), { before, now });
     check("both clients agree on both heroes' builds and records", JSON.stringify(now[0]) === JSON.stringify(now[1]), now);
     check("the whole hashed state is the same on both clients at every compared step (" + d.steps + ")", d.steps >= (C.hashEvery ? 5 : 40) && d.differ === 0, d);

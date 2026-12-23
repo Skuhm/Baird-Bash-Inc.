@@ -316,6 +316,108 @@ function doorAid(pages, seat, P, pl, ms = 40000, max = 2) {
   until(() => pages.every((Q) => rs(Q, "Math.min(RS.f, RS.T.conf())") > F + 2), 30000, "door aid at " + F).then(() => { o.busy = false; }, () => { o.busy = false; use.note = "the step was not confirmed in 30 s"; });
   return o.uses;
 }
+/* ---------- Testing 1 Round 8: who hit whom, where an enemy was hurt, and what stood where when a check failed ---------- */
+/* hitWatch(pages, w): on every client, for the next `n` steps, every hero-on-hero blow as the game lands it (pvpHurt: the one place a rival hero
+   is hurt in a campaign match), with the step, the run, the attacker's and the target's seat and the target's health before and after; and every
+   hero's health at the start of every step, read apart from the blow. A replayed step writes its entries again. Observation only. The match's
+   own count (g.mwPvp) adds every blow in a run together and names nobody, so it cannot say that this attacker hurt this target */
+function hitWatch(pages, n = 60 * 1200) {
+  for (const P of pages) {
+    const from = rs(P, "RS.f") + 2;
+    P.ev(`(() => { if (!window.__hits) { const H = window.__hits = { by: new Map(), hp: new Map() }, hurt0 = pvpHurt;
+        pvpHurt = function (b, dmg, kx, kz, x, away) { const RS = window.__RS, a = g.p, h0 = b.hp, r = hurt0.apply(this, arguments);
+          if (RS.sim && r) { const k = RS.simF + '|' + (g.mwW | 0), l = H.by.get(k); if (l) l.push({ f: RS.simF, w: g.mwW | 0, a: a ? a.seat : null, b: b.seat, hp0: h0, hp1: b.hp, max: b.maxHp, src: x && x.src ? String(x.src) : away ? 'status' : null }); }
+          return r; }; }
+      const H = window.__hits, A = window.__RB.atF = window.__RB.atF || {}, to = ${from + n};
+      for (let f = Math.max(${from}, H.to || 0); f < to; f++) { const prev = A[f], fr = f; A[f] = () => { if (prev) prev(); const k = fr + '|' + (g.mwW | 0); H.by.set(k, []); H.hp.set(k, g.ps.filter(q => q.seat >= 0).map(q => [q.seat, q.hp, q.maxHp])); if (fr % 600 === 0) for (const m of [H.by, H.hp]) for (const o of m.keys()) { if (+o.split('|')[0] < fr - 3600) m.delete(o); else break; } }; }
+      H.to = Math.max(H.to || 0, to); return 1; })()`);
+  }
+}
+const settledAll = (pages) => Math.min(...pages.map((P) => rs(P, "Math.min(RS.f, MW.ok, RS.T.conf())")));
+/* the first blow by seat a on seat b after step `after` that every client has confirmed and holds alike, that cost the target health, also
+   between the two steps' own readings, with no guard's health on the target; or null. rejected: blows that did not qualify, and why */
+function agreedHit(pages, { a, b, after = 0 }) {
+  const upTo = settledAll(pages) - 2, L = pages.map((P) => J(P, `[...window.__hits.by.values()].flat().filter(h => h.f > ${after} && h.f <= ${upTo} && h.a === ${a} && h.b === ${b})`)), rejected = [];
+  for (const h of L[0]) {
+    const hp = pages.map((P) => J(P, `[${h.f}, ${h.f + 1}].map(f => (window.__hits.hp.get(f + '|${h.w}') || []).find(q => q[0] === ${b}) || null)`)), key = JSON.stringify(h);
+    const why = !L.every((l) => l.some((x) => JSON.stringify(x) === key)) || !hp.every((x) => JSON.stringify(x) === JSON.stringify(hp[0])) ? "the clients differ" : h.max >= 99999 || (hp[0][0] && hp[0][0][2] >= 99999) ? "the target is guarded" : !(h.hp1 < h.hp0) ? "no health lost" : !hp[0][0] || !(hp[0][1] ? hp[0][1][1] < hp[0][0][1] : h.hp1 === 0) ? "the step's own readings show no loss" : null;
+    if (!why) return { hit: h, loss: h.hp0 - h.hp1, start: hp[0][0], next: hp[0][1], confirmed: pages.map((P) => rs(P, "RS.T.conf()")), settled: upTo, rejected };
+    rejected.push({ f: h.f, hp0: h.hp0, hp1: h.hp1, why });
+  }
+  agreedHit.last = { a, b, after, settled: upTo, rejected };
+  return null;
+}
+/* topUp(pages, seats): a test aid, on every client at one step: the chosen heroes are healed to their OWN full health (100 of 100, not the guard's),
+   so that a first blow, and the swings already on their way when the pilot stops, do not also fell a hero who came to the fight half dead
+   (a 3-way run of this round: P3 stood at 50 and fell 16 steps after the first blow, kept). They can be hurt and can fall. Recorded in
+   window.__topUp; returns the step and each hero's health before and after */
+async function topUp(pages, seats) {
+  const F = Math.max(...pages.map((P) => rs(P, "RS.f"))) + 30, S = JSON.stringify(seats);
+  for (const P of pages) P.ev(`(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); for (const q of g.ps) if (${S}.indexOf(q.seat) >= 0 && !q.dead && !q.mwOut && !q.down) { (window.__topUp = window.__topUp || {})[q.seat + '@${F}'] = [q.hp, q.maxHp]; q.hp = q.maxHp; } }; return 1; })()`);
+  await until(() => pages.every((P) => rs(P, "Math.min(RS.f, RS.T.conf())") > F + 2), 30000, "top up at " + F);
+  return { f: F, seats, healed: J(pages[0], "window.__topUp || {}") };
+}
+/* landBlow(pages, A, pl, { a, b, after }): A's pilot hunts until A's own page shows a blow by a on b, stops at once, and the blow then waits for
+   its confirmation on every client. Hunting on until the confirmation came felled the target in 35 steps (a 3-way run of this round, kept).
+   A blow that is not confirmed, or does not qualify, is kept in tries and the hunt goes on. gone(): the target or the hunter is out */
+async function landBlow(pages, A, pl, o, { gone = () => false, ms = 60000, what = "a blow lands" } = {}) {
+  const tries = []; let hit = null, after = o.after | 0;
+  for (let k = 0; k < 12 && !hit && !gone(); k++) {
+    let seen = 0; pl.plan.hold = false; pl.plan.hunt = true;
+    try { await untilPlay(pages, () => (seen = J(A, `(() => { const l = [...window.__hits.by.values()].flat().filter(h => h.f > ${after} && h.a === ${o.a} && h.b === ${o.b}); return l.length ? l[0].f : 0; })()`)) || gone(), ms, what); }
+    catch (e) { tries.push({ n: k + 1, seen: null, why: e.message.slice(0, 300) }); break; }
+    finally { pl.plan.hunt = false; pl.plan.hold = true; }
+    if (seen) await untilPlay(pages, () => !!(hit = agreedHit(pages, Object.assign({}, o, { after }))) || settledAll(pages) > seen + 12, 30000, "the blow at step " + seen + " is confirmed");
+    tries.push({ n: k + 1, seen, confirmed: hit ? hit.hit.f : null, rejected: hit ? hit.rejected : (agreedHit.last || {}).rejected });
+    if (!hit) after = seen || after;
+  }
+  return { hit, tries };
+}
+/* the standing enemies of a run that are hurt, hardest to lose first: no status running, most health left */
+const HURT = `g.scene === 'hub' ? [] : g.enemies.filter(e => !e.dead && !e.off && !(e.spawnT > 0) && e.hp > 0 && e.hp < e.maxHp).map(e => ({ id: e.id, type: e.type, hp: e.hp, max: e.maxHp, st: !!(e.burn || e.shock || e.markT > 0), x: e.x, z: e.z })).sort((p, q) => p.st - q.st || q.hp - p.hp)`;
+/* hurtFoe(pages, w, P, pl): an enemy that P's hero has hurt in run w, still there. The Round 7 test read the friend's page once and only then
+   waited for a guard: by the time it looked again the enemy was dead (the retest's duel1, an empty list). Here the friend's pilot stops as
+   soon as one is seen; the enemy counts when two settled steps, one after the other, show the same one, hurt and alive, on every client.
+   An attempt that does not get there is kept with its readings and the pilot plays on. tries: { list, foe } */
+async function hurtFoe(pages, w, P, pl, { max = 10, ms = 300000, tick } = {}) {
+  const list = [];
+  for (let k = 0; k < max; k++) {
+    const seen = {}; await untilPlay(pages, () => { if (tick) tick(); const l = J(P, "RS.wid === " + w + " && !g.ui && !(g.trans > 0) ? " + HURT + " : []"); if (l.length) { seen.f = rs(P, "RS.f"); seen.foes = l.map((e) => [e.id, e.type, e.hp]); } return l.length > 0; }, ms, "the friend hurts an enemy (try " + (k + 1) + ")");
+    pl.plan.hold = true;
+    const a = await at(pages, w, HURT, "a hurt enemy"), b = await at(pages, w, HURT, "the same enemy again"), get = (r) => (r.recs[0] && r.recs[0][w] ? JSON.parse(r.recs[0][w]) : []);
+    const A = get(a), B = get(b), foe = a.same && b.same ? B.find((e) => A.some((o) => o.id === e.id && o.type === e.type && e.hp <= o.hp)) : null;
+    const t = { n: k + 1, seen, first: { f: a.F, same: a.same, foes: A.map((e) => [e.id, e.type, e.hp]) }, second: { f: b.F, same: b.same, foes: B.map((e) => [e.id, e.type, e.hp]) }, foe: foe ? foe.id : null, why: foe ? null : !a.same || !b.same ? "the clients differ" : !A.length ? "none left at the first settled step" : "none of them left at the second" };
+    list.push(t); if (foe) return { list, foe: Object.assign({ f: b.F }, foe) };
+    pl.plan.hold = false; await sleep(400);
+  }
+  return { list, foe: null };
+}
+/* one enemy of run w at the start of every step from now on, on every client: [id, type, health, dead] or null when it is not there */
+function foeWatch(pages, w, id, n = 3000) {
+  const from = Math.max(...pages.map((P) => rs(P, "RS.f"))) + 2;
+  for (const P of pages) P.ev(`(() => { const M = window.__foe = new Map(), A = window.__RB.atF = window.__RB.atF || {}; for (let f = ${from}; f < ${from + n}; f++) { const prev = A[f], fr = f; A[f] = () => { if (prev) prev(); if ((g.mwW | 0) !== ${w}) return; const e = g.enemies.find(o => o.id === ${id}); M.set(fr, e ? [e.id, e.type, e.hp, !!e.dead] : null); }; } return 1; })()`);
+  return { from, rows: (upTo) => pages.map((P) => J(P, `[...window.__foe.entries()].filter(r => r[0] <= ${upTo}).sort((p, q) => p[0] - q[0])`)) };
+}
+/* what a failure needs to be understood later, read at the moment it is found: each page's step, settled and confirmed steps, steps a second
+   (since the match came on, and since the last reading), where its hero and every other hero stands, the enemies of the run it shows, the guards with their steps,
+   the last blows, and each pilot's plan. A page that is closed says so */
+function pace(pages) { const t0 = Date.now(), f0 = pages.map((P) => rs(P, "RS.f")), last = { t: t0, f: f0.slice() }; return { t0, f0, last, pages }; }
+function snapshot(pages, pilots, pc) {
+  const now = Date.now();
+  return { wall: new Date(now).toISOString(), pages: pages.map((P, i) => { try {
+    const r = J(P, `{ f: RS.f, ok: MW.ok, conf: RS.T.conf(), settled: Math.min(RS.f, MW.ok, RS.T.conf()), wid: RS.wid, me: RS.me, fin: !!RS.fin, res: MW.res ? MW.res.win : null, desync: RS.desync | 0, err: RS.err || '', scene: g.scene, area: g.area || null, ui: g.ui || null, trans: g.trans || 0, roomDone: !!g.roomDone, world: g.mwW | 0,
+      hero: RS.lp ? { x: RS.lp.x, z: RS.lp.z, hp: RS.lp.hp, max: RS.lp.maxHp, home: RS.lp.mwH, out: RS.lp.mwOut || (RS.lp.dead ? 'dead' : null), bag: (RS.lp.mwBag || []).join('') } : null,
+      heroes: g.ps.filter(q => q.seat >= 0).map(q => [q.seat, q.mwH, Math.round(q.x * 1000) / 1000, Math.round(q.z * 1000) / 1000, q.hp, q.maxHp, q.mwOut || (q.dead ? 'dead' : '')]), foes: g.enemies.slice(0, 24).map(e => [e.id, e.type, e.hp, e.maxHp, !!e.dead, e.spawnT > 0, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100]),
+      guards: window.__guard || [], pvp: g.mwPvp | 0, blows: window.__hits ? [...window.__hits.by.values()].flat().slice(-8) : null }`);
+    const k = pc ? pc.pages.indexOf(P) : -1; if (k >= 0) { r.stepsPerSecond = { sinceOn: Math.round((r.f - pc.f0[k]) / Math.max(0.001, (now - pc.t0) / 1000) * 10) / 10, sinceLast: Math.round((r.f - pc.last.f[k]) / Math.max(0.001, (now - pc.last.t) / 1000) * 10) / 10 }; r.k = k; }
+    return Object.assign({ label: P.label }, r); } catch (e) { return { label: P.label, closed: String(e).slice(0, 160) }; } }),
+    pilots: (pilots || []).map((p) => ({ plan: Object.assign({}, p.plan), reach: p.st.reach, esc: p.st.esc | 0, trail: (p.st.trail || []).slice(-5), at: p.st.last ? [p.st.last.x, p.st.last.z, p.st.last.hp, p.st.last.scene, p.st.last.ui] : null })) };
+}
+/* keeps the pace fresh (a reading every 2 s) and returns the checker's own snapshot taker */
+function recorder() {
+  const R = { pc: null, t: null, on(pages) { R.off(); R.pc = pace(pages); let prev = { t: Date.now(), f: R.pc.f0.slice() }; R.t = setInterval(() => { try { const f = pages.map((P) => rs(P, "RS.f")); R.pc.last = prev; prev = { t: Date.now(), f }; } catch (e) { /* a page closed */ } }, 2000); if (R.t.unref) R.t.unref(); }, off() { if (R.t) clearInterval(R.t); R.t = null; }, take: (pages, pilots) => snapshot(pages, pilots, R.pc) };
+  return R;
+}
 const WORLD = `({ scene: g.scene, area: g.area || null, room: g.areaRoom === undefined ? null : g.areaRoom, kind: g.kind, roomN: g.roomN, step: g.step, objective: g.kind && typeof KINDS !== 'undefined' && KINDS[g.kind] ? KINDS[g.kind].sub : null,
   gold: g.gold, insp: g.insp, fams: (g.fams || []).slice(), charms: (g.charms || []).map(c => c && (c.id || c)),
   en: g.enemies.filter(e => !e.dead).map(e => [e.id, e.type, Math.round(e.hp * 10) / 10, Math.round(e.x * 100) / 100, Math.round(e.z * 100) / 100]).slice(0, 12),
@@ -346,4 +448,4 @@ async function join(file, label, code) {
 }
 
 
-module.exports = { tkBtn, NAV, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, guard, doorAid, WORLD, host, join };
+module.exports = { tkBtn, NAV, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, guard, doorAid, WORLD, host, join, hitWatch, agreedHit, topUp, landBlow, hurtFoe, foeWatch, snapshot, recorder };

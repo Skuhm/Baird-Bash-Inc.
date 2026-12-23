@@ -12,6 +12,9 @@
 //             leave the view), then back down to the start (they come back); the pad counts seen are recorded. Contact 3: a fresh
 //             press low on the left, held, released.
 //   gates     the same crossroads, one contact per gate: steer toward the gate, stopping short of it, release
+//             Round 8: any menu on the way, also one no reading met, a step past the line short of a gate, or a stop off the mark fails the walk
+//   controls  the same walk with the shop opened on the way, with the hero put 1.0857 past the mark, and with a stick that is not let go: each
+//             must be failed for that
 //   resume    reload and Resume: a contact on the hint's place, held, steered a little, released
 //   services  a test route's Break Room, Utility Closet and R&D hubs (aid: the route is the test's): a contact held while steering
 //             toward the mat (stopping short of it) and back
@@ -24,6 +27,7 @@ const { lab, sleep } = require("./lab.cjs");
 const { AUDIT, faults } = require("./sign-audit.cjs");
 const { FLAT_ON } = require("./flat-aid.cjs");
 const { frameTime, gameMs, throttle } = require("../frame-time.cjs");
+const Steer = require("../steer.cjs");
 const OUT = process.argv[2] || "/tmp/rt-t1-hint-stick", COMMIT = process.argv[3] || null;
 const SIZES = process.env.SZ ? process.env.SZ.split(",").map((x) => x.split("x").map(Number)) : [[320, 568], [375, 667], [390, 844], [568, 320], [844, 390], [1280, 800]];
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
@@ -89,41 +93,98 @@ const want = (k) => !ONLY || ONLY.includes(k);
       async down(prefer) { const s = await spot(prefer); base = { x: s.x, y: s.y }; on = true; if (touch) await send("touchStart", s.x, s.y); return s; },
       async to(dx, dy) { if (!on) return; if (touch) await send("touchMove", base.x + dx, base.y + dy); else await P.evaluate((o) => Object.assign(window.__T.input, o), { moveX: Math.max(-1, Math.min(1, dx / 40)), moveY: Math.max(-1, Math.min(1, dy / 40)) }); },
       async up() { if (!on) return; on = false; if (touch) await send("touchEnd"); else await P.evaluate(() => Object.assign(window.__T.input, { moveX: 0, moveY: 0 })); },
-      /* steer the hero toward (x, z) with the contact held: the drag points the way the hero must go on this screen */
+      /* steer the hero toward (x, z) with the contact held: the drag points the way the hero must go on this screen.
+         Round 8: every decision reads place, distance, direction, clock and any menu in one call, the pace is remembered for the page
+         (tests/steer.cjs), the last stretch is walked in pushes of one drawn frame, and arriving means standing still there: the stick is let
+         go, the hero comes to rest, and the walk goes on if that is not the mark. Returns { ok, why, d }.
+         o.short: the line short of a gate no drawn frame may see the hero past (watch, below); o.menuFault: any menu on the way is a fault,
+         kept with its state and a picture, never a leg that just ends early; without it (service mats, dial walks) a menu ends the leg */
       async steer(bag, tag, x, z, o = {}) {
-        /* Round 7: this loop decides once per drawn frame or two. On the retest's machine the 1280x800 software drawing let the hero walk so
-           far between two decisions that a full stick ran past the stop 1.6 short of a gate, into Trap Vault, and its Wager opened. The way
-           covered between two decisions is measured, and within twice that of the target the stick eases off, as a thumb does. o.within: a
-           box the hero must not leave on the way (short of the gates); leaving it is a fault of the walk, recorded as one, never a pass */
-        const t0 = Date.now(); let was = null, reach = 0.35, eased = 0;
-        /* o.tries: at least this many choices, up to two minutes: on a loaded machine one choice took seconds, and the time alone ran out on the way */
-        for (let n = 0; Date.now() - t0 < (o.ms || 9000) || (n < (o.tries || 0) && Date.now() - t0 < 120000); n++) {
-          const v = await J(P, `(() => { const a = window.__T.project(g.p.x, 0, g.p.z), b = window.__T.project(${x}, 0, ${z}); const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d, Math.hypot(g.p.x - ${x}, g.p.z - ${z})]; })()`);
-          if (v[2] < (o.near || 0.25)) break;
-          const at = await J(P, "[g.p.x, g.p.z, g.scene, g.trans > 0]");
-          if (was) reach = Math.min(3, Math.max(0.35, Math.hypot(at[0] - was[0], at[1] - was[1]) * 1.3 / (eased || 1), reach * 0.8)); was = at;
-          bag.reach = Math.max(bag.reach || 0, Math.round(reach * 100) / 100);
-          if (o.short !== undefined && (at[2] !== "hub" || at[3] || at[1] < o.short)) { bag.bad.push(tag + ": the walk did not stop short of the gate " + JSON.stringify(at)); await this.to(0, 0); return false; }
-          const k = eased = Math.max(0.15, Math.min(1, v[2] / (2 * reach)));
-          /* a touch drag points the way on the screen; the desktop's own input is in the world's axes */
-          if (touch) await this.to(v[0] * 40 * k, v[1] * 40 * k);
-          else { const wv = await J(P, `(() => { const dx = ${x} - g.p.x, dz = ${z} - g.p.z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d]; })()`); await this.to(wv[0] * 40 * k, wv[1] * 40 * k); }
+        const pc = P.pace = P.pace || Steer.pace(), t0 = Date.now(), limit = o.ms || 9000, tries = o.tries || 30;
+        const look = () => J(P, `(() => { const a = window.__T.project(g.p.x, 0, g.p.z), b = window.__T.project(${x}, 0, ${z}), dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, wx = ${x} - g.p.x, wz = ${z} - g.p.z, w = Math.hypot(wx, wz);
+          return { x: g.p.x, z: g.p.z, t: g.t, sc: g.scene, tr: g.trans > 0, ui: g.ui || null, v: Math.hypot(g.p.vx || 0, g.p.vz || 0), d: w, sx: dx / d, sy: dy / d, wx: wx / (w || 1), wz: wz / (w || 1) }; })()`);
+        const crossed = async (v) => { if (o.short === undefined) return false; const w = await J(P, "window.__walk ? { deep: window.__walk.deep, left: window.__walk.left } : null"); if (v.sc === "hub" && !v.tr && v.z >= o.short && !(w && (w.left || w.deep < o.short))) return false;
+          bag.bad.push(tag + ": the walk did not stop short of the gate " + JSON.stringify({ at: [v.x, v.z, v.sc, v.tr], watch: w })); return true; };
+        const menu = async (state) => {
+          await this.to(0, 0); bag.menus = (bag.menus | 0) + 1;
+          if (o.menuFault) { const name = "hs-menu-" + (bag.menuShots = (bag.menuShots | 0) + 1) + "-" + (o.shotTag || ""); await shot(P, name); const st = await J(P, "({ ui: g.ui || null, scene: g.scene, area: g.area || null, x: g.p.x, z: g.p.z, t: g.t, gold: g.gold })");
+            (bag.menuLog = bag.menuLog || []).push({ tag, read: state, game: st, shot: name + ".png" }); bag.bad.push(tag + ": a menu opened during the measured approach: " + JSON.stringify(st) + " (picture " + name + ".png)"); }
+          await closeMenu(P); return { ok: false, why: "menu" };
+        };
+        let was = null, last = null, rests = 0;
+        for (let n = 0; Date.now() - t0 < limit || (n < tries && Date.now() - t0 < 180000); n++) {
+          const v = await look(); if (o.trace) o.trace.push([Math.round(v.x * 1000) / 1000, Math.round(v.z * 1000) / 1000, Math.round(v.t * 1000) / 1000, last && last.k, last && last.push]);
+          if (was && last) Steer.seen(pc, v.t - was.t, Math.hypot(v.x - was.x, v.z - was.z), last.k, last.push); was = v;
+          bag.pace = Math.max(bag.pace || 0, Math.round(pc.dt * 100) / 100);
+          if (v.ui) return menu({ ui: v.ui });
+          if (await crossed(v)) { await this.to(0, 0); return { ok: false, why: "crossed", d: v.d }; }
+          if (v.d < (o.near || 0.25)) {
+            /* let go, come to rest, and look again */
+            await this.to(0, 0); let r = v; for (let i = 0; i < 40; i++) { await frames(P, 1); r = await look(); if (r.v < 0.05) break; }
+            if (r.ui) return menu({ ui: r.ui }); if (await crossed(r)) return { ok: false, why: "crossed", d: r.d };
+            if (r.d < (o.near || 0.25) + 0.1 || ++rests > 6) return { ok: r.d < (o.near || 0.25) + 0.1, why: r.d < (o.near || 0.25) + 0.1 ? null : "will not rest on the mark", d: r.d };
+            bag.again = (bag.again | 0) + 1; was = null; continue;
+          }
+          const c = last = Steer.decide(pc, v.d), dx = (touch ? v.sx : v.wx) * 40 * c.k, dy = (touch ? v.sy : v.wz) * 40 * c.k;
+          if (!c.push) await this.to(dx, dy);
+          else if (touch) { await this.to(dx, dy); await frames(P, 1); await this.to(0, 0); }
+          else await P.evaluate(([mx, my]) => new Promise((res) => { const I = window.__T.input; I.moveX = mx; I.moveY = my; requestAnimationFrame(() => requestAnimationFrame(() => { I.moveX = 0; I.moveY = 0; res(1); })); }), [Math.max(-1, Math.min(1, dx / 40)), Math.max(-1, Math.min(1, dy / 40))]);
           const r = await read(P, bag, tag, Object.assign({ menuEnds: true }, o));
-          if (r.menuHit) { bag.menus = (bag.menus | 0) + 1; await this.to(0, 0); await closeMenu(P); return false; }
-          if (o.until && (await J(P, o.until))) break;
+          if (r.menuHit) return menu(r.state);
+          if (o.until && (await J(P, o.until))) { await this.to(0, 0); return { ok: true, why: "until" }; }
         }
-        await this.to(0, 0);
-        return true;
+        await this.to(0, 0); const e = await look();
+        return { ok: false, why: "out of time", d: e.d };
       },
       get base() { return base; },
     };
+  }
+
+  /* every drawn frame of the walk: the furthest the hero went toward the gates, whether the crossroads was left, and every menu, also one that
+     opens and closes between two readings */
+  const WATCH = `(() => { const W0 = window.__walk = { on: true, deep: 99, left: null, menus: [], frames: 0 }; let ui = null; const see = () => { if (!W0.on) return; W0.frames++; W0.deep = Math.min(W0.deep, g.p.z); if (!W0.left && (g.scene !== 'hub' || g.trans > 0)) W0.left = [g.scene, g.area || null, g.p.x, g.p.z];
+    if (g.ui && g.ui !== ui) W0.menus.push({ ui: g.ui, x: g.p.x, z: g.p.z, t: g.t }); ui = g.ui || null; requestAnimationFrame(see); }; see(); return 1; })()`;
+  /* the walk to each gate of the crossroads, one contact per gate, stopping short. o.only: that gate alone; o.inject, o.after, o.stuck: the controls */
+  async function walkGates(P, C, sz, spawn, o) {
+    const ga = Bag(), stops = [], traces = [], gates = (await J(P, "(g.doors || []).map(d => ({ n: d.kind + (d.stop !== undefined ? d.stop : ''), x: d.x, z: -D + 1.6 }))")).filter((t, i) => o.only === undefined || i === o.only);
+    const slowest = (await frameTime(P)).max; let deepest = 99, watched = 0;
+    for (const t of gates) {
+      await ev(P, WATCH);
+      const s = await C.down(), trace = [], line = t.z - 1.2, so = { hintWas: s.hint, ms: 12000 + 20 * slowest, short: line, tries: 60, menuFault: true, shotTag: (o.tag ? o.tag + "-" : "") + sz, trace };
+      const legs = [["up the aisle toward gate " + t.n, 0, -2.0, 0.5], ["toward gate " + t.n, t.x, t.z, 0.25]];
+      /* Round 7: up the aisle first. Straight from the start to the right-hand gate a thumb drag brushed the shop's mat, the shop opened and
+         the walk ended there: at three phone sizes that gate had never been reached, and the old reading passed all the same */
+      for (const [tag, x, z, near] of legs) {
+        if (o.inject && tag.startsWith(o.inject.leg)) { await C.to(0, 0); await ev(P, o.inject.code); if (o.inject.wait) await frames(P, o.inject.wait); }
+        if (o.stuck && tag.startsWith("toward")) {   /* no decisions at all until the hero is through, or as far as the walls let it */
+          await C.to(0, -40); for (let i = 0; i < 90 && !(await J(P, "window.__walk.left || window.__walk.deep < " + line)); i++) await frames(P, 1);
+        }
+        const r = await C.steer(ga, tag, x, z, Object.assign({ near }, so));
+        if (!r.ok) { ga.bad.push(tag + ": the mark was not reached (" + r.why + ")" + (r.d === undefined ? "" : ", " + Math.round(r.d * 100) / 100 + " away")); break; }
+      }
+      if (o.after) { await ev(P, typeof o.after === "function" ? o.after(t) : o.after); await frames(P, 2); }
+      for (let i = 0; i < 3 && (await J(P, "!g.ui && g.scene === 'hub' && !(g.trans > 0)")); i++) await read(P, ga, "held short of gate " + t.n, { hintWas: s.hint });
+      /* the reading counts only when the hero really stands short of this gate, in the crossroads */
+      const st = await J(P, "({ sc: g.scene, ui: g.ui, d: Math.hypot(g.p.x - (" + t.x + "), g.p.z - (" + t.z + ")), z: g.p.z })");
+      stops.push([t.n, Math.round(st.d * 100) / 100]);
+      if (st.sc !== "hub" || st.ui || st.d > 0.9) ga.bad.push("gate " + t.n + ": the hero is not standing short of it: " + JSON.stringify(st));
+      await C.up(); await sleep(250);
+      const w = await J(P, "(() => { const w = window.__walk; w.on = false; return w; })()"); deepest = Math.min(deepest, w.deep); watched += w.frames; traces.push({ gate: t.n, watch: w, trace });
+      if (w.menus.length) { ga.bad.push("gate " + t.n + ": " + w.menus.length + " menu(s) seen by the page during the approach: " + JSON.stringify(w.menus)); ga.menus = Math.max(ga.menus | 0, w.menus.length); }
+      if (w.left || w.deep < line) { if (!ga.bad.some((x) => /did not stop short/.test(x))) ga.bad.push("gate " + t.n + ": the walk did not stop short of the gate " + JSON.stringify(w)); }
+      if (await J(P, "g.scene === 'hub' && !(g.trans > 0) && !g.ui")) await read(P, ga, "released short of gate " + t.n);
+      else { await closeMenu(P); if (!(await J(P, "g.scene === 'hub' && !(g.trans > 0)"))) await toMapHub(P, "dials", true).then(() => until(async () => (await J(P, "!(g.bannerT > 0) && !g.ui && !(g.trans > 0)")), gameMs({ max: slowest }, 15000), "back in the crossroads")); }
+      await ev(P, `(() => { g.p.x = ${spawn.x}; g.p.z = ${spawn.z}; g.p.vx = g.p.vz = 0; return 1; })()`); await sleep(300);
+    }
+    if (!watched) ga.bad.push("the page's own watch saw no frame");
+    return { ga, stops, traces, gates: gates.length, slowest, deepest: Math.round(deepest * 100) / 100, ok: gates.length > 0 && stops.length === gates.length };
   }
 
   try {
     for (const [w, h] of SIZES) {
       const touch = w < 1000, sz = w + "x" + h, tz = sz + (touch ? " touch" : " desktop");
       /* ================= dials, gates, resume ================= */
-      if (want("dials") || want("gates") || want("resume")) {
+      if (want("dials") || want("gates") || want("resume") || want("controls")) {
         L.section("Dial crossroads with a held contact, " + tz);
         L.aid("a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile");
         const P = await L.client("hs-dials-" + sz, { viewport: { width: w, height: h }, touch });
@@ -173,6 +234,9 @@ const want = (k) => !ONLY || ONLY.includes(k);
             if (!ok) turned = false;
             if (k === 1) await shot(P, "hs-contact2-dial-" + sz);
           }
+          /* Round 8: back to the middle first. Straight from the third pad the walk brushed the shop's mat, the shop opened and took the thumb off
+             the stick, and the rest was read with nothing held (7 of 74 readings, and the check passed). Held readings are now required below */
+          await C.steer(c2, "contact 2 back to the middle", 0, 4.4, { hintWas: s2.hint, near: 0.5, ms: 12000 });
           await C.steer(c2, "contact 2 up the aisle", 0, -4.0, { hintWas: s2.hint, ms: 12000 });
           await C.steer(c2, "contact 2 left", -3.2, -4.0, { hintWas: s2.hint, ms: 8000 });
           for (let i = 0; i < 6; i++) await read(P, c2, "contact 2 held at the left " + i, { hintWas: s2.hint });
@@ -181,7 +245,7 @@ const want = (k) => !ONLY || ONLY.includes(k);
           await C.up(); await sleep(300); await read(P, c2, "contact 2 released");
           const after = await J(P, AUDIT);
           check("T1-01", tz + ": each dial turns when the hero is steered onto it with a held contact, and its chip shows the new symbol (never the code)", turned && after.chips.every((c) => c.txt === c.want), { chips: after.chips });
-          verdict("T1-01", tz + " contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault", c2, true, { padCounts: c2.counts.join(">"), moved: c2.moved });
+          verdict("T1-01", tz + " contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault", c2, !touch || (c2.held >= 30 && c2.held >= c2.n - 2 && !c2.menus), { menus: c2.menus | 0, padCounts: c2.counts.join(">"), moved: c2.moved });
           note(tz + " pad counts seen during contact 2", { counts: c2.counts.join(">"), hintMovedReadings: c2.moved, heldReadings: c2.held, padRetries: c2.retries | 0 });
           /* contact 3: a fresh press low on the left */
           const c3 = Bag();
@@ -194,26 +258,21 @@ const want = (k) => !ONLY || ONLY.includes(k);
           if (!touch) check("T1-01", tz + ": no thumb control shows on the desktop through any contact", c1.held + c2.held + c3.held === 0, { held: [c1.held, c2.held, c3.held] });
         }
         if (want("gates")) {
-          const ga = Bag();
-          const gates = await J(P, "(g.doors || []).map(d => ({ n: d.kind + (d.stop !== undefined ? d.stop : ''), x: d.x, z: -D + 1.6 }))");
-          const pace = (await frameTime(P)).max, stops = [];
-          for (const t of gates) {
-            const s = await C.down();
-            /* Round 7: up the aisle first. Straight from the start to the right-hand gate a thumb drag brushed the shop's mat, the shop opened and
-               the walk ended there: at three phone sizes that gate had never been reached, and the old reading passed all the same */
-            await C.steer(ga, "up the aisle toward gate " + t.n, 0, -2.0, { hintWas: s.hint, near: 0.5, ms: 12000 + 20 * pace, short: t.z - 1.2, tries: 40 });
-            await C.steer(ga, "toward gate " + t.n, t.x, t.z, { hintWas: s.hint, ms: 12000 + 20 * pace, short: t.z - 1.2, tries: 40 });
-            for (let i = 0; i < 3; i++) await read(P, ga, "held short of gate " + t.n, { hintWas: s.hint });
-            /* the reading counts only when the hero really stands short of this gate, in the crossroads */
-            const st = await J(P, "({ sc: g.scene, ui: g.ui, d: Math.hypot(g.p.x - (" + t.x + "), g.p.z - (" + t.z + ")), z: g.p.z })");
-            stops.push([t.n, Math.round(st.d * 100) / 100]);
-            if (st.sc !== "hub" || st.ui || st.d > 0.9) ga.bad.push("gate " + t.n + ": the hero is not standing short of it: " + JSON.stringify(st));
-            await C.up(); await sleep(250); await read(P, ga, "released short of gate " + t.n);
-            await ev(P, `(() => { g.p.x = ${spawn.x}; g.p.z = ${spawn.z}; g.p.vx = g.p.vz = 0; return 1; })()`); await sleep(300);
-          }
+          const g0 = await walkGates(P, C, sz, spawn, {});
           await shot(P, "hs-gates-" + sz);
-          verdict("T1-01/T1-02", tz + " a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no other fault", ga, gates.length > 0 && stops.length === gates.length, { gates: gates.length });
-          note(tz + " stops short of each gate", { distanceFromMark: stops, wayBetweenDecisions: ga.reach, slowestFrameMs: pace });
+          verdict("T1-01/T1-02", tz + " a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no menu, no other fault", g0.ga, g0.ok, { gates: g0.gates, stops: g0.stops, menus: g0.ga.menuLog || [] });
+          note(tz + " stops short of each gate", { distanceFromMark: g0.stops, gameSecondsBetweenDecisions: g0.ga.pace, slowestFrameMs: g0.slowest, walkedAgain: g0.ga.again | 0, deepest: g0.deepest, menus: g0.ga.menus | 0 });
+          L.out.walks = (L.out.walks || []).concat({ size: sz, frameMs: process.env.FRAME_MS || null, stops: g0.stops, traces: g0.traces, menus: g0.ga.menuLog || [], faults: g0.ga.bad });
+        }
+        /* Round 8, permanent negative controls: the same walk with one thing done to it. Each must fail, for that reason and no other */
+        if (want("controls")) {
+          const run = async (name, o, why) => { const c = await walkGates(P, C, sz, spawn, Object.assign({ tag: name.replace(/\W+/g, "-") }, o)), other = c.ga.bad.filter((x) => !why.some((w) => w.test(x)));
+            L.out.walks = (L.out.walks || []).concat({ size: sz, control: name, stops: c.stops, menus: c.ga.menuLog || [], faults: c.ga.bad, traces: c.traces });
+            check("T1-01/T1-02", tz + " control, " + name + ": the walk is failed for it (" + c.ga.bad.filter((x) => why.some((w) => w.test(x))).length + " faults, stops " + JSON.stringify(c.stops) + ")", !(c.ok && c.ga.bad.length === 0) && c.ga.bad.length > 0 && other.length === 0 && (!o.menu || (c.ga.menuLog || []).some((m) => m.game.ui === o.menu && m.shot)), { ok: c.ok, faults: c.ga.bad.slice(0, 4), other: other.slice(0, 3), menus: c.ga.menuLog }); };
+          await run("the shop opened once on the way up the aisle", { only: 1, menu: "shop", inject: { leg: "up the aisle", at: 1, code: "openShop(); 1" } }, [/a menu opened during the measured approach: \{"ui":"shop"/, /menu\(s\) seen by the page/, /not reached \(menu\)/, /not standing short of it/]);
+          await run("the shop opened and closed again between two readings", { only: 1, inject: { leg: "toward gate", at: 1, code: "openShop(); requestAnimationFrame(() => requestAnimationFrame(() => { if (g.ui === 'shop') leaveShop(); })); 1", wait: 4 } }, /* on a phone the screen that opened took the thumb off the stick, so the held contact walks no further: out of time */ [/menu\(s\) seen by the page/, /not reached \(out of time\)/, /a menu opened during the measured approach/, /not reached \(menu\)/, /not standing short of it/]);
+          await run("the hero 1.0857 past the mark when the walk ends (the retest's own stop)", { only: 1, after: (t) => `g.p.x = ${t.x}; g.p.z = ${t.z} - 1.0857; g.p.vx = g.p.vz = 0; 1` }, [/not standing short of it/]);
+          await run("a thumb that does not let go: full stick held from the aisle on", { only: 1, stuck: true }, [/did not stop short of the gate/, /not standing short of it/, /not reached \(crossed\)/, /menu\(s\) seen by the page/, /a menu opened during/]);
         }
         if (want("resume")) {
           await C.up(); await L.reload(P); await sleep(800);

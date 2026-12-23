@@ -40,11 +40,15 @@ const check = (id, name, ok, info) => { checks.push({ id, name, ok: !!ok, info }
 const record = { started: new Date().toISOString(), build: process.env.BUILD || "index.html", runs: [] };
 
 /* Noto Sans Bold from the machine: a fontconfig file of the test's own */
+/* Round 8: STANDIN=dejavu|liberation draws in that machine font on a computer without the Noto Sans package, says so, and is not the Noto
+   case: "exact" still asks for Noto Sans Bold and fails there */
+const STANDIN = { dejavu: "DejaVu Sans", liberation: "Liberation Sans" }[process.env.STANDIN] || "";
+if (STANDIN) console.log("STAND-IN: drawn in " + STANDIN + ", Noto Sans not run");
 function notoConf() {
-  const dir = path.join(OUT, "fc-noto"), fdir = path.join(dir, "fonts"), src = path.join(path.dirname(require.resolve("@fontsource/noto-sans/package.json")), "files");
+  const dir = path.join(OUT, "fc-noto"), fdir = path.join(dir, "fonts"), src = STANDIN ? null : path.join(path.dirname(require.resolve("@fontsource/noto-sans/package.json")), "files");
   fs.mkdirSync(fdir, { recursive: true });
-  for (const w of [400, 500, 700]) fs.copyFileSync(path.join(src, "noto-sans-latin-" + w + "-normal.woff"), path.join(fdir, "noto-sans-latin-" + w + "-normal.woff"));
-  const alias = (fam, mode) => '<match target="pattern"><test qual="any" name="family"><string>' + fam + '</string></test><edit name="family" mode="' + mode + '" binding="strong"><string>Noto Sans</string></edit></match>';
+  if (src) for (const w of [400, 500, 700]) fs.copyFileSync(path.join(src, "noto-sans-latin-" + w + "-normal.woff"), path.join(fdir, "noto-sans-latin-" + w + "-normal.woff"));
+  const alias = (fam, mode) => '<match target="pattern"><test qual="any" name="family"><string>' + fam + '</string></test><edit name="family" mode="' + mode + '" binding="strong"><string>' + (STANDIN || "Noto Sans") + '</string></edit></match>';
   fs.writeFileSync(path.join(dir, "fonts.conf"), '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include><dir>' + fdir + "</dir><cachedir>" + path.join(dir, "cache") + "</cachedir>" + alias("system-ui", "assign") + alias("sans-serif", "prepend") + "</fontconfig>");
   return path.join(dir, "fonts.conf");
 }

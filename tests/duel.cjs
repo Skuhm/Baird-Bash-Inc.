@@ -13,17 +13,21 @@
 // Round 6 test aids: the guard (tests/mw-lab.cjs) keeps a shopping seat's hero from falling while its pilot earns and buys a ticket
 // (duel 1: the host, twice; duel 2: the guest), set and taken off on both clients at one step each and recorded in out.ev.guard1-3;
 // it is off before every invasion, so the invasions, the elimination and the invader's final death run as before.
+// Round 8: no guard in this test is on while a rival can be hurt. Round 7 kept the friend guarded (health 99,999) through the first invasion and
+// its hit; that guard is gone. If the friend falls before the host is home again the run fails and says so. The hit is now one named blow (seat 0
+// on seat 1), confirmed and alike on both clients, with the friend's health before and after; the enemy the friend hurt is confirmed at two settled
+// steps before the invasion and followed at every step across it. Every failed check keeps a snapshot (mw-lab.cjs), not only a thrown one.
 "use strict";
 const { useProfile, linkStats } = require("./net-lab.cjs");
 const { reconcile } = require("./duel-attr.cjs");
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
 const SEED = 1022;   // this start offers the Crawl, Mothlight Hollow (swarm) and Barrage Hall
-const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, guard, doorAid, WORLD, host, join } = require("./mw-lab.cjs");
+const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, rs, J, hud, hudBtn, log, LOOK, pilot, at, medic, guard, doorAid, WORLD, host, join, hitWatch, agreedHit, topUp, landBlow, hurtFoe, foeWatch, recorder } = require("./mw-lab.cjs");
 
 (async () => {
-  const out = { checks: [], errors: [], notes: [], ev: {} };
-  const check = (name, ok, info) => { out.checks.push({ name, ok: !!ok, info }); log((ok ? "ok   " : "FAIL ") + name, ok ? "" : JSON.stringify(info || "").slice(0, 400)); };
+  const out = { checks: [], errors: [], notes: [], ev: {}, failAt: [] }, RECD = recorder();
+  const check = (name, ok, info) => { out.checks.push({ name, ok: !!ok, info }); if (!ok) { const s = { check: name, at: RECD.take(pages, pilots) }; out.failAt.push(s); console.log("snapshot at the failed check " + JSON.stringify(s).slice(0, 6000)); } log((ok ? "ok   " : "FAIL ") + name, ok ? "" : JSON.stringify(info || "").slice(0, 400)); };
   /* Testing 1 Round 5: the profile goes on the peer labels this test plays with (setLink(profile) with one argument set nothing) */
   const NETP = useProfile(["host", "friend", "host2", "friend2"], { lat: 60, jitter: 12, loss: 0.02 }, "normal");
   const pages = [];
@@ -48,6 +52,7 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     const two = [A, B];
     await until(() => two.every((P) => rs(P, "RS.on && !!RS.mw && RS.n === 2")), 30000, "duel on");
 
+    RECD.on(two); hitWatch(two);
     /* ---------- 1. the normal opening, two runs ---------- */
     const open = J(A, "{ ws: MW.ws.length, me: RS.me, wid: RS.wid, ui: g.ui, kind: g.pickKind || null, n: (g.choices || []).length, doors: g.doors.map(d => d.kind === 'area' ? d.area : d.kind), practice: !!g.practice, scene: g.scene, battle: typeof Battle !== 'undefined' && !!(window.__T && window.__T.battleOn) }");
     const openB = J(B, "{ ws: MW.ws.length, me: RS.me, wid: RS.wid, ui: g.ui, n: (g.choices || []).length, doors: g.doors.map(d => d.kind === 'area' ? d.area : d.kind), scene: g.scene }");
@@ -57,7 +62,7 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     check("both runs offer the same opening doors", JSON.stringify(open.doors) === JSON.stringify(openB.doors) && open.doors.indexOf("crawl") >= 0, open.doors);
     await medic(two, [0, 1]);
     /* Round 6 test aid (tests/mw-lab.cjs guard): the host's hero cannot fall while its pilot earns and buys the Visitor Pass; off before the invasion */
-    const g1 = await guard(two, [0], "duel 1: host shops for the Visitor Pass");
+    const g1 = await guard(two, [0, 1], "duel 1: host shops for the Visitor Pass");   /* Round 8: the friend too, until the pass is bought: unguarded, the friend fell to the Room at step 4300 of one run and ended the match (kept). Both are off before the injury, the invasion and the hit */
     const pa = pilot(A, { pick: 0, route: "swarm", buy: 0, price: 20, holdAfterBuy: true, rewards: ["gold", "charm", "bless", "level"] });
     const pb = pilot(B, { pick: 1, route: "crawl", buy: -1, rewards: ["bless", "level", "heart"] });
     pilots.push(pa, pb);
@@ -113,18 +118,16 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     /* Round 6: while waiting, a friend pilot that stands in a cleared room with no way to its door for 40 s is moved in front of that
        door at one step of the shared simulation (mw-lab doorAid, recorded in the evidence); everything after is the pilot's and the game's */
     out.ev.doorAid = [];
-    await untilPlay(two, () => { const e = J(B, "g.scene !== 'hub' && g.enemies.some(e => !e.dead && e.hp < e.maxHp && !(e.spawnT > 0))"); if (!e) out.ev.doorAid = doorAid(two, 1, B, pb).slice(); return e; }, 300000, "friend hurts an enemy");
+    /* the friend pauses as soon as an enemy is seen hurt; it counts when two settled steps show the same one, hurt and alive, on both clients */
+    const inj = await hurtFoe(two, 1, B, pb, { tick: () => { out.ev.doorAid = doorAid(two, 1, B, pb).slice(); } });
     if (out.ev.doorAid.length) log("TEST AID: the friend's pilot was moved in front of its room's door", JSON.stringify(out.ev.doorAid));
-    pb.plan.hold = true;   /* the friend pauses for the moment the host steps in, so the hurt enemy is still there to compare */
-    /* Round 6 test aid: the friend must live through this first invasion (the host's hit, then its retreat); in one run here the
-       friend fell to the host's first exchange, the Duel ended at once and the "after a hit" sample never settled. The friend gets
-       the same guard as the shoppers until the host is home again; its own maxHp comes back, at full health, before the second
-       invasion, where it is taken out for real */
-    const gF = await guard(two, [1], "duel 1: the friend lives through the first invasion");
-    const before = J(B, "g.enemies.filter(e => !e.dead && e.hp < e.maxHp).map(e => [e.id, e.type, Math.round(e.hp * 10) / 10])");
-    out.ev.enemyBeforeEntry = before;
+    out.ev.injury = inj; const foe = inj.foe;
+    for (const t of inj.list) console.log("note: hurt enemy, try " + t.n + ": " + JSON.stringify(t));
+    check("before the invasion the friend's run holds an enemy the friend has hurt, the same one, alive and hurt, at two settled steps on both clients (" + (foe ? foe.type + " " + foe.id + ", " + Math.round(foe.hp * 10) / 10 + " of " + Math.round(foe.max * 10) / 10 + " at step " + foe.f : "none") + "; tries " + inj.list.length + ")", !!foe, inj.list);
+    const fw = foe ? foeWatch(two, 1, foe.id) : null;
     const ib = hudBtn(A, "V,1,0");
     check("the host has an Invade button for the friend's run", !!ib && !ib.disabled, hud(A));
+    const f0 = Math.max(...two.map((P) => rs(P, "RS.f")));
     if (ib) ib.click();
     await until(() => rs(A, "RS.wid") === 1 && rs(A, "RS.lp && RS.lp.mwH === 0 && !RS.lp.mwOut"), 30000, "host arrives in the friend's run");
     await until(() => rs(B, "!!(g.mwWarn && g.mwWarn.s === 0)") || /invaded with a Visitor Pass/.test(hud(B)), 10000, "friend warned");
@@ -134,19 +137,32 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     const v = r.recs[0] && JSON.parse(r.recs[0][1]);
     out.ev.duringInvasion = { host: r.recs[0], friend: r.recs[1] };
     check("both clients show the same run during the invasion", r.same, r.recs);
-    check("the enemy the friend hurt is there for both, at its lowered health", v && before.some((b) => v.en.some((e) => e[0] === b[0] && e[2] <= b[2])), { before, now: v && v.en });
+    /* the same enemy at every step from before the entry to this sample: never gone, never another kind, never healed, and at the entry step itself
+       unchanged by the entry (the step before, the step after) */
+    const entry = J(A, "RS.T.xfer()").filter((n) => n.seat === 0 && n.to === 1 && n.f >= f0).map((n) => [n.ph, n.f]), rowsF = fw ? fw.rows(r.F) : [[], []], R0 = rowsF[0];
+    const okFoe = fw && R0.length > 0 && JSON.stringify(rowsF[0]) === JSON.stringify(rowsF[1]) && R0.every(([f, e], i) => e && e[0] === foe.id && e[1] === foe.type && !e[3] && e[2] > 0 && e[2] <= (i ? R0[i - 1][1] ? R0[i - 1][1][2] : -1 : foe.hp) + 1e-9 && (!i || f === R0[i - 1][0] + 1));
+    const arr = entry.find((n) => n[0] === "arrive"), around = arr ? R0.filter(([f]) => Math.abs(f - arr[1]) <= 1) : [];
+    out.ev.foeAcross = { foe, entry, steps: R0.length, first: R0[0], last: R0[R0.length - 1], around };
+    check("the enemy the friend hurt is the same one across the entry, at every step on both clients, hurt and never healed (" + R0.length + " steps" + (around.length ? ", health " + around.map(([, e]) => e && Math.round(e[2] * 10) / 10).join(" > ") + " around the entry at step " + arr[1] : "") + ")", okFoe && around.length === 3 && v && v.en.some((e) => e[0] === foe.id && e[1] === foe.type && e[2] <= Math.round(foe.hp * 10) / 10 && e[2] > 0), { foe, around, first: R0[0], last: R0.slice(-3), now: v && v.en });
     check("the host stands in the friend's run as a visitor with the pass used", v && v.heroes.some((h) => h[0] === 0 && h[1] === 0 && h[4] === "0000"), v && v.heroes);
     check("the host's own run is frozen while nobody is there", rs(A, "MW.ws[0].fz") && rs(B, "MW.ws[0].fz"));
-    pa.plan.hold = false; pa.plan.hunt = true;
     pb.plan.stay = false; pb.plan.hold = false;
-    await untilPlay(two, () => J(A, "g.mwPvp | 0") > 0 || (pa.st.last && pa.st.last.out), 60000, "the host hurts the friend");
+    /* one blow by the host (seat 0) on the friend (seat 1), confirmed and alike on both clients, that cost the friend health of their own */
+    const gone = () => two.some((P) => rs(P, "RS.fin")) || J(A, "(() => { for (const e of MW.ev) if (e.t === 'x') return true; return false; })()");
+    out.ev.topUp = await topUp(two, [1]); log("TEST AID: the friend healed to their own full health before the hit " + JSON.stringify(out.ev.topUp));
+    const LB = await landBlow(two, A, pa, { a: 0, b: 1, after: f0 }, { gone, what: "the host hurts the friend" }), AH = LB.hit;
+    out.ev.blowTries = LB.tries; if (LB.tries.length > 1) console.log("note: blows that were not confirmed at first, kept: " + JSON.stringify(LB.tries));
+    const guards = J(A, "window.__guard || []"); out.ev.hit = AH || { none: true, last: agreedHit.last }; out.ev.guardsAtHit = guards;
+    check("the host's blow hurts the friend, unguarded: attacker, target, step, health and both clients agree" + (AH ? " (seat " + AH.hit.a + " on seat " + AH.hit.b + ", " + AH.hit.src + ", step " + AH.hit.f + ", confirmed " + AH.confirmed.join("/") + ", " + AH.hit.hp0 + " to " + AH.hit.hp1 + " of " + AH.hit.max + ")" : ""),
+      !!AH && AH.loss > 0 && AH.hit.w === 1 && AH.confirmed.every((c) => c >= AH.hit.f) && guards.every((x) => x.off !== undefined && x.off < AH.hit.f), { hit: AH, last: agreedHit.last, guards });
+    check("the friend is still standing after the first blows (an early fall ends the Duel here and fails the run)", !gone(), two.map((P) => J(P, "g.ps.filter(q => q.seat >= 0).map(q => [q.seat, q.hp, q.mwOut || (q.dead ? 'dead' : '')])")));
+    if (gone()) throw Error("the friend fell before the retreat: the rest of the Duel was not tested");
     r = await at(two, 1, WORLD, "after a hit");
     const h1 = JSON.parse(r.recs[0][1]);
-    check("the host's hits hurt the friend (the same on both clients)", r.same && h1.pvp > 0, [h1.pvp, h1.heroes]);
+    check("both clients show the same run after the blow, with the match's own damage count at least the blow's", r.same && h1.pvp >= AH.loss, [h1.pvp, h1.heroes]);
     out.ev.pvpHits = h1.pvp;
 
     /* ---------- 4. the retreat ---------- */
-    pa.plan.hunt = false; pa.plan.hold = true;
     await sleep(300);
     const rb = hudBtn(A, "R,0,0");
     check("the host has a Retreat button", !!rb && !rb.disabled, hud(A));
@@ -159,7 +175,6 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     await until(() => rs(A, "RS.wid") === 0 && rs(A, "RS.lp && RS.lp.mwH === 0 && !RS.lp.mwOut"), 30000, "host home again");
     const sent = J(A, "MW.pend.filter(e => e.k === 'h' && e.seat === 0).map(e => [e.f, e.b.st.hp, e.b.bag.join('')])");
     r = await at(two, null, WORLD, "after the retreat");
-    out.ev.guardFriend = { on: gF.on, off: await gF.off() };
     const h0 = JSON.parse(r.recs[0][0]), f1 = JSON.parse(r.recs[0][1]);
     out.ev.afterRetreat = { home: h0, friendRun: f1, sent };
     check("both clients agree after the retreat", r.same);
@@ -197,7 +212,7 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     check("the host is out of the friend's run, which keeps going", !f1.heroes.some((h) => h[0] === 0) && f1.heroes.some((h) => h[0] === 1 && !h[3]));
 
     /* ---------- 5. an elimination: the host buys a Bounty Notice, invades again and takes the friend out ---------- */
-    const g2 = await guard(two, [0], "duel 1: host shops for the Bounty Notice");   /* Round 6 test aid, off before the second invasion */
+    const g2 = await guard(two, [0, 1], "duel 1: host shops for the Bounty Notice");   /* Round 6 test aid, off before the second invasion */
     pa.plan.hold = false; pa.plan.bought = false; pa.plan.buy = 1; pa.plan.price = 10; pa.plan.stay = false;
     await untilPlay(two, () => pa.plan.bought || (pa.st.last && pa.st.last.out), 600000, "host buys a Bounty Notice");
     pa.plan.hold = true;
@@ -221,6 +236,7 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     check("no out of sync", two.every((P) => (rs(P, "RS.desync") | 0) === 0), two.map((P) => [rs(P, "RS.desync"), rs(P, "RS.err"), J(P, "RS.errAt || null")]));
     for (const p of pilots.splice(0)) await p.end();
     /* back to the lobby */
+    RECD.off();
     const lb = [...A.w.document.querySelectorAll("button")].find((b) => /lobby/i.test(b.textContent) && b.offsetParent !== undefined);
     out.ev.backBtn = lb && lb.textContent;
     A.ev("toMenu()"); B.ev("toMenu()");
@@ -236,6 +252,7 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     lobbyBtn(C, /^Start/);
     const two2 = [C, D2];
     await until(() => two2.every((P) => rs(P, "RS.on && !!RS.mw")), 30000, "duel 2 on");
+    RECD.on(two2); hitWatch(two2);
     await medic(two2, [0, 1]);
     const g3 = await guard(two2, [1], "duel 2: the guest shops for the Bounty Notice");   /* Round 6 test aid, off before the guest invades */
     const pc = pilot(C, { pick: 2, route: "crawl", buy: -1, rewards: ["bless", "level", "heart"] });
@@ -263,6 +280,7 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     check("no out of sync (duel 2)", two2.every((P) => (rs(P, "RS.desync") | 0) === 0), two2.map((P) => [rs(P, "RS.desync"), rs(P, "RS.err"), J(P, "RS.errAt || null")]));
   } catch (e) {
     out.errors.push("threw " + e.message.split("\n")[0].slice(0, 4000));
+    { const s = { threw: e.message.split("\n")[0].slice(0, 300), at: RECD.take(pages, pilots) }; out.failAt.push(s); console.log("snapshot at the stop " + JSON.stringify(s).slice(0, 6000)); }
     for (const p of pilots) out.notes.push(JSON.stringify({ plan: p.plan, esc: p.st.esc | 0, trail: (p.st.trail || []).slice(-6), last: p.st.last, picks: p.st.picks, buys: p.st.buys, uis: p.st.uis }).slice(0, 900));
     for (const P of pages) try { out.notes.push(P.label + " " + JSON.stringify(J(P, "{ f: RS.f, ok: MW.ok, wid: RS.wid, err: RS.err, desync: RS.desync, scene: g.scene, ui: g.ui, gold: g.gold, hud: (document.getElementById('mwHud')||{}).textContent }"))); } catch (e2) { /* closed */ }
     /* Testing 1 Round 5 (BBI-Testing-1-Round-4-Retest.md, "Duel invasion timing"): the failed runs' logs had no finish flags or titles, so
@@ -278,6 +296,7 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     out.failNet = linkStats();
     for (const x of out.failState) console.log("state at the failure " + JSON.stringify(x).slice(0, 1500));
   }
+  RECD.off();
   for (const p of pilots) await p.end();
   await sleep(300);
   { const nr = NETP.report(); console.log("network links: " + JSON.stringify(nr.stats)); check("network profile " + JSON.stringify(NETP.o) + " in force on every link the test used (no traffic on the default link; simulated losses " + Object.values(nr.stats).reduce((a, x) => a + x.lost, 0) + ")", nr.ok, nr); }

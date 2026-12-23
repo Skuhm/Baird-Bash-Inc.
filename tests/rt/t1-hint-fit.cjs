@@ -43,6 +43,8 @@
 //   controls  (Round 7) the Noto 130 % flat case with its font blocked (Roboto Bold drawn instead, the Round 6 retest's false pass),
 //           unavailable, replaced or served without the 130 %, with no painted words, no touch and no flat lines: each must be refused.
 //           Every other scenario names its face and passes the same gate before it counts (tests/rt/font-gate.cjs)
+//   motion  (Round 8) one pixel changing by itself in each picture of the painted measurement in turn, for one series and for all of them, a
+//           real glyph painted away from the rest, no words, and a background that will not hold still (tests/rt/paint.cjs)
 // Each held reading fails when: the hint is not shown, or its words, size, weight, colour, opacity or shadow differ from before the
 // contact; its words leave the screen or touch the stick's base or knob, any other thumb control, the HUD, the network or vote line,
 // a sign, a chip or (when moved) the hero; or the sign audit finds any other fault. Each release must put the hint back in its own
@@ -51,21 +53,25 @@
 // Machine fonts: the test writes its own fontconfig files under <outdir> (Roboto from @fontsource/roboto; DejaVu Sans and Liberation
 // Sans from the machine, /usr/share/fonts) and launches a separate browser for each, with FONTCONFIG_FILE set for that browser only.
 // A machine font this computer lacks fails its check (unavailable coverage is never counted as passed).
-// Run: NODE_PATH=... CHROMIUM_PATH=... [BUILD=<index.html>] [ONLY=exact,fonts,grid,walk,dials,flat,controls] [WALK=568x320,...] [GRID=568x320,...] [FLATSZ=main,480x320,...] node tests/rt/t1-hint-fit.cjs <outdir>
+// Run: NODE_PATH=... CHROMIUM_PATH=... [BUILD=<index.html>] [STANDIN=dejavu] [ONLY=exact,fonts,grid,walk,dials,flat,controls,motion] [WALK=568x320,...] [GRID=568x320,...] [FLATSZ=main,480x320,...] node tests/rt/t1-hint-fit.cjs <outdir>
 "use strict";
 const fs = require("fs"), path = require("path");
 const { chromium } = require("playwright");
 const { AUDIT, faults } = require("./sign-audit.cjs");
-const { painted } = require("./paint.cjs");
+const { painted, sayPaint, factsOf, savePaint, decodePng, readSeries, ORDER } = require("./paint.cjs");
 const { fontFacts, reasons, faceLine } = require("./font-gate.cjs");
 const { execFileSync } = require("child_process");
 const root = path.resolve(__dirname, "../..");
 const OUT = process.argv[2] || "/tmp/rt-t1-hint-fit";
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
 const want = (k) => !ONLY || ONLY.includes(k);
+/* Round 8: STANDIN=dejavu|liberation runs grid, walk and dials in that machine font on a computer without the Noto Sans package. It is
+   named in every check and is not the Noto case: without STANDIN those cases fail on such a computer (never counted as passed) */
+const STANDIN = process.env.STANDIN || "", NAMED = STANDIN ? "[" + STANDIN + " stand-in, Noto Sans not run] " : "", noto = (font) => (STANDIN ? { fc: STANDIN } : { font });
 fs.mkdirSync(OUT, { recursive: true });
 const html = fs.readFileSync(process.env.BUILD || path.join(root, "index.html"));
-const fontDir = (pkg) => path.join(path.dirname(require.resolve(pkg + "/package.json")), "files");
+/* a font package this computer lacks stops only the cases that need it, as a failure (boot, fcConf), never the machine-font cases */
+const fontDir = (pkg) => { try { return path.join(path.dirname(require.resolve(pkg + "/package.json")), "files"); } catch (e) { return path.join("/not-installed", pkg); } };
 const FONTS = { noto: (w) => path.join(fontDir("@fontsource/noto-sans"), "noto-sans-latin-" + w + "-normal.woff2"), rubik: (w) => path.join(fontDir("@fontsource/rubik"), "rubik-latin-" + w + "-normal.woff2"),
   roboto: (w, ext = "woff2") => path.join(fontDir("@fontsource/roboto"), "roboto-latin-" + w + "-normal." + ext) };
 /* a variant: the face files for the page's 500, 800 and 900 weights, and any @font-face descriptors */
@@ -91,7 +97,7 @@ const MACHINE = {
 function fcConf(name) {
   const m = MACHINE[name], dir = path.join(OUT, "fc-" + name), fdir = path.join(dir, "fonts");
   fs.mkdirSync(fdir, { recursive: true });
-  for (const f of m.files) fs.copyFileSync(f, path.join(fdir, path.basename(f)));
+  for (const f of m.files) if (fs.existsSync(f)) fs.copyFileSync(f, path.join(fdir, path.basename(f)));
   const alias = (fam, mode) => '<match target="pattern"><test qual="any" name="family"><string>' + fam + '</string></test><edit name="family" mode="' + mode + '" binding="strong"><string>' + m.family + "</string></edit></match>";
   fs.writeFileSync(path.join(dir, "fonts.conf"), '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include><dir>' + fdir + "</dir><cachedir>" + path.join(dir, "cache") + "</cachedir>" +
     alias("system-ui", "assign") + alias("sans-serif", "prepend") + alias("sans", "prepend") + "</fontconfig>");
@@ -160,6 +166,7 @@ const ov = (a, b) => !!(a && b) && a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b -
 const R2 = (b) => b && [b.l, b.t, b.r, b.b].map((v) => Math.round(v * 100) / 100);
 
 async function boot(browser, o) {
+  { const V0 = VARIANTS[o.font] || ZERO[o.font], miss = V0 && Object.values(V0.file).find((f) => !fs.existsSync(f)); if (miss) throw new Error("the font file is not on this computer: " + miss); }
   if (o.fc) browser = (await browserFor(o.fc)).b;
   const ctx = await browser.newContext({ viewport: { width: o.w, height: o.h }, isMobile: o.touch !== false, hasTouch: o.touch !== false });
   const page = await ctx.newPage();
@@ -229,19 +236,23 @@ async function reading(B, ctx, tag, n, o = {}) {
   let pb = null;
   if (o.paint) {
     pb = await painted(B.page, "#hint");
-    if (!pb) f.push("the hint's words are not painted anywhere on the screen");
+    if (!pb.ok) f.push("the hint's words: " + sayPaint(pb));
     else {
       if (held && (ov(pb, h.base) || ov(pb, h.knob))) f.push("the held stick covers the painted words: painted " + JSON.stringify(R2(pb)) + " base " + JSON.stringify(R2(h.base)) + " knob " + JSON.stringify(R2(h.knob)));
       const g3 = h.box && { l: h.box.l - 3, t: h.box.t - 3, r: h.box.r + 3, b: h.box.b + 3 };
       if (!g3 || pb.l < g3.l || pb.t < g3.t || pb.r > g3.r || pb.b > g3.b) f.push("the painted words " + JSON.stringify(R2(pb)) + " lie outside the measured box " + JSON.stringify(R2(h.box)));
     }
   }
-  const row = { tag, held, lines: h.lines, flat: h.flat, measured: h.measured, box: R2(h.box), el: R2(h.el), paint: pb && R2(pb), base: R2(h.base), knob: R2(h.knob), tf: h.tf, width: h.width, hero: a.hb, hudFlat: a.flat, faults: f };
+  /* Round 8: a painted reading that fails, or that needed more than one series, keeps every original picture, the masks and the bounds */
+  let kept = null;
+  if (pb && (f.length || pb.tries.length > 1)) { kept = "paint-" + (++paintN) + "-" + (ctx.name + "-" + tag).replace(/[^\w.+-]+/g, "_").slice(0, 90); savePaint(pb, path.join(OUT, kept), { scenario: ctx.name, tag, faults: f, measured: R2(h.box) }); note("painted reading kept: " + kept + " (" + pb.tries.length + " series, " + (f.length ? "failed" : "settled") + ")"); }
+  const row = { tag, held, lines: h.lines, flat: h.flat, measured: h.measured, box: R2(h.box), el: R2(h.el), paint: pb && pb.ok ? R2(pb) : null, paintFacts: pb && factsOf(pb), paintKept: kept, base: R2(h.base), knob: R2(h.knob), tf: h.tf, width: h.width, hero: a.hb, hudFlat: a.flat, faults: f };
   ctx.rows.push(row);
   if (f.length) ctx.bad.push(tag + ": " + f.join(" | "));
-  if (o.shot) await B.page.screenshot({ path: path.join(OUT, o.shot + ".png") });
+  if (o.shot) await B.page.screenshot({ path: path.join(OUT, o.shot + ".png"), timeout: 240000 });   /* Round 8: a picture for the record, not a measurement. It waits for every frame the walk has drawn: at 1280x800 in software that passed 30 s three times */
   return { h, a, row };
 }
+let paintN = 0;
 const Ctx = (name) => ({ name, rows: [], bad: [], sep: [], ref: null, ownOff: false });
 /* the retest's contact: press (86,186), hold, far drag, back without lifting, release; press (86,170), release */
 async function retestContact(B, ctx, sz, tagp, shots, paint, pts) {
@@ -404,10 +415,57 @@ function condition(ref, press, aboveLimit) {
       }
       }
     }
+    /* ============ motion (Round 8): something else changing while the words are measured ============ */
+    /* The retest's own rectangle: 720x400, machine Liberation Sans Bold, the room's first hint, and one magenta pixel at (227,132), outside
+       the words, in chosen pictures of the series only. The words' box must be the clean one or the measurement refused, never a box that
+       holds the pixel; real words painted out there must count. Round 7's three-picture reading runs beside it as the control */
+    if (want("motion")) {
+      for (const [fc, w, h] of [["liberation", 720, 400], ["dejavu", 720, 400]]) {
+        const id = "motion " + w + "x" + h + " " + MACHINE[fc].family, B = await boot(browser, { w, h, fc });
+        await toBarrage(B);
+        const ctx = Ctx("motion-" + fc), before = await reading(B, ctx, "before", 1, { held: false, noGates: true, settle: 500, paint: true }), facts = await B.facts(), why = reasons(B.face, facts, { shown: before.h.shown, painted: before.row.paint });
+        const clean = await painted(B.page, "#hint"), same = (p) => p.ok && p.l === clean.l && p.t === clean.t && p.r === clean.r && p.b === clean.b && p.n === clean.n, runs = [];
+        check("T1-01", id + ": the clean measurement, at the first series (" + faceLine(facts) + "; painted " + JSON.stringify(clean.ok && R2(clean)) + ", " + clean.n + " px)", !why.length && clean.ok && clean.tries.length === 1 && !ctx.bad.length, { why, faults: ctx.bad, p: factsOf(clean) });
+        const AT = [227, 132], dot = (on, x, y) => B.page.evaluate(([on, x, y]) => { const o = document.getElementById("sampledot"); if (o) o.remove(); if (on) { const d = document.createElement("div"); d.id = "sampledot"; d.style.cssText = "position:fixed;left:" + x + "px;top:" + y + "px;width:1px;height:1px;background:magenta;z-index:999999"; document.body.appendChild(d); } }, [on, x, y]);
+        const inject = (when, at = AT) => painted(B.page, "#hint", 24, { shoot: async (kind, i, a) => { await dot(when(i, a), at[0], at[1]); const b = await B.page.screenshot(); await dot(false); return b; } });
+        const has = (p) => p.ok && AT[0] >= p.l && AT[0] < p.r && AT[1] >= p.t && AT[1] < p.b;
+        /* Round 7's reading (tests/rt/paint.cjs at 29b871c): pictures 1, 2 and 3 of the first series */
+        const round7 = (p) => { const [a, b, z] = p.tries[0].png.slice(0, 3).map(decodePng), c = p.clip, far = (p, q, o) => [0, 1, 2].some((k) => Math.abs(p.data[o + k] - q.data[o + k]) > 24); let l = 1e9, t = 1e9, r = -1, bt = -1, n = 0, moving = 0;
+          for (let y = Math.max(0, Math.floor(c.t)); y < Math.min(a.h, Math.ceil(c.b)); y++) for (let x = Math.max(0, Math.floor(c.l)); x < Math.min(a.w, Math.ceil(c.r)); x++) { const o = (y * a.w + x) * 4; if (far(a, z, o)) { moving++; continue; } if (far(a, b, o)) { n++; l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); bt = Math.max(bt, y + 1); } }
+          return { box: [l, t, r, bt], n, moving }; };
+        for (const [i, name] of [[0, "the first visible picture"], [1, "the first hidden picture"], [2, "the middle visible picture"], [3, "the second hidden picture"], [4, "the final visible picture"]]) {
+          const p = await inject((k, a) => k === i && a === 0), r7 = round7(p); runs.push({ name, p: factsOf(p), round7: r7 });
+          check("T1-01", id + ": a pixel in " + name + " only: that series is refused, the next gives the clean box (" + p.tries.length + " series" + (i === 1 ? "; Round 7's reading: " + JSON.stringify(r7.box) + ", " + r7.n + " px, moving " + r7.moving : "") + ")", same(p) && p.tries.length === 2 && p.tries[0].moving === 1 && !has(p) && (i !== 1 || (r7.moving === 0 && r7.box[1] === AT[1] && r7.box[2] === AT[0] + 1)), { p: factsOf(p), r7 });
+          const q = await inject((k) => k === i); runs.push({ name: name + ", every series", p: factsOf(q) });
+          check("T1-01", id + ": the same in every series: refused as unstable, no box", !q.ok && q.why === "unstable" && q.tries.length === 4 && q.l === undefined, factsOf(q));
+          if (i === 1) {   /* the refused reading's own files give the same answer again */
+            const files = savePaint(q, path.join(OUT, "motion-kept-" + fc), { control: name }), again = q.tries.map((t, a) => readSeries(ORDER.map((k, j) => decodePng(fs.readFileSync(path.join(OUT, "motion-kept-" + fc + "-s" + (a + 1) + "-" + (j + 1) + "-" + k + ".png")))), q.clip));
+            check("T1-01", id + ": a refused reading keeps its " + 5 * q.tries.length + " original pictures, a mask for each series and the bounds, and they read the same again", files.length === 6 * q.tries.length + 1 && files.every((f) => fs.statSync(f).size > 0) && again.every((r, a) => r.moving === q.tries[a].moving && JSON.stringify(r.words) === JSON.stringify(q.tries[a].words)), files.length);
+          }
+        }
+        const glyph = clean.tries[0].mask, gk = glyph.data.indexOf(1), onGlyph = await inject((k, a) => k === 2 && a === 0, [glyph.x + gk % glyph.w, glyph.y + Math.floor(gk / glyph.w)]);
+        check("T1-01", id + ": a pixel over one of the words' own in one picture: the series is taken again and no pixel of the words is lost", same(onGlyph) && onGlyph.tries.length === 2, factsOf(onGlyph));
+        /* real words out there: drawn by the hint itself, outside the ranges its box is measured from */
+        const css = async (c) => { await B.page.evaluate((c) => { let s = document.getElementById("motioncss"); if (!s) { s = document.createElement("style"); s.id = "motioncss"; document.head.appendChild(s); } s.textContent = c; }, c); };
+        await css("#hint::after{content:'!';position:fixed;left:auto;right:-16px;top:-18px;position:absolute}");
+        const out = await painted(B.page, "#hint"), octx = Ctx("motion-outlier-" + fc); await reading(B, octx, "outlying words", 1, { held: false, noGates: true, paint: true });
+        check("T1-01", id + ": a real glyph painted away from the rest counts (" + JSON.stringify(out.ok && R2(out)) + ", " + (out.n - clean.n) + " px more), and the reading reports it outside the measured box, its pictures kept", out.ok && out.tries.length === 1 && out.n > clean.n && out.t < clean.t && octx.bad.some((x) => /lie outside the measured box/.test(x)) && octx.rows.some((r) => r.paintKept), { p: factsOf(out), faults: octx.bad });
+        await css("#hint{-webkit-text-fill-color:transparent!important;text-shadow:none!important}");
+        const none = await painted(B.page, "#hint"), nctx = Ctx("motion-missing-" + fc); await reading(B, nctx, "no words", 1, { held: false, noGates: true, paint: true });
+        check("T1-01", id + ": words painted nowhere are refused as missing, and the reading fails with its pictures kept", !none.ok && none.why === "missing" && none.tries.length === 1 && nctx.bad.some((x) => /not painted anywhere/.test(x)) && nctx.rows.some((r) => r.paintKept), factsOf(none));
+        await css("");
+        const wob = await painted(B.page, "#hint", 24, { shoot: async (kind, i, a) => { await B.page.evaluate((v) => { let d = document.getElementById("wob"); if (!d) { d = document.createElement("div"); d.id = "wob"; document.body.appendChild(d); } d.style.cssText = "position:fixed;left:150px;top:140px;width:60px;height:40px;z-index:999999;background:rgb(" + v + ",90,90)"; }, (i * 37 + a * 11) % 200); return B.page.screenshot(); } });
+        await B.page.evaluate(() => document.getElementById("wob").remove());
+        check("T1-01", id + ": an unstable background over part of the words: refused, no box from what is left", !wob.ok && wob.why === "unstable" && wob.l === undefined && wob.tries.every((t) => t.moving > 1000), factsOf(wob));
+        const last = await painted(B.page, "#hint"); check("T1-01", id + ": the clean measurement again at the end, the same box, and no page error", same(last) && !B.errors.length, { p: factsOf(last), errors: B.errors });
+        record.runs.push({ scenario: "motion", size: w + "x" + h, fc, facts, clean: factsOf(clean), runs });
+        await B.close();
+      }
+    }
     /* ============ grid: constrained layouts, a press anywhere in the stick's zone ============ */
     if (want("grid")) {
-      for (const [w, h] of (process.env.GRID ? process.env.GRID.split(",").map((z) => z.split("x").map(Number)) : [[568, 320], [640, 360], [667, 375], [740, 360], [320, 568], [360, 640], [375, 667]])) for (const font of ["noto", "noto+130"]) {
-        const sz = w + "x" + h, B = await boot(browser, { w, h, font });
+      for (const [w, h] of (process.env.GRID ? process.env.GRID.split(",").map((z) => z.split("x").map(Number)) : [[568, 320], [640, 360], [667, 375], [740, 360], [320, 568], [360, 640], [375, 667]])) for (const font of STANDIN ? [STANDIN] : ["noto", "noto+130"]) {
+        const sz = w + "x" + h, B = await boot(browser, Object.assign({ w, h }, noto(font)));
         await toBarrage(B);
         const ctx = Ctx("grid " + sz + " " + font);
         const before = await reading(B, ctx, "before", 1, { held: false, noGates: true, settle: 500, paint: true });
@@ -427,7 +485,7 @@ function condition(ref, press, aboveLimit) {
         }
         const fit = ctx.rows.filter((r) => r.held && r.width).length, moved = ctx.rows.filter((r) => r.held && r.tf).length;
         record.runs.push({ scenario: "grid", size: sz, font, facts, why, lines: before.h.lines, rows: ctx.rows });
-        check("T1-01", "grid " + sz + " " + font + " (" + faceLine(facts) + "; " + before.h.lines + " lines): " + presses + " presses over the stick's zone, held, dragged and released, no fault (" + ctx.rows.length + " readings, moved in " + moved + ", another width in " + fit + ")",
+        check("T1-01", NAMED + "grid " + sz + " " + font + " (" + faceLine(facts) + "; " + before.h.lines + " lines): " + presses + " presses over the stick's zone, held, dragged and released, no fault (" + ctx.rows.length + " readings, moved in " + moved + ", another width in " + fit + ")",
           !why.length && ctx.bad.length === 0 && B.errors.length === 0, { notEstablished: why, faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors });
         await B.close();
       }
@@ -446,7 +504,7 @@ function condition(ref, press, aboveLimit) {
       const ROUTE = [[0, 0], [4, 0], [4, -4.5], [-3, -4.5]];
       for (const [w, h] of SIX) {
         const touch = w < 1000, sz = w + "x" + h, tz = sz + (touch ? " touch" : " desktop");
-        const B = await boot(browser, { w, h, font: "noto", touch });
+        const B = await boot(browser, Object.assign({ w, h, touch }, noto("noto")));
         await B.page.click('[data-lv="1"]');
         await B.page.locator("#cards > *").first().click();
         let ok = false, restarts = 0;
@@ -502,16 +560,16 @@ function condition(ref, press, aboveLimit) {
         for (let i = 0; i < 4; i++) await rd("released again " + i, 1, { held: false });
         const seq = counts.join(">"), full = /3>2>1>0/.test(seq) && /0>1>2>3/.test(seq), walked = reached.length === ROUTE.length * 2 && menus.length === 0;
         record.runs.push({ scenario: "walk", size: sz, font: "noto", facts, why, touch, restarts, spawn, contactAt: at, counts: seq, reached, menus, held, moved, fit, rows: ctx.rows });
-        check("T1-01", "walk " + tz + ": one contact that never lifts walks the route through the crossroads and back (" + reached.length + " of " + ROUTE.length * 2 + " points, no menu opened); pad counts " + seq + " (3>2>1>0 and 0>1>2>3 required)",
+        check("T1-01", NAMED + "walk " + tz + ": one contact that never lifts walks the route through the crossroads and back (" + reached.length + " of " + ROUTE.length * 2 + " points, no menu opened); pad counts " + seq + " (3>2>1>0 and 0>1>2>3 required)",
           !why.length && ok && walked && full, { notEstablished: why, ok, restarts, seq, reached, menus });
-        check("T1-01", "walk " + tz + " (" + faceLine(facts) + "): every reading clean: the " + (touch ? "held stick never covers the hint, which stays shown with every word and its look" : "stick never shows (desktop), the hint stays shown") + "; no other fault (" + ctx.rows.length + " readings, " + held + " held, moved in " + moved + ", another width in " + fit + ")",
+        check("T1-01", NAMED + "walk " + tz + " (" + faceLine(facts) + "): every reading clean: the " + (touch ? "held stick never covers the hint, which stays shown with every word and its look" : "stick never shows (desktop), the hint stays shown") + "; no other fault (" + ctx.rows.length + " readings, " + held + " held, moved in " + moved + ", another width in " + fit + ")",
           !why.length && ctx.bad.length === 0 && B.errors.length === 0 && (touch || held === 0), { faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors, held });
         await B.close();
       }
     }
     /* ============ dials: the chips keep their sizes and places while the hint moves across ============ */
     if (want("dials")) {
-      const B = await boot(browser, { w: 568, h: 320, font: "noto" });
+      const B = await boot(browser, Object.assign({ w: 568, h: 320 }, noto("noto")));
       await B.page.click('[data-lv="1"]');
       await B.page.locator("#cards > *").first().click();
       let ok = false;
@@ -536,9 +594,9 @@ function condition(ref, press, aboveLimit) {
         await B.touch("touchEnd");
         await reading(B, ctx, "released " + x + "," + y, 2, { held: false });
       }
-      record.runs.push({ scenario: "dials", size: "568x320", font: "noto", facts, why, lines: before.h.lines, pairs, rows: ctx.rows });
-      check("T1-01", "dials 568x320, Noto Sans Bold, the game's longest hint (" + before.h.lines + " lines): a dial crossroads; four held contacts, no fault (" + faceLine(facts) + ")", !why.length && ok && ctx.bad.length === 0 && B.errors.length === 0, { ok, faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors });
-      check("T1-01", "dials: the chips' sizes and places with the hint moved are the same as with the hint hidden, at every contact (" + pairs.map((p) => p.withHint.length).join(",") + " chips in view)", pairs.every((p) => p.same && p.withHint.length > 0), pairs);
+      record.runs.push({ scenario: "dials", size: "568x320", font: STANDIN || "noto", facts, why, lines: before.h.lines, pairs, rows: ctx.rows });
+      check("T1-01", NAMED + "dials 568x320" + (STANDIN ? "" : ", Noto Sans Bold") + ", the game's longest hint (" + before.h.lines + " lines): a dial crossroads; four held contacts, no fault (" + faceLine(facts) + ")", !why.length && ok && ctx.bad.length === 0 && B.errors.length === 0, { ok, faults: ctx.bad.slice(0, 4), nBad: ctx.bad.length, errors: B.errors });
+      check("T1-01", NAMED + "dials: the chips' sizes and places with the hint moved are the same as with the hint hidden, at every contact (" + pairs.map((p) => p.withHint.length).join(",") + " chips in view)", pairs.every((p) => p.same && p.withHint.length > 0), pairs);
       await B.close();
     }
   } catch (e) { check("run", "could not finish: " + String((e && e.stack) || e).slice(0, 600), false, null); }

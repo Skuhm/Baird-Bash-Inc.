@@ -7,8 +7,9 @@
 //      heroes' records, health and max health; nobody drifts or drops.
 //   2. R&D, 2 clients, a 2-second link break right after the friend confirms: the operation lands once, on both clients, on the friend.
 //   3. Corporate Restructuring, 2 clients: the host proposes from the Lounge screen; both stand on YES; the same route change on both.
-//   4. A Task 16 encounter, 2 clients: the same mimic on both, the friend's touch pays the friend on both, each File records it once.
-// Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/coop-services-online.cjs   (ONLY=break,rnd,vote,enc  SID=<run number>  GOLD_OUT=<json>)
+//   4. A Task 16 encounter, 2 clients: the same mimic on both, the friend's touch pays the friend on both, at the first step that
+//      ticks the encounter (three rooms: as it falls, under forced hitstop, and as the host is struck), each File records it once.
+// Usage: NODE_PATH=<node_modules with jsdom, three@0.128> node tests/coop-services-online.cjs   (ONLY=break,rnd,vote,enc,held,struck  SID=<run number>  GOLD_OUT=<json>, one file per encounter section)
 "use strict";
 const path = require("path");
 const file = process.env.BUILD || path.join(__dirname, "..", "index.html");
@@ -35,10 +36,13 @@ async function room(n, sid) {
   return pages;
 }
 const settled = (P) => rs(P, "Math.min(RS.f, RS.T.conf())");
-async function script(pages, body, tag) {
+const script = (pages, body, tag) => scriptWith(pages, null, body, tag);
+/* then(F) may add more to the steps from F on, after the body and before F is played */
+async function scriptWith(pages, then, body, tag) {
   const now = Math.max(...pages.map((P) => rs(P, "RS.f")));
   const F = Math.ceil((now + 60) / 4) * 4;
   for (const P of pages) P.ev(`(() => { const A = window.__RB.atF = window.__RB.atF || {}, prev = A[${F}]; A[${F}] = () => { if (prev) prev(); { ${body} } }; })()`);
+  if (then) then(F);
   await until(() => pages.every((P) => settled(P) > F + 4), 60000, (tag || "script") + " settle");
   return F;
 }
@@ -153,43 +157,60 @@ const health = (P) => J(P, "({ desync: RS.desync | 0, err: RS.err || '', drop: R
     for (const P of pages) P.close();
   }
 
-  if (want("enc")) {
-    section = "Encounter, 2 clients";
+  /* ---- the encounter and its gold: three rooms, one touch each ----
+     Testing 1 Round 7 (priority 3): the encounter goes to a point read to be open floor on both clients in the same step (the old fixed draw,
+     [0.5, 0.5], places nothing on run IDs n26, n55 and n58: tests/encounter-place.cjs keeps them).
+     Testing 1 Round 8 (priorities 1 and 2): tests/gold-ledger.cjs records every reward source of every step and works out what each must pay.
+     The friend is stood at the mimic at step F. The game stops a step before the encounter's tick while hitstop runs (a blow a moment
+     earlier, 0.06 s, four steps), so the gift is due at the first step from F on that ticks the encounter at all, and the reader works that
+     step out from each step's own gate, on each client. Not a wider window: one step later or earlier fails (tests/gold-controls.cjs).
+       enc     the touch as it falls, with whatever hitstop the Room has at that moment (SID=58 meets it now and then)
+       held    hitstop of 0.06 s put on in the touch step: the gift four steps later
+       struck  the host really struck by a foe in the touch step (the game's own hurtPlayer), and its own hitstop
+     In each, one charger is felled in the touch step, one in the first step that ticks the encounter (the gift and a foe's gold in one step,
+     whatever the hitstop) and one about 130 steps later, all through the game's own kill */
+  for (const [key, name] of [["enc", "Encounter, 2 clients"], ["held", "Encounter under hitstop, 2 clients"], ["struck", "Encounter as the host is struck, 2 clients"]]) if (want(key)) {
+    section = name;
     const pages = await room(2, process.env.SID);
     const [A, B] = pages;
     check("both clients answer their own opening pick", await picks(pages));
     check("an Assignment Room free of Task 15 secrets to test in", await K.toFight(pages));
-    /* Testing 1 Round 7 (priority 3): the encounter used to go to one fixed draw, [0.5, 0.5]. On some routes there is no open floor within
-       the game's own search of it (run IDs n26, n55 and n58, both builds: tests/encounter-place.cjs keeps them as controls), so nothing was
-       placed and the payout went unchecked. The payout is now tested at a point read to be open floor on both clients in the same step */
     const spot = await K.clearDraw(pages);
     check("a common open spot for the encounter, the same on both clients", !!spot, pages.map((P) => P.ev("JSON.stringify([g.runId, g.area, window.__clear])")));
     if (!spot) throw Error("no common open spot (the payout is not tested, and does not pass)");
     await script(pages, K.PLACE(spot.draw) + " for (const e of g.enemies) e.hp = Math.min(e.hp, 1);", "an encounter");
     const pl = pages.map(K.placed), e0 = pages.map((P) => J(P, "g.pfE ? { kind: g.pfE.kind, x: +g.pfE.x.toFixed(3), z: +g.pfE.z.toFixed(3) } : null"));
     check("both clients have the same encounter, on that spot, at the first try", e0[0] && JSON.stringify(e0[0]) === JSON.stringify(e0[1]) && e0[0].kind === "mimic" && pl.every((p) => p.tries === 1 && JSON.stringify(p.at) === JSON.stringify(spot.at)), { e0, pl, spot });
-    /* Testing 1 Round 7 (priority 2): the gold. Every step from before the touch, each client records each reward source as it runs and each
-       wallet before and after it; tests/gold-ledger.cjs then works out what each source must pay, to whom and at which step, and compares
-       the clients step by step. (The Round 6 reader took any gain beside a fallen foe, and did not compare the gift's step.) Besides the
-       friend's 8 gold it sees rewards that belong there: a charger felled in the very step of the touch (2 gold each) and one felled
-       130 steps later, both through the game's own kill, and whatever else falls in the wait */
-    const at0 = Math.max(...pages.map((P) => rs(P, "RS.f"))) + 30;
-    for (const P of pages) Gold.install(P, at0, 700);
+    const at0 = Math.max(...pages.map((P) => rs(P, "RS.f"))) + 30, SPAN = 900;
+    for (const P of pages) { Gold.install(P, at0, SPAN); Gold.purse(P, at0, SPAN); }
     await until(() => pages.every((P) => settled(P) > at0 + 2), 30000, "recording");
-    const foe = (n) => `for (let i = 0; i < ${n}; i++) { spawnEnemy('charger', i ? 2.5 : -2.5, -2, 0); const e = g.enemies[g.enemies.length - 1]; e.testK = i; e.spawnT = 0; e.stun = 99; }`;
+    const foe = (n) => `for (let i = 0; i < ${n}; i++) { spawnEnemy('charger', [-2.5, 2.5, 0][i], i === 2 ? -3 : -2, 0); const e = g.enemies[g.enemies.length - 1]; e.testK = i; e.spawnT = 0; e.stun = 99; }`;
     const fell = (k) => `{ const e = g.enemies.find(x => x.testK === ${k} && !x.dead); if (e) kill(e); }`;
-    await script(pages, foe(2), "two chargers");
-    const F = await script(pages, `{ const f = ${HERO(1)}; f.x = ${e0[0].x}; f.z = ${e0[0].z} + 0.5; f.vx = f.vz = 0; f.hp = f.maxHp; const a = ${HERO(0)}; a.x = ${e0[0].x > 0 ? -3 : 3}; a.z = 2; } ` + fell(0), "the friend touches it, one charger falls");
+    await script(pages, foe(3), "three chargers");
+    /* the third charger falls in the first step from the touch on that goes past the screen, transition and hitstop checks. Read from the game's
+       state in each step, so a replayed step does the same */
+    const arm = (F) => { for (const P of pages) P.ev(`(() => { const A = window.__RB.atF; for (let f = ${F}; f < ${F + 90}; f++) { const prev = A[f]; A[f] = () => { if (prev) prev(); if (!(g.trans > 0) && !g.ui && !(g.hitstop > 0)) { ${fell(2)} } }; } })()`); };
+    const hold = key === "held" ? "g.hitstop = 0.06; " : key === "struck" ? `withP(${HERO(0)}, () => { const p = g.p; p.iframe = 0; p.dashI = 0; hurtPlayer(1, p.x + 1, p.z, false); }); ` : "";
+    const F = await scriptWith(pages, arm, `{ const f = ${HERO(1)}; f.x = ${e0[0].x}; f.z = ${e0[0].z} + 0.5; f.vx = f.vz = 0; f.hp = f.maxHp; const a = ${HERO(0)}; a.x = ${e0[0].x > 0 ? -3 : 3}; a.z = 2; } ` + hold + fell(0), "the friend touches it, one charger falls");
     await calm(pages, 70);
-    const F2 = await script(pages, fell(1), "the other charger falls later");
+    const F2 = await script(pages, fell(1), "another charger falls later");
     await calm(pages, 60);
-    const upTo = Math.min(...pages.map(settled)) - 2, ledgers = pages.map((P) => Gold.read(P, upTo)), gopt = { from: at0, upTo, gift: { step: F, seat: 1 } };
-    const led = Gold.verify(ledgers, gopt);
+    const { upTo, ledgers } = Gold.settledRows(pages, at0, Math.min(at0 + SPAN, ...pages.map((P) => settled(P) - 2)));
+    const gopt = { from: at0, upTo, open: Gold.purseAt(A, at0), close: Gold.purseAt(A, upTo), gift: { step: F, seat: 1 } };
+    const led = Gold.verify(ledgers, gopt), T = led.touch[0] || {};
+    if (process.env.GOLD_OUT) require("fs").writeFileSync(process.env.GOLD_OUT.replace(/(\.json)?$/, (key === "enc" ? "" : "-" + key) + ".json"), JSON.stringify({ sid: pages[0].ev("g.runId"), zone: pages[0].ev("g.area"), opts: gopt, spot, placed: pl, touch: led.touch, faults: led.faults, ledgers }));
+    check("the wallets read apart from the ledger are the same on both clients at both ends", gopt.open && gopt.close && pages.every((P) => JSON.stringify([Gold.purseAt(P, at0), Gold.purseAt(P, upTo)]) === JSON.stringify([gopt.open, gopt.close])), gopt);
     check("the gold ledger: every change of every wallet comes from a real source, in the right amount, to the right heroes, at the same step on both clients (steps " + at0 + " to " + upTo + ")", led.ok, led.faults.slice(0, 6));
-    const ev = led.events[0], kills = ev.filter((e) => e.k === "kill" && e.type === "charger");
-    check("the friend's 8 gold at the touch (step " + F + "), a charger's 2 each in the same step and another's at step " + F2, ev.some((e) => e.k === "gift" && e.d[0] === 0 && e.d[1] === 8 && e.f >= F && e.f <= F + 2) && kills.some((e) => e.f === F && e.d.every((v) => v === 2)) && kills.some((e) => e.f === F2 && e.d.every((v) => v === 2)), ev);
-    console.log("note: gold sources by step (host, friend): " + JSON.stringify(ev.filter((e) => e.d.some(Boolean)).map((e) => [e.f, e.k, e.type, e.d])));
-    if (process.env.GOLD_OUT) require("fs").writeFileSync(process.env.GOLD_OUT, JSON.stringify({ opts: gopt, spot, placed: pl, ledgers }));
+    const held = (T.waited || []).map((w) => w.f + ":" + (w.gate && w.gate.hitstop ? "hitstop " + w.gate.hitstop : JSON.stringify(w.gate))).join(", ");
+    console.log("note: touch at step " + F + ", first step that ticks the encounter " + T.eligible + (held ? ", held back by " + held : ", nothing held it back"));
+    if (key !== "enc") check("hitstop held the touch back four steps, on both clients", led.touch.length === 2 && led.touch.every((t) => t.eligible === F + 4 && t.waited.every((w) => w.gate && w.gate.hitstop > 0)), led.touch);
+    const ev = led.events[0] || [], kills = ev.filter((e) => e.k === "kill" && e.type === "charger"), paid2 = (f) => kills.filter((e) => e.f === f && e.d.every((v) => v === 2)).length;
+    check("the friend's 8 gold once, at step " + T.eligible + ", the first that ticks the encounter", ev.filter((e) => e.k === "gift").length === 1 && ev.some((e) => e.k === "gift" && e.d[0] === 0 && e.d[1] === 8 && e.f === T.eligible), ev);
+    check("a charger's 2 gold each in the same step as the gift (" + T.eligible + ")", paid2(T.eligible) === (T.eligible === F ? 2 : 1), ev);
+    /* the third charger is due at F2, unless the Room itself fells it first (one Crucible run, five steps early): then its gold is due there */
+    const last = kills[kills.length - 1], F3 = last && last.f > T.eligible && last.f <= F2 ? last.f : F2; if (F3 !== F2) console.log("note: the Room felled the third charger at step " + F3 + ", before the test's step " + F2);
+    check("a charger's 2 each at the touch step (" + F + ") and another's at step " + F3, paid2(F) === (T.eligible === F ? 2 : 1) && paid2(F3) === 1 && kills.length === 3, ev);
+    console.log("note: gold sources by step (host, friend): " + JSON.stringify(ev.filter((e) => e.d.some(Boolean)).map((e) => [e.f, e.k, e.type, e.d].concat(e.bonus ? ["Crucible bonus"] : []))));
     for (const P of pages) P.ev("wkFlush()");
     await calm(pages, 60);
     for (const P of pages) P.ev("wkFlush()");
