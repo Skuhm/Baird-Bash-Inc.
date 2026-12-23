@@ -3403,8 +3403,10 @@ function bigPoint(on) {
   for (let i = 1; i < 5; i++) put(B.list[i], used[i - 1]);
 }
 /* the test run: a hub, three Rooms, the Haymaker, a shop and the Belfry Keeper, at the strength of a run's first zones */
+let bigZone = 'crawl';   // the zone the test page plays
 function bigRoute() {
-  return { stops: [{ t: 'stretch', z: 'crawl', n: 3 }, { t: 'mini', z: 'crawl' }, { t: 'merchant' }, { t: 'boss', z: 'crawl' }], len: 8, test: true };
+  const z = bigZone; if (z === 'final') return { stops: [{ t: 'merchant' }, { t: 'chair' }], len: 2, test: true };
+  return { stops: [{ t: 'stretch', z, n: 3 }, { t: 'mini', z }, { t: 'merchant' }, { t: 'boss', z }], len: 8, test: true };
 }
 function bigBar() {
   if (!bigAsk || document.getElementById('bigBar')) return;
@@ -3413,11 +3415,17 @@ function bigBar() {
   const t = document.createElement('span'); t.textContent = 'Floor'; b.appendChild(t);
   const bs = [1, 2, 4].map(n => {
     const q = document.createElement('button'); q.type = 'button'; q.textContent = n === 1 ? 'Today' : n + 'x';
-    q.title = n === 1 ? "Restart The Crawl at today's size" : 'Restart The Crawl with ' + n + ' times the floor';
+    q.title = n === 1 ? "Restart at today's size" : 'Restart with ' + n + ' times the floor' + (n === 2 ? ' (The Crawl only)' : '');
     q.style.cssText = 'font:inherit;color:#fff;border:1px solid #ffffff55;border-radius:7px;padding:7px 10px;cursor:pointer;background:none';
-    q.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); q.blur(); bigN = n; show(); if (g.mode === 'play' || g.mode === 'pause') { toMenu(); } startGame(1); });
+    q.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); q.blur(); bigN = n; if (n === 2) bigZone = sel.value = 'crawl'; again(); });
     b.appendChild(q); return [n, q];
   });
+  const sel = document.createElement('select'); sel.title = 'The zone to play'; sel.setAttribute('aria-label', 'Zone');
+  sel.style.cssText = 'font:inherit;color:#fff;background:#1b1830;border:1px solid #ffffff55;border-radius:7px;padding:6px 6px;cursor:pointer';
+  for (const [id, nm] of [['crawl', 'The Crawl']].concat(AREA_LIST.filter(id => !AREAS[id].noShape).map(id => [id, AREAS[id].name]), [['final', 'The Chairman']])) { const o = document.createElement('option'); o.value = id; o.textContent = nm; sel.appendChild(o); }
+  const again = () => { show(); if (g.mode === 'play' || g.mode === 'pause') toMenu(); startGame(1); };
+  sel.addEventListener('change', () => { bigZone = sel.value; if (bigN === 2 && bigZone !== 'crawl') bigN = 4; sel.blur(); again(); });
+  b.insertBefore(sel, t);
   const show = () => bs.forEach(([n, q]) => { q.style.background = n === bigN ? '#18716c' : 'none'; });
   for (const ev of ['pointerdown', 'mousedown', 'touchstart']) b.addEventListener(ev, e => e.stopPropagation());
   show(); document.body.appendChild(b);
