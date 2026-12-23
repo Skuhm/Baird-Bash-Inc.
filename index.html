@@ -7079,7 +7079,7 @@ function makePlayView(){
    top.getMatrixAt(i,m);ground.setMatrixAt(j,m);
    if(top.instanceColor){top.getColorAt(i,col);ground.setColorAt(j,col);}
   });
-  ground.frustumCulled=false;world.add(ground);
+  ground.renderOrder=-1;ground.frustumCulled=false;world.add(ground);
  }
  function equip(art,settings,b){
   // Mirror custApply's fallback without writing a sword into the saved design.
