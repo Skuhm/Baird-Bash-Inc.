@@ -403,11 +403,13 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #vcRoot #vc-app{display:grid;grid-template-columns:minmax(0,1fr);max-width:1240px;margin:0 auto}
 #vcRoot #vc-view{position:sticky;top:0;z-index:3;background:var(--page);padding:12px 14px 10px}
 #vcRoot .card{position:relative;background:var(--card);border-radius:22px;overflow:hidden;height:44vh;height:44svh;min-height:290px;max-height:560px}
-#vcRoot #vc-cv{position:absolute;left:0;top:0;display:block;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;image-rendering:pixelated}
+#vcRoot #vc-card{background:#221e30}
+#vcRoot #vc-cv{position:absolute;left:50%;transform:translateX(-50%);display:block;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;image-rendering:pixelated}
 #vcRoot #vc-cv:active{cursor:grabbing}
 #vcRoot #vc-hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:rgba(255,255,255,.8);color:var(--mute);font:500 13px/1 Inter,sans-serif;padding:7px 12px;border-radius:99px;pointer-events:none;white-space:nowrap;transition:opacity .4s}
-#vcRoot #vc-anims{position:absolute;left:10px;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-#vcRoot #vc-nogl{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--mute)}
+#vcRoot #vc-anims{position:absolute;left:10px;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+@media(max-width:370px){#vcRoot #vc-anims{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#vcRoot #vc-nogl{color:#fff;position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--mute)}
 #vcRoot .under{display:flex;align-items:center;gap:12px;padding:12px 6px 0}
 #vcRoot .under .txt{flex:1}
 #vcRoot #vc-cname{font:600 15px/1.3 Inter,sans-serif;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -802,7 +804,8 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
    <span id="vc-hint">Drag to spin, tap a part to resize</span>
    <div id="vc-nogl">This page could not start its 3D view. Check your connection and reload.</div>
    <nav id="vc-anims" aria-label="Animation">
-    <button data-a="idle" aria-pressed="true">Idle</button>
+    <button data-a="final" aria-pressed="true">Final</button>
+    <button data-a="idle" aria-pressed="false">Idle</button>
     <button data-a="walk" aria-pressed="false">Walk</button>
     <button data-a="attack" aria-pressed="false">Attack</button>
     <button data-a="hurt" aria-pressed="false">Hurt</button>
@@ -5273,40 +5276,6 @@ vec3 c=vG>.5?vC:min(vC*L*(q/max(l,.01)),vec3(1.));
 gl_FragColor=vec4(mix(c,uFlashC,uFlash),1.0);}`});
 }
 
-/* ---------- low-res render, nearest upscale by a whole number of screen pixels, 1px outline ---------- */
-function makePixelRenderer(canvas,opt){
- opt=Object.assign({bg:0xebebeb,line:0x2a2d36},opt);
- const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false});
- renderer.setClearColor(0x000000,0);
- const rt=new T.WebGLRenderTarget(4,4,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,format:T.RGBAFormat,depthBuffer:true,stencilBuffer:false});
- rt.texture.generateMipmaps=false;
- const qs=new T.Scene(),qc=new T.OrthographicCamera(-1,1,1,-1,0,1);
- const qm=new T.ShaderMaterial({depthTest:false,depthWrite:false,
-  uniforms:{tD:{value:rt.texture},uRes:{value:new T.Vector2(4,4)},uScale:{value:4},uBg:{value:new T.Color(opt.bg)},uLine:{value:new T.Color(opt.line)}},
-  vertexShader:'void main(){gl_Position=vec4(position.xy,0.0,1.0);}',
-  fragmentShader:`uniform sampler2D tD;uniform vec2 uRes;uniform float uScale;uniform vec3 uBg;uniform vec3 uLine;
-void main(){vec2 px=floor(gl_FragCoord.xy/uScale);vec2 tx=1.0/uRes;vec2 uv=(px+0.5)*tx;vec4 c=texture2D(tD,uv);
-if(c.a>0.75){gl_FragColor=vec4(c.rgb,1.0);return;}
-float n=max(max(texture2D(tD,uv+vec2(tx.x,0.0)).a,texture2D(tD,uv-vec2(tx.x,0.0)).a),max(texture2D(tD,uv+vec2(0.0,tx.y)).a,texture2D(tD,uv-vec2(0.0,tx.y)).a));
-if(n>0.75){gl_FragColor=vec4(uLine,1.0);return;}
-gl_FragColor=vec4(c.a>0.05?c.rgb:uBg,1.0);}`});
- const quad=new T.Mesh(new T.PlaneGeometry(2,2),qm);quad.frustumCulled=false;qs.add(quad);
- const size={w:4,h:4,scale:4,cssPx:1};
- /* pixelCss: CSS px per low-res pixel; it is rounded to whole device pixels */
- function resize(cssW,cssH,pixelCss){
-  const dpr=Math.min(3,window.devicePixelRatio||1),P=Math.max(1,Math.round(pixelCss*dpr));
-  renderer.setPixelRatio(dpr);renderer.setSize(cssW,cssH,false);
-  const bw=renderer.domElement.width,bh=renderer.domElement.height;
-  size.w=Math.max(1,Math.ceil(bw/P));size.h=Math.max(1,Math.ceil(bh/P));size.scale=P;size.cssPx=P/dpr;
-  rt.setSize(size.w,size.h);qm.uniforms.uRes.value.set(size.w,size.h);qm.uniforms.uScale.value=P;
- }
- function render(scene,camera){
-  renderer.setRenderTarget(rt);renderer.setClearColor(0x000000,0);renderer.clear();renderer.render(scene,camera);
-  renderer.setRenderTarget(null);renderer.render(qs,qc);
- }
- return {renderer,rt,size,resize,render,setLine:c=>qm.uniforms.uLine.value.setHex(hx(c))};
-}
-
 /* ---------- soft dithered shadow, the same as the islands': a full core fading out through three greys ---------- */
 /* written with alpha .4 so the outline pass skips it; uS fades it, uK sets how dark */
 function makeDitherShadow(){
@@ -7009,51 +6978,44 @@ let UI = null;
 function uiStart(INIT) {
 const gallery=()=>towerOn()?TOWER.PRESETS:PRESETS, groups=()=>towerOn()?[...new Set(gallery().map(p=>p.group))]:GROUPS;
 
-/* ---------- scene, at game scale ---------- */
-/* Islands: 34 blocks ≈ 130 px. 3 character cubes = 1 island block, so one cube ≈ 1.27 low-res px and a person ≈ 24 px */
-const BLOCK_PX=130/34,CUBES_PER_BLOCK=1.5,PPU=BLOCK_PX/CUBES_PER_BLOCK,LINE=0x2a2d36;   /* 1.5: twice the pixels per cube of the first creator, so small parts read */
+/* Render the saved look first. Keep the editable settings independent from
+   the fallback sword that custApply adds to the displayed model. */
 const ROOT=document.getElementById('vcRoot'),$=s=>ROOT.querySelector(s),card=$('#vc-card'),cv=$('#vc-cv');
-let px;
-try{px=makePixelRenderer(cv,{bg:0xebebeb,line:LINE});}catch(e){$('#vc-nogl').style.display='grid';throw e;}
-const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,400);
-const EL=PI/6,AZ=PI/4,CE=Math.cos(EL),SE=Math.sin(EL),camDir=new T.Vector3(Math.sin(AZ)*CE,SE,Math.cos(AZ)*CE);
-const burst=makeBurst(scene);
-let body=null,cur=null,label={name:'',meta:''},ty=0,pads={t:8,b:10};
+const view={},rig={},model=new T.Group(),effects=new T.Group();
+const target={body:model,sword:hero.sword.clone(true),boots:hero.boots.clone(true)};
+// Saving builds the Character portrait while its panel is still hidden.
+try{setupHeroView(view,cv,0);}catch(e){$('#vc-nogl').style.display='grid';throw e;}
+const cam=view.cam,burst=makeBurst(effects);
+model.add(target.sword,target.boots,effects);
+let body=null,cur=null,label={name:'',meta:''},finalView=true,autoTurn=true;
 const st={loop:'idle',cur:'idle',t:0,prev:null,pt:0,blend:1,bdur:0.16,burst:false,respawn:-1};
-/* whole CSS px per low-res pixel: the baseline fits about 64 x 56 low-res px (a person stays the same size);
-   a bigger body gets smaller pixels so it still fits */
 function layout(){
- const w=Math.floor(card.clientWidth),h=Math.floor(card.clientHeight);if(!w||!h)return;
- cv.style.width=w+'px';cv.style.height=h+'px';
- const hint=$('#vc-hint'),bar=$('#vc-anims'),pt=hint.offsetTop+hint.offsetHeight+4,pb=h-bar.offsetTop+4;
- let p=Math.min(h/128,w/112);
- if(body){const r=Math.max(body.r,4),needH=((body.h+Math.max(0,body.hoverY||0))*CE+2*r*SE)*PPU+8,needW=2*r*PPU*1.05+8;
-  p=Math.min(p,(h-pt-pb)/needH,w/needW);}
- {const dpr=Math.min(3,window.devicePixelRatio||1);px.resize(w,h,Math.min(12,Math.max(1,Math.floor(p*dpr))/dpr));}
- const c=px.size.cssPx;pads.t=pt/c;pads.b=pb/c;
- const {w:lw,h:lh}=px.size,hw=lw/(2*PPU),hh=lh/(2*PPU);
- cam.left=-hw;cam.right=hw;cam.top=hh;cam.bottom=-hh;cam.updateProjectionMatrix();
+ const w=card.clientWidth,h=card.clientHeight;if(!w||!h)return;
+ const hint=$('#vc-hint'),top=hint.offsetTop+hint.offsetHeight+3,bottom=$('#vc-anims').offsetTop-3;
+ const side=Math.max(1,Math.min(w,bottom-top));
+ cv.style.width=cv.style.height=side+'px';cv.style.top=(top+(bottom-top-side)/2)+'px';
 }
-if(window.ResizeObserver)new ResizeObserver(()=>{layout();if(body)fit(true,1);}).observe(card);
-function fit(snap,dt){
- const tt=body.h/2-(pads.b-pads.t)/(2*PPU*CE);
- ty=snap?tt:lerp(ty,tt,Math.min(1,dt*6));
- const y=Math.round(ty*PPU*CE)/(PPU*CE);
- cam.position.copy(camDir).multiplyScalar(120);cam.position.y+=y;cam.lookAt(0,y,0);
-}
+if(window.ResizeObserver)new ResizeObserver(layout).observe(card);
 function build(s,lab){
- const yaw=body?body.root.rotation.y:-0.35;
- burst.stop();if(body){unhighlight();if(body.selMat)body.selMat.dispose();scene.remove(body.root);disposeBody(body);}
- const art=towerOn()?TOWER:CRT;cur=art.normSettings(s);body=art.makeBody(cur);body.root.rotation.y=yaw;scene.add(body.root);
- px.setLine(body.line||LINE);
+ const yaw=model.rotation.y;
+ burst.stop();
+ if(body){unhighlight();if(body.selMat)body.selMat.dispose();}
+ const art=towerOn()?TOWER:CRT;cur=art.normSettings(s);
+ // Refresh borrowed equipment between visits, including changes made during play.
+ target.sword.copy(hero.sword,false);target.boots.copy(hero.boots,false);
+ custApply(cur,rig,target);body=rig.b;
+ effects.visible=true;effects.scale.setScalar(body.root.scale.x);
+ model.rotation.y=0;fitHeroView(view,model,rig.hand);model.rotation.y=yaw;
  label=lab||{name:'Custom',meta:'Custom'};
- if(st.cur==='attack'||st.cur==='hurt'||st.cur==='death'){st.cur=st.loop;st.t=0;}
- st.prev=null;st.blend=1;st.burst=false;st.respawn=-1;
- layout();fit(true,1);syncUI();
+ if(finalView)st.loop='idle';
+ st.cur=st.loop;st.t=0;st.prev=null;st.blend=1;st.burst=false;st.respawn=-1;
+ layout();syncUI();
 }
 function setCur(n){st.prev=st.cur;st.pt=st.t;st.cur=n;st.t=0;st.blend=0;st.bdur=n==='death'?0.001:n==='hurt'?0.06:0.16;st.burst=false;st.respawn=-1;}
 function play(n){
- if(!body)return;burst.stop();body.rig.visible=true;body.pop.scale.setScalar(1);body.shadow.material.uniforms.uS.value=1;
+ if(!body)return;
+ if(n==='final'){finalView=true;autoTurn=true;vel=0;build(cur,label);return;}
+ finalView=false;autoTurn=false;burst.stop();body.rig.visible=true;body.pop.scale.setScalar(1);body.shadow.material.uniforms.uS.value=1;
  if(n==='idle'||n==='walk')st.loop=n;setCur(n);syncAnims();
 }
 function step(dt){
@@ -7061,7 +7023,10 @@ function step(dt){
  if(DUR[st.cur]&&st.t>=DUR[st.cur]){setCur(st.loop);syncAnims();}
  const sh=body.shadow.material.uniforms.uS;
  if(st.cur==='death'){
-  if(!st.burst&&st.t>=0.18){burst.start(body);st.burst=true;}
+  if(!st.burst&&st.t>=0.18){// The burst simulation uses unscaled voxel coordinates.
+   const scale=body.root.scale.x;
+   model.remove(body.root);body.root.scale.setScalar(1);
+   burst.start(body);body.root.scale.setScalar(scale);model.add(body.root);st.burst=true;}
   if(burst.active)burst.step(dt);
   sh.value=st.burst?Math.max(0,1-(st.t-0.18)/0.4):1;
   if(st.t>=2.75&&st.respawn<0){burst.stop();body.rig.visible=true;st.respawn=0;}
@@ -7080,7 +7045,8 @@ function step(dt){
 let drag=null,vel=0;
 cv.addEventListener('pointerdown',e=>{const now=performance.now();drag={x:e.clientX,t:now,sx:e.clientX,sy:e.clientY,t0:now};vel=0;try{cv.setPointerCapture(e.pointerId);}catch(_){}$('#vc-hint').style.opacity=0;});
 cv.addEventListener('pointermove',e=>{if(!drag||!body)return;const now=performance.now(),d=(e.clientX-drag.x)*0.012,dt=Math.max(8,now-drag.t)/1000;
- body.root.rotation.y+=d;vel=0.5*vel+0.5*(d/dt);drag.x=e.clientX;drag.t=now;});
+ if(Math.abs(e.clientX-drag.sx)>3)autoTurn=false;
+ model.rotation.y+=d;vel=0.5*vel+0.5*(d/dt);drag.x=e.clientX;drag.t=now;});
 const endDrag=()=>{if(drag&&performance.now()-drag.t>90)vel=0;drag=null;};
 cv.addEventListener('pointerup',e=>{const d=drag;endDrag();if(d&&Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<8&&performance.now()-d.t0<450){vel=0;pickAt(e.clientX,e.clientY);}});cv.addEventListener('pointercancel',endDrag);
 
@@ -7089,7 +7055,7 @@ const ray=new T.Raycaster(),ndc=new T.Vector2();
 function pickAt(cx,cy){
  if(!body||!body.rig.visible)return null;const r=cv.getBoundingClientRect();
  ndc.set((cx-r.left)/r.width*2-1,-((cy-r.top)/r.height)*2+1);
- body.root.updateMatrixWorld(true);ray.setFromCamera(ndc,cam);
+ model.updateMatrixWorld(true);cam.updateMatrixWorld(true);ray.setFromCamera(ndc,cam);
  for(const h of ray.intersectObjects(body.parts.filter(m=>m.visible),false)){const k=partCat(h.object);if(k){ui.pcat=k;showTab('shape');drawPartUI();highlight();return k;}}
  return null;
 }
@@ -7149,7 +7115,7 @@ function drawSelects(){
 function syncUI(){
  const P=PLANS[cur.plan],tier=cur.tier!=='normal'&&label.meta!==TIERS[cur.tier].n?' · '+TIERS[cur.tier].n:'';
  $('#vc-cname').textContent=label.name;
- $('#vc-cmeta').textContent=(label.meta?label.meta+' · ':'')+kname(cur.plan,cur.kind)+' · '+Math.round(body.h*PPU)+' px'+tier;
+ $('#vc-cmeta').textContent=(label.meta?label.meta+' · ':'')+kname(cur.plan,cur.kind)+' · '+Math.round(body.h)+' voxels tall'+tier;
  $('#vc-count').textContent=(label.preset!=null?label.preset+1:'–')+' / '+gallery().length;
  if(label.preset!=null)ui.group=gallery()[label.preset].group;
  drawPresets();
@@ -7165,7 +7131,7 @@ function syncUI(){
  $('#vc-code').value=JSON.stringify(cur);
  syncAnims();
 }
-function syncAnims(){ROOT.querySelectorAll('#vc-anims [data-a]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===st.cur)));}
+function syncAnims(){ROOT.querySelectorAll('#vc-anims [data-a]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===(finalView?'final':st.cur))));}
 const clone=o=>JSON.parse(JSON.stringify(o));
 function edit(fn){const s=clone(cur);fn(s);build(s,{name:'Custom',meta:'Custom'});}
 const goPreset=i=>{i=(i+gallery().length)%gallery().length;const p=gallery()[i];build(towerOn()?TOWER.stock8(i):clone(p.s),{name:p.name,meta:p.group,preset:i});};
@@ -7209,12 +7175,17 @@ if(INIT)build(INIT,{name:'Your hero',meta:'Custom'});else goPreset(0);
 let last=performance.now();
 function frame(now){
  const dt=Math.min(0.05,Math.max(0,(now-last)/1000));last=now;
- if(body){if(!drag&&Math.abs(vel)>0.001){body.root.rotation.y+=vel*dt;vel*=Math.exp(-3.5*dt);}step(dt);fit(false,dt);
+ if(body){
+  if(autoTurn&&!drag)model.rotation.y=heroTurn();
+  else if(!drag&&Math.abs(vel)>0.001){model.rotation.y+=vel*dt;vel*=Math.exp(-3.5*dt);}
+  if(!finalView)step(dt);
+  target.sword.visible=hero.sword.visible&&body.rig.visible;
+  target.boots.visible=hero.boots.visible&&body.rig.visible;
   if(hl){const e=(now-hl.t)/900;if(e>=1||hl.b!==body)unhighlight();else hl.b.selMat.uniforms.uFlash.value=.5*Math.abs(Math.sin(e*PI*2));}}
- px.render(scene,cam);if(OPEN.on)requestAnimationFrame(frame);else OPEN.run=false;
+ view.r.render(view.sc,cam);if(OPEN.on)requestAnimationFrame(frame);else OPEN.run=false;
 }
 
-return {load:(s,lab)=>build(s,lab),get cur(){return cur;},layout:()=>{layout();if(body)fit(true,1);},
+return {load:(s,lab)=>{finalView=true;autoTurn=true;drag=null;vel=0;build(s,lab);},get cur(){return cur;},layout,
  start(){if(!OPEN.run){OPEN.run=true;last=performance.now();requestAnimationFrame(frame);}}};
 
 }
@@ -27998,9 +27969,9 @@ function playerRig(p) {
   }
   return c;
 }
-function custApply(vc, CUST = localRig()) {
+function custApply(vc, CUST = localRig(), target = hero) {
   const art=towerOn()?TOWER:CRT;
-  const B = hero.body;
+  const B = target.body;
   if (CUST.b) { B.remove(CUST.b.root); try { art.disposeBody(CUST.b); } catch (e) {} CUST.b = null; CUST.hand = false; CUST.handJ = null; }
   let b = null;
   if (vc && CRT) {
@@ -28015,7 +27986,7 @@ function custApply(vc, CUST = localRig()) {
     }
   }
   const hs = LOOK.heads || [];
-  for (const o of B.children) if (o !== hero.sword && o !== hero.boots && hs.indexOf(o) < 0) o.visible = !b;
+  for (const o of B.children) if (o !== target.sword && o !== target.boots && hs.indexOf(o) < 0) o.visible = !b;
   if (!b) return;
   if (towerOn()) CUST.refH = 23; else CUST.refH=0;
   if (!CUST.refH) { try { const r = art.makeBody(art.normSettings({})); CUST.refH = r.h || 1; art.disposeBody(r); } catch (e) { CUST.refH = b.h || 1; } }
@@ -28047,6 +28018,35 @@ function custAnim(p, now, CUST) {
     else art.animateBody(b, 'idle', now);
   } catch (e) {}
 }
+/* The creator previews the same equipped model and framing as Your hero. */
+function setupHeroView(PREV, cv, width) {
+  if (!PREV.r) {
+    PREV.r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: false }); PREV.r.setPixelRatio(1); PREV.r.setSize(84, 84, false);
+    PREV.sc = new THREE.Scene(); PREV.sc.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 4, 3); PREV.sc.add(dl);
+    PREV.cam = new THREE.OrthographicCamera(-0.85, 0.85, 1.55, -0.15, 0.1, 20); PREV.cam.position.set(0, 1.5, 4); PREV.cam.lookAt(0, 0.6, 0);
+  }
+  { const px = Math.max(84, Math.min(256, Math.round((width || 0) / 1.6))); if (PREV.px !== px) { PREV.px = px; PREV.r.setSize(px, px, false); } }   /* more pixels when the box is big (wide screens) */
+}
+function fitHeroView(PREV, m, hand) {
+  { /* the picture shows your weapon in hand, though in play it only comes out to swing */
+    const sw = m.getObjectByName('heroSword');
+    if (sw) for (const o of sw.children) o.visible = o.name !== 'heroGun' && !hand;
+    m.traverse(o => { if (o.name === 'handRP' || o.name === 'handLP') o.visible = true; });
+  }
+  PREV.sc.add(m);
+  /* fit the camera to what shows, so the hero sits in the middle of the box whatever head piece it wears */
+  m.updateMatrixWorld(true);
+  const box = new THREE.Box3(), tmp = new THREE.Box3();
+  const shown = o => { for (let q = o; q && q !== m; q = q.parent) if (!q.visible) return false; return true; };
+  m.traverse(o => { if (o.isMesh && o.geometry && shown(o)) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(tmp); } });
+  if (!box.isEmpty()) {
+    const w = Math.max(Math.abs(box.min.x), Math.abs(box.max.x), Math.abs(box.min.z), Math.abs(box.max.z)), cy = (box.min.y + box.max.y) / 2;
+    const half = Math.max(w, (box.max.y - box.min.y) / 2) * 1.18;
+    const C = PREV.cam; C.left = -half; C.right = half; C.top = half; C.bottom = -half; C.position.set(0, cy + 2.2, 8); C.lookAt(0, cy, 0); C.updateProjectionMatrix();
+  }
+}
+function heroTurn() { return performance.now() / 1400; }
 /* a small turning preview of your hero on the Character screen (its own little renderer) */
 const PREV = { r: null, sc: null, cam: null, m: null, raf: 0 }, PAUSEV = { r: null, sc: null, cam: null, m: null, raf: 0 };
 function lookPreview() { heroView(PREV, 'lookCv', 'workshop'); }
@@ -28055,38 +28055,17 @@ function pausePortrait() { heroView(PAUSEV, 'pauseCv', 'pause'); }
 function heroView(PREV, cvId, scrId) {
   const cv = $(cvId); if (!cv) return;
   try {
-    if (!PREV.r) {
-      PREV.r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: false }); PREV.r.setPixelRatio(1); PREV.r.setSize(84, 84, false);
-      PREV.sc = new THREE.Scene(); PREV.sc.add(new THREE.AmbientLight(0xffffff, 0.75));
-      const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 4, 3); PREV.sc.add(dl);
-      PREV.cam = new THREE.OrthographicCamera(-0.85, 0.85, 1.55, -0.15, 0.1, 20); PREV.cam.position.set(0, 1.5, 4); PREV.cam.lookAt(0, 0.6, 0);
-    }
-    { const px = Math.max(84, Math.min(256, Math.round((cv.clientWidth || 0) / 1.6))); if (PREV.px !== px) { PREV.px = px; PREV.r.setSize(px, px, false); } }   /* more pixels when the box is big (wide screens) */
+    setupHeroView(PREV, cv, cv.clientWidth);
     if (PREV.m) PREV.sc.remove(PREV.m);
     const m = PREV.m = hero.G.clone(true);
     m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.visible = true;
     const b = m.children[hero.G.children.indexOf(hero.body)]; if (b) { b.visible = true; b.position.set(0, 0, 0); b.scale.set(1, 1, 1); b.rotation.set(0, 0, 0); }
-    { /* the picture shows your weapon in hand, though in play it only comes out to swing */
-      const sw = m.getObjectByName('heroSword');
-      if (sw) for (const o of sw.children) o.visible = o.name !== 'heroGun' && !CUST.hand;
-      m.traverse(o => { if (o.name === 'handRP' || o.name === 'handLP') o.visible = true; });
-    }
-    PREV.sc.add(m);
-    /* fit the camera to what shows, so the hero sits in the middle of the box whatever head piece it wears */
-    m.updateMatrixWorld(true);
-    const box = new THREE.Box3(), tmp = new THREE.Box3();
-    const shown = o => { for (let q = o; q && q !== m; q = q.parent) if (!q.visible) return false; return true; };
-    m.traverse(o => { if (o.isMesh && o.geometry && shown(o)) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(tmp); } });
-    if (!box.isEmpty()) {
-      const w = Math.max(Math.abs(box.min.x), Math.abs(box.max.x), Math.abs(box.min.z), Math.abs(box.max.z)), cy = (box.min.y + box.max.y) / 2;
-      const half = Math.max(w, (box.max.y - box.min.y) / 2) * 1.18;
-      const C = PREV.cam; C.left = -half; C.right = half; C.top = half; C.bottom = -half; C.position.set(0, cy + 2.2, 8); C.lookAt(0, cy, 0); C.updateProjectionMatrix();
-    }
+    fitHeroView(PREV, m, CUST.hand);
     if (!PREV.raf) {
       const tick = () => {
         if ($(scrId).classList.contains('hidden')) { PREV.raf = 0; return; }
         PREV.raf = requestAnimationFrame(tick);
-        if (PREV.m) PREV.m.rotation.y = performance.now() / 1400;
+        if (PREV.m) PREV.m.rotation.y = heroTurn();
         PREV.r.render(PREV.sc, PREV.cam);
       };
       PREV.raf = requestAnimationFrame(tick);
