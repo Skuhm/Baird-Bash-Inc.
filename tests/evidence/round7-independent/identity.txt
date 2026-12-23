@@ -1,0 +1,67 @@
+200 https://skuhm.github.io/Baird-Bash-Inc./ 2568365
+785e4439fddae93729cf279f042a8a46b330c039771c137a184492644db64c20  review7/served
+363dfc6468089549dbcf3f8bcefa414178774f19
+cmp=0
+
+diff --git a/index.html b/index.html
+index 7d9d6a9..363dfc6 100644
+--- a/index.html
++++ b/index.html
+@@ -24729,7 +24729,7 @@ function pfOn() { return pfLocal() || pfShared(); }
+ function pfDrawProf() { return pfShared() ? Personnel.clean(null) : pfProf(); }
+ function pfEv(op, tag) { wkEvent('pe', { x: tag || (op.o + ':' + (op.key || op.k || op.id || '')), op: JSON.parse(JSON.stringify(op)) }, secHeroes()); }
+ function pfRec() { return !g.practice && !(g.route && g.route.test); }   // a practice room or a play-test route records no career counters
+-function pfRun() { return g.pfRun || (g.pfRun = { unmask: false, smDone: false, xDone: false, met: false, fights: [], clues: [] }); }
++function pfRun() { if (g.pfRun) return g.pfRun; const s = { unmask: false, smDone: false, xDone: false, met: false, fights: [], clues: [] }; if (recKeep()) g.pfRun = s; return s; }   // Round 7: kept only by the game step (recKeep)
+ /* the item registry rewards are checked against */
+ function pfReg() { return { powers: PW, charms: CH, charmPool: CAMPAIGN_CHARMS.map(c => c.id) }; }
+ function pfTitle(id) { return Personnel.TITLES[id] || ''; }
+@@ -34523,7 +34523,15 @@ function choose(i) {
+    their own Closet stock; their screens for the activity mat, reservations and buyback come with Task 17. */
+ function netGuest() { try { const s = window.__NET && window.__NET.state && window.__NET.state(); return !!(s && s.role === 'guest'); } catch (e) { return false; } }
+ function svcHeld() { let n = 0; for (const k in g.bl) n += g.bl[k] | 0; return n + (g.charms || []).filter(Boolean).length + (g.masts || []).length + (g.insp ? 1 : 0) + (g.insps || []).length; }
+-function svc() { if (!g.svc || g.svc.v !== RunServices.VERSION || !g.svc.hist || !g.svc.lf) g.svc = RunServices.normalize(g.svc, svcHeld()); return g.svc; }
++/* Testing 1 Round 7: in a shared run only the game step may write the game's state. These records (svc, rl, mys, mysPf, pfRun) are made the
++   first time they are read, and a screen that read one first (a friend's pause map asking whether the Lounge is open, a check between steps)
++   made it on that phone alone: the phones' fingerprints then differed ("out of sync") until the game step made it everywhere, or for good.
++   A read outside the step still gets the same empty record; it just is not kept */
++function recKeep() { return !(WKNET.on() && WKNET.frame() < 0); }
++function svc() {
++  if (g.svc && g.svc.v === RunServices.VERSION && g.svc.hist && g.svc.lf) return g.svc;
++  const s = RunServices.normalize(g.svc, svcHeld()); if (recKeep()) g.svc = s; return s;
++}
+ function svcSet(s) { g.svc = s; }
+ function svcSeat() { const p = g.p; return p && p.seat !== undefined && p.seat !== null ? p.seat : Math.max(0, g.ps.indexOf(p)); }
+ function svcAt() { const R = g.route, S = curStop(); return S ? String(S.id || 'stop' + R.at) : R && R.at < 0 ? 'start' : String(g.area || g.stage || g.scene || '') + ':' + (g.step | 0); }
+@@ -34927,7 +34935,7 @@ function lfDoRebuild() {
+                                                     that Task 17 brings (loungeShared): it is shown, not applied.
+                            Preferential Treatment   personal: the next Utility Closet you open sets aside an exclusive offer for you
+    Provisional numbers (RndLounge.RND, RndLounge.LOUNGE) wait on Phase 4.5. */
+-function rl() { if (!g.rl || g.rl.v !== RndLounge.VERSION) g.rl = RndLounge.normalize(g.rl); return g.rl; }
++function rl() { if (g.rl && g.rl.v === RndLounge.VERSION) return g.rl; const s = RndLounge.normalize(g.rl); if (recKeep()) g.rl = s; return s; }   // Round 7: kept only by the game step (recKeep)
+ function rlSet(s) { g.rl = s; }
+ const RND_CAT = (() => {
+   const powers = {};
+@@ -35654,9 +35662,9 @@ function runTitle() {
+      mysHeld             the Charm slots deposits hold: freeSlot, emptySlots, slot swaps and Lost & Found leave them alone
+    Shared runs (co-op and online, Task 17): every hero walks to the mat for their own entry and choice, each with their own ledger and
+    a profile copy that starts blank in the run (mysProf); what each player finds settles into their own profile once confirmed. Stories are illustrative; every number is provisional (Mystery.NUM) pending Phase 4.5. */
+-function mys() { const id = String(g.runId || ''); if (!g.mys || g.mys.v !== Mystery.VERSION || g.mys.run !== id) g.mys = Mystery.normRun(g.mys, id); return g.mys; }
++function mys() { const id = String(g.runId || ''); if (g.mys && g.mys.v === Mystery.VERSION && g.mys.run === id) return g.mys; const s = Mystery.normRun(g.mys, id); if (recKeep()) g.mys = s; return s; }   // Round 7: kept only by the game step (recKeep)
+ function mysProf() {
+-  if (WKNET.on()) { if (!g.mysPf || g.mysPf.v !== Mystery.VERSION) g.mysPf = Mystery.normProf(g.mysPf); return g.mysPf; }   // Task 17: each hero's own copy in a shared run
++  if (WKNET.on()) { if (g.mysPf && g.mysPf.v === Mystery.VERSION) return g.mysPf; const s = Mystery.normProf(g.mysPf); if (recKeep()) g.mysPf = s; return s; }   // Task 17: each hero's own copy in a shared run
+   if (!META.mys || META.mys.v !== Mystery.VERSION) META.mys = Mystery.normProf(META.mys); return META.mys;
+ }
+ /* Task 17: what a profile change adds (seen counts, discoveries, recurring characters' progress, the keys of lasting grants) */
+363dfc6468089549dbcf3f8bcefa414178774f19
+363dfc6468089549dbcf3f8bcefa414178774f19
+363dfc6468089549dbcf3f8bcefa414178774f19
+785e4439fddae93729cf279f042a8a46b330c039771c137a184492644db64c20  index.html
+2568365 index.html
+HTTP/1.1 200 OK
+date: Tue, 22 Dec 2026 23:08:22 GMT
+HTTP/2 200
+last-modified: Tue, 22 Dec 2026 23:05:04 GMT
+etag: "6b2b0220-2730ad"
+date: Tue, 22 Dec 2026 23:08:22 GMT
