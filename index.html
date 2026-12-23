@@ -233,6 +233,8 @@ h2{font-weight:800;font-size:28px;letter-spacing:1px}
 #startInsp .card,#startCharm .card{padding:9px 12px}
 .card.on{border-color:#ffd166;background:#ffd16626;box-shadow:0 0 0 2px #ffd16655}
 .lkbox{display:flex;gap:10px;align-items:center}
+#lookCv,#pauseCv{touch-action:pan-y;cursor:grab}
+#lookCv:active,#pauseCv:active{cursor:grabbing}
 #lookCv{width:120px;height:120px;image-rendering:pixelated;flex:none;background:#ffffff0d;border-radius:14px}
 #lookOpts{flex:1;text-align:left}
 .lkrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0}
@@ -361,7 +363,7 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #workshop .chgrid{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:28px;align-items:start;margin-top:6px}
 #workshop .chhero{position:sticky;top:0}
 #workshop .lkbox{flex-direction:column;align-items:stretch;gap:14px}
-#workshop #lookCv{width:100%;height:auto;aspect-ratio:1;max-height:min(380px,58vh);border-radius:20px}
+#workshop #lookCv{width:min(100%,380px,58vh);height:auto;aspect-ratio:1;align-self:center;border-radius:20px}
 #workshop .lkrow{gap:6px}
 #workshop .sw{width:32px;height:32px}
 #workshop .sw.txt{width:auto;height:32px;padding:0 11px;font-size:13px;white-space:nowrap}
@@ -6996,17 +6998,21 @@ const PRESETS=[
 const GROUPS=[...new Set(PRESETS.map(p=>p.group))];
 const OPEN = { on: false, run: false };
 let UI = null;
+/* Creator and both portraits share the voxel grid, camera and outline pass. */
+const PPU=130/34/1.5,LINE=0x2a2d36,CE=Math.cos(ISO.pitch),SE=Math.sin(ISO.pitch);
+const camDir=new T.Vector3(Math.sin(ISO.yaw)*CE,SE,Math.cos(ISO.yaw)*CE);
+function aimCard(cam,y){
+ cam.position.copy(camDir).multiplyScalar(120);cam.position.y+=y;cam.lookAt(0,y,0);
+}
 function uiStart(INIT) {
 const gallery=()=>towerOn()?TOWER.PRESETS:PRESETS, groups=()=>towerOn()?[...new Set(gallery().map(p=>p.group))]:GROUPS;
 
 /* ---------- scene, at game scale ---------- */
 /* Islands: 34 blocks ≈ 130 px. 3 character cubes = 1 island block, so one cube ≈ 1.27 low-res px and a person ≈ 24 px */
-const BLOCK_PX=130/34,CUBES_PER_BLOCK=1.5,PPU=BLOCK_PX/CUBES_PER_BLOCK,LINE=0x2a2d36;   /* 1.5: twice the pixels per cube of the first creator, so small parts read */
 const ROOT=document.getElementById('vcRoot'),$=s=>ROOT.querySelector(s),card=$('#vc-card'),cv=$('#vc-cv');
 let px;
 try{px=makePixelRenderer(cv,{bg:0xebebeb,line:LINE});}catch(e){$('#vc-nogl').style.display='grid';throw e;}
 const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,1,400);
-const EL=PI/6,AZ=PI/4,CE=Math.cos(EL),SE=Math.sin(EL),camDir=new T.Vector3(Math.sin(AZ)*CE,SE,Math.cos(AZ)*CE);
 const burst=makeBurst(scene);
 let body=null,cur=null,label={name:'',meta:''},ty=0,pads={t:8,b:10};
 const st={loop:'idle',cur:'idle',t:0,prev:null,pt:0,blend:1,bdur:0.16,burst:false,respawn:-1};
@@ -7028,8 +7034,7 @@ if(window.ResizeObserver)new ResizeObserver(()=>{layout();if(body)fit(true,1);})
 function fit(snap,dt){
  const tt=body.h/2-(pads.b-pads.t)/(2*PPU*CE);
  ty=snap?tt:lerp(ty,tt,Math.min(1,dt*6));
- const y=Math.round(ty*PPU*CE)/(PPU*CE);
- cam.position.copy(camDir).multiplyScalar(120);cam.position.y+=y;cam.lookAt(0,y,0);
+ aimCard(cam,Math.round(ty*PPU*CE)/(PPU*CE));
 }
 function build(s,lab){
  const yaw=body?body.root.rotation.y:-0.35;
@@ -7204,12 +7209,13 @@ function frame(now){
  px.render(scene,cam);if(OPEN.on)requestAnimationFrame(frame);else OPEN.run=false;
 }
 
-return {load:(s,lab)=>build(s,lab),get cur(){return cur;},layout:()=>{layout();if(body)fit(true,1);},
+return {load:(s,lab)=>build(s,lab),get cur(){return cur;},get view(){return {yaw:body.root.rotation.y,dx:(px.size.w%2)/2,dy:(px.size.h%2)/2};},layout:()=>{layout();if(body)fit(true,1);},
  start(){if(!OPEN.run){OPEN.run=true;last=performance.now();requestAnimationFrame(frame);}}};
 
 }
 return {
   makeBody, animateBody, normSettings, disposeBody, DUR, PLANS,
+  makePixelRenderer, makeDitherShadow, aimCard, PPU, LINE, get cardView(){return UI?.view;},
   /* v88: hang a held item (a lantern) on a body that has no hands, at a spot in body units */
   hold(b, type, x, y, z) {
     const c = {}; for (const key in b.s.colors) c[key] = hx(b.s.colors[key]);
@@ -27879,6 +27885,8 @@ function playerRig(p) {
 function custApply(vc, CUST = localRig()) {
   const art=towerOn()?TOWER:CRT;
   const B = hero.body;
+  // Keep the source design separate from the combat-only fallback blade.
+  CUST.design = vc;
   if (CUST.b) { B.remove(CUST.b.root); try { art.disposeBody(CUST.b); } catch (e) {} CUST.b = null; CUST.hand = false; CUST.handJ = null; }
   let b = null;
   if (vc && CRT) {
@@ -27925,51 +27933,127 @@ function custAnim(p, now, CUST) {
     else art.animateBody(b, 'idle', now);
   } catch (e) {}
 }
-/* a small turning preview of your hero on the Character screen (its own little renderer) */
-const PREV = { r: null, sc: null, cam: null, m: null, raf: 0 }, PAUSEV = { r: null, sc: null, cam: null, m: null, raf: 0 };
+/* The cards animate their own rig. Never pose, recolour or dispose the live player here. */
+const PREV = {}, PAUSEV = {};
+let portraitView = { yaw: ISO.yaw - 0.12, dx: 0, dy: 0 };
 function lookPreview() { heroView(PREV, 'lookCv', 'workshop'); }
 function pausePortrait() { heroView(PAUSEV, 'pauseCv', 'pause'); }
-/* a spinning picture of your hero in a box (the Character screen and the pause screen each keep their own) */
-function heroView(PREV, cvId, scrId) {
-  const cv = $(cvId); if (!cv) return;
-  try {
-    if (!PREV.r) {
-      PREV.r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: false }); PREV.r.setPixelRatio(1); PREV.r.setSize(84, 84, false);
-      PREV.sc = new THREE.Scene(); PREV.sc.add(new THREE.AmbientLight(0xffffff, 0.75));
-      const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(2, 4, 3); PREV.sc.add(dl);
-      PREV.cam = new THREE.OrthographicCamera(-0.85, 0.85, 1.55, -0.15, 0.1, 20); PREV.cam.position.set(0, 1.5, 4); PREV.cam.lookAt(0, 0.6, 0);
+function portraitSetup(v, cv) {
+  v.px = CRT.makePixelRenderer(cv);
+  v.scene = new THREE.Scene();
+  v.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400);
+  CRT.aimCard(v.cam, 0);
+  v.cam.updateMatrixWorld();
+  // Only the Original robot and optional head accessories use scene lights.
+  const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+  sun.position.set(2, 4, 3);
+  v.scene.add(new THREE.AmbientLight(0xffffff, 0.75), sun);
+  cv.title = 'Drag to rotate';
+  cv.addEventListener('pointerdown', e => {
+    if (!e.isPrimary) return;
+    cv.setPointerCapture(e.pointerId);
+    v.drag = e.clientX;
+  });
+  cv.addEventListener('pointermove', e => {
+    if (v.drag == null || !cv.hasPointerCapture(e.pointerId)) return;
+    portraitView.yaw += (e.clientX - v.drag) * 0.012;
+    v.drag = e.clientX;
+    v.dirty = true;
+  });
+  cv.addEventListener('lostpointercapture', () => { v.drag = null; });
+  if (window.ResizeObserver) {
+    v.observer = new ResizeObserver(() => { v.dirty = true; });
+    v.observer.observe(cv);
+  }
+}
+function portraitModel() {
+  const art = towerOn() ? TOWER : CRT;
+  const root = new THREE.Group();
+  if (CUST.design && CUST.b) {
+    const b = art.makeBody(CUST.design);
+    root.add(b.root);
+    const hat = LOOK.heads?.find(o => o?.visible);
+    if (hat) {
+      // Accessories live in game units and share geometry with the equipped hero.
+      const copy = hat.clone(), scale = CUST.b.root.scale.y;
+      copy.position.divideScalar(scale); copy.scale.divideScalar(scale);
+      root.add(copy);
     }
-    { const px = Math.max(84, Math.min(256, Math.round((cv.clientWidth || 0) / 1.6))); if (PREV.px !== px) { PREV.px = px; PREV.r.setSize(px, px, false); } }   /* more pixels when the box is big (wide screens) */
-    if (PREV.m) PREV.sc.remove(PREV.m);
-    const m = PREV.m = hero.G.clone(true);
-    m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.visible = true;
-    const b = m.children[hero.G.children.indexOf(hero.body)]; if (b) { b.visible = true; b.position.set(0, 0, 0); b.scale.set(1, 1, 1); b.rotation.set(0, 0, 0); }
-    { /* the picture shows your weapon in hand, though in play it only comes out to swing */
-      const sw = m.getObjectByName('heroSword');
-      if (sw) for (const o of sw.children) o.visible = o.name !== 'heroGun' && !CUST.hand;
-      m.traverse(o => { if (o.name === 'handRP' || o.name === 'handLP') o.visible = true; });
-    }
-    PREV.sc.add(m);
-    /* fit the camera to what shows, so the hero sits in the middle of the box whatever head piece it wears */
-    m.updateMatrixWorld(true);
-    const box = new THREE.Box3(), tmp = new THREE.Box3();
-    const shown = o => { for (let q = o; q && q !== m; q = q.parent) if (!q.visible) return false; return true; };
-    m.traverse(o => { if (o.isMesh && o.geometry && shown(o)) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); box.union(tmp); } });
-    if (!box.isEmpty()) {
-      const w = Math.max(Math.abs(box.min.x), Math.abs(box.max.x), Math.abs(box.min.z), Math.abs(box.max.z)), cy = (box.min.y + box.max.y) / 2;
-      const half = Math.max(w, (box.max.y - box.min.y) / 2) * 1.18;
-      const C = PREV.cam; C.left = -half; C.right = half; C.top = half; C.bottom = -half; C.position.set(0, cy + 2.2, 8); C.lookAt(0, cy, 0); C.updateProjectionMatrix();
-    }
-    if (!PREV.raf) {
-      const tick = () => {
-        if ($(scrId).classList.contains('hidden')) { PREV.raf = 0; return; }
-        PREV.raf = requestAnimationFrame(tick);
-        if (PREV.m) PREV.m.rotation.y = performance.now() / 1400;
-        PREV.r.render(PREV.sc, PREV.cam);
-      };
-      PREV.raf = requestAnimationFrame(tick);
-    }
-  } catch (e) { cv.style.display = 'none'; }
+    return { root, b, art, shadow: b.shadow, dispose: () => art.disposeBody(b) };
+  }
+  // Original's stock robot has no creator recipe. Its cloned meshes are borrowed.
+  const robot = hero.body.clone(true), shadow = CRT.makeDitherShadow();
+  robot.visible = true; robot.position.setScalar(0); robot.rotation.set(0, 0, 0);
+  robot.scale.setScalar(1 / hero.lookM.S);
+  const sw = robot.getObjectByName('heroSword');
+  if (sw) for (const item of sw.children) item.visible = item.name !== 'heroGun';
+  shadow.scale.set(6, 1, 5);
+  root.add(robot, shadow);
+  return { root, shadow, dispose() { shadow.geometry.dispose(); shadow.material.dispose(); } };
+}
+function fitPortrait(v, cv) {
+  const { cam, px, model } = v, w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return false;
+  // Frame the idle silhouette in camera space. Ignore the fading shadow for scale.
+  const box = new THREE.Box3(), part = new THREE.Box3(), mv = new THREE.Matrix4();
+  model.root.updateMatrixWorld(true);
+  model.root.traverseVisible(o => {
+    if (!o.isMesh || o === model.shadow) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    mv.multiplyMatrices(cam.matrixWorldInverse, o.matrixWorld);
+    box.union(part.copy(o.geometry.boundingBox).applyMatrix4(mv));
+  });
+  if (box.isEmpty()) return false;
+  const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const fit = Math.min(w / size.x, h / size.y) * 0.81;
+  const step = Math.max(1, Math.round(fit * dpr / CRT.PPU));
+  if (px.size.scale !== step || v.w !== w || v.h !== h || v.dpr !== dpr) px.resize(w, h, step / dpr);
+  v.w = w; v.h = h;
+  // Retain the creator's sampling grid, including half-pixel offsets on odd buffers.
+  const ppu = Math.min(CRT.PPU, fit * 1.06 / px.size.cssPx);
+  const left = Math.round(center.x * ppu - px.size.w / 2 - portraitView.dx) + portraitView.dx;
+  const bottom = Math.round(center.y * ppu - px.size.h / 2 - portraitView.dy) + portraitView.dy;
+  cam.left = left / ppu; cam.right = (left + px.size.w) / ppu;
+  cam.bottom = bottom / ppu; cam.top = (bottom + px.size.h) / ppu;
+  cam.updateProjectionMatrix();
+  v.dpr = dpr;
+  v.dirty = false;
+  return true;
+}
+function heroView(v, cvId, scrId) {
+  const cv = $(cvId);
+  if (!cv || !CRT || !hero.lookM) return;
+  // Workshop builds its children before showScreen, so measure on the first visible frame.
+  if (v.raf) cancelAnimationFrame(v.raf);
+  function release() {
+    if (v.model) { v.scene.remove(v.model.root); v.model.dispose(); v.model = null; }
+    v.raf = 0;
+  }
+  release();
+  function tick(now) {
+    if ($(scrId).classList.contains('hidden')) { release(); return; }
+    try {
+      if (!v.px) portraitSetup(v, cv);
+      if (!v.model) {
+        v.model = portraitModel();
+        v.scene.add(v.model.root);
+        v.px.setLine(v.model.b?.line || CRT.LINE);
+        v.start = now; v.dirty = true;
+      }
+      const { root, art, b } = v.model;
+      root.rotation.y = portraitView.yaw;
+      if (v.dpr !== Math.min(3, window.devicePixelRatio || 1)) v.dirty = true;
+      if (v.dirty) {
+        if (b) art.animateBody(b, 'idle', 0);
+        fitPortrait(v, cv);
+      }
+      if (b) art.animateBody(b, 'idle', (now - v.start) / 1000);
+      if (!v.dirty) v.px.render(v.scene, v.cam);
+      v.raf = requestAnimationFrame(tick);
+    } catch (e) { release(); console.warn('Hero portrait unavailable', e); }
+  }
+  v.raf = requestAnimationFrame(tick);
 }
 /* the hero creator screen */
 function openMaker() {
@@ -27982,7 +28066,7 @@ function openMaker() {
 function closeMaker(use) {
   if (use && CRT) {
     const s = CRT.cur();
-    if (s) { try { META.look.vc = JSON.parse(JSON.stringify(s)); LOOK.vcRev++; saveMeta(); lookApply(true); } catch (e) {} }
+    if (s) { try { portraitView = CRT.cardView; META.look.vc = JSON.parse(JSON.stringify(s)); LOOK.vcRev++; saveMeta(); lookApply(true); } catch (e) {} }
   }
   if (CRT) CRT.close();
   sfx('pick'); renderWorkshop(); showScreen('workshop');
