@@ -492,6 +492,42 @@ html.hoNoTips #hint{display:none!important}
 html.hoNoTitles #banner{display:none!important}
 html.hoTitleName #bs,html.hoTitleName #bk{display:none!important}
 html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-top:2px;font-weight:800;font-size:12px;letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #000c}html.hoNoGoalTxt #goalClock.on{display:block}#goalClock.low{color:#ff8a9a}#goalClock.done{color:#cfd6e6;letter-spacing:.5px}
+/* pick from the map (opt-in test) */
+#mapPick{background:#0b0914e0}
+#mapPick .panel{width:min(97vw,1800px);max-width:none;padding:16px 20px 18px}
+#mpkTop{display:flex;align-items:center;gap:14px;min-height:44px}#mpkTop h2{margin:0 8px 0 0;white-space:nowrap}
+#mpkSub,#mpkHp,#mpkTip{font-weight:800;font-size:15px;color:var(--dim);white-space:nowrap}#mpkHp{margin-left:auto;color:var(--gold)}#mpkTip{color:#fff}
+#mpkTop .btn{width:auto;margin:0;padding:8px 16px;font-size:14px;white-space:nowrap}
+#mpkMap{overflow-x:auto;overflow-y:hidden;margin:10px 0 12px;border-radius:16px;background:#0b0914;border:3px solid var(--line);scrollbar-width:thin;scrollbar-color:#5a4f8a transparent}
+#mpkMap>svg{display:block;margin:0 auto}
+#mpkKey{display:flex;justify-content:center;flex-wrap:wrap;gap:2px 18px;margin:-4px 0 10px;font-size:13px;font-weight:700;color:var(--dim)}#mpkKey span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}#mpkKey svg{width:17px;height:17px}
+#mpkMap .ml{fill:none;stroke:#fff;stroke-opacity:.09;stroke-width:3;stroke-linecap:round}
+#mpkMap .ml.a{stroke-opacity:.42}#mpkMap .ml.n{stroke-opacity:.95;stroke-width:4;stroke-dasharray:2 9;animation:mpkdash .7s linear infinite}#mpkMap .ml.w{stroke:var(--sun);stroke-opacity:.9;stroke-width:4}#mpkMap .ml.s{stroke:#ffd166;stroke-dasharray:7 7}
+@keyframes mpkdash{to{stroke-dashoffset:-11}}
+#mpkMap .mn{color:var(--c)}
+#mpkMap .tile{fill:#221b3d;stroke:var(--c);stroke-width:3}#mpkMap .ring{fill:none;stroke:none;stroke-width:3.5}
+#mpkMap .mn.big .tile{fill:color-mix(in srgb,var(--c) 28%,#1a1430)}
+#mpkMap .mn.dim .tile{fill:#110e1d;stroke-opacity:.25}#mpkMap .mn.dim .ic{opacity:.22}#mpkMap .mn.sec .tile{stroke-dasharray:6 4}
+#mpkMap .mn.done .tile,#mpkMap .mn.here .tile{fill:var(--c)}#mpkMap .mn.done,#mpkMap .mn.here{color:#1a1430}#mpkMap .mn.done .tile{fill:color-mix(in srgb,var(--c) 62%,#0b0914);stroke-opacity:0}
+#mpkMap .mn.opt{cursor:pointer}#mpkMap .mn.opt .ring{stroke:#fff;animation:mpkring 1.1s ease-in-out infinite}#mpkMap .mn.opt .tile{fill:color-mix(in srgb,var(--c) 34%,#1a1430)}
+#mpkMap .mn.sel .ring{stroke:var(--sun);animation:none;stroke-width:5}#mpkMap .mn.sel .tile{fill:var(--c)}#mpkMap .mn.sel{color:#1a1430}
+@keyframes mpkring{50%{stroke-opacity:.35}}
+#mpkMe{transition:transform .36s cubic-bezier(.5,0,.3,1)}#mpkMe path{fill:var(--sun);stroke:var(--line);stroke-width:2.5;stroke-linejoin:round}
+#mpkNum{pointer-events:none}#mpkNum circle{fill:#fff;stroke:var(--line);stroke-width:2.5}#mpkNum text{fill:var(--line);font:900 14px Rubik,system-ui,sans-serif;text-anchor:middle}
+#mpkCards{display:flex;justify-content:center;align-items:stretch;gap:12px;flex-wrap:wrap}
+#mpkCards .mc{flex:1 1 250px;max-width:400px;display:flex;flex-direction:column;gap:6px}
+#mpkCards .mb{display:flex;align-items:center;gap:12px;flex:1 0 auto;text-align:left;padding:12px 14px;border-radius:14px;border:3px solid var(--c);background:color-mix(in srgb,var(--c) 14%,#1a1430);color:var(--ink);font-family:inherit;cursor:pointer;touch-action:manipulation}
+#mpkCards .mb.on{background:color-mix(in srgb,var(--c) 42%,#1a1430);box-shadow:0 0 0 3px var(--sun)}#mpkCards .mb:focus-visible{outline:3px solid #fff}
+#mpkCards .ma{flex:0 0 auto;padding:7px 14px;border-color:#ff4fd8;background:#3a1638}#mpkCards .ma .mt{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}#mpkCards .ma .mt b{font-size:15px}
+#mpkCards .mk{flex:none;width:26px;height:26px;border-radius:50%;background:#fff;color:var(--line);font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center}
+#mpkCards .mi{flex:none;width:40px;height:40px;color:var(--c)}
+#mpkCards .mt b{display:block;font-size:19px;font-weight:800;line-height:1.15;color:#fff}#mpkCards .mt i{display:block;font-style:normal;font-size:14px;color:var(--dim);margin-top:2px}#mpkCards .mt em{display:inline-block;font-style:normal;font-weight:800;font-size:12px;margin-top:5px;padding:2px 8px;border-radius:7px;background:var(--sun);color:var(--line)}
+#mpkCards .lock{opacity:.55}#mpkCards .lock .mb{cursor:not-allowed}#mpkCards .no{animation:mpkno .3s}@keyframes mpkno{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+#mpkCards *,#mpkTop *{overflow-wrap:normal;word-break:normal;hyphens:none}
+#mpkNotes{margin-top:10px;font-size:13px;color:var(--dim)}#mpkNotes summary{cursor:pointer;font-weight:800}
+#mpkPill{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 64px);pointer-events:auto;width:auto;margin:0;padding:10px 22px;font-size:16px;z-index:3}#mpkPill[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){#mpkMap .ml.n,#mpkMap .mn.opt .ring{animation:none}#mpkMe{transition:none}}
+@media (max-width:760px){#mapPick .panel{padding:12px}#mpkTop{flex-wrap:wrap;gap:4px 10px}#mpkTip{display:none}#mpkKey{display:none}#mpkCards .mc{flex-basis:100%;max-width:none}#mpkCards .mb{padding:8px 12px}#mpkCards .mi{width:30px;height:30px}}
 </style>
 </head>
 <body>
@@ -513,6 +549,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
     <div id="ammo" class="hidden"></div>
     <div id="hint"></div>
     <div id="voteBar"></div>
+    <button class="btn" id="mpkPill" hidden>Map · M</button>
     <div id="stickBase"></div><div id="stickKnob"></div>
     <div id="bAttack" class="ctl big"><span id="atkLbl">ATTACK</span></div>
     <div id="bDash" class="ctl"><span>DASH</span></div>
@@ -568,6 +605,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
     </details>
     <div class="row2b"><button class="btn ghost" id="workBtn">Character</button><button class="btn ghost" id="practiceBtn">Practice</button></div>
     <div class="row2b"><button class="btn ghost" id="routeBtn">Route: Map</button><button class="btn ghost" id="pfBtn0">Personnel File</button></div>
+    <button class="btn ghost" id="mpkSwitch" hidden>Next room: Map</button>
     <p class="small" id="routeNote"></p>
     <div class="row2b"><button class="btn ghost" id="setBtn">Settings</button></div>
     <div class="row2b"><button class="btn ghost" id="soundBtn">Sound: On</button><button class="btn ghost" id="musicBtn">Music: On</button></div>
@@ -663,6 +701,16 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
     <div id="lfBody" class="cards"></div>
     <div id="lfRow"></div>
     <button class="btn" id="lfLeave">Leave</button>
+  </div>
+</div>
+
+<div id="mapPick" class="screen hidden">
+  <div class="panel">
+    <div id="mpkTop"><h2 id="mpkTitle">Where next?</h2><span id="mpkSub"></span><span id="mpkTip"></span><span id="mpkHp"></span><button class="btn ghost" id="mpkBack">Look around</button></div>
+    <div id="mpkMap"></div>
+    <div id="mpkKey"></div>
+    <div id="mpkCards"></div>
+    <details id="mpkNotes" hidden><summary>Your notes on the route</summary><span id="mpkNotesL"></span></details>
   </div>
 </div>
 
@@ -8136,10 +8184,12 @@ function enterHub(first) {
   gates.forEach((G, i) => setGate(i, false));
   g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); if (d.locked) return; setGate(i, true, d.rv || d.ot !== undefined ? riskGateColor(d) : d.kind === 'stop' ? stopColor(g.route.stops[d.stop]) : d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' || d.kind === 'final' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
   restock();
+  if (mpkHub()) mpkGates();
   g.onMat = false; g.shopHealed = false;
   buildSigns();
   secHub();   // Task 15: the Crossroads variant, a hub puzzle and a revealed side door
-  if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? (g.route.test ? 'TEST ROUTE' : 'THE RUN STARTS') : 'UTILITY CLOSET', (g.route && g.route.at < 0 ? 'Shop on the right' : 'The shady merchant is on the right') + ', then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
+  if (mpkHub()) mpkHubBanner();
+  else if (g.stage === 'merchant') banner(g.route && g.route.at < 0 ? (g.route.test ? 'TEST ROUTE' : 'THE RUN STARTS') : 'UTILITY CLOSET', (g.route && g.route.at < 0 ? 'Shop on the right' : 'The shady merchant is on the right') + ', then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'lostfound') banner('LOST & FOUND', 'Your secret found it. The counter is on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'break') banner('BREAK ROOM', 'Safe here. Rest on the mat on the right, then ' + (g.doors.length > 1 ? 'pick a door.' : 'take the door.'), 0, 3);
   else if (g.stage === 'clock') banner('TIME CLOCK', otClockText(), 0, 4);   // Task 14
@@ -8366,6 +8416,7 @@ function openRoomDoors() {
   const nd = g.nextDoors;
   if (!nd || !nd.length) return false;
   g.exitOpen = true;
+  if (mpkOn()) { mpkOffer(); return true; }   // opt-in test: the map in place of the doors
   if (g.view === 'side') { takeDoor(nd.find(d => !d.locked) || nd[0]); return true; }
   while (doorG.children.length) doorG.remove(doorG.children[0]);
   const sp = doorSpots(nd.length);
@@ -24850,6 +24901,278 @@ function mapDraw() {
   $('pmInfo').textContent = mapInfo(here) + (g.svc && g.svc.board && g.svc.board.length ? ' Bulletin Board: ' + g.svc.board.join(' ') : '') +
     (g.rl && g.rl.intel && g.rl.intel.l.length ? ' Insider Information' + (g.rl.intel.stale ? ' (read before a restructuring)' : '') + ': ' + g.rl.intel.l.join(' ') : '');   // Task 12
 }
+/* ================= PICK FROM THE MAP (opt-in test, V, Dec 23) =================
+   V's idea: once a Room is cleared, show the map and pick there, with no doors to walk to. Off for everyone unless the page is opened with
+   ?pick=map (or the test copy sets window.__bbiPickMap before this script): then the title gets a Next room: Map / Doors switch, so both ways
+   can be compared. Nothing here is remembered for the ordinary link, and with it off every door, gate and sign is exactly as it was.
+   Solo map runs only (mpkOn): shared runs vote on doors by standing in them, which has no counterpart here yet.
+     mpkOpts()    what can be picked now, from the same door list the doors use (g.nextDoors in a Room, g.doors in a hub), so every rule
+                  about which stops are on offer, stale offers, Reviews and secret exits stays the doors' own
+     mpkOffer()   a Room is over: opens the map, or waits while someone in the Room can still be walked to
+     mpkOpen()    the map screen (g.ui = 'map', which holds the game like the pick screen does)
+     mpkGo(k)     takes option k the way its door would (takeDoor in a Room, hubGo at a hub's gate)
+   Doors that are not map stops: Overtime is a second button on its Assignment (in place of the time clock's two gates), a Performance
+   Review a second button on its fight, a secret exit a dashed stop on the map, the unmarked elevator a card of its own, and a locked
+   Lounge shows its lock. A hub keeps its shop floor and one gate, which opens the map; its puzzles and side door work as before. */
+const MPK = { on: true, wait: false, t: 0, at: 0, sel: -1, opts: [], busy: false, room: -1 };
+function mpkTest() { try { return window.__bbiPickMap === true || /[?&]pick=map(&|$)/.test(location.search || ''); } catch (e) { return false; } }
+const MPK_TEST = typeof window !== 'undefined' && mpkTest();
+function mpkOn() { return MPK_TEST && MPK.on && !!mapCm() && !versus && !g.pvp && !g.practice && !WKNET.on() && !coopOn(); }
+/* a hub whose gates lead to stops (the time clock keeps its own two gates) */
+function mpkHub() { return mpkOn() && g.scene === 'hub' && g.stage !== 'clock' && !g.mwFinal && (g.doors || []).some(d => d.kind === 'stop'); }
+function mpkDoors() {
+  if (g.trans > 0 || g.doorTaken) return [];
+  if (g.scene === 'hub') return mpkHub() ? g.doors.concat(g.secDoor ? [g.secDoor] : [], g.secDoor && g.secRv ? [g.secRv] : []) : [];
+  return g.exitOpen && g.nextDoors ? g.nextDoors : [];
+}
+const MPK_ZONE = { crawl: 'Brawls', swarm: 'Collect gems', crucible: 'Fire and traps', trials: 'Deals', bullet: 'Shooting', drum: 'Move on the beat', plunge: 'Drop down', vault: 'Grab the relic' };
+const MPK_REW = { bless: ['New power', 'power'], level: ['Level up', 'level'], charm: ['Free charm', 'charm'], gold: ['8 gold', 'gold'], heart: ['Heal 30', 'heart'], mastery: ['Mastery', 'star'], gift: ['Mastery', 'star'] };
+/* one short name and one short line for a map stop. Few words on purpose */
+function mpkSay(t, S) {
+  if (t === 'stretch') return [stopZoneName(S.z).replace(/^The /, ''), S.n + ' rooms · ' + (MPK_ZONE[S.z] || '')];
+  if (t === 'mini') return [stopMiniName(S.z), 'Manager'];
+  if (t === 'boss') return [stopBossName(S.z), 'Director'];
+  if (t === 'chair') return ['The Chairman', 'Last fight'];
+  if (t === 'merchant') return ['Utility Closet', 'Shop'];
+  if (t === 'break') return ['Break Room', 'Heal and rest'];
+  if (t === 'rnd') return ['R&D', 'Change a power'];
+  if (t === 'lounge') return ['Executive Lounge', loungeOpen() ? 'One perk' : 'Needs a pass'];
+  if (t === 'mystery') return ['Mystery', 'Could be anything'];
+  if (t === 'lostfound') return ['Lost & Found', 'Swap an old pick'];
+  if (t === 'detour') return ['Vent crawl', 'One bonus room'];
+  return ['Start', ''];
+}
+const MPK_KIND = { stretch: 'stretch', mini: 'mini', main: 'boss', chairman: 'chair', merchant: 'merchant', breakroom: 'break', rnd: 'rnd', lounge: 'lounge', mystery: 'mystery', lostfound: 'lostfound', detour: 'detour', start: 'start' };
+function mpkIcon(t, z) { return t === 'stretch' || t === 'detour' ? 'z_' + z : t; }
+/* icons on a 24 by 24 grid, drawn in the current colour */
+const MPK_I = {
+  start: '<circle cx="12" cy="12" r="5" fill="currentColor"/>',
+  merchant: '<path d="M4 10h16l-1.4 10H5.4z" fill="currentColor"/><path d="M8 10V8a4 4 0 0 1 8 0v2" fill="none" stroke="currentColor" stroke-width="2.4"/>',
+  break: '<path d="M5 8h11v7a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" fill="currentColor"/><path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.5 5.500V3M12.500 5.500V3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  mystery: '<path d="M8 9a4 4 0 1 1 5.800 3.600c-1.300.7-1.800 1.300-1.800 2.900" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="19.500" r="1.900" fill="currentColor"/>',
+  rnd: '<path d="M9 3h6M10 3v6L4.800 18.200A2 2 0 0 0 6.500 21h11a2 2 0 0 0 1.700-2.800L14 9V3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"/><path d="M8 15h8l2 4H6z" fill="currentColor"/>',
+  lounge: '<path d="M6 11V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v4" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M3 11.500a2 2 0 0 1 4 0V14h10v-2.500a2 2 0 0 1 4 0V19H3z" fill="currentColor"/>',
+  mini: '<path d="M9 3h6l-1.500 4 3 9L12 21l-4.500-5 3-9z" fill="currentColor"/>',
+  boss: '<path d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500L12 17.400l-5.900 3.100 1.200-6.500L2.500 9.400l6.600-.9z" fill="currentColor"/>',
+  chair: '<path d="M3 7l4.500 4L12 4l4.500 7L21 7l-2 12H5z" fill="currentColor"/>',
+  lostfound: '<circle cx="8.500" cy="8.500" r="4.500" fill="none" stroke="currentColor" stroke-width="2.600"/><path d="M12 12l8 8M16.500 16.500l2.500-2.500" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
+  elevator: '<rect x="4" y="3" width="16" height="18" rx="1.500" fill="none" stroke="currentColor" stroke-width="2.200"/><path d="M12 3v18" stroke="currentColor" stroke-width="2"/><path d="M8 9.500l0 5M16 9.500l0 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  lock: '<rect x="5" y="10.500" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500" fill="none" stroke="currentColor" stroke-width="2.400"/>',
+  z_crawl: '<path d="M12 3a6 6 0 0 1 6 6v5l2 3H4l2-3V9a6 6 0 0 1 6-6z" fill="currentColor"/><circle cx="12" cy="19.500" r="2" fill="currentColor"/>',
+  z_swarm: '<path d="M7 4h10l4 5.500L12 21 3 9.500z" fill="currentColor"/>',
+  z_crucible: '<path d="M12.500 2.500c.8 4 5.500 5.700 5.500 11a6 6 0 0 1-12 0c0-2.800 1.500-4.300 2.600-6 .5 1.500 1 2.200 1.900 2.700.3-2.700.6-5.200 2-7.700z" fill="currentColor"/>',
+  z_trials: '<path d="M12 3v17M7 20h10M4.500 7h15" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/><path d="M4.500 7l-2.500 6.500h5zM19.500 7L17 13.500h5z" fill="currentColor"/>',
+  z_bullet: '<circle cx="12" cy="12" r="6.500" fill="none" stroke="currentColor" stroke-width="2.400"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/><circle cx="12" cy="12" r="1.800" fill="currentColor"/>',
+  z_drum: '<path d="M4 10v7c0 2 3.600 3.500 8 3.500s8-1.500 8-3.500v-7" fill="currentColor"/><ellipse cx="12" cy="10" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 3l5 5M19 3l-5 5" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>',
+  z_plunge: '<path d="M12 3v11" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M5 12l7 8.500L19 12z" fill="currentColor"/>',
+  z_vault: '<path d="M2.500 20L6 9l3.200 11zM8.800 20L12 5l3.200 15zM14.800 20L18 9l3.500 11z" fill="currentColor"/>',
+  power: '<path d="M13.500 2L5 13.500h5.500L9.500 22 19 9.500h-6z" fill="currentColor"/>',
+  level: '<path d="M12 3l7.500 8H15v4H9v-4H4.500zM9 17h6v3.500H9z" fill="currentColor"/>',
+  charm: '<path d="M12 4a5 5 0 0 1 5 5c0 3.500-5 5-5 12 0-7-5-8.500-5-12a5 5 0 0 1 5-5z" fill="currentColor"/>',
+  gold: '<circle cx="12" cy="12" r="8.500" fill="currentColor"/><path d="M12 7.500v9" stroke="#1a1430" stroke-width="2.600" stroke-linecap="round"/>',
+  heart: '<path d="M12 20.500C4 15 3 11.500 3 8.700A4.700 4.700 0 0 1 12 7a4.700 4.700 0 0 1 9 1.700c0 2.800-1 6.300-9 11.800z" fill="currentColor"/>',
+  star: '<path d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500L12 17.400l-5.900 3.100 1.200-6.500L2.500 9.400l6.600-.9z" fill="currentColor"/>'
+};
+/* what can be picked now: { d, name, sub, icon, col, id (its map node), chip, locked, alt: { d, name, sub } } */
+function mpkOpts() {
+  const out = [], R = g.route;
+  for (const d of mpkDoors()) {
+    if (d.kind === 'review') {   // beside the ordinary fight: a second button on the same card
+      const o = out.find(x => x.d.stop === d.stop && x.d.kind === 'stop' && !x.alt);
+      if (o) o.alt = { d, name: 'Performance Review', sub: 'Harder, better pay' };
+      continue;
+    }
+    if (d.kind === 'stop') {
+      const S = R.stops[d.stop], say = mpkSay(S.t, S), o = { d, id: S.id, name: say[0], sub: say[1], icon: mpkIcon(S.t, S.z), col: mapHex(stopColor(S)), locked: S.t === 'lounge' && !loungeOpen() };
+      const E = R.at >= 0 && R.stops[R.at] && Array.isArray(R.stops[R.at].sx) ? R.stops[R.at].sx.find(x => x.to === d.stop && secOpen(x.sid)) : null;
+      if (E) { o.chip = 'Secret'; if (E.form === 'shortcut') o.sub = 'Skips an Assignment, no pay'; }
+      else if (secKnownAt(S.id)) o.chip = 'Secret here';
+      if (!o.locked && otClockDue(d.stop)) o.alt = { d: Object.assign({}, d, { mpkOt: true }), name: 'Overtime', sub: 'Harder, better pay' };
+      if (o.locked) o.icon = 'lock';
+      out.push(o); continue;
+    }
+    if (d.kind === 'xmgr') { out.push({ d, name: 'Unmarked elevator', sub: 'Secret fight, then back here', icon: 'elevator', col: '#e2c8ff', chip: 'Secret' }); continue; }
+    /* the next Room of this Assignment: its reward first, since that is the choice */
+    const A = g.scene === 'area' ? curArea() : null, nm = d.kind === 'room' && A ? A.rooms[d.design].name : KINDS[d.kind] ? KINDS[d.kind].name.charAt(0) + KINDS[d.kind].name.slice(1).toLowerCase() : d.name;
+    const rw = MPK_REW[d.reward] || ['Next room', 'power'], ru = d.kind === 'room' && d.rule && d.rule.length <= 28 ? d.rule : nm;
+    out.push({ d, room: true, name: rw[0], sub: ru, icon: rw[1], col: mapHex(doorColor(d)), chip: d.bounty ? 'No damage: +1 die' : '' });
+  }
+  return out;
+}
+/* what is still worth staying in a cleared Room for, in a few words ('' when nothing) */
+function mpkPending() {
+  if (g.scene !== 'room' && g.scene !== 'area') return '';
+  const E = g.pfE;
+  if (g.roomWon === true && (g.secRes || E && !E.done && (E.kind === 'regular' || E.kind === 'disguise'))) return 'Someone is still in here.';   // who, and why, stays theirs to find out
+  if (E && !E.done && E.kind === 'mimic' && E.snatched && E.pr && !E.pr.dead) return 'It has your gold. Catch it.';
+  return '';
+}
+function mpkOffer() {
+  MPK.wait = true; MPK.t = 0.05; MPK.room = g.roomN | 0;
+  const w = mpkPending(); if (w) { MPK.t = 0; hint(w); }
+}
+/* each game step while the map waits to open: coins first come to you, then the map opens */
+function mpkTick(dt) {
+  if (!mpkOn() || !(g.exitOpen && g.nextDoors) || g.scene === 'hub' || g.trans > 0) { if (!(g.exitOpen && g.nextDoors) || g.scene === 'hub') MPK.wait = false; return; }
+  if (mpkPending()) { MPK.t = 1.6; return; }
+  MPK.t -= dt; if (MPK.t > 0) return;
+  for (const c of g.coins) if (!c.dead) { c.dead = true; earn(c.n); }   // the doors left time to walk to them
+  MPK.wait = false; hint(''); mpkOpen();
+}
+function mpkOpen(look) {
+  if (!mpkOn() || g.mode !== 'play' || g.ui || g.trans > 0 || !g.p || g.p.dead) return false;
+  MPK.opts = look ? [] : mpkOpts(); MPK.sel = -1; MPK.busy = false; MPK.at = performance.now(); MPK.wait = false;
+  g.ui = 'map'; releaseInputs(); showScreen('mapPick'); mpkDraw(); sfx('pick');
+  return true;
+}
+function mpkClose() {
+  if (g.ui !== 'map' || MPK.busy) return;
+  g.ui = null; showScreen(null); last = performance.now(); releaseInputs();
+}
+/* the flat list the number keys and arrows walk: each card, then its second button */
+function mpkFlat() { const l = []; MPK.opts.forEach((o, i) => { l.push({ i, o, d: o.d }); if (o.alt) l.push({ i, o, d: o.alt.d, alt: true }); }); return l; }
+function mpkGo(k) {
+  const f = mpkFlat()[k];
+  if (g.ui !== 'map' || g.mode !== 'play' || MPK.busy || !f || performance.now() - MPK.at < 350) return;   // the last swings of a fight must not pick for you
+  if (f.o.locked) { sfx('nope'); const c = $('mpkCards').children[f.i]; if (c) { c.classList.remove('no'); void c.offsetWidth; c.classList.add('no'); } return; }
+  MPK.busy = true; MPK.sel = k; mpkMark(); sfx('door');
+  const me = $('mpkMe'), to = f.o.id && MPK.pos && MPK.pos[f.o.id], tok = MPK.tok = {};
+  if (me && to) me.style.transform = 'translate(' + to.x + 'px,' + to.y + 'px)';
+  setTimeout(() => {
+    if (MPK.tok !== tok || g.ui !== 'map') return;   // quit in between
+    MPK.busy = false;
+    if (g.mode !== 'play') { MPK.at = 0; return; }   // paused in between: the map is still up
+    g.ui = null; showScreen(null); last = performance.now();
+    const d = f.d;
+    /* Overtime's own record is made here, as the time clock's gate makes it (otGo), so the clock has nothing left to ask */
+    if (d.kind === 'stop' && otClockDue(d.stop)) { const Rt = g.route; (Rt.ot || (Rt.ot = {}))[riskStopKey(d.stop)] = d.mpkOt ? 'on' : 'off'; MPK.ot = d.mpkOt ? d.stop : -1; } else MPK.ot = -1;
+    if (g.scene === 'hub') { if (d === g.secDoor || d === g.secRv) { g.secDoor = null; g.secRv = null; } startTrans(() => { hubGo(d); mpkOtSay(); }); }
+    else { takeDoor(d); const go = g.transAt; if (go) g.transAt = () => { go(); mpkOtSay(); }; }
+  }, to ? 420 : 160);
+}
+function mpkOtSay() {
+  const i = MPK.ot; MPK.ot = -1; if (!(i >= 0) || !otOn()) return;
+  const T = OptionalRisk.overtimeFor(g.route.stops[i].z); banner('OVERTIME · ' + T.name.toUpperCase(), T.change, 0, 3);
+}
+/* a hub in this version: its middle gate is the one way on, and it opens the map */
+function mpkGates() { gates.forEach((G, i) => setGate(i, i === 1, 0x9ffcff)); }
+function mpkHubStep() {
+  const p = g.p; if (!p || p.z >= -D - 0.35) return false;
+  p.z = -D + 0.9; p.vx = p.vz = p.kvx = p.kvz = 0; p.dashT = 0;   // back inside, so closing the map leaves you in the hub
+  return mpkOpen();
+}
+const MPK_HUB = { merchant: ['UTILITY CLOSET', 'Shop on the right.'], break: ['BREAK ROOM', 'Rest on the mat.'], lostfound: ['LOST & FOUND', 'Counter on the right.'], mystery: ['MYSTERY', 'Step on the mat.'], rnd: ['R&D', 'Lab bench on the right.'], lounge: ['EXECUTIVE LOUNGE', 'Concierge on the right.'] };
+function mpkHubBanner() { const b = MPK_HUB[g.stage] || ['', '']; banner(g.route.at < 0 ? 'THE RUN STARTS' : b[0], b[1], 0, 2.4); }
+/* a revealed secret stop stands between where it starts and where it leads, in the widest free space there */
+function mpkSpot(pos, a, b, CW, high) {
+  const x = Math.round((a.x + Math.max(b ? b.x : a.x, a.x + CW)) / 2), want = b ? (a.y + b.y) / 2 : a.y, all = Object.values(pos).filter(q => Math.abs(q.x - x) < 60);
+  let best = null;
+  for (let y = 30; y <= high - 30; y += 6) { const d = Math.min.apply(null, all.map(q => Math.hypot(q.x - x, q.y - y)).concat([62])), v = d * 4 - Math.abs(y - want) * 0.3; if (!best || v > best.v) best = { x, y, v }; }
+  return { x, y: best.y };
+}
+/* ----- drawing: start on the left, the Chairman on the right ----- */
+function mpkDraw() {
+  const cm = mapCm(); if (!cm) return;
+  const M = cm.map, run = cm.run, here = run.cur || run.at, hn = CampaignMap.nodeOf(M, here), CW = 86, LH = 74, PX = 52, rows = M.rows.length;
+  const lanes = Math.max.apply(null, M.rows.map(r => r.length)), wide = PX * 2 + CW * (rows - 1), low = Math.max(330, LH * lanes + 24), pos = {};
+  const fw = Math.max(0.72, Math.min(1.7, ($('mpkMap').clientWidth || innerWidth) / wide)), high = Math.round(Math.max(low, Math.min(low * 1.45, innerHeight * 0.56 / fw)));   // a tall window spreads the lanes
+  M.rows.forEach((row, i) => row.forEach((id, k) => { pos[id] = { x: PX + i * CW, y: Math.round(high * (k + 1) / (row.length + 1)) }; }));
+  const open = M.sx && run.sx ? run.sx.open : [], shown = [], N = {};
+  for (const id in M.nodes) N[id] = M.nodes[id];
+  if (M.sx) for (const id in M.sx.nodes) { const n = M.sx.nodes[id]; if (open.indexOf(n.sid) < 0) continue; pos[id] = mpkSpot(pos, pos[n.host] || pos[M.start], pos[n.next[0]], CW, high); N[id] = n; shown.push(id); }
+  MPK.pos = pos; MPK.N = N; MPK.here = here;
+  const done = new Set(run.done), walked = new Set(); { let prev = M.start; for (const id of run.done.concat(run.cur ? [run.cur] : [])) { walked.add(prev + '>' + id); prev = id; } }
+  const curve = (a, b) => { const m = (b.x - a.x) * 0.45; return 'M' + a.x + ' ' + a.y + 'C' + (a.x + m) + ' ' + a.y + ' ' + (b.x - m) + ' ' + b.y + ' ' + b.x + ' ' + b.y; };
+  let L = '', T = '';
+  const link = (f, t, sec) => { if (pos[f] && pos[t]) L += '<path class="ml' + (walked.has(f + '>' + t) ? ' w' : '') + (sec ? ' s' : '') + '" data-f="' + f + '" data-t="' + t + '" d="' + curve(pos[f], pos[t]) + '"/>'; };
+  for (const id in M.nodes) for (const t of M.nodes[id].next) link(id, t);
+  if (M.sx) for (const e of M.sx.edges) if (open.indexOf(e.sid) >= 0) link(e.from, e.to, true);
+  for (const id of shown) for (const t of M.sx.nodes[id].next) link(id, t, true);
+  for (const id in pos) {
+    const n0 = N[id], rz = run.sx && run.sx.repl && run.sx.repl[id], n = rz ? Object.assign({}, n0, { zone: rz }) : n0, big = n.kind === 'mini' || n.kind === 'main' || n.kind === 'chairman', t = MPK_KIND[n.kind] || 'start';
+    const r = n.kind === 'chairman' ? 31 : big ? 27 : n.kind === 'start' ? 14 : 22, p = pos[id], col = mapLook(n).color, s = r * 1.24;
+    T += '<g class="mn' + (big ? ' big' : '') + (done.has(id) ? ' done' : '') + (id === here ? ' here' : '') + (shown.indexOf(id) >= 0 ? ' sec' : '') + '" data-id="' + id + '" style="--c:' + col + '" transform="translate(' + p.x + ' ' + p.y + ')">' +
+      '<rect class="ring" x="' + (-r - 6) + '" y="' + (-r - 6) + '" width="' + (2 * r + 12) + '" height="' + (2 * r + 12) + '" rx="' + (big ? 15 : 13) + '"/>' +
+      '<rect class="tile" x="' + -r + '" y="' + -r + '" width="' + 2 * r + '" height="' + 2 * r + '" rx="' + (n.kind === 'start' ? r : 10) + '"/>' +
+      '<svg class="ic" x="' + -s / 2 + '" y="' + -s / 2 + '" width="' + s + '" height="' + s + '" viewBox="0 0 24 24">' + (MPK_I[mpkIcon(t, n.zone)] || MPK_I.start) + '</svg></g>';
+  }
+  const hp = pos[here] || pos[M.start];
+  $('mpkMap').innerHTML = '<svg viewBox="0 0 ' + wide + ' ' + high + '" width="' + wide + '" height="' + high + '" xmlns="http://www.w3.org/2000/svg"><g>' + L + '</g><g>' + T + '</g><g id="mpkNum"></g>' +
+    '<g id="mpkMe" style="transform:translate(' + hp.x + 'px,' + hp.y + 'px)"><path d="M0 ' + -((hn && FIGHTK[hn.kind] ? 27 : hn && hn.kind === 'start' ? 14 : 22) + 5) + 'l-9 -13h18z"/></g></svg>';
+  const S = curStop(), inA = S && S.t === 'stretch' && run.cur, rm = inA ? (S.z === CRAWL ? g.step | 0 : g.areaStep | 0) + 1 : 0, look = !MPK.opts.length;
+  $('mpkTitle').textContent = look ? 'Your map' : inA && MPK.opts[0].room ? 'Next room' : 'Where next?';
+  $('mpkSub').textContent = inA && (look || MPK.opts[0].room) ? stopZoneName(S.z).replace(/^The /, '') + ' · room ' + rm + ' of ' + S.n + (look ? '' : ' done') : '';
+  $('mpkHp').textContent = 'HP ' + Math.max(0, Math.ceil(g.p.hp)) + '/' + Math.round(g.p.maxHp) + ' · ' + g.gold + ' gold';
+  $('mpkBack').textContent = g.scene === 'hub' || look ? 'Back' : 'Look around';
+  const E = pauseEsc; let k = 0;
+  $('mpkCards').innerHTML = MPK.opts.map((o, i) => {
+    const a = k++, b = o.alt ? k++ : -1;
+    return '<div class="mc' + (o.locked ? ' lock' : '') + '" style="--c:' + o.col + '"><button type="button" class="mb" data-k="' + a + '"><span class="mk">' + (a + 1) + '</span><svg class="mi" viewBox="0 0 24 24">' + (MPK_I[o.icon] || '') + '</svg><span class="mt"><b>' + E(o.name) + '</b><i>' + E(o.sub) + '</i>' + (o.chip ? '<em>' + E(o.chip) + '</em>' : '') + '</span></button>' +
+      (o.alt ? '<button type="button" class="mb ma" data-k="' + b + '"><span class="mk">' + (b + 1) + '</span><span class="mt"><b>' + E(o.alt.name) + '</b><i>' + E(o.alt.sub) + '</i></span></button>' : '') + '</div>';
+  }).join('');
+  let num = ''; k = 0;
+  MPK.opts.forEach(o => { const p = o.id && pos[o.id], a = k++; if (o.alt) k++; if (p) { const r = FIGHTK[N[o.id].kind] ? 27 : 22; num += '<g transform="translate(' + (p.x - r) + ' ' + (p.y - r) + ')"><circle r="11"/><text y="5">' + (a + 1) + '</text></g>'; } });
+  $('mpkNum').innerHTML = num;
+  const notes = (g.svc && g.svc.board && g.svc.board.length ? g.svc.board : []).concat(g.rl && g.rl.intel && g.rl.intel.l.length ? g.rl.intel.l : []);
+  $('mpkNotes').hidden = !notes.length; $('mpkNotesL').textContent = notes.join(' ');
+  $('mpkTip').textContent = '';
+  MPK.dim = [wide, high]; mpkMark(); mpkFit(); mpkCentre(here);
+}
+const FIGHTK = { mini: 1, main: 1, chairman: 1 };
+/* as big as the window allows: the whole map when its stops stay readable, else it scrolls sideways */
+function mpkFit() {
+  const sc = $('mpkMap'), v = sc.firstChild, D2 = MPK.dim; if (!v || !D2 || !sc.clientWidth) return;
+  const f = Math.max(0.72, Math.min(sc.clientWidth / D2[0], Math.max(240, innerHeight * 0.58) / D2[1], 1.7));
+  v.style.width = Math.floor(D2[0] * f) + 'px'; v.style.height = Math.floor(D2[1] * f) + 'px'; MPK.f = f;
+}
+function mpkCentre(id) { const p = MPK.pos[id]; if (p) $('mpkMap').scrollLeft = Math.max(0, p.x * (MPK.f || 1) - $('mpkMap').clientWidth * 0.3); }
+/* what is lit: the stops still ahead, or, with a choice under the pointer, only where that choice can lead */
+function mpkMark() {
+  const N = MPK.N; if (!N) return;
+  const f = MPK.sel >= 0 ? mpkFlat()[MPK.sel] : null, ids = MPK.opts.map(o => o.id).filter(Boolean), ahead = new Set();
+  const from = f && f.o.id ? [f.o.id] : ids.length ? ids : [MPK.here], todo = from.slice();
+  while (todo.length) { const id = todo.pop(); if (ahead.has(id) || !N[id]) continue; ahead.add(id); for (const t of N[id].next) todo.push(t); }
+  $('mpkMap').querySelectorAll('.mn').forEach(el => { const id = el.getAttribute('data-id'); el.classList.toggle('opt', ids.indexOf(id) >= 0); el.classList.toggle('sel', !!f && f.o.id === id); el.classList.toggle('dim', !ahead.has(id) && !el.classList.contains('done') && id !== MPK.here && !(ids.indexOf(id) >= 0)); });
+  $('mpkMap').querySelectorAll('.ml').forEach(el => { const a = el.getAttribute('data-f'), b = el.getAttribute('data-t'), first = a === MPK.here && from.indexOf(b) >= 0 && ids.indexOf(b) >= 0; el.classList.toggle('a', (ahead.has(a) && ahead.has(b)) || first); el.classList.toggle('n', first); });
+  [].forEach.call($('mpkCards').querySelectorAll('.mb'), el => el.classList.toggle('on', +el.getAttribute('data-k') === MPK.sel));
+}
+function mpkSel(k) { if (MPK.busy || k === MPK.sel) return; MPK.sel = k; mpkMark(); }
+function mpkKey(c, e) {
+  e.preventDefault(); if (MPK.busy) return;
+  const n = mpkFlat().length, m = /^(?:Digit|Numpad)([1-9])$/.exec(c);
+  if (c === 'KeyM') { mpkClose(); return; }
+  if (e.repeat || !n) return;
+  if (m) { if (+m[1] <= n) mpkGo(+m[1] - 1); return; }
+  if (c === 'ArrowRight' || c === 'ArrowDown' || c === 'KeyD' || c === 'KeyS') mpkSel((MPK.sel + 1) % n);
+  else if (c === 'ArrowLeft' || c === 'ArrowUp' || c === 'KeyA' || c === 'KeyW') mpkSel(MPK.sel <= 0 ? n - 1 : MPK.sel - 1);
+  else if (c === 'Enter' || c === 'Space') { if (MPK.sel >= 0) mpkGo(MPK.sel); else if (n === 1) mpkGo(0); }
+}
+/* the Map button over the game, whenever the map can be opened and is not */
+function mpkPill() {
+  const b = $('mpkPill'); if (!b) return;
+  const on = mpkOn() && g.mode === 'play' && !g.ui && !(g.trans > 0) && !MPK.wait && mpkDoors().length > 0 || (MPK.wait && mpkOn() && !g.ui && !!mpkPending());
+  if (b.hidden === on) b.hidden = !on;
+}
+if (MPK_TEST) {
+  const at = e => { const q = e.target.closest && e.target.closest('.mb'); return q ? +q.getAttribute('data-k') : -1; };
+  const nodeOpt = e => { const q = e.target.closest && e.target.closest('.mn'); if (!q) return -1; const id = q.getAttribute('data-id'); return mpkFlat().findIndex(f => f.o.id === id); };
+  $('mpkCards').addEventListener('click', e => { const k = at(e); if (k >= 0) mpkGo(k); });
+  $('mpkCards').addEventListener('pointerover', e => { if (e.pointerType !== 'touch') { const k = at(e); if (k >= 0) mpkSel(k); } });
+  $('mpkCards').addEventListener('pointerleave', () => mpkSel(-1));
+  $('mpkMap').addEventListener('click', e => { const k = nodeOpt(e); if (k >= 0) mpkGo(k); });
+  $('mpkMap').addEventListener('pointerover', e => {
+    const q = e.target.closest && e.target.closest('.mn'), tip = $('mpkTip'); if (!q) { tip.textContent = ''; if (e.pointerType !== 'touch') mpkSel(-1); return; }
+    const n = MPK.N[q.getAttribute('data-id')], cm = mapCm(), rz = cm && cm.run.sx && cm.run.sx.repl && cm.run.sx.repl[n.id], s = mpkSay(MPK_KIND[n.kind], { z: rz || n.zone || n.boss, n: n.len });
+    tip.textContent = s[0] + (s[1] ? ' · ' + s[1] : ''); mpkSel(nodeOpt(e));
+  });
+  $('mpkMap').addEventListener('pointerleave', () => { $('mpkTip').textContent = ''; mpkSel(-1); });
+  $('mpkBack').addEventListener('click', mpkClose);
+  addEventListener('resize', () => { if (g.ui === 'map') { mpkFit(); mpkCentre(MPK.here); } });
+  $('mpkKey').innerHTML = [['mini', 'Manager', '#ff6b6b'], ['boss', 'Director', '#ffd166'], ['merchant', 'Shop', '#7ef2c0'], ['break', 'Rest', '#9fd8ff'], ['mystery', 'Mystery', '#d9a8ff'], ['rnd', 'Lab', '#b98cff'], ['lounge', 'Lounge', '#e8c66a']].map(k => '<span><svg viewBox="0 0 24 24" style="color:' + k[2] + '">' + MPK_I[k[0]] + '</svg>' + k[1] + '</span>').join('');
+  $('mpkPill').addEventListener('click', () => { if (g.scene !== 'hub' && MPK.wait) MPK.wait = false; mpkOpen(); });
+  const sw = $('mpkSwitch'), say = () => { sw.textContent = 'Next room: ' + (MPK.on ? 'Map' : 'Doors'); };
+  sw.hidden = false; say(); sw.addEventListener('click', () => { MPK.on = !MPK.on; say(); sfx('pick'); });
+}
 /* ================= SECRETS, SHORTCUTS AND THE CROSSROADS (Task 15 of BBI-Claude-Tasks-10-18.md, BBI-Planning-3-Handoff.md 15) =================
    The rules are CampaignSecrets (secrets.js, above). A map run's map carries the secret overlay (map.sx) and its run keeps what was
    revealed (run.sx: open, skipped, repl); both travel inside g.route.cm, so co-op twins and saves keep them. Here the game side:
@@ -36207,6 +36530,7 @@ function routeDoorsAgain() {
     gates.forEach((G, i) => setGate(i, false));
     g.doors.forEach(d => { if (!d.locked) setGate(GATE_X.indexOf(d.x), true, d.rv ? riskGateColor(d) : stopColor(R.stops[d.stop])); });
   }
+  if (mpkHub()) mpkGates();
   enterHubDress();   // the signs and the side door (secSideDoor) are drawn again from the new offer
 }
 /* Preferential Treatment at a Closet: one exclusive charm, the rarest eligible, at the privilege's price; set aside before anything else */
@@ -36803,7 +37127,8 @@ function clearSigns() { $('signs').innerHTML = ''; $('cues').innerHTML = ''; g.s
 function buildSigns() {
   clearSigns();
   const box = $('signs');
-  for (const d of g.doors) {
+  if (mpkHub()) { const el = document.createElement('div'); el.className = 'sign'; el.style.borderColor = '#9ffcff'; el.innerHTML = '<b>MAP</b>'; box.appendChild(el); g.signs.push({ el, x: GATE_X[1], y: 0.05, z: -D + 1.25, gate: true }); }
+  else for (const d of g.doors) {
     const el = document.createElement('div');
     el.className = 'sign ' + d.kind;
     if (d.kind === 'boss') el.innerHTML = '<b>THE BELFRY KEEPER</b><span class="tg">Guard, then light, then a storm</span>';
@@ -36841,6 +37166,8 @@ function update(dt) {
     return;
   }
   runAuto();   // Task 17: a hub's checkpoint, every few seconds
+  if (g.ui) return;
+  if (MPK.wait) mpkTick(dt);
   if (g.ui) return;
   if (g.hitstop > 0) { g.hitstop -= dt; return; }
   const p = g.p;
@@ -36886,6 +37213,7 @@ function update(dt) {
       if (door) { startTrans(() => hubGo(door)); if (g.trans > 0) g.vote = null; }
       return;
     }
+    if (mpkHub()) { mpkHubStep(); return; }
     const mv = moverP();
     if (mv.z < -D - 0.6 && !g.mwFinal) {
       let gi = -1;
@@ -37026,6 +37354,7 @@ function buffList(p) {
   return bf;
 }
 function updateHud() {
+  if (MPK_TEST) mpkPill();
   const p = g.p; if (!p) return;
   miniHud(p);
   { const vt = voteText(); setHud('voteBar', vt, el => { el.textContent = vt; el.classList.toggle('on', !!vt); }); voteSpot(); }
@@ -37083,7 +37412,7 @@ function updateHud() {
   if (g.trans > 0) fo = g.trans > 0.35 ? (0.7 - g.trans) / 0.35 : g.trans / 0.35;
   $('fade').style.opacity = clamp(fo, 0, 1).toFixed(2);
 }
-function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'personnel', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'mapPick', 'personnel', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function startGame(level) {
   runClear();   // Task 17: a new run replaces any saved one
   showScreen(null);
@@ -37222,7 +37551,7 @@ function pauseGame() {
 function resumeGame() {
   if (g.mode !== 'pause') return;
   g.mode = 'play';
-  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : g.ui === 'break' ? 'breakroom' : g.ui === 'lf' ? 'lostfound' : g.ui === 'rnd' ? 'rnd' : g.ui === 'lounge' ? 'lounge' : g.ui === 'mys' ? 'mystery' : g.ui === 'pf' ? 'personnel' : g.wgOffer ? 'wager' : null);   // Task 14: a Wager's cards come back after a pause
+  showScreen(g.ui === 'pick' ? 'pick' : g.ui === 'shop' ? 'shop' : g.ui === 'break' ? 'breakroom' : g.ui === 'lf' ? 'lostfound' : g.ui === 'rnd' ? 'rnd' : g.ui === 'lounge' ? 'lounge' : g.ui === 'mys' ? 'mystery' : g.ui === 'map' ? 'mapPick' : g.ui === 'pf' ? 'personnel' : g.wgOffer ? 'wager' : null);   // Task 14: a Wager's cards come back after a pause
   last = performance.now();
 }
 function endRun(win) {
@@ -37273,9 +37602,11 @@ document.addEventListener('keydown', e => {
     if (g.ui === 'lounge' && g.mode === 'play') { loungeBack(); e.preventDefault(); return; }
     if (g.ui === 'lf' && g.mode === 'play') { lostFoundLeave(); e.preventDefault(); return; }
     if (g.ui === 'mys' && g.mode === 'play') { leaveMystery(); e.preventDefault(); return; }
+    if (g.ui === 'map' && g.mode === 'play' && c === 'Escape') { mpkClose(); e.preventDefault(); return; }
     if (g.mode === 'play') pauseGame(); else if (g.mode === 'pause') resumeGame();
     e.preventDefault(); return;
   }
+  if (c === 'KeyM' && g.mode === 'play' && !g.ui && mpkOn() && !kbAny(c)) { MPK.wait = false; mpkOpen(!mpkDoors().length); e.preventDefault(); return; }
   if (c === 'KeyM' && g.mode === 'play' && !g.ui && mapCm() && !kbAny(c)) { pauseGame(); e.preventDefault(); return; }   // Task 6: the map
   if (g.mode !== 'play') return;
   if (g.ui === 'pick') {
@@ -37288,6 +37619,7 @@ document.addEventListener('keydown', e => {
   if (g.ui === 'rnd' || g.ui === 'lounge') { const m = /^(?:Digit|Numpad)([1-9])$/.exec(c); if (m) { const b = $(g.ui === 'rnd' ? 'rdBody' : 'lgBody').children[+m[1] - 1]; if (b && b.tagName === 'BUTTON' && !b.disabled) b.click(); } return; }
   if (wgMine() && (!g.ui || g.ui === 'wager')) { const O = wgMine(), m = /^(?:Digit|Numpad)([123])$/.exec(c); if (m && O.list[+m[1] - 1]) wgPick(O.list[+m[1] - 1].id); else if (c === 'Enter') { if (O.sel.length) wgTake(O.sel.slice()); else wgDecline(); } return; }   // Task 14 (Task 17: your own offer)
   if (g.ui === 'lf') return;
+  if (g.ui === 'map') { mpkKey(c, e); return; }
   if (g.ui === 'mys') { const m = /^(?:Digit|Numpad)([1-5])$/.exec(c); if (m) mysKey(+m[1] - 1); else if (c === 'Enter') leaveMystery(); return; }
   if (kbAny(c)) e.preventDefault();
   if (!e.repeat) kbPress(c);
