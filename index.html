@@ -1763,7 +1763,7 @@ function viewSave() { try { localStorage.setItem('bbi_view', JSON.stringify(VIEW
 function pixSize(w, h) {
   const dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(Math.min(w, h) * dpr / VIEW_PX[VIEW.px]));
   PIX.bw = Math.max(64, Math.floor(w * dpr / k)); PIX.bh = Math.max(64, Math.floor(h * dpr / k));
-  PIX.ppu = Math.min(PIX.bw / VIEW_ZM[VIEW.zoom][0], PIX.bh / VIEW_ZM[VIEW.zoom][1]);
+  PIX.ppu = Math.min(PIX.bw / VIEW_ZM[VIEW.zoom][0], PIX.bh / VIEW_ZM[VIEW.zoom][1]) / (BR ? BR.view : 1);
   renderer.setSize(PIX.bw, PIX.bh, false);
   const el = renderer.domElement; el.style.width = (PIX.bw * k / dpr) + 'px'; el.style.height = (PIX.bh * k / dpr) + 'px';
   if (typeof renderer.setRenderTarget !== 'function') return;   /* the test stub has no real renderer */
@@ -3254,6 +3254,7 @@ function updateProps(dt) {
 /* scatter cover across a room, keeping the middle and the door lane open */
 function coverLayout(n, opts) {
   opts = opts || {};
+  if (BR) n = Math.round(n * BR.cover);
   const spots = [];
   for (let k = 0; k < 300 && spots.length < n; k++) {
     const x = rnd(-W + 1.6, W - 1.6), z = rnd(-D + 2.0, D - 2.6);
@@ -3290,6 +3291,105 @@ const SHAPE_STYLE = {
   plunge:   { blob: 'round', nb: [2, 4], rb: [1.4, 2.4], hall: 'wiggle', hw: [2, 3], smooth: 2, rough: 0.06, drop: 0 }     // the bottom pool: a soft cave, no open edges
 };
 const ROOM_GROW = 1.3;   /* a shaped room is this much bigger each way; the camera follows you round it */
+/* ----- bigger rooms, a play-test (V, Dec 23): ?rooms=2 and ?rooms=4 play a short solo run of The Crawl with two and four times the
+   floor, ?rooms=1 plays the same run at today's size, and a small bar on that page switches between them. With no such address BR is
+   always null and every line below that reads it does what it did before. Only The Crawl's fights and the hub grow so far, solo only.
+     k       each side is this much longer (the floor grows by its square)
+     view    the camera shows this much more each way
+     foes    wave budget; cap: how many more may be alive when the next wave comes
+     time    seconds for Brawl and Storm; hold: seconds for Hold; holdR: the light's size
+     packs   groups a wave arrives in; near, far: how far from the hero a group lands
+     cover, led, pits, low, blobs, hall: more of what fills and shapes a room (hall: how much wider its passages are)
+     mid     a boss room's open middle, against today's
+     hurry   how much faster a foe walks while it is more than 7 away; the hero walks a quarter faster while no foe is within 8
+     posts   more pillars for the Belfry Keeper to run into */
+const BIG = {
+  2: { k: Math.SQRT2, view: 1.15, foes: 1.3, cap: 1, time: 60, hold: 50, holdR: 1.6, packs: 1, near: 6, far: 11.5, cover: 1.8, led: 2, pits: 1, low: 1, blobs: 1, hall: 1, mid: 1.15, hurry: 1.5, posts: [[-7.5, -1], [7.5, -1]] },
+  4: { k: 2, view: 1.3, foes: 1.5, cap: 2, time: 80, hold: 60, holdR: 1.8, packs: 2, near: 9, far: 17, cover: 3.2, led: 5, pits: 3, low: 3, blobs: 3, hall: 2, mid: 1.35, hurry: 1.8, posts: [[-8.4, -1], [8.4, -1], [-6, -10.4], [6, -10.4], [0, -11.5]] }
+};
+const bigAsk = (() => { const m = /[?&]rooms=([124])(?:&|$)/.exec((typeof location !== 'undefined' && location.search) || ''); return m ? +m[1] : +window.__bbiRooms || 0; })();
+let bigN = bigAsk, BR = null, bigLast = null;
+function bigSet() { BR = bigN > 1 && !versus && !g.pvp && !g.rsOn && !coopOn() && !WKNET.on() ? BIG[bigN] || null : null; }
+function bigCalm() { return !!BR && !g.enemies.some(e => !e.dead && Math.abs(e.x - g.p.x) < 8 && Math.abs(e.z - g.p.z) < 8); }
+function bigK() { return BR ? BR.k : 1; }
+function roomLimit() { return BR ? BR.time : TUNE.clearTime; }
+/* a straight walk from one spot to another with no wall, gap or ledge on it */
+function walkLine(x0, z0, x1, z1) {
+  const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.6);
+  for (let i = 1; i < n; i++) if (shapeHit(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, 0.35)) return false;
+  return true;
+}
+/* a spot at a set distance from the hero: open floor, a straight way to the hero where there is one, and away from the last few used */
+function bigSpot(near, far, clear, avoid) {
+  const p = g.p; let best = null, bs = -1e9;
+  for (let k = 0; k < 60; k++) {
+    const a = rnd(0, Math.PI * 2), d = rnd(near, far), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
+    if (Math.abs(x) > W - 1 || Math.abs(z) > D - 1.2 || shapeHit(x, z, clear)) continue;
+    let s = R() * 2 + (walkLine(x, z, p.x, p.z) ? 6 : 0);
+    if (avoid && avoid.length) s += Math.min(12, ...avoid.map(q => Math.hypot(q[0] - x, q[1] - z))) * 0.6;
+    if (s > bs) { bs = s; best = [x, z]; }
+  }
+  return best || shapeSpot(clamp(p.x, -W + 1, W - 1), clamp(p.z - near, -D + 1, D - 1.2), clear);
+}
+/* a wave lands in groups you walk to, each in a part of the room the last ones did not use */
+function bigWave(list) {
+  const packs = Math.min(BR.packs, Math.max(1, Math.floor(list.length / 2)));
+  if (!bigLast) bigLast = [];
+  const at = []; bigLast.push([g.p.x, g.p.z]);
+  for (let i = 0; i < packs; i++) { const c = bigSpot(BR.near, BR.far, 1.1, at.concat(bigLast)); at.push(c); }
+  bigLast = bigLast.concat(at);
+  list.forEach((t, i) => {
+    const c = at[i % packs]; let s = c;
+    for (let k = 0; k < 24; k++) {
+      const a = rnd(0, Math.PI * 2), d = rnd(0, 1.2 + k * 0.1), x = c[0] + Math.sin(a) * d, z = c[1] + Math.cos(a) * d;
+      if (Math.abs(x) > W - 0.8 || Math.abs(z) > D - 1.2 || shapeHit(x, z, 0.6) || Math.hypot(x - g.p.x, z - g.p.z) < 4) continue;
+      if (g.enemies.some(e => !e.dead && Math.hypot(x - e.x, z - e.z) < 1.3)) continue;
+      s = [x, z]; break;
+    }
+    spawnEnemy(t, s[0], s[1], 0.7 + i * 0.12);
+  });
+}
+/* arrows round the hero toward foes (red) and the Hold light (green) that are off this screen. Drawing only */
+const bigArrows = { g: null, list: [] };
+function bigPoint(on) {
+  const B = bigArrows;
+  if (!on || !BR) { if (B.g) B.g.visible = false; return; }
+  if (!B.g) {
+    B.g = new THREE.Group(); B.g.userData.nonet = true; scene.add(B.g);
+    const s = new THREE.Shape(); s.moveTo(-0.32, 0); s.lineTo(0, 0.54); s.lineTo(0.32, 0); s.lineTo(0, 0.14); s.lineTo(-0.32, 0);
+    const gm = new THREE.ShapeGeometry(s).rotateX(Math.PI / 2);
+    for (let i = 0; i < 5; i++) { const mt = basic(i ? 0xff3b3b : 0x7dffb0); mt.side = THREE.DoubleSide; mt.depthTest = false; mt.transparent = true; const m = new THREE.Mesh(gm, mt); m.renderOrder = 9; B.g.add(m); B.list.push(m); }
+  }
+  B.g.visible = true;
+  const p = g.me || g.p, hw = innerWidth, hh = innerHeight, off = (x, z) => { project(x, 0.5, z, scr); return scr.x < 0 || scr.y < 0 || scr.x > hw || scr.y > hh; };
+  const put = (m, t) => { m.visible = !!t; if (!t) return; const a = Math.atan2(t[0] - p.x, t[1] - p.z), y = p.gyR || 0; m.position.set(p.x + Math.sin(a) * 1.25, y + 0.06, p.z + Math.cos(a) * 1.25); m.rotation.y = a; };
+  const z = g.zone && !g.zone.off && !g.roomDone ? g.zone : null;
+  put(B.list[0], z && off(z.x, z.z) ? [z.x, z.z] : null);
+  const far = g.enemies.filter(e => !e.dead && !(e.spawnT > 0) && off(e.x, e.z)).map(e => [e.x, e.z, Math.hypot(e.x - p.x, e.z - p.z)]).sort((a, b) => a[2] - b[2]);
+  const used = [];
+  for (const f of far) { const a = Math.atan2(f[0] - p.x, f[1] - p.z); if (used.length < 4 && !used.some(u => Math.abs(angDiff(u[3], a)) < 0.35)) used.push([f[0], f[1], f[2], a]); }
+  for (let i = 1; i < 5; i++) put(B.list[i], used[i - 1]);
+}
+/* the test run: a hub, three Rooms, the Haymaker, a shop and the Belfry Keeper, at the strength of a run's first zones */
+function bigRoute() {
+  return { stops: [{ t: 'stretch', z: 'crawl', n: 3 }, { t: 'mini', z: 'crawl' }, { t: 'merchant' }, { t: 'boss', z: 'crawl' }], len: 8, test: true };
+}
+function bigBar() {
+  if (!bigAsk || document.getElementById('bigBar')) return;
+  const b = document.createElement('div'); b.id = 'bigBar';
+  b.style.cssText = 'position:fixed;right:10px;top:10px;z-index:60;display:flex;gap:6px;align-items:center;font:600 13px/1 Rubik,system-ui,sans-serif;color:#fff;background:#0b0914d9;border:1px solid #ffffff44;border-radius:10px;padding:6px 8px;pointer-events:auto';
+  const t = document.createElement('span'); t.textContent = 'Floor'; b.appendChild(t);
+  const bs = [1, 2, 4].map(n => {
+    const q = document.createElement('button'); q.type = 'button'; q.textContent = n === 1 ? 'Today' : n + 'x';
+    q.title = n === 1 ? "Restart The Crawl at today's size" : 'Restart The Crawl with ' + n + ' times the floor';
+    q.style.cssText = 'font:inherit;color:#fff;border:1px solid #ffffff55;border-radius:7px;padding:7px 10px;cursor:pointer;background:none';
+    q.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); q.blur(); bigN = n; show(); if (g.mode === 'play' || g.mode === 'pause') { toMenu(); } startGame(1); });
+    b.appendChild(q); return [n, q];
+  });
+  const show = () => bs.forEach(([n, q]) => { q.style.background = n === bigN ? '#18716c' : 'none'; });
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart']) b.addEventListener(ev, e => e.stopPropagation());
+  show(); document.body.appendChild(b);
+}
 function shapeGrow(nx, nz, prot, st, extra) {
   const F = new Uint8Array(nx * nz), sc = Math.sqrt(nx * nz) / 15;
   const set = (i, j) => { if (i >= 0 && j >= 0 && i < nx && j < nz) F[i + j * nx] = 1; };
@@ -3329,7 +3429,7 @@ function shapeGrow(nx, nz, prot, st, extra) {
       paint(b[0], b[1], w);
     }
   };
-  const hw = () => rri(st.hw[0], st.hw[1]);
+  const hw = () => rri(st.hw[0], st.hw[1]) + (BR ? BR.hall : 0);
   /* the anchors: the start at the bottom, the middle, and every patch the room keeps open */
   const anchors = [];
   const link = (p, rx, ry, kind) => {
@@ -3358,7 +3458,7 @@ function shapeGrow(nx, nz, prot, st, extra) {
     if (rep) { let best = anchors[0], bd = 1e9; for (const q of anchors) { const d = Math.hypot(q[0] - rep[0], q[1] - rep[1]); if (d < bd) { bd = d; best = q; } } hall(best, rep, hw()); }
   }
   /* then the room's own growth: blobs of its zone's kind, each joined to the nearest one already there */
-  const nb = rri(st.nb[0], st.nb[1]) + (extra || 0);
+  const nb = rri(st.nb[0], st.nb[1]) + (extra || 0) + (BR ? BR.blobs : 0);
   for (let n = 0; n < nb; n++) {
     const r = rnd(st.rb[0], st.rb[1]) * sc, asp = rnd(0.6, 1.5);
     link([rnd(1.5, nx - 1.5), rnd(1.5, nz - 1.5)], r * Math.sqrt(asp), r / Math.sqrt(asp));
@@ -3483,9 +3583,9 @@ function roomLedges() {
     for (const pr of g.props) if (!pr.dead && !pr.shape && propOverlap(pr, cx(i), cz(j), hr)) { busy[q] = 1; break; }
   }
   { const TP = g.tvPlan; if (TP) for (const c of (TP.stand ? [TP.stand] : []).concat(TP.cut, TP.hot)) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const u = c[0] + a, w = c[1] + b; if (u >= 0 && w >= 0 && u < nx && w < nz) busy[u + w * nx] = 1; } }
-  const want = N < 200 ? rri(1, 2) : N < 340 ? rri(2, 3) : rri(2, 4);
+  const want = (N < 200 ? rri(1, 2) : N < 340 ? rri(2, 3) : rri(2, 4)) + (BR ? BR.led : 0);
   let placed = 0;
-  for (let k = 0; k < 90 && placed < want; k++) {
+  for (let k = 0; k < (BR ? 260 : 90) && placed < want; k++) {
     const w = rri(2, 3), d = rri(2, 3), i0 = rri(1, Math.max(1, nx - 1 - w)), j0 = rri(1, Math.max(1, nz - 1 - d)), cells = [];
     for (let a = 0; a < w; a++) for (let b = 0; b < d; b++) cells.push([i0 + a, j0 + b]);
     if (rr() < 0.35) {   // an L: an arm of two more cells off one side
@@ -3598,7 +3698,7 @@ function shapeKeepNear(pts, m) {
 }
 /* boss and mini boss rooms grow their shape too: the middle stays wide open for charges, slams and circles, and so do the given spots [x, z, r] */
 function bossKeep(keep, pts) {
-  const rx = W * 0.62, rz = D * 0.58;
+  const mid = BR ? BR.mid / BR.k : 1, rx = W * 0.62 * mid, rz = D * 0.58 * mid;
   return (x, z, cw, cd) => (x * x) / (rx * rx) + (z * z) / (rz * rz) < 1
     || (!!pts && pts.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2])) || (!!keep && keep(x, z, cw, cd));
 }
@@ -3649,6 +3749,7 @@ function roomHazards(nP, nH) {
   if (!S) return false;
   const { nx, nz, cw, cd, s, prot } = S;
   nP = nP === undefined ? rri(2, 3) + (g.stars >= 3 ? 1 : 0) : nP; nH = nH === undefined ? rri(1, 2) + (g.stars >= 2 ? 1 : 0) : nH;
+  if (BR) { nP += BR.pits; nH += BR.low; }
   const near = (i, j) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(o => { const a = i + o[0], b = j + o[1]; return a < 0 || b < 0 || a >= nx || b >= nz || s[a + b * nx]; });
   for (let tries = 0; tries < 30; tries++) {
     const h = new Uint8Array(nx * nz);
@@ -3896,7 +3997,7 @@ function updateCoins(dt) {
     const p = nearestP(c.x, c.z);
     if (p && !(g.pvp && p.mwH !== g.mwW)) {   /* a visitor never picks up another player's gold */
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz) || 0.001;
-      if (d < 2.2) { c.x += dx / d * 8 * dt; c.z += dz / d * 8 * dt; }
+      if (d < 2.2 || (BR && g.roomDone)) { const v = BR && g.roomDone ? 18 : 8; c.x += dx / d * v * dt; c.z += dz / d * v * dt; }   // bigger rooms: a cleared Room's gold comes to you
       if (d < 0.5) { c.dead = true; withP(p, () => earn(c.n)); pop('+' + c.n + 'g', c.x, 1.2, c.z, 'gold'); sfx('coin'); }
     }
     c.mesh.position.set(c.x, 0.3 + standTop(c.x, c.z) + Math.sin(g.t * 6 + c.x) * 0.06, c.z); c.mesh.rotation.y = g.t * 4;
@@ -7185,7 +7286,7 @@ function towerDress(k,seed) {
     b(mid,-.017,.32,len,.02,.14,ink);
     b(mid,-.014,.42,len,.023,.03,copper);
     for(let j=1;j<Math.floor(len/.8);j++)b(mid-len/2+j*.8,-.022,1.52,.018,.02,2.09,0x493d38);
-    const slots=side?(hub?8:5):3;
+    const slots=side?Math.round((hub?8:5)*bigK()):hub?3:Math.round(3*bigK());
     for(let j=0;j<slots;j++) {
       const i=side?j:5+j, u=(j-(slots-1)/2)*(2*size/slots)*(hub&&side?.90:1);
       let kind=items[(i+room*3)%items.length];
@@ -7973,7 +8074,7 @@ function hasInsp(id) { return g.insp === id || !!(g.insps && g.insps.indexOf(id)
 function inspFams() { const o = []; for (const id of [g.insp].concat(g.insps || [])) { const I = id && INSPS.find(Q => Q.id === id); if (I && o.indexOf(I.fam) < 0) o.push(I.fam); } return o; }
 function isBossFoe(e) { return !!(e && (e.boss || e.mini || e.type === 'keeper' || (g.ad && g.ad.boss === e))); }
 function takeMul2() { return Math.max(0.3, 1 - 0.06 * lv('armor')) * (hasMast('iron') ? 0.85 : 1); }
-function speedMul() { return (1 + 0.08 * lv('swift')) * (hasMast('fleet') ? 1.12 : 1) * (coffeeNow() ? RunServices.BREAK.coffee : 1) * (g.pvp && g.p && g.p.slowT > 0 ? Math.max(0.1, 1 - (g.p.slow || 0)) : 1); }   // Audit 2 01.11: a rival's chill slows a hero
+function speedMul() { return (bigCalm() ? 1.25 : 1) * (1 + 0.08 * lv('swift')) * (hasMast('fleet') ? 1.12 : 1) * (coffeeNow() ? RunServices.BREAK.coffee : 1) * (g.pvp && g.p && g.p.slowT > 0 ? Math.max(0.1, 1 - (g.p.slow || 0)) : 1); }   // Audit 2 01.11: a rival's chill slows a hero
 function dashCdMul() { return Math.max(0.3, 1 - 0.15 * lv('recover')) * (hasMast('quickdraw') ? 0.7 : 1); }
 function reachMul() { return (1 + 0.25 * lv('long')) * (hasMast('arc') ? 1.1 : 1); }
 function arcH() { return TUNE.arcHalf * (hasMast('arc') ? 1.25 : 1); }
@@ -8043,6 +8144,8 @@ function setView(v) {
   $('atkLbl').textContent = 'ATTACK';
   layout();
 }
+/* a bigger boss room starts the hero as far from the boss as today, not at the far wall */
+function bigStart(z) { if (BR) for (const pl of g.ps) pl.z = Math.min(pl.z, z || 9.75); }
 function placeTop() {
   const p = g.p;
   p.x = 0; p.z = D - 1.3; p.y = 0; p.vx = p.vz = p.vy = p.kvx = p.kvz = 0; p.hzSX = p.hzSZ = undefined; p.face = Math.PI; p.dashT = 0; p.swingT = 0; p.grounded = false;
@@ -8065,7 +8168,7 @@ const CRAWL_MINI = {
     miniMark(e, 1.75);
     return e;
   },
-  add() { const s = [[-W + 1.2, -D + 1.6], [W - 1.2, -D + 1.6]][Math.floor(R() * 2)]; spawnEnemy(R() < 0.5 ? 'grub' : 'spitter', s[0], s[1], 0.8); }
+  add() { const s = BR ? spawnSpot(5) : [[-W + 1.2, -D + 1.6], [W - 1.2, -D + 1.6]][Math.floor(R() * 2)]; spawnEnemy(R() < 0.5 ? 'grub' : 'spitter', s[0], s[1], 0.8); }
 };
 function enterCrawlMini() {
   clearWorld();
@@ -8075,9 +8178,9 @@ function enterCrawlMini() {
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
   g.stars = heatNow('mini');
-  g.roomGrow = ROOM_GROW;
-  setView('top'); arena(ROOM_W * ROOM_GROW, ROOM_D * ROOM_GROW); setPalette('brawl'); placeTopAll();
-  roomShape(bossKeep(null, [[0, -2.6, 2.4]]));   // grows its own shape round an open middle, like every room
+  g.roomGrow = ROOM_GROW; bigSet(); bigLast = null;
+  setView('top'); arena(ROOM_W * ROOM_GROW * bigK(), ROOM_D * ROOM_GROW * bigK()); setPalette('brawl'); placeTopAll(); bigStart();
+  roomShape(bossKeep(null, [[0, -2.6, 2.4], [g.p.x, g.p.z, BR ? 2 : 0]]));   // grows its own shape round an open middle, like every room
   coverLayout(rvOn('mini:crawl') ? 0 : 4);   // Task 14: the Haymaker's Review has no cover
   CRAWL_MINI.spawn();
   banner('MINI BOSS · ' + CRAWL_MINI.name.toUpperCase(), CRAWL_MINI.sub, 4, 3);
@@ -8090,9 +8193,10 @@ function enterHub(first) {
   stopLeave();
   clearWorld();
   g.scene = 'hub'; g.kind = null; g.roomDone = false; g.exitOpen = false; g.mini = false; g.vote = null;
-  setView('top'); if (Math.abs(W - HUB_W) > 1e-3 || Math.abs(D - HUB_D) > 1e-3 || floorCarve) buildFloor(HUB_W, HUB_D);
+  bigSet();
+  setView('top'); if (Math.abs(W - HUB_W * bigK()) > 1e-3 || Math.abs(D - HUB_D * bigK()) > 1e-3 || floorCarve) buildFloor(HUB_W * bigK(), HUB_D * bigK());
   setPalette('hub'); hubG.visible = true;
-  placeTopAll();
+  placeTopAll(); bigStart(8);   // near the counters, whatever the hub's size
   g.doors = g.stage === 'clock' ? otClockDoors() : g.stage === 'merchant' || g.stage === 'break' || g.stage === 'lostfound' || g.stage === 'rnd' || g.stage === 'lounge' || g.stage === 'mystery' ? routeHubDoors() : g.stage === 'cross' ? crossDoors() : crawlMiniDue() ? [{ x: GATE_X[1], kind: 'mini', reward: 'gift' }] : g.step < g.crawlLen ? makeDoors() : [{ x: 0, kind: 'boss', reward: null }];
   gates.forEach((G, i) => setGate(i, false));
   g.doors.forEach(d => { const i = GATE_X.indexOf(d.x); if (d.locked) return; setGate(i, true, d.rv || d.ot !== undefined ? riskGateColor(d) : d.kind === 'stop' ? stopColor(g.route.stops[d.stop]) : d.kind === 'area' ? areaDoorColor(d.area) : d.kind === 'crawl' ? 0xffb84d : d.kind === 'boss' || d.kind === 'final' ? 0xffd166 : d.kind === 'mini' ? 0xff6b6b : d.kind === 'brawl' ? 0xff8a5a : d.kind === 'hold' ? 0x7dffb0 : 0xb8a0ff); });
@@ -8125,10 +8229,10 @@ function enterRoom(door) {
   gates.forEach((G, i) => setGate(i, false));
   g.stars = heatNow();
   rollTwist(g.practice ? 0 : g.step, false);
-  banner(PROMPT[kind] + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), twistLine() + KINDS[kind].sub, 0, 3);
+  banner(PROMPT[kind] + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), twistLine() + KINDS[kind].sub.replace('45s', (bigN > 1 && BIG[bigN] ? BIG[bigN].time : 45) + 's'), 0, 3);
   hint('');
-  g.roomGrow = ROOM_GROW;
-  setView('top'); arena(ROOM_W * ROOM_GROW, ROOM_D * ROOM_GROW); setPalette(kind); placeTopAll();
+  g.roomGrow = ROOM_GROW; bigSet(); bigLast = null;
+  setView('top'); arena(ROOM_W * ROOM_GROW * bigK(), ROOM_D * ROOM_GROW * bigK()); setPalette(kind); placeTopAll();
   roomShape(); roomHazards();
   coverLayout(kind === 'hold' ? 4 : 5);
   if (kind === 'brawl' || kind === 'storm') { g.waves = buildWaves(); g.waveIdx = 0; g.waveT = 1.3; }
@@ -8144,10 +8248,10 @@ function enterBoss() {
   chainReset(); g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
   hubG.visible = false; clearSigns();
   gates.forEach((G, i) => setGate(i, false));
-  g.roomGrow = ROOM_GROW;
-  setView('top'); arena(ROOM_W * ROOM_GROW, ROOM_D * ROOM_GROW); setPalette('boss'); placeTopAll();
-  if (!rvOn('main:crawl')) [[-3.6, -4.2], [3.6, -4.2], [-3.6, 3.2], [3.6, 3.2]].forEach(q => addProp('pillar', q[0], q[1], { r: 0.55 }));   // Task 14: the Keeper's Review has no pillars
-  roomShape(bossKeep(shapeKeepNear([], 0.8), [[0, -2.6, 2.6]]));   // grows its own shape round an open middle and the pillars
+  g.roomGrow = ROOM_GROW; bigSet(); bigLast = null;
+  setView('top'); arena(ROOM_W * ROOM_GROW * bigK(), ROOM_D * ROOM_GROW * bigK()); setPalette('boss'); placeTopAll(); bigStart();
+  if (!rvOn('main:crawl')) [[-3.6, -4.2], [3.6, -4.2], [-3.6, 3.2], [3.6, 3.2]].concat(BR ? BR.posts || [] : []).forEach(q => addProp('pillar', q[0], q[1], { r: 0.55 }));   // Task 14: the Keeper's Review has no pillars
+  roomShape(bossKeep(shapeKeepNear([], 0.8), [[0, -2.6, 2.6], [g.p.x, g.p.z, BR ? 2 : 0]]));   // grows its own shape round an open middle and the pillars
   g.stars = heatNow('boss');
   const e = spawnEnemy('keeper', 0, -2.6, 0);
   e.guardMax = e.guard = TUNE.bossGuard;
@@ -8166,10 +8270,10 @@ function buildWaves() {
   const s = g.stars, pool = poolFor(s);
   const feat = s >= 3 ? 'bulwark' : s >= 2 ? 'bomber' : s >= 1 ? 'spitter' : 'charger';
   return [0, 1, 2].map(wi => {
-    let budget = 3.5 + 1.3 * s + 0.8 * g.L + (wi ? 1.5 : 0);
+    let budget = (3.5 + 1.3 * s + 0.8 * g.L + (wi ? 1.5 : 0)) * (BR ? BR.foes : 1);
     const out = [];
     if (wi > 0) { out.push(feat); budget -= COST[feat]; }
-    for (let k = 0; k < 40 && budget >= 1 && out.length < 9; k++) {
+    for (let k = 0; k < 40 && budget >= 1 && out.length < (BR ? 14 : 9); k++) {
       const t = pickOne(pool);
       if (COST[t] <= budget) { out.push(t); budget -= COST[t]; }
     }
@@ -8249,7 +8353,7 @@ function rollNextDoors() {
     if (ns === half && !g.miniDone && !g.mini) { g.nextDoors = [{ kind: 'mini', name: 'MINI BOSS', rule: CRAWL_MINI.name, reward: 'gift' }]; return; }
     if (ns >= g.crawlLen) { g.nextDoors = [{ kind: 'boss', name: 'THE BELFRY KEEPER', rule: 'Guard, then light, then a storm', reward: null }]; return; }
     const ks = shuffle(['brawl', 'hold', 'storm']), rw = doorRewards(3, ns);
-    g.nextDoors = ks.map((k, i) => ({ kind: k, name: KINDS[k].name, rule: KINDS[k].rule, reward: rw[i] }));
+    g.nextDoors = ks.map((k, i) => ({ kind: k, name: KINDS[k].name, rule: BR ? KINDS[k].rule.replace(/\d+s$/, (k === 'hold' ? BR.hold : BR.time) + 's') : KINDS[k].rule, reward: rw[i] }));
     wkBountyDoor();
   }
 }
@@ -9167,6 +9271,7 @@ function spawnEnemy(type, x, z, delay) {
   return e;
 }
 function spawnSpot(minD) {
+  if (BR) return bigSpot(Math.max(minD, 4.5), Math.max(minD + 4, 8.5), 0.6);
   const p = g.p;
   let best = null, bd = -1;
   for (let k = 0; k < 24; k++) {
@@ -9178,7 +9283,7 @@ function spawnSpot(minD) {
   }
   return best;
 }
-function spawnWave(list) { list.forEach((t, i) => { const s = spawnSpot(3.8); spawnEnemy(t, s[0], s[1], 0.7 + i * 0.12); }); }
+function spawnWave(list) { if (BR) { bigWave(list); return; } list.forEach((t, i) => { const s = spawnSpot(3.8); spawnEnemy(t, s[0], s[1], 0.7 + i * 0.12); }); }
 
 /* ================= TOP-DOWN PLAYER ================= */
 function readControls(dt) {
@@ -9597,6 +9702,7 @@ function updateEnemies(DT) {
         }
       }
     }
+    if (BR && !direct && dist > 7) { mvx *= BR.hurry; mvz *= BR.hurry; }   // a far foe closes in quicker
     if (direct) { e.vx = mvx; e.vz = mvz; }
     else { const k = Math.min(1, dt * 10); e.vx += (mvx - e.vx) * k; e.vz += (mvz - e.vz) * k; }
     e.x += (e.vx + e.kvx) * dt; e.z += (e.vz + e.kvz) * dt;
@@ -9799,6 +9905,7 @@ function updateStorm(dt) {
   const n = R() < 0.35 + 0.05 * g.stars ? 2 : 1, ps = liveP();
   for (let i = 0; i < n; i++) {
     let x = rnd(-W + 0.9, W - 0.9), z = rnd(-D + 0.9, D - 0.9);
+    if (BR && ps.length) { x = clamp(ps[0].x + rnd(-6, 6), -W + 0.9, W - 0.9); z = clamp(ps[0].z + rnd(-6, 6), -D + 0.9, D - 0.9); }   // strikes land where the fight is
     if (i === 0 && ps.length && R() < 0.6) { const q = pickOne(ps); x = clamp(q.x + rnd(-1.2, 1.2), -W + 0.9, W - 0.9); z = clamp(q.z + rnd(-1.2, 1.2), -D + 0.9, D - 0.9); }
     tele({ shape: 'circle', x, z, r: 1.1, time: wu(1.05), dmg: 1, foes: 20,
       fx: () => { zapLine(x, 7, z, x, 0.1, z); burst(x, 0.3, z, 14, 0xd8c8ff, 6, 0.14); shake(0.15); sfx('zap'); } });
@@ -9921,13 +10028,14 @@ function updateBrawl() {
   if (g.waveIdx < g.waves.length) {
     if (alive() === 0 && g.waveT > 0.8) g.waveT = 0.8;
     if (g.waveT <= 0) {
-      if (alive() > TUNE.crowdCap[g.L]) g.waveT = 0.5;
+      if (alive() > TUNE.crowdCap[g.L] + (BR ? BR.cap : 0)) g.waveT = 0.5;
       else { spawnWave(g.waves[g.waveIdx++]); g.waveT = TUNE.waveGap[g.L] * (otZone(CRAWL) ? 0.5 : 1); }   // Task 14: Overtime's Rush Hour
     }
   } else if (alive() === 0) { roomEnd(true); return; }
-  if (g.roomT >= TUNE.clearTime) roomEnd(false, 'TIME UP');
+  if (g.roomT >= roomLimit()) roomEnd(false, 'TIME UP');
 }
 function zoneSpot(z) {
+  if (BR) return bigSpot(z ? 4 : 5, z ? 8 : 8.5, 1.4, z ? [[z.x, z.z]] : null);
   for (let k = 0; k < 40; k++) {
     const x = rnd(-W + 1.7, W - 1.7), zz = rnd(-D + 1.9, D - 1.9);
     if (k < 36 && shapeHit(x, zz, 1.4)) continue;
@@ -9937,7 +10045,7 @@ function zoneSpot(z) {
 }
 function newZone() {
   const s = zoneSpot(null);
-  g.zone = { x: s[0], z: s[1], r: TUNE.holdR, t: TUNE.holdMove, next: null, off: false, inside: false };
+  g.zone = { x: s[0], z: s[1], r: BR ? BR.holdR : TUNE.holdR, t: TUNE.holdMove, next: null, off: false, inside: false };
   g.meter = 0;
 }
 function updateZone(dt, fill) {
@@ -9953,12 +10061,12 @@ function updateHoldRoom(dt) {
   updateZone(dt, TUNE.holdFill);
   g.spawnT -= dt;
   if (g.spawnT <= 0) {
-    const cap = 4 + Math.floor((g.stars + g.L) / 2);
+    const cap = 4 + Math.floor((g.stars + g.L) / 2) + (BR ? BR.cap : 0);
     if (alive() < cap) { const s = spawnSpot(3.2); spawnEnemy(pickOne(poolFor(g.stars)), s[0], s[1], 0.7); }
     g.spawnT = Math.max(0.9, 1.8 - 0.15 * g.stars - 0.15 * g.L);
   }
   if (g.meter >= 1) roomEnd(true);
-  else if (g.roomT >= TUNE.holdTime) roomEnd(false, 'TIME UP');
+  else if (g.roomT >= (BR ? BR.hold : TUNE.holdTime)) roomEnd(false, 'TIME UP');
 }
 function updateBossHold(dt) {
   const e = boss();
@@ -20589,7 +20697,7 @@ function enterArea(id, i) {
   g.mini = mini;
   if (g.area && (g.area !== id || g.stopNew) && AREAS[g.area] && AREAS[g.area].leave) AREAS[g.area].leave();   // a new route stop starts clean, even in the same zone
   g.stopNew = false;
-  clearWorld(); clearSigns();
+  clearWorld(); clearSigns(); BR = null;
   g.area = id; g.areaRoom = i;
   g.scene = 'area'; g.kind = 'area'; g.roomT = 0; g.roomDone = false; g.roomWon = false; g.exitOpen = false; g.outT = 0;
   chainReset(); g.combo = 0; g.roomHits = 0; g.roomCharges = 0; g.voltHits = 0; g.countT = 1.0; g.meter = 0; g.roomN = (g.roomN | 0) + 1; g.frzN = 0;
@@ -23172,7 +23280,7 @@ function wgRoomStart() {
   for (const pl of g.ps) { pl.rkHits = 0; if (pl.wg && pl.wg.on && pl.wg.on.k !== wgKey()) wgVoid(pl); if (pl.nx && pl.nx.sv) pl.nx.sv.wg = null; }
   if (WKNET.on()) return wgShared();   // Task 17: a shared run offers each hero their own Wager
   const pl = wgHero();
-  if (!pl || riskOff() || g.ui || g.mode !== 'play' || netGuest()) return false;
+  if (bigAsk || !pl || riskOff() || g.ui || g.mode !== 'play' || netGuest()) return false;   // a room-size test offers no Wager, so its clocks compare
   const ctx = wgCtx(pl), offer = OptionalRisk.objectives(ctx, ctx.overtime);
   if (!offer.ok) return false;
   const v = wgVisit(); g.wgSeen = g.wgSeen || [];
@@ -36879,9 +36987,9 @@ function goalInfo() {
   if (g.scene === 'hub' && g.stage === 'cross') return { lbl: 'CROSSROADS · ' + g.areasDone.length + ' OF ' + runLen() + ' AREAS', f: g.areasDone.length / runLen(), boss: false };
   if (g.scene === 'hub') return { lbl: g.step < g.crawlLen ? 'THE CRAWL · ROOM ' + (g.step + 1) + ' OF ' + g.crawlLen : 'BOSS NEXT', f: g.step / g.crawlLen, boss: false };
   if (g.scene === 'boss') return { lbl: 'THE BELFRY KEEPER', f: b ? Math.max(0, b.hp / b.maxHp) : 0, boss: true };
-  if (g.kind === 'brawl') return { lbl: 'BRAWL · WAVE ' + Math.min(3, Math.max(1, g.waveIdx)) + '/3 · ' + Math.max(0, Math.ceil(TUNE.clearTime - g.roomT)) + 's', f: Math.max(0, 1 - g.roomT / TUNE.clearTime), boss: false };
-  if (g.kind === 'hold') return { lbl: 'HOLD THE LIGHT · ' + Math.max(0, Math.ceil(TUNE.holdTime - g.roomT)) + 's', f: g.meter, boss: false };
-  return { lbl: 'STORM · WAVE ' + Math.min(3, Math.max(1, g.waveIdx)) + '/3 · ' + Math.max(0, Math.ceil(TUNE.clearTime - g.roomT)) + 's', f: Math.max(0, 1 - g.roomT / TUNE.clearTime), boss: false };
+  if (g.kind === 'brawl') return { lbl: 'BRAWL · WAVE ' + Math.min(3, Math.max(1, g.waveIdx)) + '/3 · ' + Math.max(0, Math.ceil(roomLimit() - g.roomT)) + 's', f: Math.max(0, 1 - g.roomT / roomLimit()), boss: false };
+  if (g.kind === 'hold') return { lbl: 'HOLD THE LIGHT · ' + Math.max(0, Math.ceil((BR ? BR.hold : TUNE.holdTime) - g.roomT)) + 's', f: g.meter, boss: false };
+  return { lbl: 'STORM · WAVE ' + Math.min(3, Math.max(1, g.waveIdx)) + '/3 · ' + Math.max(0, Math.ceil(roomLimit() - g.roomT)) + 's', f: Math.max(0, 1 - g.roomT / roomLimit()), boss: false };
 }
 /* Settings > Screen: 0 = clear (gold in the pause menu and shops, small HP and Shots by the hero while they change), 1 = the old spots */
 const HUDO = (() => { let v = null; try { v = JSON.parse(localStorage.getItem('bbi_hud') || 'null'); } catch (e) { /* storage blocked */ }
@@ -36990,7 +37098,7 @@ function updateHud() {
 }
 function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'personnel', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function startGame(level) {
-  runClear();   // Task 17: a new run replaces any saved one
+  if (!bigAsk) runClear();   // Task 17: a new run replaces any saved one (a room-size test leaves it alone)
   showScreen(null);
   HTML.classList.add('ingame');
   $('hud').classList.remove('hidden');
@@ -37006,7 +37114,7 @@ function startGame(level) {
    A test route pays shards like practice and never counts as a campaign run or victory. */
 function routeFromUrl() {
   const m = /[?&]route=([a-z]+)(?:\.([a-z]+))?/.exec(location.search || '');
-  if (!m) return null;
+  if (!m) return bigAsk ? bigRoute() : null;
   const rnd = k => Math.floor(Math.random() * k), n = () => 3 + rnd(3), other = z => { const l = STOP_ZONES.filter(x => x !== z); return l[rnd(l.length)]; };
   let stops = null;
   if (m[1] === 'sample') {
@@ -37027,6 +37135,7 @@ function routeRun(level, route) {
   newRun(level || 1, null, route);
 }
 function resetScene() {
+  if (BR) { BR = null; buildFloor(HUB_W, HUB_D); }
   clearWorld(); clearSigns();
   setView('top'); setPalette('hub'); hubG.visible = true;
   gates.forEach((G, i) => setGate(i, false));
@@ -38387,6 +38496,7 @@ function render() {
     camTop(tgt);
   }
   camera.updateMatrixWorld(); pixProj();
+  if (bigAsk) bigPoint(playing && g.view === 'top' && g.scene !== 'hub' && !g.roomDone && !p.dead);
   if (versus) vsLabels();
   const showSigns = playing && (g.scene === 'hub' || !!g.rdoors) && g.trans <= 0;
   /* fit door signs to the space between doors on screen; on narrow screens drop the tagline */
@@ -40602,6 +40712,7 @@ function frame(now) {
 }
 layout();
 resetScene();
+bigBar();
 initSaves();
 if (towerOn()) { lookApply(true); dressZone(); }
 requestAnimationFrame(frame);
