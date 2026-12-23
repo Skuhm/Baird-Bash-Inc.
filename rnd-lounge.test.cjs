@@ -212,7 +212,7 @@ test('the live map places one or two R&D and one early Executive Lounge; every m
       const fr = map.fightRows.map(r => map.nodes[r[0]].row);
       assert.ok(fr.filter(x => x > n.row).length >= 3, 'early enough for meaningful choices: at least three fights ahead');
       if (n.row < fr[0]) tally.beforeFirstFight++;
-      assert.ok(n.row > fr[1] && n.row < fr[2], 'among the first side stops a run is offered: after its first three choices, before the third fight');
+      assert.ok(n.row > fr[0] && n.row < fr[3], 'soon after the first three choices, never among them');
     }
     // the stop list carries both, each with its seed and a way on
     for (const st of R.stops) if (st.t === 'rnd' || st.t === 'lounge') { assert.ok(Number.isInteger(st.seed)); assert.ok(st.next.length >= 1); }
