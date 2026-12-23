@@ -3343,9 +3343,9 @@ const SHAPE_STYLE = {
   plunge:   { blob: 'round', nb: [2, 4], rb: [1.4, 2.4], hall: 'wiggle', hw: [2, 3], smooth: 2, rough: 0.06, drop: 0 }     // the bottom pool: a soft cave, no open edges
 };
 const ROOM_GROW = 1.3;   /* a shaped room is this much bigger each way; the camera follows you round it */
-/* ----- bigger rooms, a play-test (V, Dec 23): ?rooms=2 and ?rooms=4 play a short solo run of The Crawl with two and four times the
-   floor, ?rooms=1 plays the same run at today's size, and a small bar on that page switches between them. With no such address BR is
-   always null and every line below that reads it does what it did before. Only The Crawl's fights and the hub grow so far, solo only.
+/* ----- bigger rooms (V, Dec 23: "push the 4x rooms"): solo Rooms, bosses and the hub have four times the floor. The Plunge, co-op and
+   versus keep today's size: there BR is null, and every line below that reads it does what it did before. ?rooms=1, 2 and 4 open a
+   test page that plays short runs of one zone at a chosen size, with a bar to switch (2 grows The Crawl only).
      k       each side is this much longer (the floor grows by its square)
      view    the camera shows this much more each way
      foes    wave budget; cap: how many more may be alive when the next wave comes
@@ -3360,7 +3360,7 @@ const BIG = {
   4: { k: 2, view: 1.3, foes: 1.5, cap: 2, time: 80, hold: 60, holdR: 1.8, packs: 2, near: 9, far: 17, cover: 3.2, led: 5, pits: 3, low: 3, blobs: 3, hall: 2, mid: 1.35, hurry: 1.8, posts: [[-8.4, -1], [8.4, -1], [-6, -10.4], [6, -10.4], [0, -11.5]] }
 };
 const bigAsk = (() => { const m = /[?&]rooms=([124])(?:&|$)/.exec((typeof location !== 'undefined' && location.search) || ''); return m ? +m[1] : +window.__bbiRooms || 0; })();
-let bigN = bigAsk, BR = null, bigLast = null;
+let bigN = bigAsk || 4, BR = null, bigLast = null;
 function bigSet() { BR = bigN > 1 && !versus && !g.pvp && !g.rsOn && !coopOn() && !WKNET.on() ? BIG[bigN] || null : null; }
 function bigCalm() { return !!BR && !g.enemies.some(e => !e.dead && Math.abs(e.x - g.p.x) < 8 && Math.abs(e.z - g.p.z) < 8); }
 function bigK() { return BR ? BR.k : 1; }
@@ -8352,7 +8352,8 @@ function enterRoom(door) {
   gates.forEach((G, i) => setGate(i, false));
   g.stars = heatNow();
   rollTwist(g.practice ? 0 : g.step, false);
-  banner(PROMPT[kind] + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), twistLine() + KINDS[kind].sub.replace('45s', (bigN > 1 && BIG[bigN] ? BIG[bigN].time : 45) + 's'), 0, 3);
+  bigSet();   // the banner names this Room's own clock
+  banner(PROMPT[kind] + (g.twist ? ' · ' + TWISTS[g.twist].name : ''), twistLine() + KINDS[kind].sub.replace('45s', (BR ? BR.time : 45) + 's'), 0, 3);
   hint('');
   g.roomGrow = ROOM_GROW; bigSet(); bigLast = null;
   setView('top'); arena(ROOM_W * ROOM_GROW * bigK(), ROOM_D * ROOM_GROW * bigK()); setPalette(kind); placeTopAll();
