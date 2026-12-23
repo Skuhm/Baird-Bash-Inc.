@@ -185,6 +185,7 @@ const check = (name, ok, info) => {
   };
 
   try {
+    if (!process.env.L7_DUEL2) {
     /* =================== Duel 1: the first browser hosts =================== */
     const [A, B] = await runDuel("duel1");
     const two = [A, B];
@@ -409,6 +410,7 @@ const check = (name, ok, info) => {
     for (const b of browsers.splice(0)) await b.close();
     pages.splice(0);
 
+    }
     /* =================== Duel 2: hosts reversed (the guest's role hosts the room) =================== */
     const [C, D] = await runDuel("duel2");
     const two2 = [C, D];
