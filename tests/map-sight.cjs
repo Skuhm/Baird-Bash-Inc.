@@ -78,7 +78,7 @@ async function save() {
   const A = await makePage(old, "old", { html: strip(old), local: { bbi_route: "map" } }); await sleep(200);
   const mid = `const S = () => { let n = 0; while (g.ui && n++ < 40) { if (g.ui === 'pick') choose(0); else if (g.ui === 'shop') leaveShop(); else break; } };`;
   const a = JSON.parse(A.ev(`JSON.stringify((() => { ${mid} META.wins = 6; saveMeta(); startGame(1); S();
-    for (let k = 0; k < 5; k++) { const nx = routeNext()[0]; stopSettle(true); startTrans(() => { stopSettle(true); enterStop(routeNext()[0]); }); for (let i = 0; i < 200; i++) { S(); update(STEP); if (g.trans <= 0 && i > 60) break; } }
+    for (let k = 0; k < 20 && g.route.cm.run.done.length < 4; k++) { startTrans(() => { stopSettle(true); enterStop(routeNext()[0]); }); for (let i = 0; i < 200; i++) { S(); update(STEP); if (g.trans <= 0 && i > 60) break; } }
     runAuto(true); return { cm: g.route.cm, ck: !!localStorage.getItem('bbi_run') }; })())`));
   const local = JSON.parse(A.ev("JSON.stringify(Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])))")); await A.close();
   const B = await makePage(file, "new", { html: strip(file), local }); await sleep(200); B.ev(HELP);
