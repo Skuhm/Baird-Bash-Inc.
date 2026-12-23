@@ -82,7 +82,7 @@ async function scenario(name, k) {
     check("both answer their opening picks", await picks(pages));
     if (C.pause) {
       const P = pages[1]; P.ev("pauseGame()"); await sleep(150);
-      check("the friend's pause map shows the Lounge", !hidden(P, "pause") && /Lounge/.test(P.w.document.getElementById("pauseMap").innerHTML), P.w.document.getElementById("pauseMap").textContent.slice(0, 200));
+      check("the friend's pause map shows the way ahead (V, Dec 23: three steps, so not this map's Lounge yet)", !hidden(P, "pause") && P.w.document.querySelectorAll("#pmScroll .cmn").length === P.ev("CampaignMap.sight(mapCm().map, mapCm().run).ids.size"), P.w.document.getElementById("pauseMap").textContent.slice(0, 200));
       await calm(pages, 60); P.ev("resumeGame()"); await calm(pages, 130);
       check("a look at the pause map leaves both clients in step", pages.map(health).every((h) => !h.desync), pages.map(health));
     }
