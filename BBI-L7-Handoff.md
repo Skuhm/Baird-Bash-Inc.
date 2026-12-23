@@ -32,3 +32,9 @@ Read [integration](BBI-L7-Integration.md), [regression evidence](BBI-L7-Regressi
 
 - **Per device** — select Original. If the asset script cannot load, the fallback still uses the same gameplay and save. There is no account or save migration to reverse.
 - **Release rollback** — fetch current main, create a clean branch from it, review later edits to index.html and the lab files, and revert only the L7 commits in reverse order. Include later L7 documentation and test commits first for a full rollback. Use git revert with conflicts reviewed against current main. For only the game renderer revert 86aa554 and keep both earlier gameplay commits. Remove or adjust any subsequently added Tower-only tests in the same rollback. For the original geometry as well, revert 7c78534 then aaf64f8. Run smoke, gate, save and multiplayer checks. Merge normally, wait for Pages, and compare the served files to the new head. Never reset or force-push main.
+
+## Verified deployment
+
+Release [374b0c354e95f9125cbb51544c833287a2df74f6](https://github.com/Skuhm/Baird-Bash-Inc./commit/374b0c354e95f9125cbb51544c833287a2df74f6) contains the game and review gallery. GitHub Pages [run 51224615322](https://github.com/Skuhm/Baird-Bash-Inc./actions/runs/51224615322) succeeded. The public, unversioned playtest URL and tower.js were fetched on December 22, 2026 Pacific time. Both matched the implementation byte for byte and by the two SHA-256 values above. The deployment check initially saw the previous page, then both new files.
+
+Chromium loaded those served bytes in an isolated profile with the repository's local Three.js fallback, entered Practice through the UI with Tower active, paused, selected Original and resumed in the same room without a page error. This smoke check did not use public multiplayer services. The follow-up record changes only documentation and storage evidence.

@@ -80,3 +80,5 @@ In the initial concurrent Chromium run, Playwright found the enabled Save now bu
 The longer storage suite checked the 72-case refusal sweep and stacked reloads on all seats. Its first attempt lacked the historical d6fdd2b migration fixture in the local checkout. The archived HTML was fetched separately from GitHub and its Git blob checked before the Z5 rerun. Historical builds were used only in tests.
 
 The browser save-guard rerun passed 6/6 with the same click and persistence assertions. It ran the packaged Tower script. The 72-case sweep, refused saves, retry serialization, history limits and historical migration belong to the separate simulated storage suite.
+
+The extended validation run returned 15/16. The missing historical fixture was the only failed check. Sections Z1, Z2, Z3 and Z4 passed, including 10,001 finished runs. With the verified fixture present, section Z5 passed 2/2 plus its page-error check. Every named assertion has a passing observation across the two runs. The [storage logs](tests/evidence/l7/storage.log) include both attempts and the final Chromium run.
