@@ -328,9 +328,10 @@ h2{font-style:italic;font-weight:900;color:#fff;-webkit-text-stroke:1.5px var(--
 #title details.guide summary::before{content:'\25B8\00a0'}
 #title details.guide[open] summary::before{content:'\25BE\00a0'}
 #title details.guide .how{margin-top:8px}
-#title .nrAsk{border:3px solid var(--line);border-radius:12px;background:#fff;padding:8px 10px;margin:6px 0;color:var(--line);font-weight:700}
-#title .nrAsk p{margin:0 0 6px}
-#title #newRunLbl{margin:8px 0 2px}#title .nrAsk[hidden],#title #newRunLbl[hidden]{display:none}
+#title .nrAsk,#settings .nrAsk{border:3px solid var(--line);border-radius:12px;background:#fff;padding:8px 10px;margin:6px 0;color:var(--line);font-weight:700}
+#title .nrAsk p,#settings .nrAsk p{margin:0 0 6px}
+#title #newRunLbl{margin:8px 0 2px}#title .nrAsk[hidden],#title #newRunLbl[hidden],#settings .nrAsk[hidden],#settings .btn[hidden]{display:none}
+#prDone:empty{display:none}
 #title .pitch{margin:10px 0 8px;font-size:14px}
 #title .small,#title #metaLine{color:#4a4170}
 #title .btn.ghost{background:#fff;color:var(--line)}
@@ -586,7 +587,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
     <button class="btn l2" data-lv="2">Level 2 &middot; Normal</button>
     <button class="btn l3" data-lv="3">Level 3 &middot; Hard</button>
     <div id="newRunAsk" class="nrAsk" hidden><p id="newRunTxt">Start a new run? Your saved run will be replaced.</p><div class="row2b"><button class="btn" id="newRunGo">Start new run</button><button class="btn ghost" id="newRunKeep">Keep my run</button></div></div>
-    <button class="btn" id="friendsBtn">Play with Friends!</button><div id="metaLine" class="small"></div>
+    <button class="btn" id="friendsBtn">Play with Friends!</button><div id="metaLine" class="small"></div><div id="prDone" class="small" role="status"></div>
     </div>
     <p class="pitch">Baird Brawl Inc. is a Fortune 500 skyscraper of ordinary employees and y&#333;kai. Walk the floor, pick a door, build your hit. Every hit deals base damage plus a % bonus.</p>
     <details class="guide" id="howGuide"><summary>How to play: controls and areas</summary>
@@ -754,6 +755,11 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
     <p class="small">Click a box, then press a key or mouse button. Backspace clears it, Esc cancels. Saved on this device.</p>
     <div id="kbList"></div>
     <button class="btn ghost" id="kbReset">Reset controls</button>
+    <h3 class="csub">Progress</h3>
+    <p class="small" id="prNote"></p>
+    <button class="btn ghost" id="prReset">Reset progress</button>
+    <button class="btn ghost" id="prRestore" hidden>Restore old save</button>
+    <div id="prAsk" class="nrAsk" hidden role="alertdialog" aria-labelledby="prTxt"><p id="prTxt"></p><button class="btn" id="prGo"></button><button class="btn" id="prGo2" hidden>Reset, keep this one instead</button><button class="btn ghost" id="prNo">Cancel</button></div>
     <button class="btn" id="setBack">Back</button>
   </div>
 </div>
@@ -1027,10 +1033,13 @@ for(const id of ['mode','count','powers'])$(id).onchange=configure;
 configure();
 const keys=new Set();
 onkeydown=e=>{
- if(!active)return;
+ if(!active){if(e.code==='Escape'&&!e.repeat){if(e.target.tagName==='SELECT')e.target.blur();else esc()}return}
  e.preventDefault();keys.add(e.code);
  if(e.code==='KeyP'&&!e.repeat)pause(!paused);
+ if(e.code==='Escape'&&!e.repeat)esc();
 };
+/* Esc: pause or resume a match, back from its result, then back to the title */
+function esc(){if(active)pause(!paused);else if(!$('match').hidden)$('back').onclick();else $('exit').onclick()}
 onkeyup=e=>keys.delete(e.code);
 onblur=()=>{keys.clear();if(active)pause(true)};
 function pause(v){paused=v;$('result').textContent=v?'Paused · press P or Resume':'';$('start').hidden=!v;$('start').textContent='Resume'}
@@ -2374,6 +2383,7 @@ function seen(t) { return !t || SEEN.has(t); }
 function markSeen(t) {
   if (!t || SEEN.has(t)) return;
   SEEN.add(t);
+  if (progStale()) return;
   try { localStorage.setItem('bb_seen', JSON.stringify(Array.from(SEEN).slice(-500))); } catch (e) {}
 }
 function pop(text, x, y, z, cls) {
@@ -26750,6 +26760,7 @@ function pfPvpApply() {   // the waiting credits onto the profile in memory; eac
   for (const k of pfPvpList()) { const r = Personnel.bump(pfProf(), 'pvp', 1, k); if (r.counted) META.pf = Personnel.award(r.prof, pfStats()).prof; PF_PVP_ON.set(k, SAVE.n); pvpUNote(k); }
 }
 function pfPvpPrune() {   // after a save that holds them, the waiting credits are done
+  if (progStale()) return;
   /* self-review: a win that reached neither this device's list nor a held save asks before the page closes (beforeunload), until held */
   if (SAVE.pvpVol && ![...PF_PVP_ON.values()].some(n => n >= 0 && !(n < SAVE.dur))) SAVE.pvpVol = false;
   const L = pfPvpList(); if (!L.length) return;
@@ -26784,7 +26795,7 @@ function pfMatch(won, mode, matchId) {
   /* Audit 2 follow-up X3: a win already counted, on this page or in the profile (by its key or its fingerprint), is never counted or listed
      again; a waiting win not yet applied on this page still counts once */
   if (PF_PVP_ON.has(k) || Personnel.seen(META.pf, 'c:pvp:' + k)) { if (!PF_PVP_ON.has(k)) PF_PVP_ON.set(k, -1); return; }   // -1: it came with a stored copy
-  const L = pfPvpList(); if (L.indexOf(k) < 0) { L.push(k); try { localStorage.setItem(PF_PVP, JSON.stringify(L)); } catch (e) { SAVE.pvpVol = true; volRetry(); /* storage blocked: memory only, until a held save */ } }
+  const L = pfPvpList(); if (L.indexOf(k) < 0 && !progStale()) { L.push(k); try { localStorage.setItem(PF_PVP, JSON.stringify(L)); } catch (e) { SAVE.pvpVol = true; volRetry(); /* storage blocked: memory only, until a held save */ } }
   const r = Personnel.bump(pfProf(), 'pvp', 1, k);
   if (r.counted) { META.pf = Personnel.award(r.prof, pfStats()).prof; pvpUNote(k); }   // Audit 3 A3-01: whether or not the list took it
   PF_PVP_ON.set(k, SAVE.n);
@@ -27023,6 +27034,7 @@ function volRetry() {
   SAVE.vrt = setTimeout(() => {
     SAVE.vrt = 0; SAVE.vrIn = true;
     try {
+      if (progStale()) return;
       wkFlush(); if (SAVE.vol) wkPendStore();
       /* with an account write in flight (or queued behind it) the newest unheld snapshot goes to this device's copy alone: the account
          gets it when its write answers, and no extra account write is made */
@@ -27145,6 +27157,7 @@ function metaSnap() { return JSON.stringify({ shards: META.shards, ups: META.ups
 function metaBack(t) { const d = JSON.parse(t); META.shards = d.shards; META.ups = d.ups; META.runs = d.runs; META.wins = d.wins; META.best = d.best; META.total = d.total; META.wk = d.wk; META.ended = d.ended; META.endH = d.endH || ''; META.disc = d.disc; META.mys = d.mys; META.risk = d.risk; META.pf = d.pf; }
 /* one saved revision: every change in it lands on this device and in the account together. false = nothing was written */
 function saveMeta() {
+  if (progStale()) return false;   // Dec 23: another tab reset or restored the save; this page's copy is the old one
   if (WK_FAIL > 0) { WK_FAIL--; return false; }
   const W = META.wk; W.rev = (W.rev | 0) + 1; delete W.mig;
   const RSx = typeof window !== 'undefined' && window.__RS, upsOwn = RSx && RSx.sim && RSx.sv ? RSx.sv[4] : META.ups;   // Task 17: inside a shared game step META.ups is the host's (rbEnter); save this player's own
@@ -27190,6 +27203,113 @@ function metaTry(fn) {
   try { ok = fn() !== false && saveMeta(); } catch (e) { ok = false; metaTry.threw = true; }   // threw: a fault in the change itself, not a failed write
   if (!ok) metaBack(was);
   return ok;
+}
+/* ================= RESET PROGRESS (V, Dec 23: "I need to be able to reset my progress in BBI for proper difficulty ramp testing") =================
+   Settings > Progress, from the title screen only. A reset puts this device back to a brand-new player in everything that affects play, and
+   keeps one copy of the old save here to restore.
+     cleared   the save (shards, Workshop ranks and starting picks, wins, which set the map's length, runs, scores, discoveries, Mystery, Reviews,
+               Personnel File), the unfinished run, credits still waiting to be saved, and the tips already read
+     kept      the hero's look (in the save) and every setting (controls, display, screen, music, auto-fire, route), which have keys of their own
+     the copy  bbi_backup: the five keys as they were stored, character for character, so a restore is exact. A second reset never replaces
+               it unless the player picks that, so testing twice cannot lose the real save
+     other tabs  hold the old save in memory and would write it back: bbi_reset changes with every reset and restore, and a page whose mark is
+               behind stops writing (progStale) and reloads
+   The page reloads afterwards, so the game starts by the same path as a new player's. Not offered in a run, with a co-op room open, or where
+   the save lives in a Claude account (its copy would merge the old progress straight back in: mergeSave). */
+const PROG_KEYS = [SAVE_KEY, 'bbi_run', 'bbi_wk_pend', PF_PVP, 'bb_seen'], PROG_BAK = 'bbi_backup', PROG_MARK = 'bbi_reset';
+function progGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function progSet(k, v) { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); }
+var PROG = { mark: progGet(PROG_MARK), off: false, ask: '', err: '' };   // var: progStale can be asked while the page is still starting
+let progReload = () => { try { location.reload(); } catch (e) { /* the player reloads */ } };
+function progStale() {
+  if (!PROG) return false;
+  if (PROG.off) return true;
+  let m; try { m = localStorage.getItem(PROG_MARK); } catch (e) { return false; }
+  if (m === PROG.mark) return false;
+  PROG.off = true; setTimeout(progReload, 0);
+  return true;
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('storage', e => { if (e.key === PROG_MARK || e.key === null) progStale(); });
+  window.addEventListener('pageshow', e => { if (e.persisted) progStale(); });
+}
+/* a brand-new player's save, with this player's look */
+function progFresh() {
+  return { shards: 0, ups: {}, runs: 0, wins: 0, best: 0, total: 0, look: JSON.parse(JSON.stringify(META.look)), wk: wkBlank(), ended: [], endH: '', disc: CampaignSecrets.blank(), mys: Mystery.normProf(null),
+    risk: OptionalRisk.bookBlank(), pf: Personnel.blank(), ep: {}, at: Date.now() };
+}
+function progHas() {   // anything a new player would not have
+  if (progGet('bbi_run') || progGet('bbi_wk_pend') || progGet(PF_PVP) || SEEN.size) return true;
+  const a = JSON.parse(metaSnap()), b = progFresh(), same = o => { const w = Object.assign({}, o.wk); delete w.rev; delete w.mig; return JSON.stringify([o.shards, o.ups, o.runs, o.wins, o.best, o.total, w, o.ended, o.endH || '', CampaignSecrets.clean(o.disc), Mystery.normProf(o.mys), OptionalRisk.bookClean(o.risk), Personnel.clean(o.pf)]); };
+  return same(a) !== same(b);
+}
+function progBackup() { let o = null; try { o = JSON.parse(progGet(PROG_BAK) || 'null'); } catch (e) { o = null; } return o && o.v === 1 && o.keys && typeof o.keys === 'object' ? o : null; }
+function progSay(o) {   // "Dec 23 (412 shards, 23 runs, 1 win)"
+  let d = null; try { d = JSON.parse(o.keys[SAVE_KEY] || 'null'); } catch (e) { d = null; }
+  const n = (v, w) => (v | 0) + ' ' + w + ((v | 0) === 1 ? '' : 's');
+  let day = ''; try { day = new Date(o.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch (e) { day = ''; }
+  return day + ' (' + n(d && d.shards, 'shard') + ', ' + n(d && d.runs, 'run') + ', ' + n(d && d.wins, 'win') + ')';
+}
+function progWhy() {   // why it is not offered now, or ''
+  if (g.mode !== 'menu' || versus) return 'Quit to the menu to reset your progress.';
+  if (coopOn()) return 'Leave your room to reset your progress.';
+  if (SAVE.acct) return 'This save is kept in your Claude account, so it can\u2019t be reset here.';
+  try { localStorage.setItem('bbi_try', '1'); localStorage.removeItem('bbi_try'); } catch (e) { return 'This browser isn\u2019t saving your progress, so there is nothing to reset.'; }
+  return '';
+}
+/* write a whole set of progress keys, or put back what was there */
+function progWrite(keys, bak) {
+  const was = {}; for (const k of PROG_KEYS.concat(PROG_BAK, PROG_MARK)) was[k] = progGet(k);
+  const mark = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  try {
+    if (bak !== undefined) { progSet(PROG_BAK, bak); if (progGet(PROG_BAK) !== bak) throw new Error('the copy was not kept'); }
+    progSet(PROG_MARK, mark);
+    for (const k of PROG_KEYS) progSet(k, keys[k]);
+    for (const k of PROG_KEYS) if (progGet(k) !== (keys[k] === undefined ? null : keys[k])) throw new Error('not stored');
+  } catch (e) {
+    for (const k in was) try { progSet(k, was[k]); } catch (e2) { /* it was there a moment ago */ }
+    return false;
+  }
+  PROG.mark = mark; PROG.off = true;   // nothing on this page writes any more
+  return true;
+}
+function progReset(keepOld) {   // keepOld: leave the copy already kept as it is
+  if (progStale() || progWhy()) return false;
+  try { wkFlush(); } catch (e) { /* what waits is copied as it waits */ }
+  if (!saveMeta() || !saveMeta.held) return false;   // the copy must hold everything this page knows
+  const old = {}; for (const k of PROG_KEYS) old[k] = progGet(k);
+  const fresh = {}; for (const k of PROG_KEYS) fresh[k] = null;
+  fresh[SAVE_KEY] = JSON.stringify(progFresh());
+  if (!progWrite(fresh, keepOld && progBackup() ? undefined : JSON.stringify({ v: 1, at: Date.now(), keys: old }))) return false;
+  progSaid('Progress reset. Your old save is in Settings.'); progReload();
+  return true;
+}
+function progRestore() {
+  const o = progBackup(); if (!o || progStale() || progWhy()) return false;
+  const keys = {}; for (const k of PROG_KEYS) keys[k] = typeof o.keys[k] === 'string' ? o.keys[k] : null;
+  if (!progWrite(keys, null)) return false;
+  progSaid('Your old save is back.'); progReload();
+  return true;
+}
+/* one line on the title after the reload */
+function progSaid(t) { try { sessionStorage.setItem('bbi_said', t); } catch (e) { /* no line then */ } }
+function progSaidShow() { try { const t = sessionStorage.getItem('bbi_said'); if (t) { sessionStorage.removeItem('bbi_said'); $('prDone').textContent = t; } } catch (e) { /* no line */ } }
+function renderProg() {
+  const why = progWhy(), B = progBackup(), has = !why && progHas(), ask = why ? '' : PROG.ask;
+  $('prNote').textContent = PROG.err || why || (has ? 'Start again as a new player. Your settings and hero stay, and your old save is kept here.' : 'You are a new player already.') + (B ? ' Old save kept from ' + progSay(B) + '.' : '');
+  $('prReset').hidden = !!why || !!ask; $('prReset').disabled = !has; $('prReset').style.opacity = has ? '' : '0.5';
+  $('prRestore').hidden = !!why || !!ask || !B;
+  $('prAsk').hidden = !ask; if (!ask) return;
+  const back = ask === 'restore';
+  $('prTxt').textContent = back ? 'Bring back your save from ' + progSay(B) + '? Everything since the reset is lost.'
+    : 'Reset to a new player? This clears your shards, Workshop, unlocks, wins, records and unfinished run on this device. ' + (B ? 'Only one old save is kept, and you already have one from ' + progSay(B) + '.' : 'Your old save is kept, so you can restore it here.');
+  $('prGo').textContent = back ? 'Restore old save' : B ? 'Reset, keep that old save' : 'Reset progress';
+  $('prGo2').hidden = back || !B;
+}
+function progAsk(k) { PROG.ask = k; PROG.err = ''; sfx('pick'); renderProg(); if (k) { $('prNo').focus({ preventScroll: true }); $('prAsk').scrollIntoView && $('prAsk').scrollIntoView({ block: 'nearest' }); } }
+function progGo(keepOld) {
+  const back = PROG.ask === 'restore', ok = back ? progRestore() : progReset(keepOld);
+  if (!ok) { PROG.ask = ''; PROG.err = back ? 'Your old save could not be restored, so nothing changed.' : 'Your old save could not be copied, so nothing was reset.'; sfx('nope'); renderProg(); }
 }
 async function initSaves() {
   { const loc = loadLocal(); mergeSave(loc); pvpULoad(loc); }   // Audit 3 A3-01: this device's own copy names its unreconciled competitive credits
@@ -27410,6 +27530,7 @@ function wkPendList() {
   return out;   // 07.42: every unsettled credit, never only the newest 64
 }
 function wkPendStore() {
+  if (progStale()) return false;
   let ok = false, n = 0;
   try { const l = wkPendList(); n = l.length; if (l.length) localStorage.setItem(WK_PEND_KEY, JSON.stringify(l)); else localStorage.removeItem(WK_PEND_KEY); ok = true; } catch (e) { /* storage blocked */ }
   /* recovery round: credits that are in no held revision and could not reach the device's list either live only on this page until a
@@ -27423,6 +27544,7 @@ function wkPendStore() {
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('beforeunload', e => {
   /* validation Z2: every credit the device's list should hold (waiting, refused, and the run's own confirmed unsaved credits), not only
      the two waiting lists: with no account a refused save leaves them in the run */
+  if (progStale()) return;   // the save was reset or restored: nothing on this page is owed to it
   if (!(SAVE.vol && wkPendList().length) && !SAVE.pvpVol && !saveUnheld()) return;   // review V2: also any change no revision holds yet
   e.preventDefault(); e.returnValue = '';   // the browser's own "leave this page?" question: earned credits are not saved anywhere yet
 });
@@ -37207,10 +37329,10 @@ function runSnap(kind, extra) {
   return Object.assign(o, extra || {});
 }
 function runSave(kind, extra) {
-  if (!runCkptOn()) return false;
+  if (!runCkptOn() || progStale()) return false;
   try { localStorage.setItem(RUN_KEY, JSON.stringify(runSnap(kind, extra))); RUN_CK.last = performance.now(); return true; } catch (e) { return false; }
 }
-function runClear() { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* storage blocked */ } RUN_CK.last = 0; runTitle(); }
+function runClear() { if (!progStale()) try { localStorage.removeItem(RUN_KEY); } catch (e) { /* storage blocked */ } RUN_CK.last = 0; runTitle(); }
 /* Audit 2 recovery Y1: an ended run's checkpoint goes once the run's result is held in a save or waiting on the device's list. While
    neither (every write refused), it stays, so the run can still be resumed, and goes the moment the result is held or stored */
 const RUN_END = { id: '' };
@@ -37842,7 +37964,8 @@ function updateHud() {
   if (g.trans > 0) fo = g.trans > 0.35 ? (0.7 - g.trans) / 0.35 : g.trans / 0.35;
   $('fade').style.opacity = clamp(fo, 0, 1).toFixed(2);
 }
-function showScreen(id) { ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'mapView', 'personnel', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+const SCR = { id: 'title', at: 0 };   // the screen that is up, and since when (Esc)
+function showScreen(id) { if (id !== SCR.id) { SCR.id = id; SCR.at = performance.now(); if (id !== 'title') $('prDone').textContent = ''; } ['title', 'pause', 'pick', 'shop', 'breakroom', 'wager', 'lostfound', 'rnd', 'lounge', 'mystery', 'mapView', 'personnel', 'result', 'practice', 'workshop', 'lobby', 'settings', 'heroMaker'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
 function startGame(level) {
   if (!bigAsk) runClear();   // Task 17: a new run replaces any saved one (a room-size test leaves it alone)
   showScreen(null);
@@ -38019,9 +38142,41 @@ function releaseInputs() {
 }
 
 /* ================= INPUT ================= */
+/* Esc on a keyboard steps back one level (V, Dec 23: "let esc. in PC mode be able to exit menus"). It presses the button the screen that is up
+   already has for that (Back, Cancel, Leave, Menu, Resume), so it does what a click does, alone, in co-op and online. One press does one thing:
+   a held key's repeats are ignored, and a press that closed something never pauses or resumes as well. Not here: a pick, which the run waits
+   for (Esc pauses over it and comes back to it), and the title itself. true = this press is used up */
+function escKey(e) {
+  if (e.repeat) { e.preventDefault(); return true; }
+  const used = () => { e.preventDefault(); return true; }, press = id => { $(id).click(); return used(); }, T = e.target, tag = (T && T.tagName) || '';
+  const fr = document.getElementById('arenaFrame'); if (fr) { try { fr.contentWindow.esc(); } catch (x) { /* not loaded yet */ } return used(); }
+  if (document.querySelector('dialog[open]')) return true;   // the browser closes a dialog on Esc itself (friendsPanel, versusPanel and netRoom each do what their Back button does)
+  if (tag === 'SELECT') { T.blur(); return true; }   // its open list closes first
+  if (tag === 'TEXTAREA' || (tag === 'INPUT' && /^(text|search)$/.test(T.type) && (SCR.id === 'heroMaker' || T.value && T.id === 'pfSearch'))) {
+    if (T.id === 'pfSearch') { T.value = ''; PF_UI.q = ''; pfRender(); } else T.blur();
+    return used();
+  }
+  const row = (id, re) => Array.from($(id).querySelectorAll('button')).find(b => re.test(b.textContent));
+  switch (SCR.id) {
+    case 'title': return $('newRunAsk').hidden ? false : press('newRunKeep');
+    case 'settings': return press(PROG.ask ? 'prNo' : 'setBack');
+    case 'workshop': return press(WK_UI.ref && $('wkRefNo') ? 'wkRefNo' : 'workBack');
+    case 'heroMaker': return press('hmCancel');
+    case 'practice': return press('practiceBack');
+    case 'personnel': return press('pfBack');
+    case 'lobby': { const b = row('lobbyBody', /^(Cancel|OK)$/); if (!b) return press('lobbyBack'); b.click(); return used(); }
+    case 'result': return SCR.at && performance.now() - SCR.at < 600 ? used() : press('menuBtn');   // a pause pressed as the run ended doesn't skip the result
+    case 'mapView': return press('mpkBack');
+    case 'pause': { const o = $('pauseBuild').querySelectorAll('.pc.open'); if (!o.length) return press('resumeBtn'); o.forEach(x => x.classList.remove('open')); return used(); }
+    case 'shop': if (g.ui !== 'shop' || g.sel < 0) return false; tapSlot(g.sel); return used();   // the charm you tapped, then the shop
+    case 'lostfound': { const b = row('lfRow', /^Cancel/); if (!b) return false; b.click(); return used(); }
+  }
+  return false;   // in play: leave the shop, Break Room, R&D, Lounge, Mystery or Wager, or pause (below)
+}
 document.addEventListener('keydown', e => {
   const c = e.code;
   if (KBSET.wait) { e.preventDefault(); e.stopPropagation(); kbCapture(c); return; }
+  if (c === 'Escape' && escKey(e)) return;
   if (!$('heroMaker').classList.contains('hidden') || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || ''))) return;   /* typing in the hero creator */
   if (g.mode === 'menu') { if (c === 'Enter') { ensureAudio(); if (!runResume()) startGame(1); } return; }   // Task 17: Enter resumes a saved run first
   if (g.mode === 'win' || g.mode === 'lose') { if (c === 'Enter') { ensureAudio(); startGame(g.level); } return; }
@@ -38367,7 +38522,13 @@ function renderHudOpts() {
   }
 }
 hudoApply();
-function openSettings(from) { KBSET.from = from; KBSET.wait = null; renderKeys(); renderView(); renderHudOpts(); showScreen('settings'); }
+function openSettings(from) { KBSET.from = from; KBSET.wait = null; PROG.ask = PROG.err = ''; renderKeys(); renderView(); renderHudOpts(); renderProg(); showScreen('settings'); }
+$('prReset').addEventListener('click', () => progAsk('reset'));
+$('prRestore').addEventListener('click', () => progAsk('restore'));
+$('prGo').addEventListener('click', () => progGo(true));
+$('prGo2').addEventListener('click', () => progGo(false));
+$('prNo').addEventListener('click', () => progAsk(''));
+progSaidShow();
 $('setBtn').addEventListener('click', () => openSettings('title'));
 $('setBtn2').addEventListener('click', () => openSettings('pause'));
 $('pfBtn').addEventListener('click', () => pfOpen('pause'));   // Task 16: the Personnel File
