@@ -1,0 +1,225 @@
+batch	name	start UTC	end UTC	exit	seconds	load	environment	command
+p1	live-coins	01:01:46	01:02:01	exit 1	15s	load 0.88	ONLY=coins OUT=/home/user/runs/p1/live-coins.json	node tests/gold-live.cjs
+p1	live-cru	01:01:46	01:02:09	exit 1	23s	load 1.20	ONLY=crucible OUT=/home/user/runs/p1/live-cru.json	node tests/gold-live.cjs
+p1	enc-struck	01:01:46	01:02:10	exit 0	24s	load 1.20	ONLY=struck GOLD_OUT=/home/user/runs/p1/enc-c.json	node tests/coop-services-online.cjs
+p1	enc-held	01:01:46	01:02:27	exit 0	41s	load 0.94	ONLY=held GOLD_OUT=/home/user/runs/p1/enc-b.json	node tests/coop-services-online.cjs
+p1b	mite-new	01:02:45	01:03:08	exit 0	23s	load 1.33	BUILD=/home/user/baird-bash-inc./index.html ONLY=enc SID=463810545 GOLD_OUT=/home/user/runs/p1b/mite-new.json	node tests/coop-services-online.cjs
+p1b	n26-new	01:02:45	01:03:08	exit 0	23s	load 1.33	BUILD=/home/user/baird-bash-inc./index.html ONLY=enc SID=26 GOLD_OUT=/home/user/runs/p1b/n26-new.json	node tests/coop-services-online.cjs
+p1b	live-new	01:02:45	01:03:20	exit 0	35s	load 1.59	BUILD=/home/user/baird-bash-inc./index.html OUT=/home/user/runs/p1b/live-new.json	node tests/gold-live.cjs
+p1b	mite-c474	01:03:20	01:03:43	exit 0	23s	load 1.45	BUILD=/home/user/c474/index.html ONLY=enc SID=463810545 GOLD_OUT=/home/user/runs/p1b/mite-c474.json	node tests/coop-services-online.cjs
+p1b	live-c474	01:03:08	01:03:44	exit 0	36s	load 1.89	BUILD=/home/user/c474/index.html OUT=/home/user/runs/p1b/live-c474.json	node tests/gold-live.cjs
+p1b	enc3-new	01:02:45	01:04:00	exit 0	75s	load 2.40	BUILD=/home/user/baird-bash-inc./index.html ONLY=enc,held,struck GOLD_OUT=/home/user/runs/p1b/enc3-new.json	node tests/coop-services-online.cjs
+p1b	n26-c474	01:03:43	01:04:06	exit 0	23s	load 2.36	BUILD=/home/user/c474/index.html ONLY=enc SID=26 GOLD_OUT=/home/user/runs/p1b/n26-c474.json	node tests/coop-services-online.cjs
+p1b	live-c94	01:03:44	01:04:18	exit 0	34s	load 2.21	BUILD=/home/user/c94/index.html OUT=/home/user/runs/p1b/live-c94.json	node tests/gold-live.cjs
+p1b	enc3-c474	01:03:08	01:04:23	exit 0	75s	load 2.19	BUILD=/home/user/c474/index.html ONLY=enc,held,struck GOLD_OUT=/home/user/runs/p1b/enc3-c474.json	node tests/coop-services-online.cjs
+p1b	mite-c94	01:04:06	01:04:29	exit 0	23s	load 2.10	BUILD=/home/user/c94/index.html ONLY=enc SID=463810545 GOLD_OUT=/home/user/runs/p1b/mite-c94.json	node tests/coop-services-online.cjs
+p1b	n26-c94	01:04:18	01:04:41	exit 0	23s	load 1.77	BUILD=/home/user/c94/index.html ONLY=enc SID=26 GOLD_OUT=/home/user/runs/p1b/n26-c94.json	node tests/coop-services-online.cjs
+p1b	enc3-c94	01:04:00	01:05:15	exit 0	75s	load 1.24	BUILD=/home/user/c94/index.html ONLY=enc,held,struck GOLD_OUT=/home/user/runs/p1b/enc3-c94.json	node tests/coop-services-online.cjs
+p2	n58-2	01:05:46	01:06:09	exit 0	23s	load 0.75	ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-2.json	node tests/coop-services-online.cjs
+p2	n58-1	01:05:46	01:06:09	exit 0	23s	load 0.75	ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-1.json	node tests/coop-services-online.cjs
+p2	n58-3	01:05:46	01:06:09	exit 0	23s	load 0.75	ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-3.json	node tests/coop-services-online.cjs
+p2	n58-4	01:06:37	01:07:03	exit 0	26s	load 0.63	ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-4.json	node tests/coop-services-online.cjs
+p2	n58-6	01:06:37	01:07:04	exit 0	27s	load 0.63	ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-6.json	node tests/coop-services-online.cjs
+p2	n58-5	01:06:37	01:07:04	exit 0	27s	load 0.63	ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-5.json	node tests/coop-services-online.cjs
+p2	rnd-1	01:07:04	01:07:27	exit 0	23s	load 1.01	ONLY=enc GOLD_OUT=/home/user/runs/p2/rnd-1.json	node tests/coop-services-online.cjs
+p2	n55-1	01:07:03	01:07:50	exit 0	47s	load 2.25	ONLY=enc,held SID=55 GOLD_OUT=/home/user/runs/p2/n55-1.json	node tests/coop-services-online.cjs
+p2	n55-2	01:07:04	01:07:50	exit 0	46s	load 2.25	ONLY=enc,held SID=55 GOLD_OUT=/home/user/runs/p2/n55-2.json	node tests/coop-services-online.cjs
+p2	rnd-2	01:07:27	01:07:51	exit 0	24s	load 2.25	ONLY=enc GOLD_OUT=/home/user/runs/p2/rnd-2.json	node tests/coop-services-online.cjs
+p2	rnd-3	01:07:50	01:08:15	exit 0	25s	load 2.69	ONLY=enc GOLD_OUT=/home/user/runs/p2/rnd-3.json	node tests/coop-services-online.cjs
+p2	rnd-4	01:07:50	01:08:15	exit 0	25s	load 2.69	ONLY=enc GOLD_OUT=/home/user/runs/p2/rnd-4.json	node tests/coop-services-online.cjs
+p2	rnd-5	01:07:51	01:08:16	exit 0	25s	load 2.69	ONLY=enc GOLD_OUT=/home/user/runs/p2/rnd-5.json	node tests/coop-services-online.cjs
+p2	n58-c474	01:08:15	01:09:01	exit 0	46s	load 2.61	BUILD=/home/user/c474/index.html ONLY=enc,struck SID=58 GOLD_OUT=/home/user/runs/p2/n58-c474.json	node tests/coop-services-online.cjs
+p2	n58-c94	01:08:16	01:09:02	exit 0	46s	load 2.61	BUILD=/home/user/c94/index.html ONLY=enc,struck SID=58 GOLD_OUT=/home/user/runs/p2/n58-c94.json	node tests/coop-services-online.cjs
+p2	place-c474	01:08:15	01:09:29	exit 0	74s	load 2.13	BUILD=/home/user/c474/index.html	node tests/encounter-place.cjs
+p2	place-c94	01:09:01	01:10:14	exit 0	73s	load 2.37	BUILD=/home/user/c94/index.html	node tests/encounter-place.cjs
+p2	place-new	01:09:02	01:10:15	exit 0	73s	load 2.37		node tests/encounter-place.cjs
+p2	r7drv-mite	01:10:15	01:10:39	exit 1	24s	load 3.87	ONLY=enc SID=463810545	cd /home/user/r7 && exec node tests/coop-services-online.cjs
+p2	r7drv-touch-forced	01:10:14	01:10:39	exit 1	25s	load 3.87	STOP=1 ONLY=enc SID=58	cd /home/user/r7 && exec node /home/user/r7ind/probes/touch.cjs
+p2	r8-coinprobe	01:10:39	01:10:50	exit 0	11s	load 4.05	BUILD=/home/user/baird-bash-inc./index.html	cd /home/user/r8ind/probes && exec node coin.cjs
+p2	r8drv-touch-forced	01:10:39	01:11:04	exit 0	25s	load 4.95	STOP=1 ONLY=enc SID=58	node /home/user/r7ind/probes/touch.cjs
+p2	full-1	01:09:29	01:11:21	exit 0	112s	load 4.62	GOLD_OUT=/home/user/runs/p2/full-1.json	node tests/coop-services-online.cjs
+p4	ctl-1280	01:11:24	01:12:21	exit 1	57s	load 7.37	SZ=1280x800 ONLY=controls	node tests/rt/t1-hint-stick.cjs $OUTD
+p4	g1280-300-1	01:12:21	01:14:06	exit 0	105s	load 11.23	SZ=1280x800 ONLY=gates FRAME_MS=300	node tests/rt/t1-hint-stick.cjs $OUTD
+p4	ctl-568	01:11:24	01:15:07	exit 1	223s	load 11.65	SZ=568x320 ONLY=controls	node tests/rt/t1-hint-stick.cjs $OUTD
+p4	g1280-400-1	01:14:06	01:16:21	exit 0	135s	load 13.41	SZ=1280x800 ONLY=gates FRAME_MS=400	node tests/rt/t1-hint-stick.cjs $OUTD
+p4	g320-1	01:15:07	01:19:16	exit 0	249s	load 15.21	SZ=320x568 ONLY=gates	node tests/rt/t1-hint-stick.cjs $OUTD
+p4	g375-1	01:16:21	01:21:00	exit 0	279s	load 14.24	SZ=375x667 ONLY=gates	node tests/rt/t1-hint-stick.cjs $OUTD
+p4	g390-1	01:19:16	01:25:24	exit 0	368s	load 16.71	SZ=390x844 ONLY=gates	node tests/rt/t1-hint-stick.cjs $OUTD
+p5	duel-1	01:13:08	01:26:05	exit 137	777s	load 15.05	EVIDENCE=/home/user/runs/p5/duel-1.json	node tests/duel.cjs
+p5	duel-2	01:13:08	01:26:05	exit 137	777s	load 15.05	EVIDENCE=/home/user/runs/p5/duel-2.json	node tests/duel.cjs
+p6	save-blank	01:22:43	01:24:38	exit 2	115s	load 19.32	DEST=blank	node tests/save-guard-browser.cjs
+p6	save-late	01:22:43	01:25:08	exit 2	145s	load 17.77	DEST=blank LATE=6300	node tests/save-guard-browser.cjs
+p6	rnd-old	01:24:38	01:25:32	exit 0	54s	load 15.92	ONLY=repeat OLD_READER=1	node tests/rnd-break.cjs
+p6	rnd-lagold	01:25:08	01:26:08	exit 0	60s	load 15.05	ONLY=repeat OLD_CUT=1 LAGGARD=180	node tests/rnd-break.cjs
+p6	rnd-lagnew	01:25:32	01:26:23	exit 0	51s	load 14.30	ONLY=repeat LAGGARD=180	node tests/rnd-break.cjs
+p6	rnd-lagold2	01:27:24	01:28:04	exit 0	40s	load 10.88	ONLY=repeat OLD_CUT=1 LAGGARD=450	node tests/rnd-break.cjs
+p6	rnd-lagnew2	01:27:24	01:28:05	exit 0	41s	load 10.73	ONLY=repeat LAGGARD=450	node tests/rnd-break.cjs
+p6	save-blank-2	01:27:24	01:28:57	exit 0	93s	load 10.79	DEST=blank	node tests/save-guard-browser.cjs
+p6	rnd-lagold3	01:28:25	01:29:09	exit 0	44s	load 10.44	ONLY=repeat OLD_CUT=1 LAGGARD=800	node tests/rnd-break.cjs
+p6	rnd-lagnew3	01:28:25	01:29:12	exit 0	47s	load 10.25	ONLY=repeat LAGGARD=800	node tests/rnd-break.cjs
+p6	save-slow	01:29:12	01:31:29	exit 0	137s	load 14.60	DEST=slow	node tests/save-guard-browser.cjs
+p6	save-late-2	01:29:12	01:31:38	exit 0	146s	load 14.59	DEST=blank LATE=6300	node tests/save-guard-browser.cjs
+p6	save-blank-3	01:31:38	01:33:45	exit 0	127s	load 16.78	DEST=blank	node tests/save-guard-browser.cjs
+p6	save-slow-late	01:31:29	01:34:15	exit 1	166s	load 15.92	DEST=slow LATE=6300	node tests/save-guard-browser.cjs
+p6	save-force2	01:33:45	01:35:41	exit 1	116s	load 14.11	DEST=blank FORCE2=1	node tests/save-guard-browser.cjs
+p6x	rnd-lagold4	01:29:24	01:30:10	exit 1	46s	load 12.89	ONLY=repeat OLD_CUT=1 LAGGARD=25	node tests/rnd-break.cjs
+p6x	rnd-lagnew4	01:29:24	01:30:13	exit 0	49s	load 12.89	ONLY=repeat LAGGARD=25	node tests/rnd-break.cjs
+A	goldcontrols	01:28:25	01:28:27	exit 0	2s	load 10.26		node tests/gold-controls.cjs
+A	encplace	01:28:27	01:29:53	exit 0	86s	load 12.42		node tests/encounter-place.cjs
+A	gatewalk	01:29:53	01:30:03	exit 0	10s	load 13.32		node tests/gate-walk.cjs
+A	netconfig	01:30:03	01:30:16	exit 0	13s	load 12.58		node tests/net-config.cjs
+A	duelattr	01:30:16	01:30:16	exit 0	0s	load 12.58		node tests/duel-attr.cjs
+A	btries	01:30:16	01:30:16	exit 0	0s	load 12.58		node tests/b-duel-tries.cjs
+A	fm1	01:30:16	01:30:26	exit 0	10s	load 12.49		node tests/fire-measure.cjs
+A	fmrec	01:30:26	01:30:27	exit 0	1s	load 12.49	FM_RECORDS_ONLY=1	node tests/fire-measure.cjs
+A	duelsettle	01:30:27	02:10:25	exit 137	2398s	load 21.79		node tests/duel-settle.cjs
+B	rnd-old-1	01:30:22	01:40:27	exit 0	605s	load 17.32	OLD_READER=1 OUT=/home/user/runs/B/rnd-old-1.json	node tests/rnd-break.cjs
+B	rnd-full-1	01:30:22	01:40:35	exit 0	613s	load 17.04	OUT=/home/user/runs/B/rnd-full-1.json	node tests/rnd-break.cjs
+B	rnd-474	01:40:35	01:42:46	exit 1	131s	load 19.85	OLD_READER=1 ONLY=reported,repeat BUILD=/home/user/c474/index.html	node tests/rnd-break.cjs
+B	rnd-old-2	01:40:27	01:44:19	exit 0	232s	load 21.25	OLD_READER=1 REPEAT=3 ONLY=repeat	node tests/rnd-break.cjs
+B	teams-1	01:42:46	02:08:11	exit 0	1525s	load 21.55	MODE=teams EVIDENCE=/home/user/runs/B/teams-1.json	node tests/matches.cjs
+B	tshared-1	01:44:19	02:12:53	exit 0	1714s	load 21.73	MODE=teams-shared EVIDENCE=/home/user/runs/B/tshared-1.json	node tests/matches.cjs
+B	pvpve-1	02:08:11	02:14:21	exit 0	370s	load 18.25	MODE=pvpve EVIDENCE=/home/user/runs/B/pvpve-1.json	node tests/matches.cjs
+B	final-1	02:14:21	02:15:48	exit 0	87s	load 22.44	MODE=final EVIDENCE=/home/user/runs/B/final-1.json	node tests/matches.cjs
+B	ffa3-1	02:12:53	02:28:37	exit 1	944s	load 17.00	MODE=ffa3 EVIDENCE=/home/user/runs/B/ffa3-1.json	node tests/matches.cjs
+B	teams-2	02:15:48	02:38:41	exit 1	1373s	load 15.87	MODE=teams EVIDENCE=/home/user/runs/B/teams-2.json	node tests/matches.cjs
+B	tshared-2	02:28:37	02:40:37	exit 0	720s	load 15.95	MODE=teams-shared EVIDENCE=/home/user/runs/B/tshared-2.json	node tests/matches.cjs
+B	pvpve-2	02:38:41	02:43:01	exit 0	260s	load 24.07	MODE=pvpve EVIDENCE=/home/user/runs/B/pvpve-2.json	node tests/matches.cjs
+B	final-2	02:43:01	02:44:28	exit 0	87s	load 22.48	MODE=final EVIDENCE=/home/user/runs/B/final-2.json	node tests/matches.cjs
+B	csonline-1	02:44:28	02:47:03	exit 1	155s	load 20.66		node tests/coop-services-online.cjs
+B	ffa3-2	02:40:37	02:52:23	exit 0	706s	load 22.43	MODE=ffa3 EVIDENCE=/home/user/runs/B/ffa3-2.json	node tests/matches.cjs
+B	dueltransfer	02:52:23	02:52:58	exit 0	35s	load 24.30		node tests/duel-transfer.cjs
+B	duelfallback	02:52:58	02:58:33	exit 0	335s	load 21.82		node tests/duel-fallback.cjs
+B	possession	02:58:33	03:01:15	exit 0	162s	load 19.54		node tests/possession.cjs
+B	invasions	03:01:15	03:01:40	exit 0	25s	load 20.12		node tests/invasions.cjs
+B	cservices	03:01:40	03:02:09	exit 0	29s	load 19.68		node tests/coop-services.cjs
+B	cooprejoin	03:02:09	03:04:19	exit 0	130s	load 19.50		node tests/coop-rejoin.cjs
+B	doorvotesonline	03:04:19	03:06:26	exit 0	127s	load 24.24		node tests/door-votes-online.cjs
+B	resultsync	03:06:26	03:07:21	exit 0	55s	load 22.77		node tests/result-sync.cjs
+B	reconnect	03:07:21	03:08:00	exit 0	39s	load 23.18		node tests/reconnect.cjs
+B	groupmodes	03:08:00	03:09:00	exit 0	60s	load 26.39		node tests/group-modes.cjs
+B	dso	02:47:03	03:17:31	exit 0	1828s	load 21.44	EVIDENCE=/home/user/runs/B/dso.json	node tests/duel-settle-online.cjs
+B	reccombat	03:17:31	03:17:45	exit 0	14s	load 21.50		node tests/recovery-combat.cjs
+B	recsweep	03:09:00	03:21:02	exit 0	722s	load 20.59		node tests/recovery-sweep.cjs
+B	netload	03:21:02	03:21:38	exit 0	36s	load 20.74		node tests/net-load.cjs
+B	netstress	03:17:45	03:30:34	exit 0	769s	load 20.93		node tests/net-stress.cjs
+B	ffa3-3	03:21:38	03:30:56	exit 1	558s	load 21.04	MODE=ffa3 EVIDENCE=/home/user/runs/B/ffa3-3.json	node tests/matches.cjs
+B	duel-3	03:30:34	03:35:14	exit 1	280s	load 19.57	EVIDENCE=/home/user/runs/B/duel-3.json	node tests/duel.cjs
+B	duel-4	03:30:56	03:43:37	exit 0	761s	load 15.55	EVIDENCE=/home/user/runs/B/duel-4.json	node tests/duel.cjs
+B	teams-3	03:35:14	03:48:42	exit 0	808s	load 15.66	MODE=teams EVIDENCE=/home/user/runs/B/teams-3.json	node tests/matches.cjs
+B	csonline-2	03:48:42	03:50:55	exit 0	133s	load 16.07		node tests/coop-services-online.cjs
+B	mite-3	03:50:55	03:52:13	exit 0	78s	load 16.11	SID=463810545 ONLY=enc,held,struck	node tests/coop-services-online.cjs
+B	n58-7	03:52:13	03:53:37	exit 0	84s	load 16.12	SID=58 ONLY=enc,held,struck	node tests/coop-services-online.cjs
+B	teams-4	03:43:37	03:55:11	exit 0	694s	load 16.10	MODE=teams EVIDENCE=/home/user/runs/B/teams-4.json	node tests/matches.cjs
+B	ffa3-4	03:53:37	04:03:46	exit 0	609s	load 15.28	MODE=ffa3 EVIDENCE=/home/user/runs/B/ffa3-4.json	node tests/matches.cjs
+B	ffa3-5	03:55:11	04:06:10	exit 0	659s	load 15.77	MODE=ffa3 EVIDENCE=/home/user/runs/B/ffa3-5.json	node tests/matches.cjs
+B	duel-5	04:03:46	04:17:26	exit 0	820s	load 22.02	EVIDENCE=/home/user/runs/B/duel-5.json	node tests/duel.cjs
+B	duel-6	04:06:10	04:21:05	exit 0	895s	load 20.89	EVIDENCE=/home/user/runs/B/duel-6.json	node tests/duel.cjs
+C	ctl-1280-2	01:30:40	01:32:36	exit 0	116s	load 16.46	SZ=1280x800 ONLY=controls	node tests/rt/t1-hint-stick.cjs $OUTD
+C	ctl-568-2	01:32:36	01:36:59	exit 0	263s	load 9.68	SZ=568x320 ONLY=controls	node tests/rt/t1-hint-stick.cjs $OUTD
+C	save-blank-4	01:37:32	01:39:42	exit 0	130s	load 16.42	DEST=blank	node tests/save-guard-browser.cjs
+C	save-slow-2	01:37:33	01:40:33	exit 0	180s	load 17.22	DEST=slow	node tests/save-guard-browser.cjs
+C	save-slow-late-2	01:37:32	01:40:55	exit 0	203s	load 17.02	DEST=slow LATE=6300	node tests/save-guard-browser.cjs
+C	save-force2-2	01:39:42	01:42:04	exit 1	142s	load 18.74	DEST=blank FORCE2=1	node tests/save-guard-browser.cjs
+C	g1280-0-1	01:40:33	01:42:40	exit 0	127s	load 19.61	SZ=1280x800 ONLY=gates	node tests/rt/t1-hint-stick.cjs $OUTD
+C	g1280-0-2	01:40:55	01:42:58	exit 0	123s	load 19.31	SZ=1280x800 ONLY=gates	node tests/rt/t1-hint-stick.cjs $OUTD
+C	g1280-300-2	01:42:04	01:45:12	exit 0	188s	load 22.17	SZ=1280x800 ONLY=gates FRAME_MS=300	node tests/rt/t1-hint-stick.cjs $OUTD
+C	flat-720-1	01:42:58	01:45:42	exit 1	164s	load 22.45	ONLY=flat FLATSZ=720x400	node tests/rt/t1-hint-fit.cjs $OUTD
+C	g1280-400-2	01:42:40	01:45:59	exit 0	199s	load 21.76	SZ=1280x800 ONLY=gates FRAME_MS=400	node tests/rt/t1-hint-stick.cjs $OUTD
+C	flat-720-2	01:45:12	01:47:36	exit 1	144s	load 19.80	ONLY=flat FLATSZ=720x400	node tests/rt/t1-hint-fit.cjs $OUTD
+C	flat-480	01:45:59	01:47:47	exit 1	108s	load 20.45	ONLY=flat FLATSZ=480x320	node tests/rt/t1-hint-fit.cjs $OUTD
+C	flat-720-3	01:45:42	01:47:50	exit 1	128s	load 20.45	ONLY=flat FLATSZ=720x400	node tests/rt/t1-hint-fit.cjs $OUTD
+C	flat-main	01:47:50	01:47:51	exit 1	1s	load 19.93	ONLY=flat FLATSZ=main	node tests/rt/t1-hint-fit.cjs $OUTD
+C	named-fonts	01:47:51	01:47:52	exit 1	1s	load 19.93	ONLY=exact,fonts,controls,dials	node tests/rt/t1-hint-fit.cjs $OUTD
+C	flat-568	01:47:36	01:49:47	exit 0	131s	load 18.95	ONLY=flat FLATSZ=568x320	node tests/rt/t1-hint-fit.cjs $OUTD
+C	flat-360	01:47:47	01:50:33	exit 1	166s	load 18.98	ONLY=flat FLATSZ=360x740	node tests/rt/t1-hint-fit.cjs $OUTD
+C	hs-1280	01:47:52	02:01:01	exit 0	789s	load 19.21	SZ=1280x800	node tests/rt/t1-hint-stick.cjs $OUTD
+C	hs-320	01:49:47	02:14:05	exit 1	1458s	load 18.51	SZ=320x568	node tests/rt/t1-hint-stick.cjs $OUTD
+C	hs-375	01:50:33	02:14:05	exit 1	1412s	load 18.51	SZ=375x667	node tests/rt/t1-hint-stick.cjs $OUTD
+C	hs-390	02:01:01	02:14:05	exit 1	784s	load 18.51	SZ=390x844	node tests/rt/t1-hint-stick.cjs $OUTD
+C	dialhub	02:14:05	02:14:06	exit 1	1s	load 18.51		node tests/rt/t1-dial-hub.cjs $OUTD
+C	stick	02:14:05	02:16:24	exit 0	139s	load 23.15		node tests/rt/t1-stick.cjs $OUTD
+C	walk-dejavu-l	02:16:24	02:31:56	exit 1	932s	load 16.13	STANDIN=dejavu ONLY=walk WALK=568x320,844x390,1280x800	node tests/rt/t1-hint-fit.cjs $OUTD
+C	walk-dejavu-p	02:14:06	02:32:27	exit 0	1101s	load 16.35	STANDIN=dejavu ONLY=walk WALK=320x568,375x667,390x844	node tests/rt/t1-hint-fit.cjs $OUTD
+C	grid-dejavu-1	02:31:56	02:33:17	exit 0	81s	load 15.64	STANDIN=dejavu ONLY=grid,dials GRID=568x320,640x360,667x375	node tests/rt/t1-hint-fit.cjs $OUTD
+C	grid-dejavu-2	02:32:27	02:34:04	exit 0	97s	load 14.08	STANDIN=dejavu ONLY=grid GRID=740x360,320x568,360x640,375x667	node tests/rt/t1-hint-fit.cjs $OUTD
+C	click-controls	02:33:17	02:34:23	exit 0	66s	load 14.57		node tests/click-controls.cjs
+C	audit3-browser	02:34:04	02:35:00	exit 2	56s	load 15.58		node tests/audit3-browser.cjs
+C	hs-568	02:14:05	02:40:47	exit 0	1602s	load 15.35	SZ=568x320	node tests/rt/t1-hint-stick.cjs $OUTD
+C	ui-1	02:34:23	02:43:44	exit 0	561s	load 23.68		node tests/rt/t1-ui.cjs $OUTD
+C	signs-320	02:35:00	02:51:28	exit 0	988s	load 24.00	SZ=320x568	node tests/rt/t1-signs.cjs $OUTD
+C	signs-375	02:40:47	02:57:38	exit 1	1011s	load 24.49	SZ=375x667	node tests/rt/t1-signs.cjs $OUTD
+C	signs-390	02:43:44	02:58:56	exit 1	912s	load 21.08	SZ=390x844	node tests/rt/t1-signs.cjs $OUTD
+C	signs-568	02:51:28	03:06:56	exit 0	928s	load 24.13	SZ=568x320	node tests/rt/t1-signs.cjs $OUTD
+C	online-direct	03:06:56	03:07:29	exit 1	33s	load 22.79		node tests/online.cjs
+C	online-relay	03:07:29	03:07:42	exit 1	13s	load 23.02	RELAY=1 MQTT_PATH=/home/user/deps/node_modules/mqtt/dist/mqtt.min.js	node tests/online.cjs
+C	rejoin	03:07:42	03:11:35	exit 1	233s	load 27.21		node tests/rejoin-browser.cjs
+C	signs-844	02:57:38	03:14:18	exit 0	1000s	load 29.38	SZ=844x390	node tests/rt/t1-signs.cjs $OUTD
+C	workshop	03:14:18	03:15:21	exit 0	63s	load 26.31		node tests/workshop.cjs
+C	signs-1280	02:58:56	03:16:37	exit 0	1061s	load 24.71	SZ=1280x800	node tests/rt/t1-signs.cjs $OUTD
+C	motion-2	03:15:21	03:17:13	exit 0	112s	load 22.50	ONLY=motion	node tests/rt/t1-hint-fit.cjs $OUTD
+C	duel-browser	03:11:35	03:38:01	exit 1	1586s	load 19.74	OUT=/home/user/runs/C/duel-browser	node tests/duel-browser.cjs
+C	dialhub-dejavu-1	03:16:37	03:47:49	exit 0	1872s	load 15.94	STANDIN=dejavu ONLY=hubs HUBSIZES=568x320,844x390,1280x800	node tests/rt/t1-dial-hub.cjs $OUTD
+C	dialhub-dejavu-2	03:17:14	03:48:45	exit 0	1891s	load 15.66	STANDIN=dejavu ONLY=hubs HUBSIZES=320x568,375x667,390x844	node tests/rt/t1-dial-hub.cjs $OUTD
+C	hs2-320	03:38:01	03:50:05	exit 0	724s	load 15.37	SZ=320x568 ONLY=dials,gates,resume,services,room	node tests/rt/t1-hint-stick.cjs $OUTD
+C	hs2-375	03:47:49	04:04:48	exit 0	1019s	load 15.57	SZ=375x667 ONLY=dials,gates,resume,services,room	node tests/rt/t1-hint-stick.cjs $OUTD
+C	hs2-390	03:48:45	04:08:55	exit 0	1210s	load 16.61	SZ=390x844 ONLY=dials,gates,resume,services,room	node tests/rt/t1-hint-stick.cjs $OUTD
+C	hs2-1280	04:08:55	04:11:21	exit 0	146s	load 17.47	SZ=1280x800 ONLY=dials	node tests/rt/t1-hint-stick.cjs $OUTD
+C	walk-dejavu-1280	04:11:21	04:12:59	exit 1	98s	load 18.28	STANDIN=dejavu ONLY=walk WALK=1280x800	node tests/rt/t1-hint-fit.cjs $OUTD
+C	audit3-browser-2	04:12:59	04:13:56	exit 2	57s	load 20.31		node tests/audit3-browser.cjs
+C	hs2-568	03:50:05	04:14:15	exit 0	1450s	load 21.33	SZ=568x320	node tests/rt/t1-hint-stick.cjs $OUTD
+C	signs-coop	04:13:56	04:23:06	exit 0	550s	load 17.70	ONLY=coop	node tests/rt/t1-signs.cjs $OUTD
+C	hs2-844	04:04:48	04:25:29	exit 0	1241s	load 10.09	SZ=844x390 ONLY=dials,gates,resume,services,room	node tests/rt/t1-hint-stick.cjs $OUTD
+E	personnel-1	01:41:00	01:41:42	exit 0	42s	load 18.76		node tests/personnel.cjs
+E	cworkshop	01:41:00	01:41:57	exit 0	57s	load 18.72		node tests/coop-workshop.cjs
+E	personnel-2	01:41:42	01:42:32	exit 0	50s	load 19.66		node tests/personnel.cjs
+E	personnel-3	01:41:57	01:42:53	exit 0	56s	load 19.94		node tests/personnel.cjs
+E	personnel-474	01:42:32	01:43:26	exit 0	54s	load 19.82		node tests/personnel.cjs /home/user/c474/index.html
+E	personnel-94	01:42:53	01:43:40	exit 0	47s	load 19.86		node tests/personnel.cjs /home/user/c94/index.html
+E	undef	01:43:40	01:43:40	exit 1	0s	load 19.86		node tests/t1-undef.cjs
+E	hud	01:43:26	01:43:45	exit 0	19s	load 19.87		node tests/t1-hud.cjs
+E	pvptest	01:43:45	01:43:49	exit 0	4s	load 20.12		node pvp-test.cjs
+E	samplecontrols	01:43:49	01:45:34	exit 0	105s	load 22.63		node tests/sample-controls.cjs
+E	undef-2	01:45:41	01:45:41	exit 0	-	load -	NODE_PATH with eslint	node tests/t1-undef.cjs
+E	services	01:45:34	01:45:47	exit 0	13s	load 22.09		node tests/services.cjs
+E	servicecounts	01:45:47	01:46:05	exit 0	18s	load 21.58		node tests/service-counts.cjs
+E	nodetest	01:43:40	01:46:06	exit 0	146s	load 21.58		node --test arena-rules.test.cjs campaign-map.test.cjs door-votes.test.cjs invasion-rules.test.cjs mystery.test.cjs optional-risk.test.cjs personnel.test.cjs possession-rules.test.cjs rnd-lounge.test.cjs run-services.test.cjs secrets.test.cjs world-route.test.cjs
+E	mystery	01:46:05	01:46:22	exit 0	17s	load 20.77		node tests/mystery.cjs
+E	rndlounge	01:46:22	01:46:34	exit 0	12s	load 20.85		node tests/rnd-lounge.cjs
+E	secrets	01:46:07	01:47:07	exit 0	60s	load 20.25		node tests/secrets.cjs
+E	rndlimits	01:46:34	01:47:24	exit 0	50s	load 19.81		node tests/rnd-limits.cjs
+E	runresume	01:47:07	01:47:33	exit 0	26s	load 19.61		node tests/run-resume.cjs
+E	persistence	01:47:25	01:47:39	exit 0	14s	load 19.80		node tests/persistence.cjs
+E	drewards	01:47:33	01:47:50	exit 0	17s	load 20.45		node tests/durable-rewards.cjs
+E	p09	01:47:39	01:47:53	exit 0	14s	load 19.93		node tests/durable-p09.cjs
+E	profmerge	01:47:50	01:48:09	exit 0	19s	load 19.89		node tests/profile-merge.cjs
+E	recdefects	01:47:53	01:52:49	exit 0	296s	load 19.46		node tests/recovery-defects.cjs
+E	a3final	01:52:49	01:56:16	exit 0	207s	load 19.05		node tests/audit3-final.cjs
+E	a2cases	01:56:16	01:56:16	exit 0	0s	load 19.05		node tests/audit2-cases.cjs
+E	a3defects	01:48:09	01:58:06	exit 0	597s	load 19.87		node tests/audit3-defects.cjs
+E	validation	01:56:16	02:18:26	exit 1	1330s	load 23.75		node tests/validation-defects.cjs
+E	authority	02:18:27	02:18:27	exit 0	0s	load 23.61		node tests/authority.cjs
+E	stops	02:18:27	02:19:49	exit 0	82s	load 21.48		node tests/stops.cjs
+E	review	01:58:06	02:24:51	exit 0	1605s	load 20.57		node tests/review-defects.cjs
+E	validation-2	02:32:38	02:44:10	exit 0	692s	load 23.18		node tests/validation-defects.cjs
+F	audit3-browser-3	04:26:30	04:29:49	exit 0	199s	load 4.30		node tests/audit3-browser.cjs
+F	online-direct-2	04:29:49	04:30:17	exit 0	28s	load 4.48		node tests/online.cjs
+F	online-relay-2	04:30:17	04:32:02	exit 0	105s	load 4.37	RELAY=1 MQTT_PATH=/home/user/deps/node_modules/mqtt/dist/mqtt.min.js	node tests/online.cjs
+F	rejoin-2	04:32:02	04:33:56	exit 0	114s	load 8.36		node tests/rejoin-browser.cjs
+F	duel-browser-2	04:33:56	04:42:01	exit 0	485s	load 17.63	OUT=/home/user/runs/F/duel-browser-2	node tests/duel-browser.cjs
+G	walk-dejavu-1280-2	04:16:56	04:20:13	exit 0	197s	load 23.31	STANDIN=dejavu ONLY=walk WALK=1280x800	node tests/rt/t1-hint-fit.cjs $OUTD
+L	goldcontrols	04:06:28	04:06:31	exit 0	3s	load 16.21		node tests/gold-controls.cjs
+L	goldlive	04:06:31	04:07:16	exit 0	45s	load 16.62		node tests/gold-live.cjs
+L	csonline	04:07:16	04:09:11	exit 0	115s	load 16.65		node tests/coop-services-online.cjs
+L	encplace	04:09:11	04:10:34	exit 0	83s	load 16.78		node tests/encounter-place.cjs
+L	personnel	04:10:34	04:10:51	exit 0	17s	load 17.08		node tests/personnel.cjs
+L	rnd	04:10:51	04:12:11	exit 0	80s	load 16.36	ONLY=reported,repeat,control	node tests/rnd-break.cjs
+L	saveblank	04:12:11	04:14:11	exit 0	120s	load 20.75	DEST=blank	node tests/save-guard-browser.cjs
+L	gates-1280	04:14:11	04:16:22	exit 0	131s	load 23.33	SZ=1280x800 ONLY=gates	node tests/rt/t1-hint-stick.cjs $OUTD
+L	hs-390	04:16:22	04:25:53	exit 0	571s	load 8.46	SZ=390x844 ONLY=dials,gates,resume	node tests/rt/t1-hint-stick.cjs $OUTD
+L	flat-720	04:25:53	04:35:12	exit 1	559s	load 9.95	ONLY=flat FLATSZ=720x400	node tests/rt/t1-hint-fit.cjs $OUTD
+L	stick	04:35:12	04:36:11	exit 0	59s	load 12.27		node tests/rt/t1-stick.cjs $OUTD
+L	ui	04:36:11	04:42:06	exit 0	355s	load 16.78		node tests/rt/t1-ui.cjs $OUTD
+L	pvpve	04:42:06	04:44:14	exit 0	128s	load 2.86	MODE=pvpve EVIDENCE=/home/user/runs/L/pvpve.json	node tests/matches.cjs
+L	duel	04:44:14	04:52:06	exit 0	472s	load 1.52	EVIDENCE=/home/user/runs/L/duel.json	node tests/duel.cjs
+M	duel	04:44:15	04:52:01	exit 0	466s	load 1.65	EVIDENCE=/home/user/runs/M/duel.json	node tests/duel.cjs

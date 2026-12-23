@@ -1,0 +1,16 @@
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P1|P2, P1|P3, P1|P4, P2|P3, P2|P4, P3|P4
+network links: {"P1|P2":{"sent":3591,"lost":74,"relay":0,"n":3517,"min":48.006033594713244,"max":71.99492207328984,"sum":211231.1679662223,"mean":60.06},"P1|P3":{"sent":3589,"lost":77,"relay":0,"n":3512,"min":48.001435336269715,"max":71.98956669857084,"sum":210411.45429205554,"mean":59.91},"P1|P4":{"sent":3593,"lost":78,"relay":0,"n":3515,"min":48.00684588176271,"max":71.99945270099849,"sum":211040.0279324182,"mean":60.04}}
+ok   the host can pick Teams
+ok   the rules name the teams and the shared-run setting
+ok   no practice, no old arena: every client starts at the campaign crossroads
+ok   teams are P1 + P3 against P2 + P4
+ok   four runs, one per player
+ok   P1 may invade P2's and P4's runs but not teammate P3's
+ok   all four clients show P1 and P3 in P2's run
+ok   no friendly fire after the transfer: P1's hit on P3 is refused, a hit on P2 is allowed
+ok   P2 is out and the match goes on for P4
+ok   the visitors come home when the run they were in ends
+ok   every client agrees team 1 (P1 + P3) won
+ok   no out of sync on any client
+ok   network profile {"lat":60,"jitter":12,"loss":0.02} in force on every link the test used (no traffic on the default link; simulated losses 229)
+ALL OK {"errors":[],"notes":[]}

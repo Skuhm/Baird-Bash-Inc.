@@ -1,0 +1,26 @@
+    0s == Dial crossroads with a held contact, 568x320 touch
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+   17s ok   [T1-01] 568x320 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials
+   46s ok   [T1-01] 568x320 touch: released, the stick goes and the hint is back in its own place
+   47s ok   [T1-01] 568x320 touch contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault (18 readings, 17 with the stick held, 17 of them with the hint showing)
+  300s ok   [T1-01] 568x320 touch: each dial turns when the hero is steered onto it with a held contact, and its chip shows the new symbol (never the code)
+  300s ok   [T1-01] 568x320 touch contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault (65 readings, 64 with the stick held, 64 of them with the hint showing)
+  300s note 568x320 touch pad counts seen during contact 2: {"counts":"3>1>0>1>2>3","hintMovedReadings":64,"heldReadings":64,"padRetries":0}
+  315s ok   [T1-01] 568x320 touch contact 3, pressed again low on the left: hold, drag, release, no fault (9 readings, 8 with the stick held, 8 of them with the hint showing)
+  807s ok   [T1-01/T1-02] 568x320 touch a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no menu, no other fault (118 readings, 115 with the stick held, 115 of them with the hint showing)
+  807s note 568x320 touch stops short of each gate: {"distanceFromMark":[["stop0",0.21],["stop1",0.22],["stop2",0.22]],"gameSecondsBetweenDecisions":0.5,"slowestFrameMs":810,"walkedAgain":0,"deepest":-4.76,"menus":0}
+  817s ok   [T1-01/T1-02] 568x320 touch control, the shop opened once on the way up the aisle: the walk is failed for it (4 faults, stops [["stop1",10.1]])
+  970s ok   [T1-01/T1-02] 568x320 touch control, the shop opened and closed again between two readings: the walk is failed for it (3 faults, stops [["stop1",3.25]])
+ 1080s ok   [T1-01/T1-02] 568x320 touch control, the hero 1.0857 past the mark when the walk ends (the retest's own stop): the walk is failed for it (1 faults, stops [["stop1",1.09]])
+ 1153s ok   [T1-01/T1-02] 568x320 touch control, a thumb that does not let go: full stick held from the aisle on: the walk is failed for it (3 faults, stops [["stop1",4.3]])
+ 1253s ok   [T1-01] 568x320 touch a returning saved run (reload, Resume): a held contact on the hint's place, steered and released, no fault (26 readings, 25 with the stick held, 0 of them with the hint showing)
+ 1258s == Service hubs with a held contact, 568x320 touch
+ 1260s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop); first-visit tips reset
+ 1570s ok   [T1-01] 568x320 touch Break Room, Utility Closet and R&D hubs with a held contact: prompts, gates, hint and stick clear of each other, no fault (105 readings, 102 with the stick held, 0 of them with the hint showing)
+ 1574s == A room's own hint with a held contact, 568x320 touch
+ 1575s TEST AID: Barrage Halls entered directly from a classic run with the first-visit tips reset (so its first room hint shows) and the hero given health the room cannot take
+ 1601s note 568x320 touch room hint: {"text":"Hold ATTACK to shoot the way you face; drag off it to aim. The aim stays while you dodge.","started":{"x":86,"y":182,"hint":true,"lit":true,"flat":0}}
+ 1601s ok   [T1-01] 568x320 touch a room's own hint (Barrage Halls) with a held contact on it, dragged far and back: the stick never covers the hint, which stays shown (13 readings, 12 with the stick held, 12 of them with the hint showing)
+ 1601s note faces drawn (none declared): Inter-Bold 77, Inter-Medium 72, Inter-Regular 38, Inter-ExtraBold 12, Inter-BlackItalic 11, DejaVuSans 8
+ 1601s ok   [run] no uncaught page error in any of the run's 3 pages
+ 1601s done: 15 passed, 0 failed

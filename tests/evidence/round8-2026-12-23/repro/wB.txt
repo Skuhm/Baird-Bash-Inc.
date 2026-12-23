@@ -1,0 +1,45 @@
+rnd-full-1 | OUT=/home/user/runs/B/rnd-full-1.json | node tests/rnd-break.cjs
+rnd-old-1 | OLD_READER=1 OUT=/home/user/runs/B/rnd-old-1.json | node tests/rnd-break.cjs
+rnd-old-2 | OLD_READER=1 REPEAT=3 ONLY=repeat | node tests/rnd-break.cjs
+rnd-474 | OLD_READER=1 ONLY=reported,repeat BUILD=/home/user/c474/index.html | node tests/rnd-break.cjs
+teams-1 | MODE=teams EVIDENCE=/home/user/runs/B/teams-1.json | node tests/matches.cjs
+tshared-1 | MODE=teams-shared EVIDENCE=/home/user/runs/B/tshared-1.json | node tests/matches.cjs
+pvpve-1 | MODE=pvpve EVIDENCE=/home/user/runs/B/pvpve-1.json | node tests/matches.cjs
+ffa3-1 | MODE=ffa3 EVIDENCE=/home/user/runs/B/ffa3-1.json | node tests/matches.cjs
+final-1 | MODE=final EVIDENCE=/home/user/runs/B/final-1.json | node tests/matches.cjs
+teams-2 | MODE=teams EVIDENCE=/home/user/runs/B/teams-2.json | node tests/matches.cjs
+tshared-2 | MODE=teams-shared EVIDENCE=/home/user/runs/B/tshared-2.json | node tests/matches.cjs
+pvpve-2 | MODE=pvpve EVIDENCE=/home/user/runs/B/pvpve-2.json | node tests/matches.cjs
+ffa3-2 | MODE=ffa3 EVIDENCE=/home/user/runs/B/ffa3-2.json | node tests/matches.cjs
+final-2 | MODE=final EVIDENCE=/home/user/runs/B/final-2.json | node tests/matches.cjs
+csonline-1 | | node tests/coop-services-online.cjs
+dso | EVIDENCE=/home/user/runs/B/dso.json | node tests/duel-settle-online.cjs
+dueltransfer | | node tests/duel-transfer.cjs
+duelfallback | | node tests/duel-fallback.cjs
+possession | | node tests/possession.cjs
+invasions | | node tests/invasions.cjs
+cservices | | node tests/coop-services.cjs
+cooprejoin | | node tests/coop-rejoin.cjs
+doorvotesonline | | node tests/door-votes-online.cjs
+resultsync | | node tests/result-sync.cjs
+reconnect | | node tests/reconnect.cjs
+groupmodes | | node tests/group-modes.cjs
+recsweep | | node tests/recovery-sweep.cjs
+reccombat | | node tests/recovery-combat.cjs
+netstress | | node tests/net-stress.cjs
+netload | | node tests/net-load.cjs
+                                                            
+                                                               
+                                                            
+ffa3-3 | MODE=ffa3 EVIDENCE=/home/user/runs/B/ffa3-3.json | node tests/matches.cjs
+duel-3 | EVIDENCE=/home/user/runs/B/duel-3.json | node tests/duel.cjs
+duel-4 | EVIDENCE=/home/user/runs/B/duel-4.json | node tests/duel.cjs
+teams-3 | MODE=teams EVIDENCE=/home/user/runs/B/teams-3.json | node tests/matches.cjs
+teams-4 | MODE=teams EVIDENCE=/home/user/runs/B/teams-4.json | node tests/matches.cjs
+csonline-2 | | node tests/coop-services-online.cjs
+mite-3 | SID=463810545 ONLY=enc,held,struck | node tests/coop-services-online.cjs
+n58-7 | SID=58 ONLY=enc,held,struck | node tests/coop-services-online.cjs
+ffa3-4 | MODE=ffa3 EVIDENCE=/home/user/runs/B/ffa3-4.json | node tests/matches.cjs
+ffa3-5 | MODE=ffa3 EVIDENCE=/home/user/runs/B/ffa3-5.json | node tests/matches.cjs
+duel-5 | EVIDENCE=/home/user/runs/B/duel-5.json | node tests/duel.cjs
+duel-6 | EVIDENCE=/home/user/runs/B/duel-6.json | node tests/duel.cjs

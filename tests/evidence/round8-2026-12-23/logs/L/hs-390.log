@@ -1,0 +1,15 @@
+    0s == Dial crossroads with a held contact, 390x844 touch
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+   17s ok   [T1-01] 390x844 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials
+   45s ok   [T1-01] 390x844 touch: released, the stick goes and the hint is back in its own place
+   45s ok   [T1-01] 390x844 touch contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault (18 readings, 17 with the stick held, 17 of them with the hint showing)
+  297s ok   [T1-01] 390x844 touch: each dial turns when the hero is steered onto it with a held contact, and its chip shows the new symbol (never the code)
+  297s ok   [T1-01] 390x844 touch contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault (72 readings, 71 with the stick held, 71 of them with the hint showing)
+  297s note 390x844 touch pad counts seen during contact 2: {"counts":"3","hintMovedReadings":71,"heldReadings":71,"padRetries":0}
+  305s ok   [T1-01] 390x844 touch contact 3, pressed again low on the left: hold, drag, release, no fault (9 readings, 8 with the stick held, 8 of them with the hint showing)
+  523s ok   [T1-01/T1-02] 390x844 touch a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no menu, no other fault (119 readings, 116 with the stick held, 116 of them with the hint showing)
+  523s note 390x844 touch stops short of each gate: {"distanceFromMark":[["stop0",0.25],["stop1",0.24],["stop2",0.22]],"gameSecondsBetweenDecisions":0.5,"slowestFrameMs":490,"walkedAgain":0,"deepest":-4.73,"menus":0}
+  569s ok   [T1-01] 390x844 touch a returning saved run (reload, Resume): a held contact on the hint's place, steered and released, no fault (34 readings, 33 with the stick held, 0 of them with the hint showing)
+  570s note faces drawn (none declared): Inter-Bold 76, Inter-ExtraBold 74, Inter-Medium 72, Inter-Regular 39, Inter-BlackItalic 11, DejaVuSans 8
+  570s ok   [run] no uncaught page error in any of the run's 1 pages
+  570s done: 9 passed, 0 failed

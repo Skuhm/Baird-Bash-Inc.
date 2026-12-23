@@ -1,0 +1,502 @@
+{
+ "mode": "pvpve",
+ "checks": [
+  {
+   "name": "the host can pick PvPvE; invasions are off for it",
+   "ok": true
+  },
+  {
+   "name": "no practice, no old arena: every client starts at the campaign crossroads",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": null,
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "one shared run for all three",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": null,
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 1,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "pvpve",
+     "team": [
+      0,
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "every client shows the same run, enemies and objective with all three heroes",
+   "ok": true,
+   "info": [
+    [
+     0,
+     0,
+     100,
+     "",
+     "0000"
+    ],
+    [
+     1,
+     0,
+     100,
+     "",
+     "0000"
+    ],
+    [
+     2,
+     0,
+     100,
+     "",
+     "0000"
+    ]
+   ]
+  },
+  {
+   "name": "P1's blow hurt the rival P2, unguarded, alike on every client (seat 0 on seat 1, slash, step 6542, confirmed 6792/6791/6792, 82 to 71 of 100)",
+   "ok": true
+  },
+  {
+   "name": "P2's death is final and the run keeps going for P1 and P3",
+   "ok": true,
+   "info": {
+    "t": 115.4,
+    "mode": "play",
+    "heroes": [
+     [
+      0,
+      "",
+      99964
+     ],
+     [
+      1,
+      "dead",
+      0
+     ],
+     [
+      2,
+      "",
+      99873
+     ]
+    ]
+   }
+  },
+  {
+   "name": "two players falling on the same step is a draw on every client",
+   "ok": true,
+   "info": [
+    {
+     "seat": 0,
+     "title": "Draw!",
+     "win": null,
+     "out": [
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seat": 1,
+     "title": "Draw!",
+     "win": null,
+     "out": [
+      1,
+      0,
+      2
+     ]
+    },
+    {
+     "seat": 2,
+     "title": "Draw!",
+     "win": null,
+     "out": [
+      1,
+      0,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "name": "no out of sync on any client",
+   "ok": true,
+   "info": [
+    [
+     0,
+     "",
+     null
+    ],
+    [
+     0,
+     "",
+     null
+    ],
+    [
+     0,
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "name": "network profile {\"lat\":60,\"jitter\":12,\"loss\":0.02} in force on every link the test used (no traffic on the default link; simulated losses 78)",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "profile": "normal",
+    "inForce": true,
+    "open": true,
+    "unconfigured": [],
+    "unconfiguredTraffic": [],
+    "undeclared": [],
+    "cuts": [],
+    "before": [],
+    "own": {
+     "sent": 4000,
+     "lost": 78,
+     "n": 3922,
+     "min": 48.00109973868802,
+     "max": 71.98823058748326
+    },
+    "pairs": {
+     "P1|P2": {
+      "sent": 2002,
+      "lost": 34,
+      "n": 1968,
+      "min": 48.007783620223755,
+      "max": 71.98823058748326,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P3": {
+      "sent": 1998,
+      "lost": 44,
+      "n": 1954,
+      "min": 48.00109973868802,
+      "max": 71.95838816892223,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P3": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P3|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     }
+    },
+    "lossOk": true,
+    "delayOk": true,
+    "range": [
+     48,
+     72
+    ],
+    "stats": {
+     "P1|P2": {
+      "sent": 2002,
+      "lost": 34,
+      "relay": 0,
+      "n": 1968,
+      "min": 48.007783620223755,
+      "max": 71.98823058748326,
+      "sum": 117876.29872612715,
+      "mean": 59.9
+     },
+     "P1|P3": {
+      "sent": 1998,
+      "lost": 44,
+      "relay": 0,
+      "n": 1954,
+      "min": 48.00109973868802,
+      "max": 71.95838816892223,
+      "sum": 117796.40848891225,
+      "mean": 60.28
+     }
+    }
+   }
+  }
+ ],
+ "errors": [],
+ "notes": [],
+ "ev": {
+  "guard": {
+   "on": 77,
+   "off": 6231
+  },
+  "shared": {
+   "scene": "room",
+   "area": null,
+   "room": 0,
+   "kind": "storm",
+   "roomN": 3,
+   "step": 2,
+   "objective": "Clear all three waves in 45s. Lightning strikes the red circles, and it hits foes too.",
+   "gold": 16,
+   "insp": "feet",
+   "fams": [
+    "shade"
+   ],
+   "charms": [
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "en": [
+    [
+     38,
+     "grub",
+     35,
+     1.59,
+     -2.12
+    ],
+    [
+     39,
+     "grub",
+     35,
+     -2.44,
+     7.53
+    ],
+    [
+     40,
+     "spitter",
+     35,
+     3.41,
+     -7.53
+    ],
+    [
+     41,
+     "grub",
+     35,
+     -4.32,
+     -1.51
+    ]
+   ],
+   "hz": 0,
+   "pvp": 1229,
+   "heroes": [
+    [
+     0,
+     0,
+     100,
+     "",
+     "0000"
+    ],
+    [
+     1,
+     0,
+     100,
+     "",
+     "0000"
+    ],
+    [
+     2,
+     0,
+     100,
+     "",
+     "0000"
+    ]
+   ]
+  },
+  "hit": {
+   "hit": {
+    "f": 6542,
+    "w": 0,
+    "a": 0,
+    "b": 1,
+    "hp0": 82,
+    "hp1": 71,
+    "max": 100,
+    "src": "slash"
+   },
+   "loss": 11,
+   "start": [
+    1,
+    82,
+    100
+   ],
+   "next": [
+    1,
+    71,
+    100
+   ],
+   "confirmed": [
+    6792,
+    6791,
+    6792
+   ],
+   "settled": 6786,
+   "rejected": []
+  },
+  "afterFall": {
+   "t": 115.4,
+   "mode": "play",
+   "heroes": [
+    [
+     0,
+     "",
+     99964
+    ],
+    [
+     1,
+     "dead",
+     0
+    ],
+    [
+     2,
+     "",
+     99873
+    ]
+   ]
+  },
+  "guard2": {
+   "on": 6429,
+   "off": 7043
+  },
+  "result": [
+   {
+    "seat": 0,
+    "title": "Draw!",
+    "win": null,
+    "out": [
+     1,
+     0,
+     2
+    ]
+   },
+   {
+    "seat": 1,
+    "title": "Draw!",
+    "win": null,
+    "out": [
+     1,
+     0,
+     2
+    ]
+   },
+   {
+    "seat": 2,
+    "title": "Draw!",
+    "win": null,
+    "out": [
+     1,
+     0,
+     2
+    ]
+   }
+  ]
+ },
+ "failAt": []
+}

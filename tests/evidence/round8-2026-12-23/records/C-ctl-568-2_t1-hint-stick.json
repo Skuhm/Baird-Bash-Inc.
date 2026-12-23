@@ -1,0 +1,1119 @@
+{
+ "commit": null,
+ "started": "2026-12-23T01:32:37.578Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 568x320 touch",
+   "name": "568x320 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 568x320 touch",
+   "name": "568x320 touch control, the shop opened once on the way up the aisle: the walk is failed for it (4 faults, stops [[\"stop1\",10.1]])",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "faults": [
+     "up the aisle toward gate stop1: a menu opened during the measured approach: {\"ui\":\"shop\",\"scene\":\"hub\",\"area\":null,\"x\":0,\"z\":5.2,\"t\":4.866666666666655,\"gold\":4} (picture hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-568x320.png)",
+     "up the aisle toward gate stop1: the mark was not reached (menu)",
+     "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":10.100000000000001,\"z\":5.2}",
+     "gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":0,\"z\":5.2,\"t\":3.816666666666658}]"
+    ],
+    "other": [],
+    "menus": [
+     {
+      "tag": "up the aisle toward gate stop1",
+      "read": {
+       "ui": "shop"
+      },
+      "game": {
+       "ui": "shop",
+       "scene": "hub",
+       "area": null,
+       "x": 0,
+       "z": 5.2,
+       "t": 4.866666666666655,
+       "gold": 4
+      },
+      "shot": "hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-568x320.png"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 568x320 touch",
+   "name": "568x320 touch control, the shop opened and closed again between two readings: the walk is failed for it (3 faults, stops [[\"stop1\",2.61]])",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "faults": [
+     "toward gate stop1: the mark was not reached (out of time), 2.61 away",
+     "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":2.6142807898266875,\"z\":-2.3075255482818218}",
+     "gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":-0.3369679685384577,\"z\":-2.3075341992632636,\"t\":11.366666666666811}]"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 568x320 touch",
+   "name": "568x320 touch control, the hero 1.0857 past the mark when the walk ends (the retest's own stop): the walk is failed for it (1 faults, stops [[\"stop1\",1.09]])",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "faults": [
+     "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":1.0857020273362294,\"z\":-5.985702027333889}"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 568x320 touch",
+   "name": "568x320 touch control, a thumb that does not let go: full stick held from the aisle on: the walk is failed for it (3 faults, stops [[\"stop1\",4.3]])",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "faults": [
+     "toward gate stop1: the walk did not stop short of the gate {\"at\":[-4.12,-6.12,\"hub\",false],\"watch\":{\"deep\":-6.12,\"left\":null}}",
+     "toward gate stop1: the mark was not reached (crossed), 4.3 away",
+     "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":4.296836045277967,\"z\":-6.12}"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "run",
+   "section": "Dial crossroads with a held contact, 568x320 touch",
+   "name": "no uncaught page error in any of the run's 1 pages",
+   "ok": true,
+   "info": {
+    "errors": [],
+    "n": 0
+   }
+  }
+ ],
+ "notes": [],
+ "shots": [
+  "hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-568x320.png"
+ ],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile"
+ ],
+ "walks": [
+  {
+   "size": "568x320",
+   "control": "the shop opened once on the way up the aisle",
+   "stops": [
+    [
+     "stop1",
+     10.1
+    ]
+   ],
+   "menus": [
+    {
+     "tag": "up the aisle toward gate stop1",
+     "read": {
+      "ui": "shop"
+     },
+     "game": {
+      "ui": "shop",
+      "scene": "hub",
+      "area": null,
+      "x": 0,
+      "z": 5.2,
+      "t": 4.866666666666655,
+      "gold": 4
+     },
+     "shot": "hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-568x320.png"
+    }
+   ],
+   "faults": [
+    "up the aisle toward gate stop1: a menu opened during the measured approach: {\"ui\":\"shop\",\"scene\":\"hub\",\"area\":null,\"x\":0,\"z\":5.2,\"t\":4.866666666666655,\"gold\":4} (picture hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-568x320.png)",
+    "up the aisle toward gate stop1: the mark was not reached (menu)",
+    "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":10.100000000000001,\"z\":5.2}",
+    "gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":0,\"z\":5.2,\"t\":3.816666666666658}]"
+   ],
+   "traces": [
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": 5.2,
+      "left": null,
+      "menus": [
+       {
+        "ui": "shop",
+        "x": 0,
+        "z": 5.2,
+        "t": 3.816666666666658
+       }
+      ],
+      "frames": 32
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       3.717,
+       null,
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "size": "568x320",
+   "control": "the shop opened and closed again between two readings",
+   "stops": [
+    [
+     "stop1",
+     2.61
+    ]
+   ],
+   "menus": [],
+   "faults": [
+    "toward gate stop1: the mark was not reached (out of time), 2.61 away",
+    "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":2.6142807898266875,\"z\":-2.3075255482818218}",
+    "gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":-0.3369679685384577,\"z\":-2.3075341992632636,\"t\":11.366666666666811}]"
+   ],
+   "traces": [
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": -2.3458277879576976,
+      "left": null,
+      "menus": [
+       {
+        "ui": "shop",
+        "x": -0.3369679685384577,
+        "z": -2.3075341992632636,
+        "t": 11.366666666666811
+       }
+      ],
+      "frames": 328
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       6.817,
+       null,
+       null
+      ],
+      [
+       0.199,
+       4.602,
+       7.317,
+       0.8333333333333333,
+       false
+      ],
+      [
+       0.691,
+       3.065,
+       7.817,
+       1,
+       false
+      ],
+      [
+       1.09,
+       1.528,
+       8.267,
+       0.9467434221645444,
+       false
+      ],
+      [
+       1.301,
+       0.019,
+       8.767,
+       0.7597786855747517,
+       false
+      ],
+      [
+       1.225,
+       -0.962,
+       9.267,
+       0.4447303752417679,
+       false
+      ],
+      [
+       -0.379,
+       -2.342,
+       10.217,
+       1,
+       true
+      ],
+      [
+       -0.337,
+       -2.308,
+       11.067,
+       0.2,
+       true
+      ],
+      [
+       -0.337,
+       -2.308,
+       11.767,
+       null,
+       null
+      ],
+      [
+       -0.337,
+       -2.308,
+       11.95,
+       0.4841260670999609,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       12.1,
+       0.691608674317433,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       12.367,
+       0.9880123922036838,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       12.683,
+       0.9077363853563087,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       13.083,
+       0.764409587668584,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       13.433,
+       0.605157590237629,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       13.933,
+       0.6916086745572904,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       14.35,
+       0.48412607219010323,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       14.85,
+       0.5809512866281239,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       15.367,
+       0.48412607219010323,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       15.867,
+       0.46850910211945473,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       16.267,
+       0.48412607219010323,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       16.767,
+       0.6051575902376747,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       17.267,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       17.467,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       17.967,
+       0.6916086745573641,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       18.367,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       18.683,
+       0.6051575902376934,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       19.183,
+       0.7644095876686655,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       19.683,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       19.883,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       20.283,
+       0.6916086745573641,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       20.783,
+       0.6051575902376934,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       21.283,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       21.483,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       21.883,
+       0.6916086745573641,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       22.383,
+       0.6051575902376934,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       22.783,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       23.283,
+       0.6051575902376934,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       23.783,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       23.983,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       24.3,
+       0.6916086745573641,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       24.8,
+       0.7644095876686655,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       25.3,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       25.5,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       26,
+       0.6916086745573641,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       26.5,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       26.7,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       27.2,
+       0.6916086745573641,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       27.6,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       28,
+       0.6051575902376934,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       28.2,
+       0.6051575902376934,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       28.7,
+       0.8645108431967052,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       29.2,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       29.4,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       29.9,
+       0.6916086745573641,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       30.4,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       30.6,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       31.1,
+       0.6916086745573641,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       31.433,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       31.933,
+       0.6916086745573641,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       32.433,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       32.633,
+       0.48412607219015136,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       33.133,
+       0.6916086745573592,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       33.633,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       33.833,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       34.333,
+       0.6916086745573641,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       34.733,
+       0.48412607219015485,
+       false
+      ],
+      [
+       -0.337,
+       -2.308,
+       35.233,
+       0.6051575902376934,
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "size": "568x320",
+   "control": "the hero 1.0857 past the mark when the walk ends (the retest's own stop)",
+   "stops": [
+    [
+     "stop1",
+     1.09
+    ]
+   ],
+   "menus": [],
+   "faults": [
+    "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":1.0857020273362294,\"z\":-5.985702027333889}"
+   ],
+   "traces": [
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": -5.985702027336944,
+      "left": null,
+      "menus": [],
+      "frames": 317
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       37.833,
+       null,
+       null
+      ],
+      [
+       0.174,
+       4.677,
+       38.267,
+       1,
+       false
+      ],
+      [
+       0.617,
+       3.297,
+       38.667,
+       1,
+       false
+      ],
+      [
+       1.007,
+       1.83,
+       39.083,
+       1,
+       false
+      ],
+      [
+       1.287,
+       0.147,
+       39.583,
+       0.8799333975952782,
+       false
+      ],
+      [
+       1.243,
+       -0.691,
+       39.983,
+       0.46359498097353324,
+       false
+      ],
+      [
+       0.969,
+       -1.217,
+       40.483,
+       0.417897356903292,
+       false
+      ],
+      [
+       0.763,
+       -1.42,
+       41.4,
+       0.2,
+       true
+      ],
+      [
+       0.702,
+       -1.454,
+       42.367,
+       0.2,
+       true
+      ],
+      [
+       0.66,
+       -1.48,
+       43.15,
+       0.2,
+       true
+      ],
+      [
+       0.621,
+       -1.503,
+       43.85,
+       0.2,
+       true
+      ],
+      [
+       0.574,
+       -1.533,
+       44.483,
+       0.2,
+       true
+      ],
+      [
+       0.533,
+       -1.56,
+       45.067,
+       0.2,
+       true
+      ],
+      [
+       0.493,
+       -1.587,
+       45.833,
+       0.2,
+       true
+      ],
+      [
+       0.46,
+       -1.611,
+       46.367,
+       0.2,
+       true
+      ],
+      [
+       0.423,
+       -1.637,
+       46.983,
+       0.2,
+       true
+      ],
+      [
+       0.367,
+       -1.678,
+       47.817,
+       0.2,
+       true
+      ],
+      [
+       0.366,
+       -1.679,
+       48,
+       null,
+       null
+      ],
+      [
+       0.43,
+       -1.958,
+       48.433,
+       0.6003399748715568,
+       false
+      ],
+      [
+       0.566,
+       -2.591,
+       48.767,
+       0.6352947857736944,
+       false
+      ],
+      [
+       0.723,
+       -3.625,
+       49.267,
+       0.6602925108564928,
+       false
+      ],
+      [
+       0.768,
+       -4.284,
+       50.05,
+       0.2,
+       true
+      ],
+      [
+       0.715,
+       -4.318,
+       51,
+       0.2,
+       true
+      ],
+      [
+       0.665,
+       -4.351,
+       51.833,
+       0.2,
+       true
+      ],
+      [
+       0.607,
+       -4.391,
+       52.667,
+       0.2,
+       true
+      ],
+      [
+       0.576,
+       -4.412,
+       53.317,
+       0.2,
+       true
+      ],
+      [
+       0.519,
+       -4.453,
+       54.233,
+       0.2,
+       true
+      ],
+      [
+       0.483,
+       -4.479,
+       54.95,
+       0.2,
+       true
+      ],
+      [
+       0.45,
+       -4.505,
+       55.567,
+       0.2,
+       true
+      ],
+      [
+       0.396,
+       -4.546,
+       56.483,
+       0.2,
+       true
+      ],
+      [
+       0.378,
+       -4.56,
+       57,
+       0.2,
+       true
+      ],
+      [
+       0.351,
+       -4.582,
+       57.583,
+       0.2,
+       true
+      ],
+      [
+       0.305,
+       -4.62,
+       58.5,
+       0.2,
+       true
+      ],
+      [
+       0.253,
+       -4.664,
+       59.333,
+       0.2,
+       true
+      ],
+      [
+       0.206,
+       -4.705,
+       60.267,
+       0.2,
+       true
+      ],
+      [
+       0.18,
+       -4.728,
+       60.95,
+       0.2,
+       true
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "size": "568x320",
+   "control": "a thumb that does not let go: full stick held from the aisle on",
+   "stops": [
+    [
+     "stop1",
+     4.3
+    ]
+   ],
+   "menus": [],
+   "faults": [
+    "toward gate stop1: the walk did not stop short of the gate {\"at\":[-4.12,-6.12,\"hub\",false],\"watch\":{\"deep\":-6.12,\"left\":null}}",
+    "toward gate stop1: the mark was not reached (crossed), 4.3 away",
+    "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":4.296836045277967,\"z\":-6.12}"
+   ],
+   "traces": [
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": -6.12,
+      "left": null,
+      "menus": [],
+      "frames": 112
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       63.417,
+       null,
+       null
+      ],
+      [
+       0.249,
+       4.453,
+       63.917,
+       1,
+       false
+      ],
+      [
+       0.801,
+       2.718,
+       64.417,
+       1,
+       false
+      ],
+      [
+       1.127,
+       1.347,
+       64.833,
+       0.8861933530061339,
+       false
+      ],
+      [
+       1.232,
+       0.366,
+       65.167,
+       0.7847449166287869,
+       false
+      ],
+      [
+       1.148,
+       -0.633,
+       65.55,
+       0.7411282643742759,
+       false
+      ],
+      [
+       0.848,
+       -1.533,
+       66.05,
+       0.43118379819619257,
+       false
+      ],
+      [
+       0.598,
+       -1.819,
+       67,
+       0.2,
+       true
+      ],
+      [
+       0.552,
+       -1.817,
+       67.833,
+       0.2,
+       true
+      ],
+      [
+       0.489,
+       -1.817,
+       68.617,
+       0.2,
+       true
+      ],
+      [
+       0.444,
+       -1.819,
+       69.167,
+       0.2,
+       true
+      ],
+      [
+       -4.12,
+       -6.12,
+       71.367,
+       null,
+       null
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "ended": "2026-12-23T01:36:59.661Z",
+ "faces": [
+  {
+   "page": "hs-dials-568x320",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 73
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 126
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 38
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 14
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 36
+    }
+   ]
+  }
+ ]
+}

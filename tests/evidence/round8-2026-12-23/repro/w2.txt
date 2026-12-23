@@ -1,0 +1,23 @@
+n58-1 | ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-1.json | node tests/coop-services-online.cjs
+n58-2 | ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-2.json | node tests/coop-services-online.cjs
+n58-3 | ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-3.json | node tests/coop-services-online.cjs
+n58-4 | ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-4.json | node tests/coop-services-online.cjs
+n58-5 | ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-5.json | node tests/coop-services-online.cjs
+n58-6 | ONLY=enc SID=58 GOLD_OUT=/home/user/runs/p2/n58-6.json | node tests/coop-services-online.cjs
+n55-1 | ONLY=enc,held SID=55 GOLD_OUT=/home/user/runs/p2/n55-1.json | node tests/coop-services-online.cjs
+n55-2 | ONLY=enc,held SID=55 GOLD_OUT=/home/user/runs/p2/n55-2.json | node tests/coop-services-online.cjs
+rnd-1 | ONLY=enc GOLD_OUT=/home/user/runs/p2/rnd-1.json | node tests/coop-services-online.cjs
+rnd-2 | ONLY=enc GOLD_OUT=/home/user/runs/p2/rnd-2.json | node tests/coop-services-online.cjs
+rnd-3 | ONLY=enc GOLD_OUT=/home/user/runs/p2/rnd-3.json | node tests/coop-services-online.cjs
+rnd-4 | ONLY=enc GOLD_OUT=/home/user/runs/p2/rnd-4.json | node tests/coop-services-online.cjs
+rnd-5 | ONLY=enc GOLD_OUT=/home/user/runs/p2/rnd-5.json | node tests/coop-services-online.cjs
+n58-c474 | BUILD=/home/user/c474/index.html ONLY=enc,struck SID=58 GOLD_OUT=/home/user/runs/p2/n58-c474.json | node tests/coop-services-online.cjs
+place-c474 | BUILD=/home/user/c474/index.html | node tests/encounter-place.cjs
+n58-c94 | BUILD=/home/user/c94/index.html ONLY=enc,struck SID=58 GOLD_OUT=/home/user/runs/p2/n58-c94.json | node tests/coop-services-online.cjs
+place-c94 | BUILD=/home/user/c94/index.html | node tests/encounter-place.cjs
+place-new | | node tests/encounter-place.cjs
+full-1 | GOLD_OUT=/home/user/runs/p2/full-1.json | node tests/coop-services-online.cjs
+r7drv-touch-forced | STOP=1 ONLY=enc SID=58 | cd /home/user/r7 && exec node /home/user/r7ind/probes/touch.cjs
+r7drv-mite | ONLY=enc SID=463810545 | cd /home/user/r7 && exec node tests/coop-services-online.cjs
+r8drv-touch-forced | STOP=1 ONLY=enc SID=58 | node /home/user/r7ind/probes/touch.cjs
+r8-coinprobe | BUILD=/home/user/baird-bash-inc./index.html | cd /home/user/r8ind/probes && exec node coin.cjs

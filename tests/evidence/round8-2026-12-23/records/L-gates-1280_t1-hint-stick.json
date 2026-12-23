@@ -1,0 +1,526 @@
+{
+ "commit": null,
+ "started": "2026-12-23T04:14:12.144Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "1280x800 desktop: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials",
+   "ok": true,
+   "info": {
+    "touch": false,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "1280x800 desktop a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no menu, no other fault (55 readings, 0 with the stick held, 0 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "gates": 3,
+    "stops": [
+     [
+      "stop0",
+      0.18
+     ],
+     [
+      "stop1",
+      0.22
+     ],
+     [
+      "stop2",
+      0.17
+     ]
+    ],
+    "menus": []
+   }
+  },
+  {
+   "id": "run",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "no uncaught page error in any of the run's 1 pages",
+   "ok": true,
+   "info": {
+    "errors": [],
+    "n": 0
+   }
+  }
+ ],
+ "notes": [
+  {
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "k": "1280x800 desktop stops short of each gate",
+   "v": {
+    "distanceFromMark": [
+     [
+      "stop0",
+      0.18
+     ],
+     [
+      "stop1",
+      0.22
+     ],
+     [
+      "stop2",
+      0.17
+     ]
+    ],
+    "gameSecondsBetweenDecisions": 0.8,
+    "slowestFrameMs": 3160,
+    "walkedAgain": 0,
+    "deepest": -4.78,
+    "menus": 0
+   }
+  }
+ ],
+ "shots": [
+  "hs-gates-1280x800.png"
+ ],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile"
+ ],
+ "walks": [
+  {
+   "size": "1280x800",
+   "frameMs": null,
+   "stops": [
+    [
+     "stop0",
+     0.18
+    ],
+    [
+     "stop1",
+     0.22
+    ],
+    [
+     "stop2",
+     0.17
+    ]
+   ],
+   "traces": [
+    {
+     "gate": "stop0",
+     "watch": {
+      "on": false,
+      "deep": -4.780989163488194,
+      "left": null,
+      "menus": [],
+      "frames": 45
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       3.817,
+       null,
+       null
+      ],
+      [
+       0,
+       4.501,
+       4.017,
+       0.8333333333333333,
+       false
+      ],
+      [
+       0,
+       3.466,
+       4.217,
+       1,
+       false
+      ],
+      [
+       0,
+       2.387,
+       4.417,
+       1,
+       false
+      ],
+      [
+       0,
+       1.307,
+       4.617,
+       1,
+       false
+      ],
+      [
+       0,
+       0.227,
+       4.817,
+       1,
+       false
+      ],
+      [
+       0,
+       -0.853,
+       5.017,
+       1,
+       false
+      ],
+      [
+       0,
+       -2.174,
+       5.417,
+       1,
+       true
+      ],
+      [
+       0,
+       -2.18,
+       5.617,
+       null,
+       null
+      ],
+      [
+       -0.621,
+       -2.743,
+       5.817,
+       1,
+       false
+      ],
+      [
+       -1.417,
+       -3.465,
+       6.017,
+       1,
+       false
+      ],
+      [
+       -2.21,
+       -4.184,
+       6.217,
+       0.9892819626534018,
+       false
+      ],
+      [
+       -2.588,
+       -4.526,
+       6.617,
+       0.24619007409631044,
+       true
+      ],
+      [
+       -2.748,
+       -4.671,
+       7.017,
+       0.2,
+       true
+      ],
+      [
+       -2.868,
+       -4.78,
+       7.367,
+       0.2,
+       true
+      ]
+     ]
+    },
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": -4.68410657761159,
+      "left": null,
+      "menus": [],
+      "frames": 51
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       8.4,
+       null,
+       null
+      ],
+      [
+       0,
+       4.362,
+       8.6,
+       1,
+       false
+      ],
+      [
+       0,
+       3.287,
+       8.8,
+       1,
+       false
+      ],
+      [
+       0,
+       2.207,
+       9,
+       1,
+       false
+      ],
+      [
+       0,
+       1.127,
+       9.2,
+       1,
+       false
+      ],
+      [
+       0,
+       0.317,
+       9.35,
+       1,
+       false
+      ],
+      [
+       0,
+       -0.763,
+       9.55,
+       1,
+       false
+      ],
+      [
+       0,
+       -1.361,
+       9.95,
+       0.32663277970051036,
+       true
+      ],
+      [
+       0,
+       -1.578,
+       10.35,
+       0.2,
+       true
+      ],
+      [
+       0,
+       -1.579,
+       10.55,
+       null,
+       null
+      ],
+      [
+       0,
+       -2.417,
+       10.75,
+       1,
+       false
+      ],
+      [
+       0,
+       -3.491,
+       10.95,
+       1,
+       false
+      ],
+      [
+       0,
+       -4.088,
+       11.35,
+       0.3253177563588254,
+       true
+      ],
+      [
+       0,
+       -4.305,
+       11.75,
+       0.2,
+       true
+      ],
+      [
+       0,
+       -4.521,
+       12.15,
+       0.2,
+       true
+      ],
+      [
+       0,
+       -4.683,
+       12.5,
+       0.2,
+       true
+      ]
+     ]
+    },
+    {
+     "gate": "stop2",
+     "watch": {
+      "on": false,
+      "deep": -4.775881118180531,
+      "left": null,
+      "menus": [],
+      "frames": 57
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       13.433,
+       null,
+       null
+      ],
+      [
+       0,
+       4.362,
+       13.633,
+       1,
+       false
+      ],
+      [
+       0,
+       3.557,
+       13.783,
+       1,
+       false
+      ],
+      [
+       0,
+       2.477,
+       13.983,
+       1,
+       false
+      ],
+      [
+       0,
+       1.397,
+       14.183,
+       1,
+       false
+      ],
+      [
+       0,
+       0.497,
+       14.35,
+       1,
+       false
+      ],
+      [
+       0,
+       -0.583,
+       14.55,
+       1,
+       false
+      ],
+      [
+       0,
+       -1.232,
+       14.95,
+       0.37414300217869,
+       true
+      ],
+      [
+       0,
+       -1.449,
+       15.35,
+       0.2,
+       true
+      ],
+      [
+       0,
+       -1.665,
+       15.75,
+       0.2,
+       true
+      ],
+      [
+       0,
+       -1.666,
+       15.95,
+       null,
+       null
+      ],
+      [
+       0.57,
+       -2.281,
+       16.15,
+       1,
+       false
+      ],
+      [
+       1.301,
+       -3.068,
+       16.35,
+       1,
+       false
+      ],
+      [
+       2.035,
+       -3.86,
+       16.55,
+       1,
+       false
+      ],
+      [
+       2.443,
+       -4.299,
+       16.95,
+       0.32764070369004994,
+       true
+      ],
+      [
+       2.59,
+       -4.458,
+       17.35,
+       0.2,
+       true
+      ],
+      [
+       2.737,
+       -4.617,
+       17.75,
+       0.2,
+       true
+      ],
+      [
+       2.884,
+       -4.775,
+       18.15,
+       0.2,
+       true
+      ]
+     ]
+    }
+   ],
+   "menus": [],
+   "faults": []
+  }
+ ],
+ "ended": "2026-12-23T04:16:22.509Z",
+ "faces": [
+  {
+   "page": "hs-dials-1280x800",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 74
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 115
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 67
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 14
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 36
+    }
+   ]
+  }
+ ]
+}

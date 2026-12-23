@@ -1,0 +1,39 @@
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on P1|P2, P1|P3, P1|P2b, P1|P1b, P2|P3, P2|P2b, P1b|P2, P2b|P3, P1b|P3, P1b|P2b
+ok   the room host can pick Possession
+ok   the host sees Possession's rules and goal before the start
+ok   Possession has goal settings and no invasion toggle
+ok   Possession will not start alone
+ok   the friends see the Possession rules
+ok   every client starts Possession at the campaign crossroads with one hero body and P1 as the hero
+ok   no practice room and no old wave battle anywhere
+ok   the opening offers the hero an Inspiration
+ok   the match bar names the goal and the roles
+ok   each spirit takes a live foe in the hero's room, the same foe on every client
+ok   the spirits move their foes, the same on every client
+ok   the hero role changed hands identically on every client
+ok   it was a spirit's killing blow
+ok   the dungeon carried on in the same room (same scene and room number, one hero body)
+ok   the new hero brings their own build: a fresh seat gets their own Inspiration pick
+ok   the old hero's build waits at their seat (their Inspiration and wallet kept)
+ok   the new hero is at full health with their own wallet
+ok   the new hero's screen shows them as the hero; the old hero's shows a spirit
+ok   the old hero is now a spirit on their own screen
+ok   the new hero's own Inspiration pick reaches every client
+ok   a fall with no spirit damage passes the role to the next seat in turn
+ok   a player who leaves is out of the spirit pool on every client, and the hero role passed on
+ok   the match goes on with two players
+ok   the hero when the goal was met wins, the same winner on every client
+ok   the result lists each player's time as the hero
+ok   the goal can be switched to hero time
+ok   in the rematch the hosting friend starts as the hero
+ok   the hero-time goal ends the rematch with the same winner on both clients
+network links: {"P1|P2":{"sent":2028,"lost":45,"relay":0,"n":1983,"min":48.00472546926825,"max":71.99801597923016,"sum":118692.05754880547,"mean":59.85},"P1|P3":{"sent":969,"lost":25,"relay":0,"n":944,"min":48.04806257892128,"max":71.99978766344525,"sum":56906.46571309201,"mean":60.28},"P1b|P2b":{"sent":1092,"lost":28,"relay":0,"n":1064,"min":48.00568518864789,"max":71.98438350885384,"sum":63982.60090140932,"mean":60.13}}
+ok   network profile {"lat":60,"jitter":12,"loss":0.02} in force on every link the test used (no traffic on the default link; simulated losses 98)
+{
+ "passed": 29,
+ "failed": 0,
+ "errors": [],
+ "notes": [
+  "room with the spirits' foes: {\"scene\":\"room\",\"area\":null,\"roomN\":1,\"taken\":[null,[1,\"charger\",1],[2,\"grub\",2]]}"
+ ]
+}

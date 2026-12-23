@@ -1,0 +1,26 @@
+    0s == Dial crossroads with a held contact, 375x667 touch
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+   27s ok   [T1-01] 375x667 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials
+   71s ok   [T1-01] 375x667 touch: released, the stick goes and the hint is back in its own place
+   72s ok   [T1-01] 375x667 touch contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault (18 readings, 17 with the stick held, 17 of them with the hint showing)
+  184s ok   [T1-01] 375x667 touch: each dial turns when the hero is steered onto it with a held contact, and its chip shows the new symbol (never the code)
+  184s ok   [T1-01] 375x667 touch contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault (74 readings, 7 with the stick held, 7 of them with the hint showing)
+  184s note 375x667 touch pad counts seen during contact 2: {"counts":"3","hintMovedReadings":7,"heldReadings":7,"padRetries":0}
+  200s ok   [T1-01] 375x667 touch contact 3, pressed again low on the left: hold, drag, release, no fault (9 readings, 8 with the stick held, 8 of them with the hint showing)
+  608s ok   [T1-01/T1-02] 375x667 touch a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no menu, no other fault (99 readings, 96 with the stick held, 96 of them with the hint showing)
+  608s note 375x667 touch stops short of each gate: {"distanceFromMark":[["stop0",0.23],["stop1",0.22],["stop2",0.2]],"gameSecondsBetweenDecisions":0.5,"slowestFrameMs":777,"walkedAgain":0,"deepest":-4.75,"menus":0}
+  627s ok   [T1-01/T1-02] 375x667 touch control, the shop opened once on the way up the aisle: the walk is failed for it (4 faults, stops [["stop1",10.1]])
+  804s ok   [T1-01/T1-02] 375x667 touch control, the shop opened and closed again between two readings: the walk is failed for it (3 faults, stops [["stop1",3.17]])
+  979s ok   [T1-01/T1-02] 375x667 touch control, the hero 1.0857 past the mark when the walk ends (the retest's own stop): the walk is failed for it (1 faults, stops [["stop1",1.09]])
+ 1058s ok   [T1-01/T1-02] 375x667 touch control, a thumb that does not let go: full stick held from the aisle on: the walk is failed for it (3 faults, stops [["stop1",4.3]])
+ 1219s ok   [T1-01] 375x667 touch a returning saved run (reload, Resume): a held contact on the hint's place, steered and released, no fault (30 readings, 29 with the stick held, 0 of them with the hint showing)
+ 1228s == Service hubs with a held contact, 375x667 touch
+ 1232s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop); first-visit tips reset
+ 1411s FAIL [run] could not finish: cdpSession.send: Target page, context or browser has been closed
+    at send (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:78:104)
+    at Object.to (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:94:60)
+    at Object.steer (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:130:83)
+    at /home/user/baird-bash-inc./async /home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:308:11 null
+ 1411s note faces drawn (none declared): Inter-Bold 73, Inter-Medium 72, Inter-ExtraBold 55, Inter-Regular 39, Inter-BlackItalic 11, DejaVuSans 8
+ 1411s ok   [run] no uncaught page error in any of the run's 2 pages
+ 1411s done: 13 passed, 1 failed

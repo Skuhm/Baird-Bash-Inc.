@@ -1,0 +1,100 @@
+    0s == Map crossroads with the dials, 1280x800 desktop
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+    2s ok   [T1-01] 1280x800 desktop: the screen is what was asked for (touch controls on a phone, none on the desktop)
+   11s note fresh 1280x800 desktop: {"tries":0,"hint":"Pause (or M) shows your map","hud":["pause","goalbar","hint"],"gates":["cue:UTILITY CLOSET","cue:THE DRUM VAULTS","cue:THE PLUNGE"],"items":["cue:UTILITY CLOSET@923,58,1038,78","cue:THE DRUM VAULTS@1145,87,1274,107","cue:THE PLUNGE@1178,201,1274,221","sign:SHOP@967,408,1037,466","sign:PERSONNEL FILE@440,289,544,367","chip:◆@792,404,818,430","chip:◆@829,460,855,486","chip:◆@941,479,967,505","sign:THREE DIALS@674,462,778,540"]}
+   11s ok   [T1-01] 1280x800 desktop fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (1 readings)
+   13s ok   [T1-01] 1280x800 desktop: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px
+   13s TEST AID: the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back
+   68s ok   [T1-01] 1280x800 desktop: each dial turns when stood on, and its chip shows the new symbol
+   68s ok   [T1-01] 1280x800 desktop walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)
+   77s ok   [T1-01/T1-02] 1280x800 desktop the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (10 readings)
+  110s ok   [T1-02] 1280x800 desktop walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)
+  147s ok   [T1-01/T1-02] 1280x800 desktop a returning saved run (reload, Resume): the same (16 readings)
+  149s == Revealed side door, 1280x800 desktop
+  152s TEST AID: the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)
+  152s note secret 1280x800 desktop try 0: {"ok":false,"why":"no dark lamp on this map"}
+  152s note secret 1280x800 desktop try 1: {"ok":false,"why":"no dark lamp on this map"}
+  152s note secret 1280x800 desktop try 2: {"ok":false,"why":"no dark lamp on this map"}
+  152s note secret 1280x800 desktop try 3: {"ok":false,"why":"no dark lamp on this map"}
+  152s note secret 1280x800 desktop try 4: {"ok":false,"why":"no dark lamp on this map"}
+  152s note secret 1280x800 desktop try 5: {"ok":false,"why":"no dark lamp on this map"}
+  152s note secret 1280x800 desktop try 6: {"ok":false,"why":"no dark lamp on this map"}
+  152s note secret 1280x800 desktop try 7: {"ok":false,"why":"no dark lamp on this map"}
+  154s note secret 1280x800 desktop try 8: {"ok":true,"host":"n10.2","scene":"hub"}
+  211s note secret 1280x800 desktop: {"tries":8,"open":true,"door":{"x":-3.5,"z":0,"n":"BARRAGE HALL"}}
+  211s ok   [T1-02] 1280x800 desktop the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)
+  215s == Two gates with one name, 1280x800 desktop
+  218s TEST AID: a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start
+  247s note dupes 1280x800 desktop: {"names":["THE CRAWL","THE CRAWL"],"gates":[{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""},{"name":"THE CRAWL","mode":"cue","ok":true,"err":0,"why":""}]}
+  247s ok   [T1-02] 1280x800 desktop two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)
+  250s == Break Room, Utility Closet and R&D hubs, 1280x800 desktop
+  253s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)
+  354s ok   [T1-01/T1-02] 1280x800 desktop Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)
+  358s == Trap Vault exits after the deadline and after a win, 1280x800 desktop
+  362s TEST AID: the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)
+  440s ok   [T1-02] 1280x800 desktop a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  440s TEST AID: the relic is put in the hero's hands at the door (the game's own rule then wins the room)
+  499s ok   [T1-02] 1280x800 desktop a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)
+  504s == co-op host 320x568 + guest 568x320
+  525s TEST AID: co-op: the shared run's id is chosen so its opening crossroads hosts the three dials (the host's one random draw for the id is set for that click)
+  525s note co-op host 320x568 + guest 568x320: shared run id for the dials: {"sid":1,"started":true}
+  573s ok   [T1-02] co-op host 320x568 + guest 568x320: the shared opening crossroads on both screens (2 readings)
+  573s TEST AID: co-op heroes are moved inside the shared simulation (the same step on both browsers): into a gate mouth, onto a door pad
+  573s ok   [T1-02] co-op host 320x568 + guest 568x320: the shared run walks the branching map on both screens
+  588s note co-op host 320x568 + guest 568x320 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":3}
+  588s ok   [T1-01] co-op host 320x568 + guest 568x320: during the gate vote, a held thumb contact on each touch screen shows the stick
+  588s note co-op host 320x568 + guest 568x320 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing: {"chips":3,"hint":3}
+  595s note co-op host 320x568 + guest 568x320 gate vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:8","guest:8","host:7","guest:7","host:7","guest:7","host:6","guest:6","host:5","guest:5","host:4","guest:5"],"heldAt":{"host":{"x":108,"y":358,"hint":true},"guest":{"x":70,"y":210,"hint":false}},"text":"VOTE · THE CRUCIBLE 1 · 1 to vote · 2s"}
+  595s ok   [T1-02] co-op host 320x568 + guest 568x320: a gate vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:7 guest:7 host:7 guest:7 host:6 guest:6 host:5 guest:5 host:4 guest:5): signs, pointers and chips clear of it, the hero and the HUD (12 readings)
+  608s note co-op host 320x568 + guest 568x320: gate vote outcome: {"before":-1,"after":[{"at":0,"sc":"area","area":"crucible","step":0},{"at":0,"sc":"area","area":"crucible","step":0}],"came":""}
+  608s ok   [T1-02] co-op host 320x568 + guest 568x320: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync
+  608s TEST AID: both co-op browsers move into a Trap Vault room at the same simulation step with its clock 2 s before the deadline and sturdy heroes
+  651s ok   [T1-02] co-op host 320x568 + guest 568x320: a room's exits after its deadline on both screens (2 readings)
+  670s note co-op host 320x568 + guest 568x320 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":3}
+  670s ok   [T1-01] co-op host 320x568 + guest 568x320: during the door vote, a held thumb contact on each touch screen shows the stick
+  682s note co-op host 320x568 + guest 568x320 door vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:8","guest:8","host:7","guest:7","host:6","guest:6","host:5","guest:6","host:5","guest:5","host:4","guest:4"],"heldAt":{"host":{"x":108,"y":348,"hint":true},"guest":{"x":86,"y":166,"hint":true}},"text":""}
+  682s ok   [T1-02] co-op host 320x568 + guest 568x320: a door vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:7 guest:7 host:6 guest:6 host:5 guest:6 host:5 guest:5 host:4 guest:4): room signs and pointers clear of it, the hero and the HUD (12 readings)
+  689s ok   [T1-02] co-op host 320x568 + guest 568x320: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync
+  698s == co-op host 375x667 + guest 844x390
+  709s TEST AID: co-op: the shared run's id is chosen so its opening crossroads hosts the three dials (the host's one random draw for the id is set for that click)
+  709s note co-op host 375x667 + guest 844x390: shared run id for the dials: {"sid":1,"started":true}
+  730s ok   [T1-02] co-op host 375x667 + guest 844x390: the shared opening crossroads on both screens (2 readings)
+  730s TEST AID: co-op heroes are moved inside the shared simulation (the same step on both browsers): into a gate mouth, onto a door pad
+  730s ok   [T1-02] co-op host 375x667 + guest 844x390: the shared run walks the branching map on both screens
+  744s note co-op host 375x667 + guest 844x390 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":3}
+  744s ok   [T1-01] co-op host 375x667 + guest 844x390: during the gate vote, a held thumb contact on each touch screen shows the stick
+  744s note co-op host 375x667 + guest 844x390 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing: {"chips":3,"hint":6}
+  754s note co-op host 375x667 + guest 844x390 gate vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:8","guest:8","host:8","guest:8","host:7","guest:7","host:7","guest:7","host:6","guest:6","host:6","guest:5"],"heldAt":{"host":{"x":163,"y":457,"hint":true},"guest":{"x":107,"y":158,"hint":true}},"text":"GOING TO THE CRUCIBLE"}
+  754s ok   [T1-02] co-op host 375x667 + guest 844x390: a gate vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:8 guest:8 host:7 guest:7 host:7 guest:7 host:6 guest:6 host:6 guest:5): signs, pointers and chips clear of it, the hero and the HUD (12 readings)
+  761s note co-op host 375x667 + guest 844x390: gate vote outcome: {"before":-1,"after":[{"at":0,"sc":"area","area":"crucible","step":0},{"at":0,"sc":"area","area":"crucible","step":0}],"came":""}
+  761s ok   [T1-02] co-op host 375x667 + guest 844x390: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync
+  761s TEST AID: both co-op browsers move into a Trap Vault room at the same simulation step with its clock 2 s before the deadline and sturdy heroes
+  813s ok   [T1-02] co-op host 375x667 + guest 844x390: a room's exits after its deadline on both screens (2 readings)
+  838s note co-op host 375x667 + guest 844x390 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":3}
+  838s ok   [T1-01] co-op host 375x667 + guest 844x390: during the door vote, a held thumb contact on each touch screen shows the stick
+  858s note co-op host 375x667 + guest 844x390 door vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:7","guest:8","host:7","guest:7","host:7","guest:6","host:6","guest:5","host:5","guest:5","host:4","guest:4"],"heldAt":{"host":{"x":163,"y":457,"hint":true},"guest":{"x":114,"y":166,"hint":true}},"text":""}
+  858s ok   [T1-02] co-op host 375x667 + guest 844x390: a door vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:7 guest:8 host:7 guest:7 host:7 guest:6 host:6 guest:5 host:5 guest:5 host:4 guest:4): room signs and pointers clear of it, the hero and the HUD (12 readings)
+  862s ok   [T1-02] co-op host 375x667 + guest 844x390: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync
+  873s == co-op host 390x844 + guest 1280x800
+  888s TEST AID: co-op: the shared run's id is chosen so its opening crossroads hosts the three dials (the host's one random draw for the id is set for that click)
+  888s note co-op host 390x844 + guest 1280x800: shared run id for the dials: {"sid":1,"started":true}
+  921s ok   [T1-02] co-op host 390x844 + guest 1280x800: the shared opening crossroads on both screens (2 readings)
+  921s TEST AID: co-op heroes are moved inside the shared simulation (the same step on both browsers): into a gate mouth, onto a door pad
+  921s ok   [T1-02] co-op host 390x844 + guest 1280x800: the shared run walks the branching map on both screens
+  937s note co-op host 390x844 + guest 1280x800 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":-1}
+  937s ok   [T1-01] co-op host 390x844 + guest 1280x800: during the gate vote, a held thumb contact on each touch screen shows the stick
+  937s note co-op host 390x844 + guest 1280x800 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing: {"chips":3,"hint":6}
+  948s note co-op host 390x844 + guest 1280x800 gate vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:8","guest:8","host:7","guest:7","host:7","guest:6","host:5","guest:6","host:5","guest:5","host:4","guest:5"],"heldAt":{"host":{"x":178,"y":634,"hint":true}},"text":"GOING TO THE CRUCIBLE"}
+  948s ok   [T1-02] co-op host 390x844 + guest 1280x800: a gate vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:7 guest:7 host:7 guest:6 host:5 guest:6 host:5 guest:5 host:4 guest:5): signs, pointers and chips clear of it, the hero and the HUD (12 readings)
+  956s note co-op host 390x844 + guest 1280x800: gate vote outcome: {"before":-1,"after":[{"at":0,"sc":"area","area":"crucible","step":0},{"at":0,"sc":"area","area":"crucible","step":0}],"came":""}
+  956s ok   [T1-02] co-op host 390x844 + guest 1280x800: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync
+  956s TEST AID: both co-op browsers move into a Trap Vault room at the same simulation step with its clock 2 s before the deadline and sturdy heroes
+ 1011s ok   [T1-02] co-op host 390x844 + guest 1280x800: a room's exits after its deadline on both screens (2 readings)
+ 1030s note co-op host 390x844 + guest 1280x800 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop): {"host":3,"guest":-1}
+ 1030s ok   [T1-01] co-op host 390x844 + guest 1280x800: during the door vote, a held thumb contact on each touch screen shows the stick
+ 1047s note co-op host 390x844 + guest 1280x800 door vote: {"seen":{"host":6,"guest":6},"ordinary":6,"readings":12,"secondsLeft":["host:8","guest:8","host:7","guest:7","host:6","guest:6","host:5","guest:5","host:4","guest:5","host:4","guest:4"],"heldAt":{"host":{"x":178,"y":634,"hint":true}},"text":""}
+ 1047s ok   [T1-02] co-op host 390x844 + guest 1280x800: a door vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:7 guest:7 host:6 guest:6 host:5 guest:5 host:4 guest:5 host:4 guest:4): room signs and pointers clear of it, the hero and the HUD (12 readings)
+ 1049s ok   [T1-02] co-op host 390x844 + guest 1280x800: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync
+ 1060s note faces drawn (none declared): Inter-Regular 123, Inter-Bold 73, Inter-Medium 73, Inter-ExtraBold 47, Inter-BlackItalic 11, DejaVuSans 8
+ 1060s ok   [run] no uncaught page error in any of the run's 11 pages
+ 1060s done: 41 passed, 0 failed

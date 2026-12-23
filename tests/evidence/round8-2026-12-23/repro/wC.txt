@@ -1,0 +1,58 @@
+save-slow-late-2 | DEST=slow LATE=6300 | node tests/save-guard-browser.cjs
+save-blank-4 | DEST=blank | node tests/save-guard-browser.cjs
+save-slow-2 | DEST=slow | node tests/save-guard-browser.cjs
+save-force2-2 | DEST=blank FORCE2=1 | node tests/save-guard-browser.cjs
+ctl-1280-2 | SZ=1280x800 ONLY=controls | node tests/rt/t1-hint-stick.cjs $OUTD
+ctl-568-2 | SZ=568x320 ONLY=controls | node tests/rt/t1-hint-stick.cjs $OUTD
+g1280-0-1 | SZ=1280x800 ONLY=gates | node tests/rt/t1-hint-stick.cjs $OUTD
+g1280-0-2 | SZ=1280x800 ONLY=gates | node tests/rt/t1-hint-stick.cjs $OUTD
+g1280-300-2 | SZ=1280x800 ONLY=gates FRAME_MS=300 | node tests/rt/t1-hint-stick.cjs $OUTD
+g1280-400-2 | SZ=1280x800 ONLY=gates FRAME_MS=400 | node tests/rt/t1-hint-stick.cjs $OUTD
+flat-720-1 | ONLY=flat FLATSZ=720x400 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-720-2 | ONLY=flat FLATSZ=720x400 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-720-3 | ONLY=flat FLATSZ=720x400 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-480 | ONLY=flat FLATSZ=480x320 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-568 | ONLY=flat FLATSZ=568x320 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-360 | ONLY=flat FLATSZ=360x740 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-main | ONLY=flat FLATSZ=main | node tests/rt/t1-hint-fit.cjs $OUTD
+named-fonts | ONLY=exact,fonts,controls,dials | node tests/rt/t1-hint-fit.cjs $OUTD
+hs-1280 | SZ=1280x800 | node tests/rt/t1-hint-stick.cjs $OUTD
+hs-320 | SZ=320x568 | node tests/rt/t1-hint-stick.cjs $OUTD
+hs-375 | SZ=375x667 | node tests/rt/t1-hint-stick.cjs $OUTD
+hs-390 | SZ=390x844 | node tests/rt/t1-hint-stick.cjs $OUTD
+                                                           
+                                                           
+stick | | node tests/rt/t1-stick.cjs $OUTD
+dialhub | | node tests/rt/t1-dial-hub.cjs $OUTD
+walk-dejavu-p | STANDIN=dejavu ONLY=walk WALK=320x568,375x667,390x844 | node tests/rt/t1-hint-fit.cjs $OUTD
+walk-dejavu-l | STANDIN=dejavu ONLY=walk WALK=568x320,844x390,1280x800 | node tests/rt/t1-hint-fit.cjs $OUTD
+grid-dejavu-1 | STANDIN=dejavu ONLY=grid,dials GRID=568x320,640x360,667x375 | node tests/rt/t1-hint-fit.cjs $OUTD
+grid-dejavu-2 | STANDIN=dejavu ONLY=grid GRID=740x360,320x568,360x640,375x667 | node tests/rt/t1-hint-fit.cjs $OUTD
+click-controls | | node tests/click-controls.cjs
+audit3-browser | | node tests/audit3-browser.cjs
+ui-1 | | node tests/rt/t1-ui.cjs $OUTD
+signs-320 | SZ=320x568 | node tests/rt/t1-signs.cjs $OUTD
+signs-375 | SZ=375x667 | node tests/rt/t1-signs.cjs $OUTD
+signs-390 | SZ=390x844 | node tests/rt/t1-signs.cjs $OUTD
+signs-568 | SZ=568x320 | node tests/rt/t1-signs.cjs $OUTD
+signs-844 | SZ=844x390 | node tests/rt/t1-signs.cjs $OUTD
+signs-1280 | SZ=1280x800 | node tests/rt/t1-signs.cjs $OUTD
+online-direct | | node tests/online.cjs
+online-relay | RELAY=1 MQTT_PATH=/home/user/deps/node_modules/mqtt/dist/mqtt.min.js | node tests/online.cjs
+rejoin | | node tests/rejoin-browser.cjs
+duel-browser | OUT=/home/user/runs/C/duel-browser | node tests/duel-browser.cjs
+                                        
+                                                                                       
+workshop | | node tests/workshop.cjs
+motion-2 | ONLY=motion | node tests/rt/t1-hint-fit.cjs $OUTD
+dialhub-dejavu-1 | STANDIN=dejavu ONLY=hubs HUBSIZES=568x320,844x390,1280x800 | node tests/rt/t1-dial-hub.cjs $OUTD
+dialhub-dejavu-2 | STANDIN=dejavu ONLY=hubs HUBSIZES=320x568,375x667,390x844 | node tests/rt/t1-dial-hub.cjs $OUTD
+hs2-320 | SZ=320x568 ONLY=dials,gates,resume,services,room  | node tests/rt/t1-hint-stick.cjs $OUTD
+hs2-375 | SZ=375x667 ONLY=dials,gates,resume,services,room  | node tests/rt/t1-hint-stick.cjs $OUTD
+hs2-390 | SZ=390x844 ONLY=dials,gates,resume,services,room  | node tests/rt/t1-hint-stick.cjs $OUTD
+hs2-568 | SZ=568x320 | node tests/rt/t1-hint-stick.cjs $OUTD
+hs2-844 | SZ=844x390 ONLY=dials,gates,resume,services,room  | node tests/rt/t1-hint-stick.cjs $OUTD
+hs2-1280 | SZ=1280x800 ONLY=dials | node tests/rt/t1-hint-stick.cjs $OUTD
+walk-dejavu-1280 | STANDIN=dejavu ONLY=walk WALK=1280x800 | node tests/rt/t1-hint-fit.cjs $OUTD
+audit3-browser-2 | | node tests/audit3-browser.cjs
+signs-coop | ONLY=coop | node tests/rt/t1-signs.cjs $OUTD

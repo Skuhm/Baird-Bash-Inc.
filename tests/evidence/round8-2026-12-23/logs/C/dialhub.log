@@ -1,0 +1,22 @@
+node:internal/modules/cjs/loader:1430
+  const err = new Error(message);
+              ^
+
+Error: Cannot find module '@fontsource/noto-sans/package.json'
+Require stack:
+- /home/user/baird-bash-inc./tests/rt/t1-dial-hub.cjs
+    at Function._resolveFilename (node:internal/modules/cjs/loader:1430:15)
+    at Function.resolve (node:internal/modules/helpers:157:19)
+    at notoConf (/home/user/baird-bash-inc./tests/rt/t1-dial-hub.cjs:44:111)
+    at /home/user/baird-bash-inc./tests/rt/t1-dial-hub.cjs:114:65
+    at Object.<anonymous> (/home/user/baird-bash-inc./tests/rt/t1-dial-hub.cjs:189:3)
+    at Module._compile (node:internal/modules/cjs/loader:1781:14)
+    at Object..js (node:internal/modules/cjs/loader:1913:10)
+    at Module.load (node:internal/modules/cjs/loader:1505:32)
+    at Function._load (node:internal/modules/cjs/loader:1309:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ '/home/user/baird-bash-inc./tests/rt/t1-dial-hub.cjs' ]
+}
+
+Node.js v22.24.0

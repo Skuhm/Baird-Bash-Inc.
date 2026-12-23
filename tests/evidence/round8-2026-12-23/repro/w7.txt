@@ -1,0 +1,12 @@
+flat-480 | ONLY=flat FLATSZ=480x320 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-568 | ONLY=flat FLATSZ=568x320 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-720-1 | ONLY=flat FLATSZ=720x400 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-720-2 | ONLY=flat FLATSZ=720x400 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-720-3 | ONLY=flat FLATSZ=720x400 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-360 | ONLY=flat FLATSZ=360x740 | node tests/rt/t1-hint-fit.cjs $OUTD
+flat-main | ONLY=flat FLATSZ=main | node tests/rt/t1-hint-fit.cjs $OUTD
+named-fonts | ONLY=exact,fonts,controls,dials | node tests/rt/t1-hint-fit.cjs $OUTD
+walk-dejavu-p | STANDIN=dejavu ONLY=walk WALK=320x568,375x667,390x844 | node tests/rt/t1-hint-fit.cjs $OUTD
+walk-dejavu-l | STANDIN=dejavu ONLY=walk WALK=568x320,844x390,1280x800 | node tests/rt/t1-hint-fit.cjs $OUTD
+grid-dejavu-1 | STANDIN=dejavu ONLY=grid,dials GRID=568x320,640x360,667x375 | node tests/rt/t1-hint-fit.cjs $OUTD
+grid-dejavu-2 | STANDIN=dejavu ONLY=grid GRID=740x360,320x568,360x640,375x667 | node tests/rt/t1-hint-fit.cjs $OUTD

@@ -1,0 +1,12 @@
+BUILD /home/user/baird-bash-inc./index.html sha256 785e4439fddae93729cf279f042a8a46b330c039771c137a184492644db64c20
+DEST blank (about:blank)
+FORCE2: Z2's storage is kept refused, so the second leave asks again (the Z2 restoration and reload checks must fail cleanly)
+PASS Z2 Chromium: with no account and both keys refused, a won run's confirmed credits are unsaved, and leaving after a click shows the browser's leave-page question; staying keeps them
+FAIL Z2 Chromium: storage restored right after a failed retry: the page saved the credits by itself with its next retry (observed within that retry's own delay), and leaving then shows no question and arrives at the destination {"r2":{"vol":true,"live":3,"saved":false,"gain":0,"wins":0,"vrMs":12000},"retry":{"failedFirst":true,"seenDelayMs":6000,"waitedForFailMs":2473,"plan":{"id":6,"delayMs":6000,"timerMs":6000,"leftMs":5971},"saved":false,"boundMs":8471,"early":false,"firedAfterMs":6001},"L2":{"asked":true,"arrived":false,"timeout":false,"url":"http://127.0.0.1:44925/","n":1},"dialogs":["beforeunload","beforeunload"]}
+note: the reloads used a fresh page (the game page asked again or did not arrive)
+FAIL Z2 Chromium: after two reloads the win, the boss payout and its defeat record are stored once, nothing waiting {"r0":{"s0":0},"r2":{"vol":true,"live":3,"saved":false,"gain":0,"wins":0,"vrMs":12000},"r3":{"wins":0,"shards":0,"beat":false,"list":null},"r4":{"wins":0,"shards":0,"beat":false,"list":null},"fresh":true}
+note: the Workshop: frame {"n":6,"median":356,"max":439} ms; opened in 7721 ms (clicked), Save now drawn: true
+PASS V2 Chromium: a Workshop purchase the account has not answered (its writes hang) and this device refused: not called saved, and leaving asks; the visible, enabled Save now button, clicked once by the browser with storage given back on that click, holds it (80 shards, Old Purse I and its receipt of 20 stored, the button gone), and leaving then does not ask and arrives at the destination
+PASS V3 Chromium: the account write hangs and both keys are refused after a won run: leaving asks; the profile key alone coming back while idle lets the retry store the win (nothing left waiting), and leaving then does not ask and arrives at the destination ({"failedFirst":true,"seenDelayMs":6000,"waitedForFailMs":0,"plan":{"id":4,"delayMs":6000,"timerMs":6000,"leftMs":5024},"saved":true,"boundMs":7524,"early":false,"savedAfterMs":5152,"firedAfterMs":6000})
+PASS no page errors
+FAILED 4/6

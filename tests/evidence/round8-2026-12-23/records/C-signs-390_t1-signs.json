@@ -1,0 +1,1302 @@
+{
+ "commit": null,
+ "started": "2026-12-23T02:43:44.654Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch: the screen is what was asked for (touch controls on a phone, none on the desktop)",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch fresh profile, the first-visit map hint and banner showing, then gone: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (3 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "hintSeen": 1
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch: each dial's chip shows that dial's current symbol (not the code) and is at least 16 px",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     },
+     {
+      "txt": "◆",
+      "want": "◆",
+      "size": 16
+     }
+    ],
+    "code": "▲◆■"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch: each dial turns when stood on, and its chip shows the new symbol",
+   "ok": true,
+   "info": {
+    "after": [
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "◆",
+       "want": "◆",
+       "size": 16
+      }
+     ],
+     [
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      },
+      {
+       "txt": "■",
+       "want": "■",
+       "size": 16
+      },
+      {
+       "txt": "●",
+       "want": "●",
+       "size": 16
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch walking onto each dial, standing on it and walking back: no overlap, hero clear, HUD clear, nothing cut off (42 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch the hero walking with the stick in four directions: no overlap, hero clear, HUD clear, nothing cut off, every gate shown (12 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch walking toward each gate (stopping short): every gate shown by its own sign or pointer, hero clear, HUD clear, nothing cut off (27 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "name": "390x844 touch a returning saved run (reload, Resume): the same (16 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Revealed side door, 390x844 touch",
+   "name": "390x844 touch the revealed side door: from spawn and on the walk to it, its own sign or pointer, hero clear, HUD clear, nothing cut off (30 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "THE DRUM VAULTS"
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Two gates with one name, 390x844 touch",
+   "name": "390x844 touch two gates with one name: each gate has its own sign or pointer (matched by position), from spawn and on the walk to each (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Break Room, Utility Closet and R&D hubs, 390x844 touch",
+   "name": "390x844 touch Break Room, Utility Closet and R&D hubs: their prompts and gates clear of the hero, HUD and thumb controls, nothing cut off (57 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 390x844 touch",
+   "name": "390x844 touch a timed-out room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "Trap Vault exits after the deadline and after a win, 390x844 touch",
+   "name": "390x844 touch a cleared room's exits, from the spot and on the walk toward each (stopping short of its pad): every exit shown, hero clear, HUD clear, nothing cut off (17 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: the shared opening crossroads on both screens (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: the shared run walks the branching map on both screens",
+   "ok": true,
+   "info": [
+    true,
+    true
+   ]
+  },
+  {
+   "id": "T1-01",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: during the gate vote, a held thumb contact on each touch screen shows the stick",
+   "ok": true,
+   "info": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: a gate vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:7 guest:8 host:7 guest:7 host:6 guest:6 host:5 guest:5 host:5 guest:4 host:4 guest:4): signs, pointers and chips clear of it, the hero and the HUD (12 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "seen": {
+     "host": 6,
+     "guest": 6
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync",
+   "ok": true,
+   "info": {
+    "before": -1,
+    "after": [
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     },
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     }
+    ],
+    "health": [
+     {
+      "who": "coop-host-320",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     },
+     {
+      "who": "coop-guest-568",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: a room's exits after its deadline on both screens (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: during the door vote, a held thumb contact on each touch screen shows the stick",
+   "ok": true,
+   "info": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: a door vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:7 guest:8 host:7 guest:7 host:7 guest:6 host:5 guest:6 host:5 guest:5 host:4 guest:5): room signs and pointers clear of it, the hero and the HUD (12 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "seen": {
+     "host": 6,
+     "guest": 6
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 320x568 + guest 568x320",
+   "name": "co-op host 320x568 + guest 568x320: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync",
+   "ok": true,
+   "info": {
+    "before": {
+     "area": "vault",
+     "step": 0,
+     "room": 0
+    },
+    "after": [
+     {
+      "sc": "area",
+      "area": "vault",
+      "step": 1,
+      "room": 2
+     },
+     {
+      "sc": "area",
+      "area": "vault",
+      "step": 1,
+      "room": 2
+     }
+    ],
+    "health": [
+     {
+      "who": "coop-host-320",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     },
+     {
+      "who": "coop-guest-568",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 375x667 + guest 844x390",
+   "name": "co-op host 375x667 + guest 844x390: the co-op run could be set up and read",
+   "ok": false,
+   "info": "page.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#coopBtn')\u001b[22m\n\u001b[2m    - locator resolved to <button class=\"btn\" id=\"coopBtn\">Co-op run · online</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n"
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: the shared opening crossroads on both screens (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: the shared run walks the branching map on both screens",
+   "ok": true,
+   "info": [
+    true,
+    true
+   ]
+  },
+  {
+   "id": "T1-01",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: during the gate vote, a held thumb contact on each touch screen shows the stick",
+   "ok": true,
+   "info": {
+    "host": 3,
+    "guest": -1
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: a gate vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:7 guest:7 host:7 guest:7 host:6 guest:7 host:5 guest:5 host:4 guest:5): signs, pointers and chips clear of it, the hero and the HUD (12 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "seen": {
+     "host": 6,
+     "guest": 6
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: the gate vote resolves (the guest joins the host's gate) and both browsers are in the same stop, with no desync",
+   "ok": true,
+   "info": {
+    "before": -1,
+    "after": [
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     },
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     }
+    ],
+    "health": [
+     {
+      "who": "coop-host-390",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     },
+     {
+      "who": "coop-guest-1280",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: a room's exits after its deadline on both screens (2 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: during the door vote, a held thumb contact on each touch screen shows the stick",
+   "ok": true,
+   "info": {
+    "host": 3,
+    "guest": -1
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: a door vote under way, the vote line showing on both screens at every paired reading (6 ordinary, 6 held; seconds left host:8 guest:8 host:7 guest:7 host:7 guest:6 host:6 guest:6 host:5 guest:5 host:4 guest:4): room signs and pointers clear of it, the hero and the HUD (12 readings)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "seen": {
+     "host": 6,
+     "guest": 6
+    }
+   }
+  },
+  {
+   "id": "T1-02",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "co-op host 390x844 + guest 1280x800: the door vote resolves (the guest joins the host's door) and both browsers are in the same next room, with no desync",
+   "ok": true,
+   "info": {
+    "before": {
+     "area": "vault",
+     "step": 0,
+     "room": 0
+    },
+    "after": [
+     {
+      "sc": "area",
+      "area": "vault",
+      "step": 1,
+      "room": 2
+     },
+     {
+      "sc": "area",
+      "area": "vault",
+      "step": 1,
+      "room": 2
+     }
+    ],
+    "health": [
+     {
+      "who": "coop-host-390",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     },
+     {
+      "who": "coop-guest-1280",
+      "on": true,
+      "desync": 0,
+      "err": "",
+      "fin": false,
+      "errors": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "run",
+   "section": "co-op host 390x844 + guest 1280x800",
+   "name": "no uncaught page error in any of the run's 11 pages",
+   "ok": true,
+   "info": {
+    "errors": [],
+    "n": 0
+   }
+  }
+ ],
+ "notes": [
+  {
+   "section": "Map crossroads with the dials, 390x844 touch",
+   "k": "fresh 390x844 touch",
+   "v": {
+    "tries": 0,
+    "hint": "",
+    "hud": [
+     "pause",
+     "goalbar",
+     "ctl:bAttack",
+     "ctl:bDash"
+    ],
+    "gates": [
+     "sign:UTILITY CLOSET",
+     "cue:TRAP VAULT",
+     "cue:THE CRUCIBLE"
+    ],
+    "items": [
+     "gate:UTILITY CLOSET@315,252,384,336",
+     "cue:TRAP VAULT@289,337,384,357",
+     "cue:THE CRUCIBLE@278,421,384,441",
+     "sign:SHOP@281,372,351,419",
+     "sign:PERSONNEL FILE@53,386,157,410",
+     "chip:◆@242,420,258,436",
+     "chip:◆@254,439,270,455",
+     "chip:◆@292,445,308,461",
+     "sign:THREE DIALS@192,462,296,498"
+    ]
+   }
+  },
+  {
+   "section": "Revealed side door, 390x844 touch",
+   "k": "secret 390x844 touch try 0",
+   "v": {
+    "ok": false,
+    "why": "no dark lamp on this map"
+   }
+  },
+  {
+   "section": "Revealed side door, 390x844 touch",
+   "k": "secret 390x844 touch try 1",
+   "v": {
+    "ok": false,
+    "why": "no dark lamp on this map"
+   }
+  },
+  {
+   "section": "Revealed side door, 390x844 touch",
+   "k": "secret 390x844 touch try 2",
+   "v": {
+    "ok": true,
+    "host": "n13.1",
+    "scene": "hub"
+   }
+  },
+  {
+   "section": "Revealed side door, 390x844 touch",
+   "k": "secret 390x844 touch",
+   "v": {
+    "tries": 2,
+    "open": true,
+    "door": {
+     "x": -3.5,
+     "z": 0,
+     "n": "THE DRUM VAULTS"
+    }
+   }
+  },
+  {
+   "section": "Two gates with one name, 390x844 touch",
+   "k": "dupes 390x844 touch",
+   "v": {
+    "names": [
+     "THE CRAWL",
+     "THE CRAWL"
+    ],
+    "gates": [
+     {
+      "name": "THE CRAWL",
+      "mode": "sign",
+      "ok": true,
+      "why": ""
+     },
+     {
+      "name": "THE CRAWL",
+      "mode": "cue",
+      "ok": true,
+      "err": 0,
+      "why": ""
+     }
+    ]
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320: shared run id for the dials",
+   "v": {
+    "sid": 1,
+    "started": true
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)",
+   "v": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing",
+   "v": {
+    "chips": 3,
+    "hint": 6
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320 gate vote",
+   "v": {
+    "seen": {
+     "host": 6,
+     "guest": 6
+    },
+    "ordinary": 6,
+    "readings": 12,
+    "secondsLeft": [
+     "host:7",
+     "guest:8",
+     "host:7",
+     "guest:7",
+     "host:6",
+     "guest:6",
+     "host:5",
+     "guest:5",
+     "host:5",
+     "guest:4",
+     "host:4",
+     "guest:4"
+    ],
+    "heldAt": {
+     "host": {
+      "x": 108,
+      "y": 358,
+      "hint": true
+     },
+     "guest": {
+      "x": 75,
+      "y": 166,
+      "hint": true
+     }
+    },
+    "text": "GOING TO THE CRUCIBLE"
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320: gate vote outcome",
+   "v": {
+    "before": -1,
+    "after": [
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     },
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     }
+    ],
+    "came": ""
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)",
+   "v": {
+    "host": 3,
+    "guest": 3
+   }
+  },
+  {
+   "section": "co-op host 320x568 + guest 568x320",
+   "k": "co-op host 320x568 + guest 568x320 door vote",
+   "v": {
+    "seen": {
+     "host": 6,
+     "guest": 6
+    },
+    "ordinary": 6,
+    "readings": 12,
+    "secondsLeft": [
+     "host:7",
+     "guest:8",
+     "host:7",
+     "guest:7",
+     "host:7",
+     "guest:6",
+     "host:5",
+     "guest:6",
+     "host:5",
+     "guest:5",
+     "host:4",
+     "guest:5"
+    ],
+    "heldAt": {
+     "host": {
+      "x": 108,
+      "y": 348,
+      "hint": true
+     },
+     "guest": {
+      "x": 86,
+      "y": 166,
+      "hint": true
+     }
+    },
+    "text": ""
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800: shared run id for the dials",
+   "v": {
+    "sid": 1,
+    "started": true
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800 gate vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)",
+   "v": {
+    "host": 3,
+    "guest": -1
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800 gate vote: dial chips on screen during the vote (0 when this shared crossroads has no dials) and readings with the hint showing",
+   "v": {
+    "chips": 3,
+    "hint": 3
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800 gate vote",
+   "v": {
+    "seen": {
+     "host": 6,
+     "guest": 6
+    },
+    "ordinary": 6,
+    "readings": 12,
+    "secondsLeft": [
+     "host:8",
+     "guest:8",
+     "host:7",
+     "guest:7",
+     "host:7",
+     "guest:7",
+     "host:6",
+     "guest:7",
+     "host:5",
+     "guest:5",
+     "host:4",
+     "guest:5"
+    ],
+    "heldAt": {
+     "host": {
+      "x": 178,
+      "y": 634,
+      "hint": true
+     }
+    },
+    "text": ""
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800: gate vote outcome",
+   "v": {
+    "before": -1,
+    "after": [
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     },
+     {
+      "at": 0,
+      "sc": "area",
+      "area": "crucible",
+      "step": 0
+     }
+    ],
+    "came": ""
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800 door vote with a held thumb contact on each touch screen (readings with the stick showing; -1 on the desktop)",
+   "v": {
+    "host": 3,
+    "guest": -1
+   }
+  },
+  {
+   "section": "co-op host 390x844 + guest 1280x800",
+   "k": "co-op host 390x844 + guest 1280x800 door vote",
+   "v": {
+    "seen": {
+     "host": 6,
+     "guest": 6
+    },
+    "ordinary": 6,
+    "readings": 12,
+    "secondsLeft": [
+     "host:8",
+     "guest:8",
+     "host:7",
+     "guest:7",
+     "host:7",
+     "guest:6",
+     "host:6",
+     "guest:6",
+     "host:5",
+     "guest:5",
+     "host:4",
+     "guest:4"
+    ],
+    "heldAt": {
+     "host": {
+      "x": 178,
+      "y": 634,
+      "hint": true
+     }
+    },
+    "text": ""
+   }
+  }
+ ],
+ "shots": [
+  "fresh-390x844.png",
+  "dial-on-pad-390x844.png",
+  "gates-390x844.png",
+  "resumed-390x844.png",
+  "secret-door-390x844.png",
+  "dupes-390x844.png",
+  "svc-break-390x844.png",
+  "svc-closet-390x844.png",
+  "svc-rnd-390x844.png",
+  "vault-timeout-390x844.png",
+  "vault-win-390x844.png",
+  "coop-320-host-cross.png",
+  "coop-320-guest-cross.png",
+  "coop-320-host-gate-vote.png",
+  "coop-320-guest-gate-vote.png",
+  "coop-320-host-exits.png",
+  "coop-320-guest-exits.png",
+  "coop-320-host-door-vote.png",
+  "coop-320-guest-door-vote.png",
+  "coop-390-host-cross.png",
+  "coop-390-guest-cross.png",
+  "coop-390-host-gate-vote.png",
+  "coop-390-guest-gate-vote.png",
+  "coop-390-host-exits.png",
+  "coop-390-guest-exits.png",
+  "coop-390-host-door-vote.png",
+  "coop-390-guest-door-vote.png"
+ ],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile",
+  "the hero is moved along the straight path a step at a time (as walking there would) to a dial's pad, a gate or a mat, and back",
+  "the profile has two wins (as tests/secrets.cjs sets) so the map can place the dark lamp; the dark lamp's host: a Map run with the dark lamp is played on, winning every fight and taking the doors toward the lamp's hub (as tests/secrets.cjs does), until the run is in that hub; the hero then stands at the lamp (the puzzle's own rule opens the side passage)",
+  "a test route whose first hub offers two Assignments in the same zone (two gates with one name), entered by the route's own start",
+  "a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop)",
+  "the hero is given health the room cannot take, and the relic room's clock is moved to 1.5 s before its deadline (the deadline itself is unchanged)",
+  "the relic is put in the hero's hands at the door (the game's own rule then wins the room)",
+  "co-op: the shared run's id is chosen so its opening crossroads hosts the three dials (the host's one random draw for the id is set for that click)",
+  "co-op heroes are moved inside the shared simulation (the same step on both browsers): into a gate mouth, onto a door pad",
+  "both co-op browsers move into a Trap Vault room at the same simulation step with its clock 2 s before the deadline and sturdy heroes"
+ ],
+ "ended": "2026-12-23T02:58:56.722Z",
+ "faces": [
+  {
+   "page": "dials-390x844",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 71
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 53
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 39
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 11
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 72
+    }
+   ]
+  },
+  {
+   "page": "secret-390x844",
+   "faces": [
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 14
+    },
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 56
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 59
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 16
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 62
+    }
+   ]
+  },
+  {
+   "page": "dupes-390x844",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 44
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 57
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 12
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 14
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 52
+    }
+   ]
+  },
+  {
+   "page": "svc-390x844",
+   "faces": [
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 14
+    },
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 27
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 12
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 3
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 93
+    }
+   ]
+  },
+  {
+   "page": "vault-390x844",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 22
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 23
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 13
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 137
+    }
+   ]
+  },
+  {
+   "page": "coop-host-320",
+   "faces": [
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 37
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 78
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 11
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 68
+    }
+   ]
+  },
+  {
+   "page": "coop-guest-568",
+   "faces": [
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 37
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 79
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 11
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 68
+    }
+   ]
+  },
+  {
+   "page": "coop-host-375",
+   "faces": [
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 13
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 673
+    },
+    {
+     "name": "Inter-Black",
+     "served": false,
+     "glyphs": 169
+    }
+   ]
+  },
+  {
+   "page": "coop-guest-844",
+   "faces": [
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 28
+    },
+    {
+     "name": "Inter-Black",
+     "served": false,
+     "glyphs": 225
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 224
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 165
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 1
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 32
+    },
+    {
+     "name": "Inter-SemiBold",
+     "served": false,
+     "glyphs": 773
+    }
+   ]
+  },
+  {
+   "page": "coop-host-390",
+   "faces": [
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 37
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 78
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 11
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 68
+    }
+   ]
+  },
+  {
+   "page": "coop-guest-1280",
+   "faces": [
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 27
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 78
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 11
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 69
+    }
+   ]
+  }
+ ]
+}

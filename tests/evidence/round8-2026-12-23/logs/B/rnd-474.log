@@ -1,0 +1,22 @@
+ok   [reported] both answer their opening picks
+ok   [reported] Break Room: both clients agree on both heroes
+ok   [reported] every operator's preview is up
+ok   [reported] each break stopped the presses (both clients ran ahead on guesses, up to the game's limit)
+note: breaks [["confirm",2000,2229,[40,40],[40,40]]]
+ok   [reported] the operation landed once on each operator, on both clients; nobody else's build changed
+ok   [reported] both clients agree on both heroes' builds and records
+FAIL [reported] the whole hashed state is the same on both clients at every compared step (11) {"steps":11,"differ":2,"first":{"step":600,"P1":["g.ps.1.B.rl.v=1.0000000000000000"],"P2":[]}}
+FAIL [reported] nothing but the game step wrote the shared state (127 and 123 gaps between steps watched) [{"gaps":127,"n":1,"first":{"f":484,"gone":[],"now":["g.ps.1.B.rl.v=1.0000000000000000"],"n":1}},{"gaps":123,"n":1,"first":{"f":505,"gone":[],"now":["g.ps.1.B.rl.v=1.0000000000000000"],"n":1}}]
+FAIL [reported] both clients in step, no error, nobody dropped [{"f":1458,"conf":1418,"desync":2,"bad":[600,720],"err":"","drop":"in,in","rolls":4,"hashes":10},{"f":1423,"conf":1426,"desync":2,"bad":[600,720],"err":"","drop":"in,in","rolls":1,"hashes":10}]
+ok   [repeat] both answer their opening picks
+ok   [repeat] Break Room: both clients agree on both heroes
+ok   [repeat] every operator's preview is up
+ok   [repeat] each break stopped the presses (both clients ran ahead on guesses, up to the game's limit)
+note: breaks [["proc",700,1776,[10,40],[34,40]],["opt",700,1024,[40,40],[40,40]],["confirm",1500,1772,[40,40],[40,40]],["again",1200,1842,[40,30],[40,30]]]
+ok   [repeat] the operation landed once on each operator, on both clients; nobody else's build changed
+ok   [repeat] both clients agree on both heroes' builds and records
+FAIL [repeat] the whole hashed state is the same on both clients at every compared step (121) {"steps":121,"differ":25,"first":{"step":468,"P1":["g.ps.1.B.rl.v=1.0000000000000000"],"P2":[]}}
+FAIL [repeat] nothing but the game step wrote the shared state (140 and 137 gaps between steps watched) [{"gaps":140,"n":1,"first":{"f":460,"gone":[],"now":["g.ps.1.B.rl.v=1.0000000000000000"],"n":1}},{"gaps":137,"n":1,"first":{"f":469,"gone":[],"now":["g.ps.1.B.rl.v=1.0000000000000000"],"n":1}}]
+FAIL [repeat] both clients in step, no error, nobody dropped [{"f":1460,"conf":1463,"desync":25,"bad":[468,480,492,504,516,528,540,552,564,576,588,600,612,624,636,648,660,672,684,696,708,720,732,744,756],"err":"","drop":"in,in","rolls":4,"hashes":100},{"f":1463,"conf":1463,"desync":24,"bad":[468,480,492,504,516,528,540,552,564,576,588,600,624,636,648,660,672,684,696,708,720,732,744,756],"err":"","drop":"in,in","rolls":2,"hashes":100}]
+
+6 of 18 checks failed

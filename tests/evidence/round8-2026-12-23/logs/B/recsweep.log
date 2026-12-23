@@ -1,0 +1,20 @@
+PASS reference: the scripted run makes 11 writes and ends with a win; every credit lands, nothing waits, no checkpoint left
+PASS A every one of the 11 write points failing (and every write after it), page closed: the next page (or the one after, when its first write fails too) holds exactly the clean result, with nothing delivered again
+PASS B this device refusing every save write (its waiting list still writable) and the account rejecting from each write on: the next pages (account merged first, then the waiting credits) hold exactly the clean result, once
+PASS C an account write that never answers is never storage (hanging from each of the 3 account writes a run makes, and after them): its credits stay on the device's list, and the next page settles them once onto the account's last copy (exactly the clean result)
+PASS D two credits saved while a write is in flight: only one account write is ever open; both credits wait; the first answering sends the newest snapshot at once, and the credits leave the list only when a write holding them is acknowledged
+PASS D a write refused while a newer save waits: the newest snapshot goes at once (still one open), and both credits wait until it is acknowledged, then neither
+PASS D a refused write with nothing behind it is written again by itself (about 3 seconds later), and its credit leaves the list once that write is acknowledged
+PASS H nothing on this device writable and the account refusing: the credit and a competitive win stay on the page (never dropped or rolled back), closing the page asks first, the write is retried by itself and, once acknowledged, holds both once and the question stops
+PASS I after a run's result counted: its own Overtime made again counts nothing, another credit made twice (ms apart) counts once
+PASS I a checkpoint left by a run whose result already counted is not offered and not resumed after a reload (and is removed)
+PASS J the waiting list settled on a page whose first 1 to 4 writes fail (the run's result as stored and moved first): exactly the clean result, never the result closing the run ahead of a credit of it
+PASS E every credit made twice in a row (and the run's result three times): exactly the clean result
+PASS E a finished run's waiting list delivered again after it settled (a stale copy of the device's list): nothing counts twice, the list empties
+PASS E an abandoned run (no result ever): its waiting credits settle once after a reload, and once only when its list comes back
+PASS F a run whose result an older build counted while its room payout still waited on the device: the payout settles once on this build (its own key), and delivered again pays nothing
+PASS F ledgers past the old 10,000 cap (10,050 runs, competitive wins, milestones): after a save and a reload every one delivered again counts nothing, and a new one counts once
+PASS G a shared run's encounters confirmed at every point (steps 6 to 14) with the 1st, 2nd or 3rd write failing: never part of an encounter on the device's list or in a save after the reload
+PASS no page errors
+NOTE F legacy waiting list: no old build at /tmp/old-75b.html (git show 75b19cd:index.html > /tmp/old-75b.html)
+ALL PASS 18/18

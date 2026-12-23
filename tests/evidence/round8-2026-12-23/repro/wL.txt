@@ -1,0 +1,13 @@
+goldcontrols | | node tests/gold-controls.cjs
+goldlive | | node tests/gold-live.cjs
+csonline | | node tests/coop-services-online.cjs
+encplace | | node tests/encounter-place.cjs
+personnel | | node tests/personnel.cjs
+rnd | ONLY=reported,repeat,control | node tests/rnd-break.cjs
+saveblank | DEST=blank | node tests/save-guard-browser.cjs
+gates-1280 | SZ=1280x800 ONLY=gates | node tests/rt/t1-hint-stick.cjs $OUTD
+hs-390 | SZ=390x844 ONLY=dials,gates,resume | node tests/rt/t1-hint-stick.cjs $OUTD
+flat-720 | ONLY=flat FLATSZ=720x400 | node tests/rt/t1-hint-fit.cjs $OUTD
+stick | | node tests/rt/t1-stick.cjs $OUTD
+ui | | node tests/rt/t1-ui.cjs $OUTD
+pvpve | MODE=pvpve EVIDENCE=/home/user/runs/L/pvpve.json | node tests/matches.cjs

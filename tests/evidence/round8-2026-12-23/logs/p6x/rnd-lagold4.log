@@ -1,0 +1,12 @@
+ok   [repeat] both answer their opening picks
+ok   [repeat] Break Room: both clients agree on both heroes
+ok   [repeat] every operator's preview is up
+FAIL [repeat] each break stopped the presses (both clients ran ahead on guesses, up to the game's limit) [{"stage":"proc","ms":700,"wallMs":1300,"confBefore":[872,879],"confAtEnd":[872,899],"stepsPlayed":[8,24],"aheadAtOwnTime":[40,1],"ahead":[40,1],"reached":false},{"stage":"opt","ms":700,"wallMs":1413,"confBefore":[964,955],"confAtEnd":[964,955],"stepsPlayed":[24,24],"aheadAtOwnTime":[28,38],"ahead":[28,38],"reached":false},{"stage":"confirm","ms":1500,"wallMs":2090,"confBefore":[1030,1039],"confAtEnd":[1030,1039],"stepsPlayed":[18,32],"aheadAtOwnTime":[40,36],"ahead":[40,36],"reached":true},{"stage":"again","ms":1200,"wallMs":2000,"confBefore":[1082,1081],"confAtEnd":[1082,1081],"stepsPlayed":[32,26],"aheadAtOwnTime":[36,40],"ahead":[36,40],"reached":true}]
+note: breaks [["proc",700,1300,[40,1],[40,1]],["opt",700,1413,[28,38],[28,38]],["confirm",1500,2090,[40,36],[40,36]],["again",1200,2000,[36,40],[36,40]]]
+ok   [repeat] the operation landed once on each operator, on both clients; nobody else's build changed
+ok   [repeat] both clients agree on both heroes' builds and records
+ok   [repeat] the whole hashed state is the same on both clients at every compared step (119)
+ok   [repeat] nothing but the game step wrote the shared state (162 and 165 gaps between steps watched)
+ok   [repeat] both clients in step, no error, nobody dropped
+
+1 of 9 checks failed

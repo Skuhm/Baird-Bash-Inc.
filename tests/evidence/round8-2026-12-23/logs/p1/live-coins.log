@@ -1,0 +1,9 @@
+ok   [coins] [accept] an ordinary pickup pays both 2
+ok   [coins] [accept] a coin with 0.001 s left is taken on its last tick and pays both 2
+ok   [coins] [accept] two coins in one pass pay both 3
+FAIL [coins] [accept] a coin that runs out with nobody near pays nothing, and is on record [[[["coin",[0,0]]],[["coin",[0,0]]]],[{"client":0,"step":465,"why":"the record ends early","upTo":466},{"client":1,"step":null,"why":"the clients settled different steps","n":[62,63]}]]
+ok   [coins] [reject] a pickup with earn switched off is on record on both clients, unpaid, and refused
+ok   [coins] [reject] the same on the coin's last tick
+ok   [coins] both clients in step
+
+1 of 7 checks failed

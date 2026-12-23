@@ -1,0 +1,48 @@
+network profile normal {"lat":60,"jitter":12,"loss":0.02} on friend|host, host|host2, friend2|host, friend|host2, friend|friend2, friend2|host2
+note: hurt enemy, try 1: {"n":1,"seen":{"f":11170,"foes":[[41,"charger",53.34966867932896]]},"first":{"f":11236,"same":true,"foes":[[41,"charger",32.34966867932896]]},"second":{"f":11312,"same":true,"foes":[[41,"charger",29.349668679328957]]},"foe":41,"why":null}
+note: the old comparison, kept visible: home health at step 11652 is 73 against the payload's 73 (difference 0); every change in between is matched below
+network links: {"friend|host":{"sent":5411,"lost":110,"relay":0,"n":5301,"min":48.0005527758471,"max":71.99732758608195,"sum":318108.7035355158,"mean":60.01},"friend2|host2":{"sent":4536,"lost":84,"relay":0,"n":4452,"min":48.00452695333421,"max":71.99891753180486,"sum":266335.94393414736,"mean":59.82}}
+ok   the PvP campaign button opens a room with Duel picked
+ok   the host sees the rules before the start
+ok   bots are not offered in a match
+ok   a duel will not start alone
+ok   the friend sees the duel's rules
+ok   two runs, one per player, each phone in its own
+ok   both start at the campaign crossroads with the Inspiration offered
+ok   both runs offer the same opening doors
+ok   both clients agree on both runs
+ok   different routes: the host in Mothlight Hollow, the friend in the Crawl
+ok   different Inspirations
+ok   the host's room has enemies; the friend's zone has its own
+ok   Mothlight Hollow runs its own rules on both clients: the growing swarm, its gems and the room's goal
+ok   both clients agree after the buy
+ok   the pass is in the host's bag
+ok   each run keeps its own wallet: the host paid from their run only
+ok   no practice, no old wave battle and no 180-second showdown after more than 3 minutes of play
+ok   before the invasion the friend's run holds an enemy the friend has hurt, the same one, alive and hurt, at two settled steps on both clients (charger 41, 29.3 of 69.3 at step 11312; tries 1)
+ok   the host has an Invade button for the friend's run
+ok   the friend is warned (banner and match bar)
+ok   both clients show the same run during the invasion
+ok   the enemy the friend hurt is the same one across the entry, at every step on both clients, hurt and never healed (74 steps, health 27.5 > 27.5 > 27.5 around the entry at step 11349)
+ok   the host stands in the friend's run as a visitor with the pass used
+ok   the host's own run is frozen while nobody is there
+ok   the host's blow hurts the friend, unguarded: attacker, target, step, health and both clients agree (seat 0 on seat 1, slash, step 11445, confirmed 11454/11449, 67 to 57 of 100)
+ok   the friend is still standing after the first blows (an early fall ends the Duel here and fails the run)
+ok   both clients show the same run after the blow, with the match's own damage count at least the blow's
+ok   the host has a Retreat button
+ok   both clients agree after the retreat
+ok   the host is home with the ticket still spent
+ok   A3-10: the retreat's arrival, put down at home, equals its departure exactly (health, statuses with their carried amounts, wallet, bag), one step apart, and both clients hold the same two notes
+ok   A3-10: every change of the host's health between the arrival and the old comparison's step is a status tick, a hit or the medic test aid, on both clients
+ok   the host's wallet is the one they left with (no refund, no visit gold)
+ok   the host is out of the friend's run, which keeps going
+ok   the host can use the Bounty Notice on the friend's run
+ok   both clients agree the host won
+ok   the result says PvP awards no shards
+ok   no out of sync
+ok   the guest can invade the room host's run
+ok   the room host is warned
+ok   the invader's death is final: both clients agree the room host won
+ok   no out of sync (duel 2)
+ok   network profile {"lat":60,"jitter":12,"loss":0.02} in force on every link the test used (no traffic on the default link; simulated losses 194)
+ALL OK {"errors":[],"notes":[]}

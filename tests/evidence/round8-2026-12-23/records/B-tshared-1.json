@@ -1,0 +1,451 @@
+{
+ "mode": "teams-shared",
+ "checks": [
+  {
+   "name": "the host can pick Teams",
+   "ok": true
+  },
+  {
+   "name": "the rules name the teams and the shared-run setting",
+   "ok": true,
+   "info": "it): it brings them back once at half health before a fall counts. If your connection drops for 20 seconds, or you leave the match, you are out (a forfeit). PvP awards no shards.Start Level 1 · EasyStart Level 2 · NormalStart Level 3 · HardPractice a roomConnection check: link server ok · direct open · relay 3 of 3 servers, 0 hellos heard · linked by direct, 3 linksCopy connection reportLeave room"
+  },
+  {
+   "name": "no practice, no old arena: every client starts at the campaign crossroads",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 3,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "teams are P1 + P3 against P2 + P4",
+   "ok": true,
+   "info": [
+    0,
+    1,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "two runs, one per team; each client in its team's run",
+   "ok": true,
+   "info": [
+    {
+     "me": 0,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 1,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 2,
+     "wid": 0,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    },
+    {
+     "me": 3,
+     "wid": 1,
+     "ws": 2,
+     "scene": "hub",
+     "ui": "pick",
+     "practice": false,
+     "m": "teams",
+     "team": [
+      0,
+      1,
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "name": "each pair plays together in its own run",
+   "ok": true,
+   "info": [
+    [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      2,
+      0,
+      0
+     ]
+    ],
+    [
+     [
+      1,
+      1,
+      1
+     ],
+     [
+      3,
+      1,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "P1 lends the team's Visitor Pass to P3 (tickets are lent since the 02.28 fix)",
+   "ok": true
+  },
+  {
+   "name": "P1's run keeps going while P3 visits (not frozen)",
+   "ok": true,
+   "info": {
+    "before": {
+     "t": 180.22,
+     "step": 0,
+     "scene": "hub"
+    },
+    "during": {
+     "t": 188.75,
+     "step": 0,
+     "scene": "area",
+     "p3": false
+    },
+    "frozen": false
+   }
+  },
+  {
+   "name": "the pass came from P1's bag",
+   "ok": true,
+   "info": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "in team 2's run P3 may hit P2, while P2 and P4 cannot hit each other",
+   "ok": true,
+   "info": {
+    "rival": true,
+    "mates": false
+   }
+  },
+  {
+   "name": "P3 comes home into the run P1 kept playing",
+   "ok": true,
+   "info": [
+    [
+     0,
+     0
+    ],
+    [
+     2,
+     2.6
+    ]
+   ]
+  },
+  {
+   "name": "no out of sync on any client",
+   "ok": true,
+   "info": [
+    [
+     0,
+     "",
+     null
+    ],
+    [
+     0,
+     "",
+     null
+    ],
+    [
+     0,
+     "",
+     null
+    ],
+    [
+     0,
+     "",
+     null
+    ]
+   ]
+  },
+  {
+   "name": "network profile {\"lat\":60,\"jitter\":12,\"loss\":0.02} in force on every link the test used (no traffic on the default link; simulated losses 187)",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "profile": "normal",
+    "inForce": true,
+    "open": true,
+    "unconfigured": [],
+    "unconfiguredTraffic": [],
+    "undeclared": [],
+    "cuts": [],
+    "before": [],
+    "own": {
+     "sent": 8891,
+     "lost": 187,
+     "n": 8704,
+     "min": 48.00737733090097,
+     "max": 71.99942686143434
+    },
+    "pairs": {
+     "P1|P2": {
+      "sent": 2965,
+      "lost": 56,
+      "n": 2909,
+      "min": 48.0251856991325,
+      "max": 71.99942686143434,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P3": {
+      "sent": 2963,
+      "lost": 62,
+      "n": 2901,
+      "min": 48.0108698847342,
+      "max": 71.95888737953148,
+      "segments": [
+       0
+      ]
+     },
+     "P1|P4": {
+      "sent": 2963,
+      "lost": 69,
+      "n": 2894,
+      "min": 48.00737733090097,
+      "max": 71.97549772759146,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P3": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P2|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     },
+     "P3|P4": {
+      "sent": 0,
+      "lost": 0,
+      "n": 0,
+      "min": null,
+      "max": null,
+      "segments": [
+       0
+      ]
+     }
+    },
+    "lossOk": true,
+    "delayOk": true,
+    "range": [
+     48,
+     72
+    ],
+    "stats": {
+     "P1|P2": {
+      "sent": 2965,
+      "lost": 56,
+      "relay": 0,
+      "n": 2909,
+      "min": 48.0251856991325,
+      "max": 71.99942686143434,
+      "sum": 175151.0088333267,
+      "mean": 60.21
+     },
+     "P1|P3": {
+      "sent": 2963,
+      "lost": 62,
+      "relay": 0,
+      "n": 2901,
+      "min": 48.0108698847342,
+      "max": 71.95888737953148,
+      "sum": 173730.0756565978,
+      "mean": 59.89
+     },
+     "P1|P4": {
+      "sent": 2963,
+      "lost": 69,
+      "relay": 0,
+      "n": 2894,
+      "min": 48.00737733090097,
+      "max": 71.97549772759146,
+      "sum": 173583.78787832268,
+      "mean": 59.98
+     }
+    }
+   }
+  }
+ ],
+ "errors": [],
+ "notes": [],
+ "ev": {
+  "sharedStart": [
+   [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     2,
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     3,
+     1,
+     1
+    ]
+   ]
+  ],
+  "guard": {
+   "on": 180,
+   "off": 10623
+  },
+  "teamRun": {
+   "before": {
+    "t": 180.22,
+    "step": 0,
+    "scene": "hub"
+   },
+   "during": {
+    "t": 188.75,
+    "step": 0,
+    "scene": "area",
+    "p3": false
+   },
+   "frozen": false
+  },
+  "home": [
+   [
+    0,
+    0
+   ],
+   [
+    2,
+    2.6
+   ]
+  ],
+  "guard2": {
+   "on": 10727,
+   "off": 11729
+  }
+ },
+ "failAt": []
+}

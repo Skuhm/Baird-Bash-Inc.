@@ -1,0 +1,55 @@
+    3s duel1 room code length 4
+    3s ok   duel1: the host's lobby shows Duel and its rules before the start
+    5s ok   duel1: the guest sees the duel's rules
+    5s ok   two runs, one per player, each browser in its own
+    5s ok   both start at the normal campaign crossroads with three Inspirations offered
+    9s screenshot /home/user/runs/F/duel-browser-2/01-host-opening-inspiration.png
+   11s screenshot /home/user/runs/F/duel-browser-2/01-guest-opening-inspiration.png
+   12s ok   test setup: 200 run gold seeded into the host's run on both browsers
+   24s ok   both browsers agree on both runs
+   24s ok   different Inspirations
+   26s screenshot /home/user/runs/F/duel-browser-2/02-guest-crawl-room.png
+   28s screenshot /home/user/runs/F/duel-browser-2/03-host-shop-before-buying.png
+   28s ok   the invasion items are in the crossroads shop itself, priced in run gold
+   28s ok   the Visitor Pass costs 20 of the host's run gold
+   31s screenshot /home/user/runs/F/duel-browser-2/04-host-bought-visitor-pass.png
+   63s ok   both browsers agree after the buy
+   63s ok   each run keeps its own wallet and build
+  234s ok   no practice, no old wave battle and no 180-second showdown after more than 3 minutes
+  241s screenshot /home/user/runs/F/duel-browser-2/05-guest-hurt-enemy-before-entry.png
+  242s ok   the guest is warned
+  245s ok   both browsers show the same run during the invasion (enemies, health, hazards, room)
+  245s ok   the enemy the guest hurt is there on both, at its lowered health
+  245s ok   the host is in the guest's run with the pass used
+  245s ok   the host's own run is frozen while nobody is in it
+  247s screenshot /home/user/runs/F/duel-browser-2/06-host-view-invading.png
+  249s screenshot /home/user/runs/F/duel-browser-2/06-guest-view-invaded.png
+  280s ok   the host's hits hurt the guest through the host's own build (the same on both browsers)
+  282s ok   both browsers agree after the retreat
+  282s ok   the host's home run resumes exactly as it was left (room, step, enemies, hazards, props, gold, build), with the ticket still spent
+  282s ok   the damage the host took on the visit stays (and a burn or shock carried home ticks no more than it had left)
+  282s ok   02.32 in Chromium: the burn on the visitor travels home in the note and ticks at home, no more than it had left, the same on both browsers
+  282s ok   no gold from the visit: the host's wallet is what they left with
+  282s ok   the host is out of the guest's run, which keeps going
+  284s screenshot /home/user/runs/F/duel-browser-2/08-host-home-after-retreat.png
+  287s screenshot /home/user/runs/F/duel-browser-2/08-guest-run-continues.png
+  301s ok   different routes: the host in Mothlight Hollow, the guest in the Crawl
+  303s screenshot /home/user/runs/F/duel-browser-2/08b-host-mothlight-hollow.png
+  316s ok   Mothlight Hollow runs its own rules on both browsers (swarm foes, gems, the room's goal)
+  430s ok   both browsers show the result screen and agree the host won
+  430s ok   no out of sync in duel 1
+  432s screenshot /home/user/runs/F/duel-browser-2/09-host-result.png
+  435s screenshot /home/user/runs/F/duel-browser-2/09-guest-result.png
+  435s ok   an equipped charm and a family power changed the same hit, and it killed a foe that hit would have left standing without either
+  435s ok   both browsers return to the title after the duel
+  441s duel2 room code length 4
+  441s ok   duel2: the host's lobby shows Duel and its rules before the start
+  444s ok   duel2: the guest sees the duel's rules
+  464s ok   duel 2: the room host is warned when the guest invades
+  470s screenshot /home/user/runs/F/duel-browser-2/10-duel2-host-invaded.png
+  472s screenshot /home/user/runs/F/duel-browser-2/10-duel2-guest-invading.png
+  477s ok   duel 2: the invader's death is final and both browsers agree the room host won
+  477s ok   no out of sync in duel 2
+  480s screenshot /home/user/runs/F/duel-browser-2/11-duel2-host-result.png
+  482s screenshot /home/user/runs/F/duel-browser-2/11-duel2-guest-result.png
+ALL OK []

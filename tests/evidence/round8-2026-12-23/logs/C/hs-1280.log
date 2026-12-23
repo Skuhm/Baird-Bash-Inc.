@@ -1,0 +1,27 @@
+    0s == Dial crossroads with a held contact, 1280x800 desktop
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+   25s ok   [T1-01] 1280x800 desktop: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials
+   57s ok   [T1-01] 1280x800 desktop: released, the stick goes and the hint is back in its own place
+   58s ok   [T1-01] 1280x800 desktop contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault (18 readings, 0 with the stick held, 0 of them with the hint showing)
+  170s ok   [T1-01] 1280x800 desktop: each dial turns when the hero is steered onto it with a held contact, and its chip shows the new symbol (never the code)
+  170s ok   [T1-01] 1280x800 desktop contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault (45 readings, 0 with the stick held, 0 of them with the hint showing)
+  170s note 1280x800 desktop pad counts seen during contact 2: {"counts":"3>2>1>0>1>2>3","hintMovedReadings":0,"heldReadings":0,"padRetries":0}
+  183s ok   [T1-01] 1280x800 desktop contact 3, pressed again low on the left: hold, drag, release, no fault (9 readings, 0 with the stick held, 0 of them with the hint showing)
+  183s ok   [T1-01] 1280x800 desktop: no thumb control shows on the desktop through any contact
+  308s ok   [T1-01/T1-02] 1280x800 desktop a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no menu, no other fault (57 readings, 0 with the stick held, 0 of them with the hint showing)
+  308s note 1280x800 desktop stops short of each gate: {"distanceFromMark":[["stop0",0.18],["stop1",0.1],["stop2",0.22]],"gameSecondsBetweenDecisions":0.2,"slowestFrameMs":698,"walkedAgain":0,"deepest":-4.8,"menus":0}
+  323s ok   [T1-01/T1-02] 1280x800 desktop control, the shop opened once on the way up the aisle: the walk is failed for it (4 faults, stops [["stop1",10.1]])
+  362s ok   [T1-01/T1-02] 1280x800 desktop control, the shop opened and closed again between two readings: the walk is failed for it (1 faults, stops [["stop1",0.11]])
+  404s ok   [T1-01/T1-02] 1280x800 desktop control, the hero 1.0857 past the mark when the walk ends (the retest's own stop): the walk is failed for it (1 faults, stops [["stop1",1.09]])
+  437s ok   [T1-01/T1-02] 1280x800 desktop control, a thumb that does not let go: full stick held from the aisle on: the walk is failed for it (3 faults, stops [["stop1",2.16]])
+  497s ok   [T1-01] 1280x800 desktop a returning saved run (reload, Resume): a held contact on the hint's place, steered and released, no fault (11 readings, 0 with the stick held, 0 of them with the hint showing)
+  502s == Service hubs with a held contact, 1280x800 desktop
+  505s TEST AID: a test route of a Break Room, a Utility Closet and an R&D bench (each hub entered by the route's own enterStop); first-visit tips reset
+  706s ok   [T1-01] 1280x800 desktop Break Room, Utility Closet and R&D hubs with a held contact: prompts, gates, hint and stick clear of each other, no fault (49 readings, 0 with the stick held, 0 of them with the hint showing)
+  712s == A room's own hint with a held contact, 1280x800 desktop
+  717s TEST AID: Barrage Halls entered directly from a classic run with the first-visit tips reset (so its first room hint shows) and the hero given health the room cannot take
+  780s note 1280x800 desktop room hint: {"text":"Hold ATTACK to shoot the way you face; drag off it to aim. The aim stays while you dodge.","started":{"x":640,"y":590,"hint":true,"lit":true,"flat":0}}
+  780s ok   [T1-01] 1280x800 desktop a room's own hint (Barrage Halls) with a held contact on it, dragged far and back: the stick never covers the hint, which stays shown (13 readings, 0 with the stick held, 0 of them with the hint showing)
+  787s note faces drawn (none declared): Inter-Medium 73, Inter-Bold 71, Inter-Regular 57, Inter-BlackItalic 11, DejaVuSans 8, Inter-ExtraBold 2
+  787s ok   [run] no uncaught page error in any of the run's 3 pages
+  787s done: 16 passed, 0 failed

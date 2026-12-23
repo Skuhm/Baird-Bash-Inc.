@@ -1,0 +1,1059 @@
+{
+ "commit": null,
+ "started": "2026-12-23T02:01:02.207Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "name": "390x844 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials",
+   "ok": true,
+   "info": {
+    "touch": true,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "name": "390x844 touch: released, the stick goes and the hint is back in its own place",
+   "ok": true,
+   "info": {
+    "homeTop": 624,
+    "topAfter": 624,
+    "stickNow": false,
+    "hint": "Pause (or M) shows your map"
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "name": "390x844 touch contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault (18 readings, 17 with the stick held, 17 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "started": {
+     "x": 178,
+     "y": 634,
+     "hint": true,
+     "lit": true,
+     "flat": 0
+    }
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "name": "390x844 touch: each dial turns when the hero is steered onto it with a held contact, and its chip shows the new symbol (never the code)",
+   "ok": true,
+   "info": {
+    "chips": [
+     {
+      "txt": "●",
+      "want": "●",
+      "size": 16
+     },
+     {
+      "txt": "●",
+      "want": "●",
+      "size": 16
+     },
+     {
+      "txt": "●",
+      "want": "●",
+      "size": 16
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "name": "390x844 touch contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault (74 readings, 7 with the stick held, 7 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "padCounts": "3",
+    "moved": 7
+   }
+  },
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "name": "390x844 touch contact 3, pressed again low on the left: hold, drag, release, no fault (9 readings, 8 with the stick held, 8 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "started": {
+     "x": 70,
+     "y": 734,
+     "hint": true,
+     "lit": true,
+     "flat": 0
+    }
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "name": "390x844 touch a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no menu, no other fault (107 readings, 104 with the stick held, 104 of them with the hint showing)",
+   "ok": true,
+   "info": {
+    "faults": [],
+    "nBad": 0,
+    "gates": 3,
+    "stops": [
+     [
+      "stop0",
+      0.19
+     ],
+     [
+      "stop1",
+      0.18
+     ],
+     [
+      "stop2",
+      0.19
+     ]
+    ],
+    "menus": []
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "name": "390x844 touch control, the shop opened once on the way up the aisle: the walk is failed for it (4 faults, stops [[\"stop1\",10.1]])",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "faults": [
+     "up the aisle toward gate stop1: a menu opened during the measured approach: {\"ui\":\"shop\",\"scene\":\"hub\",\"area\":null,\"x\":3.5302333807243785e-17,\"z\":5.2,\"t\":114.64999999999478,\"gold\":4} (picture hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-390x844.png)",
+     "up the aisle toward gate stop1: the mark was not reached (menu)",
+     "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":10.100000000000001,\"z\":5.2}",
+     "gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":3.5302333807243785e-17,\"z\":5.2,\"t\":114.13333333332814}]"
+    ],
+    "other": [],
+    "menus": [
+     {
+      "tag": "up the aisle toward gate stop1",
+      "read": {
+       "ui": "shop"
+      },
+      "game": {
+       "ui": "shop",
+       "scene": "hub",
+       "area": null,
+       "x": 3.5302333807243785e-17,
+       "z": 5.2,
+       "t": 114.64999999999478,
+       "gold": 4
+      },
+      "shot": "hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-390x844.png"
+     }
+    ]
+   }
+  },
+  {
+   "id": "run",
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "name": "could not finish: cdpSession.send: Target page, context or browser has been closed\n    at send (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:78:104)\n    at Object.to (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:94:60)\n    at Object.steer (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:130:40)\n    at async walkGates (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:162:19)\n    at async run (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:266:59)\n    at /home/user/baird-bash-inc",
+   "ok": false,
+   "info": null
+  },
+  {
+   "id": "run",
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "name": "no uncaught page error in any of the run's 1 pages",
+   "ok": true,
+   "info": {
+    "errors": [],
+    "n": 0
+   }
+  }
+ ],
+ "notes": [
+  {
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "k": "390x844 touch pad counts seen during contact 2",
+   "v": {
+    "counts": "3",
+    "hintMovedReadings": 7,
+    "heldReadings": 7,
+    "padRetries": 0
+   }
+  },
+  {
+   "section": "Dial crossroads with a held contact, 390x844 touch",
+   "k": "390x844 touch stops short of each gate",
+   "v": {
+    "distanceFromMark": [
+     [
+      "stop0",
+      0.19
+     ],
+     [
+      "stop1",
+      0.18
+     ],
+     [
+      "stop2",
+      0.19
+     ]
+    ],
+    "gameSecondsBetweenDecisions": 0.6,
+    "slowestFrameMs": 1279,
+    "walkedAgain": 0,
+    "deepest": -4.77,
+    "menus": 0
+   }
+  }
+ ],
+ "shots": [
+  "hs-contact1-far-390x844.png",
+  "hs-contact2-dial-390x844.png",
+  "hs-contact2-left-390x844.png",
+  "hs-gates-390x844.png",
+  "hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-390x844.png"
+ ],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile"
+ ],
+ "walks": [
+  {
+   "size": "390x844",
+   "frameMs": null,
+   "stops": [
+    [
+     "stop0",
+     0.19
+    ],
+    [
+     "stop1",
+     0.18
+    ],
+    [
+     "stop2",
+     0.19
+    ]
+   ],
+   "traces": [
+    {
+     "gate": "stop0",
+     "watch": {
+      "on": false,
+      "deep": -4.762793473335415,
+      "left": null,
+      "menus": [],
+      "frames": 236
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       33.967,
+       null,
+       null
+      ],
+      [
+       0.249,
+       4.453,
+       34.467,
+       1,
+       false
+      ],
+      [
+       0.674,
+       3.124,
+       34.85,
+       1,
+       false
+      ],
+      [
+       1.108,
+       1.48,
+       35.317,
+       1,
+       false
+      ],
+      [
+       1.323,
+       0.23,
+       35.7,
+       0.7245446111944485,
+       false
+      ],
+      [
+       1.205,
+       -0.882,
+       36.2,
+       0.6261933431641561,
+       false
+      ],
+      [
+       -0.192,
+       -2.432,
+       37.117,
+       1,
+       true
+      ],
+      [
+       -0.194,
+       -2.434,
+       37.317,
+       null,
+       null
+      ],
+      [
+       -0.587,
+       -2.737,
+       37.817,
+       0.6918416272395445,
+       false
+      ],
+      [
+       -1.421,
+       -3.39,
+       38.317,
+       0.6001735841488257,
+       false
+      ],
+      [
+       -2.006,
+       -3.878,
+       38.817,
+       0.40462972123615076,
+       false
+      ],
+      [
+       -2.229,
+       -4.089,
+       39.717,
+       0.2,
+       true
+      ],
+      [
+       -2.276,
+       -4.141,
+       40.717,
+       0.2,
+       true
+      ],
+      [
+       -2.323,
+       -4.192,
+       41.667,
+       0.2,
+       true
+      ],
+      [
+       -2.359,
+       -4.232,
+       42.45,
+       0.2,
+       true
+      ],
+      [
+       -2.405,
+       -4.282,
+       43.367,
+       0.2,
+       true
+      ],
+      [
+       -2.445,
+       -4.325,
+       44.283,
+       0.2,
+       true
+      ],
+      [
+       -2.469,
+       -4.351,
+       45.033,
+       0.2,
+       true
+      ],
+      [
+       -2.502,
+       -4.386,
+       45.7,
+       0.2,
+       true
+      ],
+      [
+       -2.546,
+       -4.433,
+       46.65,
+       0.2,
+       true
+      ],
+      [
+       -2.589,
+       -4.479,
+       47.6,
+       0.2,
+       true
+      ],
+      [
+       -2.637,
+       -4.529,
+       48.483,
+       0.2,
+       true
+      ],
+      [
+       -2.67,
+       -4.563,
+       49.317,
+       0.2,
+       true
+      ],
+      [
+       -2.697,
+       -4.592,
+       50.1,
+       0.2,
+       true
+      ],
+      [
+       -2.739,
+       -4.635,
+       50.95,
+       0.2,
+       true
+      ],
+      [
+       -2.77,
+       -4.667,
+       51.683,
+       0.2,
+       true
+      ],
+      [
+       -2.814,
+       -4.712,
+       52.55,
+       0.2,
+       true
+      ],
+      [
+       -2.864,
+       -4.763,
+       53.55,
+       0.2,
+       true
+      ]
+     ]
+    },
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": -4.773046771813397,
+      "left": null,
+      "menus": [],
+      "frames": 308
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       54.85,
+       null,
+       null
+      ],
+      [
+       0.249,
+       4.453,
+       55.35,
+       1,
+       false
+      ],
+      [
+       0.801,
+       2.718,
+       55.85,
+       1,
+       false
+      ],
+      [
+       1.214,
+       1.056,
+       56.35,
+       0.886193273183698,
+       false
+      ],
+      [
+       1.282,
+       0.068,
+       56.75,
+       0.6088497233398634,
+       false
+      ],
+      [
+       1.115,
+       -0.832,
+       57.25,
+       0.5633377497677926,
+       false
+      ],
+      [
+       0.915,
+       -1.332,
+       58.1,
+       0.2,
+       true
+      ],
+      [
+       0.866,
+       -1.358,
+       58.833,
+       0.2,
+       true
+      ],
+      [
+       0.814,
+       -1.386,
+       59.717,
+       0.2,
+       true
+      ],
+      [
+       0.757,
+       -1.418,
+       60.633,
+       0.2,
+       true
+      ],
+      [
+       0.719,
+       -1.441,
+       61.317,
+       0.2,
+       true
+      ],
+      [
+       0.675,
+       -1.467,
+       62,
+       0.2,
+       true
+      ],
+      [
+       0.633,
+       -1.493,
+       62.85,
+       0.2,
+       true
+      ],
+      [
+       0.582,
+       -1.526,
+       63.733,
+       0.2,
+       true
+      ],
+      [
+       0.531,
+       -1.559,
+       64.533,
+       0.2,
+       true
+      ],
+      [
+       0.471,
+       -1.6,
+       65.517,
+       0.2,
+       true
+      ],
+      [
+       0.403,
+       -1.649,
+       66.65,
+       0.2,
+       true
+      ],
+      [
+       0.347,
+       -1.692,
+       67.75,
+       0.2,
+       true
+      ],
+      [
+       0.347,
+       -1.692,
+       67.95,
+       null,
+       null
+      ],
+      [
+       0.405,
+       -1.94,
+       68.367,
+       0.5975793086950765,
+       false
+      ],
+      [
+       0.634,
+       -2.975,
+       68.9,
+       0.6639739575937246,
+       false
+      ],
+      [
+       0.803,
+       -3.967,
+       69.5,
+       0.3517883883542064,
+       false
+      ],
+      [
+       0.755,
+       -4.345,
+       70.683,
+       0.2,
+       true
+      ],
+      [
+       0.681,
+       -4.385,
+       71.883,
+       0.2,
+       true
+      ],
+      [
+       0.626,
+       -4.416,
+       72.9,
+       0.2,
+       true
+      ],
+      [
+       0.554,
+       -4.459,
+       74.017,
+       0.2,
+       true
+      ],
+      [
+       0.498,
+       -4.494,
+       75.083,
+       0.2,
+       true
+      ],
+      [
+       0.45,
+       -4.526,
+       75.783,
+       0.2,
+       true
+      ],
+      [
+       0.398,
+       -4.562,
+       76.533,
+       0.2,
+       true
+      ],
+      [
+       0.34,
+       -4.603,
+       77.533,
+       0.2,
+       true
+      ],
+      [
+       0.285,
+       -4.645,
+       78.45,
+       0.2,
+       true
+      ],
+      [
+       0.23,
+       -4.689,
+       79.4,
+       0.2,
+       true
+      ],
+      [
+       0.187,
+       -4.725,
+       80.217,
+       0.2,
+       true
+      ],
+      [
+       0.132,
+       -4.773,
+       81.15,
+       0.2,
+       true
+      ]
+     ]
+    },
+    {
+     "gate": "stop2",
+     "watch": {
+      "on": false,
+      "deep": -4.711710080710724,
+      "left": null,
+      "menus": [],
+      "frames": 345
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       82.567,
+       null,
+       null
+      ],
+      [
+       0.249,
+       4.453,
+       83.067,
+       1,
+       false
+      ],
+      [
+       0.801,
+       2.718,
+       83.567,
+       1,
+       false
+      ],
+      [
+       1.134,
+       1.386,
+       83.967,
+       0.886193273183698,
+       false
+      ],
+      [
+       1.286,
+       -0.023,
+       84.433,
+       0.8265480221755058,
+       false
+      ],
+      [
+       1.219,
+       -1,
+       84.85,
+       0.46800099135916884,
+       false
+      ],
+      [
+       1.055,
+       -1.311,
+       85.783,
+       0.2,
+       true
+      ],
+      [
+       0.996,
+       -1.335,
+       86.733,
+       0.2,
+       true
+      ],
+      [
+       0.956,
+       -1.352,
+       87.483,
+       0.2,
+       true
+      ],
+      [
+       0.898,
+       -1.378,
+       88.167,
+       0.2,
+       true
+      ],
+      [
+       0.847,
+       -1.401,
+       88.983,
+       0.2,
+       true
+      ],
+      [
+       0.794,
+       -1.427,
+       89.8,
+       0.2,
+       true
+      ],
+      [
+       0.763,
+       -1.443,
+       90.55,
+       0.2,
+       true
+      ],
+      [
+       0.701,
+       -1.476,
+       91.45,
+       0.2,
+       true
+      ],
+      [
+       0.672,
+       -1.491,
+       92.1,
+       0.2,
+       true
+      ],
+      [
+       0.612,
+       -1.525,
+       92.95,
+       0.2,
+       true
+      ],
+      [
+       0.566,
+       -1.553,
+       93.7,
+       0.2,
+       true
+      ],
+      [
+       0.525,
+       -1.578,
+       94.533,
+       0.2,
+       true
+      ],
+      [
+       0.467,
+       -1.616,
+       95.467,
+       0.2,
+       true
+      ],
+      [
+       0.409,
+       -1.655,
+       96.233,
+       0.2,
+       true
+      ],
+      [
+       0.37,
+       -1.682,
+       96.933,
+       0.2,
+       true
+      ],
+      [
+       0.37,
+       -1.682,
+       97.133,
+       null,
+       null
+      ],
+      [
+       0.85,
+       -2.213,
+       97.6,
+       0.9234847352958815,
+       false
+      ],
+      [
+       1.728,
+       -3.187,
+       98.05,
+       0.6827976609972284,
+       false
+      ],
+      [
+       2.224,
+       -3.748,
+       98.483,
+       0.4390441974325348,
+       false
+      ],
+      [
+       2.485,
+       -4.053,
+       99.433,
+       0.2,
+       true
+      ],
+      [
+       2.529,
+       -4.109,
+       100.433,
+       0.2,
+       true
+      ],
+      [
+       2.572,
+       -4.164,
+       101.433,
+       0.2,
+       true
+      ],
+      [
+       2.614,
+       -4.22,
+       102.433,
+       0.2,
+       true
+      ],
+      [
+       2.649,
+       -4.266,
+       103.283,
+       0.2,
+       true
+      ],
+      [
+       2.692,
+       -4.322,
+       104.25,
+       0.2,
+       true
+      ],
+      [
+       2.732,
+       -4.377,
+       105.233,
+       0.2,
+       true
+      ],
+      [
+       2.773,
+       -4.434,
+       106.233,
+       0.2,
+       true
+      ],
+      [
+       2.807,
+       -4.482,
+       107.15,
+       0.2,
+       true
+      ],
+      [
+       2.825,
+       -4.508,
+       107.8,
+       0.2,
+       true
+      ],
+      [
+       2.859,
+       -4.559,
+       108.567,
+       0.2,
+       true
+      ],
+      [
+       2.893,
+       -4.61,
+       109.45,
+       0.2,
+       true
+      ],
+      [
+       2.924,
+       -4.659,
+       110.317,
+       0.2,
+       true
+      ],
+      [
+       2.954,
+       -4.712,
+       111.15,
+       0.2,
+       true
+      ]
+     ]
+    }
+   ],
+   "menus": [],
+   "faults": []
+  },
+  {
+   "size": "390x844",
+   "control": "the shop opened once on the way up the aisle",
+   "stops": [
+    [
+     "stop1",
+     10.1
+    ]
+   ],
+   "menus": [
+    {
+     "tag": "up the aisle toward gate stop1",
+     "read": {
+      "ui": "shop"
+     },
+     "game": {
+      "ui": "shop",
+      "scene": "hub",
+      "area": null,
+      "x": 3.5302333807243785e-17,
+      "z": 5.2,
+      "t": 114.64999999999478,
+      "gold": 4
+     },
+     "shot": "hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-390x844.png"
+    }
+   ],
+   "faults": [
+    "up the aisle toward gate stop1: a menu opened during the measured approach: {\"ui\":\"shop\",\"scene\":\"hub\",\"area\":null,\"x\":3.5302333807243785e-17,\"z\":5.2,\"t\":114.64999999999478,\"gold\":4} (picture hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-390x844.png)",
+    "up the aisle toward gate stop1: the mark was not reached (menu)",
+    "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":10.100000000000001,\"z\":5.2}",
+    "gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":3.5302333807243785e-17,\"z\":5.2,\"t\":114.13333333332814}]"
+   ],
+   "traces": [
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": 5.2,
+      "left": null,
+      "menus": [
+       {
+        "ui": "shop",
+        "x": 3.5302333807243785e-17,
+        "z": 5.2,
+        "t": 114.13333333332814
+       }
+      ],
+      "frames": 22
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       114.033,
+       null,
+       null
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "ended": "2026-12-23T02:14:05.712Z",
+ "faces": [
+  {
+   "page": "hs-dials-390x844",
+   "faces": []
+  }
+ ]
+}

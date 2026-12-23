@@ -1,0 +1,10 @@
+    0s == Dial crossroads with a held contact, 568x320 touch
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+    8s ok   [T1-01] 568x320 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials
+   14s ok   [T1-01/T1-02] 568x320 touch control, the shop opened once on the way up the aisle: the walk is failed for it (4 faults, stops [["stop1",10.1]])
+   73s FAIL [T1-01/T1-02] 568x320 touch control, the shop opened and closed again between two readings: the walk is failed for it (2 faults, stops [["stop1",2.41]]) {"ok":true,"faults":["toward gate stop1: the mark was not reached (out of time), 2.41 away","gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":2.411518025229697,\"z\":-2.4890168378979802}","gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":-0.05078380511227213,\"z\":-2.489029990950193,\"t\":11.483333333333483}]"],"other":["toward gate stop1: the mark was not reached (out of time), 2.41 away"]}
+  153s ok   [T1-01/T1-02] 568x320 touch control, the hero 1.0857 past the mark when the walk ends (the retest's own stop): the walk is failed for it (1 faults, stops [["stop1",0.96]])
+  221s ok   [T1-01/T1-02] 568x320 touch control, a thumb that does not let go: full stick held from the aisle on: the walk is failed for it (3 faults, stops [["stop1",4.3]])
+  222s note faces drawn (none declared): Inter-ExtraBold 121, Inter-Bold 67, Inter-Regular 38, Inter-Medium 36, Inter-BlackItalic 14, DejaVuSans 8
+  222s ok   [run] no uncaught page error in any of the run's 1 pages
+  222s done: 5 passed, 1 failed

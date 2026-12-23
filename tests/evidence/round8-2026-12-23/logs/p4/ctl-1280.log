@@ -1,0 +1,10 @@
+    0s == Dial crossroads with a held contact, 1280x800 desktop
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+    8s ok   [T1-01] 1280x800 desktop: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials
+   14s ok   [T1-01/T1-02] 1280x800 desktop control, the shop opened once on the way up the aisle: the walk is failed for it (4 faults, stops [["stop1",10.1]])
+   30s ok   [T1-01/T1-02] 1280x800 desktop control, the shop opened and closed again between two readings: the walk is failed for it (1 faults, stops [["stop1",0.11]])
+   44s FAIL [T1-01/T1-02] 1280x800 desktop control, the hero 1.0857 past the mark when the walk ends (the retest's own stop): the walk is failed for it (0 faults, stops [["stop1",0.86]]) {"ok":true,"faults":[],"other":[]}
+   56s ok   [T1-01/T1-02] 1280x800 desktop control, a thumb that does not let go: full stick held from the aisle on: the walk is failed for it (3 faults, stops [["stop1",2.17]])
+   57s note faces drawn (none declared): Inter-Regular 215, Inter-ExtraBold 158, Inter-Bold 69, Inter-Medium 36, Inter-BlackItalic 14, DejaVuSans 8
+   57s ok   [run] no uncaught page error in any of the run's 1 pages
+   57s done: 5 passed, 1 failed

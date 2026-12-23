@@ -1,0 +1,22 @@
+    0s == Dial crossroads with a held contact, 390x844 touch
+    0s TEST AID: a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile
+   31s ok   [T1-01] 390x844 touch: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials
+   76s ok   [T1-01] 390x844 touch: released, the stick goes and the hint is back in its own place
+   76s ok   [T1-01] 390x844 touch contact 1 on the hint: hold, short drag, far drag (the base moves), back, release: the held stick never covers the hint, which stays shown; no other fault (18 readings, 17 with the stick held, 17 of them with the hint showing)
+  222s ok   [T1-01] 390x844 touch: each dial turns when the hero is steered onto it with a held contact, and its chip shows the new symbol (never the code)
+  222s ok   [T1-01] 390x844 touch contact 2 never lifted: onto each pad, up the aisle and left as the pads leave the view, back down as they return: the held stick never covers the hint, which stays shown; no other fault (74 readings, 7 with the stick held, 7 of them with the hint showing)
+  222s note 390x844 touch pad counts seen during contact 2: {"counts":"3","hintMovedReadings":7,"heldReadings":7,"padRetries":0}
+  243s ok   [T1-01] 390x844 touch contact 3, pressed again low on the left: hold, drag, release, no fault (9 readings, 8 with the stick held, 8 of them with the hint showing)
+  751s ok   [T1-01/T1-02] 390x844 touch a held contact steering toward each gate (stopping short): every gate shown, hint clear of the stick, no menu, no other fault (107 readings, 104 with the stick held, 104 of them with the hint showing)
+  751s note 390x844 touch stops short of each gate: {"distanceFromMark":[["stop0",0.19],["stop1",0.18],["stop2",0.19]],"gameSecondsBetweenDecisions":0.6,"slowestFrameMs":1279,"walkedAgain":0,"deepest":-4.77,"menus":0}
+  765s ok   [T1-01/T1-02] 390x844 touch control, the shop opened once on the way up the aisle: the walk is failed for it (4 faults, stops [["stop1",10.1]])
+  783s FAIL [run] could not finish: cdpSession.send: Target page, context or browser has been closed
+    at send (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:78:104)
+    at Object.to (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:94:60)
+    at Object.steer (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:130:40)
+    at async walkGates (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:162:19)
+    at async run (/home/user/baird-bash-inc./tests/rt/t1-hint-stick.cjs:266:59)
+    at /home/user/baird-bash-inc null
+  784s note faces drawn (none declared): no words
+  784s ok   [run] no uncaught page error in any of the run's 1 pages
+  784s done: 9 passed, 1 failed

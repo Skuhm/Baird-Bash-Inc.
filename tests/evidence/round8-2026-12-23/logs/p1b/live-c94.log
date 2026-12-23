@@ -1,0 +1,15 @@
+ok   [coins] [accept] an ordinary pickup pays both 2
+ok   [coins] [accept] a coin with 0.001 s left is taken on its last tick and pays both 2
+ok   [coins] [accept] two coins in one pass pay both 3
+ok   [coins] [accept] a coin that runs out with nobody near pays nothing, and is on record
+ok   [coins] [reject] a pickup with earn switched off is on record on both clients, unpaid, and refused
+ok   [coins] [reject] the same on the coin's last tick
+ok   [coins] both clients in step
+ok   [crucible] run n463810545 stands in the Crucible, its fight on
+ok   [crucible] [accept] a mite felled by a shove pays each 2
+ok   [crucible] [accept] a mite felled by a plain blow pays each 1
+ok   [crucible] [reject] a shove kill with earn switched off: its two payments are missing and the reader says so
+ok   [crucible] [accept] a foe felled by the Room itself, its bonus paid and explained (1 seen)
+ok   [crucible] both clients in step
+
+all 13 checks passed

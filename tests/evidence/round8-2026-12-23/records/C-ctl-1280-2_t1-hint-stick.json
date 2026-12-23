@@ -1,0 +1,583 @@
+{
+ "commit": null,
+ "started": "2026-12-23T01:30:40.443Z",
+ "checks": [
+  {
+   "id": "T1-01",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "1280x800 desktop: the screen is what was asked for (touch controls on a phone, none on the desktop) and the hub hosts the dials",
+   "ok": true,
+   "info": {
+    "touch": false,
+    "tries": 0
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "1280x800 desktop control, the shop opened once on the way up the aisle: the walk is failed for it (4 faults, stops [[\"stop1\",10.1]])",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "faults": [
+     "up the aisle toward gate stop1: a menu opened during the measured approach: {\"ui\":\"shop\",\"scene\":\"hub\",\"area\":null,\"x\":0,\"z\":5.2,\"t\":5.483333333333319,\"gold\":4} (picture hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-1280x800.png)",
+     "up the aisle toward gate stop1: the mark was not reached (menu)",
+     "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":10.100000000000001,\"z\":5.2}",
+     "gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":0,\"z\":5.2,\"t\":4.016666666666658}]"
+    ],
+    "other": [],
+    "menus": [
+     {
+      "tag": "up the aisle toward gate stop1",
+      "read": {
+       "ui": "shop"
+      },
+      "game": {
+       "ui": "shop",
+       "scene": "hub",
+       "area": null,
+       "x": 0,
+       "z": 5.2,
+       "t": 5.483333333333319,
+       "gold": 4
+      },
+      "shot": "hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-1280x800.png"
+     }
+    ]
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "1280x800 desktop control, the shop opened and closed again between two readings: the walk is failed for it (1 faults, stops [[\"stop1\",0.1]])",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "faults": [
+     "gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":0,\"z\":-2.179855186373431,\"t\":8.98333333333336}]"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "1280x800 desktop control, the hero 1.0857 past the mark when the walk ends (the retest's own stop): the walk is failed for it (1 faults, stops [[\"stop1\",1.09]])",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "faults": [
+     "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":1.0857,\"z\":-5.9857000000000005}"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "T1-01/T1-02",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "1280x800 desktop control, a thumb that does not let go: full stick held from the aisle on: the walk is failed for it (3 faults, stops [[\"stop1\",2.01]])",
+   "ok": true,
+   "info": {
+    "ok": true,
+    "faults": [
+     "toward gate stop1: the walk did not stop short of the gate {\"at\":[0,-6.661974436214617,\"hub\",false],\"watch\":{\"deep\":-6.661974436214617,\"left\":null}}",
+     "toward gate stop1: the mark was not reached (crossed), 1.76 away",
+     "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":2.00947092951359,\"z\":-6.90947092951359}"
+    ],
+    "other": []
+   }
+  },
+  {
+   "id": "run",
+   "section": "Dial crossroads with a held contact, 1280x800 desktop",
+   "name": "no uncaught page error in any of the run's 1 pages",
+   "ok": true,
+   "info": {
+    "errors": [],
+    "n": 0
+   }
+  }
+ ],
+ "notes": [],
+ "shots": [
+  "hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-1280x800.png"
+ ],
+ "aids": [
+  "a fresh Map run is started again until its opening crossroads hosts the three dials; the first-visit tips are reset before each restart, as on a fresh profile"
+ ],
+ "walks": [
+  {
+   "size": "1280x800",
+   "control": "the shop opened once on the way up the aisle",
+   "stops": [
+    [
+     "stop1",
+     10.1
+    ]
+   ],
+   "menus": [
+    {
+     "tag": "up the aisle toward gate stop1",
+     "read": {
+      "ui": "shop"
+     },
+     "game": {
+      "ui": "shop",
+      "scene": "hub",
+      "area": null,
+      "x": 0,
+      "z": 5.2,
+      "t": 5.483333333333319,
+      "gold": 4
+     },
+     "shot": "hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-1280x800.png"
+    }
+   ],
+   "faults": [
+    "up the aisle toward gate stop1: a menu opened during the measured approach: {\"ui\":\"shop\",\"scene\":\"hub\",\"area\":null,\"x\":0,\"z\":5.2,\"t\":5.483333333333319,\"gold\":4} (picture hs-menu-1-the-shop-opened-once-on-the-way-up-the-aisle-1280x800.png)",
+    "up the aisle toward gate stop1: the mark was not reached (menu)",
+    "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":10.100000000000001,\"z\":5.2}",
+    "gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":0,\"z\":5.2,\"t\":4.016666666666658}]"
+   ],
+   "traces": [
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": 5.2,
+      "left": null,
+      "menus": [
+       {
+        "ui": "shop",
+        "x": 0,
+        "z": 5.2,
+        "t": 4.016666666666658
+       }
+      ],
+      "frames": 28
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       3.917,
+       null,
+       null
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "size": "1280x800",
+   "control": "the shop opened and closed again between two readings",
+   "stops": [
+    [
+     "stop1",
+     0.1
+    ]
+   ],
+   "menus": [],
+   "faults": [
+    "gate stop1: 1 menu(s) seen by the page during the approach: [{\"ui\":\"shop\",\"x\":0,\"z\":-2.179855186373431,\"t\":8.98333333333336}]"
+   ],
+   "traces": [
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": -4.802807679372012,
+      "left": null,
+      "menus": [
+       {
+        "ui": "shop",
+        "x": 0,
+        "z": -2.179855186373431,
+        "t": 8.98333333333336
+       }
+      ],
+      "frames": 48
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       7.083,
+       null,
+       null
+      ],
+      [
+       0,
+       4.501,
+       7.283,
+       0.8333333333333333,
+       false
+      ],
+      [
+       0,
+       3.466,
+       7.483,
+       1,
+       false
+      ],
+      [
+       0,
+       2.387,
+       7.683,
+       1,
+       false
+      ],
+      [
+       0,
+       1.307,
+       7.883,
+       1,
+       false
+      ],
+      [
+       0,
+       0.227,
+       8.083,
+       1,
+       false
+      ],
+      [
+       0,
+       -0.853,
+       8.283,
+       1,
+       false
+      ],
+      [
+       0,
+       -2.174,
+       8.683,
+       1,
+       true
+      ],
+      [
+       0,
+       -2.18,
+       9.383,
+       null,
+       null
+      ],
+      [
+       0,
+       -2.844,
+       9.55,
+       1,
+       false
+      ],
+      [
+       0,
+       -3.913,
+       9.75,
+       1,
+       false
+      ],
+      [
+       0,
+       -4.405,
+       10.15,
+       0.22852562941103607,
+       true
+      ],
+      [
+       0,
+       -4.622,
+       10.55,
+       0.2,
+       true
+      ],
+      [
+       0,
+       -4.802,
+       10.917,
+       0.2,
+       true
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "size": "1280x800",
+   "control": "the hero 1.0857 past the mark when the walk ends (the retest's own stop)",
+   "stops": [
+    [
+     "stop1",
+     1.09
+    ]
+   ],
+   "menus": [],
+   "faults": [
+    "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":1.0857,\"z\":-5.9857000000000005}"
+   ],
+   "traces": [
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": -5.9857000000000005,
+      "left": null,
+      "menus": [],
+      "frames": 55
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       12.617,
+       null,
+       null
+      ],
+      [
+       0,
+       4.362,
+       12.817,
+       1,
+       false
+      ],
+      [
+       0,
+       3.287,
+       13.017,
+       1,
+       false
+      ],
+      [
+       0,
+       2.207,
+       13.217,
+       1,
+       false
+      ],
+      [
+       0,
+       1.127,
+       13.417,
+       1,
+       false
+      ],
+      [
+       0,
+       0.317,
+       13.567,
+       1,
+       false
+      ],
+      [
+       0,
+       -0.763,
+       13.767,
+       1,
+       false
+      ],
+      [
+       0,
+       -1.346,
+       14.167,
+       0.3124999999682394,
+       true
+      ],
+      [
+       0,
+       -1.562,
+       14.567,
+       0.2,
+       true
+      ],
+      [
+       0,
+       -1.563,
+       14.767,
+       null,
+       null
+      ],
+      [
+       0,
+       -2.402,
+       14.967,
+       1,
+       false
+      ],
+      [
+       0,
+       -3.476,
+       15.167,
+       1,
+       false
+      ],
+      [
+       0,
+       -4.077,
+       15.567,
+       0.3295961117963687,
+       true
+      ],
+      [
+       0,
+       -4.294,
+       15.967,
+       0.2,
+       true
+      ],
+      [
+       0,
+       -4.51,
+       16.367,
+       0.2,
+       true
+      ],
+      [
+       0,
+       -4.726,
+       16.767,
+       0.2,
+       true
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "size": "1280x800",
+   "control": "a thumb that does not let go: full stick held from the aisle on",
+   "stops": [
+    [
+     "stop1",
+     2.01
+    ]
+   ],
+   "menus": [],
+   "faults": [
+    "toward gate stop1: the walk did not stop short of the gate {\"at\":[0,-6.661974436214617,\"hub\",false],\"watch\":{\"deep\":-6.661974436214617,\"left\":null}}",
+    "toward gate stop1: the mark was not reached (crossed), 1.76 away",
+    "gate stop1: the hero is not standing short of it: {\"sc\":\"hub\",\"ui\":null,\"d\":2.00947092951359,\"z\":-6.90947092951359}"
+   ],
+   "traces": [
+    {
+     "gate": "stop1",
+     "watch": {
+      "on": false,
+      "deep": -6.909472548627328,
+      "left": null,
+      "menus": [],
+      "frames": 40
+     },
+     "trace": [
+      [
+       0,
+       5.2,
+       18.833,
+       null,
+       null
+      ],
+      [
+       0,
+       4.362,
+       19.033,
+       1,
+       false
+      ],
+      [
+       0,
+       3.287,
+       19.233,
+       1,
+       false
+      ],
+      [
+       0,
+       2.207,
+       19.433,
+       1,
+       false
+      ],
+      [
+       0,
+       1.127,
+       19.633,
+       1,
+       false
+      ],
+      [
+       0,
+       0.047,
+       19.833,
+       1,
+       false
+      ],
+      [
+       0,
+       -0.989,
+       20.033,
+       0.9479166657178502,
+       false
+      ],
+      [
+       0,
+       -1.472,
+       20.433,
+       0.23122632724871037,
+       true
+      ],
+      [
+       0,
+       -1.688,
+       20.833,
+       0.2,
+       true
+      ],
+      [
+       0,
+       -6.662,
+       22,
+       null,
+       null
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "ended": "2026-12-23T01:32:36.578Z",
+ "faces": [
+  {
+   "page": "hs-dials-1280x800",
+   "faces": [
+    {
+     "name": "Inter-Bold",
+     "served": false,
+     "glyphs": 67
+    },
+    {
+     "name": "Inter-Regular",
+     "served": false,
+     "glyphs": 280
+    },
+    {
+     "name": "Inter-ExtraBold",
+     "served": false,
+     "glyphs": 180
+    },
+    {
+     "name": "DejaVuSans",
+     "served": false,
+     "glyphs": 8
+    },
+    {
+     "name": "Inter-BlackItalic",
+     "served": false,
+     "glyphs": 14
+    },
+    {
+     "name": "Inter-Medium",
+     "served": false,
+     "glyphs": 36
+    }
+   ]
+  }
+ ]
+}
