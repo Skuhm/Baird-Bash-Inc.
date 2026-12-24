@@ -29822,7 +29822,7 @@ function axPathDir(me, N, tx, tz) {
   const at = q => [N.ox + (q % N.nx) * N.cs, N.oz + ((q / N.nx) | 0) * N.cs], hop = AXL.eff.jump;
   const go = (x, z) => { const d = Math.hypot(x - me.x, z - me.z) || 1; return [(x - me.x) / d, (z - me.z) / d]; };
   const i = clamp(Math.round((me.x - N.ox) / N.cs), 0, N.nx - 1), j = clamp(Math.round((me.z - N.oz) / N.cs), 0, N.nz - 1); let k = i + j * N.nx;
-  if (N.dist[k] < 0) { let bk = -1, bd = 1e9; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const q = i + a + (j + b) * N.nx; if (i + a >= 0 && j + b >= 0 && i + a < N.nx && j + b < N.nz && N.dist[q] >= 0 && Math.hypot(a, b) < bd) { bd = Math.hypot(a, b); bk = q; } } if (bk < 0) return go(tx, tz); return go(...at(bk)); }
+  if (N.dist[k] < 0) { let bk = -1, bd = 1e9; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const q = i + a + (j + b) * N.nx; if (i + a >= 0 && j + b >= 0 && i + a < N.nx && j + b < N.nz && N.dist[q] >= 0 && Math.hypot(a, b) < bd) { bd = Math.hypot(a, b); bk = q; } } if (bk < 0) return go(tx, tz); const c = at(bk); AXL.wp = { x: c[0], z: c[1], t: g.t + 0.8, n: g.roomN }; return go(c[0], c[1]); }
   const P = AXL.wp; if (P && P.n === g.roomN && g.t < P.t && g.t >= P.t - 0.9 && Math.hypot(P.x - me.x, P.z - me.z) > 0.1) return go(P.x, P.z);   // on the way to a corner: finish that first
   const keep = c => { AXL.wp = { x: c[0], z: c[1], t: g.t + 0.8, n: g.roomN }; return go(c[0], c[1]); };
   const way = [k];
@@ -29964,13 +29964,16 @@ function axBlank(me, c, E, T, sp) {
 }
 function axHop(me, c, E, see) {
   const Z = AXZ[g.scene === 'area' ? g.area : ''], hopT = !!(Z && Z.hopTraps);
-  const s = c.mx / (c.mag || 1), k = c.mz / (c.mag || 1); let at = -1, out = -1, low = false;
+  const s = c.mx / (c.mag || 1), k = c.mz / (c.mag || 1); let at = -1, out = -1, low = false, pit = false, soso = -1;
   for (let d = 0.2; d <= 3.4; d += 0.2) {
     const x = me.x + s * d, z = me.z + k * d, G = axGround(x, z), gap = G === 2 || (G === 1 && hopT), wall = !gap && axWall(x, z, me.gyR > 0.1 ? 2 : false); if (wall && axWall(x, z, true)) break;
+    if (G === 2) pit = true; else if (pit && G === 1 && soso < 0) soso = d + 0.1;
     if ((gap || wall) && at < 0) { at = d; low = wall; } if (at >= 0 && !gap && !wall) { out = d; break; } if (at < 0 && d > 0.9) return;
     if (low && at >= 0 && d - at > 0.5) { out = -2; break; }   // wide enough to stand on: hop up, walk across
   }
   if (out === -2) { if (at <= 0.55 && !see().some(t => !t.ring && t.hit(me.x + s * at, me.z + k * at, 0.3))) c.jump = true; return; }
+  const most = Math.max(TUNE.pSpeed * speedMul() * HOP_T * 0.92 - 0.1, me.dashCharges > 0 && !low ? TUNE.dashSpeed * TUNE.dashTime * 0.95 : 0);
+  if (soso > 0 && (out < 0 || out > most)) out = soso;   // past the gap there are only traps: land there and move on
   if (at < 0 || out < 0) return;
   const far = TUNE.pSpeed * speedMul() * HOP_T * 0.92; if (at > 0.55) return;
   if (see().some(t => !t.ring && t.hit(me.x + s * Math.min(out, far), me.z + k * Math.min(out, far), HOP_T))) return;
