@@ -1,5 +1,58 @@
 # Accessibility repair and verification
 
+## Three-player Bounty verification · December 24, 2026
+
+**Test-only update by Emerald. Candidate remains held.** The game page is unchanged from [a0daae8](https://github.com/Skuhm/Baird-Bash-Inc./commit/a0daae85bd9958b48e42834614f1d8e9c1e9b548). I ran the same tests against that page and its [c7d1e3c parent](https://github.com/Skuhm/Baird-Bash-Inc./commit/c7d1e3c2463dbebb5df1a55edd6b4dca40fcccbb). Their SHA-256 hashes are recorded below in the Vault and earlier verification sections. No simulation, ticket rules, network settings, timeouts, architecture or art changed.
+
+### Original failure and finding
+
+The original [FFA record](https://github.com/Skuhm/Baird-Bash-Inc./blob/a0daae85bd9958b48e42834614f1d8e9c1e9b548/BBI-Accessibility-Verification.md) recorded a timeout after 17 checks while waiting for P2's displayed world to switch. The saved per-client event logs resolve the entry question. All three record P2 arriving on ticket 1 in P3's run at step 11,737, P3 eliminated at 11,750, then P2 home at 11,751. Settlement cutoffs were 11,760, 11,760 and 11,756. All clients declared P2 the winner with zero desyncs. The saved failure JSON has SHA-256 `234206be214ec25cfe975a3927a084e3d4f4b510a6419882c0e9b097c2d931c3`. Its terminal snapshot alone lacks the live mark and exact display timing.
+
+The engine can settle arrival and match end together. In `mwAfterSim`, a result stops processing before `mwSwitch`. The [match test](tests/matches.cjs) now stops waiting on a world switch or match end. [Verification](tests/ffa-bounty.cjs) requires the requested mark, one new accepted entry on every client, the mark and ticket captured directly at spawn, the exact inventory change, the elimination, a settled return and matching winner. Transfer observations from replayed steps count only if tied to settled events. A win alone fails.
+
+### Evidence
+
+| Final three-client test | Checks | Accepted | Target out | Hunter home | Simulated packets lost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Held page a0daae8 | 22/22 | 12,295 | 12,465 | 12,466 | 260 |
+| Parent page c7d1e3c | 22/22 | 10,375 | 10,438 | 10,439 | 209 |
+
+Both runs requested `V,2,13`. On each client P2 carried one notice at departure and none upon entry or return. The live ticket was 1 and mark 2 (P3). Both runs showed the rival world, agreed on P2 winning and reported zero desyncs. In the parent run P3 also logged an earlier send at 10,433 without a matching settled event. It supplied no credit toward the return check.
+
+**Outstanding return evidence.** During development a full run of the held page recorded entry at 10,426 and the target's elimination and return send at 10,759 on all three clients. The exclusive cutoff was 10,760 on all three. The match finished without a settled home arrival. The verifier rejected this record. The separate parent run completed entry at 11,363 and return at 11,442. I separated entry and return reporting so a missing receipt cannot suppress the winner or desync checks. Replaying both saved records through the final verifier preserved those outcomes. The two successful final runs do not clear this timing case.
+
+The [separate controls](tests/ffa-bounty-controls.cjs) used the single-page FFA lab, seed 1022 and two purchased notices to expose double charges. The local hunter is seat 0, the target seat 2. Shop funds and exact knockout timing were scripted. Both builds gave the same outcomes.
+
+| Control | Result |
+| --- | --- |
+| 13-step visit, 24 frames of remote input withheld | Accepted at 129, target out at 142, return at 143. No rival view. The old display condition was never true. |
+| Same timing, prompt inputs | Same settled events, rival visible at 132. |
+| 80-step visit with delayed inputs | Rival visible at 146. The hunter moved 4.69 units in the commanded direction. Target out at 205, return at 206. |
+| Wrong mark and stale target | No accepted visit. Both notices kept in each case. |
+| Last step of a settlement block | At 203 the hunter was sent home. The match stopped with cutoff 204. No settled receipt. The verifier rejected the incomplete evidence. |
+
+The last case was first exposed by the sustained control at a different step. The absolute steps can vary with test initialization. I retained it as its own negative test and aligned the positive controls to the original arrival's position within a four-step block. A terminal send without a receipt can still fail full verification. This is an evidence limit at match end. It does not establish an inventory or gameplay loss.
+
+On disposable copies of a full three-client run the final verifier also rejected 13 faults, including a missing client, duplicate seat, peer-specific mark error, missing home transfer, inventory mismatch and different reported winner. Each build rejected 11 corrupted records covering a win alone, absent or duplicate entry, wrong mark or ticket, no spend, double spend, missing return, wrong winner, desync and an unsettled outcome. The unchanged invasion suite passed 66/66 on the held page.
+
+### Reproduce and review
+
+Run both FFA commands with the existing test dependencies. Use `BUILD` with an absolute path to select the control page. The three-client fixture uses simulated links with 60 ms delay, ±12 ms jitter and 2% configured loss. The test evidence includes the request and each client's settled events and transfer observations under `ev.bounty`.
+
+```sh
+node tests/ffa-bounty-controls.cjs
+MODE=ffa3 node tests/matches.cjs
+node tests/invasions.cjs
+```
+
+Physical controllers, mobile touch and separate devices over a real network remain unverified. The seven historical assertions and previous closures retain their earlier status. Keep the branch held for owner review.
+
+**Duet independent review prompt**
+
+```text
+Read the latest brAIn AGENTS.md and this BBI verification record. Review the test-only change on claude/project-thread-7gn16u against a0daae8. Confirm the game page is byte-identical. Run both FFA commands on a0daae8 and c7d1e3c. Check the short visit and playable sustained visit, stale and invalid entries, live mark, spend, settled return and all three clients' results. Preserve any send without a settled receipt as incomplete evidence. Report findings only. No edits, merge, deployment, architecture or L8 work.
+```
+
 ## Trap Vault navigation · December 24, 2026
 
 **Targeted repair verified. Keep the candidate held for review.** Emerald made the repair on `claude/project-thread-7gn16u` only. The original [verification at c7d1e3c](https://github.com/Skuhm/Baird-Bash-Inc./blob/c7d1e3c2463dbebb5df1a55edd6b4dca40fcccbb/BBI-Accessibility-Verification.md) is preserved below. Its open Vault case is superseded by the tests here.

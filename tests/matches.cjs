@@ -180,14 +180,34 @@ async function start(pages, check) {
       pc.plan.hold = false;
       await untilPlay(pages, () => rs(C, "g.scene !== 'hub' && !g.ui"), 120000, "P3 in a fight again");
       await untilPlay(pages, () => free(pb), 60000, "P2 free");
+      const bounty = require("./ffa-bounty.cjs");
+      pages.forEach(bounty.watch);
       await until(() => !!tkBtn(B, 2, 1) && !tkBtn(B, 2, 1).disabled, 20000, "Bounty offered");
-      tkBtn(B, 2, 1).click();
-      await until(() => wid(B) === 2, 30000, "P2 in P3's run on the Bounty");
-      check("on a Bounty Notice P2's mark is P3", rs(B, "RS.lp.mwG") === 2 && rs(B, "RS.lp.mwT") === 1);
-      await medic(pages, [1]);
-      await ownerWaits(pages, C, pc, "P3");
-      pb.plan.hold = false; pb.plan.hunt = true;
+      const button = tkBtn(B, 2, 1);
+      const request = { hunter: 1, target: 2, clients: 3, before: bag(B), button: button.getAttribute("data-c"), from: rs(B, "RS.f") };
+      out.ev.bounty = { request };
+      button.click();
+      // Match end stops the clock. It only stops the wait, never proves entry.
+      await until(() => wid(B) === 2 || rs(B, "RS.fin"), 30000, "P2 in P3's run or match ended");
+      out.ev.bounty.view = J(B, "[RS.f, RS.wid, !!RS.fin, RS.lp?.mwT, RS.lp?.mwG]");
+      if (!rs(B, "RS.fin") && rs(B, "!!RS.lp && !RS.lp.mwOut")) {
+        check("live Bounty view names P3", rs(B, "RS.lp.mwG === 2 && RS.lp.mwT === 1"));
+        await medic(pages, [1]);
+        await ownerWaits(pages, C, pc, "P3");
+        pb.plan.hold = false; pb.plan.hunt = true;
+      }
       await untilPlay(pages, () => pages.every((P) => rs(P, "RS.fin")), 240000, "the match is decided");
+      out.ev.bounty.rows = pages.map(P => bounty.capture(P, request.from, 1, 2));
+      // Record both outcomes even if the match stopped between send and receipt.
+      for (const [label, verify] of [
+        ["Bounty entry on every client, P3 marked, one ticket spent", bounty.verifyEntry],
+        ["Bounty return settled at home on every client", bounty.verifyReturn]
+      ]) {
+        let failure;
+        try { verify(out.ev.bounty.rows, request); }
+        catch (error) { failure = error; }
+        check(label, !failure, failure && failure.message);
+      }
       const res = results(pages);
       out.ev.result = res;
       check("every client agrees P2 (a guest) won the 3-way", res.every((x) => x.win === 1) && /You win/.test(res[1].title) && /wins/.test(res[0].title), res);
