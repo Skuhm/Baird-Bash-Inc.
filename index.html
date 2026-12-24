@@ -36118,6 +36118,11 @@ const NET = (function () {
     if (RS.mw.m === 'poss') { pzEval(); return; }
     const M = RS.mw, st = mwState(), end = mwDecided(st);
     if (end) {
+      /* A visitor sent home on the last settled step arrives on the next one.
+         Keep sampling until that step settles. mwDecided still scores only the
+         first decisive block, even when a peer has already played further. */
+      if (M.m === 'ffa' && MW.ok === end.at + 1 &&
+          MW.pend.some(e => e.k === 'h' && e.f === end.at && e.seat === end.win && e.to === e.seat)) return true;
       MW.res = end;
       mwFinish();
       return;
@@ -36245,8 +36250,7 @@ const NET = (function () {
        Settling earlier changes no outcome (the runs replay the same confirmed presses); it only stops the wait */
     const cf = rbConf(), idle = cf === MW.cfSeen; MW.cfSeen = cf;
     mwBg(idle || !mwHere() || !!MW.fin || MW.ev.some(e => e.f >= MW.lo && (e.t === 'w' || e.t === 'x')));
-    mwEval();
-    if (MW.res) return;
+    if (mwEval() || MW.res) return;   // awaiting a settled return or already finished
     const w = mwWhere();
     if (w >= 0 && w !== RS.wid && (!mwHere() || (MW.fin && w === MW.fin.i)) && MW.lo === mwFok()) mwSwitch(w);
     RS.lp = rbHero(RS.me);

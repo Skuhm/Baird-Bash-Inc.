@@ -23,7 +23,8 @@ async function exercise(kind) {
     // The original arrival was step 11737 (1 mod 4). Use the same offset
     // on both sides of the timing comparison. Also test the last step in a
     // settlement block, where the match may end before the return is played.
-    const offset = kind === "boundary" ? 2 : 0;
+    const boundary = kind === "boundary" || kind === "delayedReturn";
+    const offset = boundary ? 2 : 0;
     assert.ok(L(`L.until(()=>RS.known[0]%4===${offset},12)`));
     watch(P);
     const before = J("g.p.mwBag.slice()");
@@ -52,7 +53,7 @@ async function exercise(kind) {
 
     // Only the test clock and remote input delivery vary between the two short visits.
     // Script the target knockout relative to the real arrival, never the visit itself.
-    const sustained = kind === "sustained" || kind === "boundary", delay = kind === "prompt" ? 0 : 24;
+    const sustained = kind === "sustained" || boundary, delay = kind === "prompt" ? 0 : 24;
     const observation = J(`(()=>{
       const T=RS.T, A=window.__RB.atF, start=RS.f, life=${sustained?80:13};
       for(let f=start; f<start+180; f++){
@@ -68,9 +69,18 @@ async function exercise(kind) {
         };
       }
       document.querySelector('#mwHud button[data-c="V,2,13"]').click();
-      let view=null, dx=0;
+      let view=null, dx=0, held=0;
       for(let n=0; n<160 && !RS.fin; n++){
-        if(n<${delay}) { L.hudClock(); T.frame(L.t+=1000/60); }
+        // Stop the remote seats just before the receipt. Then supply exactly
+        // one more confirmed block, as a peer that finishes there would.
+        const entry=${kind==="delayedReturn"} && MW.ev.find(e=>e.t==="a" && e.s===0 && e.w===2 && e.f<MW.ok);
+        const cut=entry && entry.f+life+1;
+        if(cut && RS.known[1]>=cut) {
+          if(MW.ok===cut && ++held===6) {
+            for(let p=1;p<3;p++) while(RS.known[p]<cut+4) T.feed(p,null,[]);
+          }
+          L.hudClock(); T.frame(L.t+=1000/60);
+        } else if(n<${delay}) { L.hudClock(); T.frame(L.t+=1000/60); }
         else L.step(1);
         if(RS.wid!==2 || RS.fin) continue;
         const q=RS.lp;
@@ -81,19 +91,25 @@ async function exercise(kind) {
         }
       }
       input.moveX=0;
-      return {view,dx,finished:!!RS.fin};
+      return {view,dx,held,finished:!!RS.fin};
     })()`);
     const row = capture(P,from,0,2);
-    if (kind === "boundary") {
-      assert.equal(row.ok,row.at+1);
+    if (boundary) {
+      assert.equal(row.at%4,3,"knockout must fall on the last step in the block");
       assert.ok(row.transfers.some(t=>t.kind==="h" && t.ph==="send" && t.f===row.at));
-      assert.ok(!row.events.some(e=>e.w===0));
-      verifyEntry([row],request);
-      assert.throws(()=>verifyReturn([row],request),/return must settle/);
-      return {kind, rejectedIncompleteReturn:true, row};
     }
     verify([row],request);
     assert.ok(observation.finished);
+    if (boundary) {
+      const home=J("L.heroes(0)");
+      assert.equal(home.length,1);
+      assert.equal(home[0][0],0);
+      assert.equal(home[0][2],"0100");
+    }
+    if (kind === "delayedReturn") {
+      assert.ok(observation.held>=6);
+      assert.equal(row.ok,row.at+5,"one extra confirmed block must suffice");
+    }
     assert.equal(row.at-row.events.find(e=>e.k===1).f,sustained?80:13);
     if (kind === "short") assert.equal(observation.view,null,"must reproduce the missed world switch");
     else {
@@ -117,6 +133,7 @@ function negatives({request,row}) {
     "wrong ticket": r=>{r.transfers.find(t=>t.kind==="v" && t.ph==="arrive").ticket=0},
     "no spend": r=>{r.transfers.find(t=>t.kind==="v" && t.ph==="arrive").bag="0200"},
     "double spend": r=>{r.transfers.find(t=>t.kind==="v" && t.ph==="arrive").bag="0000"},
+    "send without settled receipt": r=>{r.ok=r.at+1},
     "missing return": r=>{r.events=r.events.filter(e=>e.w!==0)},
     "wrong winner": r=>{r.win=2},
     "desync": r=>{r.desync=1},
@@ -131,7 +148,7 @@ function negatives({request,row}) {
 }
 
 (async()=>{
-  for (const kind of ["short","prompt","sustained","wrong","stale","boundary"]) {
+  for (const kind of ["short","prompt","sustained","wrong","stale","boundary","delayedReturn"]) {
     const result=await exercise(kind);
     console.log("PASS",JSON.stringify(result));
     if(kind==="short") negatives(result);
