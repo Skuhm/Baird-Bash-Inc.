@@ -15,7 +15,7 @@ let bad = 0; const check = (n, ok, i) => { if (!ok) bad++; console.log((ok ? "ok
   const a = J(HELP + "go('crucible', 0); const o = { floor: sky() }; g.p.hopT = 0.2; o.hop = sky(); g.p.hopT = 0; g.p.dashT = 0.1; o.dash = sky(); g.p.dashT = 0; g.p.sOn = null; o.stale = sky(); " +
     "go('plunge', 0); g.p.sOn = null; o.fall = sky(); g.p.sOn = 0; o.ledge = sky(); return o;");
   check("Skydiver: mid-hop, falling and dashing count; the floor and a ledge don't", a.hop && a.fall && a.dash && !a.floor && !a.ledge && !a.stale, a);
-  const s = J(HELP + "go('crucible', 0); g.charms = ['blaze', null, null, null, null]; const o = { none: saleWarn('blaze') }; g.bl.hot = 2; o.want = saleWarn('blaze'); g.bl.wildfire = 1; o.done = saleWarn('blaze'); return o;");
+  const s = J(HELP + "go('crucible', 0); g.charms = ['blaze', null, null, null, null]; g.bl.hot = 0; g.bl.wildfire = 0; const o = { none: saleWarn('blaze') }; g.bl.hot = 2; o.want = saleWarn('blaze'); g.bl.wildfire = 1; o.done = saleWarn('blaze'); return o;");
   check("the swap warning names the evolution a charm is needed for, until you have it", !/Wildfire/.test(s.none) && /Wildfire needs this charm/.test(s.want) && !/Wildfire needs/.test(s.done), s);
   const src = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:'"])\/\/.*$/gm, "$1");
   const hits = ["Values are provisional", "ontent pending", "provisional art"].filter((w) => src.includes(w));
