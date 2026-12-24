@@ -750,7 +750,7 @@ html.hoNoGoalTxt #goalLbl{display:none!important}#goalClock{display:none;margin-
   <div class="panel">
     <h2>Settings</h2>
     <h3 class="csub">Display</h3>
-    <p class="small">Tower is a provisional art playtest. Switch styles at any time on this device. Smaller pixels show more detail. A closer zoom makes everything bigger but shows less of the room. Saved on this device.</p>
+    <p class="small">Switch styles at any time. Smaller pixels show more detail. A closer zoom makes everything bigger but shows less of the room. Saved on this device.</p>
     <div id="viewList"></div>
     <h3 class="csub">Screen</h3>
     <p class="small">Clear the screen: gold, score, stars and hit numbers show only in the pause menu (gold in shops too), and HP and Shots show as small bars by your hero while they change. Saved on this device.</p>
@@ -8906,10 +8906,12 @@ function sharedPool(e) {
   if (hasInsp('surge') && e && e.shockT > 0) s += 0.15;
   return s;
 }
+/* off the floor: mid-hop, or falling down the Plunge's shaft (sOn: the ledge you stand on there, null while you fall) */
+function offFloor(p) { return p.hopT > 0 || !!(g.ad && g.ad.shaft && !g.ad.fin && p.sOn === null); }
 function calcHit(src, e, base, o) {
   const p = g.p, f = o || {};
   const x = { src, e, base, pool: 0, mult: 1, crit: false, fin: !!f.fin, trig: [], dmg: 0, multi: src === 'multi',
-    air: g.view === 'side' ? !p.grounded : (p.dashT > 0 || g.t - p.lastDash < 0.25), afterDash: afterDash(),
+    air: g.view === 'side' ? !p.grounded : (p.dashT > 0 || g.t - p.lastDash < 0.25 || offFloor(p)), afterDash: afterDash(),
     burn: (e && e.burn) || 0, streak: g.chain, missing: 1 - Math.max(0, p.hp) / p.maxHp,
     guarded: !!(e && (e.guard > 0 || e.shield || e.boss || e.type === 'keeper' || (g.ad && g.ad.boss === e))), clean: g.clean || 0,
     full: !!(e && e.maxHp && e.hp >= e.maxHp - 0.01), low: !!(e && e.maxHp && e.hp < e.maxHp * 0.5), boss: isBossFoe(e), marked: !!(e && e.markT > 0),
@@ -23938,7 +23940,7 @@ function renderWager() {
     box.appendChild(el);
   });
   const held = O.held.map(h => OptionalRisk.WAGERS[h.id].name + ' (' + h.why + ')');
-  $('wgNote').textContent = (O.why ? O.why + '. ' : '') + (held.length ? 'Not offered here: ' + held.join(', ') + '. ' : '') + 'Your Wager is yours alone. Values are provisional.';
+  $('wgNote').textContent = (O.why ? O.why + '. ' : '') + (held.length ? 'Not offered here: ' + held.join(', ') + '. ' : '') + 'Your Wager is yours alone.';
   $('wgGo').classList.toggle('hidden', !(two && O.sel.length));
 }
 function wgPick(id) {
@@ -26865,7 +26867,7 @@ function pfGrant(name, r) {
     else if (x.t === 'disc') said.push('a discovery');
   }
   if (r.direct) pfSave(d => { d.c.pending = (d.c.pending | 0) + G.pending.length; return G.pending.length ? d : null; });   // recovery: else the settlement counts it
-  g.pfQ = (r.first ? 'FIRST TIME · ' : 'AGAIN · ') + name + ': ' + (said.join(', ') || 'noted in your Personnel File') + (G.pending.length ? '. Exclusive reward on file, content pending.' : '.');
+  g.pfQ = (r.first ? 'FIRST TIME · ' : 'AGAIN · ') + name + ': ' + (said.join(', ') || 'noted in your Personnel File') + (G.pending.length ? '. Exclusive reward on file.' : '.');
   pfAward();
   return out;
 }
@@ -27066,19 +27068,20 @@ function pfSections() {
   const accolades = Personnel.ACC.filter(a => P.acc[a.id] && a.reward.t === 'accolade').map(a => E('Accolade \u00b7 ' + a.reward.name, a.name, 'public', true));
   const fns = Personnel.ACC.filter(a => P.acc[a.id] && a.reward.t === 'fn').map(a => E('Perk \u00b7 ' + a.reward.name, a.name, 'public', true));
   const ex = Object.keys(Personnel.EXCLUSIVE).filter(id => Personnel.SECRET_MGMT.some(s => P.sm[s.id] && P.sm[s.id].first && s.first.some(r => r.id === id)))
-    .map(id => { const X = Personnel.EXCLUSIVE[id], live = Personnel.rewardStatus({ t: X.type, id }, pfReg()) === 'live'; return E('Exclusive ' + (X.type === 'power' ? 'Power' : 'Charm') + ' \u00b7 ' + X.name, live ? 'Unlocked.' : 'Earned from ' + X.from + '. Content pending: not in the game yet.', 'public', true); });
+    .map(id => { const X = Personnel.EXCLUSIVE[id], live = Personnel.rewardStatus({ t: X.type, id }, pfReg()) === 'live'; return E('Exclusive ' + (X.type === 'power' ? 'Power' : 'Charm') + ' \u00b7 ' + X.name, live ? 'Unlocked.' : 'Earned from ' + X.from + '.', 'public', true); });
   const ranks = WORK.filter(w => mlv(w.id) > 0).map(w => E('Workshop \u00b7 ' + w.name, 'Rank ' + mlv(w.id) + ' of ' + w.max, 'public', true));
   const cross = CampaignSecrets.variants(D, { dir: crossDirs() }).filter(v => v.unlocked && v.id !== 'mundane').map(v => E('Crossroads \u00b7 ' + v.name, 'Can turn up when a run comes back to the Crossroads.', 'public', true));
   S.assets = titles.concat(accolades, fns, ex, ranks, cross);
   if (!S.assets.length) S.assets = [E('Nothing on file yet', 'Titles, accolades and perks from accomplishments land here.', 'public', true)];
   S.conf = Personnel.clueEntries(P)
     .concat(CampaignSecrets.SECRETS.map(s => E('Discovery \u00b7 ' + s.name, CampaignSecrets.FORMS[s.form], 'unlisted', !!(D.found && D.found[s.id]))))
-    .concat(Object.keys(M.disc || {}).map(k => E('Discovery \u00b7 ' + k, 'From a Mystery.', 'public', true)))
+    .concat(Object.keys(M.disc || {}).map(k => E('Discovery \u00b7 ' + (MYS_FOUND[k] || 'Something new'), 'From a Mystery.', 'public', true)))
     .concat(Personnel.SECRET_MGMT.map(s => E('Discovery \u00b7 ' + s.name, 'Secret management found.', 'unlisted', Personnel.smKnown(P, s.id))));
   S.history = P.hist.slice().reverse().map(h => E('Run ' + h.n + ' \u00b7 ' + (h.end === 'win' ? 'Victory' : 'Defeat'), h.mode + ' \u00b7 ' + h.rooms + ' Rooms won \u00b7 ' + h.kills + ' kills \u00b7 reached ' + h.reach, 'public', true));
   if (!S.history.length) S.history = [E('No runs on file yet', 'Finished campaign runs land here.', 'public', true)];
   return Personnel.SECTIONS.map(x => ({ id: x.id, name: x.name, entries: S[x.id] }));
 }
+const MYS_FOUND = { 'whistle-contact': 'A contact who keeps in touch', elevator: 'The unmarked elevator\u2019s floor', report: 'A floor code' };   // what a Mystery taught, by its id
 function pfOpen(from) {
   pfAward(true);
   PF_UI.from = from; PF_UI.q = '';
@@ -27140,7 +27143,7 @@ const WORK = [
   { id: 'shelves', cat: 'opp', name: 'Deep Shelves', max: 1, cost: [180], desc: () => 'Shops stock four different charms instead of three' },
   { id: 'finds',  cat: 'opp',  name: 'Better Finds', max: 1, cost: [240], desc: () => 'Rare charms come up 8% of the time instead of 5% in charm rewards and shops' },
   { id: 'lost',   cat: 'disc', name: 'Lost and Found', max: 1, cost: [40], clue: 'Flip a table yourself in Barrage Hall and win the room.', desc: () => 'The next shop lists a charm you passed up earlier in the run' },
-  { id: 'bounty', cat: 'disc', name: 'Bounty Doors', max: 1, cost: [80], clue: 'Carry the relic to the exit in a regular Trap Vault room.', desc: () => 'In zones 2 and 5, one door is marked: win its room without taking damage for a bonus Lucky Die' },
+  { id: 'bounty', cat: 'disc', name: 'Bounty Doors', max: 1, cost: [80], clue: 'Carry the relic to the exit in a regular Trap Vault room.', desc: () => 'In your 2nd Assignment, and your 5th in longer runs, one door is marked: win its room without taking damage for a bonus Lucky Die' },
   { id: 'beat',   cat: 'disc', name: 'Backbeat',     max: 1, cost: [120], clue: 'Land a third-hit combo finisher in the Drum Vaults and win that room.', desc: () => 'The first shop after the Drum Vaults lists Backbeat, a charm that links sword combos and shooting' },
   { id: 'twins',  cat: 'disc', name: 'Twin Lessons', max: 1, cost: [160], clue: 'Get any Duo power in a campaign, Mothlight fusions included.', desc: () => 'A fourth boss prize: one level for each side of a Duo you have built, plus 10 gold' }
 ];
@@ -36205,7 +36208,10 @@ function saleWarn(id) {
     if (ok(a) && !ok(b)) lost.push(P.name);
   }
   for (const c of g.charms) if (c && c !== id && CH[c].syn && charmWorks(CH[c], a) && !charmWorks(CH[c], b)) lost.push(CH[c].name);
-  return lost.length ? 'Selling it leaves ' + lost.join(', ') + ' with nothing to set ' + (lost.length > 1 ? 'them' : 'it') + ' off until you find another source.' : '';
+  /* an evolution you are working towards: its power is held and this is the charm it needs */
+  const evo = EVOS.find(E => E.charm === id && lv(E.base) > 0 && !lv(E.id));
+  const evoS = evo ? evo.name + ' needs this charm.' : '';
+  return [lost.length ? 'Selling it leaves ' + lost.join(', ') + ' with nothing to set ' + (lost.length > 1 ? 'them' : 'it') + ' off until you find another source.' : '', evoS].filter(Boolean).join(' ');
 }
 /* the Duo card: pick a qualifying family pair evenly, then the Duo of that pair not yet shown; once both have shown, start over */
 function pickDuo(duos) {
