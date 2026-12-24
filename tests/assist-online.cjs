@@ -5,7 +5,7 @@
 "use strict";
 const path = require("path");
 const { useProfile, sleep, until } = require("./net-lab.cjs");
-const { room, script, calm, picks, writes, firstDiff } = require("./coop-kit.cjs");
+const { room, script, calm, picks, watch, writes, firstDiff } = require("./coop-kit.cjs");
 const { host, join, lobbyBtn, rs, J } = require("./mw-lab.cjs");
 const FILE = process.env.BUILD || path.join(__dirname, "..", "index.html"), ONLY = (process.env.ONLY || "two,swap,four").split(","), SECS = +(process.env.SECS || 25);
 const res = []; const check = (n, ok, info) => { res.push(!!ok); console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 900))); };
@@ -17,10 +17,38 @@ function play(P, k) {
     t++; await sleep(55 + k * 9); } })();
   return async () => { on = false; await run; };
 }
-const KO = (s) => `{ const q = window.__RS.pls[${s}]; if (q && !q.dead && !q.down) { q.iframe = 0; q.dashI = 0; q.hp = 1; withP(q, () => hurtPlayer(9, q.x + 1, q.z, false, q)); } }`;
+const KO = (s) => `{ const q = g.ps[${s}]; if (q && !q.dead && !q.down) { q.iframe = 0; q.dashI = 0; q.hp = 1; withP(q, () => hurtPlayer(9, q.x + 1, q.z, false, q)); } }`;
 const START = (z) => `{ g.ui = null; g.areaPlan = [0, 1, 2]; g.areaLen = 3; g.areaStep = 0; enterArea('${z}', 0); g.countT = 0; }`;
 const PROF = {}, slow = (tag) => { PROF[tag] = useProfile([tag + "-host", tag + "-guest"], { lat: 70, jitter: 15, loss: 0.02 }, tag); };
 async function drive(pages, tag, n) {
+  // Capture both peers on the same simulation frame. A random knockout alone cannot prove riding or retry.
+  await picks(pages);
+  await script(pages, START("bullet") + `{
+    wgLapse();
+    const [a,b] = g.ps;
+    b.x = a.x + .7; b.z = a.z;
+    axCmd(b, AXO.bud, voteId(a), false);
+    axCmd(b, AXO.ride, 1, false);
+    axCmd(a, AXO.answer, 1, true);
+    const riding = b.rideOn === a && a.rider === b, before = g.axTries | 0;
+    const gold = g.ps.map(walletOf).join();
+    ${KO(0)}
+    const rescued = !!a.ln && !b.rideOn && !a.rider;
+    ${Array.from({length: J(pages[0], "g.ps.length") - 1}, (_,i) => KO(i + 1)).join(" ")}
+    // Inspect on the same recovery frame, before bots can earn any new coins.
+    const probe = window.__familyProbe = { riding, rescued, before, gold };
+    window.__RB.atF[window.__RS.simF + 40] = () => {
+      probe.after = g.axTries | 0;
+      probe.play = g.mode === 'play' && !g.axGo;
+      probe.clear = g.ps.every(q => !q.ln && !q.down && !q.rideOn && !q.rider && q.hp > 0);
+      probe.paid = g.ps.map(walletOf).join();
+    };
+  }`, "carry, fall and wipe");
+  await calm(pages, 75);
+  const probe = pages.map(P => J(P, "window.__familyProbe"));
+  console.log(tag, "forced recovery", JSON.stringify(probe));
+  check(tag + ": ride, carrier lantern and safe release on both pages", probe.every(v=>v.riding && v.rescued), probe);
+  check(tag + ": a wipe restores every seat and wallet exactly once", probe.every(v=>v.play && v.clear && v.after===v.before+1 && v.gold===v.paid), probe);
   const stats = { ln: 0, ride: 0, tries: 0 };
   for (const z of (process.env.ZONES || "bullet,vault,crawl").split(",").slice(0, n || 3)) {
     await picks(pages); await script(pages, z === "crawl" ? "{ g.ui = null; startCrawl(4); }" : START(z), "into " + z);
@@ -29,11 +57,13 @@ async function drive(pages, tag, n) {
     for (const s of stop) await s();
   }
   await calm(pages, 60);
-  check(tag + ": lanterns and rides really happened", stats.ln > 0, stats);
+  check(tag + ": random-play knockouts produced lanterns", stats.ln > 0, stats);
   const d = pages.map((P) => rs(P, "RS.desync | 0")), er = pages.map((P) => rs(P, "RS.err || ''")), w = pages.map(writes);
-  check(tag + ": both pages agree, step for step", d.every((x) => !x) && er.every((x) => !x), { d, er, first: firstDiff(pages) });
-  check(tag + ": nothing outside the game step writes to the shared game", w.every((x) => !x.list.length), w.map((x) => x.list.slice(0, 2)));
-  const seats = pages.map((P) => J(P, "g.ps.map(voteId).sort().join()")); check(tag + ": every seat is there once on both", new Set(seats).size === 1 && new Set(seats[0].split(",")).size === seats[0].split(",").length, seats);
+  const diff = firstDiff(pages);
+  console.log(tag, JSON.stringify({ stats, diff, d, er, gaps: w.map(x=>x.gaps) }));
+  check(tag + ": all sampled settled steps agree", diff.steps > 0 && !diff.differ && d.every((x) => !x) && er.every((x) => !x), { d, er, diff });
+  check(tag + ": nothing outside the game step writes to the shared game", w.every((x) => x.gaps > 0 && !x.list.length), w.map((x) => x.list.slice(0, 2)));
+  const seats = pages.map((P) => J(P, "g.ps.map(voteId).sort().join()")); check(tag + ": every seat is there once on both", seats[0] === (tag === "four" ? "0,1,2,3" : "0,1") && new Set(seats).size === 1 && new Set(seats[0].split(",")).size === seats[0].split(",").length, seats);
   check(tag + ": no page errors", pages.every((P) => !P.errors.length), pages.map((P) => P.errors.slice(0, 1)));
   const rep = PROF[tag].report(); check(tag + ": the slow, lossy link was in force", rep && rep.ok !== false, rep);
 }
@@ -52,7 +82,7 @@ async function rules(pages, i) { pages[0].ev("AXL.save.party = AssistRules.party
       const G = await join(FILE, "four-guest", H.ev("window.__NET.S.code")), pages = [H, G]; await until(() => H.ev("window.__NET.S.gs.filter(Boolean).length") === 1, 30000, "seated");
       [...H.w.document.querySelectorAll("#lobbyBody button")].find((b) => b.textContent.trim() === "Bots fill empty seats: off").click(); lobbyBtn(H, /^Start Level 1/); await until(() => pages.every((P) => rs(P, "RS.on") && J(P, "g.ps.length") === 4), 30000, "four seats");
       for (const P of pages) P.ev("(() => { const RS = window.__RS; RS.hashEvery = 120; RS.dbg = 1e9; return 1; })()");
-      mine(H, { p: "guided" }); mine(G, { p: "full", inp: 2 }); await rules(pages); await drive(pages, "four", 2); pages.forEach((P) => P.close());
+      pages.forEach(watch); mine(H, { p: "guided" }); mine(G, { p: "full", inp: 2 }); await rules(pages); await drive(pages, "four", 2); pages.forEach((P) => P.close());
     }
   } catch (e) { check("ran", false, String(e.stack || e).slice(0, 700)); }
   const bad = res.filter((x) => !x).length; console.log(bad ? bad + " FAILED of " + res.length : "ALL OK " + res.length); process.exit(bad ? 1 : 0);

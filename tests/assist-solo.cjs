@@ -42,8 +42,8 @@ const T = {
     check("a reward waits for the player: one card is marked with a reason, none is taken", r.n && r.ui === "pick" && r.rec, r);
     r = P.J("const S = K.stick(performance.now()); S(0, 0, 2); const a = AXV.foc; S(1, 0, 2); const b = AXV.foc; S(0, 0, 2); const n0 = JSON.stringify(g.bl); S(1, 0, 30); return { card: !!(b && b.closest('.card')), moved: a !== b, asked: AXV.conf && AXV.conf.t, same: n0 === JSON.stringify(g.bl) }");
     check("one stick moves the mark, and holding it asks before anything is taken", r.card && r.moved && r.asked && r.same, r);
-    r = P.J("const S = K.stick(performance.now() + 9e4), n0 = Object.keys(g.bl).length; S(0, 0, 3); S(1, 0, 40); S(0, 0, 2); const no = !AXV.conf && g.ui === 'pick' && Object.keys(g.bl).length === n0; return { no, foc: !!AXV.foc }");
-    check("pushing toward No and holding goes back to the cards, and can never wrap round to Yes", r.no, r);
+    r = P.J("const S = K.stick(performance.now() + 9e4), n0 = Object.keys(g.bl).length; S(0, 0, 3); S(1, 0, 2); S(0, 0, 3); const markedNo = AXV.foc === $('axNo'); S(1, 0, 40); S(0, 0, 2); const no = markedNo && !AXV.conf && g.ui === 'pick' && Object.keys(g.bl).length === n0; return { no, foc: !!AXV.foc }");
+    check("after marking No, a second push toward No and hold goes back to the cards, and can never wrap round to Yes", r.no, r);
     r = P.J("const S = K.stick(performance.now() + 19e4), n0 = Object.keys(g.bl).length; S(0, 0, 2); S(1, 0, 40); S(0, 0, 2); const asked = !!AXV.conf; S(-1, 0, 40); S(0, 0, 2); return { asked, conf: !!AXV.conf, n: Object.keys(g.bl).length - n0, ui: g.ui }");
     check("then yes takes exactly one, still with the stick alone", r.asked && !r.conf && r.n === 1, r); P.close();
   },
@@ -73,6 +73,33 @@ const T = {
     P.close();
   },
   async A06() {
+    // Put a live, pushable mite beside a hazard on ordinary floor. Repeat with normal health and a manual slash.
+    for (const mode of ["weak", "healthy", "manual"]) {
+      const Q = await game();
+      const m = Q.J(`
+        K.set({p:'full'}); reseed(1234); RP.s=1; T.practice('crucible',1);
+        for (let i=0;i<200 && (g.countT>0 || i<4);i++) T.step();
+        const p=g.p, f=AREAS.crucible.axTile, e=g.enemies.find(e=>!e.heavy && !e.dead && e.type==='cr_mite');
+        if (!e) return { missing:true };
+        let placed=false;
+        outer: for(let x=-6;x<6;x+=.25) for(let z=-9;z<8;z+=.25) {
+          if ([0,1.1,.6,-.3,1.5,-.6].some(d=>f(x,z+d)) || !['pit','fire'].includes(f(x,z-1.55))
+              || propAt(x,z,.5,true) || propAt(x,z+1.1,.5,true)) continue;
+          p.x=e.x=x; p.z=z+1.1; p.face=Math.PI; e.z=z; e.spawnT=0;
+          if (AXZ.crucible.push(e)) { placed=true; break outer; }
+        }
+        e.vx=e.vz=p.vx=p.vz=0; g.bl={}; g.charms=Array(5).fill(null); g.insp=null; g.insps=[]; RP.s=1;
+        if ('${mode}'!=='healthy') e.hp=1;
+        const hp=e.hp, legal=axLegal(e);
+        if ('${mode}'==='manual') press.attack=true;
+        let swing=false;
+        for(let i=0;i<40 && !e.dead;i++) { T.step(); if(p.swingT>0) swing=true; }
+        return { placed, legal, hp, after:e.hp, dead:!!e.dead, swing, trap:g.ad.trap||0, source:g.last?.src };
+      `);
+      check("Sluice Pits " + mode + ": automatic strikes spare the target, manual input still works",
+        m.placed && !Q.errors.length && (mode==="manual" ? m.swing && m.dead && m.source==="slash" : !m.legal && !m.swing && !m.dead && m.after===m.hp), m);
+      Q.close();
+    }
     const P = await game(); let r;
     r = P.J("K.set({ p: 'full' }); T.practice('drum', 1); K.step(30); let rest = 0, press = 0; for (let i = 0; i < 1500 && !g.roomDone; i++) { const c = { mx: 0, mz: -1, mag: 1, atkEdge: false, atkHeld: false, shoot: false, shootHeld: false, dash: false, jump: false, aim: false, ax: 0, az: 0, swipe: null }; T.input.mx = 0; T.input.my = -1; T.step(); const L = g.p.drLastK; if (L >= 0 && dr_rest(L)) rest++; } return { rest }");
     check("Drum: no help ever acts on the silent beat", r.rest === 0, r);

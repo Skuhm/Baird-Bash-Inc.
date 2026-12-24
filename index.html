@@ -555,6 +555,18 @@ html.axT1 .screen .panel{max-width:calc(96vw / 1.15);width:min(calc(96vw / 1.15)
 html.axT2 #cards,html.axT3 #cards,html.axT2 .cards,html.axT3 .cards{grid-template-columns:1fr!important;flex-direction:column}
 html.axT2 .signs .tg,html.axT3 .signs .tg{font-size:14px}html.axT1 .sign{font-size:112%}html.axT2 .sign b,html.axT3 .sign b{font-size:15px}html.axT1 .pop,html.axT2 .pop,html.axT3 .pop{font-size:22px!important}
 html.axT2 #axSay,html.axT3 #axSay{max-width:62vw}html.axT2 #axBar,html.axT3 #axBar{width:70vw}html.axT3 #axAsk,html.axT3 #axTip,html.axT3 #axConf{width:62vw}
+/* Keep the scrollable menu, including the focused card and confirmations, clear of the touch stick. */
+html.axDock .screen{bottom:calc(132px + env(safe-area-inset-bottom))}
+html.axDock #axConf,html.axDock #axKeys{top:calc((100% - 132px - env(safe-area-inset-bottom)) / 2);max-height:calc((100dvh - 154px - env(safe-area-inset-bottom)) / var(--axScale,1));overflow:auto;touch-action:pan-y}
+html.axT1{--axScale:1.15}html.axT2{--axScale:1.3}html.axT3{--axScale:1.5}
+html.axDock .screen .panel{max-width:calc((100vw - 24px) / var(--axScale,1))}
+html.axDock #axConf .btn{white-space:normal;overflow-wrap:anywhere}
+@media (orientation:landscape) and (max-height:500px){
+  html.axDock .screen{bottom:0;right:calc(130px + env(safe-area-inset-right))}
+  html.axDock #axPad{left:auto;right:calc(9px + env(safe-area-inset-right));margin:0}
+  html.axDock .screen .panel,html.axDock #axConf,html.axDock #axKeys{max-width:calc((100vw - 154px - env(safe-area-inset-right)) / var(--axScale,1))}
+  html.axDock #axConf,html.axDock #axKeys{top:50%;left:calc((100% - 130px - env(safe-area-inset-right)) / 2);max-height:calc((100dvh - 20px) / var(--axScale,1))}
+}
 html.axHi .screen .panel,html.axHi .card,html.axHi .btn.ghost,html.axHi .kb,html.axHi .axTag,html.axHi #axSay{border-color:#fff!important}html.axHi .screen:not(#title) .panel{background:#05040a}html.axHi .screen:not(#title) .panel .small,html.axHi .axH span,html.axHi .screen:not(#title) .card .d{color:#fff!important}html.axHi #goalLbl,html.axHi #hint,html.axHi #banner{text-shadow:0 0 4px #000,0 0 4px #000,0 0 4px #000}html.axHi #game canvas{filter:contrast(1.22) saturate(1.1)}
 html.axPal1 #game canvas{filter:url(#axF1)}html.axPal2 #game canvas{filter:url(#axF2)}html.axPal3 #game canvas{filter:url(#axF3)}
 html.axHi.axPal1 #game canvas{filter:url(#axF1) contrast(1.22)}html.axHi.axPal2 #game canvas{filter:url(#axF2) contrast(1.22)}html.axHi.axPal3 #game canvas{filter:url(#axF3) contrast(1.22)}
@@ -630,10 +642,10 @@ html.axLeft #axTeam,html.axLeft #axHop{}
     <p class="pitch">Baird Brawl Inc. is a Fortune 500 skyscraper of ordinary employees and y&#333;kai. Walk the floor, pick a door, build your hit. Every hit deals base damage plus a % bonus.</p>
     <details class="guide" id="howGuide"><summary>How to play: controls and areas</summary>
     <ul class="how">
-      <li><b>Move:</b> drag on the left side, or WASD / arrows.</li>
-      <li><b>Attack:</b> tap ATTACK, or left click, to swing. In The Plunge, in the air, it shoots down.</li>
-      <li><b>Shoot:</b> hold ATTACK to shoot the way you face; drag off the button to aim. On PC, hold right click to aim and left click to shoot. Walking never shoots. When the magazine runs dry, or you stop shooting for 1 second, it reloads all at once in 1.5 seconds. Each sword hit does 20% of the reload.</li>
-      <li><b>Dash:</b> DASH, or Shift. You can't be hit mid-dash. On PC, Space hops, and landing on a foe stomps it. Change PC keys in Settings.</li>
+      <li><b>Move:</b> drag on the left side. <span id="howMove"></span></li>
+      <li><b>Attack:</b> tap ATTACK to swing. <span id="howMelee"></span> In The Plunge, airborne attacks shoot down.</li>
+      <li><b>Shoot:</b> hold ATTACK and drag to aim. <span id="howShoot"></span> After an empty magazine or a second without firing, reloading takes 1.5 seconds. Each sword hit completes 20% of the reload.</li>
+      <li><b>Dash:</b> tap DASH to dodge. <span id="howDash"></span> Landing on a foe stomps it. Change PC controls in Settings.</li>
       <li id="howAreas"><b>Areas:</b> pick a door at each crossroads. Each area has 3 to 5 rooms and a boss. Play alone or with up to 3 friends.</li>
     </ul>
     </details>
@@ -8263,8 +8275,8 @@ function kbLoad() {
   let s = null; try { s = JSON.parse(localStorage.getItem('bbi_keys') || 'null'); } catch (e) { /* storage blocked */ }
   for (const a in KB_DEF) KB[a] = s && Array.isArray(s[a]) && s[a].length === 2 ? s[a].map(v => typeof v === 'string' ? v : '') : KB_DEF[a].slice();
 }
-function kbSave() { try { localStorage.setItem('bbi_keys', JSON.stringify(KB)); } catch (e) { /* storage blocked */ } }
-kbLoad();
+function kbSave() { kbGuide(); try { localStorage.setItem('bbi_keys', JSON.stringify(KB)); } catch (e) { /* storage blocked */ } }
+kbLoad(); kbGuide();
 function kbHas(a, code) { return !!code && KB[a].indexOf(code) >= 0; }
 function kbAny(code) { for (const a in KB) if (kbHas(a, code)) return true; return false; }
 function kbDown(a) { return KB[a].some(k => k && keys[k]); }
@@ -24057,15 +24069,27 @@ function wgTake(ids) {
 }
 function wgDecline() { if (!g.wgOffer) return; g.wgOffer = null; if (g.mode === 'play' && !g.ui) showScreen(null); }
 /* the Room ends: each hero's Wager on it settles once, into that hero's own wallet */
-function wgRoomEnd(won) {
+function wgRoomEnd(won, players) {
   const k = wgKey();
-  for (const pl of g.ps) {
+  if (!players) {
+    players = g.ps;
+    // Go on can finish the room while a staker is detached, even without a retry checkpoint.
+    // Settle just this room's stakes now so next room's wgVoid cannot refund a loss.
+    const rs = window.__RS;
+    if (g.axR && !g.pvp && !versus && rs && rs.on && !rs.mw) {
+      for (const slot of rs.gx || []) {
+        const q = slot && slot.p2;
+        if (q && q.wg && q.wg.on && q.wg.on.k === k && !players.includes(q)) players = players.concat(q);
+      }
+    }
+  }
+  for (const pl of players) {
     if (!pl.wg || !pl.wg.on) continue;
     const r = OptionalRisk.settle(pl.wg, { k, won: !!won, hits: pl.rkHits | 0, time: g.roomT, env: g.rkEnv | 0 });
     if (!r.settled) continue;
     pl.wg = r.state;
     if (r.pay) walletAdd(pl, r.pay);
-    (g.wgLog || (g.wgLog = [])).push({ k, who: g.ps.indexOf(pl), res: r.results.map(x => x.id + (x.ok ? ':won' : ':lost')), pay: r.pay });
+    (g.wgLog || (g.wgLog = [])).push({ k, who: players.indexOf(pl), res: r.results.map(x => x.id + (x.ok ? ':won' : ':lost')), pay: r.pay });
     pop('WAGER ' + r.results.map(x => x.name.toUpperCase() + (x.ok ? ' WON' : ' LOST')).join(' · ') + (r.pay ? ' +' + r.pay + 'g' : ''), pl.x, (g.view === 'side' ? pl.y : 0) + 2.6, g.view === 'side' ? 0.5 : pl.z, r.pay ? 'gold' : 'word');
   }
 }
@@ -26675,16 +26699,18 @@ function pvpHurt(b, dmg, kx, kz, x, away) {
   let d = 0;
   const landed = withP(b, () => {
     if (direct && hasInsp('feet') && PR() < (shot ? 0.2 : 0.1)) { b.iframe = 0.4; pop('DODGE', b.x, (g.view === 'side' ? b.y : 0) + 1.7, g.view === 'side' ? 0.5 : b.z, 'shade'); return false; }
-    d = lastBreath(Math.max(1, Math.round(dmg * takeMul2() * (lv('glass') ? 1.25 : 1))));
+    const raw = Math.max(1, Math.round(dmg * takeMul2() * (lv('glass') ? 1.25 : 1)));
+    d = lastBreath(Math.max(1, axPersonalDamage(b, raw)));
     if (hasMast('angel') && b.hp - d <= 0 && b.angelK !== (g.roomN | 0)) { b.angelK = g.roomN | 0; d = Math.max(0, b.hp - 1); pop('GUARDIAN ANGEL', b.x, (g.view === 'side' ? b.y : 0) + 2.1, g.view === 'side' ? 0.5 : b.z, 'heal'); }
     b.hp = Math.max(0, b.hp - d);
-    if (direct) { b.iframe = shot ? 0.14 : 0.21; gotHit(); }
+    if (direct) { b.iframe = (shot ? 0.14 : 0.21) * (b.ax ? b.ax.gr : 1); gotHit(); }
     return true;
   });
   if (!landed) return false;
   PVP_LAST = d;
   if (direct) {
-    b.kvx += kx || 0; b.kvz += kz || 0; if (g.mwAq === 'hit') mwEarnHit(a);   // Audit 2 03.32: Earn on Hit counts direct hits
+    const kn = b.ax ? b.ax.kn : 1;
+    b.kvx += (kx || 0) * kn; b.kvz += (kz || 0) * kn; if (g.mwAq === 'hit') mwEarnHit(a);   // Audit 2 03.32: Earn on Hit counts direct hits
     const sv = g.view === 'side'; burst(b.x, sv ? b.y + 0.6 : 0.65, sv ? 0.3 : b.z, 8, x.crit ? 0xffdd44 : 0xff6756, 4, 0.14); shake(x.fin ? 0.18 : 0.06);
   }
   g.mwPvp = (g.mwPvp | 0) + d;   /* hero-on-hero damage in this run (campaign PvP) */
@@ -27359,7 +27385,7 @@ function pfSections() {
     .concat(Personnel.accEntries(P, st));
   S.reviews = pfReviews();
   const L = P.learned || {};
-  S.manual = [E('Moving and fighting', 'Drag or WASD to move, ATTACK to swing, hold to shoot, DASH to dodge.', 'public', true)]
+  S.manual = [E('Moving and fighting', 'Drag to move, ATTACK to swing, hold to shoot, DASH to dodge. PC movement · ' + kbMoveNames() + '.', 'public', true)]
     .concat(Personnel.TEMPERS.map(t => E(Personnel.TEMPER[t].label, 'Tell: ' + Personnel.TEMPER[t].tell + '.', 'classified', !!L[t], 'Not everything in the office is furniture.')))
     .concat([E('Disguised employees', 'Tell: ' + Personnel.DISGUISE.tell + '. Walk up to them once the Room is won.', 'classified', P.unm > 0, 'Some staff are not what their badge says.'),
       E('Cold spots', 'Tell: ' + Personnel.SPIRIT.tell + '.', 'redacted', P.spirit > 0),
@@ -29419,6 +29445,13 @@ function axAsk(from, to, k, v, t) {
   if (!to) { axPop(from, 'NO TEAMMATE FREE', 'hurt'); sfx('nope'); return; }
   if (to.axAsk) { axPop(from, 'THEY ARE ANSWERING SOMEONE', 'word'); return; }
   const A = { k, f: voteId(from), v: v === undefined ? 0 : v, t: t || AT.askT };
+  if (k === 'gift') {
+    if (!axRules().team || g.axGo || g.trans > 0) return;
+    if (v !== 90) {
+      A.item = axGiftItem(from, v);
+      if (!A.item) return;
+    }
+  }
   const yes = to.bot || ((k === 'ride' || k === 'carry' || k === 'hand') && to.ax && to.ax.cy && (to.bud === undefined || to.bud === A.f)) || (k === 'pull' && to.ax && to.ax.pl === 2);
   if (yes) { axYes(to, A); return; }
   if (k === 'pull' && to.ax && to.ax.pl === 0) { axPop(from, axWho(to) + ' SAID NO PULLS', 'word'); return; }
@@ -29426,7 +29459,7 @@ function axAsk(from, to, k, v, t) {
 }
 const AX_ASK = {
   ride: w => w + ' WANTS TO RIDE WITH YOU', carry: w => w + ' OFFERS YOU A RIDE', hand: w => w + ' WANTS TO HOLD YOUR HAND', pull: w => w + ' WANTS TO PULL YOU OUT',
-  gift: (w, A) => w + ' OFFERS YOU ' + (A.v === 90 ? '10 GOLD' : 'A CHARM')
+  gift: (w, A) => w + ' OFFERS YOU ' + (A.v === 90 ? '10 GOLD' : CH[A.item].name.toUpperCase())
 };
 function axYes(p, A) {
   const f = axSeat(A.f); if (!f || f === p) return;
@@ -29434,7 +29467,7 @@ function axYes(p, A) {
   else if (A.k === 'carry') axRide(p, f);
   else if (A.k === 'hand') { if (axRules().pig && axUp(f) && axUp(p) && !f.rideOn && !p.rideOn && p.hand !== f) { f.hand = p; axPop(f, 'HOLDING HANDS', 'heal', 2.1); } }
   else if (A.k === 'pull') axPull(f, p);
-  else if (A.k === 'gift') axGift(f, p, A.v);
+  else if (A.k === 'gift') axGift(f, p, A.v, A.item);
 }
 /* why a move can't be made now, or '' */
 function axMoveNo(p) { const A = g.ad || {}; return !axIn() || g.trans > 0 || g.countT > 0 ? 'NOT NOW' : p.rideOn || p.hand ? 'LET GO FIRST' : A.relic && A.relic.st === 1 && g.ps[A.relic.k] === p ? 'NOT WITH THE RELIC' : A.shaft && !A.fin ? 'NOT WHILE FALLING' : ''; }
@@ -29450,10 +29483,15 @@ function axTele(p) {
   burst(p.x, 0.6, p.z, 12, 0x9ffcff, 4, 0.12); axPut(p, at[0], at[1], b); C.tele = AT.teleCd; p.iframe = Math.max(p.iframe || 0, 0.3); axPop(p, 'CAUGHT UP', 'heal'); sfx('dash');
 }
 /* a gift moves once: it leaves the giver only in the same step the other one takes it */
-function axGift(f, p, v) {
-  if (g.pvp || f.dead || p.dead) return;
+function axGiftItem(f, v) {
+  return withP(f, () => Number.isInteger(v) && v >= 0 && v < SLOTS && !mysHeld().includes(v) && CH[g.charms[v]] ? g.charms[v] : null);
+}
+function axGift(f, p, v, offered) {
+  if (!axMany() || !axRules().team || g.axGo || g.trans > 0 || f.dead || p.dead) return;
   if (v === 90) { if (walletOf(f) < 10) { axPop(f, 'NOT ENOUGH GOLD', 'hurt'); return; } walletAdd(f, -10); walletAdd(p, 10); axCredit(f, 'GAVE 10 GOLD TO', p); sfx('coin'); return; }
-  const id = withP(f, () => (v >= 0 && v < SLOTS && mysHeld().indexOf(v) < 0 ? g.charms[v] : null)); if (!id) return;
+  const id = axGiftItem(f, v);
+  if (!id || id !== offered) { axPop(f, 'GIFT CHANGED', 'word'); return; }
+  if (withP(p, () => hasCharm(id))) { axPop(f, axWho(p) + ' ALREADY HAS IT', 'word'); return; }
   const room = withP(p, () => { const h = mysHeld(); for (let i = 0; i < SLOTS; i++) if (!g.charms[i] && h.indexOf(i) < 0) return i; return -1; });
   if (room < 0) { axPop(f, axWho(p) + ' HAS NO FREE SLOT', 'word'); return; }
   withP(f, () => { g.charms[v] = null; }); withP(p, () => { g.charms[room] = id; });
@@ -29472,6 +29510,9 @@ function axTake(p, dmg) {
   if (S) { if (S.t > g.t && S.hp > 0) { const k = Math.min(S.hp, dmg); S.hp -= k; dmg -= k; axPop(p, 'SHIELD', 'tide', 2.0); if (S.hp <= 0) p.axSh = null; if (dmg <= 0) return 0; } else p.axSh = null; }
   const G = p.grd;
   if (G) { if (!axUp(G) || G === p) { if (!G || G.dead) p.grd = null; } else if (G.hp > 1 && axDist(G, p) < 9) { const k = Math.min(Math.round(dmg * AT.guard), Math.ceil(G.hp) - 1); if (k > 0) { G.hp -= k; dmg -= k; axPop(G, '-' + k, 'hurt', 1.6); axPop(p, 'GUARDED', 'tide', 2.1); } } }
+  return axPersonalDamage(p, dmg);
+}
+function axPersonalDamage(p, dmg) {
   if (p.ax && p.ax.dr) dmg = p.ax.dr >= 1 ? 0 : Math.max(1, Math.round(dmg * (1 - p.ax.dr)));
   return dmg;
 }
@@ -29523,18 +29564,30 @@ const AX_G = ['score', 'kills', 'clean', 'goldLog', 'soak', 'adren', 'overheal',
 const AX_P = ['hp', 'maxHp', 'ammo', 'ammoMax', 'dashMax', 'dice', 'firstRoll'];
 const axCopy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 /* a Room's start is its checkpoint. Kept only where the rules can start a Room again */
+function axCheckpointHero(q) {
+  const o = { q, p: {}, b: {} };
+  for (const n of AX_P) o.p[n] = axCopy(q[n]);
+  withP(q, () => { for (const n of BKEYS) o.b[n] = axCopy(g[n]); o.slots = SLOTS; });
+  return o;
+}
 function axCheck(fn, args) {
   const R = g.axR; g.axCk = null; if (!R || g.pvp || versus || (!R.wipe && R.fail !== 1)) return;
   const k = { fn, args: axCopy(args), flow: flowSnap(), g: {}, ps: [], sw: null };
   for (const n of AX_G) k.g[n] = axCopy(g[n]);
   try { k.sw = axCopy(swS); } catch (e) { k.sw = null; }
-  for (const q of g.ps) { const o = { q, p: {}, b: {} }; for (const n of AX_P) o.p[n] = axCopy(q[n]); withP(q, () => { for (const n of BKEYS) o.b[n] = axCopy(g[n]); o.slots = SLOTS; }); k.ps.push(o); }
+  k.ps = g.ps.map(axCheckpointHero);
   g.axCk = k;
 }
 function axRetry(title, sub) {
   const k = g.axCk; if (!k || g.trans > 0 || g.axGo) return false;
-  const lost = new Map(); for (const q of g.ps) lost.set(q, q.wg && q.wg.on ? q.wg.on.stake | 0 : 0);
-  wgRoomEnd(false);   // a Wager on the lost try is lost, whatever comes next
+  // A seat can leave after giving or receiving a gift. Its cached build comes back on rejoin.
+  // Settle active stakes for the exact same set of heroes that will have their wallets restored.
+  const participants = k.ps.map(o => o.q), lost = new Map();
+  for (const q of participants) {
+    q.axAsk = null;
+    if (q.wg && q.wg.on && q.wg.on.k === wgKey()) lost.set(q, q.wg.on.stake | 0);
+  }
+  wgRoomEnd(false, participants);   // a Wager on the lost try is lost, whatever comes next
   g.axGo = true; g.roomDone = true; g.exitOpen = true; g.queue = []; g.axTries = (g.axTries | 0) + 1;
   banner(title, sub, 0, 2.2); sfx('fail');
   startTrans(() => {
@@ -29542,8 +29595,17 @@ function axRetry(title, sub) {
     if (g.area && AREAS[g.area] && AREAS[g.area].leave && k.flow.area !== g.area) AREAS[g.area].leave();
     clearWorld(); flowLoad(k.flow); if (k.sw) swS = axCopy(k.sw);
     for (const n of AX_G) g[n] = axCopy(k.g[n]);
+    for (const o of k.ps) {
+      const q = o.q;
+      if (g.ps.includes(q) || !q.B) continue;
+      // With the last guest gone g.curB is null, so withP would overwrite the host.
+      // Restore the absent seat in place. Only rejoin can make it active again.
+      for (const n of AX_P) if (o.p[n] !== undefined) q[n] = axCopy(o.p[n]);
+      Object.assign(q.B, axCopy(o.b), { slots: o.slots, gold: Math.max(0, (o.b.gold | 0) - (lost.get(q) || 0)) });
+    }
     for (const q of g.ps) {
       const o = k.ps.find(x => x.q === q), away = q.ln && q.ln.k === 'away';
+      q.axAsk = null;
       axRideEnd(q, true); axHandEnd(q); q.dead = false; q.down = false; q.ln = null; q.axSh = null; q.lnN = undefined; q.dashCharges = q.dashMax; q.crBurn = q.crStun = q.crOil = 0;
       if (o) {
         for (const n of AX_P) if (o.p[n] !== undefined) q[n] = axCopy(o.p[n]);
@@ -29883,7 +29945,7 @@ function axPick(me, far, dir) {
   AXL.tgt = best ? best.id : null; return best;
 }
 function axFocus(me) { const b = axMyBud(me); if (!b) return null; let o = null, bd = 6; for (const e of g.enemies) { if (!axLegal(e)) continue; const d = Math.hypot(e.x - b.x, e.z - b.z) + Math.abs(angDiff(Math.atan2(e.x - b.x, e.z - b.z), b.face)) * 1.5; if (d < bd) { bd = d; o = e; } } return o; }
-function axMyBud(me) { return me && g.ps.length > 1 ? axBud(me) : null; }
+function axMyBud(me) { return me && axMany() ? axBud(me) : null; }
 
 /* ----- the step: presses in, presses out ----- */
 function axControls(c, dt) {
@@ -29896,7 +29958,8 @@ function axControls(c, dt) {
   if (me.ln) { if (AXL.scanOut) { c.atkEdge = c.dash = false; } return c; }
   /* ways to press ATTACK */
   if (E.hold === 1) { if (c.atkEdge) AXL.tog = !AXL.tog; if (AXL.tog && g.scene !== 'hub') { if (!c.atkEdge) c.atkHeld = true; if (g.roomDone) AXL.tog = false; } }
-  else if (E.hold === 2 && g.scene !== 'hub' && !g.roomDone && g.enemies.length) c.atkHeld = true;
+  else if (E.hold === 2 && g.scene !== 'hub' && !g.roomDone && g.enemies.length &&
+           !(g.scene === 'area' && g.area === 'crucible' && g.areaRoom === 1 && !g.mini)) c.atkHeld = true;
   if (g.view === 'side') return c;
   axVel();
   const fn = () => {
@@ -30173,8 +30236,9 @@ const AXZ = {
   },
   crucible: {
     ground(x, z) { const f = AREAS.crucible.axTile; if (!f) return 0; const t = f(x, z); return t === 'pit' ? 2 : t === 'fire' || t === 'live' || t === 'crack' ? 1 : 0; },
-    /* the trap Room counts only foes the Room itself beats: a blow is for lining one up, never for finishing it */
-    legal(e) { if (g.areaRoom !== 1 || g.mini) return undefined; const k = this.push(e); return !!k && (k.d > 0.2 || e.hp > 12); },
+    /* Only environmental kills count here. A crit, chain or splash can kill even a healthy target.
+       Leave normal strikes to the player. The dash shove in act() lines up hazards independently. */
+    legal() { if (g.areaRoom === 1 && !g.mini) return false; },
     push(e) { const me = g.me || g.p, dx = e.x - me.x, dz = e.z - me.z, d = Math.hypot(dx, dz) || 1, f = AREAS.crucible.axTile; if (!f) return null; for (let k = 0.5; k <= 2.6; k += 0.35) { const t = f(e.x + dx / d * k, e.z + dz / d * k); if (t === 'pit' || t === 'fire' || t === 'live') return { t, d: k }; } return null; },
     /* nests shrug off the sword: tip a brazier, roll a barrel at one, or knock a burning foe into one */
     nests(me) {
@@ -30204,7 +30268,9 @@ const AXZ = {
     act(me, c, dt, E, own, man) {   // lined up: a dash knocks a foe into the pit, a barrel at the wall
       if (g.areaRoom === 0 && E.atk && !own.atk && !c.atkHeld && !c.atkEdge && me.dashT <= 0) { let t = null, bd = 1.5; for (const pr of g.props) { if (pr.dead || !pr.data || (pr.data.cr !== 'brazier' && pr.data.cr !== 'nest')) continue; const d = Math.hypot(pr.x - me.x, pr.z - me.z) - (pr.data.cr === 'brazier' ? 0.8 : 0); if (d < bd) { bd = d; t = pr; } } if (t) { const d = Math.hypot(t.x - me.x, t.z - me.z) || 1; c.atkHeld = true; c.aim = true; c.ax = (t.x - me.x) / d; c.az = (t.z - me.z) / d; } }   // tip it, or chip at a nest you stand by
       if (own.dash || me.dashT > 0 || me.dashCharges <= 0 || !E.atk || g.t - (AXL.pushAt || -9) < 0.8) return; let q = null;
-      if (g.areaRoom === 1) q = g.enemies.find(e => !e.dead && !(e.spawnT > 0) && !e.heavy && !e.noShove && Math.hypot(e.x - me.x, e.z - me.z) < 1.9 && this.push(e));
+      if (g.areaRoom === 1 && !g.mini && !own.atk && !own.shoot && !own.aim && !c.dash &&
+          !lv('step') && !lv('bdash') && !lv('trail') && !synDash() && !(me.redUntil > g.t && me.redBank))
+        q = g.enemies.find(e => !e.dead && !e.off && !(e.spawnT > 0) && !e.heavy && !e.noShove && Math.hypot(e.x - me.x, e.z - me.z) < 1.9 && this.push(e));
       else if (g.areaRoom === 0) { const N = (g.ad.nests || []).filter(o => !o.dead); q = g.props.find(pr => { if (pr.dead || !pr.data || (pr.data.cr !== 'barrel' && pr.data.cr !== 'oilbarrel') || Math.hypot(pr.x - me.x, pr.z - me.z) > 1.35) return false; const a = Math.atan2(pr.x - me.x, pr.z - me.z); return N.some(n => Math.abs(angDiff(a, Math.atan2(n.x - pr.x, n.z - pr.z))) < 0.3); }); }
       else if (g.areaRoom === 2 && !g.ad.exitOpen && g.ad.exitWall) { const w = g.ad.exitWall; q = g.props.find(pr => !pr.dead && pr.data && (pr.data.cr === 'barrel' || pr.data.cr === 'oilbarrel') && Math.hypot(pr.x - me.x, pr.z - me.z) < 1.35 && Math.abs(angDiff(Math.atan2(pr.x - me.x, pr.z - me.z), Math.atan2(w.x - pr.x, w.z - pr.z))) < 0.3); }
       if (!q) return; const a = Math.atan2(q.x - me.x, q.z - me.z); if (axLanding(me, a, 0.01, null, 1.2) === null && g.areaRoom === 1) return;
@@ -30290,9 +30356,21 @@ const AXZ = {
 
 /* ----- noticing trouble, for a private suggestion (section 7), and catching up on your own ----- */
 function axWatch(me, c, dt) {
-  const S = AXL.stat, hp = me.hp, room = (g.roomN | 0) + ':' + g.scene;
-  if (S.room !== room) { S.room = room; S.hp = hp; S.lost = g.roomsLost; }
-  if (AXL.eff.catch && axMany() && axIn() && !me.ln && !me.rideOn && !g.roomDone && (g.axR && g.axR.pig)) { const b = axMyBud(me); AXL.farT = b && axDist(b, me) > AT.teleFar + 2 ? AXL.farT + dt : 0; if (AXL.farT > 2.5) { AXL.farT = -4; axSend(AXO.tele, 1); } }
+  const S = AXL.stat, room = (g.roomN | 0) + ':' + g.scene;
+  if (S.room !== room || S.hero !== me) {
+    S.room = room; S.hero = me; S.hp = me.hp; S.lost = g.roomsLost;
+    AXL.farT = 0; S.separated = false; S.buddy = null;
+  }
+  const b = axMany() && axUp(me) && !me.ln && !g.roomDone && !axMoveNo(me) && axRules().pig && axMyBud(me);
+  if (!b || b !== S.buddy) { AXL.farT = 0; S.separated = false; S.buddy = b; }
+  if (!b) return;
+  const d = axDist(b, me);
+  if (d <= AT.teleFar) S.separated = false;
+  if (d <= AT.teleFar + 2) { AXL.farT = 0; return; }
+  AXL.farT += dt;
+  if (AXL.farT <= 2.5) return;
+  if (AXL.eff.catch) { AXL.farT = -4; axSend(AXO.tele, 1); }
+  else if (!S.separated) { S.separated = true; axNote('lost'); }
 }
 /* one difficulty seen: maybe a suggestion, which only ever shows on this screen */
 function axNote(id) {
@@ -30374,7 +30452,7 @@ function axHurtAt(p, x, z, shot) {   // what just hit a hero; only this phone's 
 /* ----- the settings screen ----- */
 const AXS = { tab: 'help', from: 'title', msg: '' };
 function axOpen(from, tab) { AXS.from = from || 'title'; AXS.tab = tab || 'help'; AXS.msg = ''; axRender(); showScreen('assist'); const p = $('assist').querySelector('.panel'); if (p) p.scrollTop = 0; $('assist').scrollTop = 0; }
-function axApplyMine() { axSaveMine(); AXL.effK = ''; axEff(); if (g.mode === 'play' || g.mode === 'pause') axSoloSync(); }
+function axApplyMine() { axSaveMine(); AXL.effK = ''; axEff(); axPadSync(); if (g.mode === 'play' || g.mode === 'pause') axSoloSync(); }
 function axPreset(id) { AXL.save.prev = AssistRules.clean(AXL.save.cur); const n = AssistRules.preset(id); for (const s of AssistRules.SET) if (s.group === 'input') n[s.k] = AXL.save.cur[s.k]; AXL.save.cur = AssistRules.clean(n); if (id === 'full' && !AXL.save.soloSet && !AXL.save.party.solo) AXL.save.party = AssistRules.party(Object.assign({}, AXL.save.party, { solo: 1 })); axApplyMine(); }   // Full Assist brings solo recovery with it, until the player chooses otherwise
 function axSet(k, i) { AXL.save.prev = AssistRules.clean(AXL.save.cur); AXL.save.cur = AssistRules.clean(Object.assign({}, AXL.save.cur, { [k]: i })); axApplyMine(); }
 function axUndo() { const a = AXL.save.prev; if (!a) return false; AXL.save.prev = AssistRules.clean(AXL.save.cur); AXL.save.cur = AssistRules.clean(a); axApplyMine(); return true; }
@@ -30414,7 +30492,7 @@ function axRender(focus) {
     if (!guest) for (const s of AssistRules.PARTY) axRow(box, s.n, s.d, s.o, P[s.k], i => axParty(s.k, i));
     else { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.textContent = 'Ask the host for more time'; b.addEventListener('click', () => { axSend(AXO.wish, 1); AXS.msg = 'Your host sees that you asked.'; axRender(); }); box.appendChild(b); }
   } else if (AXS.tab === 'match') {
-    axHead(box, 'Player against player', 'The host of a match picks one rule for everyone in it, and the lobby shows it before you start. Text, colors, sound and button choices are always yours.');
+    axHead(box, 'Player against player', 'The host of a match picks one rule for everyone in it, and the lobby shows it before you start. Text, colors, sound and button choices are always yours. Damage protection leaves at least 1 damage from a rival hit.');
     AssistRules.POLICY.forEach((q, i) => axRow(box, q.n, q.d, [AXL.pol.id === i ? 'Chosen' : 'Choose'], AXL.pol.id === i ? 0 : -1, () => axPol({ id: i, mask: i === 1 ? 3 : 0 })));
     if (AXL.pol.id === 1) for (const G of AssistRules.POLICY_GROUPS) axRow(box, G.n, '', ['Not allowed', 'Allowed'], AXL.pol.mask & G.bit ? 1 : 0, i => axPol({ id: 1, mask: i ? AXL.pol.mask | G.bit : AXL.pol.mask & ~G.bit }));
   } else {
@@ -30650,7 +30728,7 @@ function axDrawBar(wall, me) {
   const E = AXL.eff, sw = E.inp === 3, play = g.mode === 'play' && !g.ui, bar = $('axBar'), many = axMany(), R = axRules(), team = many && (R.lan || R.pig || R.team);
   $('axTeam').classList.toggle('on', play && !!team && !me.ln && !sw); $('axHop').classList.toggle('on', play && !!ACC.hopB);
   if (AXV.pBtn !== LAY.attack.x + ',' + LAY.attack.y + ',' + LAY.attack.r) { AXV.pBtn = LAY.attack.x + ',' + LAY.attack.y + ',' + LAY.attack.r; const t = $('axTeam').style, h = $('axHop').style, up = ACC.shootB ? LAY.shoot.y - LAY.shoot.r : LAY.attack.y - LAY.attack.r; t.left = LAY.attack.x - 32 + 'px'; t.top = up - 54 + 'px'; h.left = LAY.dash.x - 28 + 'px'; h.top = LAY.dash.y - LAY.dash.r - 66 + 'px'; }
-  const A = me.axAsk, ak = $('axAsk'); if (A && play) { const f = axSeat(A.f), k = A.k + A.f + Math.ceil(A.t); if (f && AXV.askK !== k) { AXV.askK = k; ak.innerHTML = ''; const p = document.createElement('p'); p.textContent = AX_ASK[A.k](axWho(f), A) + ' (' + Math.ceil(A.t) + ')'; ak.appendChild(p); if (!sw) { ak.appendChild(axB('Yes', true, () => axSend(AXO.answer, 1))); ak.appendChild(axB('Not now', false, () => axSend(AXO.answer, 0))); } } ak.classList.add('on'); } else { ak.classList.remove('on'); AXV.askK = ''; }
+  const A = me.axAsk, ak = $('axAsk'); if (A && play) { const f = axSeat(A.f), k = [A.k, A.f, A.v, A.item, Math.ceil(A.t)].join(':'); if (f && AXV.askK !== k) { AXV.askK = k; ak.innerHTML = ''; const p = document.createElement('p'); p.textContent = AX_ASK[A.k](axWho(f), A) + ' (' + Math.ceil(A.t) + ')'; ak.appendChild(p); if (!sw) { ak.appendChild(axB('Yes', true, () => axSend(AXO.answer, 1))); ak.appendChild(axB('Not now', false, () => axSend(AXO.answer, 0))); } } ak.classList.add('on'); } else { ak.classList.remove('on'); AXV.askK = ''; }
   const show = play && (sw || me.ln || AXV.panel || me.rideOn || ((E.inp === 1 || ACC.simple) && (axDoors().length > 1 || (g.scene === 'area' && g.area === 'trials' && g.ad.st === 'choose'))));
   bar.classList.toggle('on', !!show); if (!show) { AXV.listK = ''; AXV.scanL = null; return; }
   const L = withP(me, () => axActs(me, sw)); AXV.scanL = L; const k = L.map(a => a.n).join('|') + sw;
@@ -30658,6 +30736,11 @@ function axDrawBar(wall, me) {
   if (sw && L.length) { const st = AssistRules.val(AXL.save.cur, 'scan') * 1000; if (wall - AXV.scanT > st) { AXV.scanT = wall; AXV.scanI = (AXV.scanI + 1) % L.length; axSpeak(L[AXV.scanI].n, true); } [...bar.children].forEach((b, i) => b.classList.toggle('axF', i === AXV.scanI)); const f = bar.children[AXV.scanI]; if (f && AXV.scanV !== f) { AXV.scanV = f; f.scrollIntoView && f.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
 }
 /* the menu pad: one thumb, for players on touch who steer menus with the stick */
+function axPadSync() {
+  const on = axNavOn() && AXL.save.cur.inp !== 3 && HTML.classList.contains('touch') && !!document.querySelector('.screen:not(.hidden)');
+  $('axPad').classList.toggle('on', on);
+  HTML.classList.toggle('axDock', on);
+}
 function axPadInit() {
   const p = $('axPad'); if (!p) return; const at = e => { const r = p.getBoundingClientRect(); AXV.pad = { x: clamp((e.clientX - (r.left + r.right) / 2) / (r.width * 0.32), -1, 1), y: clamp((e.clientY - (r.top + r.bottom) / 2) / (r.height * 0.32), -1, 1) }; p.firstChild.style.transform = 'translate(' + AXV.pad.x * 22 + 'px,' + AXV.pad.y * 22 + 'px)'; };
   p.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); p.setPointerCapture(e.pointerId); at(e); }); p.addEventListener('pointermove', e => { if (AXV.pad) { e.preventDefault(); at(e); } }); for (const n of ['pointerup', 'pointercancel']) p.addEventListener(n, () => { AXV.pad = null; p.firstChild.style.transform = ''; });
@@ -30665,7 +30748,9 @@ function axPadInit() {
   for (const b of $('axTabs').children) b.addEventListener('click', () => { AXS.tab = b.dataset.t; AXS.msg = ''; axRender(); });
   $('axDone').addEventListener('click', () => { if (AXS.from === 'lobby' && window.__NET && window.__NET.axShare) try { window.__NET.axShare(); } catch (e) { /* no room */ } showScreen(AXS.from); });
   $('axBtn1').addEventListener('click', () => axOpen('title')); $('axBtn2').addEventListener('click', () => axOpen('pause')); $('axBtn3').addEventListener('click', () => axOpen('workshop')); $('axBtn4').addEventListener('click', () => axOpen('settings', 'look'));
-  const o = new MutationObserver(() => { const s = [...document.querySelectorAll('.screen')].some(q => !q.classList.contains('hidden')); $('axPad').classList.toggle('on', s && axNavOn() && AXL.save.cur.inp !== 3 && HTML.classList.contains('touch')); }); document.querySelectorAll('.screen').forEach(s => o.observe(s, { attributes: true, attributeFilter: ['class'] }));
+  const o = new MutationObserver(axPadSync);
+  document.querySelectorAll('.screen').forEach(s => o.observe(s, { attributes: true, attributeFilter: ['class'] }));
+  axPadSync();
   accApply();
 }
 /* ================= NET: two-player co-op over the artifact's live room, or peer to peer (PeerJS) outside Claude =================
@@ -34524,7 +34609,9 @@ const NET = (function () {
   /* plain `let` variables that are game state (each as get and set) */
   const RB_LETS = [
     [() => envN, v => { envN = v; }], [() => hurtSrc, v => { hurtSrc = v; }], [() => SLOTS, v => { SLOTS = v; }],
-    [() => W, v => { W = v; }], [() => D, v => { D = v; }], [() => swS, v => { swS = v; }]
+    [() => W, v => { W = v; }], [() => D, v => { D = v; }], [() => swS, v => { swS = v; }],
+    // A replayed rescue must query the saved room's floor, even after the next room has been built.
+    [() => floorCarve, v => { floorCarve = v; }]
   ].concat(RB_XLETS);
   /* objects outside g that hold game state */
   function rbRoots() { const r = [g, RW, RP, DRB, DRG, bh_deck, PLAT]; if (RB.pi) r.push(PLAT_IN); return r.concat(RB_EXTRA); }
@@ -35067,6 +35154,12 @@ const NET = (function () {
     const miss = Math.max(0, (g.roomsWon | 0) - (o.rw | 0));
     if (p2.nx && miss) p2.nx.gq = (Array.isArray(p2.nx.gq) ? p2.nx.gq : []).concat(new Array(Math.min(8, miss)).fill('bless'));
     g.ps.push(p2); sl.pl = p2; sl.want = false; RS.gs[k] = sl;
+    // A returning guest may have been absent when this room started. Capture its own
+    // baseline once, before it can trade. Never replace an earlier pre-gift checkpoint.
+    const ck = g.axCk;
+    if (ck && axIn() && !g.roomDone && !ck.ps.some(o => o.q === p2)) {
+      g.axCk = Object.assign({}, ck, { ps: ck.ps.concat(axCheckpointHero(p2)) });
+    }
     if (!HS[k]) HS[k] = buildH2(k);
     _banner('FRIEND BACK', 'The ' + GCOL[k].n + ' player is back.', 0, 2.6);
   }
@@ -37785,7 +37878,7 @@ const NET = (function () {
   /* assists in the lobby: the group's rules (or a match's) in plain words, before anyone starts, and the way to your own help */
   function axLobby(box, host) {
     const pvp = host ? !!mwPickM() : !!RS.hostMw, P = host ? AXL.save.party : RS.hostAx || AssistRules.party(null), d = document.createElement('div'); d.id = 'axLobby';
-    if (pvp) d.appendChild(mk('p', 'small', 'Help in this match. ' + AssistRules.policyText(host ? AXL.pol : RS.hostAp)));
+    if (pvp) d.appendChild(mk('p', 'small', 'Help in this match. ' + AssistRules.policyText(host ? AXL.pol : RS.hostAp) + ((host ? AXL.pol : RS.hostAp)?.mask & 8 ? '. Rival hits still deal at least 1 damage through protection.' : '')));
     else for (const t of AssistRules.rulesText(P, true)) d.appendChild(mk('p', 'small', t + '.'));
     d.appendChild(mkBtn('My help (only you see it)', 'ghost', () => axOpen('lobby', 'help')));
     if (host) d.appendChild(mkBtn(pvp ? 'Change the match\'s help rules' : 'Change the group\'s rules', 'ghost', () => axOpen('lobby', pvp ? 'match' : 'group')));
@@ -40512,6 +40605,22 @@ function kbLabel(k) {
   if (/^Digit\d$/.test(k)) return k.slice(5);
   if (/^Numpad/.test(k)) return 'Num ' + k.slice(6);
   return k;
+}
+function kbNames(codes) {
+  return [...new Set(codes.filter(Boolean).map(kbLabel))].join(' or ') || 'Unassigned';
+}
+function kbMoveNames() {
+  const dirs = ['up', 'left', 'down', 'right'];
+  if (dirs.every(k => KB[k].every((v, i) => v === KB_DEF[k][i]))) return 'WASD or arrows';
+  return dirs.map(k => k + ' ' + kbNames(KB[k])).join(', ');
+}
+function kbGuide() {
+  $('howMove').textContent = 'PC · ' + kbMoveNames() + '.';
+  $('howMelee').textContent = 'PC · ' + kbNames(KB.melee) + '.';
+  const aim = KB.aim.some(Boolean), shots = KB.shoot.filter(k => k && (aim || !KB.melee.includes(k)));
+  const names = shots.map(k => KB.melee.includes(k) ? 'hold Aim + ' + kbLabel(k) : kbLabel(k));
+  $('howShoot').textContent = 'PC · Aim ' + kbNames(KB.aim) + '. Shoot ' + ([...new Set(names)].join(' or ') || 'Unassigned') + '.';
+  $('howDash').textContent = 'PC · Dash ' + kbNames(KB.dash) + '. Jump ' + kbNames(KB.jump) + '.';
 }
 function renderKeys() {
   const box = $('kbList'); box.innerHTML = '';

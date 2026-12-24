@@ -1,0 +1,130 @@
+# Accessibility repair and verification
+
+**December 24, 2026 · Held for review**
+
+Emerald was the sole implementation writer for this pass on `claude/project-thread-7gn16u`. This record covers the candidate in the same tree. Integration and deployment require separate approval. **The remaining reproducible blocker is the Vault guide** in the navigation case below.
+
+| Reference | Identity |
+| --- | --- |
+| Main control | [fb4a675](https://github.com/Skuhm/Baird-Bash-Inc./commit/fb4a675dcd1af26e8139d84936d91a76c21c8e0c) |
+| Original candidate and parent | [77e2c89](https://github.com/Skuhm/Baird-Bash-Inc./commit/77e2c8964e339ba100296171757f71fccc5b6c83), three commits ahead of main |
+| Tested index.html | 2,919,968 bytes, Git blob `4648ffed715335908b1011b3fea4e84851f31bdf` |
+| SHA-256 | `42fb2aa6d799bcc830f0192619ae83e2249d4bf743c830a0d4f7d6ae10cd1b5a` |
+
+Only the game page, focused assist tests and this record changed. No save format changes, artwork, branch restructuring, Stage L8, main reward work or release actions. All saves and rooms used disposable profiles. Local runs used Node 24, jsdom 24, Three r128 and Chromium 143 with software WebGL. The network tests simulate separate pages and packet conditions.
+
+## Findings and evidence
+
+### A17 · Rollback restored the wrong floor
+
+A pre-fix swapped-role co-op run disagreed on three of 20 sampled states. At step 1920 the two clients disagreed on the guest's safe Vault position (`tvSX` and `tvSZ`). Their difference was (+2.818822, −1.290055), exactly one candidate displacement from the safe-spot search. A matching visible player position alone would miss it.
+
+[The replay regression](tests/assist-rollback.cjs) uses seed 1022, shelter at (−15.65, 13.7), a return to play, entry to Crawl and a replay from the same Vault snapshot. The original candidate restored room dimensions and shape while retaining Crawl's floor collision map. The second rescue landed at (−12.831178, 12.409945). Both paths ended at (0, 20.8) with different safe positions and game hashes. This also failed on the intermediate version immediately before the rollback change.
+
+The simulation now restores `floorCarve` alongside the saved width and depth. The replay agrees on the floor object, rescue position, safe coordinates and full hash. The comparison retains both fields. On the final run both hashes were 1352756997. On the original build the two hashes in one run were 1714101889 and 3492579236. Compare hashes within a run. This explains a reproducible mechanism with the exact observed offset. The random packet stream was not captured, so it cannot conclusively identify the cause of that entire run or the two older mismatches reported by the original author. Keep those older observations open and separate from the closed Round 7 work.
+
+[Online checks](tests/assist-online.cjs) now require an actual rider and carrier link, a carrier knockout, release, a full-party wipe, one restart, all wallets and seats, active write monitoring on both pages, and matching sampled states. The test hits all heroes including bots and samples 40 simulation steps after the wipe before later pickups. An earlier test only hit the human seats. Sampling live wallets at 160 steps also counted gold the bots could earn after recovery. Those development runs failed the earlier assertion. A separate pre-fix repeat ended with exit 137 and contributes no pass.
+
+### A12 · Gifts, wagers and progression
+
+On the original candidate a disconnected hero could keep a post-gift build through a retry while the other player reverted. This could duplicate a charm or create 10 gold. Reversing giver and recipient could lose the item. A second case returned a guest's lost 10-gold wager in the next room under Go on.
+
+- Capture each returning guest once if absent at entry. Restore any disconnected builds with the same retry checkpoint as the active players. Settle current-room stakes before restoring wallets, including when the room ends under Go on. Classic rules retain their original settlement path.
+- Bind a charm request to its item and slot, show the item name, check availability and eligibility again, reject duplicate equipment and clear stale requests on retry.
+- [Co-op cases](tests/assist-coop.cjs) exercise two and three seats, gold and charms, sender and recipient departure, repeated acceptance, active stakes, retry and Go on. In the wager fixture 30/30/30 became 20/20/30 and stayed there after both losses. Both stakes settled once. The original build failed the four transfer and two disconnected wager controls.
+- [Two-client Director case](tests/assist-payout.cjs) forces a wipe and a Crucible boss kill with different prior marks. The wipe kept 40/60 shards. Victory persisted 70/80, with the third distinct mark and refund unlock on the host alone. Replaying the boss event twice paid nothing more. The test reads stored account data in two disposable profiles. A separate scripted timeout before the final floor fix gave no victory, mark or boss reward under Go on.
+
+### A06 · Sluice Pits and Chairman
+
+The original Full Assist used a slash on a 1 HP target and a healthy 20.16 HP mite beside a hazard. Both died with zero trap credit. The room's automatic attacks now leave these targets for the hazard. The positioning helper avoids known damage-producing dash combinations and respects deliberate attacks. Both targets survived the automatic 40-step probe. A deliberate slash still killed the weak target. The Sluice Pits walking fixture cleared. This does not establish that every build can clear every layout.
+
+### A03 and A14 · Reward choice, text and controls
+
+- The previous No/Yes correction is retained. A separate push after highlighting No cancels and leaves the inventory unchanged. Returning and holding toward Yes takes one reward.
+- [Layout checks](tests/assist-layout.cjs) use Largest text on Hot Blood at 320×568, 375×667, 390×844, 568×320 and 844×390. The original scroll region overlapped the stick in all five. In the repaired 320×568 view it ends at y436, before the pad at y446. All 11 lines of the family explanation could be brought into view. Short landscape reserves space on the side. Both confirmation targets are reachable.
+- Help uses the current bindings for movement, melee, aim, shooting, dash and jump. Rebinding Jump from Space to Q updated the guide immediately and after reload. A separate browser input probe checked Space and Q in play.
+
+### A15 · Private suggestions
+
+A prolonged eligible separation now counts once. Brief separation and staying apart do not repeatedly trigger prompts. Reuniting and separating again can offer catch-up. The co-op control used two separations over 9 game units, with a reunion below 7 between them. The prompt did not move the player. Accept enabled catch-up and Undo restored the previous setting. The original candidate never offered it.
+
+Six additional isolated checks exercised the fall, projectile, missed swing, missed beat, reward delay and timeout paths through their game handlers. All waited for their thresholds. These used controlled events and elapsed-time fixtures. They do not measure real-world suggestion quality.
+
+### A16 · Invasions and agreed rules
+
+The original one-button buddy input could follow a hostile visitor. Rival hits could also ignore protection allowed by the match. [The invasion regression](tests/assist-invasion.cjs) buys the pass, invades, checks both fighters, retreats and starts a fresh solo run. It uses both visitor roles, Balanced, two Casual masks and Unrestricted. Family actions stay disabled.
+
+In the controlled 100-damage melee case, Balanced and Casual mask 1 took 100 with 0.21 seconds of grace and 10 knockback. Casual mask 8 and Unrestricted with Full Assist took 40 with 0.4725 seconds and 4 knockback. I retained the existing one-point minimum for rival hits after personal protection, including at the maximum setting. The lobby discloses the floor. This preserves competitive elimination and leaves ordinary solo protection intact. The original candidate failed six of these 44 assertions.
+
+### Open · Vault navigation during automatic walking
+
+The final broad solo run passed 68/70. Two unseeded Vault cases (indices 1 and 2) ended at zero HP after 182 and 81 seconds, respectively. An earlier build before the floor rollback fix passed all 70 on a different draw. Neither observation establishes a change in difficulty.
+
+A matched follow-up found an independent routing failure on both the original candidate and this build. Across seeds 1–4, all eight room outcomes matched between builds, seven clears and one timeout each. Selecting the Full Assist preset in the UI logic and applying just its individual settings gave the same result. With seed 1, index 1 cleared in 1,737 steps. In index 2 the guide kept requesting the relic, but the hero remained within roughly one unit of the same position for 193 seconds and the room timed out with 64 HP. The hero oscillated near (3, −17.48) while the relic was near (−12.43, −17.58). This was a guided walk, so it does not establish that manual play is blocked. A short manual direction change cleared the same layout in 3,435 steps (57.25 seconds). The two unseeded deaths were not exact replays of this timeout.
+
+To reproduce, use the [solo test](tests/assist-solo.cjs) walking loop, at 60 simulation steps per second. In a disposable page before startup, freeze `Date.now` at `1766500000000` and initialize the following random stream. Run Vault indices 1 then 2 in the same fresh page, with Full Assist and Just move, drawing every 30 steps and reselecting the goal when absent.
+
+```js
+let seed = 1;
+Math.random = () => {
+  seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+  return seed / 4294967296;
+};
+```
+
+For the positive control, use the second room's zero-based step number. At step 1800 set `input.moveY=1`. At 1864 set it back to zero and set `input.moveX=-1`. At 1930 release movement and continue following the goal. No combat input, health or progress change is needed. Prioritize a narrow pathfinding review before integration. Keep the confirmed No/Yes behavior closed.
+
+### Chairman evidence and limits
+
+In Chromium, a movement-key driver following the game's goals cleared all four practice phases in 63.58 simulation seconds with 92 HP remaining. The trace included all eight zone mechanics, shield and open states, and no page errors. Separate movement-axis practice controls for seeds 1–3 reached all four phases and won without direct attack, shot, dash or jump inputs.
+
+A deliberately short simulated campaign fixture entered the Chairman fight after settling one Director and granting a generated build of 15 power selections and up to five charms. This was a progression stress case. On seeds 5 and 6 the fight cleared in about 105 and 118 seconds. On seed 4 it ended in defeat during phase 3 at 261 seconds after two recoveries, with about 26,274 of 62,832 boss HP left. Damage was still progressing. The earlier full-run stall remains unverified. No boss tuning changes.
+
+## Final build checks
+
+| Coverage | Result |
+| --- | --- |
+| [Rules](assist-rules.test.cjs) and [Standard](tests/assist-baseline.cjs) | 11/11, 360/360 matched |
+| [Solo](tests/assist-solo.cjs) | 68/70 in broad run. Two Vault losses. Final isolated A06 test 8/8, original candidate 6/8 with both automatic Sluice cases failing. |
+| [Co-op](tests/assist-coop.cjs) | 48/48. Supplementary gift, wager, rejoin and stale request matrix 13/13. |
+| [Online](tests/assist-online.cjs) | 28/28 twice. Zero differing sampled states out of 16 + 18 + 12 and 19 + 18 + 13. No page errors, reported desync or observed writes outside the game step. |
+| [Director payout](tests/assist-payout.cjs) and [rollback](tests/assist-rollback.cjs) | 24 compared states with zero differences, 3 of 206 packets lost. Separate replay hashes agreed, both negative controls failed. |
+| [Assist invasion](tests/assist-invasion.cjs), [invasions](tests/invasions.cjs), [group modes](tests/group-modes.cjs) | 44/44, 66/66, 108/108 |
+| [Network campaigns](tests/matches.cjs) | [Duel](tests/duel.cjs) 43/43, three-way free-for-all 20/20, four-client Teams with separate runs 13/13, [Possession](tests/possession.cjs) 29/29. These selected suites used simulated 60 ms delay, ±12 ms jitter and 2% loss. |
+| [Chromium](tests/assist-layout.cjs) | Five Largest text layouts and Jump remap passed |
+
+The Family sessions used two complete jsdom clients, then swapped assistance roles, then two clients plus two bots, at 70 ms delay, ±15 ms jitter and 2% configured loss. The deterministic probe forces the scenario before random play. The fingerprints are sampled at intervals of 120 frames. Real transport, four independent devices, physical touch, speech, controller, tactile feedback and mixed-skill play remain unverified.
+
+## Regression checks and outstanding controls
+
+- **Standard and saves.** All 360 snapshots matched main across a run and all eight zones. The initial all-at-once process exited 137. Three batches of three completed the same comparisons. A disposable main hub save resumed with matching run ID, room, doors, hero health, ammo, gold, inventory and inspiration in both builds. The candidate selected Standard and Classic. The pre-reload availability flag changed on both reloads. This was one local save state.
+- **Legacy risk.** The unmodified test passed 46/48. Expected Lockdown and ordinary times of 120/150 seconds and four ordinary pillars match 1×. The default 4× profile produced 168/210 seconds and nine pillars. The Review still had zero pillars. With the floor selected explicitly and expectations adjusted only in disposable test copies, both profiles passed 48/48.
+- **Legacy HUD.** The unmodified test passed 9/13. The old 150-second Vault, 130 seconds remaining and 40-second Hold assumptions correspond to 210, 190 and 60 seconds at 4×. Explicit runs at each floor size passed 13/13, including the last second, TIME UP and dismissal of the clock.
+- **Map progression.** 32/33 with one Duo sample per profile on this build. The earlier full sample on an intermediate build also had only the Twin Lessons assertion fail. It assumed Flare and Chill both times. The observed second offer was Flare and Riptide. A controlled equal-rank browser pick increased the two named powers from 1 to 2 and gold from 4 to 14. Chill and Steam remained at 1. The seven historical assertion failures stay visible. No legacy test or balance value was changed.
+
+## Recheck and decision
+
+Run the following from this tree with the existing test dependencies available. The browser check requires Playwright Chromium. The network tests use simulated links. For the Standard comparison, the main control must be available locally as a Git object or via `BASE`.
+
+```sh
+node --test assist-rules.test.cjs
+node tests/assist-baseline.cjs
+node tests/assist-solo.cjs
+node tests/assist-coop.cjs
+node tests/assist-layout.cjs
+node tests/assist-invasion.cjs
+node tests/assist-payout.cjs
+node tests/assist-rollback.cjs
+node tests/assist-online.cjs
+node tests/duel.cjs
+MODE=ffa3 node tests/matches.cjs
+MODE=teams node tests/matches.cjs
+node tests/possession.cjs
+node tests/group-modes.cjs
+node tests/invasions.cjs
+node tests/risk.cjs
+node tests/t1-hud.cjs
+DUO_RUNS=1 node tests/map-progression.cjs
+```
+
+**Keep the branch held.** Review the reproducible Vault failure first. Require independent replay of the rollback, economy and competitive controls, a longer campaign trace through the Chairman and real-device acceptance before sign-off. This pass grants no integration, release or expansion of the main backlog. Preserve the closed Audit 3 and Round 7 findings.

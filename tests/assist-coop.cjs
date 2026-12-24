@@ -29,6 +29,29 @@ const T = {
     r = P.J("A.send(0, 'ride', 0); L.step(20); return Object.assign(A.st(0), { wall: axWall(A.h(0).x, A.h(0).z, false) })"); check("and gets off on open floor", !r.ride && !r.wall, r);
     P.P.close();
   },
+  async A15() {
+    const P = await game(2);
+    const r = P.J(`
+      A.rules({rec:AssistRules.REC_IDS.indexOf('family')}); A.room('bullet');
+      AXL.save.cur=AssistRules.preset('standard'); axApplyMine(); AXL.ad=AssistRules.adaptNew();
+      const me=g.me||g.p, bud=axMyBud(me);
+      const separate=(far,n)=>{
+        A.ed(()=>{A.at(0,far?-5:0,0); A.at(1,far?5:1,0)});
+        for(let i=0;i<n;i++) axControls({...NOCTL},1/60);
+        return [AXL.ad.ev.lost?.length||0,$('axTip').textContent,AXL.save.cur.catch,axDist(me,bud)];
+      };
+      const short=separate(true,90), first=separate(true,510);
+      separate(false,60);
+      const next=separate(true,210);
+      const btn=t=>[...$('axTip').querySelectorAll('button')].find(b=>b.textContent===t)?.click();
+      btn("Yes"); const on=AXL.save.cur.catch; btn("Undo");
+      return {short,first,next,on,back:AXL.save.cur.catch};
+    `);
+    check("brief separation is ignored and staying apart counts only once", !r.short[0] && r.first[0] === 1 && !r.first[2],r);
+    check("a second separation offers private catch-up without moving the player", /catching up/.test(r.next[1]) && !r.next[2] && r.next[3] > 9,r);
+    check("the player can accept and undo the offer", r.on === 1 && !r.back && !P.P.errors.length,r);
+    P.P.close();
+  },
   async A16() {
     let P = await lab("duel", 2, { set: { ap: [1, 1] } }); P.ev(KIT); P.J = (c) => JSON.parse(P.ev("JSON.stringify((() => { const L = __L, A = __A, RS = window.__RS; " + c + " })())") || "null"); let r;
     r = P.J("L.clearUi(); AXL.save.cur = AssistRules.preset('full'); axApplyMine(); const E = axEff(); return { mode: axMode(), rev: E.rev, prot: E.prot, atk: E.atk, pol: axPolicy() }"); check("a match keeps the host's policy over a full profile: no rescue, no softer hits", r.mode === "pvp" && !r.rev && !r.prot, r);
@@ -100,6 +123,46 @@ const T = {
     P.P.close();
   },
   async A12() {
+    // Seat 1 leaves while the gift is held. A retry must restore both sides of the trade.
+    for (const [gift,seats,giver] of [[0,2,0],[90,2,0],[0,3,1],[90,3,0]]) {
+      const Q=await game(seats);
+      const v=Q.J(`
+        const a=${giver}, b=1-a;
+        L.clearUi(); A.rules({rec:3,fail:1});
+        A.ed(()=>{for(const q of g.ps) withP(q,()=>{g.gold=30;g.charms.fill(null);if(q===A.h(a))g.charms[0]='brawn';})});
+        const inventory=()=>[a,b].map(i=>[walletOf(A.h(i)),withP(A.h(i),()=>g.charms.filter(Boolean).join())]);
+        A.room('bullet'); A.ed(()=>{A.at(0,0,0); A.at(1,1,0)}); const start=inventory();
+        A.send(a,'bud',b); A.send(a,'gift',${gift}); A.send(b,'answer',1); A.send(b,'answer',1);
+        const mid=inventory();
+        RS.dropQ.push(1); L.step(45); const away=g.ps.length;
+        A.ed(()=>{g.countT=0;areaRoomEnd(false,'TIME UP')}); L.step(160);
+        RS.T.back(1); L.step(45);
+        return {start,mid,away,tries:g.axTries,after:inventory(),n:g.ps.length};
+      `);
+      const expected=gift===90 ? [[20,"brawn"],[40,""]] : [[30,""],[30,"brawn"]];
+      check(seats + " seats, gift " + gift + " from " + giver + ": single transfer and exact restoration across disconnect",
+        v.away===seats-1 && v.n===seats && v.tries===1 && JSON.stringify(v.mid)===JSON.stringify(expected) &&
+        JSON.stringify(v.start)===JSON.stringify(v.after) && !Q.P.errors.length,v);
+      Q.P.close();
+    }
+    for (const fail of [1,2]) {
+      const Q=await game(3);
+      const v=Q.J(`
+        L.clearUi(); A.rules({rec:3,fail:${fail}});
+        A.ed(()=>{for(const q of g.ps)withP(q,()=>{g.gold=30}); g.ui=null;g.areaPlan=[0,1,2];g.areaLen=3;g.areaStep=0;enterArea('bullet',0)});
+        L.step(10); for (const s of [0,1]) L.cmd(s,['U',RS.svo.indexOf('wgTake'),'flawless']);
+        L.cmd(2,['U',RS.svo.indexOf('wgDecline'),-1]); L.step(50);
+        const wallets=()=>[0,1,2].map(s=>walletOf(A.h(s))), before=wallets();
+        RS.dropQ.push(1); L.step(45); A.ed(()=>{g.countT=0;areaRoomEnd(false,'TIME UP')}); L.step(160);
+        RS.T.back(1); L.step(45); const pending=g.ps.some(q=>q.wg?.on);
+        if (${fail}===2) { A.ed(()=>{g.ui=null;g.areaStep=1;enterArea('vault',0)}); L.step(10); }
+        return {before, pending, tries:g.axTries, log:g.wgLog, after:wallets()};
+      `);
+      check((fail===1?"Retry":"Go on") + " settles the absent staker too", v.before.join()==="20,20,30" && !v.pending &&
+        v.tries===(fail===1?1:0) && v.log.length===2 && v.log.every(x=>!x.pay && x.res[0]==="flawless:lost") &&
+        v.after.join()===v.before.join() && !Q.P.errors.length,v);
+      Q.P.close();
+    }
     const P = await game(2); let r;
     P.J("A.rules({ rec: AssistRules.REC_IDS.indexOf('family') }); A.room('bullet'); return 1");
     r = P.J("A.ed(() => { A.at(0, 0, 0); A.at(1, 3, 0); A.ko(1); }); L.step(6); A.ed(() => { A.h(0).x = -14; A.h(0).z = -10; }); const out = []; for (let i = 0; i < 12; i++) { A.ed(() => { A.at(1, A.h(0).x + 3, A.h(0).z); }); A.send(1, 'spirit', 4); out.push(A.h(1).lnN.sp[4]); } const en = A.h(0).axEn - g.t; return { out, en, cap: axRules().spir }");
