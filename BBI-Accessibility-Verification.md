@@ -1,5 +1,96 @@
 # Accessibility repair and verification
 
+## FFA winner's return · December 24, 2026
+
+**Emerald · [implementation 7f9b5bf](https://github.com/Skuhm/Baird-Bash-Inc./commit/7f9b5bfcf3ad7036ece60d7a33872219a8506d7c) · [PR #4](https://github.com/Skuhm/Baird-Bash-Inc./pull/4)**
+
+This entry supersedes the open terminal-return item below. The [parent](https://github.com/Skuhm/Baird-Bash-Inc./commit/baa30b756fe2ed46da7a96552fffa96c8bb460b4) already contained the accessibility, Trap Vault and FFA observation changes. Integration base was fb4a675. The game page tested here has SHA-256 `2cfb16c089958aae5b14b06ee77d55f875729c2d30f55025762645361bb5c9a5` and Git blob `d95d27c21d14ec4c97f37f8d07f58d6097c5fd69`. All 17 PR files and eight unchanged test helpers or suites at the implementation matched the local copies byte for byte.
+
+### Repair and negative control
+
+The last rival could fall on the final step of a four-step block. The game sent the visiting winner home on that step. The next step performs the arrival, but the result screen stopped simulation first. On the parent, the strengthened test failed when the expected arrival and the exclusive settlement cutoff were both 204. A repeat failed at 208.
+
+The [game](index.html) now waits only when a confirmed FFA winner was just sent to their home on the last settled step. It keeps sampling inputs and skips the view switch while waiting. The ordinary arrival and settlement code runs. The original first decisive block still determines the winner and elimination list. No score, transfer payload, simulation cutoff, timeout, architecture or L8 changes.
+
+- [Seven single-page cases](tests/ffa-bounty-controls.cjs) passed. The [unchanged verifier](tests/ffa-bounty.cjs) required the send, settled home event and inventory-bearing arrival. A separate check found the resident at home with one of two notices left. The test rejected all 12 corrupted records.
+- In the delayed case the test withheld new remote input for six frames at cutoff 204, then supplied exactly one more block. Knockout 203, arrival 204, final cutoff 208. No additional input was needed. In a separate scoring probe the returning winner was knocked out at 209 after the rival fell at 207. The result still showed the winner standing at 207 and excluded that later knockout.
+- A separate three-page simulation used the match test's lobby and seed 1022, 60 ms one-way delay, ±12 ms jitter and 2% configured loss. For this timing probe only, the fixture supplied P2 two Bounty Notices, put P3 in Mothlight Hollow and knocked P1 out. P2 used the real Bounty button. Once all three had settled entry, the fixture knocked P3 out on the last step of a block. Absolute steps vary with scheduling.
+
+| Three-client timing probe | P2 entered | P3 out | P2 home | Exclusive cutoffs | Winner |
+| --- | ---: | ---: | --- | --- | --- |
+| Parent | 117 | 207 | Missing on all three | 208 / 208 / 208 | P2 |
+| Repair, first run | 120 | 215 | 216 on all three | 224 / 224 / 220 | P2 |
+| Repair, repeat | 114 | 207 | 208 on all three | 220 / 224 / 212 | P2 |
+
+Both repaired runs also checked the hunter in the actual home world on all three clients. Each retained exactly one notice. No client reported a desync. The original short-visit observation issue remains distinct from this missing return.
+
+A four-client variant repeated the probe with P4 as the hunter. All four recorded entry at 118, knockout at 211 and P4 home at 212 with one notice left and zero desyncs. Two additional controls had no traveller. With remote input capped at 56 and eliminations on step 55, both the parent and the fix immediately awarded P1 the win when the other two fell, and a draw when all three fell. Neither needed another block.
+
+### Regression evidence
+
+Tests used Node 24.24.0, jsdom 24.1.3, Three r128 and Playwright 1.62.1 with Chromium 143. Network tests used simulated links. Campaign tests exercised the full game logic with Full Assist and Just move on fresh profiles. The two campaign logs matched the prior Vault repair logs byte for byte.
+
+| Check | Result |
+| --- | --- |
+| [Campaign](tests/assist-campaign.cjs) | Seed 1 won 14 rooms, including 3 Vault rooms, in 40,832 steps. Seed 4 won 20 rooms, including 10 Vault rooms, in 76,203 steps. No room losses. Both cleared all four Chairman phases and recorded one victory. |
+| [Guided Vault](tests/assist-vault.cjs) | All 8 rooms passed across seeds 1–4. |
+| Standard and saves | 360/360 snapshots matched fb4a675 in three batches. In Chromium a hub save made on fb4a675 resumed with identical sampled gameplay fields on both builds and Standard / Classic selected. A repeat also resumed that hub profile on the older build after a candidate reload with the same sampled fields. |
+| [Layout](tests/assist-layout.cjs) | Largest-text overlay passed five viewport sizes. Remapped Jump persisted after reload. |
+| Assistance | 11/11 rules. 70/70 solo. |
+| Family | 48/48 co-op, 28/28 online Family with 50/50 matched samples. Rollback replay restored the same position and hash 2815565619. The payout replay kept 70/80 shards after one payout. 25 settled samples matched. |
+| Invasions and group modes | 44/44 assist invasion, 66/66 invasion, 108/108 group modes. |
+| [Full FFA](tests/matches.cjs) | **22/22**. The normal three-client test independently hit the boundary. P2 used the Bounty button at 10,778. All three recorded entry at 10,782, P3 out and P2 sent home at 10,887, P2 home at 10,888, cutoff 10,892. P2 won on all clients, with zero desyncs or page errors. The only notice was spent on entry. The simulated links dropped 186 messages. |
+| Other full matches | 29/29 Possession and 13/13 Teams. Duel 42/43 on the first run, 43/43 on the unchanged repeat. |
+
+The full FFA run used the existing scripted pilots, shop purchases and test aids described in the match suite. The final elimination was not scheduled to hit this boundary. These are the settled transfers on all three pages, with inventory in ticket order.
+
+| Step | Action | Route | Bag |
+| ---: | --- | --- | --- |
+| 10,781 | Send visitor | P2 to P3 | 0100 |
+| 10,782 | Accept visitor, ticket 1, mark seat 2 | P2 to P3 | 0000 |
+| 10,887 | Send home | P3 to P2 | 0000 |
+| 10,888 | Arrive home | P3 to P2 | 0000 |
+
+### Duel observation gap
+
+The first [unchanged Duel suite](tests/duel.cjs) lacked the three required samples around the Visitor Pass entry. It identified grub 59 at 22.827 HP on step 11,316. The saved arrival was step 11,336. The test needed 11,335 through 11,337. Its recorded series started at 11,338 and ended at 11,408 with the same HP. The test correctly failed for incomplete proof. Agreement on the room or the winner alone cannot establish continuity.
+
+On the unchanged repeat, the clients agreed across all 75 recorded steps. Enemy health stayed at 1,805.7 across steps 13,775–13,777, with arrival at 13,776. Both Duel matches completed and the suite passed 43/43. This does not erase the earlier missing evidence.
+
+A separate two-page timing probe isolated a way to lose that evidence. It provided a pass, set up a Mothlight enemy with 13 HP, started a parallel observer, then advanced the guest clock by 120 ms with the existing test hook before invoking the usual observer and clicking the real pass button. The stock [foeWatch](tests/mw-lab.cjs) starts two steps after the larger client frame. Duel also filters transfers relative to that larger frame.
+
+| Build | Host / guest steps at click | Arrival | Observer start | HP before / at / after on both pages |
+| --- | --- | ---: | ---: | --- |
+| baa30b7 | 186 / 194 | 190 | 196 | 13 / 13 / 13 |
+| 7f9b5bf | 183 / 188 | 187 | 190 | 13 / 13 / 13 |
+| 7f9b5bf, no clock offset | 186 / 186 | 190 | 188 | 13 / 13 / 13 |
+
+The ordinary observer missed all three samples in each skewed case and captured them in the aligned case. The early observer captured all three throughout. This demonstrates a pre-existing recording gap. The first full run independently confirms late recording from its saved arrival and first sample. It did not retain both click-time clocks or the missing health values. An initial diagnostic fixture used an invalid room initializer and was discarded before the Mothlight probe. No Duel source or helper changes. Recommended follow-up is to start observation before the clients diverge and match the actual settled entry on both pages while still requiring every health sample.
+
+### Repeat and review
+
+From the implementation checkout with the test dependencies available, run the following. The parent run should fail on the missing return. The remaining commands target the candidate.
+
+```sh
+git show baa30b7:index.html > /tmp/bbi-ffa-parent.html
+BUILD=/tmp/bbi-ffa-parent.html node tests/ffa-bounty-controls.cjs
+node tests/ffa-bounty-controls.cjs
+MODE=ffa3 node tests/matches.cjs
+MODE=teams node tests/matches.cjs
+node tests/duel.cjs
+node tests/possession.cjs
+node tests/assist-campaign.cjs
+node tests/assist-vault.cjs
+```
+
+Physical touch, controllers, screen readers, haptics, mixed-skill play and real network transport remain unverified. Preserve prior closures and the seven historical assertion discrepancies documented below. This record describes the tested source. Check the PR and the live site's bytes separately for release status.
+
+**Duet independent review prompt**
+
+```text
+Read current Skuhm/brAIn AGENTS.md and projects/BBI.md. Independently review Skuhm/Baird-Bash-Inc. PR #4, implementation 7f9b5bf against baa30b7. Use the new test on both pages, check a three-client final-step knockout, one-block completion after delayed input, actual home inventory, and first-block scoring if the winner falls later. Replay both campaign seeds and relevant multiplayer controls. Report exact builds, failures and device gaps. Preserve unrelated work and prior closures. Read-only review.
+```
+
 ## Three-player Bounty verification · December 24, 2026
 
 **Test-only update by Emerald. Candidate remains held.** The game page is unchanged from [a0daae8](https://github.com/Skuhm/Baird-Bash-Inc./commit/a0daae85bd9958b48e42834614f1d8e9c1e9b548). I ran the same tests against that page and its [c7d1e3c parent](https://github.com/Skuhm/Baird-Bash-Inc./commit/c7d1e3c2463dbebb5df1a55edd6b4dca40fcccbb). Their SHA-256 hashes are recorded below in the Vault and earlier verification sections. No simulation, ticket rules, network settings, timeouts, architecture or art changed.
