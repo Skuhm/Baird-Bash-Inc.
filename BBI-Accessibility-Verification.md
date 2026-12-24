@@ -1,5 +1,91 @@
 # Accessibility repair and verification
 
+## Trap Vault navigation · December 24, 2026
+
+**Targeted repair verified. Keep the candidate held for review.** Emerald made the repair on `claude/project-thread-7gn16u` only. The original [verification at c7d1e3c](https://github.com/Skuhm/Baird-Bash-Inc./blob/c7d1e3c2463dbebb5df1a55edd6b4dca40fcccbb/BBI-Accessibility-Verification.md) is preserved below. Its open Vault case is superseded by the tests here.
+
+| Build | Identity |
+| --- | --- |
+| Original negative control | [77e2c89](https://github.com/Skuhm/Baird-Bash-Inc./commit/77e2c8964e339ba100296171757f71fccc5b6c83) |
+| Held parent | [c7d1e3c](https://github.com/Skuhm/Baird-Bash-Inc./commit/c7d1e3c2463dbebb5df1a55edd6b4dca40fcccbb) |
+| Standard comparison | [main at fb4a675](https://github.com/Skuhm/Baird-Bash-Inc./commit/fb4a675dcd1af26e8139d84936d91a76c21c8e0c) |
+| Candidate [index.html](index.html) | 2,920,389 bytes · Git blob `03dda1a75c177b83ab878374a3c6c30a10955266` |
+| Candidate SHA-256 | `b7d971996876287ec40eda709cd60f14d4fa8727704cecef88b435b505917eae` |
+
+### What changed
+
+The route planner could cross the pit. The hop check kept searching for open floor past a low ledge. The hero walked into the pit, returned to the last safe spot and repeated the same move. In [the game page](index.html), `axSteer` passes its existing automatic steering flag to `axHop`. Only a guided Vault relic goal can now treat a reachable ledge beyond a pit as a landing. The wall, height, range, threat and jump setting checks still apply. The game uses no seed-specific rule, warp, health grant, map change, speed change or new player setting. All other product files are unchanged.
+
+### Reproduction and independent checks
+
+The [focused test](tests/assist-vault.cjs) uses a fresh page per seed, with consecutive Vault practice indices 1 and 2 on that page. It uses Full Assist, Just move and 60 simulation steps per second. Both old pages failed the new delivery assertion. The earlier manual bypass on the parent still worked in 3,435 steps with 84 HP.
+
+| Seed 1 outcome | Original and held parent | Candidate |
+| --- | --- | --- |
+| First room | 1,737 steps, 92 HP | Same |
+| Skull Shaft, second room | 12,677 steps, timeout, 64 HP, no pickup | 2,703 steps, 45.05 seconds, 92 HP, delivered |
+| Longest interval without moving over one unit, sampled every 30 steps | 193 s | 1.5 s |
+
+An independent browser replay used local game assets in headless Chromium 143.0.7499.0 with WebGL 2 and a controlled clock. The parent failed through Full Assist → Just move → Practice → Trap Vault → T → Walk to Goal. The candidate required no steering or scripted goal resets on this path. Counting completed steps, it jumped at 1,058, crossed the pit at 1,061, landed at height ⅓ at 1,085, picked up at 1,397 and delivered at 2,703. No page errors.
+
+- Chromium and jsdom both went from 7/8 to 8/8 on seeds 1–4. The other seven browser trajectories matched at sampled points, including HP, hits and completion steps. Seeds 5–8 added eight clears on each build in jsdom with matching results.
+- Arrow input canceled Walk to Goal. Selecting it again finished in 2,911 steps with 84 HP. On the original second layout, a movement-only driver with the timed detour finished in 3,257 steps with 79 HP on both builds in both Just move and All controls.
+- Disposable probes at the approach requested a jump on the valid ledge. No new jump or dash was requested for manual input, a spot target, a missing relic, a predicted hit, a high or crumbling ledge, a hard wall or a surface that cannot support the hero.
+
+### Full campaign retest
+
+An independent driver and the [campaign test](tests/assist-campaign.cjs) replayed fresh level 1 solo runs in jsdom. They used generated routes, offered cards, normal progression and Walk to Goal. The driver chose doors, declined wagers and used movement axes at single-exit hubs. No steering during encounters, attack inputs, skipped fights, forced clears, retries from a checkpoint or build grants. Durations below are simulated.
+
+| Seed | Held parent | Candidate result | Chairman on candidate |
+| --- | --- | --- | --- |
+| 1 | Win. Sampled state and event logs matched the candidate | 14 won, 0 lost, 3 Vault rooms, 40,832 ticks, 90/100 HP, 120 kills | All four phases in 111.7 room seconds |
+| 4 | Dart Hall timed out at 210 s. Later defeated by Tomb Brute at tick 56,253 | 20 won, 0 lost, 10 Vault rooms, 76,203 ticks, 10/140 HP, 347 kills | All four phases in 315.3 room seconds |
+
+Both wins recorded one run and one win on fresh profiles. The runs included one and five automatic solo Lantern recoveries respectively. Neither reproduced the earlier Chairman stall. Two routes cannot rule it out elsewhere. A watchdog stopped the first seed 4 control after 65 s without progress. A fresh run with a longer observation window reached the in-game timeout and continued to the combat defeat.
+
+**Seed 4 needs a careful comparison.** The routes diverged in room 9. The candidate cleared that room in 59.5 s with a recovery versus 41 s on the parent. The following room drew a different layout. The control's eventual combat defeat cannot be assigned to the navigation bug.
+
+In two isolated diagnostics the driver's in-memory copy kept the old hop routine to preserve the parent's route. Switching to the new hop before room 10 cleared that specific carry path in 33.8 room seconds. Switching after 65 s of observed oscillation near (−2.1, −12.4) at tick 22,200 triggered an immediate jump. The hero landed on the ⅓-high ledge at tick 22,228 and delivered at 22,991 with 32 HP. These diagnostics lasted through the affected room only. They are excluded from the two full victories.
+
+### Regression checks
+
+| Area | Evidence from this candidate |
+| --- | --- |
+| Standard / saves | [360/360 snapshots](tests/assist-baseline.cjs) against main, in three batches across the campaign and eight zones. A disposable main hub save resumed with identical gameplay fields on main and the candidate, Standard and Classic selected. The availability flag changed from false to true on both reloads. |
+| Assistance | [Rules](assist-rules.test.cjs) 11/11, [solo](tests/assist-solo.cjs) 70/70 including all four random Vault draws and the closed No/Yes choice. [Largest text](tests/assist-layout.cjs) passed at five Chromium viewport sizes and Jump remapping persisted. The previous two unseeded Vault deaths have no recorded random stream for exact replay. |
+| Co-op | [48/48](tests/assist-coop.cjs). Two [online Family](tests/assist-online.cjs) passes, 28/28 each. Two client pages, swapped assistance, then two pages plus two bots. No mismatches in 95 sampled settled states. |
+| Guided multiplayer Vault | A separate two-page Family fixture entered Vault 2 with seed 1022. Both requested the goal. Both reported a win and delivered relic, 79 and 80 HP. All 51 sampled settled states agreed. The clients logged no page errors or desyncs. The simulated link dropped 12 of 460 packets. |
+| Persistence | [Rollback](tests/assist-rollback.cjs) matched restored position and hash 1553558497. [Director retry and payout](tests/assist-payout.cjs) kept 40/60 shards through the forced wipe, then ended at 70/80 after one payout. 24 matched samples, 3 of 191 packets lost. |
+| Multiplayer controls | [Assist invasion](tests/assist-invasion.cjs) 44/44, [invasions](tests/invasions.cjs) 66/66, [group modes](tests/group-modes.cjs) 108/108, [Duel](tests/duel.cjs) 43/43, [Teams](tests/matches.cjs) 13/13, [Possession](tests/possession.cjs) 29/29. |
+
+**Three-player FFA remains a review item.** The first [ffa3 run](tests/matches.cjs) completed 17 checks before timing out waiting for P2 to enter P3's run on the Bounty. At the stop, all three clients already reported a finished match with P2 winning, no desync and no error flag. P3 was dead in an ordinary room. P2 was home with an empty bag. The test never observed the expected visit and could not check the Bounty mark. This snapshot alone cannot establish whether the entry happened or how the ticket was consumed. The unchanged rerun and a separate parent run both passed 20/20, including the mark and match result. The packet streams varied. This remains intermittent and unclassified, with no evidence linking it to Vault navigation. No change to competitive logic or timeouts.
+
+**Existing discrepancies.** The unmodified [risk](tests/risk.cjs) and [clock](tests/t1-hud.cjs) checks again scored 46/48 and 9/13. The old timer and pillar expectations differ from the default 4× floor. [Map progression](tests/map-progression.cjs) scored 32/33 with one Duo sample per profile. Twin Lessons offered Flare and Chill, then Flare and Riptide. The assertion expects the first pair twice. These are the same seven historical failures. No edits to those tests, timing, balance, rewards or progression. Audit 3, Round 7 and the prior No/Yes closure remain intact.
+
+### Replay and decision
+
+The two new scripts use the existing test dependencies. Node 24.24.0 and jsdom 24.1.3 were used here. The baseline and multiplayer commands are in the previous record. The Family simulation used 70 ms ±15 ms, the competitive runs 60 ms ±12 ms, each with 2% configured loss.
+
+```sh
+node tests/assist-vault.cjs
+SEEDS=5,6,7,8 node tests/assist-vault.cjs
+node tests/assist-campaign.cjs
+SEEDS=1 BUILD=/path/to/77e2c89/index.html node tests/assist-vault.cjs
+SEEDS=1 BUILD=/path/to/c7d1e3c/index.html node tests/assist-vault.cjs
+SEEDS=4 BUILD=/path/to/c7d1e3c/index.html node tests/assist-campaign.cjs
+```
+
+The last three commands are expected to fail on those controls. Browser input was automated. Physical touch, controller, speech, haptics, real transport and mixed-skill acceptance remain unverified. The original intermittent network reports lack exact packet captures. Review FFA timing separately and verify on real devices before sign-off. No merge, release, deployment, architecture work or L8 change is authorized here.
+
+**Duet review prompt**
+
+```text
+Read the latest Skuhm/brAIn AGENTS.md and projects/BBI.md. Review only the held Skuhm/Baird-Bash-Inc. revision containing this report, parent c7d1e3c, index.html SHA-256 b7d971996876287ec40eda709cd60f14d4fa8727704cecef88b435b505917eae. Independently replay the Vault controls and both full campaign routes. In a separate read-only check, trace the three-player Bounty from request through arrival, mark, spend and match end on both builds. Preserve failed evidence and prior closures. Report observations and blockers. No edits, merge, deployment, architecture or L8 changes.
+```
+
+<details>
+<summary>Previous verification at c7d1e3c, before the Vault repair</summary>
+
 **December 24, 2026 · Held for review**
 
 Emerald was the sole implementation writer for this pass on `claude/project-thread-7gn16u`. This record covers the candidate in the same tree. Integration and deployment require separate approval. **The remaining reproducible blocker is the Vault guide** in the navigation case below.
@@ -128,3 +214,5 @@ DUO_RUNS=1 node tests/map-progression.cjs
 ```
 
 **Keep the branch held.** Review the reproducible Vault failure first. Require independent replay of the rollback, economy and competitive controls, a longer campaign trace through the Chairman and real-device acceptance before sign-off. This pass grants no integration, release or expansion of the main backlog. Preserve the closed Audit 3 and Round 7 findings.
+
+</details>

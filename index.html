@@ -29983,12 +29983,12 @@ function axSteer(me, c, dt, E) {
   /* 2. danger and ledges */
   let threats = null; const see = () => threats || (threats = axThreats(me));
   const Z0 = Z && Z.hopTraps && E.jump && wm > 0.3 && me.dashT <= 0 && !(me.hopT > 0) && !sy ? axHopOver(me, wx, wz, wm) : false;   // a trap ahead that a hop clears
-  if (Z0) { c.mx = wx; c.mz = wz; c.mag = wm; axHop(me, c, E, see); }
+  if (Z0) { c.mx = wx; c.mz = wz; c.mag = wm; axHop(me, c, E, see, auto); }
   if (c.jump || c.dash) { /* going over */ } else if (fight && E.haz && me.dashT <= 0 && !(me.hopT > 0)) { const r = axBend(me, wx, wz, wm, sp, see(), E.haz, dt, auto, sy); wx = r[0]; wz = r[1]; wm = r[2]; }
   else if (E.haz && !fight && wm > 0.1 && !sy && g.scene !== 'hub') { const r = axBend(me, wx, wz, wm, sp, [], E.haz, dt, auto, sy); wx = r[0]; wz = r[1]; wm = r[2]; }
   c.mx = wx; c.mz = wz; c.mag = Math.min(1, wm);
   /* 3. gaps and low walls */
-  if (E.jump && wm > 0.3 && me.dashT <= 0 && !(me.hopT > 0) && !c.jump && g.scene !== 'hub' && !sy) axHop(me, c, E, see);
+  if (E.jump && wm > 0.3 && me.dashT <= 0 && !(me.hopT > 0) && !c.jump && g.scene !== 'hub' && !sy) axHop(me, c, E, see, auto);
   /* 4. a dash of your own that would land in a gap turns to the nearest safe landing */
   if (own.dash && E.haz && me.dashCharges > 0 && !sy) { const a0 = c.mag > 0.2 ? Math.atan2(c.mx, c.mz) : me.face, a = axLanding(me, a0, 0.75, null); if (a !== null && a !== a0) { c.mx = Math.sin(a); c.mz = Math.cos(a); c.mag = 1; } }
   /* 5. a dash for you, only when a hit is about to land and there is somewhere safer */
@@ -30054,11 +30054,17 @@ function axBlank(me, c, E, T, sp) {
   if (!E.abil || !E.scarce || g.area !== 'bullet' || g.scene !== 'area' || !me.bh || !(me.bh.blanks > 0) || g.t - (AXL.blankAt || -9) < 2) return;
   if (T.filter(t => t.shot && (t.hit(me.x, me.z, 0.15) || t.hit(me.x, me.z, 0.3))).length) { c.dash = true; c.atkEdge = true; AXL.blankAt = g.t; }
 }
-function axHop(me, c, E, see) {
+function axHop(me, c, E, see, auto) {
   const Z = AXZ[g.scene === 'area' ? g.area : ''], hopT = !!(Z && Z.hopTraps);
   const s = c.mx / (c.mag || 1), k = c.mz / (c.mag || 1); let at = -1, out = -1, low = false, pit = false, soso = -1;
   for (let d = 0.2; d <= 3.4; d += 0.2) {
     const x = me.x + s * d, z = me.z + k * d, G = axGround(x, z), gap = G === 2 || (G === 1 && hopT), wall = !gap && axWall(x, z, me.gyR > 0.1 ? 2 : false); if (wall && axWall(x, z, true)) break;
+    // The Vault can place a low ledge directly beyond a pit. A guided hop can
+    // land on its top even though a walking hero would collide with its side.
+    if (auto && pit && wall && g.scene === 'area' && g.area === 'vault' && g.ad?.relic && AXL.go?.k === 'goal') {
+      const ledge = standOn({ x, z }, (me.gy || 0) + STEP_UP);
+      if (ledge && !(ledge.crumbleT > 0)) { out = d; break; }
+    }
     if (G === 2) pit = true; else if (pit && G === 1 && soso < 0) soso = d + 0.1;
     if ((gap || wall) && at < 0) { at = d; low = wall; } if (at >= 0 && !gap && !wall) { out = d; break; } if (at < 0 && d > 0.9) return;
     if (low && at >= 0 && d - at > 0.5) { out = -2; break; }   // wide enough to stand on: hop up, walk across
