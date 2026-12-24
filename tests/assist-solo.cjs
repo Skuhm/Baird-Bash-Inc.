@@ -42,9 +42,9 @@ const T = {
     check("a reward waits for the player: one card is marked with a reason, none is taken", r.n && r.ui === "pick" && r.rec, r);
     r = P.J("const S = K.stick(performance.now()); S(0, 0, 2); const a = AXV.foc; S(1, 0, 2); const b = AXV.foc; S(0, 0, 2); const n0 = JSON.stringify(g.bl); S(1, 0, 30); return { card: !!(b && b.closest('.card')), moved: a !== b, asked: AXV.conf && AXV.conf.t, same: n0 === JSON.stringify(g.bl) }");
     check("one stick moves the mark, and holding it asks before anything is taken", r.card && r.moved && r.asked && r.same, r);
-    r = P.J("const S = K.stick(performance.now() + 9e4); S(0, 0, 3); while (AXV.foc !== $('axNo')) { S(1, 0, 1); S(0, 0, 2); } S(1, 0, 40); S(0, 0, 2); const no = !AXV.conf && g.ui === 'pick'; return { no, foc: !!AXV.foc }");
-    check("no goes back to the cards", r.no, r);
-    r = P.J("const S = K.stick(performance.now() + 19e4); const n0 = Object.keys(g.bl).length; S(0, 0, 2); S(1, 0, 1); S(0, 0, 2); if (AXV.foc && AXV.foc.closest('.card')) S(1, 0, 40); S(0, 0, 2); for (let i = 0; i < 6 && !AXV.conf; i++) { S(1, 0, 1); S(0, 0, 2); if (AXV.foc.closest('.card')) { S(1, 0, 40); S(0, 0, 2); } } const asked = !!AXV.conf; for (let i = 0; i < 4 && AXV.foc !== $('axYes'); i++) { S(1, 0, 1); S(0, 0, 2); } AXV.nav.d = ''; S(1, 0, 1); const y = AXV.foc === $('axYes'); S(0, 0, 2); if (AXV.foc !== $('axYes')) { S(1, 0, 1); S(0, 0, 2); } AXV.nav.d = 'R'; AXV.nav.done = false; AXV.nav.wait = false; AXV.nav.t = 0; S(1, 0, 3); return { asked, conf: !!AXV.conf, n: Object.keys(g.bl).length - n0, ui: g.ui }");
+    r = P.J("const S = K.stick(performance.now() + 9e4), n0 = Object.keys(g.bl).length; S(0, 0, 3); S(1, 0, 40); S(0, 0, 2); const no = !AXV.conf && g.ui === 'pick' && Object.keys(g.bl).length === n0; return { no, foc: !!AXV.foc }");
+    check("pushing toward No and holding goes back to the cards, and can never wrap round to Yes", r.no, r);
+    r = P.J("const S = K.stick(performance.now() + 19e4), n0 = Object.keys(g.bl).length; S(0, 0, 2); S(1, 0, 40); S(0, 0, 2); const asked = !!AXV.conf; S(-1, 0, 40); S(0, 0, 2); return { asked, conf: !!AXV.conf, n: Object.keys(g.bl).length - n0, ui: g.ui }");
     check("then yes takes exactly one, still with the stick alone", r.asked && !r.conf && r.n === 1, r); P.close();
   },
   async A04() {   // single switch: any one key. The passenger's part is in assist-coop.cjs

@@ -158,9 +158,9 @@ const AssistRules = (() => {
     let o = null; try { o = JSON.parse(text || 'null'); } catch (e) { o = null; }
     const ok = o && typeof o === 'object' && !Array.isArray(o);
     return { v: VERSION, cur: clean(ok ? o.cur : null), prev: ok && o.prev ? clean(o.prev) : null, party: party(ok ? o.party : null),
-      off: ok && o.off && typeof o.off === 'object' && !Array.isArray(o.off) ? Object.assign({}, o.off) : {}, auto: ok && o.auto === 1 ? 1 : 0, quiet: ok && o.quiet === 1 ? 1 : 0 };
+      off: ok && o.off && typeof o.off === 'object' && !Array.isArray(o.off) ? Object.assign({}, o.off) : {}, auto: ok && o.auto === 1 ? 1 : 0, quiet: ok && o.quiet === 1 ? 1 : 0, soloSet: ok && o.soloSet === 1 ? 1 : 0 };
   }
-  const save = o => JSON.stringify({ v: VERSION, cur: o.cur, prev: o.prev, party: o.party, off: o.off, auto: o.auto, quiet: o.quiet });
+  const save = o => JSON.stringify({ v: VERSION, cur: o.cur, prev: o.prev, party: o.party, off: o.off, auto: o.auto, quiet: o.quiet, soloSet: o.soloSet ? 1 : 0 });
 
   // All the numbers to tune after playtests, in one place (section 4, "Tuning still to test")
   const TUNE = Object.freeze({

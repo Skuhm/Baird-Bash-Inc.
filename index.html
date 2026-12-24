@@ -24965,9 +24965,9 @@ const AssistRules = (() => {
     let o = null; try { o = JSON.parse(text || 'null'); } catch (e) { o = null; }
     const ok = o && typeof o === 'object' && !Array.isArray(o);
     return { v: VERSION, cur: clean(ok ? o.cur : null), prev: ok && o.prev ? clean(o.prev) : null, party: party(ok ? o.party : null),
-      off: ok && o.off && typeof o.off === 'object' && !Array.isArray(o.off) ? Object.assign({}, o.off) : {}, auto: ok && o.auto === 1 ? 1 : 0, quiet: ok && o.quiet === 1 ? 1 : 0 };
+      off: ok && o.off && typeof o.off === 'object' && !Array.isArray(o.off) ? Object.assign({}, o.off) : {}, auto: ok && o.auto === 1 ? 1 : 0, quiet: ok && o.quiet === 1 ? 1 : 0, soloSet: ok && o.soloSet === 1 ? 1 : 0 };
   }
-  const save = o => JSON.stringify({ v: VERSION, cur: o.cur, prev: o.prev, party: o.party, off: o.off, auto: o.auto, quiet: o.quiet });
+  const save = o => JSON.stringify({ v: VERSION, cur: o.cur, prev: o.prev, party: o.party, off: o.off, auto: o.auto, quiet: o.quiet, soloSet: o.soloSet ? 1 : 0 });
 
   // All the numbers to tune after playtests, in one place (section 4, "Tuning still to test")
   const TUNE = Object.freeze({
@@ -29704,7 +29704,7 @@ function axTxt(s) { const R = g.axR; if (!R || R.time === 1 || /Survive/.test(s)
    decide everything, in a shared run every other phone sees only presses, and nothing here is game state.
    A press of the player's own always wins: a dash, a swing, a shot or a hand aim is passed on as it is, and a stick held firmly against a
    correction for AT.pushT seconds switches the correction off. With no help switched on, the input goes through untouched. */
-const AXL = {
+const AXL = { bod: { x: 0, z: 0 },
   save: AssistRules.load((() => { try { return localStorage.getItem('bbi_assist'); } catch (e) { return ''; } })()),
   pol: (() => { try { return AssistRules.policy(JSON.parse(localStorage.getItem('bbi_assist_pvp') || 'null')); } catch (e) { return AssistRules.policy(null); } })(),
   effK: '', eff: AssistRules.clean(null), on: false, tgt: null, dodgeAt: -9, rel: false, tog: false, go: null, pushT: 0, stuckT: 0, lx: 0, lz: 0, vel: new Map(), nav: null, navK: '', navT: -9,
@@ -29790,24 +29790,49 @@ function axWall(x, z, hop, r) {
   if (Math.abs(x) > W - 0.36 || Math.abs(z) > D - 0.36) { if (!(z < 0 && gateOpenAt(x) >= 0)) return true; }
   for (const pr of g.props) if (!pr.dead && !pr.walk && !pr.pit && !(hop && (pr.hop || (pr.stand && hop === 2))) && propOverlap(pr, x, z, r || 0.3)) return true;
   if (floorCarve && carvedAt(x, z, r || 0.3)) return true;
+  if (g.scene === 'hub' || g.secRes || g.pfE) { const o = AXL.bod; o.x = x; o.z = z; bodiesOut(o, r || 0.3); if (o.x !== x || o.z !== z) return true; }   // counters, lamps and people
   return false;
 }
 
 /* ----- finding the way: a coarse grid over the Room, looked at again a few times a second ----- */
+/* the floor as a grid for finding a way: 0 closed, 1 open, 2 a gap a hop clears, 3 ground that hurts. Walls are painted prop by prop and
+   kept until the Room's props change, so a big Room costs a phone next to nothing */
+function axGrid(cs, ox, oz, nx, nz, jump) {
+  const live = []; let sig = nx + ',' + nz + ',' + ox + ',' + oz + ',' + g.roomN + g.scene + jump + '|' + (g.secRes ? 1 : 0) + (g.pfE ? 1 : 0) + gates.map(q => (q.open ? 1 : 0)).join(''), sum = 0;
+  for (const pr of g.props) if (!pr.dead && !pr.walk) { live.push(pr); sum += pr.x * 1.37 + pr.z * 2.11; }
+  sig += '|' + live.length + '|' + sum.toFixed(1); const C = AXL.wg;
+  const box = (x, z, w, d, fn) => { const i0 = Math.max(0, Math.ceil((x - w - ox) / cs)), i1 = Math.min(nx - 1, Math.floor((x + w - ox) / cs)), j0 = Math.max(0, Math.ceil((z - d - oz) / cs)), j1 = Math.min(nz - 1, Math.floor((z + d - oz) / cs)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(i + j * nx, ox + i * cs, oz + j * cs); };
+  let S = C && C.sig === sig && C.carve === floorCarve ? C.s : null;
+  if (!S) {
+    S = new Uint8Array(nx * nz).fill(1); const hub = g.scene === 'hub' || g.secRes || g.pfE, o = AXL.bod;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = ox + i * cs, z = oz + j * cs, k = i + j * nx;
+      if ((Math.abs(x) > W - 0.36 || Math.abs(z) > D - 0.36) && !(z < 0 && gateOpenAt(x) >= 0)) { S[k] = 0; continue; }
+      if (floorCarve && carvedAt(x, z, 0.4)) { S[k] = 0; continue; }
+      if (hub) { o.x = x; o.z = z; bodiesOut(o, 0.4); if (o.x !== x || o.z !== z) S[k] = 0; }
+    }
+    for (const pr of live) {
+      if (pr.pit) { if (g.haz) box(pr.x, pr.z, pr.w + 0.02, pr.d + 0.02, k => { if (S[k]) S[k] = jump ? 2 : 0; }); continue; }
+      if (jump && pr.hop) continue; const r = pr.round ? pr.r : 0; box(pr.x, pr.z, (r || pr.w) + 0.4, (r || pr.d) + 0.4, (k, x, z) => { if (!r || Math.hypot(x - pr.x, z - pr.z) < r + 0.4) S[k] = 0; });
+    }
+    AXL.wg = { sig, carve: floorCarve, s: S };
+  }
+  const G = S.slice(), Z = AXZ[g.scene === 'area' ? g.area : ''];
+  if (Z && Z.paint) Z.paint((x, z, w, d, v) => box(x, z, w, d, k => { if (G[k] && (v === 2 || G[k] === 1)) G[k] = v === 2 ? (jump ? 2 : 0) : 3; }));
+  else if (Z && Z.ground) for (let k = 0; k < G.length; k++) if (G[k] === 1) { const v = Z.ground(ox + (k % nx) * cs, oz + ((k / nx) | 0) * cs); if (v) G[k] = v === 2 ? (jump ? 2 : 0) : 3; }
+  return G;
+}
 function axPath(me, tx, tz, avoid) {
   const cs = 0.5, ox = Math.ceil(-W * 2) / 2, oz = Math.ceil(-(D + (tz < -D ? 1.2 : 0)) * 2) / 2, nx = Math.floor((W - ox) / cs) + 1, nz = Math.floor((D - oz) / cs) + 1, key = Math.round(tx * 2) + ',' + Math.round(tz * 2) + ',' + g.roomN + ',' + g.scene;
   if (AXL.navK === key && g.t - AXL.navT < 0.35 && g.t >= AXL.navT && AXL.nav) { const N = AXL.nav; return axPathDir(me, N, tx, tz); }
   const cell = (x, z) => [clamp(Math.round((x - ox) / cs), 0, nx - 1), clamp(Math.round((z - oz) / cs), 0, nz - 1)];
-  const N = { cs, ox, oz, nx, nz, dist: new Int16Array(nx * nz).fill(-1), ok: new Uint8Array(nx * nz) };
-  const jump = AXL.eff.jump, pads = avoid || null;
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = ox + i * cs, z = oz + j * cs, gd = axGround(x, z); let v = axWall(x, z, jump, 0.4) ? 0 : gd === 2 ? (jump ? 2 : 0) : gd ? 3 : 1;
-    if (v && pads) for (const q of pads) if (Math.hypot(q.x - x, q.z - z) < q.r + 0.3 && Math.hypot(q.x - tx, q.z - tz) > 0.3) v = 0;
-    N.ok[i + j * nx] = v;
-  }
+  const jump = AXL.eff.jump, pads = avoid || null, N = { cs, ox, oz, nx, nz, dist: new Int16Array(nx * nz).fill(-1), ok: axGrid(cs, ox, oz, nx, nz, jump) };
+  if (pads) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = ox + i * cs, z = oz + j * cs; for (const q of pads) if (Math.hypot(q.x - x, q.z - z) < q.r + 0.3 && Math.hypot(q.x - tx, q.z - tz) > 0.3) N.ok[i + j * nx] = 0; }
   /* costs outward from the goal. 2: a gap, crossed only straight and at most three cells wide. 3: ground that hurts, a last resort */
+  const mc = cell(me.x, me.z), mk = mc[0] + mc[1] * nx; let stop = 1200;
   const inW = axWall(tx, tz, false), [gi0, gj0] = cell(tx, tz), Q = [[gi0 + gj0 * nx]], cost = N.dist; cost[gi0 + gj0 * nx] = 0;
-  for (let c = 0; c < Q.length && c < 1200; c++) { const B = Q[c]; if (!B) continue; for (const k of B) {
+  for (let c = 0; c < Q.length && c < stop; c++) { if (cost[mk] >= 0 && stop === 1200) stop = cost[mk] + 10;   // far enough: the way to this hero is known
+  const B = Q[c]; if (!B) continue; for (const k of B) {
     if (cost[k] !== c) continue; const i = k % nx, j = (k / nx) | 0;
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= nx || b >= nz) continue; const q = a + b * nx; let v = N.ok[q]; if (!v && inW && Math.hypot(ox + a * cs - tx, oz + b * cs - tz) < 1.5) v = 1;
@@ -29822,13 +29847,17 @@ function axPathDir(me, N, tx, tz) {
   const at = q => [N.ox + (q % N.nx) * N.cs, N.oz + ((q / N.nx) | 0) * N.cs], hop = AXL.eff.jump;
   const go = (x, z) => { const d = Math.hypot(x - me.x, z - me.z) || 1; return [(x - me.x) / d, (z - me.z) / d]; };
   const i = clamp(Math.round((me.x - N.ox) / N.cs), 0, N.nx - 1), j = clamp(Math.round((me.z - N.oz) / N.cs), 0, N.nz - 1); let k = i + j * N.nx;
+  const clear = (x, z, soft) => { const d = Math.hypot(x - me.x, z - me.z), n = Math.ceil(d / 0.2); for (let q = 1; q <= n; q++) { const X = me.x + (x - me.x) * q / n, Z = me.z + (z - me.z) * q / n; if (axWall(X, Z, me.gyR > 0.1 ? 2 : hop, 0.385) || (soft && q < n && axGround(X, Z))) return false; } return true; };
+  if (N.dist[k] < 0) {   // hard against something: the open spot in reach that is nearest to the goal, so it never turns back on itself
+    let bk = -1, bs = 1e9; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const x = i + a, z = j + b, q = x + z * N.nx; if (x < 0 || z < 0 || x >= N.nx || z >= N.nz || N.dist[q] < 0) continue; const c = at(q), sc = N.dist[q] + Math.hypot(c[0] - me.x, c[1] - me.z) / N.cs * 2; if (sc < bs && Math.hypot(c[0] - me.x, c[1] - me.z) > 0.08 && clear(c[0], c[1], false)) { bs = sc; bk = q; } }
+    if (bk >= 0) { const c = at(bk); AXL.wp = { x: c[0], z: c[1], t: g.t + 0.8, n: g.roomN }; return go(c[0], c[1]); }
+  }
   if (N.dist[k] < 0) { let bk = -1, bd = 1e9; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const q = i + a + (j + b) * N.nx; if (i + a >= 0 && j + b >= 0 && i + a < N.nx && j + b < N.nz && N.dist[q] >= 0 && Math.hypot(a, b) < bd) { bd = Math.hypot(a, b); bk = q; } } if (bk < 0) return go(tx, tz); const c = at(bk); AXL.wp = { x: c[0], z: c[1], t: g.t + 0.8, n: g.roomN }; return go(c[0], c[1]); }
   const P = AXL.wp; if (P && P.n === g.roomN && g.t < P.t && g.t >= P.t - 0.9 && Math.hypot(P.x - me.x, P.z - me.z) > 0.1) return go(P.x, P.z);   // on the way to a corner: finish that first
   const keep = c => { AXL.wp = { x: c[0], z: c[1], t: g.t + 0.8, n: g.roomN }; return go(c[0], c[1]); };
   const way = [k];
   for (let n = 0; n < 4; n++) { const a = k % N.nx, b = (k / N.nx) | 0; let nb = k; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const x = a + di, z = b + dj; if (x < 0 || z < 0 || x >= N.nx || z >= N.nz) continue; const q = x + z * N.nx; if (N.dist[q] >= 0 && N.dist[q] < N.dist[nb] && !(di && dj && (N.ok[a + z * N.nx] !== 1 || N.ok[x + b * N.nx] !== 1))) nb = q; } if (nb === k) break; k = nb; way.push(k); }
   /* the farthest of those steps this body can walk to in a straight line; none: back to the middle of its own cell first */
-  const clear = (x, z, soft) => { const d = Math.hypot(x - me.x, z - me.z), n = Math.ceil(d / 0.2); for (let q = 1; q <= n; q++) { const X = me.x + (x - me.x) * q / n, Z = me.z + (z - me.z) * q / n; if (axWall(X, Z, me.gyR > 0.1 ? 2 : hop, 0.385) || (soft && q < n && axGround(X, Z))) return false; } return true; };
   for (const soft of [true, false]) for (let n = way.length - 1; n > 0; n--) { const c = at(way[n]); if (clear(c[0], c[1], soft)) return go(c[0], c[1]); }
   const c = at(way[0]), o = Math.hypot(c[0] - me.x, c[1] - me.z); return keep(o > 0.12 || way.length < 2 ? c : at(way[1]));
 }
@@ -30008,12 +30037,17 @@ function axPassenger(me, c, E) {
 }
 
 /* ----- where to walk when asked: a teammate, a door, the Room's goal ----- */
+function axOffDoor(d, i) {   // free ground beside a door, toward the middle first, and never onto another door
+  const L = axDoors(), a0 = Math.atan2(-d.z, -d.x); for (const o of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3.1]) { let ok = true; const x = d.x + Math.cos(a0 + o) * 1.4, z = d.z + Math.sin(a0 + o) * 1.4; for (const k of [0.5, 0.75, 1]) if (axWall(d.x + (x - d.x) * k, d.z + (z - d.z) * k, false, 0.4)) ok = false; for (let j = 0; j < L.length; j++) if (j !== i && Math.hypot(L[j].x - x, L[j].z - z) < 1) ok = false; if (ok) return { x, z, near: 0 }; }
+  return { x: d.x + Math.cos(a0) * 1.4, z: d.z + Math.sin(a0) * 1.4, near: 0 };
+}
 function axGoTo(me, E) {
   const G = AXL.go;
   if (G) {
     if (G.k === 'bud') { const b = axMyBud(me); if (!b) { AXL.go = null; return null; } const f = G.fight && axPick(me, 5, null); return { x: b.x, z: b.z, near: f ? 2.6 : 1.3 }; }
-    if (G.k === 'door') { const d = axDoors()[G.i]; if (!d) { AXL.go = null; return null; } return { x: d.x, z: d.z, near: 0 }; }
-    if (G.k === 'goal') { if ((g.rdoors || g.scene === 'hub') && axDoors().length !== 1) return null; const q = axGoal2(me); if (q && q.x !== undefined) return { x: q.x, z: q.z, near: q.near || 0 }; const e = axNearFoe(me); if (e) return { x: e.x, z: e.z, near: e.r + 1.1 }; const c0 = g.coins.find(k => !k.dead); if (c0) return { x: c0.x, z: c0.z, near: 0 }; return null; }
+    if (G.k === 'door' || (G.k === 'goal' && g.rdoors && axDoors().length === 1)) { const d = axDoors()[G.i || 0]; if (!d) { AXL.go = null; return null; } const at = Math.hypot(d.x - me.x, d.z - me.z); if (g.scene !== 'hub') { if (at > 1.05) AXL.offT = 0; else if (at < 0.6) { AXL.offT = (AXL.offT || 0) + 1 / 60; if (AXL.offT > 0.5) AXL.off = 1; } if (at > 1.05) AXL.off = 0; if (AXL.off || (g.ps.length === 1 && d.d && !d.d.armed && at < 1.05)) { return axOffDoor(d, G.i || 0); } }   // it opened under their feet: step off it first, then on
+      return { x: d.x, z: d.z, near: 0 }; }
+    if (G.k === 'goal') { if ((g.rdoors || g.scene === 'hub') && axDoors().length !== 1) { if (axDoors().length) AXL.go = null; return null; } const q = axGoal2(me); if (q && q.x !== undefined) return { x: q.x, z: q.z, near: q.near || 0 }; const e = axNearFoe(me); if (e) return { x: e.x, z: e.z, near: e.r + 1.1 }; const c0 = g.coins.find(k => !k.dead); if (c0) return { x: c0.x, z: c0.z, near: 0 }; return null; }
     if (G.k === 'spot') { if (Math.hypot(G.x - me.x, G.z - me.z) < 0.35) { AXL.go = null; return null; } return G; }
   }
   if (E.inp === 2 && !me.rideOn) { const b = axMyBud(me); if (b) return { x: b.x, z: b.z, near: 1.4 }; }
@@ -30031,9 +30065,15 @@ function axDoors() {
 function axDoorSay(d) { const r = d.reward && REWARDS[d.reward] ? REWARDS[d.reward].t.replace(/^\+ /, '') : ''; const k = d.kind && KINDS[d.kind] ? KINDS[d.kind].rule : ''; return [k, r && 'Reward: ' + r].filter(Boolean).join('. '); }
 
 /* ----- what this Room wants, in a few words, and where that is ----- */
-function axGoal2(me) {
+function axGoal2(me) {   // asked for many times a second, worked out ten times a second
+  const C = AXL.gc, k = g.roomN + '|' + g.scene + '|' + !!g.roomDone + '|' + !!g.rdoors + '|' + (g.trans > 0);
+  if (C && C.me === me && C.k === k && g.t >= C.t && g.t - C.t < 0.1) return C.v;
+  const v = axGoalNow(me); AXL.gc = { me, k, t: g.t, v }; return v;
+}
+function axGoalNow(me) {
   const area = g.scene === 'area' ? g.area : '', Z = AXZ[area];
-  if (g.scene === 'hub' || g.trans > 0) return null;
+  if (g.scene === 'hub' && !(g.trans > 0)) { const L = axDoors(); return L.length === 1 ? { say: 'Go through the gate', x: L[0].x, z: L[0].z } : null; }
+  if (g.trans > 0) return null;
   if (g.exitOpen || g.rdoors) { const L = axDoors(); return L.length ? { say: L.length > 1 ? 'Pick a door' : 'Go through the door', x: L[0].x, z: L[0].z } : null; }
   if (g.roomDone) return { say: 'Room done' };
   if (g.mini && !(Z && Z.mini)) { const e = g.ad && g.ad.mb; return e && !e.dead ? { say: 'Beat ' + miniName(), x: e.x, z: e.z, near: e.r + 1.2 } : null; }
@@ -30048,12 +30088,13 @@ function axGoal2(me) {
 
 /* ----- the Drum Vaults: hold a direction and each step lands on its beat; rests are kept, and an attack on the beat is one press ----- */
 function axDrum(me, c, dt, E) {
+  if (g.roomDone && !(c.mag > 0.15) && AXL.go) { const t = axGoTo(me, E); if (t) { const v = axPath(me, t.x, t.z, null); c.mx = v[0]; c.mz = v[1]; c.mag = Math.hypot(v[0], v[1]); } }
   if (g.countT > 0 || g.roomDone || !DRB.live && dr_bf() < -1) { if (g.roomDone && E.beat && c.mag > 0.4 && !c.swipe && g.t - (AXL.drT || 0) > 0.24) { const d = dr_card([c.mx, c.mz], 0.4); if (d) { c.swipe = d; AXL.drT = g.t; } } return c; }
   c.jump = false;
   if (!E.beat && !E.atk) return c;
   dr_pinit(me);
   const v = dr_readDir(me, c); let dir = dr_card(v, 0.4), auto = false;
-  if (!dir && !(c.mag > 0.15)) { const t = axGoTo(me, E); if (t) { const dx = t.x - me.drCx, dz = t.z - me.drCz; if (Math.hypot(dx, dz) > Math.max(0.5, t.near || 0)) { dir = axDrumWay(me, Math.round(t.x), Math.round(t.z)); auto = true; } } }
+  if (!dir && !(c.mag > 0.15)) { const t = axGoTo(me, E); if (t) { const dx = t.x - me.drCx, dz = t.z - me.drCz; if (Math.hypot(dx, dz) > Math.max(0.5, t.near || 0)) { const tx = Math.round(t.x), tz = Math.round(t.z), w = me.drCx + ',' + me.drCz + ',' + tx + ',' + tz + ',' + Math.floor(dr_bf() * 4); if (AXL.dwK !== w) { AXL.dwK = w; AXL.dw = axDrumWay(me, tx, tz); } dir = AXL.dw; auto = true; } } }
   const own = c.atkEdge || c.dash || c.shoot || !!c.swipe, B = DRB.B, x = dr_bf() - (me.drCal + (me.rbLag || 0)) / B, kn = Math.floor(x) + 1, kp = kn - 1;
   c.touchMv = true; if (!c.swipe) { /* the held stick itself does nothing here */ }
   /* the beat you can act on now: the one just gone (a little late), or the one that is coming (a little early) */
@@ -30205,6 +30246,12 @@ const AXZ = {
     }
   },
   vault: {
+    paint(put) {   // the same floor as ground(), painted trap by trap
+      const A = g.ad, all = AXL.eff.haz === 2; for (const c of A.pit || []) put(c.x, c.z, 0.46, 0.46, 2); for (const c of A.crm || []) if (c.st > 0) put(c.x, c.z, 0.5, 0.5, 2);
+      for (const L of [A.crm, A.spk, A.pl]) for (const c of L || []) if ((all || c.seen) && !(c.cd > 0) && c.st !== 3) put(c.x, c.z, 0.62, 0.62, 1);
+      for (const c of A.fv || []) if ((all || c.seen) && c.st !== 3) { if (c.st > 0) { put(c.x, c.z, 1.85, 0.85, 1); put(c.x, c.z, 0.85, 1.85, 1); } else put(c.x, c.z, 0.62, 0.62, 1); }
+      for (const c of A.cv || []) if ((all || c.seen) && c.st < 2) put(c.x, c.z, c.st === 1 ? 1.75 : 0.62, c.st === 1 ? 1.75 : 0.62, 1);
+    },
     hopTraps: 1,   // spikes, vents and plates are stepped on, not flown over
     ground(x, z) {
       const A = g.ad; for (const c of A.pit || []) if (tvOn(c, x, z, 0.46)) return 2; for (const c of A.crm || []) if (c.st > 0 && tvOn(c, x, z, 0.5)) return 2;
@@ -30328,10 +30375,10 @@ function axHurtAt(p, x, z, shot) {   // what just hit a hero; only this phone's 
 const AXS = { tab: 'help', from: 'title', msg: '' };
 function axOpen(from, tab) { AXS.from = from || 'title'; AXS.tab = tab || 'help'; AXS.msg = ''; axRender(); showScreen('assist'); const p = $('assist').querySelector('.panel'); if (p) p.scrollTop = 0; $('assist').scrollTop = 0; }
 function axApplyMine() { axSaveMine(); AXL.effK = ''; axEff(); if (g.mode === 'play' || g.mode === 'pause') axSoloSync(); }
-function axPreset(id) { AXL.save.prev = AssistRules.clean(AXL.save.cur); const n = AssistRules.preset(id); for (const s of AssistRules.SET) if (s.group === 'input') n[s.k] = AXL.save.cur[s.k]; AXL.save.cur = AssistRules.clean(n); axApplyMine(); }
+function axPreset(id) { AXL.save.prev = AssistRules.clean(AXL.save.cur); const n = AssistRules.preset(id); for (const s of AssistRules.SET) if (s.group === 'input') n[s.k] = AXL.save.cur[s.k]; AXL.save.cur = AssistRules.clean(n); if (id === 'full' && !AXL.save.soloSet && !AXL.save.party.solo) AXL.save.party = AssistRules.party(Object.assign({}, AXL.save.party, { solo: 1 })); axApplyMine(); }   // Full Assist brings solo recovery with it, until the player chooses otherwise
 function axSet(k, i) { AXL.save.prev = AssistRules.clean(AXL.save.cur); AXL.save.cur = AssistRules.clean(Object.assign({}, AXL.save.cur, { [k]: i })); axApplyMine(); }
 function axUndo() { const a = AXL.save.prev; if (!a) return false; AXL.save.prev = AssistRules.clean(AXL.save.cur); AXL.save.cur = AssistRules.clean(a); axApplyMine(); return true; }
-function axParty(k, i) { AXL.save.party = AssistRules.party(Object.assign({}, AXL.save.party, { [k]: i })); axApplyMine(); try { const n = window.__NET; if (n && n.axShare) n.axShare(); } catch (e) { /* no room */ } }
+function axParty(k, i) { if (k === 'solo') AXL.save.soloSet = 1; AXL.save.party = AssistRules.party(Object.assign({}, AXL.save.party, { [k]: i })); axApplyMine(); try { const n = window.__NET; if (n && n.axShare) n.axShare(); } catch (e) { /* no room */ } }
 function axB(txt, on, fn, cls) { const b = document.createElement('button'); b.type = 'button'; b.className = 'kb' + (on ? ' on' : '') + (cls ? ' ' + cls : ''); b.textContent = txt; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', e => { e.preventDefault(); fn(); }); return b; }
 function axRow(box, name, desc, opts, cur, pick, note) {
   const r = document.createElement('div'); r.className = 'axRow'; const h = document.createElement('div'); h.className = 'axH'; const b = document.createElement('b'); b.textContent = name; h.appendChild(b);
@@ -30452,14 +30499,14 @@ function axItems() {
 }
 function axMark(el, quiet) {
   if (AXV.foc && AXV.foc !== el) AXV.foc.classList.remove('axF'); AXV.foc = el; if (!el) return; el.classList.add('axF'); try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (!/^(INPUT|SELECT)$/.test(el.tagName)) el.focus({ preventScroll: true }); } catch (e) { /* fine */ }
-  if (!quiet) axSpeak((el.getAttribute('aria-label') || el.innerText || el.value || '').replace(/\s+/g, ' ').slice(0, 160), true);
+  if (!quiet) axSpeak((el.getAttribute('aria-label') || el.innerText || el.textContent || el.value || '').replace(/\s+/g, ' ').slice(0, 160), true);
 }
 const AX_SURE = '#cards .card, #forSale .card, #forSale button, #quitBtn, #sellBtn, #prReset, #prGo, #prGo2, #wgCards .card, #rdBody .card, #lgBody .card, #lfBody .card, #myBody .card, .row2b #newRunGo';
 function axPress(el) {
   if (!el || !el.isConnected) return; const card = AXV.conf ? null : el.closest(AX_SURE);
   if (el.tagName === 'SELECT') { el.selectedIndex = (el.selectedIndex + 1) % el.options.length; el.dispatchEvent(new Event('change', { bubbles: true })); return; }
   if (el.tagName === 'INPUT' && el.type !== 'checkbox') { axKeys(el); return; }
-  if (card) { const nm = (card.querySelector('.n') || card).innerText.replace(/\s+/g, ' ').trim().slice(0, 70); axAskFirst((/cards|wgCards|Body/.test((card.parentNode || {}).id || '') ? 'Take ' : '') + nm + '?', () => el.click()); return; }
+  if (card) { const nm = ((card.querySelector('.n') || card).innerText || (card.querySelector('.n') || card).textContent || '').replace(/\s+/g, ' ').trim().slice(0, 70); axAskFirst((/cards|wgCards|Body/.test((card.parentNode || {}).id || '') ? 'Take ' : '') + nm + '?', () => el.click()); return; }
   el.click();
 }
 function axKeys(inp) {   // letters by stick or switch, for a room code
@@ -30482,7 +30529,8 @@ function axMenu(now) {
   const held = now - N.t; N.p = clamp((held - 250) / 800, 0, 1); axHoldRing(N.p);
   if (held > 1050 && !N.done) { N.done = true; N.wait = true; axHoldRing(0); if (AXV.conf) { const y = AXV.foc === $('axYes'); (y ? $('axYes') : $('axNo')).click(); } else axPress(AXV.foc); }
 }
-function axStep(L, d) {   // the nearest item that way; at the end of a row, on to the next or last one
+function axStep(L, d) { if (AXV.conf) { axMark(d === 'R' || d === 'D' ? $('axNo') : $('axYes')); return; }   // Yes is always left and No always right, so holding toward No can never wrap round to Yes
+    // the nearest item that way; at the end of a row, on to the next or last one
   const a = AXV.foc.getBoundingClientRect(), ax = (a.left + a.right) / 2, ay = (a.top + a.bottom) / 2; let b = null, bs = 1e9;
   for (const e of L) { if (e === AXV.foc) continue; const r = e.getBoundingClientRect(), x = (r.left + r.right) / 2 - ax, y = (r.top + r.bottom) / 2 - ay, f = d === 'R' ? x : d === 'L' ? -x : d === 'D' ? y : -y, s = d === 'R' || d === 'L' ? Math.abs(y) : Math.abs(x); if (f < 4 || s > f * 2.2 + 40) continue; const q = f + s * 2; if (q < bs) { bs = q; b = e; } }
   if (!b) { const i = L.indexOf(AXV.foc); b = L[(i + (d === 'R' || d === 'D' ? 1 : L.length - 1)) % L.length]; } if (b) axMark(b);
@@ -30607,7 +30655,7 @@ function axDrawBar(wall, me) {
   bar.classList.toggle('on', !!show); if (!show) { AXV.listK = ''; AXV.scanL = null; return; }
   const L = withP(me, () => axActs(me, sw)); AXV.scanL = L; const k = L.map(a => a.n).join('|') + sw;
   if (k !== AXV.listK) { const names = AXV.listN; AXV.listK = k; AXV.listN = L.map(a => a.k).join(); if (names !== AXV.listN) AXV.scanI = 0; bar.innerHTML = ''; L.forEach(a => { const b = axB(a.n, false, () => { a.fn(); if (AXV.panel && !a.hot) { AXV.panel = false; } }, a.hot ? 'hot' : ''); if (a.d) { b.title = a.d; const s = document.createElement('small'); s.textContent = a.d; b.appendChild(s); } b.dataset.k = a.k; bar.appendChild(b); }); bar.classList.toggle('many', L.length > 8); }
-  if (sw && L.length) { const st = AssistRules.val(AXL.save.cur, 'scan') * 1000; if (wall - AXV.scanT > st) { AXV.scanT = wall; AXV.scanI = (AXV.scanI + 1) % L.length; axSpeak(L[AXV.scanI].n, true); } [...bar.children].forEach((b, i) => b.classList.toggle('axF', i === AXV.scanI)); const f = bar.children[AXV.scanI]; if (f && AXV.scanV !== f) { AXV.scanV = f; f.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
+  if (sw && L.length) { const st = AssistRules.val(AXL.save.cur, 'scan') * 1000; if (wall - AXV.scanT > st) { AXV.scanT = wall; AXV.scanI = (AXV.scanI + 1) % L.length; axSpeak(L[AXV.scanI].n, true); } [...bar.children].forEach((b, i) => b.classList.toggle('axF', i === AXV.scanI)); const f = bar.children[AXV.scanI]; if (f && AXV.scanV !== f) { AXV.scanV = f; f.scrollIntoView && f.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
 }
 /* the menu pad: one thumb, for players on touch who steer menus with the stick */
 function axPadInit() {
