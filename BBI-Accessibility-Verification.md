@@ -1,5 +1,47 @@
 # Accessibility repair and verification
 
+## Live release and test corrections · December 24, 2026
+
+**Emerald · [PR #4](https://github.com/Skuhm/Baird-Bash-Inc./pull/4) merged at [d66645d](https://github.com/Skuhm/Baird-Bash-Inc./commit/d66645de2b84d8f4d370e73fb405a6b3378c9ae7) · [Pages run](https://github.com/Skuhm/Baird-Bash-Inc./actions/runs/51704174064) · [Play](https://skuhm.github.io/Baird-Bash-Inc./)**
+
+This entry supersedes the release hold and the test follow-ups in the earlier entries. GitHub reported a successful publication. The merge introduced no file differences from 47e7f48. The public HTML was 2,920,841 bytes, SHA-256 `2cfb16c089958aae5b14b06ee77d55f875729c2d30f55025762645361bb5c9a5`, the page tested below. The follow-up changes only four test files and this record. No game, architecture or L8 changes in that follow-up.
+
+### Player entry and multiplayer
+
+- **Live game, Chromium 143, Playwright 1.62.1, disposable profiles.** The public URL returned HTTP 200 and WebGL initialized. At 375×667, touch automation selected Full Assist and reloaded, started Easy and chose an Inspiration. Resume after another reload preserved the run ID, hub, route position, HP, wallet, Inspiration, charm slots, door destinations, shard balance and Full Assist.
+- **Live layout.** With the largest text, Full Assist and Just move set through the game's test hooks, the on-screen text, movement pad and confirmation controls passed at 320×568, 568×320, 375×667, 844×390 and 390×844. Remapping Jump to Q through Settings updated the controls guide immediately and after reload.
+- **Public multiplayer connection unresolved.** Two independent Chromium contexts reached the online co-op lobby and a host created a room. Two public attempts could not complete the join. WebSocket attempts to the backup brokers returned HTTP 503 or closed before connection. In a local signaling diagnostic the clients exchanged WebRTC offers and answers, but no direct channel opened. This environment cannot establish the cause on a player's network.
+- **Local relay passed.** Both pages loaded the public build. A test harness supplied local peer registration and routed the fallback WebSocket traffic to an isolated Aedes MQTT broker. The first short join ended after 45 messages, below the harness threshold of 50. A longer run selected Family recovery, Standard for seat 0 and Full Assist for seat 1. Both players picked opening cards and passed step 450. The broker counted 112 messages. All four common state hashes matched, with zero desyncs or page errors. This isolates co-op gameplay from external connectivity.
+- **Physical-device acceptance remains open.** No phone pair or remote device lab was available. Use [the device checklist](BBI-Testing-1-Device-Checklist.md) with disposable profiles. On the public game try separate Wi-Fi and cellular connections. Check host and guest roles, different private assists, shared Family rules, movement, a room transition, and reconnection. Record connection diagnostics without room codes. Hardware controls, haptics, screen readers and mixed-skill play remain unverified.
+
+### Test corrections and controls
+
+The original suites on the release reproduced seven failures. A preliminary Twin Lessons fixture that set levels before the boss prizes still failed because later picks changed the build. The final check reads the levels at the point of the offer. The test changes preserve the gameplay requirements. The timer checks now run on both floor sizes. All simulation results here used Node 24.24.0 and jsdom 24.1.3.
+
+| Suite | Before | After | Evidence |
+| --- | --- | --- | --- |
+| [Risk](tests/risk.cjs) | 46/48 | 48/48 | The default 4× floor has a 210-second Vault timer, 168 in Lockdown, and nine ordinary Keeper pillars. The original floor has 150 seconds, 120 in Lockdown, and four pillars. The reviewed Keeper still has zero pillars and a second charge. |
+| [Objective HUD](tests/t1-hud.cjs) | 9/13 | 26/26 | Thirteen checks per floor. Vault deadlines are 210 and 150 seconds, with 190 and 130 left after 20 seconds. Hold the Light expires at 60 and 40 seconds. Verified reset, last-second text and expiry against the expected time. |
+| [Map progression](tests/map-progression.cjs) | 32/33 | 33/33 | [Twin Lessons](WORKSHOP.md) rechecks the build after preceding picks. Flare Finisher and Chill leveled at the Vault, then Flare Finisher and Riptide at the Keeper. Both awarded exactly 10 gold. The test now ranks eligible base powers independently at offer time, checks their names and actual level changes, and separately exercises the tie rule. |
+| [Duel](tests/duel.cjs) | Recorder missed the entry under clock skew | 43/43 | The observer is armed before the host can send. Both clients must agree on the settled arrival. In the complete run both reported step 11,345. All 74 samples agreed and grub 51 stayed at 18.866 HP on steps 11,344–11,346. Both directions completed without desync. |
+
+**Negative controls.** In a two-page Duel probe with 120 ms added to the guest's test clock, the old test started recording at 208 and had no surrounding samples. The revised test captured 75 steps, including 199–201 around arrival 200, with the same enemy on both pages at 13 HP. An aligned run passed around 191. A disposable HTML copy used an incorrect Vault multiplier, a longer Hold deadline, a missing pillar and reversed power tie precedence. The revised suites rejected all seven affected checks, including the isolated Twin Lessons check. No fault was committed.
+
+Run from the repository root with the existing dependencies.
+
+```sh
+node tests/duel.cjs
+node tests/risk.cjs
+node tests/t1-hud.cjs
+node tests/map-progression.cjs
+```
+
+**Duet independent review prompt**
+
+```text
+Read current Skuhm/brAIn AGENTS.md and projects/BBI.md. Review the BBI release and the four test corrections against d66645d. Verify the public page hash and no runtime change in the test update. Independently run both Duel directions, the guest-ahead timing control, both floor sizes, and Twin Lessons at both boss stops. Preserve the seven original failures and earlier closures. Distinguish simulation, local broker, public transport and physical-device results. Report exact builds and any remaining blockers. Read-only review.
+```
+
 ## FFA winner's return · December 24, 2026
 
 **Emerald · [implementation 7f9b5bf](https://github.com/Skuhm/Baird-Bash-Inc./commit/7f9b5bfcf3ad7036ece60d7a33872219a8506d7c) · [PR #4](https://github.com/Skuhm/Baird-Bash-Inc./pull/4)**

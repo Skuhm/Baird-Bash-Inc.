@@ -244,7 +244,10 @@ async function solo() {
     out.plunge = both('plunge', () => g.ad.n);
     out.swarm = both('swarm', () => { g.ad.spT = 0; g.roomT = 5; swSpawnTick(0); return g.ad.spT; });
     out.trials = both('trials', () => { const e = trSpawn('tr_lancer', 0, 0, {}); return { armored: !!e.armored, guard: e.guard | 0, elite: !!e.elite }; });
-    out.vault = both('vault', () => [vaultLimit(), AREAS.vault.goal ? (AREAS.vault.goal() || {}).lbl || '' : '']);
+    const vault = () => both('vault', () => [vaultLimit(), AREAS.vault.goal().lbl]);
+    out.vault = vault();
+    const size = bigN;
+    try { bigN = 1; out.original = vault(); } finally { bigN = size; bigSet(); }
     return out;`);
   check("14.08 the Crawl: Rush Hour, waves come twice as fast", zs.crawl.on === 0.5 && zs.crawl.off === 1, zs.crawl);
   check("14.08 Barrage Halls (Policework): Splintering Cover, enemy fire breaks a flipped table three times as fast", zs.bullet.on === 18 && zs.bullet.off === 6, zs.bullet);
@@ -253,7 +256,10 @@ async function solo() {
   check("14.08 the Plunge: Deeper Shaft, one more floor", zs.plunge.on - zs.plunge.off === 1, zs.plunge);
   check("14.08 Mothlight (Extermination): Infestation, the swarm spawns 40% more often", zs.swarm.off > 0 && Math.abs(zs.swarm.on / zs.swarm.off - 0.7) < 1e-9, zs.swarm);
   check("14.08 the Trial Halls: Armored Audit, an ordinary guard comes armored (not an elite)", zs.trials.on.armored && zs.trials.on.guard >= 2 && !zs.trials.on.elite && !zs.trials.off.armored, zs.trials);
-  check("14.08 the Trap Vault: Lockdown, the relic timer runs 120 seconds", zs.vault.on[0] === 120 && zs.vault.off[0] === 150, zs.vault);
+  const timer = ([limit, label], seconds) => limit === seconds && label.startsWith(seconds + "s ");
+  check("14.08 Trap Vault: Lockdown shortens 210s to 168s on the default floor and 150s to 120s on the original",
+    timer(zs.vault.on, 168) && timer(zs.vault.off, 210) && timer(zs.original.on, 120) && timer(zs.original.off, 150),
+    { current: zs.vault, original: zs.original });
 
   /* ---------- 3. Performance Reviews ---------- */
   const FR = `{ stops: [{ t: 'merchant', id: 'm0', next: [1] }, { t: 'mini', z: 'crawl', id: 'f1', next: [2] }, { t: 'merchant', id: 'm2', next: [3] }, { t: 'boss', z: 'crawl', id: 'f2', next: [4] },
@@ -284,6 +290,8 @@ async function solo() {
       e.st = 'charge'; e.t = 1e-6; e.rushHit = true; updateKeeper(e, STEP, 0, 1, 6); const s1 = e.st; let s2 = ''; if (s1 === 'cwind') { e.st = 'charge'; e.t = 1e-6; updateKeeper(e, STEP, 0, 1, 6); s2 = e.st; }
       return { rv: rvKeyNow(), pillars, s1, s2 }; };
     out.keeper = { ord: keeper(false), rv: keeper(true) };
+    const size = bigN;
+    try { bigN = 1; out.keeper.original = keeper(false); } finally { bigN = size; bigSet(); }
     // the Chairman: a second zone trick in phase 2
     const chair = (rvOn) => { RK.fresh(${FR}); g.route.at = 4; g.route.done = [0, 1, 2, 3]; RK.enter(4); const d = g.doors.find(d => rvOn ? d.kind === 'review' : d.kind === 'stop'); startTrans(() => hubGo(d)); RK.settle();
       const e = fbBoss(); if (!e) return { err: 'no Chairman' };
@@ -299,7 +307,7 @@ async function solo() {
   check("14.13 Manager example, the Haymaker: no cover in the arena and its slam lands as a line of three (the ordinary fight: cover, one circle)",
     rv.ordRv === "" && rv.rvKey === "mini:crawl" && rv.rvProps === 0 && rv.ordProps > 0 && rv.ordSlam === 1 && rv.rvSlam === 3 && /PERFORMANCE REVIEW/.test(rv.banner), rv);
   check("14.14 Director example, the Belfry Keeper: no pillars, and each charge turns into a second one (the ordinary Keeper recovers)",
-    rv.keeper.ord.pillars === 4 && rv.keeper.ord.s1 === "recover" && rv.keeper.rv.rv === "main:crawl" && rv.keeper.rv.pillars === 0 && rv.keeper.rv.s1 === "cwind" && rv.keeper.rv.s2 === "recover", rv.keeper);
+    rv.keeper.ord.pillars === 9 && rv.keeper.original.pillars === 4 && rv.keeper.original.s1 === "recover" && rv.keeper.ord.s1 === "recover" && rv.keeper.rv.rv === "main:crawl" && rv.keeper.rv.pillars === 0 && rv.keeper.rv.s1 === "cwind" && rv.keeper.rv.s2 === "recover", rv.keeper);
   check("14.15 Chief Executive example, the Chairman: from phase 2 he runs a second zone trick at once (the ordinary phase 2 never does)",
     rv.chair.ord.extra === 0 && rv.chair.rv.rv === "chair:final" && rv.chair.rv.extra > 20, rv.chair);
   check("14.22 a passed Review pays once: the Manager's shard event carries the Review (+25%), gold +5 and the record; replays add nothing",

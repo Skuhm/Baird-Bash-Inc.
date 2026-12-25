@@ -28,7 +28,12 @@ const HELP = `window.PT = (() => {
   const _show = showPick;
   showPick = function (k, l) { hands.push({ k, n: l.length, ids: l.map(b => b && b.id), at: g.route ? g.route.at : -2, room: (g.roomN | 0) - room0 }); return _show(k, l); };
   const twins = [], _twins = wkTwins;
-  wkTwins = function () { const b = [lv('flare'), lv('chill'), g.gold]; _twins(); twins.push([lv('flare') - b[0], lv('chill') - b[1], g.gold - b[2]]); };
+  wkTwins = function () {
+    const gold = g.gold, levels = POWERS.map(p => lv(p.id));
+    _twins();
+    const changes = POWERS.map((p,i) => [p.id, lv(p.id) - levels[i]]).filter(x => x[1]);
+    twins.push({ changes, gold: g.gold - gold });
+  };
   const _widen = wkWiden;   /* which hands Wider Choice itself made wider (a room's own fourth card is not Wider Choice) */
   wkWiden = function (ch, n, re) { const o = _widen(ch, n, re); if (!re && o.length > ch.length) widened.push(g.route ? g.route.at : -2); return o; };
   /* a profile: fresh, or 'repeat' (first win and all eight boss marks spent); ups are Workshop ranks */
@@ -306,14 +311,34 @@ const HELP = `window.PT = (() => {
     PT.settleUi(); gainPower('flare'); gainPower('chill'); gainPower('steam'); PT.twins.length = 0;
     const seen = [], took = [];
     PT.setPolicy((k, ch) => {
-      if (k === 'prize') { const i = ch.findIndex(b => b.id === 'twins'); seen.push({ at: g.route.at, twins: i >= 0, pair: twinPair() }); if (i >= 0) { took.push({ f: lv('flare'), c: lv('chill'), gold: g.gold }); return i; } }
+      if (k === 'prize') {
+        // WORKSHOP section 2: intervening picks can change the best power.
+        // Independently rank the build at offer time, keeping definition order on ties.
+        const best = fam => POWERS.filter(p => p.fam === fam && !p.duo && !p.evo && !p.rule && lv(p.id) > 0 && lv(p.id) < p.max)
+          .sort((a,b) => lv(b.id) - lv(a.id))[0];
+        const expected = [best('ember'), best('tide')];
+        const i = ch.findIndex(b => b.id === 'twins');
+        seen.push({ at: g.route.at, pair: twinPair(), expected: expected.map(p => p.id),
+          named: i >= 0 && expected.every(p => ch[i].desc.includes(p.name)) && ch[i].desc.includes('+10 gold') });
+        if (i >= 0) { took.push(i); return i; }
+      }
       const j = ch.findIndex(b => b && b.id !== 'flare' && b.id !== 'chill'); return j >= 0 ? j : 0; });
     const w = PT.walk({ win: S => { if (S.t === 'boss') { g.bl.flare = 1; g.bl.chill = 1; } } });
     PT.setPolicy(PT.first);
-    return { seen, took, gave: PT.twins.slice(), mode: w.mode, minis: w.minis, mains: w.mains };`);
+    const routeResult = { seen, took, gave: PT.twins.slice(), mode: w.mode, minis: w.minis, mains: w.mains };
+    // Fixed examples exercise Steam alone, the Tide tie and a higher-level Chill.
+    PT.reset('repeat', { twins: 1 }); PT.start(0, 121); PT.settleUi();
+    gainPower('flare'); gainPower('chill'); gainPower('steam');
+    const cases = [twinPair()]; gainPower('riptide'); cases.push(twinPair());
+    gainPower('chill'); cases.push(twinPair());
+    return { ...routeResult, cases };`);
   check("Twin Lessons shows after the area boss and the Keeper stops, not the mini, for the newest Duo's base powers",
-    tl.mode === "win" && tl.seen.length === 2 && tl.seen.every((s) => s.twins && s.pair && s.pair.join() === "flare,chill") && tl.seen.map((s) => s.at).join() === "1,2" &&
-      tl.mains.join() === "vault,crawl" && tl.took.length === 2 && tl.gave.length === 2 && tl.gave.every((x) => x.join() === "1,1,10"), tl);
+    tl.mode === "win" && tl.seen.map(s => s.at).join() === "1,2" && tl.mains.join() === "vault,crawl" &&
+      tl.minis.join() === "swarm" && tl.took.length === 2 && tl.gave.length === 2 &&
+      tl.cases.map(pair => pair.join()).join("|") === "flare,chill|flare,riptide|flare,chill" &&
+      tl.seen.every((s,i) => s.named && s.pair && s.pair.join() === s.expected.join() &&
+        tl.gave[i].gold === 10 && tl.gave[i].changes.length === 2 &&
+        s.expected.every(id => tl.gave[i].changes.some(([power, n]) => power === id && n === 1))), tl);
 
   /* 13. all 12 Duos from the 18 builds, in a map stretch: legal in order, offered, taken, recorded, and they reveal Twin Lessons */
   const du = J(`PT.reset('repeat', {}); PT.start(0, 131); PT.settleUi(); PT.settle(); PT.toStretch();
