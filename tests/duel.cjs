@@ -125,9 +125,12 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     for (const t of inj.list) console.log("note: hurt enemy, try " + t.n + ": " + JSON.stringify(t));
     check("before the invasion the friend's run holds an enemy the friend has hurt, the same one, alive and hurt, at two settled steps on both clients (" + (foe ? foe.type + " " + foe.id + ", " + Math.round(foe.hp * 10) / 10 + " of " + Math.round(foe.max * 10) / 10 + " at step " + foe.f : "none") + "; tries " + inj.list.length + ")", !!foe, inj.list);
     const fw = foe ? foeWatch(two, 1, foe.id) : null;
+    // The guest can be ahead. Arm both observers before the host can send
+    // the visitor. The next local input is indexed by the host's known count.
+    if (fw) await until(() => rs(A, "RS.known[0]") >= fw.from, 10000, "host reaches the injury recorder");
     const ib = hudBtn(A, "V,1,0");
     check("the host has an Invade button for the friend's run", !!ib && !ib.disabled, hud(A));
-    const f0 = Math.max(...two.map((P) => rs(P, "RS.f")));
+    const f0 = rs(A, "RS.known[0]");
     if (ib) ib.click();
     await until(() => rs(A, "RS.wid") === 1 && rs(A, "RS.lp && RS.lp.mwH === 0 && !RS.lp.mwOut"), 30000, "host arrives in the friend's run");
     await until(() => rs(B, "!!(g.mwWarn && g.mwWarn.s === 0)") || /invaded with a Visitor Pass/.test(hud(B)), 10000, "friend warned");
@@ -139,10 +142,13 @@ const { tkBtn, setLink, makePage, sleep, until, untilPlay, lobbyBtns, lobbyBtn, 
     check("both clients show the same run during the invasion", r.same, r.recs);
     /* the same enemy at every step from before the entry to this sample: never gone, never another kind, never healed, and at the entry step itself
        unchanged by the entry (the step before, the step after) */
-    const entry = J(A, "RS.T.xfer()").filter((n) => n.seat === 0 && n.to === 1 && n.f >= f0).map((n) => [n.ph, n.f]), rowsF = fw ? fw.rows(r.F) : [[], []], R0 = rowsF[0];
+    const arrivals = two.map(P => J(P, "MW.ev.filter(e => e.t === 'a' && e.s === 0 && e.w === 1 && e.k === 0 && e.f > " + f0 + " && e.f < MW.ok).map(e => e.f)"));
+    const agreed = arrivals.every(a => a.length === 1 && a[0] === arrivals[0][0]);
+    const entry = J(A, "RS.T.xfer()").filter(n => n.seat === 0 && n.from === 0 && n.to === 1 && n.kind === "v" && n.f >= f0).map(n => [n.ph, n.f]);
+    const rowsF = fw ? fw.rows(r.F) : [[], []], R0 = rowsF[0];
     const okFoe = fw && R0.length > 0 && JSON.stringify(rowsF[0]) === JSON.stringify(rowsF[1]) && R0.every(([f, e], i) => e && e[0] === foe.id && e[1] === foe.type && !e[3] && e[2] > 0 && e[2] <= (i ? R0[i - 1][1] ? R0[i - 1][1][2] : -1 : foe.hp) + 1e-9 && (!i || f === R0[i - 1][0] + 1));
-    const arr = entry.find((n) => n[0] === "arrive"), around = arr ? R0.filter(([f]) => Math.abs(f - arr[1]) <= 1) : [];
-    out.ev.foeAcross = { foe, entry, steps: R0.length, first: R0[0], last: R0[R0.length - 1], around };
+    const arr = agreed && entry.find(n => n[0] === "arrive" && n[1] === arrivals[0][0]), around = arr ? R0.filter(([f]) => Math.abs(f - arr[1]) <= 1) : [];
+    out.ev.foeAcross = { foe, entry, arrivals, f0, watchFrom: fw && fw.from, steps: R0.length, first: R0[0], last: R0[R0.length - 1], around };
     check("the enemy the friend hurt is the same one across the entry, at every step on both clients, hurt and never healed (" + R0.length + " steps" + (around.length ? ", health " + around.map(([, e]) => e && Math.round(e[2] * 10) / 10).join(" > ") + " around the entry at step " + arr[1] : "") + ")", okFoe && around.length === 3 && v && v.en.some((e) => e[0] === foe.id && e[1] === foe.type && e[2] <= Math.round(foe.hp * 10) / 10 && e[2] > 0), { foe, around, first: R0[0], last: R0.slice(-3), now: v && v.en });
     check("the host stands in the friend's run as a visitor with the pass used", v && v.heroes.some((h) => h[0] === 0 && h[1] === 0 && h[4] === "0000"), v && v.heroes);
     check("the host's own run is frozen while nobody is there", rs(A, "MW.ws[0].fz") && rs(B, "MW.ws[0].fz"));

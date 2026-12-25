@@ -3,11 +3,11 @@
    gives the hero health the room cannot take, or carries the relic to the door / fills the light meter):
      1. Trap Vault relic room, the deadline missed: the last live second shows TIME 1s; at the deadline the clock shows TIME UP (not a red
         TIME 0s) and the goal line drops the clock; the loss is counted once; the exits open with no spent clock; three seconds on the
-        clock is gone; the next room starts its own clock (TIME 150s, not marked done).
+        clock is gone; the next room starts its own clock (TIME 210s or 150s, not marked done).
      2. Trap Vault relic delivered: CLEARED.
      3. Hold the Light (a survival room) cleared by filling the meter, and run out of time: CLEARED, then TIME UP; never TIME 0s.
      4. A boss room (the Sarcophagus) won: CLEARED, and no clock afterwards.
-     5. The words only: deadlines are unchanged (vaultLimit 150 s, the light 45 s by TUNE), and a room still running shows its clock.
+     5. The words only: deadlines are unchanged (Vault / Light 210 / 60 by default and 150 / 40 at original size), and a room still running shows its clock.
    BUILD=<file> runs another build (the negative control: 50fc866 shows TIME 0s once the room is over).
    Run: NODE_PATH=<folder with jsdom and three@0.128.0> node tests/t1-hud.cjs */
 "use strict";
@@ -19,11 +19,14 @@ console.log("BUILD " + file + " sha256 " + crypto.createHash("sha256").update(ra
 const html = raw.replace("requestAnimationFrame(frame);\n\n/* ================= TEST HOOK", "/* ================= TEST HOOK");
 const checks = [];
 const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS " : "FAIL ") + name + (ok ? "" : " " + JSON.stringify(info === undefined ? "" : info).slice(0, 1400))); };
-(async () => {
+async function runSize(original) {
+  const vault = original ? 150 : 210, hold = original ? 40 : 60;
+  console.log(original ? "Original floor" : "Default floor");
   const p = await makePage(file, "t1hud", { html });
   await sleep(200);
   const J = (body) => JSON.parse(p.ev("JSON.stringify((() => { " + body + " })())"));
   try {
+    if (original) J("bigN = 1; return true;");
     J(`localStorage.setItem('bbi_route', 'classic'); startGame(1); while (g.ui === 'pick') choose(0); g.trans = 0; HUDO.gtxt = 1; hudoApply(); return 1;`);
     /* the HUD as drawn: the clock element and the goal line */
     const HUD = `(() => { updateHud(); const c = $('goalClock'); return { clock: c.classList.contains('on') ? c.textContent : '', low: c.classList.contains('low'), done: c.classList.contains('done'), lbl: $('goalLbl').textContent }; })()`;
@@ -37,7 +40,7 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     check("relic room: the last live second shows TIME 1s (the clock counts down to its deadline as before)", live.length > 0 && live[live.length - 1].clock === "TIME 1s", live.slice(-2));
     check("relic room: at the deadline the room ends lost and the clock shows TIME UP (not marked low), never TIME 0s; the goal line drops the clock",
       done.length === 1 && !done[0].won && done[0].clock === "TIME UP" && done[0].done && !done[0].low && !/\b0s\b/.test(done[0].lbl) && /TIME UP$/.test(done[0].lbl) && /DART HALL/.test(done[0].lbl), done[0]);
-    check("relic room: the deadline itself is unchanged (150 s) and the room ended at it", v0.lim === 150 && done.length === 1 && done[0].t >= 150 - 1e-6 && done[0].t < 150 + 0.05, { lim: v0.lim, t: done[0] && done[0].t });
+    check("relic room: the expected deadline ends the room", v0.lim === vault && done.length === 1 && done[0].t >= vault - 1e-6 && done[0].t < vault + 0.05, { lim: v0.lim, t: done[0] && done[0].t });
     const after = steps(400, "g.exitOpen && i > 120");
     const a1 = J(`return { lost: g.roomsLost, won: g.roomsWon, exits: !!g.exitOpen, doors: (g.rdoors || []).length, hint: $('hint').textContent };`);
     check("relic room: the loss is counted once, and the exits open", a1.lost === v0.lost + 1 && a1.won === v0.won && a1.exits && a1.doors >= 1, { before: v0, after: a1 });
@@ -46,7 +49,7 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     const late = J(`return ${HUD};`);
     check("relic room: three seconds on, the outcome leaves the clock (nothing shown) and the goal line still says how the room ended", late.clock === "" && /TIME UP$/.test(late.lbl), late);
     const nx = J(`const d = (g.rdoors || []).find(x => !x.locked) || g.rdoors[0]; takeDoor(d); for (let i = 0; i < 600 && (g.trans > 0 || g.scene !== 'area'); i++) window.__T.step(); g.countT = 0; return Object.assign({ scene: g.scene, area: g.area, room: g.areaRoom, t: g.roomT }, ${HUD});`);
-    check("relic room: the next room starts its own clock (TIME 150s or just under, not marked done)", nx.scene === "area" && nx.room >= 1 && /^TIME 1[45]\ds$/.test(nx.clock) && !nx.done, nx);
+    check("relic room: the next room starts its own clock (full time or just under, not marked done)", nx.scene === "area" && nx.room >= 1 && nx.area === "vault" && nx.t >= 0 && nx.t < 1 && nx.clock === "TIME " + Math.ceil(vault - nx.t) + "s" && !nx.done, nx);
 
     /* 2. relic delivered */
     J(`enterArea('vault', 0); g.trans = 0; g.countT = 0; ${sturdy} const A = g.ad, R = A.relic; R.st = 1; R.k = 0; g.p.x = 0; g.p.z = D - 0.9; return 1;`);
@@ -57,9 +60,9 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
     J(`enterRoom({ kind: 'hold', reward: 'gold' }); g.trans = 0; g.countT = 0; ${sturdy} g.meter = 0.995; if (g.zone) { g.p.x = g.zone.x; g.p.z = g.zone.z; } return 1;`);   /* the hero in the light with the meter nearly full: the game's own rule fills it and ends the room won */
     const hw = steps(240, "g.roomDone").filter((o) => o.over)[0];
     check("Hold the Light cleared (meter full): CLEARED, no clock", hw && hw.won && hw.clock === "CLEARED" && !/\b\d{1,3}s\b/.test(hw.lbl), hw);
-    const hl0 = J(`enterRoom({ kind: 'hold', reward: 'gold' }); g.trans = 0; g.countT = 0; ${sturdy} g.meter = 0; g.roomT = TUNE.holdTime - 0.9; return TUNE.holdTime;`);
+    const hl0 = J(`enterRoom({ kind: 'hold', reward: 'gold' }); g.trans = 0; g.countT = 0; ${sturdy} g.meter = 0; g.roomT = ${hold} - 0.9; return g.roomT;`);
     const hseq = steps(200, "g.roomDone"), hl = hseq.filter((o) => o.over)[0];
-    check("Hold the Light out of time: the last live second shows TIME 1s, then TIME UP, never TIME 0s", hl && !hl.won && hl.clock === "TIME UP" && hseq.filter((o) => !o.over).slice(-1)[0].clock === "TIME 1s" && hseq.every((o) => o.clock !== "TIME 0s"), { hold: hl0, last: hseq.slice(-2) });
+    check("Hold the Light out of time: the last live second shows TIME 1s, then TIME UP, never TIME 0s", hl && hl.t >= hold - 1e-6 && hl.t < hold + 0.05 && !hl.won && hl.clock === "TIME UP" && hseq.filter((o) => !o.over).slice(-1)[0].clock === "TIME 1s" && hseq.every((o) => o.clock !== "TIME 0s"), { start: hl0, hold, last: hseq.slice(-2) });
 
     /* 4. boss room */
     J(`enterArea('vault', 3); g.trans = 0; g.countT = 0; ${sturdy} return 1;`);
@@ -71,10 +74,14 @@ const check = (name, ok, info) => { checks.push(!!ok); console.log((ok ? "PASS "
 
     /* 5. a running room keeps its clock */
     const run = J(`enterArea('vault', 0); g.trans = 0; g.countT = 0; ${sturdy} g.roomT = 20; window.__T.step(); return ${HUD};`);
-    check("a room still running shows its clock as before (TIME 130s)", run.clock === "TIME 130s" && !run.done, run);
+    check("a room still running shows its clock after 20 seconds", run.clock === "TIME " + (vault - 20) + "s" && !run.done, run);
     check("no game errors", p.errors.length === 0, p.errors.slice(0, 3).map(String));
   } catch (e) { check("could not run: " + String(e && e.stack || e).slice(0, 600), false); }
   finally { p.close(); }
+}
+(async () => {
+  await runSize(false);
+  await runSize(true);
   const pass = checks.filter(Boolean).length;
   console.log((pass === checks.length ? "ALL PASS " : "FAILED ") + pass + "/" + checks.length);
   process.exit(pass === checks.length ? 0 : 1);
