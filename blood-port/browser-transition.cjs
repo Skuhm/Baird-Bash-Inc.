@@ -67,6 +67,8 @@ function runFirstTransition(){
   assert.equal(reports.length,2);
   const [original,blood]=reports;
   assert(blood.transition.stats?.calls.gaps>0&&blood.transition.stats.calls.hash>0&&blood.transition.stats.calls.bracket>0&&blood.resumed.stats?.calls.hash>0&&blood.resumed.stats.calls.endHash>0);
+  // reach/depths/credit are covered by parity.cjs; this path does not visit the route restructuring or run ending.
+  for(const k of ['fightsFrom','choose','finish','reward'])assert(blood.transition.stats.calls[k]>0,'Native gameplay path not exercised: '+k);
   assert.equal(original.transition.stats,null);assert.equal(original.resumed.stats,null);
   const withoutStats=x=>{const y=JSON.parse(JSON.stringify(x));delete y.transition.stats;delete y.resumed.stats;return y;};
   assert.deepEqual(withoutStats(blood),withoutStats(original));

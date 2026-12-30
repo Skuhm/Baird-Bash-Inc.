@@ -73,5 +73,52 @@ for(let seed=1;seed<=20;seed++){
  }
  eq(b.m.recordEnd({},br),a.m.recordEnd({},ar));
 }
+// Stage 3 exact graph traversal order and depth mapping, along with
+// rejection ordering, actual reward replay, and malformed-save controls.
+function throwsSame(fnA,fnB){let x,y;try{fnA()}catch(e){x=e.message}try{fnB()}catch(e){y=e.message}assert(x);eq(y,x);}
+for(let seed=0;seed<24;seed++){
+ const opts={seed:seed*11939+1,wins:seed%11,runId:'graph-'+seed};
+ const x=a.m.start(opts),y=b.m.start(opts);eq(y,x);
+ eq(b.m.depths(y.map),a.m.depths(x.map));
+ for(const id of Object.keys(x.map.nodes)){
+  eq(Array.from(b.m.reach(y.map,id)),Array.from(a.m.reach(x.map,id)));
+  eq(b.m.fightsFrom(y.map,id),a.m.fightsFrom(x.map,id));
+  eq(b.m.preview(y.map,id),a.m.preview(x.map,id));
+ }
+ const id=a.m.choices(x.map,x.run)[0].id;
+ throwsSame(()=>a.m.choose(x.map,x.run,id,-1),()=>b.m.choose(y.map,y.run,id,-1));
+ throwsSame(()=>a.m.choose(x.map,x.run,'not-a-node',0),()=>b.m.choose(y.map,y.run,'not-a-node',0));
+ const ar=a.m.choose(x.map,x.run,id,0),br=b.m.choose(y.map,y.run,id,0);
+ throwsSame(()=>a.m.choose(x.map,ar,id,0),()=>b.m.choose(y.map,br,id,0));
+ throwsSame(()=>a.m.choose(x.map,ar,id,ar.rev),()=>b.m.choose(y.map,br,id,br.rev));
+ throwsSame(()=>a.m.finish(x.map,ar,'wrong'),()=>b.m.finish(y.map,br,'wrong'));
+ const ae=a.m.lose(ar),be=b.m.lose(br);
+ throwsSame(()=>a.m.choose(x.map,ae,id,0),()=>b.m.choose(y.map,be,id,0));
+ throwsSame(()=>a.m.finish(x.map,ae,id),()=>b.m.finish(y.map,be,id));
+ eq(b.m.finish(y.map,br,id,{won:false,rewards:['no']}),a.m.finish(x.map,ar,id,{won:false,rewards:['no']}));
+ const fa=a.m.finish(x.map,ar,id,{rewards:['room','room','bonus']}),fb=b.m.finish(y.map,br,id,{rewards:['room','room','bonus']});eq(fb,fa);
+ eq(b.m.owe(fb,id,['bonus','other']),a.m.owe(fa,id,['bonus','other']));
+ eq(b.m.settle(fb,'missing'),a.m.settle(fa,'missing'));
+ const badA=JSON.parse(a.m.save(x.map,fa)),badB=JSON.parse(b.m.save(y.map,fb));
+ badA.run.paid.push(badA.run.owed[0]);badB.run.paid.push(badB.run.owed[0]);
+ throwsSame(()=>a.m.resume(badA),()=>b.m.resume(badB));
+}
+for(const run of [null,{}, {runId:'x',end:'lose'}, {runId:'x',end:'win',practice:true},{runId:'x',end:'win'}])
+ for(const ledger of [{},{wins:10,runs:['x']},{wins:2,runs:['unrelated']}])eq(b.m.credit(ledger,run),a.m.credit(ledger,run));
+// A secret node routes back to ordinary nodes. Repeated links in custom
+// fixtures retain the original JS behavior instead of being normalized.
+{
+ const x=a.m.generate({seed:991,wins:2}),y=b.m.generate({seed:991,wins:2});
+ const first=x.nodes[x.start].next[0], hidden={id:'hidden-qa',kind:'detour',next:[first]};
+ x.sx={nodes:{'hidden-qa':hidden}};y.sx=JSON.parse(JSON.stringify(x.sx));
+ eq(Array.from(b.m.reach(y,'hidden-qa')),Array.from(a.m.reach(x,'hidden-qa')));
+ eq(b.m.fightsFrom(y,'hidden-qa'),a.m.fightsFrom(x,'hidden-qa'));
+ const orig=x.nodes[x.start].next.slice();
+ x.nodes[x.start].next=orig.concat(orig[0]);y.nodes[y.start].next=x.nodes[x.start].next.slice();
+ eq(Array.from(b.m.reach(y,y.start)),Array.from(a.m.reach(x,x.start)));
+ eq(b.m.fightsFrom(y,y.start),a.m.fightsFrom(x,x.start));
+ eq(b.m.depths(y),a.m.depths(x));
+}
+for(const key of ['reach','fightsFrom','depths','choose','finish','reward','credit'])assert(b.stats.calls[key]>0,'Native kernel not used: '+key);
 assert(b.stats.calls.rng>0&&b.stats.calls.fight>0&&b.stats.calls.bracket>0&&b.stats.calls.hash>0&&b.stats.calls.endHash>0&&b.stats.calls.gaps>0);
 console.log(JSON.stringify({assertions,calls:b.stats.calls,seededMaps:150,gameRoutes:120},null,2));

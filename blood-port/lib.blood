@@ -139,3 +139,123 @@ test "route signature hash and gap assignment" {
     assert bbi_stretch_gaps(3u32, 1u32, 0u64, 0u32) == 3u64
     assert bbi_stretch_gaps(3u32, 5u32, 0u64, 1u32) == 0x111u64
 }
+
+// Stage 3: graph traversal across actual ordered edges. Graph buffers use
+// offsets[0..n+1], flags[0..n] (bit 0 fight, bit 1 depth increment),
+// then adjacency indices. Callers validate all indices and use disjoint
+// scratch/output allocations; order, not only membership, is preserved.
+@export("bbi_graph_walk") pub fn bbi_graph_walk(n: u32, root: u32, mode: u32, graph: [u32], mut work: [u32]) -> u32 {
+    let edge_start = 2 * n + 1
+    let edge_count = graph[ n ]
+    let stack_start = n
+    let out_start = n + 2 * edge_count + n + 1
+    let count = 0u32
+    // work[0..n] visited/depth; work[stack_start..] DFS stack or BFS queue.
+    // work[out_start..] traversal result (depth mode stores id/value pairs).
+    if mode == 0 {
+        for i in 0u32..n { work[i] = 0 }
+        let sp = 0u32
+        for j in graph[root]..graph[root+1] {
+            work[stack_start+sp] = graph[edge_start+j]
+            sp = sp + 1
+        }
+        while sp > 0 {
+            sp = sp - 1
+            let id = work[stack_start+sp]
+            if work[id] == 0 {
+                work[id] = 1
+                work[out_start+count] = id
+                count = count + 1
+                for j in graph[id]..graph[id+1] {
+                    work[stack_start+sp] = graph[edge_start+j]
+                    sp = sp + 1
+                }
+            }
+        }
+        return count
+    }
+    if mode == 1 {
+        for i in 0u32..n { work[i] = 0 }
+        let tail = 0u32
+        for j in graph[root]..graph[root+1] {
+            let id = graph[edge_start+j]
+            work[stack_start+tail] = id
+            tail = tail + 1
+            work[id] = 1
+        }
+        let front = 0u32
+        while front < tail {
+            let boundary = tail
+            for k in front..boundary {
+                let id = work[stack_start+k]
+                if graph[n+1+id] & 1u32 != 0 {
+                    work[out_start+count] = id
+                    count = count + 1
+                }
+            }
+            if count > 0 { return count }
+            for k in front..boundary {
+                let id = work[stack_start+k]
+                for j in graph[id]..graph[id+1] {
+                    let child = graph[edge_start+j]
+                    if work[child] == 0 {
+                        work[child] = 1
+                        work[stack_start+tail] = child
+                        tail = tail + 1
+                    }
+                }
+            }
+            front = boundary
+        }
+        return 0u32
+    }
+    for i in 0u32..n { work[i] = 0xffffffffu32 }
+    work[root] = 0
+    work[out_start] = root
+    work[out_start+1] = 0
+    count = 1
+    for id in 0u32..n {
+        for j in graph[id]..graph[id+1] {
+            let child = graph[edge_start+j]
+            if work[child] == 0xffffffffu32 {
+                if work[id] == 0xffffffffu32 { return 0xffffffffu32 }
+                let depth = work[id] + ((graph[n+1+id] >> 1) & 1u32)
+                work[child] = depth
+                work[out_start+count*2] = child
+                work[out_start+count*2+1] = depth
+                count = count + 1
+            }
+        }
+    }
+    count
+}
+
+// Ordered state decisions. 0 means accepted; positive codes preserve
+// the original first rejection and reward settlement ordering.
+@export("bbi_choose_gate") pub fn bbi_choose_gate(ended: u32, fresh: u32, playing: u32) -> u32 {
+    if ended != 0 { 1u32 } else if fresh == 0 { 2u32 } else if playing != 0 { 3u32 } else { 0u32 }
+}
+@export("bbi_finish_gate") pub fn bbi_finish_gate(ended: u32, current: u32) -> u32 {
+    if ended != 0 { 1u32 } else if current == 0 { 2u32 } else { 0u32 }
+}
+@export("bbi_finish_effect") pub fn bbi_finish_effect(won: u32, chairman: u32) -> u32 {
+    if won == 0 { 0u32 } else if chairman != 0 { 3u32 } else { 1u32 }
+}
+@export("bbi_reward_gate") pub fn bbi_reward_gate(owed: u32, paid: u32) -> u32 {
+    if paid != 0 { 2u32 } else if owed != 0 { 1u32 } else { 0u32 }
+}
+@export("bbi_credit_gate") pub fn bbi_credit_gate(valid: u32, practice: u32, ended: u32, won: u32, seen: u32, win_only: u32) -> u32 {
+    if valid == 0 || practice != 0 || ended == 0 || seen != 0 || (win_only != 0 && won == 0) { 0u32 }
+    else if won != 0 { 2u32 } else { 1u32 }
+}
+test "campaign ordered eligibility" {
+    assert bbi_choose_gate(1,0,1) == 1
+    assert bbi_choose_gate(0,0,1) == 2
+    assert bbi_choose_gate(0,1,1) == 3
+    assert bbi_choose_gate(0,1,0) == 0
+    assert bbi_reward_gate(1,1) == 2
+    assert bbi_reward_gate(1,0) == 1
+    assert bbi_credit_gate(1,0,1,1,0,1) == 2
+    assert bbi_credit_gate(1,0,1,0,0,0) == 1
+    assert bbi_credit_gate(1,0,1,0,0,1) == 0
+}
