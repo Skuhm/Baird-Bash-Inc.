@@ -552,3 +552,49 @@ test "game upkeep and service transaction gates" {
     assert bbi_game_wager_result(1,2,0,40.0,40.0,1,0,0.0)==1
     assert bbi_game_settle_gate(1,1,1)==0
 }
+
+// Stage 8: movement and locomotion state. Floating-point trigonometry,
+// collision searches and visual/attack callbacks remain host-side to preserve
+// the exact original JS transcendental implementation and ordering.
+@export("bbi_move_lerp") pub fn bbi_move_lerp(v:f64,target:f64,k:f64)->f64 {v+(target-v)*k}
+@export("bbi_move_factor") pub fn bbi_move_factor(dt:f64,rate:f64,slick:f64)->f64 {minf(1.0,dt*rate*slick)}
+@export("bbi_move_integrate") pub fn bbi_move_integrate(x:f64,v:f64,kv:f64,dt:f64)->f64 {x+(v+kv)*dt}
+@export("bbi_move_clamp") pub fn bbi_move_clamp(v:f64,lo:f64,hi:f64)->f64 {if v<lo{lo}else if v>hi{hi}else{v}}
+@export("bbi_move_speed") pub fn bbi_move_speed(calm:u32,swift:f64,fleet:u32,coffee:u32,coffee_mul:f64,slow:u32,slow_amt:f64)->f64 {
+    (if calm!=0{1.25}else{1.0})*(1.0+0.08*swift)*(if fleet!=0{1.12}else{1.0})*(if coffee!=0{coffee_mul}else{1.0})*(if slow!=0{maxf(0.1,1.0-slow_amt)}else{1.0})
+}
+@export("bbi_move_dash_tick") pub fn bbi_move_dash_tick(charges:f64,maxcharges:f64,cd:f64,dt:f64)->u32 {
+    if charges>=maxcharges{0u32}else if cd-dt<=0.0{if charges+1.0<maxcharges{3u32}else{2u32}}else{1u32}
+}
+@export("bbi_move_dash_gate") pub fn bbi_move_dash_gate(charges:f64,dash:f64)->u32 {if charges>0.0&&dash<=0.0{1u32}else{0u32}}
+@export("bbi_move_swing_hit") pub fn bbi_move_swing_hit(done:u32,dur:f64,t:f64,hit:f64)->u32 {if done==0&&dur-t>=hit{1u32}else{0u32}}
+@export("bbi_move_swing_gate") pub fn bbi_move_swing_gate(swing:f64,dash:f64,input:u32)->u32 {if swing<=0.0&&dash<=0.0&&input!=0{1u32}else{0u32}}
+@export("bbi_move_combo") pub fn bbi_move_combo(t:f64,c:f64)->f64 {if t>0.0&&c<2.0{c+1.0}else{0.0}}
+@export("bbi_move_swing_duration") pub fn bbi_move_swing_duration(base:f64,quick:f64)->f64 {base/(1.0+0.15*quick)}
+@export("bbi_move_gravity") pub fn bbi_move_gravity(v:f64,grav:f64,dt:f64,maxfall:f64)->f64 {maxf(-maxfall,v-grav*dt)}
+@export("bbi_move_ledge_still") pub fn bbi_move_ledge_still(x:f64,x0:f64,x1:f64,live:u32)->u32 {if live!=0&&!(x<x0-0.12||x>x1+0.12){1u32}else{0u32}}
+@export("bbi_move_ledge_land") pub fn bbi_move_ledge_land(oy:f64,y:f64,x:f64,ly:f64,x0:f64,x1:f64)->u32 {if oy>=ly-0.001&&y<=ly&&x>=x0-0.12&&x<=x1+0.12{1u32}else{0u32}}
+@export("bbi_move_height") pub fn bbi_move_height(gy:f64,to:f64,r:f64,dt:f64)->f64 {r+(maxf(to,minf(gy,to))-r)*minf(1.0,dt*9.0)}
+@export("bbi_move_height_fall") pub fn bbi_move_height_fall(r:f64,to:f64,v:f64,dt:f64)->f64 {maxf(to,r-v*dt)}
+@export("bbi_move_overlap") pub fn bbi_move_overlap(x:f64,z:f64,qx:f64,qz:f64,w:f64,d:f64)->u32 {if std.f64.abs(x-qx)<=w&&std.f64.abs(z-qz)<=d{1u32}else{0u32}}
+@export("bbi_move_wall_side") pub fn bbi_move_wall_side(x:f64,z:f64,qx:f64,qz:f64,mx:f64,mz:f64,w:f64,d:f64,r:f64)->u32 {
+    let best=0u32
+    let far=1e9
+    let i=0u32
+    while i<4 {
+        let tx=match i {0=>qx-mx,1=>qx+mx,_=>x}
+        let tz=match i {2=>qz-mz,3=>qz+mz,_=>z}
+        let n=std.f64.abs(tx-x)+std.f64.abs(tz-z)
+        if n<far&&std.f64.abs(tx)<=w-r+1e-6&&std.f64.abs(tz)<=d-r+1e-6{far=n;best=i+1}
+        i=i+1
+    }
+    best
+}
+test "movement dash combo and collision decisions" {
+    assert bbi_move_dash_tick(0.0,2.0,0.1,0.2)==3
+    assert bbi_move_dash_tick(1.0,2.0,0.1,0.2)==2
+    assert bbi_move_dash_tick(1.0,1.0,0.1,0.2)==0
+    assert bbi_move_combo(0.1,1.0)==2.0
+    assert bbi_move_ledge_land(1.0,0.9,0.0,1.0,-1.0,1.0)==1
+    assert bbi_move_wall_side(0.0,0.0,0.0,0.0,1.0,1.0,5.0,5.0,0.2)==1
+}
