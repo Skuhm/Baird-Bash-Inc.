@@ -3,9 +3,9 @@
 // victory or loadout grant. Full Assist uses the existing input actions and
 // production step hook. Only the test clock, seed and RAF are controlled.
 const { chromium }=require('playwright'), assert=require('node:assert/strict');
-const seed=1;
-function runFullCampaign(){
-  const phases=[],vaults=new Set(),cards=[], stops=[1,4,9,11,13,17,19,21,24,28,30];let ticks=0;
+const routes={1:{stops:[1,4,9,11,13,17,19,21,24,28,30],rooms:14,vaults:3},4:{stops:[0,3,5,9,13,16,19,21,26,27,30],rooms:20,vaults:10}};
+function runFullCampaign(stops){
+  const phases=[],vaults=new Set(),cards=[];let ticks=0;
   function action(key){const a=axActs(g.p,false).find(v=>v.k===key);if(a){a.fn();if(AXV.conf)$('axYes').click();}}
   function stepDecision(){
     if(g.ui==='pick'){
@@ -41,7 +41,8 @@ function runFullCampaign(){
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true,args:['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});
  try {
-  const reports=[];
+  for(const seed of (process.env.SEEDS||'1,4').split(',').map(Number)){
+  const route=routes[seed];assert(route,'Only pinned fixture seeds');const reports=[];
   for(const url of process.argv.slice(2,4)){
    const ctx=await browser.newContext({viewport:{width:1100,height:750}});
    const page=await ctx.newPage(),errors=[];
@@ -50,18 +51,20 @@ function runFullCampaign(){
    await page.addInitScript(({seed})=>{window.cseed=seed;Math.random=()=>{window.cseed=(Math.imul(1664525,window.cseed)+1013904223)>>>0;return window.cseed/4294967296};Date.now=()=>1766500000000;window.requestAnimationFrame=()=>1},{seed});
    await page.goto(url,{waitUntil:'domcontentloaded'});
    await page.getByText('Level 1 · Easy',{exact:true}).waitFor({state:'visible',timeout:15000});
-   await page.evaluate(()=>__T.ev('axPreset("full");axSet("inp",1);cseed=1;reseed(1);RP.s=1;'));
+   await page.evaluate(seed=>__T.ev('axPreset("full");axSet("inp",1);cseed='+seed+';reseed('+seed+');RP.s='+seed+';'),seed);
    await page.getByText('Level 1 · Easy',{exact:true}).click({force:true});
-   const r=await page.evaluate(s=>__T.ev(s),'('+runFullCampaign.toString()+')()');
-   console.log('FULL',JSON.stringify(r));
-   assert.equal(r.mode,'win');assert.equal(r.won,14);assert.equal(r.lost,0);
-   assert.deepEqual(r.stops,[1,4,9,11,13,17,19,21,24,28,30]);assert.deepEqual(r.phases,[1,2,3,4]);
-   assert.equal(r.vaults.length,3);assert.equal(r.wins,1);assert.equal(r.runs,1);assert.equal(r.checkpoint,false);
+   const r=await page.evaluate(s=>__T.ev(s),'('+runFullCampaign.toString()+')('+JSON.stringify(route.stops)+')');
+   console.log('FULL',JSON.stringify({seed,...r}));
+   assert.equal(r.mode,'win');assert.equal(r.won,route.rooms);assert.equal(r.lost,0);
+   assert.deepEqual(r.stops,route.stops);assert.deepEqual(r.phases,[1,2,3,4]);
+   assert.equal(r.vaults.length,route.vaults);assert.equal(r.wins,1);assert.equal(r.runs,1);assert.equal(r.checkpoint,false);
    assert.deepEqual(errors,[]);reports.push(r);await ctx.close();
   }
   assert.equal(reports.length,2);const [original,blood]=reports;
   assert.equal(original.stats,null);for(const k of ['choose','finish','reward','credit','fightsFrom'])assert(blood.stats.calls[k]>0,'Native path not exercised: '+k);
   const clean=x=>{const y={...x};delete y.stats;return y};assert.deepEqual(clean(blood),clean(original));
-  console.log('FULL SOLO CAMPAIGN PARITY PASS');
+  for(const k of ['combat_shared_pool','combat_hit_pool','combat_enemy_tail','combat_enemy_floor','combat_crit_chance'])assert(blood.stats.calls[k]>0,'Native combat path not exercised: '+k);
+  console.log('FULL SOLO CAMPAIGN PARITY PASS seed='+seed);
+  }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

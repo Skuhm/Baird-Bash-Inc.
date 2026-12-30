@@ -114,5 +114,5 @@ once("    if (!run || run.end !== 'win' || run.practice || L.runs.indexOf(run.ru
 once("    if (!run || typeof run.runId !== 'string' || !run.runId || run.practice || !run.end || S.ended.indexOf(run.runId) >= 0 || endHas(S.endH, run.runId)) return { save: S, counted: false, won: false };\n    const won = run.end === 'win';",
 "    const valid=!!(run&&typeof run.runId==='string'&&run.runId),seen=valid&&!run.practice&&!!run.end&&(S.ended.indexOf(run.runId)>=0||endHas(S.endH,run.runId));\n    BBI_BLOOD.calls.credit++;const outcome=BBI_BLOOD.e.bbi_credit_gate(+valid,+!!run?.practice,+!!run?.end,+(run?.end==='win'),+!!seen,0);\n    if(!outcome)return {save:S,counted:false,won:false};const won=outcome===2;");
 fs.mkdirSync(path.dirname(output),{recursive:true});
-fs.writeFileSync(output,orig.slice(0,start)+html+orig.slice(end));
+fs.writeFileSync(output,require('./patch-combat.cjs')(orig.slice(0,start)+html+orig.slice(end)));
 console.log('Created hybrid Blood preview; original untouched');

@@ -259,3 +259,105 @@ test "campaign ordered eligibility" {
     assert bbi_credit_gate(1,0,1,0,0,0) == 1
     assert bbi_credit_gate(1,0,1,0,0,1) == 0
 }
+
+// Stage 4: production combat mathematics, using the original order of
+// IEEE-754 operations. JS retains entity objects, effects and RNG ownership.
+fn maxf(a: f64,b: f64) -> f64 { std.f64.maximum(a,b) }
+fn minf(a: f64,b: f64) -> f64 { std.f64.minimum(a,b) }
+fn flag(bits:u32,mask:u32)->bool { bits & mask != 0 }
+fn js_round(a: f64)->f64 {
+    if a==0.0 { return a }
+    if a<0.0 && a>=-0.5 {return -0.0}
+    let lo=std.f64.floor(a)
+    if a-lo >= 0.5 { lo+1.0 } else { lo }
+}
+@export("bbi_take_mul") pub fn bbi_take_mul(armor:f64,iron:u32)->f64 { maxf(0.3,1.0-0.06*armor)*(if iron!=0 {0.85}else{1.0}) }
+@export("bbi_dash_cd") pub fn bbi_dash_cd(recover:f64,quick:u32)->f64 { maxf(0.3,1.0-0.15*recover)*(if quick!=0{0.7}else{1.0}) }
+@export("bbi_reach_mul") pub fn bbi_reach_mul(long:f64,arc:u32)->f64 {(1.0+0.25*long)*(if arc!=0{1.1}else{1.0})}
+@export("bbi_crit_chance") pub fn bbi_crit_chance(base:f64,keen:f64,hot:f64,kindling:f64,room:f64,deep:f64,volt:f64,flags:u32)->f64 {
+    let c=base+0.05*keen
+    if flag(flags,1){c=c+0.08}
+    if flag(flags,2){c=c+hot/100.0}
+    if flag(flags,4){c=c+kindling/100.0}
+    c=c+room*deep/100.0
+    if flag(flags,8){c=c+minf(0.3,0.03*volt)}
+    c
+}
+@export("bbi_crit_bonus") pub fn bbi_crit_bonus(searing:f64,hot:u32)->f64 {1.0+searing/100.0+(if hot!=0{0.15}else{0.0})}
+@export("bbi_multi_chance") pub fn bbi_multi_chance(soak:f64,riptide:f64,adren:f64,clean:f64,cap:f64,flags:u32)->f64 {
+    let c=soak*riptide/100.0
+    if flag(flags,1){c=c+0.1}
+    if flag(flags,2){c=c+0.03*adren;if flag(flags,4){c=c+0.15}}
+    if flag(flags,8){return minf(cap,c)}
+    if flag(flags,16){c=c+0.02*minf(10.0,clean)}
+    minf(if flag(flags,32){0.85}else{0.6},c)
+}
+@export("bbi_shared_pool") pub fn bbi_shared_pool(hp:f64,maxhp:f64,fury:f64,adren:f64,adren_v:f64,first:f64,mark:f64,foe_hp:f64,foe_max:f64,frz:f64,flags:u32,fams:[f64])->f64 {
+    let s=0.0
+    if flag(flags,1)&&hp<maxhp*0.35{s=s+fury/100.0}
+    s=s+adren*adren_v/100.0
+    if flag(flags,2){s=s+first/100.0}
+    if flag(flags,4){s=s+0.5}
+    if flag(flags,8){s=s+mark}
+    if flag(flags,16){s=s+0.2}
+    if flag(flags,32){s=s+0.5}
+    if flag(flags,64){for count in fams{s=s+0.05*count}}
+    if flag(flags,4096){
+        if flag(flags,128)&&foe_hp>=foe_max-0.01{s=s+0.5}
+        if flag(flags,256)&&foe_hp<foe_max*0.3{s=s+0.4}
+    }
+    if flag(flags,512){s=s+minf(0.3,0.03*frz)}
+    if flag(flags,1024){s=s+0.15}
+    if flag(flags,2048){s=s+0.15}
+    s
+}
+@export("bbi_hit_pool") pub fn bbi_hit_pool(shared:f64,meta:f64,mystery:f64,meta_boss:f64,still:f64,bonus:f64,flags:u32)->f64 {
+    let p=shared+meta+mystery
+    if flag(flags,1){p=p+meta_boss}
+    if flag(flags,2){p=p+still/100.0}
+    if flag(flags,4){p=p+1.0}
+    if flag(flags,8){p=p+0.5}
+    if flag(flags,16){p=p+0.3}
+    if flag(flags,32){p=p+0.25}
+    if flag(flags,64){p=p+bonus}
+    p
+}
+@export("bbi_enemy_guard") pub fn bbi_enemy_guard(guard:f64,marked:u32)->f64 {maxf(0.0,guard-(if marked!=0{2.0}else{1.0}))}
+@export("bbi_enemy_tail") pub fn bbi_enemy_tail(damage:f64,maxhp:f64,broken_take:f64,boss_cap:f64,hit_cap:f64,flags:u32)->f64 {
+    let d=damage
+    if flag(flags,1){d=d*broken_take}else if flag(flags,2){d=d*1.2}
+    if flag(flags,4){d=minf(d,maxhp*boss_cap)}
+    if flag(flags,8){d=minf(d,maxhp*hit_cap)}
+    d
+}
+@export("bbi_enemy_floor") pub fn bbi_enemy_floor(hp:f64,maxhp:f64,floor:f64,flags:u32)->f64 {
+    let h=hp
+    if floor>0.0 {h=maxf(h,floor)}
+    if flag(flags,1){h=maxf(h,maxhp*(if flag(flags,2){0.655}else{0.325}))}
+    h
+}
+@export("bbi_player_damage") pub fn bbi_player_damage(n:f64,take:f64,armor:f64,run:f64,hit_hp:f64,glass:u32,roll:f64)->f64 {
+    maxf(1.0,js_round(n*take*armor*run*hit_hp*(if glass!=0{1.25}else{1.0})*roll))
+}
+@export("bbi_pvp_raw") pub fn bbi_pvp_raw(n:f64,armor:f64,glass:u32)->f64 {maxf(1.0,js_round(n*armor*(if glass!=0{1.25}else{1.0})))}
+@export("bbi_personal_damage") pub fn bbi_personal_damage(dmg:f64,dr:f64)->f64 {
+    if dr>=1.0{0.0}else{maxf(1.0,js_round(dmg*(1.0-dr)))}
+}
+@export("bbi_last_breath") pub fn bbi_last_breath(hp:f64,maxhp:f64,dmg:f64,t:f64,last:f64)->u32 {
+    if hp-dmg<=0.0&&hp>maxhp*0.25&&t-last>=45.0 {1u32}else{0u32}
+}
+@export("bbi_heal_amount") pub fn bbi_heal_amount(n:f64,mul:f64)->f64 {js_round(n*mul)}
+@export("bbi_heal_scaled") pub fn bbi_heal_scaled(n:f64,mul:f64,carry:f64)->f64 {n*mul+carry}
+@export("bbi_heal_floor") pub fn bbi_heal_floor(scaled:f64)->f64 {std.f64.floor(scaled+0.00000001)}
+@export("bbi_heal_hp") pub fn bbi_heal_hp(hp:f64,maxhp:f64,amount:f64)->f64 {minf(maxhp,hp+amount)}
+@export("bbi_heal_carry") pub fn bbi_heal_carry(hp:f64,maxhp:f64,scaled:f64,amount:f64)->f64 {if hp==maxhp{0.0}else{maxf(0.0,scaled-amount)}}
+
+test "combat caps and recovery arithmetic" {
+    assert bbi_take_mul(99.0,0)==0.3
+    assert bbi_enemy_tail(200.0,100.0,1.25,0.2,0.1,13)==10.0
+    assert bbi_enemy_floor(3.0,100.0,5.0,3)==65.5
+    assert bbi_last_breath(26.0,100.0,26.0,45.0,0.0)==1
+    assert bbi_last_breath(25.0,100.0,25.0,45.0,0.0)==0
+    assert bbi_heal_amount(3.0,1.5)==5.0
+    assert bbi_personal_damage(10.0,1.0)==0.0
+}
