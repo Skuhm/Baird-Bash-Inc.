@@ -67,6 +67,7 @@ function runFullCampaign(stops){
   for(const k of ['family_damage','stack','time','due','pulse','shock_amount','low_tide','cap_charge'])assert(blood.stats.calls['combat_status_'+k]>0,'Native status path not exercised: '+k);
   if(seed===4)for(const k of ['chill','foe_step'])assert(blood.stats.calls['combat_status_'+k]>0,'Native chill path not exercised: '+k);
   for(const k of ['cap','caps','trigger','rarity','wk_base','wk_milestone'])assert(blood.stats.calls['combat_progress_'+k]>0,'Native progression path not exercised: '+k);
+  for(const k of ['foe_entry','foe_action','position','step_timer','reload','mag_state'])assert(blood.stats.calls['combat_game_'+k]>0,'Native game path not exercised: '+k);
   console.log('FULL SOLO CAMPAIGN PARITY PASS seed='+seed);
   }
  }finally{await browser.close()}

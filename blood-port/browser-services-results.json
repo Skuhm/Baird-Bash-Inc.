@@ -1,0 +1,375 @@
+{
+  "baseline": "9e3a9ab6bbc56a2f9b0334f63cd30dce8dc9e768",
+  "browser": "Chromium 156 headless, separate disposable local profiles, external network blocked",
+  "mode": "Synthetic route/state fixtures adapted from pinned services.cjs/risk.cjs; Wager completion driven by real room-end callback, not manual play",
+  "result": "PASS",
+  "samples": [
+    {
+      "build": "original",
+      "data": {
+        "results": [
+          {
+            "name": "Break Room Node: the hub made safe, doors on, 20% partial recovery once (40 to 60 HP), a replayed arrival heals nothing more",
+            "ok": true
+          },
+          {
+            "name": "Break Room is always safe: a foe spawned there never lives, and anything hostile is cleared on the next tick",
+            "ok": true
+          },
+          {
+            "name": "exactly three activities, Take a Nap first; leaving without choosing keeps the choice open; a reload mid-choice keeps it open",
+            "ok": true
+          },
+          {
+            "name": "one choice: Take a Nap heals a further 25% (25 HP); a second choice is refused",
+            "ok": true
+          },
+          {
+            "name": "Coffee: temporary speed (x1.15) through the next Node, then it expires",
+            "ok": true
+          },
+          {
+            "name": "Lunch: +10 max HP for the run, kept after leaving",
+            "ok": true
+          },
+          {
+            "name": "Bulletin Board: intel on the next fight, Assignments and services ahead",
+            "ok": true
+          },
+          {
+            "name": "14.01 a fresh profile is offered a Wager in its first Room: Spotless and Deadline in a Crawl brawl, cards shown",
+            "ok": true
+          },
+          {
+            "name": "14.03 each card shows the goal, the stake, the return and what losing costs, before accepting",
+            "ok": true
+          },
+          {
+            "name": "while the cards show, the Room waits: its countdown, clock and foes are held",
+            "ok": true
+          },
+          {
+            "name": "14.04 accepting takes the stake from your own wallet and puts the Wager on; the Room then starts",
+            "ok": true
+          },
+          {
+            "name": "winning the Room with no hits pays 25 gold back into your wallet, settled once (a replayed settlement pays nothing)",
+            "ok": true
+          },
+          {
+            "name": "one offer per Assignment: the second Room of the same Assignment shows none",
+            "ok": true
+          }
+        ],
+        "b1": {
+          "stage": "break",
+          "scene": "hub",
+          "doors": [
+            "stop:1"
+          ],
+          "hp": 60,
+          "msg": "rested 20 HP",
+          "sign": "BREAK ROOMBreak Room \u00b7 safe: rest, pick an activity, go onBREAK ROOMstep on the mat",
+          "hpAgain": 60,
+          "spawnAlive": false,
+          "foesAfterTick": 0,
+          "ui": "break",
+          "acts": [
+            "nap",
+            "coffee",
+            "lunch"
+          ],
+          "cards": 3,
+          "declined": null,
+          "afterReload": "break",
+          "nap": true,
+          "napHeal": 25,
+          "second": false,
+          "choice": "nap",
+          "spd": [
+            1.25,
+            1.25
+          ]
+        },
+        "b2": {
+          "acts": [
+            "nap",
+            "board",
+            "coffee"
+          ],
+          "coffee": true,
+          "spd": [
+            1.25,
+            1.4375
+          ],
+          "onInNext": true,
+          "onAfter": false,
+          "spdAfter": 1.25
+        },
+        "b3": {
+          "acts": [
+            "nap",
+            "coffee",
+            "lunch"
+          ],
+          "lunch": true,
+          "maxHp": [
+            100,
+            110
+          ],
+          "keptMax": 110,
+          "board": true,
+          "notes": [
+            "Next fight: Manager The Log Drummer.",
+            "Assignments on the way: The Crawl (3 Rooms).",
+            "No services before that fight."
+          ],
+          "note": "Next fight: Manager The Log Drummer. Assignments on the way: The Crawl (3 Rooms). No services before that fight. Your choice here is yours alone.",
+          "hostile": "no Mystery events exist yet"
+        },
+        "w1": {
+          "stage": "route",
+          "scene": "room",
+          "offer": [
+            "flawless",
+            "deadline"
+          ],
+          "held": [
+            "hazard:nothing in this Room beats foes"
+          ],
+          "shown": true,
+          "cards": 2,
+          "text": "WAGER \u00b7 STAKE 10 GOLDSpotlessTake no hits in this Room.Win: 25 gold back (+15).Lose: the 10 gold is gone.1WAGER \u00b7 STAKE 10 GOLDDeadlineClear this Room in 45 seconds or less.Win: 22 gold back (+12).Lose: the 10 gold is gone.2",
+          "note": "Not offered here: Workplace Hazard (nothing in this Room beats foes). Your Wager is yours alone.",
+          "held90": true,
+          "took": true,
+          "goldAfterStake": 10,
+          "on": [
+            "flawless"
+          ],
+          "hidden": true,
+          "started": true,
+          "log": {
+            "k": "rmjiohngg6dlij7.0:4",
+            "who": 0,
+            "res": [
+              "flawless:won"
+            ],
+            "pay": 25
+          },
+          "paidIn": 31,
+          "replay": {
+            "gold": 0,
+            "logs": 0
+          },
+          "secondRoom": {
+            "inRoom": true,
+            "step": 1,
+            "offer": false
+          }
+        },
+        "stats": null
+      }
+    },
+    {
+      "build": "hybrid",
+      "data": {
+        "results": [
+          {
+            "name": "Break Room Node: the hub made safe, doors on, 20% partial recovery once (40 to 60 HP), a replayed arrival heals nothing more",
+            "ok": true
+          },
+          {
+            "name": "Break Room is always safe: a foe spawned there never lives, and anything hostile is cleared on the next tick",
+            "ok": true
+          },
+          {
+            "name": "exactly three activities, Take a Nap first; leaving without choosing keeps the choice open; a reload mid-choice keeps it open",
+            "ok": true
+          },
+          {
+            "name": "one choice: Take a Nap heals a further 25% (25 HP); a second choice is refused",
+            "ok": true
+          },
+          {
+            "name": "Coffee: temporary speed (x1.15) through the next Node, then it expires",
+            "ok": true
+          },
+          {
+            "name": "Lunch: +10 max HP for the run, kept after leaving",
+            "ok": true
+          },
+          {
+            "name": "Bulletin Board: intel on the next fight, Assignments and services ahead",
+            "ok": true
+          },
+          {
+            "name": "14.01 a fresh profile is offered a Wager in its first Room: Spotless and Deadline in a Crawl brawl, cards shown",
+            "ok": true
+          },
+          {
+            "name": "14.03 each card shows the goal, the stake, the return and what losing costs, before accepting",
+            "ok": true
+          },
+          {
+            "name": "while the cards show, the Room waits: its countdown, clock and foes are held",
+            "ok": true
+          },
+          {
+            "name": "14.04 accepting takes the stake from your own wallet and puts the Wager on; the Room then starts",
+            "ok": true
+          },
+          {
+            "name": "winning the Room with no hits pays 25 gold back into your wallet, settled once (a replayed settlement pays nothing)",
+            "ok": true
+          },
+          {
+            "name": "one offer per Assignment: the second Room of the same Assignment shows none",
+            "ok": true
+          }
+        ],
+        "b1": {
+          "stage": "break",
+          "scene": "hub",
+          "doors": [
+            "stop:1"
+          ],
+          "hp": 60,
+          "msg": "rested 20 HP",
+          "sign": "BREAK ROOMBreak Room \u00b7 safe: rest, pick an activity, go onBREAK ROOMstep on the mat",
+          "hpAgain": 60,
+          "spawnAlive": false,
+          "foesAfterTick": 0,
+          "ui": "break",
+          "acts": [
+            "nap",
+            "coffee",
+            "lunch"
+          ],
+          "cards": 3,
+          "declined": null,
+          "afterReload": "break",
+          "nap": true,
+          "napHeal": 25,
+          "second": false,
+          "choice": "nap",
+          "spd": [
+            1.25,
+            1.25
+          ]
+        },
+        "b2": {
+          "acts": [
+            "nap",
+            "board",
+            "coffee"
+          ],
+          "coffee": true,
+          "spd": [
+            1.25,
+            1.4375
+          ],
+          "onInNext": true,
+          "onAfter": false,
+          "spdAfter": 1.25
+        },
+        "b3": {
+          "acts": [
+            "nap",
+            "coffee",
+            "lunch"
+          ],
+          "lunch": true,
+          "maxHp": [
+            100,
+            110
+          ],
+          "keptMax": 110,
+          "board": true,
+          "notes": [
+            "Next fight: Manager The Log Drummer.",
+            "Assignments on the way: The Crawl (3 Rooms).",
+            "No services before that fight."
+          ],
+          "note": "Next fight: Manager The Log Drummer. Assignments on the way: The Crawl (3 Rooms). No services before that fight. Your choice here is yours alone.",
+          "hostile": "no Mystery events exist yet"
+        },
+        "w1": {
+          "stage": "route",
+          "scene": "room",
+          "offer": [
+            "flawless",
+            "deadline"
+          ],
+          "held": [
+            "hazard:nothing in this Room beats foes"
+          ],
+          "shown": true,
+          "cards": 2,
+          "text": "WAGER \u00b7 STAKE 10 GOLDSpotlessTake no hits in this Room.Win: 25 gold back (+15).Lose: the 10 gold is gone.1WAGER \u00b7 STAKE 10 GOLDDeadlineClear this Room in 45 seconds or less.Win: 22 gold back (+12).Lose: the 10 gold is gone.2",
+          "note": "Not offered here: Workplace Hazard (nothing in this Room beats foes). Your Wager is yours alone.",
+          "held90": true,
+          "took": true,
+          "goldAfterStake": 10,
+          "on": [
+            "flawless"
+          ],
+          "hidden": true,
+          "started": true,
+          "log": {
+            "k": "rmjiohngg6dlij7.0:4",
+            "who": 0,
+            "res": [
+              "flawless:won"
+            ],
+            "pay": 25
+          },
+          "paidIn": 31,
+          "replay": {
+            "gold": 0,
+            "logs": 0
+          },
+          "secondRoom": {
+            "inRoom": true,
+            "step": 1,
+            "offer": false
+          }
+        },
+        "stats": {
+          "calls": {
+            "bracket": 0,
+            "fight": 0,
+            "rng": 0,
+            "hash": 0,
+            "endHash": 2,
+            "gaps": 0,
+            "reach": 0,
+            "fightsFrom": 0,
+            "depths": 0,
+            "choose": 0,
+            "finish": 0,
+            "reward": 0,
+            "credit": 0,
+            "combat_game_coffee": 170,
+            "combat_heal_amount": 4,
+            "combat_progress_cap": 623,
+            "combat_game_service_mix": 17,
+            "combat_game_service_rng": 34,
+            "combat_game_break_gate": 5,
+            "combat_game_wager_gate": 1,
+            "combat_game_mag_state": 154,
+            "combat_game_settle_gate": 1,
+            "combat_game_wager_result": 1,
+            "combat_progress_wk_base": 1,
+            "combat_progress_wk_milestone": 1,
+            "combat_progress_caps": 1,
+            "combat_progress_trigger": 8
+          },
+          "version": "Blood 0.0.27",
+          "active": true
+        }
+      }
+    }
+  ],
+  "wasm_sha256": "4143289756695eb07cc062938a8ab30db79412016a55da52c5663d920e0ad14a"
+}

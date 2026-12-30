@@ -485,3 +485,70 @@ test "progression graph and Workshop settlement" {
     assert bbi_progress_refund_gate(0)==2
     assert bbi_progress_refund_gate(2|8)==0
 }
+
+// Stage 7: enemy upkeep/state machine and live RunServices/OptionalRisk decisions.
+// Host retains callbacks, collisions and entity identity at the exact original boundaries.
+@export("bbi_game_foe_entry") pub fn bbi_game_foe_entry(dead:u32,spawn:f64,off:u32)->u32 {
+    if dead!=0{1u32}else if spawn>0.0{2u32}else if off!=0{3u32}else{0u32}
+}
+@export("bbi_game_step_timer") pub fn bbi_game_step_timer(t:f64,dt:f64)->f64 {if t>0.0{t-dt}else{t}}
+@export("bbi_game_position") pub fn bbi_game_position(x:f64,v:f64,dt:f64)->f64 {x+v*dt}
+@export("bbi_game_foe_action") pub fn bbi_game_foe_action(frozen:f64,stag:f64,possessed:u32,idle:u32)->u32 {
+    if frozen>0.0{1u32}else if stag>0.0{2u32}else if possessed!=0||idle!=0{3u32}else{0u32}
+}
+@export("bbi_game_stagger") pub fn bbi_game_stagger(stag:f64,frozen:f64)->f64 {maxf(stag,frozen)}
+@export("bbi_game_reload") pub fn bbi_game_reload(ammo:f64,maxammo:f64,t:f64,last:f64,rg:f64,idle:f64,reload:f64)->f64 {
+    if ammo>=maxammo{return -1.0}
+    if ammo<=0.0||t-last>=idle{maxf(0.0,minf(1.0,rg/reload))}else{-1.0}
+}
+@export("bbi_game_mag_state") pub fn bbi_game_mag_state(ammo:f64,maxammo:f64,rg:f64,reload:f64)->u32 {
+    if ammo>=maxammo{1u32}else if rg>=reload{2u32}else{0u32}
+}
+@export("bbi_game_service_mix") pub fn bbi_game_service_mix(seed:u32)->u32 {
+    let h=seed^(seed>>16)
+    h=low32(h.to_u64()*0x7feb352du64)
+    h=h^(h>>15)
+    h=low32(h.to_u64()*0x846ca68bu64)
+    h^(h>>16)
+}
+@export("bbi_game_service_rng") pub fn bbi_game_service_rng(seed:u32)->u32 {
+    let s=seed^low32(seed.to_u64()<<13)
+    s=s^(s>>17)
+    s^low32(s.to_u64()<<5)
+}
+@export("bbi_game_break_gate") pub fn bbi_game_break_gate(exists:u32,chosen:u32,offered:u32)->u32 {
+    if exists==0{1u32}else if chosen!=0{2u32}else if offered==0{3u32}else{0u32}
+}
+@export("bbi_game_reserve_gate") pub fn bbi_game_reserve_gate(valid:u32,price:f64,count:u32,limit:u32)->u32 {
+    if valid==0||!(price>0.0){1u32}else if count>=limit{2u32}else{0u32}
+}
+@export("bbi_game_lf_gate") pub fn bbi_game_lf_gate(used:u32,open:u32)->u32 {
+    if used!=0{1u32}else if open==0{2u32}else{0u32}
+}
+@export("bbi_game_budget_gate") pub fn bbi_game_budget_gate(an:f64,av:f64,bn:f64,bv:f64)->u32 {
+    if bn>an{1u32}else if bv>av{2u32}else{0u32}
+}
+@export("bbi_game_reclaim_room") pub fn bbi_game_reclaim_room(power:u32,cap:f64,held:f64)->f64 {
+    if power!=0{maxf(0.0,cap-held)}else if held!=0.0{0.0}else{1.0}
+}
+@export("bbi_game_coffee") pub fn bbi_game_coffee(cof:f64,done:f64)->u32 {if cof>=0.0&&done<=cof{1u32}else{0u32}}
+@export("bbi_game_wager_result") pub fn bbi_game_wager_result(won:u32,kind:u32,hits:i32,time:f64,limit:f64,valid_time:u32,env:i32,n:f64)->u32 {
+    if won==0{return 0}
+    match kind {1=>if hits==0{1u32}else{0u32},2=>if valid_time!=0&&time<=limit{1u32}else{0u32},3=>if env.to_f64()>=n{1u32}else{0u32},_=>1u32}
+}
+@export("bbi_game_wager_gate") pub fn bbi_game_wager_gate(room:u32,on:u32,paid:u32,picked:u32)->u32 {
+    if room==0{1u32}else if on!=0{2u32}else if paid!=0{3u32}else if picked==0{4u32}else{0u32}
+}
+@export("bbi_game_settle_gate") pub fn bbi_game_settle_gate(on:u32,same:u32,paid:u32)->u32 {
+    if on!=0&&same!=0&&paid==0{1u32}else{0u32}
+}
+test "game upkeep and service transaction gates" {
+    assert bbi_game_foe_entry(1,1.0,1)==1
+    assert bbi_game_foe_entry(0,1.0,1)==2
+    assert bbi_game_foe_action(0.2,0.3,1,1)==1
+    assert bbi_game_service_rng(1)==270369
+    assert bbi_game_break_gate(1,1,0)==2
+    assert bbi_game_budget_gate(2.0,10.0,3.0,11.0)==1
+    assert bbi_game_wager_result(1,2,0,40.0,40.0,1,0,0.0)==1
+    assert bbi_game_settle_gate(1,1,1)==0
+}
