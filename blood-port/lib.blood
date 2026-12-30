@@ -1,0 +1,77 @@
+// BBI campaign scheduling kernel, ported from index.html CampaignMap at
+// 9e3a9ab6bbc56a2f9b0334f63cd30dce8dc9e768.
+namespace bbi_blood
+
+@derive(Copy, Eq, Show)
+pub struct Bracket { index: u32, stretches: u32, minis: u32, mains: u32 }
+
+pub fn bracket(wins: u32) -> Bracket {
+    let i = if wins >= 10 { 5u32 } else { wins / 2u32 }
+    match i {
+        0 => Bracket { index: i, stretches: 3, minis: 2, mains: 2 }
+        1 => Bracket { index: i, stretches: 4, minis: 3, mains: 2 }
+        2 => Bracket { index: i, stretches: 5, minis: 3, mains: 3 }
+        3 => Bracket { index: i, stretches: 6, minis: 4, mains: 3 }
+        4 => Bracket { index: i, stretches: 7, minis: 4, mains: 4 }
+        _ => Bracket { index: i, stretches: 8, minis: 5, mains: 4 }
+    }
+}
+
+// 1=Manager, 2=Director, 3=Chairman. Digits base 4, most significant first.
+// The original fightOrder distributes ceil(left / remaining directors).
+pub fn fight_code(b: Bracket) -> u32 {
+    let out = 0u32
+    let left = b.minis
+    for j in 0u32..b.mains {
+        let remaining = b.mains - j
+        let n = (left + remaining - 1) / remaining
+        for k in 0u32..n {
+            out = out * 4 + 1
+        }
+        left = left - n
+        out = out * 4 + 2
+    }
+    for k in 0u32..left {
+        out = out * 4 + 1
+    }
+    out * 4 + 3
+}
+
+@export("bbi_bracket") pub fn bbi_bracket(wins: u32) -> u32 {
+    let b = bracket(wins)
+    b.index * 1000 + b.stretches * 100 + b.minis * 10 + b.mains
+}
+
+@export("bbi_fight_code") pub fn bbi_fight_code(wins: u32) -> u32 {
+    fight_code(bracket(wins))
+}
+
+test "first and capped campaign bracket" {
+    assert bracket(0) == Bracket { index: 0, stretches: 3, minis: 2, mains: 2 }
+    assert bracket(99) == Bracket { index: 5, stretches: 8, minis: 5, mains: 4 }
+}
+
+// Mulberry32 follows JS Math.imul modulo-2^32 and unsigned right shifts.
+// u64 intermediates avoid Blood's checked-overflow traps.
+pub fn low32(x: u64) -> u32 { (x & 4294967295u64).to_u32() }
+pub fn initial_seed(seed: u32) -> u32 {
+    if seed == 0 { 0x9e3779b9u32 } else { seed }
+}
+pub fn next_state(state: u32) -> u32 {
+    low32(state.to_u64() + 0x6d2b79f5u64)
+}
+pub fn mulberry_bits(state: u32) -> u32 {
+    let t = state
+    t = low32((t ^ (t >> 15)).to_u64() * (t | 1u32).to_u64())
+    t = t ^ low32(t.to_u64() + low32((t ^ (t >> 7)).to_u64() * (t | 61u32).to_u64()).to_u64())
+    t ^ (t >> 14)
+}
+
+@export("bbi_rng_initial") pub fn bbi_rng_initial(seed: u32) -> u32 { initial_seed(seed) }
+@export("bbi_rng_next") pub fn bbi_rng_next(state: u32) -> u32 { next_state(state) }
+@export("bbi_rng_bits") pub fn bbi_rng_bits(state: u32) -> u32 { mulberry_bits(state) }
+
+test "rng state wraps exactly" {
+    assert next_state(0xffffffffu32) == 0x6d2b79f4u32
+    assert initial_seed(0) == 0x9e3779b9u32
+}
