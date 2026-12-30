@@ -32,5 +32,46 @@ for(let wins=0;wins<=10;wins+=2) for(let seed=0;seed<10;seed++) for(const shared
 const custom=[{wins:0,stretches:2,minis:1,mains:1},{wins:3,stretches:7,minis:3,mains:3}];
 eq(b.m.bracketFor(4,custom),a.m.bracketFor(4,custom));
 eq(b.m.fightOrder(6,3),a.m.fightOrder(6,3));
-assert(b.stats.calls.rng>0&&b.stats.calls.fight>0&&b.stats.calls.bracket>0);
+// Exhaustive small gap domains, including custom fixture fallback. Verify
+// the draw stream has not shifted by comparing the next two RNG values.
+for (let gaps=1;gaps<=18;gaps++) for(let stretches=0;stretches<=18;stretches++)
+ for(const early of [false,true]) for(const seed of [0,1,0x12345678,0xffffffff]) {
+  const x=a.m.rng(seed), y=b.m.rng(seed);
+  eq(b.m.stretchGaps(stretches,gaps,y,early),a.m.stretchGaps(stretches,gaps,x,early));
+  eq(y(),x());eq(y(),x());
+ }
+const ids=['','x','c:10','🍙','日本語','é','e\u0301','\ud800','\udfff','\u0000',...Array.from({length:300},(_,i)=>'bbi-'+i+'-共')];
+for(const id of ids){eq(b.m.hash(id),a.m.hash(id));eq(b.m.endHash(id),a.m.endHash(id));}
+let sa={},sb={};
+for(let i=0;i<140;i++){
+ const run={runId:ids[i+1]+'-'+i,end:i%3===0?'win':'lose',practice:i%11===0};
+ const x=a.m.recordEnd(sa,run),y=b.m.recordEnd(sb,run);eq(y,x);sa=x.save;sb=y.save;
+ eq(b.m.recordEnd(sb,run),a.m.recordEnd(sa,run));
+}
+for(let i=0;i<140;i++){
+ const run={runId:ids[i+1]+'-'+i,end:'win'};
+ eq(b.m.recordEnd(sb,run),a.m.recordEnd(sa,run));
+}
+// Actual map progression, reward idempotence, and serialized map/run resume.
+// Not a browser gameplay simulation: exercise the production CampaignMap APIs.
+for(let seed=1;seed<=20;seed++){
+ const opts={seed,wins:seed%11,runId:'transition-'+seed};
+ const x=a.m.start(opts),y=b.m.start(opts);eq(y,x);
+ let ar=x.run,br=y.run, steps=0;
+ while(!ar.end){
+  const ac=a.m.choices(x.map,ar),bc=b.m.choices(y.map,br);eq(bc,ac);assert(ac.length);
+  const id=ac[seed%ac.length].id;
+  const an=a.m.choose(x.map,ar,id,ar.rev),bn=b.m.choose(y.map,br,id,br.rev);eq(bn,an);
+  const ao=a.m.owe(an,id,['room','room']),bo=b.m.owe(bn,id,['room','room']);eq(bo,ao);
+  const key=ao.run.owed.at(-1);
+  const ap=a.m.settle(ao.run,key),bp=b.m.settle(bo.run,key);eq(bp,ap);
+  eq(b.m.settle(bp.run,key),a.m.settle(ap.run,key));
+  ar=a.m.finish(x.map,ap.run,id,{rewards:['room','spoils']});
+  br=b.m.finish(y.map,bp.run,id,{rewards:['room','spoils']});eq(br,ar);
+  eq(b.m.resume(b.m.save(y.map,br)),a.m.resume(a.m.save(x.map,ar)));
+  assert(++steps<100);
+ }
+ eq(b.m.recordEnd({},br),a.m.recordEnd({},ar));
+}
+assert(b.stats.calls.rng>0&&b.stats.calls.fight>0&&b.stats.calls.bracket>0&&b.stats.calls.hash>0&&b.stats.calls.endHash>0&&b.stats.calls.gaps>0);
 console.log(JSON.stringify({assertions,calls:b.stats.calls,seededMaps:150,gameRoutes:120},null,2));

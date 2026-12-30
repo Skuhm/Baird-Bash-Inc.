@@ -75,3 +75,67 @@ test "rng state wraps exactly" {
     assert next_state(0xffffffffu32) == 0x6d2b79f4u32
     assert initial_seed(0) == 0x9e3779b9u32
 }
+
+// Stage 2: exact JS UTF-16 hashing used by route signatures and save ledgers.
+@export("bbi_hash_step") pub fn bbi_hash_step(h: u32, c: u32) -> u32 {
+    low32((h ^ c).to_u64() * 0x01000193u64)
+}
+@export("bbi_end_hash_step") pub fn bbi_end_hash_step(h: u32, c: u32) -> u32 {
+    let b = low32((h ^ c).to_u64() * 0x5bd1e995u64)
+    b ^ (b >> 15)
+}
+
+// Packed nibbles: up to 15 gaps, 15 stretches. JS supplies the exact
+// existing RNG draw indices; Blood performs the complete Fisher-Yates
+// shuffle, base allocation and early-gap stable priority.
+fn get_digit(p: u64, i: u32) -> u32 {
+    ((p >> (i.to_u64() * 4u64)) & 15u64).to_u32()
+}
+fn set_digit(p: u64, i: u32, n: u32) -> u64 {
+    let shift = i.to_u64() * 4u64
+    (p & ~(15u64 << shift)) | (n.to_u64() << shift)
+}
+@export("bbi_stretch_gaps") pub fn bbi_stretch_gaps(stretches: u32, gaps: u32, draws: u64, early: u32) -> u64 {
+    if gaps == 0 { return 0u64 }
+    if gaps == 1 { return stretches.to_u64() }
+    let left = if stretches > 0 { stretches - 1 } else { 0u32 }
+    let base = left / (gaps - 1)
+    let extra = left % (gaps - 1)
+    let order = 0u64
+    let result = if stretches > 0 { 1u64 } else { 0u64 }
+    for j in 1u32..gaps {
+        order = set_digit(order, j - 1, j)
+        result = set_digit(result, j, base)
+    }
+    let i = gaps - 2
+    while i > 0 {
+        let j = get_digit(draws, i)
+        let a = get_digit(order, i)
+        let b = get_digit(order, j)
+        order = set_digit(set_digit(order, i, b), j, a)
+        i = i - 1
+    }
+    let remaining = extra
+    if early != 0 && base == 0 {
+        for k in 0u32..(gaps - 1) {
+            let g = get_digit(order, k)
+            if remaining > 0 && g <= 2 {
+                result = set_digit(result, g, 1)
+                remaining = remaining - 1
+            }
+        }
+    }
+    for k in 0u32..(gaps - 1) {
+        let g = get_digit(order, k)
+        if remaining > 0 && !(early != 0 && base == 0 && g <= 2) {
+            result = set_digit(result, g, get_digit(result, g) + 1)
+            remaining = remaining - 1
+        }
+    }
+    result
+}
+test "route signature hash and gap assignment" {
+    assert bbi_hash_step(0x811c9dc5u32, 97u32) == 0xe40c292cu32
+    assert bbi_stretch_gaps(3u32, 1u32, 0u64, 0u32) == 3u64
+    assert bbi_stretch_gaps(3u32, 5u32, 0u64, 1u32) == 0x111u64
+}
