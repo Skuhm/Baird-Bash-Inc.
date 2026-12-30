@@ -73,7 +73,7 @@
       }
     },
     {
-      "build": "Blood hybrid",
+      "build": "hybrid",
       "data": {
         "seed": 1,
         "ticks": 41735,
@@ -159,10 +159,21 @@
             "combat_shared_pool": 2861,
             "combat_crit_chance": 2310,
             "combat_hit_pool": 2309,
+            "combat_status_low_tide": 1979,
             "combat_multi_chance": 1024,
             "combat_crit_bonus": 129,
+            "combat_status_buff_count": 344,
+            "combat_status_family_damage": 1486,
+            "combat_status_stack": 1496,
+            "combat_status_time": 106588,
+            "combat_status_due": 106588,
+            "combat_status_pulse": 1718,
+            "combat_status_shock_amount": 1591,
             "combat_heal_amount": 15,
-            "combat_enemy_guard": 10
+            "combat_status_chill_duration": 1,
+            "combat_status_cap_charge": 23060,
+            "combat_enemy_guard": 10,
+            "combat_status_burn_amount": 127
           },
           "version": "Blood 0.0.27",
           "active": true
@@ -250,7 +261,7 @@
       }
     },
     {
-      "build": "Blood hybrid",
+      "build": "hybrid",
       "data": {
         "seed": 4,
         "ticks": 85101,
@@ -345,6 +356,7 @@
             "combat_shared_pool": 9955,
             "combat_crit_chance": 4226,
             "combat_hit_pool": 5385,
+            "combat_status_low_tide": 4422,
             "combat_enemy_tail": 14283,
             "combat_enemy_floor": 14283,
             "combat_take_mul": 92,
@@ -354,12 +366,26 @@
             "combat_multi_chance": 2863,
             "combat_dash_cd": 322,
             "combat_crit_bonus": 4337,
-            "combat_heal_amount": 24
+            "combat_status_cap_charge": 55472,
+            "combat_heal_amount": 24,
+            "combat_status_family_damage": 4745,
+            "combat_status_stack": 4138,
+            "combat_status_time": 390939,
+            "combat_status_due": 251920,
+            "combat_status_buff_count": 859,
+            "combat_status_pulse": 4059,
+            "combat_status_shock_amount": 4059,
+            "combat_status_chill_duration": 4670,
+            "combat_status_chill": 4665,
+            "combat_status_chill_keep": 4665,
+            "combat_status_foe_step": 133938
           },
           "version": "Blood 0.0.27",
           "active": true
         }
       }
     }
-  ]
+  ],
+  "wasm_sha256": "6501b6c43d1fb4c0a1e55ca680b2a0cf4e4122a05cd8203d3ae1facf2c8f149e",
+  "status_native_path_assertions": "PASS: both campaigns exercised family damage/stack/time/due/pulse/shock/low-tide/cap; seed 4 also chill and slowed movement."
 }

@@ -361,3 +361,47 @@ test "combat caps and recovery arithmetic" {
     assert bbi_heal_amount(3.0,1.5)==5.0
     assert bbi_personal_damage(10.0,1.0)==0.0
 }
+
+// Stage 5 status mechanics. Callback order, owner references, damage dispatch and
+// RNG stay in the original shell; only numeric states and eligibility are native.
+@export("bbi_status_stack") pub fn bbi_status_stack(old:f64,cap:f64)->f64 {minf(cap,old+1.0)}
+@export("bbi_status_mark") pub fn bbi_status_mark(value:f64,held:u32)->f64 {value/100.0*(if held!=0{2.0}else{1.0})}
+@export("bbi_status_chill") pub fn bbi_status_chill(value:f64,keeper:u32)->f64 {value/(if keeper!=0{200.0}else{100.0})}
+@export("bbi_status_chill_duration") pub fn bbi_status_chill_duration(rank:f64)->f64 {3.0+maxf(0.0,rank-3.0)*0.5}
+@export("bbi_status_chill_keep") pub fn bbi_status_chill_keep(old:f64,remaining:f64,slow:f64,ballast:u32)->f64 {
+    if ballast!=0&&remaining>0.0&&old>slow{old}else{slow}
+}
+@export("bbi_status_extend") pub fn bbi_status_extend(old:f64,secs:f64)->f64 {maxf(secs,old)}
+@export("bbi_status_foe_step") pub fn bbi_status_foe_step(dt:f64,slow:f64)->f64 {dt*maxf(0.1,1.0-slow)}
+@export("bbi_status_time") pub fn bbi_status_time(t:f64,dt:f64)->f64 {t-dt}
+@export("bbi_status_due") pub fn bbi_status_due(t:f64)->u32 {if t<=0.00000001{1u32}else{0u32}}
+@export("bbi_status_pulse") pub fn bbi_status_pulse(t:f64,interval:f64)->f64 {t+interval}
+@export("bbi_status_burn_amount") pub fn bbi_status_burn_amount(stacks:f64,base:f64,kiln:f64)->f64 {base*stacks+kiln}
+@export("bbi_status_shock_amount") pub fn bbi_status_shock_amount(stacks:f64,base:f64,over:f64,battery:f64)->f64 {base*0.5*stacks*(1.0+over/100.0)+battery}
+@export("bbi_status_backdraft") pub fn bbi_status_backdraft(stacks:f64,left:f64,next:f64,interval:f64,base:f64,kiln:f64)->f64 {
+    if stacks<=0.0{return 0.0}
+    let ticks=if next>left+0.000001{0.0}else{1.0+std.f64.floor((left-next+0.000001)/interval)}
+    ticks*(base*stacks+kiln)
+}
+@export("bbi_status_family_damage") pub fn bbi_status_family_damage(amount:f64,pool:f64,over:f64,flags:u32)->f64 {
+    let d=if flag(flags,1){amount}else{amount*(1.0+pool)}
+    if flag(flags,2){d=d*(1.0+over/100.0)}
+    d
+}
+@export("bbi_status_debit") pub fn bbi_status_debit(stacks:f64,n:f64)->f64 {maxf(0.0,stacks-n)}
+@export("bbi_status_low_tide") pub fn bbi_status_low_tide(charges:f64,maxcharges:f64,dashi:f64,t:f64,last:f64,gap:f64,flags:u32)->u32 {
+    if flag(flags,1)&&flag(flags,2)&&charges<maxcharges&&dashi<=0.0&&t-last>=gap&&flag(flags,4){1u32}else{0u32}
+}
+@export("bbi_status_cap_charge") pub fn bbi_status_cap_charge(cap:f64,dt:f64,period:f64)->f64 {minf(1.0,cap+dt/period)}
+@export("bbi_status_buff_count") pub fn bbi_status_buff_count(n:f64,add:f64,cap:f64)->f64 {minf(cap,n+add)}
+
+test "status stacking, pulse timing and debits" {
+    assert bbi_status_stack(4.0,3.0)==3.0
+    assert bbi_status_due(0.00000001)==1
+    assert bbi_status_due(0.00000002)==0
+    assert bbi_status_chill_keep(0.7,0.1,0.5,1)==0.7
+    assert bbi_status_chill_keep(0.7,0.0,0.5,1)==0.5
+    assert bbi_status_backdraft(3.0,1.0,0.5,0.5,2.0,1.0)==14.0
+    assert bbi_status_low_tide(0.0,2.0,0.0,1.0,0.0,0.45,7)==1
+    assert bbi_status_low_tide(0.0,2.0,0.0,1.0,0.8,0.45,7)==0
+}

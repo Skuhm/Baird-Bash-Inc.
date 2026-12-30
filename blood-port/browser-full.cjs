@@ -64,6 +64,8 @@ function runFullCampaign(stops){
   assert.equal(original.stats,null);for(const k of ['choose','finish','reward','credit','fightsFrom'])assert(blood.stats.calls[k]>0,'Native path not exercised: '+k);
   const clean=x=>{const y={...x};delete y.stats;return y};assert.deepEqual(clean(blood),clean(original));
   for(const k of ['combat_shared_pool','combat_hit_pool','combat_enemy_tail','combat_enemy_floor','combat_crit_chance'])assert(blood.stats.calls[k]>0,'Native combat path not exercised: '+k);
+  for(const k of ['family_damage','stack','time','due','pulse','shock_amount','low_tide','cap_charge'])assert(blood.stats.calls['combat_status_'+k]>0,'Native status path not exercised: '+k);
+  if(seed===4)for(const k of ['chill','foe_step'])assert(blood.stats.calls['combat_status_'+k]>0,'Native chill path not exercised: '+k);
   console.log('FULL SOLO CAMPAIGN PARITY PASS seed='+seed);
   }
  }finally{await browser.close()}
