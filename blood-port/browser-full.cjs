@@ -69,6 +69,7 @@ function runFullCampaign(stops){
   for(const k of ['cap','caps','trigger','rarity','wk_base','wk_milestone'])assert(blood.stats.calls['combat_progress_'+k]>0,'Native progression path not exercised: '+k);
   for(const k of ['foe_entry','foe_action','position','step_timer','reload','mag_state'])assert(blood.stats.calls['combat_game_'+k]>0,'Native game path not exercised: '+k);
   for(const k of ['speed','dash_tick','dash_gate','lerp','integrate','clamp','swing_hit','swing_gate','combo','swing_duration'])assert(blood.stats.calls['combat_move_'+k]>0,'Native movement path not exercised: '+k);
+  assert(blood.stats.calls.combat_net_checkpoint_gate>0,'Native checkpoint gate not exercised');
   console.log('FULL SOLO CAMPAIGN PARITY PASS seed='+seed);
   }
  }finally{await browser.close()}

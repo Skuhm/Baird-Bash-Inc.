@@ -1,0 +1,246 @@
+{
+  "baseline": "9e3a9ab6bbc56a2f9b0334f63cd30dce8dc9e768",
+  "mode": "Original pinned invasion test subset, synthetic local Duel wallets and shops; actual purchase + replay; not live or completed invasion",
+  "result": "PASS",
+  "priorFixture": "Initial async adaptation checked a Promise property instead of awaited result. Corrected parentheses on the same baseline assertions; no game behavior edit.",
+  "samples": [
+    {
+      "build": "original",
+      "data": {
+        "results": [
+          {
+            "name": "Duel: two separate campaign runs, each seat in its own, both at the normal opening",
+            "ok": true,
+            "detail": {
+              "ws": 2,
+              "wid": 0,
+              "own": [
+                0,
+                1
+              ],
+              "scene": "hub",
+              "ui": "pick"
+            }
+          },
+          {
+            "name": "Duel: the opening picks resolve in both runs",
+            "ok": true
+          },
+          {
+            "name": "no purchase outside the shop",
+            "ok": true
+          },
+          {
+            "name": "the crossroads shop lists the invasion items, Eviction marked as needing three sides",
+            "ok": true,
+            "detail": [
+              [
+                "T,0,0",
+                false,
+                "Buy Visitor Pass \u00b7 20g"
+              ],
+              [
+                "T,1,0",
+                false,
+                "Buy Bounty Notice \u00b7 10g"
+              ],
+              [
+                "T,2,0",
+                false,
+                "Buy Overtime Contract \u00b7 12g"
+              ],
+              [
+                "T,3,0",
+                true,
+                "Buy Eviction Order \u00b7 8g (needs three sides)"
+              ]
+            ]
+          },
+          {
+            "name": "a Visitor Pass costs 20 of the run's own gold, once",
+            "ok": true,
+            "detail": {
+              "gold": 80,
+              "bag": "1000"
+            }
+          },
+          {
+            "name": "the replay started before the purchase step",
+            "ok": true,
+            "detail": {
+              "snap": 56,
+              "fp": 59
+            }
+          },
+          {
+            "name": "replaying the steps around the purchase does not charge again or add a second pass",
+            "ok": true,
+            "detail": {
+              "gold": 80,
+              "bag": "1000",
+              "rolls": 1
+            }
+          },
+          {
+            "name": "two Overtime Contracts on 60 gold: two charged, nothing else; an Eviction Order is not sold with two sides",
+            "ok": true,
+            "detail": {
+              "gold": 56,
+              "bag": "1020"
+            }
+          },
+          {
+            "name": "the other run buys a Bounty Notice from its own wallet and cannot afford a pass on what is left",
+            "ok": true,
+            "detail": {
+              "gold": 0,
+              "bag": "1100"
+            }
+          },
+          {
+            "name": "the purchases stay in their own run: P1's wallet is untouched by P2's",
+            "ok": true
+          }
+        ],
+        "stats": null
+      }
+    },
+    {
+      "build": "hybrid",
+      "data": {
+        "results": [
+          {
+            "name": "Duel: two separate campaign runs, each seat in its own, both at the normal opening",
+            "ok": true,
+            "detail": {
+              "ws": 2,
+              "wid": 0,
+              "own": [
+                0,
+                1
+              ],
+              "scene": "hub",
+              "ui": "pick"
+            }
+          },
+          {
+            "name": "Duel: the opening picks resolve in both runs",
+            "ok": true
+          },
+          {
+            "name": "no purchase outside the shop",
+            "ok": true
+          },
+          {
+            "name": "the crossroads shop lists the invasion items, Eviction marked as needing three sides",
+            "ok": true,
+            "detail": [
+              [
+                "T,0,0",
+                false,
+                "Buy Visitor Pass \u00b7 20g"
+              ],
+              [
+                "T,1,0",
+                false,
+                "Buy Bounty Notice \u00b7 10g"
+              ],
+              [
+                "T,2,0",
+                false,
+                "Buy Overtime Contract \u00b7 12g"
+              ],
+              [
+                "T,3,0",
+                true,
+                "Buy Eviction Order \u00b7 8g (needs three sides)"
+              ]
+            ]
+          },
+          {
+            "name": "a Visitor Pass costs 20 of the run's own gold, once",
+            "ok": true,
+            "detail": {
+              "gold": 80,
+              "bag": "1000"
+            }
+          },
+          {
+            "name": "the replay started before the purchase step",
+            "ok": true,
+            "detail": {
+              "snap": 56,
+              "fp": 59
+            }
+          },
+          {
+            "name": "replaying the steps around the purchase does not charge again or add a second pass",
+            "ok": true,
+            "detail": {
+              "gold": 80,
+              "bag": "1000",
+              "rolls": 1
+            }
+          },
+          {
+            "name": "two Overtime Contracts on 60 gold: two charged, nothing else; an Eviction Order is not sold with two sides",
+            "ok": true,
+            "detail": {
+              "gold": 56,
+              "bag": "1020"
+            }
+          },
+          {
+            "name": "the other run buys a Bounty Notice from its own wallet and cannot afford a pass on what is left",
+            "ok": true,
+            "detail": {
+              "gold": 0,
+              "bag": "1100"
+            }
+          },
+          {
+            "name": "the purchases stay in their own run: P1's wallet is untouched by P2's",
+            "ok": true
+          }
+        ],
+        "stats": {
+          "calls": {
+            "bracket": 0,
+            "fight": 0,
+            "rng": 0,
+            "hash": 0,
+            "endHash": 0,
+            "gaps": 0,
+            "reach": 0,
+            "fightsFrom": 0,
+            "depths": 0,
+            "choose": 0,
+            "finish": 0,
+            "reward": 0,
+            "credit": 0,
+            "combat_net_save_shape": 1,
+            "combat_net_put_gate": 99,
+            "combat_net_conf4": 505,
+            "combat_move_lerp": 320,
+            "combat_net_hash_words": 14,
+            "combat_net_axis": 394,
+            "combat_progress_cap": 523,
+            "combat_move_dash_tick": 61,
+            "combat_move_speed": 61,
+            "combat_move_factor": 61,
+            "combat_move_integrate": 122,
+            "combat_move_clamp": 61,
+            "combat_net_pack": 33,
+            "combat_progress_caps": 4,
+            "combat_progress_rarity": 6,
+            "combat_progress_trigger": 16,
+            "combat_progress_cost": 12
+          },
+          "version": "Blood 0.0.27",
+          "active": true
+        }
+      }
+    }
+  ],
+  "wasm_sha256": "9c8234d3509e74ec6dc6604e6b57e2e7861f01d1c2f2055bceab4af111f46f27"
+}

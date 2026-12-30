@@ -598,3 +598,52 @@ test "movement dash combo and collision decisions" {
     assert bbi_move_ledge_land(1.0,0.9,0.0,1.0,-1.0,1.0)==1
     assert bbi_move_wall_side(0.0,0.0,0.0,0.0,1.0,1.0,5.0,5.0,0.2)==1
 }
+
+// Stage 9: the actual local rollback engine's wire-compatible input
+// codec, confirmation gates, and hash words. No transport or account I/O.
+fn net_q15(v:f64)->u32 {
+    let n=if std.f64.is_nan(v){0.0}else{v}
+    maxf(0.0,minf(30.0,js_round(n*15.0)+15.0)).to_u32()
+}
+@export("bbi_net_pack") pub fn bbi_net_pack(mx:f64,mz:f64,ax:f64,az:f64,flags:u32,swipe:u32,sx:f64,sy:f64)->u32 {
+    let aim=flag(flags,64)
+    let v=net_q15(mx)|(net_q15(mz)<<5)|((if aim{net_q15(ax)}else{15u32})<<10)|((if aim{net_q15(az)}else{15u32})<<15)
+    v=v|((flags&511u32)<<20)
+    if swipe!=0 {
+        let k=if sx>0.0{1u32}else if sy>0.0{2u32}else if sx<0.0{3u32}else{4u32}
+        v=v|(k<<29)
+    }
+    v
+}
+@export("bbi_net_axis") pub fn bbi_net_axis(v:u32,shift:u32)->f64 {((v>>shift&31u32).to_f64()-15.0)/15.0}
+@export("bbi_net_guess") pub fn bbi_net_guess(v:u32,edge:u32)->u32 {v&(edge^0xffffffffu32)}
+@export("bbi_net_conf4") pub fn bbi_net_conf4(n:u32,frame:f64,k0:f64,d0:f64,k1:f64,d1:f64,k2:f64,d2:f64,k3:f64,d3:f64)->f64 {
+    let c=frame
+    let seen=false
+    if n>0&&k0<d0{c=k0;seen=true}
+    if n>1&&k1<d1{c=if seen{minf(c,k1)}else{k1};seen=true}
+    if n>2&&k2<d2{c=if seen{minf(c,k2)}else{k2};seen=true}
+    if n>3&&k3<d3{c=if seen{minf(c,k3)}else{k3}}
+    c
+}
+@export("bbi_net_put_gate") pub fn bbi_net_put_gate(p:f64,me:f64,n:f64,fr:f64,known:f64)->u32 {if p==me||p<0.0||p>=n||fr!=known{0u32}else{1u32}}
+@export("bbi_net_late") pub fn bbi_net_late(fr:f64,frame:f64,drop:f64,not_null:u32,diff:u32)->u32 {if fr<frame&&fr<drop&&not_null!=0&&diff!=0{1u32}else{0u32}}
+@export("bbi_net_rle_merge") pub fn bbi_net_rle_merge(numeric:u32,count:f64,same:u32)->u32 {if numeric!=0&&same!=0&&count<1e7 {1u32}else{0u32}}
+@export("bbi_net_hash_words") pub fn bbi_net_hash_words(seed:u32,words:[u32])->u32 {
+    let h=seed
+    for v in words {h=bbi_hash_step(h,v)}
+    h
+}
+@export("bbi_net_checkpoint_gate") pub fn bbi_net_checkpoint_gate(flags:u32)->u32 {if flags&511==511{1u32}else{0u32}}
+@export("bbi_net_save_shape") pub fn bbi_net_save_shape(flags:u32)->u32 {if flags&255==255{1u32}else{0u32}}
+@export("bbi_net_resume_credit") pub fn bbi_net_resume_credit(ended:u32,hashed:u32)->u32 {if ended==0&&hashed==0{1u32}else{0u32}}
+test "rollback codec and checkpoint gates" {
+    assert bbi_net_pack(0.0,0.0,0.0,0.0,0,0,0.0,0.0)==507375
+    assert bbi_net_axis(507375,0)==0.0
+    assert bbi_net_put_gate(1.0,0.0,2.0,4.0,4.0)==1
+    assert bbi_net_conf4(2,19.0,20.0,30.0,4.0,5.0,0.0,0.0,0.0,0.0)==4.0
+    assert bbi_net_late(4.0,5.0,8.0,1,1)==1
+    assert bbi_net_checkpoint_gate(511)==1
+    assert bbi_net_checkpoint_gate(510)==0
+    assert bbi_net_resume_credit(0,1)==0
+}

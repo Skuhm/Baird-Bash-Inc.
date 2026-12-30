@@ -148,6 +148,8 @@
             "finish": 11,
             "reward": 28,
             "credit": 1,
+            "combat_net_save_shape": 5,
+            "combat_net_checkpoint_gate": 1125,
             "combat_move_lerp": 208460,
             "combat_game_coffee": 76553,
             "combat_move_speed": 76553,
@@ -380,6 +382,8 @@
             "finish": 11,
             "reward": 40,
             "credit": 1,
+            "combat_net_save_shape": 5,
+            "combat_net_checkpoint_gate": 1355,
             "combat_move_lerp": 477148,
             "combat_game_coffee": 154589,
             "combat_move_speed": 154589,
@@ -443,7 +447,7 @@
       }
     }
   ],
-  "wasm_sha256": "dcf5312652f0fc2e7d2de0db02739870d0ba0314edaabf9f9b96675268684d5a",
+  "wasm_sha256": "9c8234d3509e74ec6dc6604e6b57e2e7861f01d1c2f2055bceab4af111f46f27",
   "status_native_path_assertions": "PASS: both campaigns exercised family damage/stack/time/due/pulse/shock/low-tide/cap; seed 4 also chill and slowed movement.",
   "progression_native_path_assertions": "PASS: both campaigns exercised power caps, capability graph, eligibility, rarity, Workshop rewards and marks.",
   "game_native_path_assertions": [
@@ -465,5 +469,8 @@
     "swing_gate",
     "combo",
     "swing_duration"
+  ],
+  "network_native_path_assertions": [
+    "checkpoint_gate"
   ]
 }
