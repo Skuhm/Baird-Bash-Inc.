@@ -148,6 +148,7 @@
             "finish": 11,
             "reward": 28,
             "credit": 1,
+            "combat_progress_cap": 170212,
             "combat_reach_mul": 35541,
             "combat_enemy_tail": 5605,
             "combat_enemy_floor": 5605,
@@ -162,6 +163,10 @@
             "combat_status_low_tide": 1979,
             "combat_multi_chance": 1024,
             "combat_crit_bonus": 129,
+            "combat_progress_wk_base": 31,
+            "combat_progress_wk_milestone": 31,
+            "combat_progress_caps": 13,
+            "combat_progress_trigger": 100,
             "combat_status_buff_count": 344,
             "combat_status_family_damage": 1486,
             "combat_status_stack": 1496,
@@ -172,6 +177,7 @@
             "combat_heal_amount": 15,
             "combat_status_chill_duration": 1,
             "combat_status_cap_charge": 23060,
+            "combat_progress_rarity": 6,
             "combat_enemy_guard": 10,
             "combat_status_burn_amount": 127
           },
@@ -352,6 +358,7 @@
             "finish": 11,
             "reward": 40,
             "credit": 1,
+            "combat_progress_cap": 397707,
             "combat_reach_mul": 72867,
             "combat_shared_pool": 9955,
             "combat_crit_chance": 4226,
@@ -366,6 +373,10 @@
             "combat_multi_chance": 2863,
             "combat_dash_cd": 322,
             "combat_crit_bonus": 4337,
+            "combat_progress_wk_base": 46,
+            "combat_progress_wk_milestone": 46,
+            "combat_progress_caps": 28,
+            "combat_progress_trigger": 100,
             "combat_status_cap_charge": 55472,
             "combat_heal_amount": 24,
             "combat_status_family_damage": 4745,
@@ -378,7 +389,8 @@
             "combat_status_chill_duration": 4670,
             "combat_status_chill": 4665,
             "combat_status_chill_keep": 4665,
-            "combat_status_foe_step": 133938
+            "combat_status_foe_step": 133938,
+            "combat_progress_rarity": 9
           },
           "version": "Blood 0.0.27",
           "active": true
@@ -386,6 +398,7 @@
       }
     }
   ],
-  "wasm_sha256": "6501b6c43d1fb4c0a1e55ca680b2a0cf4e4122a05cd8203d3ae1facf2c8f149e",
-  "status_native_path_assertions": "PASS: both campaigns exercised family damage/stack/time/due/pulse/shock/low-tide/cap; seed 4 also chill and slowed movement."
+  "wasm_sha256": "b4b131ba937f1ea12424548000d6b98da1aa2c5f6719eedb01015dd973779b4b",
+  "status_native_path_assertions": "PASS: both campaigns exercised family damage/stack/time/due/pulse/shock/low-tide/cap; seed 4 also chill and slowed movement.",
+  "progression_native_path_assertions": "PASS: both campaigns exercised power caps, capability graph, eligibility, rarity, Workshop rewards and marks."
 }
